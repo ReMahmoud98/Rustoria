@@ -1,0 +1,9 @@
+[package]
+name = "rustoria-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustoria-world.workspace = true
+rustoria-renderer.workspace = true
