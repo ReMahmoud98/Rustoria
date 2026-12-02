@@ -5,7 +5,7 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use crate::{plan_chunk_requests, ChunkPosition, ChunkPriority, ChunkRequest, StreamingConfig};
+use crate::{plan_chunk_requests, ChunkPosition, ChunkRequest, StreamingConfig};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChunkLifecycle {
