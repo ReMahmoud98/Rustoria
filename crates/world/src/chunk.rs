@@ -48,6 +48,11 @@ impl Chunk {
         self.position
     }
 
+    /// Bytes reserved by the block vector, excluding allocator and struct overhead.
+    pub fn allocated_block_bytes(&self) -> usize {
+        self.blocks.capacity() * std::mem::size_of::<Block>()
+    }
+
     pub fn get(&self, x: usize, y: usize, z: usize) -> Option<Block> {
         Self::index(x, y, z).map(|index| self.blocks[index])
     }
@@ -72,6 +77,12 @@ impl Chunk {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reports_block_storage_size() {
+        let chunk = Chunk::new(ChunkPosition::default());
+        assert_eq!(chunk.allocated_block_bytes(), BLOCK_COUNT * 2);
+    }
 
     #[test]
     fn stores_and_reads_a_block() {
