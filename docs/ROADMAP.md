@@ -5,7 +5,8 @@
 - [x] Create a Rust Cargo workspace.
 - [x] Add portable world and renderer boundary crates.
 - [x] Add initial unit tests for chunk indexing and negative coordinates.
-- [ ] Run CI on stable Rust and keep the workspace warning-free.
+- [x] Add CI checks for the workspace on stable Rust.
+- [ ] Keep CI warning-free as the engine grows.
 
 ## Phase 1 — Android and ARMv7 feasibility
 
@@ -21,9 +22,11 @@
 - [ ] Add camera matrices and touch-controlled camera movement.
 - [ ] Measure frame time, memory, and thermal behavior.
 
-## Phase 3 — playable voxel slice
+## Phase 3 — streamed playable voxel slice
 
-- [ ] Add chunk mesh generation and frustum visibility.
+- [x] Add a budgeted chunk-request planner with visible and prefetch priorities.
+- [ ] Add asynchronous chunk generation with a strict per-frame work budget.
+- [ ] Add chunk mesh generation and camera-frustum visibility.
 - [ ] Add deterministic terrain generation with a world seed.
 - [ ] Add player movement and block collision.
 - [ ] Add block interaction and a basic hotbar.
@@ -40,6 +43,15 @@
 - [ ] Define data-only content packs and a safe extension boundary.
 - [ ] Decide whether mods use WebAssembly or trusted native plugins.
 - [ ] Document compatibility guarantees and security limitations.
+
+## Streaming and performance principles
+
+- Keep the world divided into independent chunks; never require loading the whole world.
+- Prioritize chunks around the player and prepare only a small configurable ring ahead.
+- Apply explicit limits to resident chunks and concurrent generation jobs.
+- Unload or evict distant chunks while preserving modified chunks through persistence.
+- Use camera-frustum culling at render time; distance-based chunk selection alone is not visibility testing.
+- Treat mod-provided content as data consumed by the same bounded world pipeline.
 
 ## Compatibility scope
 
