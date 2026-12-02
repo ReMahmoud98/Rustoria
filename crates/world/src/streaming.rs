@@ -39,7 +39,8 @@ impl StreamingConfig {
     }
 
     pub fn effective_view_distance(&self) -> u32 {
-        self.view_distance_chunks.clamp(MIN_VIEW_DISTANCE, MAX_VIEW_DISTANCE)
+        self.view_distance_chunks
+            .clamp(MIN_VIEW_DISTANCE, MAX_VIEW_DISTANCE)
     }
 }
 
