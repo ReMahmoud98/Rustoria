@@ -5,12 +5,13 @@
 
 use crate::ChunkPosition;
 
-/// Hard safety bound so invalid settings cannot create an enormous scan.
+pub const MIN_VIEW_DISTANCE: u32 = 2;
+pub const MAX_VIEW_DISTANCE: u32 = 16;
 pub const MAX_STREAM_RADIUS: u32 = 64;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StreamingConfig {
-    /// Chunks inside this radius are needed for the active view.
+    /// User-adjustable radius in chunks. Larger values increase CPU, RAM and GPU work.
     pub view_distance_chunks: u32,
     /// Extra ring prepared ahead of movement; it is lower priority.
     pub preload_margin_chunks: u32,
@@ -31,6 +32,17 @@ impl Default for StreamingConfig {
     }
 }
 
+impl StreamingConfig {
+    /// Sets the actual view-distance setting used by the chunk planner.
+    pub fn set_view_distance(&mut self, chunks: u32) {
+        self.view_distance_chunks = chunks.clamp(MIN_VIEW_DISTANCE, MAX_VIEW_DISTANCE);
+    }
+
+    pub fn effective_view_distance(&self) -> u32 {
+        self.view_distance_chunks.clamp(MIN_VIEW_DISTANCE, MAX_VIEW_DISTANCE)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum ChunkPriority {
     Visible,
@@ -44,40 +56,29 @@ pub struct ChunkRequest {
     pub distance_squared: u64,
 }
 
-/// Selects nearby chunks, prioritizing the view area over the prefetch ring.
-///
-/// Selection uses a circular distance around the player's chunk. The renderer
-/// must still perform camera-frustum culling before drawing selected chunks.
-pub fn plan_chunk_requests(
-    center: ChunkPosition,
-    config: StreamingConfig,
-) -> Vec<ChunkRequest> {
+/// Larger view radii select more visible chunks, approximately proportional
+/// to the square of the radius, until the resident request budget is reached.
+pub fn plan_chunk_requests(center: ChunkPosition, config: StreamingConfig) -> Vec<ChunkRequest> {
     if config.max_loaded_chunks == 0 {
         return Vec::new();
     }
 
-    let view_radius = config.view_distance_chunks.min(MAX_STREAM_RADIUS);
-    let total_radius = view_radius
-        .saturating_add(config.preload_margin_chunks)
-        .min(MAX_STREAM_RADIUS);
-    let total_radius_i32 = total_radius as i32;
+    let view_radius = config.effective_view_distance();
+    let total_radius = view_radius.saturating_add(config.preload_margin_chunks).min(MAX_STREAM_RADIUS);
+    let radius = total_radius as i32;
     let view_radius_squared = u64::from(view_radius) * u64::from(view_radius);
     let total_radius_squared = u64::from(total_radius) * u64::from(total_radius);
-
     let mut requests = Vec::new();
 
-    for dz in -total_radius_i32..=total_radius_i32 {
-        for dx in -total_radius_i32..=total_radius_i32 {
+    for dz in -radius..=radius {
+        for dx in -radius..=radius {
             let distance_squared = (i64::from(dx) * i64::from(dx)
                 + i64::from(dz) * i64::from(dz)) as u64;
-
             if distance_squared > total_radius_squared {
                 continue;
             }
 
-            let (Some(x), Some(z)) =
-                (center.x.checked_add(dx), center.z.checked_add(dz))
-            else {
+            let (Some(x), Some(z)) = (center.x.checked_add(dx), center.z.checked_add(dz)) else {
                 continue;
             };
 
@@ -93,14 +94,12 @@ pub fn plan_chunk_requests(
         }
     }
 
-    requests.sort_unstable_by_key(|request| {
-        (
-            request.priority,
-            request.distance_squared,
-            request.position.x,
-            request.position.z,
-        )
-    });
+    requests.sort_unstable_by_key(|request| (
+        request.priority,
+        request.distance_squared,
+        request.position.x,
+        request.position.z,
+    ));
     requests.truncate(config.max_loaded_chunks);
     requests
 }
@@ -113,47 +112,53 @@ mod tests {
     fn center_chunk_is_first_and_visible() {
         let requests = plan_chunk_requests(
             ChunkPosition { x: 4, z: -2 },
-            StreamingConfig {
-                view_distance_chunks: 1,
-                preload_margin_chunks: 1,
-                ..StreamingConfig::default()
-            },
+            StreamingConfig { view_distance_chunks: 2, preload_margin_chunks: 1, ..StreamingConfig::default() },
         );
-
         assert_eq!(requests[0].position, ChunkPosition { x: 4, z: -2 });
         assert_eq!(requests[0].priority, ChunkPriority::Visible);
+    }
+
+    #[test]
+    fn changing_view_distance_changes_visible_chunk_count() {
+        let center = ChunkPosition::default();
+        let mut config = StreamingConfig {
+            view_distance_chunks: 2,
+            preload_margin_chunks: 0,
+            max_loaded_chunks: 1024,
+            ..StreamingConfig::default()
+        };
+        let low = plan_chunk_requests(center, config);
+        config.set_view_distance(6);
+        let high = plan_chunk_requests(center, config);
+        let low_count = low.iter().filter(|r| r.priority == ChunkPriority::Visible).count();
+        let high_count = high.iter().filter(|r| r.priority == ChunkPriority::Visible).count();
+        assert!(high_count > low_count);
+    }
+
+    #[test]
+    fn view_distance_is_clamped() {
+        let mut config = StreamingConfig::default();
+        config.set_view_distance(1);
+        assert_eq!(config.effective_view_distance(), MIN_VIEW_DISTANCE);
+        config.set_view_distance(100);
+        assert_eq!(config.effective_view_distance(), MAX_VIEW_DISTANCE);
     }
 
     #[test]
     fn visible_chunks_are_prioritized_before_prefetch() {
         let requests = plan_chunk_requests(
             ChunkPosition::default(),
-            StreamingConfig {
-                view_distance_chunks: 1,
-                preload_margin_chunks: 2,
-                ..StreamingConfig::default()
-            },
+            StreamingConfig { view_distance_chunks: 2, preload_margin_chunks: 2, ..StreamingConfig::default() },
         );
-
-        let first_prefetch = requests
-            .iter()
-            .position(|request| request.priority == ChunkPriority::Prefetch)
-            .expect("preload ring should exist");
-        assert!(requests[..first_prefetch]
-            .iter()
-            .all(|request| request.priority == ChunkPriority::Visible));
+        let first_prefetch = requests.iter().position(|r| r.priority == ChunkPriority::Prefetch).unwrap();
+        assert!(requests[..first_prefetch].iter().all(|r| r.priority == ChunkPriority::Visible));
     }
 
     #[test]
     fn respects_loaded_chunk_budget() {
         let requests = plan_chunk_requests(
             ChunkPosition::default(),
-            StreamingConfig {
-                view_distance_chunks: 8,
-                preload_margin_chunks: 4,
-                max_loaded_chunks: 7,
-                ..StreamingConfig::default()
-            },
+            StreamingConfig { view_distance_chunks: 8, preload_margin_chunks: 4, max_loaded_chunks: 7, ..StreamingConfig::default() },
         );
         assert_eq!(requests.len(), 7);
     }
@@ -162,10 +167,7 @@ mod tests {
     fn zero_budget_returns_no_requests() {
         let requests = plan_chunk_requests(
             ChunkPosition::default(),
-            StreamingConfig {
-                max_loaded_chunks: 0,
-                ..StreamingConfig::default()
-            },
+            StreamingConfig { max_loaded_chunks: 0, ..StreamingConfig::default() },
         );
         assert!(requests.is_empty());
     }
@@ -174,13 +176,9 @@ mod tests {
     fn handles_chunk_coordinate_edges() {
         let requests = plan_chunk_requests(
             ChunkPosition { x: i32::MAX, z: i32::MIN },
-            StreamingConfig {
-                view_distance_chunks: 1,
-                preload_margin_chunks: 0,
-                ..StreamingConfig::default()
-            },
+            StreamingConfig { view_distance_chunks: 2, preload_margin_chunks: 0, ..StreamingConfig::default() },
         );
-        assert!(requests.iter().all(|request| request.position.x <= i32::MAX));
-        assert!(requests.iter().all(|request| request.position.z >= i32::MIN));
+        assert!(requests.iter().all(|r| r.position.x <= i32::MAX));
+        assert!(requests.iter().all(|r| r.position.z >= i32::MIN));
     }
 }
