@@ -76,7 +76,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Show estimated performance impact in settings.
 - [ ] Add low, balanced, and high device profiles.
 - [x] Add streaming manager with chunk lifecycle states.
-- [x] Add request deduplication (cancellation of already-running jobs remains planned).
+- [x] Add request deduplication and cooperative cancellation signaling (worker polling remains planned).
 - [x] Add bounded generation queue.
 - [x] Add cancellation signaling for obsolete in-flight jobs (terrain-worker polling remains planned).
 - [ ] Add per-frame generation time budget.
