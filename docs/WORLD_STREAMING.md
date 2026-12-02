@@ -53,3 +53,10 @@ This is scheduling metadata, not a worker pool: callers must perform generation 
 A dispatched generation job now carries a cancellation token backed by an atomic flag. When the player moves and a running job is no longer desired, the manager marks it `CancelPending` and signals the token. The worker should check `GenerationJob::is_cancelled()` during generation and stop at a safe point. The manager keeps that job counted against the concurrency limit until the caller acknowledges completion with `finish_cancelled_generation`.
 
 This is a cancellation contract, not a worker pool: the terrain generator does not exist yet, so no generation algorithm currently polls the token. A worker that ignores the token will continue occupying its slot until it reports completion.
+
+
+### Revisioned chunk block edits
+
+Each chunk now increments a content revision only when a block value actually changes. Callers can capture the revision associated with a save snapshot and acknowledge that exact revision later. If another edit happens while the snapshot is being written, acknowledging the older revision leaves the chunk dirty. World-coordinate get/set helpers also verify that the requested X/Z belongs to the chunk, including negative coordinates.
+
+This is in-memory dirty tracking only. There is no disk serializer, asynchronous save worker, or crash-safe persistence yet.
