@@ -22,7 +22,7 @@ pub enum ChunkLifecycle {
     CancelPending,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct TrackedChunk {
     pub request: ChunkRequest,
     pub lifecycle: ChunkLifecycle,
@@ -84,7 +84,8 @@ impl ChunkStreamingManager {
     }
 
     /// Reconciles desired chunks with tracked work. Repeated refreshes do not
-    /// enqueue duplicates. Obsolete work that has not started is discarded.
+    /// enqueue duplicates. Queued obsolete work is discarded; running work is
+    /// cooperatively cancelled and remains tracked until its worker acknowledges.
     pub fn refresh(&mut self, center: ChunkPosition) -> usize {
         let requests = plan_chunk_requests(center, self.config);
         let desired: HashSet<_> = requests.iter().map(|request| request.position).collect();
@@ -349,7 +350,10 @@ mod tests {
 
         manager.refresh(ChunkPosition { x: 100, z: 100 });
         assert!(job.is_cancelled());
-        assert_eq!(manager.lifecycle(position), Some(ChunkLifecycle::CancelPending));
+        assert_eq!(
+            manager.lifecycle(position),
+            Some(ChunkLifecycle::CancelPending)
+        );
         assert!(!manager.mark_generated(position));
         assert_eq!(manager.generating_count(), 1);
 
