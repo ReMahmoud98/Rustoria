@@ -22,7 +22,7 @@ pub enum ChunkLifecycle {
     CancelPending,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct TrackedChunk {
     pub request: ChunkRequest,
     pub lifecycle: ChunkLifecycle,
