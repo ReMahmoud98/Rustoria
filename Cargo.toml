@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/engine",
+    "crates/world",
+    "crates/renderer",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.75"
+
+[workspace.dependencies]
+rustoria-world = { path = "crates/world" }
+rustoria-renderer = { path = "crates/renderer" }
