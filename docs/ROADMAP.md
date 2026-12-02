@@ -75,6 +75,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [x] Add streaming manager with chunk lifecycle states.
 - [x] Add request deduplication (cancellation of already-running jobs remains planned).
 - [x] Add bounded generation queue.
+- [ ] Add cancellation signaling for obsolete in-flight jobs (implementation committed; awaiting green CI; terrain-worker polling remains planned).
 - [ ] Add per-frame generation time budget.
 - [ ] Add priority updates as player moves.
 - [ ] Add camera-frustum visibility selection.
@@ -96,7 +97,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Add caves after baseline terrain performance is measured.
 - [ ] Add biome distribution.
 - [ ] Make generation deterministic across reloads.
-- [ ] Add cancellation for obsolete generation jobs.
+- [ ] Integrate cancellation-token polling into the terrain generation worker (manager-side signaling is implemented; worker does not exist yet).
 - [ ] Benchmark generation time per chunk on ARMv7.
 
 ## G. Meshing and rendering performance
