@@ -357,9 +357,12 @@ mod tests {
         );
         assert!(!manager.mark_generated(position));
         assert_eq!(manager.generating_count(), 1);
+        let replacement_jobs = manager.take_generation_jobs(2);
+        assert_eq!(replacement_jobs.len(), 1);
+        assert_eq!(manager.generating_count(), 2);
 
         assert!(manager.finish_cancelled_generation(position));
-        assert_eq!(manager.generating_count(), 0);
+        assert_eq!(manager.generating_count(), 1);
         assert!(manager.lifecycle(position).is_none());
     }
 
