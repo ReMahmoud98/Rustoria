@@ -129,7 +129,10 @@ impl ChunkStreamingManager {
         let Some(tracked) = self.tracked.get_mut(&position) else {
             return false;
         };
-        if !matches!(tracked.lifecycle, ChunkLifecycle::Resident | ChunkLifecycle::Ready) {
+        if !matches!(
+            tracked.lifecycle,
+            ChunkLifecycle::Resident | ChunkLifecycle::Ready
+        ) {
             return false;
         }
         tracked.lifecycle = ChunkLifecycle::EvictPending;
