@@ -52,9 +52,12 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [x] Add unit tests for chunk indexing.
 - [ ] Add configurable world height strategy.
 - [ ] Add compact block palette storage.
-- [ ] Track dirty blocks and dirty chunk state.
+- [x] Track dirty chunk revisions and saved-state acknowledgement.
+- [x] Add world-coordinate block read/edit methods with chunk-boundary checks.
+- [ ] Track individual dirty block positions.
 - [x] Add tested per-chunk allocated block-payload byte reporting.
-- [ ] Track chunk revisions for save and mesh invalidation.
+- [x] Track chunk revisions for save invalidation.
+- [ ] Connect revision changes to mesh invalidation.
 - [ ] Add neighbor lookup across chunk boundaries.
 - [ ] Add safe block edit API.
 - [ ] Add block metadata/state representation.
@@ -187,7 +190,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 
 ## Current streaming-manager boundary
 
-The first manager tracks request/generation/residency/dirty/eviction metadata, deduplicates requests, and limits queued plus in-flight work using configured budgets. It does not yet run worker threads, generate terrain, cancel already-running jobs, save chunk bytes, or coordinate renderer/physics resources. Those remain separate tasks.\n\n## Execution rules
+The first manager tracks request/generation/residency/dirty/eviction metadata, deduplicates requests, and limits queued plus in-flight work using configured budgets. Obsolete in-flight jobs receive a cooperative cancellation signal and remain counted until the caller acknowledges completion. No worker thread or terrain generator exists yet, so there is not yet a worker polling that signal. Chunk block edits now carry content revisions and saved-snapshot acknowledgements, but no chunk bytes are written to disk yet. Renderer/physics resource coordination remains future work.\n\n## Execution rules
 
 1. Work in dependency order: ABI proof, renderer smoke test, streaming lifecycle, terrain, gameplay, persistence, then modding.
 2. Keep ARMv7 as the minimum performance target; do not optimize only for desktop CI.
