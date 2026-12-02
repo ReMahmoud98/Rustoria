@@ -184,7 +184,9 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Produce signed test APK after Android pipeline is verified.
 - [ ] Publish known limitations and compatibility matrix.
 
-## Current streaming-manager boundary\n\nThe first manager tracks request/generation/residency/dirty/eviction metadata, deduplicates requests, and limits queued plus in-flight work using configured budgets. It does not yet run worker threads, generate terrain, cancel already-running jobs, save chunk bytes, or coordinate renderer/physics resources. Those remain separate tasks.\n\n## Execution rules
+## Current streaming-manager boundary
+
+The first manager tracks request/generation/residency/dirty/eviction metadata, deduplicates requests, and limits queued plus in-flight work using configured budgets. It does not yet run worker threads, generate terrain, cancel already-running jobs, save chunk bytes, or coordinate renderer/physics resources. Those remain separate tasks.\n\n## Execution rules
 
 1. Work in dependency order: ABI proof, renderer smoke test, streaming lifecycle, terrain, gameplay, persistence, then modding.
 2. Keep ARMv7 as the minimum performance target; do not optimize only for desktop CI.
