@@ -4,6 +4,7 @@ pub mod block;
 pub mod chunk;
 pub mod manager;
 pub mod streaming;
+pub mod world;
 
 pub use block::Block;
 pub use chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
@@ -12,3 +13,4 @@ pub use manager::{
     TrackedChunk,
 };
 pub use streaming::{plan_chunk_requests, ChunkPriority, ChunkRequest, StreamingConfig};
+pub use world::{BlockEditError, BlockEditOutcome, World};
