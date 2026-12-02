@@ -44,6 +44,13 @@ impl ChunkStreamingManager {
         self.config
     }
 
+    /// Changes the planner's effective view radius for the next refresh.
+    /// Existing resident chunks are retained until a later eviction policy runs.
+    pub fn set_view_distance(&mut self, chunks: u32) -> u32 {
+        self.config.set_view_distance(chunks);
+        self.config.effective_view_distance()
+    }
+
     /// Reconciles desired chunks with tracked work. Repeated refreshes do not
     /// enqueue duplicates. Obsolete work that has not started is discarded.
     pub fn refresh(&mut self, center: ChunkPosition) -> usize {
@@ -211,6 +218,17 @@ mod tests {
         assert!(first > 0);
         assert_eq!(second, 0);
         assert_eq!(manager.queued_count(), first);
+    }
+
+    #[test]
+    fn changing_manager_view_distance_expands_next_refresh() {
+        let mut manager = ChunkStreamingManager::new(config());
+        manager.refresh(ChunkPosition::default());
+        let initial = manager.tracked_count();
+        assert_eq!(manager.set_view_distance(4), 4);
+        let added = manager.refresh(ChunkPosition::default());
+        assert!(added > 0);
+        assert!(manager.tracked_count() > initial);
     }
 
     #[test]
