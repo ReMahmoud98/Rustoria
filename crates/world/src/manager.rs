@@ -4,6 +4,10 @@
 //! meshing and GPU uploads are performed by later systems.
 
 use std::collections::{HashMap, HashSet, VecDeque};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
+};
 
 use crate::{plan_chunk_requests, ChunkPosition, ChunkRequest, StreamingConfig};
 
@@ -15,12 +19,40 @@ pub enum ChunkLifecycle {
     Resident,
     Dirty,
     EvictPending,
+    CancelPending,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TrackedChunk {
     pub request: ChunkRequest,
     pub lifecycle: ChunkLifecycle,
+    cancellation: Option<GenerationCancellationToken>,
+}
+
+/// Cooperative cancellation signal for a generation worker.
+#[derive(Clone, Debug)]
+pub struct GenerationCancellationToken(Arc<AtomicBool>);
+
+impl GenerationCancellationToken {
+    pub fn is_cancelled(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
+
+    fn cancel(&self) {
+        self.0.store(true, Ordering::Release);
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct GenerationJob {
+    pub request: ChunkRequest,
+    pub cancellation: GenerationCancellationToken,
+}
+
+impl GenerationJob {
+    pub fn is_cancelled(&self) -> bool {
+        self.cancellation.is_cancelled()
+    }
 }
 
 /// Deduplicates chunk requests and keeps the generation queue bounded.
@@ -58,7 +90,20 @@ impl ChunkStreamingManager {
         let desired: HashSet<_> = requests.iter().map(|request| request.position).collect();
 
         self.tracked.retain(|position, tracked| {
-            tracked.lifecycle != ChunkLifecycle::Requested || desired.contains(position)
+            if desired.contains(position) {
+                return true;
+            }
+            match tracked.lifecycle {
+                ChunkLifecycle::Requested => false,
+                ChunkLifecycle::Generating => {
+                    if let Some(token) = &tracked.cancellation {
+                        token.cancel();
+                    }
+                    tracked.lifecycle = ChunkLifecycle::CancelPending;
+                    true
+                }
+                _ => true,
+            }
         });
         self.generation_queue
             .retain(|position| self.tracked.contains_key(position));
@@ -78,6 +123,7 @@ impl ChunkStreamingManager {
                 TrackedChunk {
                     request,
                     lifecycle: ChunkLifecycle::Requested,
+                    cancellation: None,
                 },
             );
             self.generation_queue.push_back(request.position);
@@ -87,7 +133,7 @@ impl ChunkStreamingManager {
     }
 
     /// Starts at most the configured number of generation jobs per call.
-    pub fn take_generation_jobs(&mut self, requested_limit: usize) -> Vec<ChunkRequest> {
+    pub fn take_generation_jobs(&mut self, requested_limit: usize) -> Vec<GenerationJob> {
         let available_slots = self
             .config
             .max_generation_jobs
@@ -101,7 +147,12 @@ impl ChunkStreamingManager {
             if let Some(tracked) = self.tracked.get_mut(&position) {
                 if tracked.lifecycle == ChunkLifecycle::Requested {
                     tracked.lifecycle = ChunkLifecycle::Generating;
-                    jobs.push(tracked.request);
+                    let cancellation = GenerationCancellationToken(Arc::new(AtomicBool::new(false)));
+                    tracked.cancellation = Some(cancellation.clone());
+                    jobs.push(GenerationJob {
+                        request: tracked.request,
+                        cancellation,
+                    });
                 }
             }
         }
@@ -109,7 +160,26 @@ impl ChunkStreamingManager {
     }
 
     pub fn mark_generated(&mut self, position: ChunkPosition) -> bool {
-        self.transition(position, ChunkLifecycle::Generating, ChunkLifecycle::Ready)
+        let Some(tracked) = self.tracked.get_mut(&position) else {
+            return false;
+        };
+        if tracked.lifecycle != ChunkLifecycle::Generating {
+            return false;
+        }
+        tracked.lifecycle = ChunkLifecycle::Ready;
+        tracked.cancellation = None;
+        true
+    }
+
+    /// Acknowledges that a cancelled worker has stopped and releases its slot.
+    pub fn finish_cancelled_generation(&mut self, position: ChunkPosition) -> bool {
+        if self.tracked.get(&position).map(|chunk| chunk.lifecycle)
+            != Some(ChunkLifecycle::CancelPending)
+        {
+            return false;
+        }
+        self.tracked.remove(&position);
+        true
     }
 
     pub fn mark_resident(&mut self, position: ChunkPosition) -> bool {
@@ -175,7 +245,12 @@ impl ChunkStreamingManager {
     pub fn generating_count(&self) -> usize {
         self.tracked
             .values()
-            .filter(|chunk| chunk.lifecycle == ChunkLifecycle::Generating)
+            .filter(|chunk| {
+                matches!(
+                    chunk.lifecycle,
+                    ChunkLifecycle::Generating | ChunkLifecycle::CancelPending
+                )
+            })
             .count()
     }
 
@@ -250,7 +325,7 @@ mod tests {
         assert!(second.is_empty());
         assert_eq!(manager.generating_count(), 2);
 
-        assert!(manager.mark_generated(first[0].position));
+        assert!(manager.mark_generated(first[0].request.position));
         let third = manager.take_generation_jobs(1);
         assert_eq!(third.len(), 1);
         assert_eq!(manager.generating_count(), 2);
@@ -266,11 +341,29 @@ mod tests {
     }
 
     #[test]
+    fn obsolete_running_jobs_receive_cancellation_and_release_their_slot() {
+        let mut manager = ChunkStreamingManager::new(config());
+        manager.refresh(ChunkPosition::default());
+        let job = manager.take_generation_jobs(1).remove(0);
+        let position = job.request.position;
+
+        manager.refresh(ChunkPosition { x: 100, z: 100 });
+        assert!(job.is_cancelled());
+        assert_eq!(manager.lifecycle(position), Some(ChunkLifecycle::CancelPending));
+        assert!(!manager.mark_generated(position));
+        assert_eq!(manager.generating_count(), 1);
+
+        assert!(manager.finish_cancelled_generation(position));
+        assert_eq!(manager.generating_count(), 0);
+        assert!(manager.lifecycle(position).is_none());
+    }
+
+    #[test]
     fn lifecycle_requires_valid_transitions() {
         let mut manager = ChunkStreamingManager::new(config());
         manager.refresh(ChunkPosition::default());
         let request = manager.take_generation_jobs(1).remove(0);
-        let position = request.position;
+        let position = request.request.position;
         assert!(!manager.mark_resident(position));
         assert!(manager.mark_generated(position));
         assert!(manager.mark_resident(position));
@@ -281,7 +374,7 @@ mod tests {
     fn dirty_chunks_must_be_saved_before_eviction() {
         let mut manager = ChunkStreamingManager::new(config());
         manager.refresh(ChunkPosition::default());
-        let position = manager.take_generation_jobs(1).remove(0).position;
+        let position = manager.take_generation_jobs(1).remove(0).request.position;
         assert!(manager.mark_generated(position));
         assert!(manager.mark_resident(position));
         assert!(manager.mark_dirty(position));
