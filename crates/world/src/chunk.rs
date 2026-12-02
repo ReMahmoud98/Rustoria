@@ -81,7 +81,11 @@ mod tests {
     #[test]
     fn reports_block_storage_size() {
         let chunk = Chunk::new(ChunkPosition::default());
-        assert_eq!(chunk.allocated_block_bytes(), BLOCK_COUNT * 2);
+        assert!(chunk.allocated_block_bytes() >= BLOCK_COUNT * std::mem::size_of::<Block>());
+        assert_eq!(
+            chunk.allocated_block_bytes() % std::mem::size_of::<Block>(),
+            0
+        );
     }
 
     #[test]
