@@ -7,7 +7,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [x] Create the Rust workspace.
 - [x] Separate engine, world, and renderer crates.
 - [x] Add initial CI workflow.
-- [ ] Confirm CI is green on the current main commit (latest green run: 2d6712d; newer commits are being checked).
+- [ ] Confirm CI is green on the current main commit (latest verified green run: 8ebaa64; newer commits are awaiting a CI run).
 - [x] Add cargo fmt check.
 - [x] Add Clippy check for all targets.
 - [ ] Add dependency and license audit policy.
@@ -52,14 +52,14 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [x] Add unit tests for chunk indexing.
 - [ ] Add configurable world height strategy.
 - [ ] Add compact block palette storage.
-- [ ] Track dirty chunk revisions and saved-state acknowledgement (implementation committed; awaiting CI).
-- [ ] Add world-coordinate block read/edit methods with chunk-boundary checks (implementation committed; awaiting CI).
+- [ ] Track dirty chunk revisions and saved-state acknowledgement (implemented; awaiting CI).
+- [ ] Add world-coordinate block read/edit methods with chunk-boundary checks (implemented; awaiting CI).
 - [ ] Track individual dirty block positions.
 - [x] Add tested per-chunk allocated block-payload byte reporting.
-- [ ] Track chunk revisions for save invalidation (implementation committed; awaiting CI).
+- [ ] Track chunk revisions for save invalidation (implemented; awaiting CI).
 - [ ] Connect revision changes to mesh invalidation.
 - [ ] Add neighbor lookup across chunk boundaries.
-- [ ] Add safe block edit API.
+- [ ] Add safe block edit API (world-level API implemented; awaiting CI).
 - [ ] Add block metadata/state representation.
 - [ ] Add biome and dimension identifiers.
 
@@ -187,6 +187,10 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Define alpha acceptance criteria.
 - [ ] Produce signed test APK after Android pipeline is verified.
 - [ ] Publish known limitations and compatibility matrix.
+
+## Current world-storage boundary
+
+`World` owns only explicitly inserted chunks in an in-memory map. World-coordinate reads and edits route to the correct loaded chunk, including negative coordinates and chunk boundaries. Edits report missing chunks and invalid vertical coordinates instead of generating chunks implicitly. Per-chunk revisions and saved-snapshot acknowledgements support dirty tracking. There is no terrain generation, neighbor/mesh invalidation, disk serialization, asynchronous save, or eviction integration yet.
 
 ## Current streaming-manager boundary
 
