@@ -7,9 +7,9 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [x] Create the Rust workspace.
 - [x] Separate engine, world, and renderer crates.
 - [x] Add initial CI workflow.
-- [ ] Confirm CI is green on the current main commit.
-- [ ] Add cargo fmt check.
-- [ ] Add Clippy check for all targets.
+- [ ] Confirm CI is green on the current main commit (latest green run: 2d6712d; newer commits are being checked).
+- [x] Add cargo fmt check.
+- [x] Add Clippy check for all targets.
 - [ ] Add dependency and license audit policy.
 - [ ] Document minimum supported Rust version and toolchain pinning.
 - [ ] Add contribution and coding conventions.
@@ -53,7 +53,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Add configurable world height strategy.
 - [ ] Add compact block palette storage.
 - [ ] Track dirty blocks and dirty chunk state.
-- [ ] Add tested per-chunk allocated block-payload byte reporting (implementation committed; awaiting green CI).
+- [x] Add tested per-chunk allocated block-payload byte reporting.
 - [ ] Track chunk revisions for save and mesh invalidation.
 - [ ] Add neighbor lookup across chunk boundaries.
 - [ ] Add safe block edit API.
@@ -72,9 +72,9 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Apply changes live without restarting the world.
 - [ ] Show estimated performance impact in settings.
 - [ ] Add low, balanced, and high device profiles.
-- [ ] Add streaming manager with chunk lifecycle states (implementation committed; awaiting green CI).
-- [ ] Add request deduplication (implementation committed; awaiting green CI; cancellation of running jobs remains planned).
-- [ ] Add bounded generation queue (implementation committed; awaiting green CI).
+- [x] Add streaming manager with chunk lifecycle states.
+- [x] Add request deduplication (cancellation of already-running jobs remains planned).
+- [x] Add bounded generation queue.
 - [ ] Add per-frame generation time budget.
 - [ ] Add priority updates as player moves.
 - [ ] Add camera-frustum visibility selection.
