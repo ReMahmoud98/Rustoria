@@ -148,8 +148,7 @@ impl ChunkStreamingManager {
             if let Some(tracked) = self.tracked.get_mut(&position) {
                 if tracked.lifecycle == ChunkLifecycle::Requested {
                     tracked.lifecycle = ChunkLifecycle::Generating;
-                    let cancellation =
-                        GenerationCancellationToken(Arc::new(AtomicBool::new(false)));
+                    let cancellation = GenerationCancellationToken(Arc::new(AtomicBool::new(false)));
                     tracked.cancellation = Some(cancellation.clone());
                     jobs.push(GenerationJob {
                         request: tracked.request,
