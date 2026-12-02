@@ -71,9 +71,9 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Apply changes live without restarting the world.
 - [ ] Show estimated performance impact in settings.
 - [ ] Add low, balanced, and high device profiles.
-- [ ] Add streaming manager with chunk lifecycle states.
-- [ ] Add request deduplication and cancellation.
-- [ ] Add bounded generation queue.
+- [x] Add streaming manager with chunk lifecycle states.
+- [x] Add request deduplication (cancellation of already-running jobs remains planned).
+- [x] Add bounded generation queue (bounded by the configured tracked-chunk budget).
 - [ ] Add per-frame generation time budget.
 - [ ] Add priority updates as player moves.
 - [ ] Add camera-frustum visibility selection.
@@ -182,7 +182,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Produce signed test APK after Android pipeline is verified.
 - [ ] Publish known limitations and compatibility matrix.
 
-## Execution rules
+## Current streaming-manager boundary\n\nThe first manager tracks request/generation/residency/dirty/eviction metadata, deduplicates requests, and limits queued plus in-flight work using configured budgets. It does not yet run worker threads, generate terrain, cancel already-running jobs, save chunk bytes, or coordinate renderer/physics resources. Those remain separate tasks.\n\n## Execution rules
 
 1. Work in dependency order: ABI proof, renderer smoke test, streaming lifecycle, terrain, gameplay, persistence, then modding.
 2. Keep ARMv7 as the minimum performance target; do not optimize only for desktop CI.
