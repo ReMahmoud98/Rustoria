@@ -71,9 +71,9 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Apply changes live without restarting the world.
 - [ ] Show estimated performance impact in settings.
 - [ ] Add low, balanced, and high device profiles.
-- [x] Add streaming manager with chunk lifecycle states.
-- [x] Add request deduplication (cancellation of already-running jobs remains planned).
-- [x] Add bounded generation queue (bounded by the configured tracked-chunk budget).
+- [ ] Add streaming manager with chunk lifecycle states (implementation committed; awaiting green CI).
+- [ ] Add request deduplication (implementation committed; awaiting green CI; cancellation of running jobs remains planned).
+- [ ] Add bounded generation queue (implementation committed; awaiting green CI).
 - [ ] Add per-frame generation time budget.
 - [ ] Add priority updates as player moves.
 - [ ] Add camera-frustum visibility selection.
