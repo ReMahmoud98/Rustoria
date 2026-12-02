@@ -34,6 +34,8 @@ impl ChunkPosition {
 pub struct Chunk {
     position: ChunkPosition,
     blocks: Vec<Block>,
+    revision: u64,
+    saved_revision: u64,
 }
 
 impl Chunk {
@@ -41,6 +43,8 @@ impl Chunk {
         Self {
             position,
             blocks: vec![Block::AIR; BLOCK_COUNT],
+            revision: 0,
+            saved_revision: 0,
         }
     }
 
@@ -53,13 +57,43 @@ impl Chunk {
         self.blocks.capacity() * std::mem::size_of::<Block>()
     }
 
+    /// Current content revision, incremented only when a block value changes.
+    pub const fn revision(&self) -> u64 { self.revision }
+
+    /// Whether the current contents differ from the last acknowledged save.
+    pub const fn is_dirty(&self) -> bool { self.revision != self.saved_revision }
+
+    /// Acknowledge a saved snapshot without hiding edits made after that snapshot.
+    pub fn mark_saved(&mut self, saved_revision: u64) -> bool {
+        if saved_revision > self.revision || saved_revision <= self.saved_revision { return false; }
+        self.saved_revision = saved_revision;
+        true
+    }
+
+    /// Read using world X/Z coordinates; returns None outside this chunk or Y bounds.
+    pub fn get_world(&self, x: i32, y: usize, z: i32) -> Option<Block> {
+        if ChunkPosition::from_block(x, z) != self.position { return None; }
+        let (local_x, local_z) = ChunkPosition::local_block(x, z);
+        self.get(local_x, y, local_z)
+    }
+
+    /// Edit using world X/Z coordinates; returns false outside this chunk or Y bounds.
+    pub fn set_world(&mut self, x: i32, y: usize, z: i32, block: Block) -> bool {
+        if ChunkPosition::from_block(x, z) != self.position { return false; }
+        let (local_x, local_z) = ChunkPosition::local_block(x, z);
+        self.set(local_x, y, local_z, block)
+    }
+
     pub fn get(&self, x: usize, y: usize, z: usize) -> Option<Block> {
         Self::index(x, y, z).map(|index| self.blocks[index])
     }
 
     pub fn set(&mut self, x: usize, y: usize, z: usize, block: Block) -> bool {
         if let Some(index) = Self::index(x, y, z) {
-            self.blocks[index] = block;
+            if self.blocks[index] != block {
+                self.blocks[index] = block;
+                self.revision = self.revision.wrapping_add(1);
+            }
             true
         } else {
             false
@@ -77,6 +111,44 @@ impl Chunk {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edits_increment_revision_only_when_block_changes() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert_eq!(chunk.revision(), 0);
+        assert!(!chunk.is_dirty());
+        assert!(chunk.set(1, 2, 3, Block::STONE));
+        assert_eq!(chunk.revision(), 1);
+        assert!(chunk.is_dirty());
+        assert!(chunk.set(1, 2, 3, Block::STONE));
+        assert_eq!(chunk.revision(), 1);
+        assert!(chunk.set(1, 2, 3, Block::DIRT));
+        assert_eq!(chunk.revision(), 2);
+    }
+
+    #[test]
+    fn stale_save_acknowledgement_keeps_newer_edits_dirty() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert!(chunk.set(0, 1, 0, Block::STONE));
+        let snapshot = chunk.revision();
+        assert!(chunk.set(0, 1, 0, Block::DIRT));
+        assert!(chunk.mark_saved(snapshot));
+        assert!(chunk.is_dirty());
+        assert!(!chunk.mark_saved(chunk.revision() + 1));
+        assert!(chunk.mark_saved(chunk.revision()));
+        assert!(!chunk.is_dirty());
+        assert!(!chunk.mark_saved(chunk.revision()));
+    }
+
+    #[test]
+    fn world_coordinate_access_handles_negative_chunk_edges() {
+        let mut chunk = Chunk::new(ChunkPosition { x: -1, z: -2 });
+        assert!(chunk.set_world(-1, 4, -17, Block::GRASS));
+        assert_eq!(chunk.get_world(-1, 4, -17), Some(Block::GRASS));
+        assert_eq!(chunk.get_world(0, 4, -17), None);
+        assert!(!chunk.set_world(-1, CHUNK_HEIGHT, -17, Block::STONE));
+        assert_eq!(chunk.revision(), 1);
+    }
 
     #[test]
     fn reports_block_storage_size() {
