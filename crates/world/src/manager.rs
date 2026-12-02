@@ -81,7 +81,11 @@ impl ChunkStreamingManager {
 
     /// Starts at most the configured number of generation jobs per call.
     pub fn take_generation_jobs(&mut self, requested_limit: usize) -> Vec<ChunkRequest> {
-        let limit = requested_limit.min(self.config.max_generation_jobs);
+        let available_slots = self
+            .config
+            .max_generation_jobs
+            .saturating_sub(self.generating_count());
+        let limit = requested_limit.min(available_slots);
         let mut jobs = Vec::with_capacity(limit);
         while jobs.len() < limit {
             let Some(position) = self.generation_queue.pop_front() else {
@@ -215,6 +219,22 @@ mod tests {
         manager.refresh(ChunkPosition::default());
         let jobs = manager.take_generation_jobs(100);
         assert_eq!(jobs.len(), 2);
+        assert_eq!(manager.generating_count(), 2);
+    }
+
+    #[test]
+    fn repeated_dispatch_does_not_exceed_concurrency_limit() {
+        let mut manager = ChunkStreamingManager::new(config());
+        manager.refresh(ChunkPosition::default());
+        let first = manager.take_generation_jobs(2);
+        let second = manager.take_generation_jobs(2);
+        assert_eq!(first.len(), 2);
+        assert!(second.is_empty());
+        assert_eq!(manager.generating_count(), 2);
+
+        assert!(manager.mark_generated(first[0].position));
+        let third = manager.take_generation_jobs(1);
+        assert_eq!(third.len(), 1);
         assert_eq!(manager.generating_count(), 2);
     }
 
