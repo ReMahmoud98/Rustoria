@@ -53,6 +53,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Add configurable world height strategy.
 - [ ] Add compact block palette storage.
 - [ ] Track dirty blocks and dirty chunk state.
+- [ ] Add tested per-chunk allocated block-payload byte reporting (implementation committed; awaiting green CI).
 - [ ] Track chunk revisions for save and mesh invalidation.
 - [ ] Add neighbor lookup across chunk boundaries.
 - [ ] Add safe block edit API.
@@ -79,6 +80,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Add camera-frustum visibility selection.
 - [ ] Add optional occlusion culling after profiling.
 - [ ] Add resident chunk tracking and memory accounting.
+- [ ] Add total CPU chunk-payload byte budget and telemetry.
 - [ ] Add LRU and distance-based eviction.
 - [ ] Save modified chunks before eviction.
 - [ ] Avoid unloading chunks used by renderer or physics.
