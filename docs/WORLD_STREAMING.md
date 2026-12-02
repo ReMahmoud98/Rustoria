@@ -30,3 +30,19 @@ It does not yet load files, generate terrain, unload chunks, or render them. Tho
 - Concurrent generation jobs: 2.
 
 These are starting values, not performance guarantees. Device profiles and in-game settings should tune them after measurements on real hardware.
+
+
+## Stateful streaming manager
+
+The world crate now exposes `ChunkStreamingManager`. It reconciles planned requests, removes obsolete requests that have not started, deduplicates positions, and tracks these lifecycle states:
+
+- `Requested`: queued and waiting for a generation slot.
+- `Generating`: handed to the caller as a generation job.
+- `Ready`: generation completed; data is ready for later integration.
+- `Resident`: currently retained by the world.
+- `Dirty`: modified and must be saved before eviction.
+- `EvictPending`: approved for removal after external renderer/physics users release it.
+
+The manager limits each `take_generation_jobs` call to `max_generation_jobs` and caps tracked/queued entries at `max_loaded_chunks`. Repeated refreshes do not duplicate requests.
+
+This is scheduling metadata, not a worker pool: callers must perform generation and call the lifecycle methods when work completes. Disk persistence, actual cancellation of running jobs, memory-byte accounting, renderer/physics coordination, and automatic eviction policy are not implemented yet.
