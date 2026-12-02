@@ -43,6 +43,6 @@ The world crate now exposes `ChunkStreamingManager`. It reconciles planned reque
 - `Dirty`: modified and must be saved before eviction.
 - `EvictPending`: approved for removal after external renderer/physics users release it.
 
-The manager limits each `take_generation_jobs` call to `max_generation_jobs` and caps tracked/queued entries at `max_loaded_chunks`. Repeated refreshes do not duplicate requests.
+The manager enforces a global in-flight generation limit of `max_generation_jobs` across repeated dispatch calls, and caps tracked/queued entries at `max_loaded_chunks`. Repeated refreshes do not duplicate requests.
 
 This is scheduling metadata, not a worker pool: callers must perform generation and call the lifecycle methods when work completes. Disk persistence, actual cancellation of running jobs, memory-byte accounting, renderer/physics coordination, and automatic eviction policy are not implemented yet.
