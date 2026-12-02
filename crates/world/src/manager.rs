@@ -1,0 +1,260 @@
+//! Stateful, bounded lifecycle management for requested world chunks.
+//!
+//! This manager owns scheduling metadata only. Terrain generation, disk I/O,
+//! meshing and GPU uploads are performed by later systems.
+
+use std::collections::{HashMap, HashSet, VecDeque};
+
+use crate::{plan_chunk_requests, ChunkPosition, ChunkPriority, ChunkRequest, StreamingConfig};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ChunkLifecycle {
+    Requested,
+    Generating,
+    Ready,
+    Resident,
+    Dirty,
+    EvictPending,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct TrackedChunk {
+    pub request: ChunkRequest,
+    pub lifecycle: ChunkLifecycle,
+}
+
+/// Deduplicates chunk requests and keeps the generation queue bounded.
+#[derive(Debug)]
+pub struct ChunkStreamingManager {
+    config: StreamingConfig,
+    tracked: HashMap<ChunkPosition, TrackedChunk>,
+    generation_queue: VecDeque<ChunkPosition>,
+}
+
+impl ChunkStreamingManager {
+    pub fn new(config: StreamingConfig) -> Self {
+        Self {
+            config,
+            tracked: HashMap::new(),
+            generation_queue: VecDeque::new(),
+        }
+    }
+
+    pub const fn config(&self) -> StreamingConfig {
+        self.config
+    }
+
+    /// Reconciles desired chunks with tracked work. Repeated refreshes do not
+    /// enqueue duplicates. Obsolete work that has not started is discarded.
+    pub fn refresh(&mut self, center: ChunkPosition) -> usize {
+        let requests = plan_chunk_requests(center, self.config);
+        let desired: HashSet<_> = requests.iter().map(|request| request.position).collect();
+
+        self.tracked.retain(|position, tracked| {
+            tracked.lifecycle != ChunkLifecycle::Requested || desired.contains(position)
+        });
+        self.generation_queue
+            .retain(|position| self.tracked.contains_key(position));
+
+        let mut added = 0;
+        let queue_limit = self.config.max_loaded_chunks;
+        for request in requests {
+            if let Some(tracked) = self.tracked.get_mut(&request.position) {
+                tracked.request = request;
+                continue;
+            }
+            if self.tracked.len() >= queue_limit {
+                break;
+            }
+            self.tracked.insert(
+                request.position,
+                TrackedChunk {
+                    request,
+                    lifecycle: ChunkLifecycle::Requested,
+                },
+            );
+            self.generation_queue.push_back(request.position);
+            added += 1;
+        }
+        added
+    }
+
+    /// Starts at most the configured number of generation jobs per call.
+    pub fn take_generation_jobs(&mut self, requested_limit: usize) -> Vec<ChunkRequest> {
+        let limit = requested_limit.min(self.config.max_generation_jobs);
+        let mut jobs = Vec::with_capacity(limit);
+        while jobs.len() < limit {
+            let Some(position) = self.generation_queue.pop_front() else {
+                break;
+            };
+            if let Some(tracked) = self.tracked.get_mut(&position) {
+                if tracked.lifecycle == ChunkLifecycle::Requested {
+                    tracked.lifecycle = ChunkLifecycle::Generating;
+                    jobs.push(tracked.request);
+                }
+            }
+        }
+        jobs
+    }
+
+    pub fn mark_generated(&mut self, position: ChunkPosition) -> bool {
+        self.transition(position, ChunkLifecycle::Generating, ChunkLifecycle::Ready)
+    }
+
+    pub fn mark_resident(&mut self, position: ChunkPosition) -> bool {
+        self.transition(position, ChunkLifecycle::Ready, ChunkLifecycle::Resident)
+    }
+
+    pub fn mark_dirty(&mut self, position: ChunkPosition) -> bool {
+        let Some(tracked) = self.tracked.get_mut(&position) else {
+            return false;
+        };
+        if !matches!(tracked.lifecycle, ChunkLifecycle::Resident | ChunkLifecycle::Ready) {
+            return false;
+        }
+        tracked.lifecycle = ChunkLifecycle::Dirty;
+        true
+    }
+
+    /// Marks a modified chunk saved and safe to evict later.
+    pub fn mark_saved(&mut self, position: ChunkPosition) -> bool {
+        self.transition(position, ChunkLifecycle::Dirty, ChunkLifecycle::Resident)
+    }
+
+    /// Dirty chunks cannot enter eviction until their changes are saved.
+    pub fn begin_eviction(&mut self, position: ChunkPosition) -> bool {
+        let Some(tracked) = self.tracked.get_mut(&position) else {
+            return false;
+        };
+        if !matches!(tracked.lifecycle, ChunkLifecycle::Resident | ChunkLifecycle::Ready) {
+            return false;
+        }
+        tracked.lifecycle = ChunkLifecycle::EvictPending;
+        true
+    }
+
+    pub fn finish_eviction(&mut self, position: ChunkPosition) -> bool {
+        if self.tracked.get(&position).map(|chunk| chunk.lifecycle)
+            != Some(ChunkLifecycle::EvictPending)
+        {
+            return false;
+        }
+        self.tracked.remove(&position);
+        true
+    }
+
+    pub fn lifecycle(&self, position: ChunkPosition) -> Option<ChunkLifecycle> {
+        self.tracked.get(&position).map(|chunk| chunk.lifecycle)
+    }
+
+    pub fn tracked_count(&self) -> usize {
+        self.tracked.len()
+    }
+
+    pub fn queued_count(&self) -> usize {
+        self.generation_queue.len()
+    }
+
+    pub fn generating_count(&self) -> usize {
+        self.tracked
+            .values()
+            .filter(|chunk| chunk.lifecycle == ChunkLifecycle::Generating)
+            .count()
+    }
+
+    fn transition(
+        &mut self,
+        position: ChunkPosition,
+        from: ChunkLifecycle,
+        to: ChunkLifecycle,
+    ) -> bool {
+        let Some(tracked) = self.tracked.get_mut(&position) else {
+            return false;
+        };
+        if tracked.lifecycle != from {
+            return false;
+        }
+        tracked.lifecycle = to;
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config() -> StreamingConfig {
+        StreamingConfig {
+            view_distance_chunks: 2,
+            preload_margin_chunks: 0,
+            max_loaded_chunks: 128,
+            max_generation_jobs: 2,
+        }
+    }
+
+    #[test]
+    fn refresh_deduplicates_requests() {
+        let mut manager = ChunkStreamingManager::new(config());
+        let center = ChunkPosition::default();
+        let first = manager.refresh(center);
+        let second = manager.refresh(center);
+        assert!(first > 0);
+        assert_eq!(second, 0);
+        assert_eq!(manager.queued_count(), first);
+    }
+
+    #[test]
+    fn generation_jobs_obey_concurrency_limit() {
+        let mut manager = ChunkStreamingManager::new(config());
+        manager.refresh(ChunkPosition::default());
+        let jobs = manager.take_generation_jobs(100);
+        assert_eq!(jobs.len(), 2);
+        assert_eq!(manager.generating_count(), 2);
+    }
+
+    #[test]
+    fn stale_queued_requests_are_removed_on_refresh() {
+        let mut manager = ChunkStreamingManager::new(config());
+        manager.refresh(ChunkPosition::default());
+        manager.refresh(ChunkPosition { x: 100, z: 100 });
+        assert!(manager.queued_count() <= 13);
+        assert!(manager.lifecycle(ChunkPosition::default()).is_none());
+    }
+
+    #[test]
+    fn lifecycle_requires_valid_transitions() {
+        let mut manager = ChunkStreamingManager::new(config());
+        manager.refresh(ChunkPosition::default());
+        let request = manager.take_generation_jobs(1).remove(0);
+        let position = request.position;
+        assert!(!manager.mark_resident(position));
+        assert!(manager.mark_generated(position));
+        assert!(manager.mark_resident(position));
+        assert_eq!(manager.lifecycle(position), Some(ChunkLifecycle::Resident));
+    }
+
+    #[test]
+    fn dirty_chunks_must_be_saved_before_eviction() {
+        let mut manager = ChunkStreamingManager::new(config());
+        manager.refresh(ChunkPosition::default());
+        let position = manager.take_generation_jobs(1).remove(0).position;
+        assert!(manager.mark_generated(position));
+        assert!(manager.mark_resident(position));
+        assert!(manager.mark_dirty(position));
+        assert!(!manager.begin_eviction(position));
+        assert!(manager.mark_saved(position));
+        assert!(manager.begin_eviction(position));
+        assert!(manager.finish_eviction(position));
+        assert!(manager.lifecycle(position).is_none());
+    }
+
+    #[test]
+    fn queue_and_tracked_entries_respect_budget() {
+        let mut cfg = config();
+        cfg.max_loaded_chunks = 5;
+        let mut manager = ChunkStreamingManager::new(cfg);
+        manager.refresh(ChunkPosition::default());
+        assert_eq!(manager.tracked_count(), 5);
+        assert_eq!(manager.queued_count(), 5);
+    }
+}
