@@ -58,28 +58,44 @@ impl Chunk {
     }
 
     /// Current content revision, incremented only when a block value changes.
-    pub const fn revision(&self) -> u64 { self.revision }
+    pub const fn revision(&self) -> u64 {
+        self.revision
+    }
 
     /// Whether the current contents differ from the last acknowledged save.
-    pub const fn is_dirty(&self) -> bool { self.revision != self.saved_revision }
+    pub const fn is_dirty(&self) -> bool {
+        self.revision != self.saved_revision
+    }
 
     /// Acknowledge a saved snapshot without hiding edits made after that snapshot.
     pub fn mark_saved(&mut self, saved_revision: u64) -> bool {
-        if saved_revision > self.revision || saved_revision <= self.saved_revision { return false; }
+        if saved_revision > self.revision || saved_revision <= self.saved_revision {
+            return false;
+        }
         self.saved_revision = saved_revision;
         true
     }
 
     /// Read using world X/Z coordinates; returns None outside this chunk or Y bounds.
     pub fn get_world(&self, x: i32, y: usize, z: i32) -> Option<Block> {
-        if ChunkPosition::from_block(x, z) != self.position { return None; }
+        if ChunkPosition::from_block(x, z) != self.position {
+            return None;
+        }
         let (local_x, local_z) = ChunkPosition::local_block(x, z);
         self.get(local_x, y, local_z)
     }
 
     /// Edit using world X/Z coordinates; returns false outside this chunk or Y bounds.
-    pub fn set_world(&mut self, x: i32, y: usize, z: i32, block: Block) -> bool {
-        if ChunkPosition::from_block(x, z) != self.position { return false; }
+    pub fn set_world(
+        &mut self,
+        x: i32,
+        y: usize,
+        z: i32,
+        block: Block,
+    ) -> bool {
+        if ChunkPosition::from_block(x, z) != self.position {
+            return false;
+        }
         let (local_x, local_z) = ChunkPosition::local_block(x, z);
         self.set(local_x, y, local_z, block)
     }
