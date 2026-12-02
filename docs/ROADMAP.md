@@ -75,7 +75,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [x] Add streaming manager with chunk lifecycle states.
 - [x] Add request deduplication (cancellation of already-running jobs remains planned).
 - [x] Add bounded generation queue.
-- [ ] Add cancellation signaling for obsolete in-flight jobs (implementation committed; awaiting green CI; terrain-worker polling remains planned).
+- [x] Add cancellation signaling for obsolete in-flight jobs (terrain-worker polling remains planned).
 - [ ] Add per-frame generation time budget.
 - [ ] Add priority updates as player moves.
 - [ ] Add camera-frustum visibility selection.
