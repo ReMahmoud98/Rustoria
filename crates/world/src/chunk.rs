@@ -89,7 +89,10 @@ mod tests {
 
     #[test]
     fn maps_negative_coordinates_correctly() {
-        assert_eq!(ChunkPosition::from_block(-1, -17), ChunkPosition { x: -1, z: -2 });
+        assert_eq!(
+            ChunkPosition::from_block(-1, -17),
+            ChunkPosition { x: -1, z: -2 }
+        );
         assert_eq!(ChunkPosition::local_block(-1, -17), (15, 15));
     }
 }
