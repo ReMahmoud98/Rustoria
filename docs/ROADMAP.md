@@ -52,11 +52,11 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [x] Add unit tests for chunk indexing.
 - [ ] Add configurable world height strategy.
 - [ ] Add compact block palette storage.
-- [x] Track dirty chunk revisions and saved-state acknowledgement.
-- [x] Add world-coordinate block read/edit methods with chunk-boundary checks.
+- [ ] Track dirty chunk revisions and saved-state acknowledgement (implementation committed; awaiting CI).
+- [ ] Add world-coordinate block read/edit methods with chunk-boundary checks (implementation committed; awaiting CI).
 - [ ] Track individual dirty block positions.
 - [x] Add tested per-chunk allocated block-payload byte reporting.
-- [x] Track chunk revisions for save invalidation.
+- [ ] Track chunk revisions for save invalidation (implementation committed; awaiting CI).
 - [ ] Connect revision changes to mesh invalidation.
 - [ ] Add neighbor lookup across chunk boundaries.
 - [ ] Add safe block edit API.
