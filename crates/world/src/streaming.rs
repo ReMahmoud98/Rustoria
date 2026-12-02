@@ -217,7 +217,11 @@ mod tests {
                 ..StreamingConfig::default()
             },
         );
-        assert!(requests.iter().all(|r| r.position.x <= i32::MAX));
-        assert!(requests.iter().all(|r| r.position.z >= i32::MIN));
+        assert!(requests
+            .iter()
+            .all(|r| r.position.x >= i32::MAX - 2));
+        assert!(requests
+            .iter()
+            .all(|r| r.position.z <= i32::MIN + 2));
     }
 }
