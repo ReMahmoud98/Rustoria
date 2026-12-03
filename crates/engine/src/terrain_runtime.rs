@@ -341,7 +341,7 @@ impl TerrainRuntime {
         stats.total_payload_bytes >= self.memory_budget_bytes.saturating_mul(4) / 5
     }
 
-    /// Reports reserved CPU payload capacities; allocator/map overhead and GPU copies are excluded.
+    /// Reports CPU payload capacities plus conservative worker-snapshot estimates; allocator/map overhead and GPU copies are excluded.
     pub fn memory_stats(&self) -> TerrainMemoryStats {
         const ESTIMATED_CHUNK_BYTES: usize = 32 * 1024;
         let chunk_payload_bytes = self.world.allocated_block_bytes();
