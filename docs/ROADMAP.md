@@ -65,7 +65,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 ### Engine/runtime integration
 - [x] Guard block edits through `TerrainRuntime::set_block`; dirty chunks are protected from eviction.
 - [x] Save dirty chunks through generic `WorldStorage` and reconcile successful save lifecycle states.
-- [ ] Introduce an owned world-session API with explicit create, load, tick, edit, save, close, and dispose lifecycle.
+- [x] Introduce an owned synchronous world-session core with create, load, edit, insert/remove chunk, save, close, and reopen lifecycle; failed saves remain retryable and do not acknowledge dirty chunks. (Tick/dispose scheduling and gameplay integration remain.)
 - [ ] Load persisted chunks into the session and register their streaming lifecycle as resident.
 - [ ] Connect the JNI SAF adapter to the owned session; use safe handle ownership and reject stale/double-disposed handles.
 - [ ] Keep JNI calls synchronous only within a valid Java call context; if storage runs on a worker, invoke JNI from that Java worker thread or attach it correctly.
