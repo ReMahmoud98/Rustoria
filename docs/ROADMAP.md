@@ -37,6 +37,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] JNI-backed Rust `WorldStorage` adapter and isolated diagnostic round-trip.
 - [x] Confirm isolated Rust↔SAF diagnostic on the target ARMv7 phone (previously reported by user).
 - [ ] Test supported Android DocumentsProviders for create, query, rename, delete, open, sync, and persisted grants. (Still requires device/provider matrix testing.)
+- [ ] Complete the documented emulator/physical-device SAF matrix in `docs/SAF_TEST_MATRIX.md`; distinguish injected provider denial from actual persisted-grant revocation.
 - [ ] Fault-inject every write stage: temp creation, partial stream write, fsync, old-file rename, new-file rename, rollback, and backup restore.
 - [ ] Define cleanup policy for stale `.tmp` files; never delete the only recoverable `.bak` copy.
 - [x] Reject duplicate same-name documents and wrong-type name collisions during SAF lookup/bootstrap; provider document-ID changes after rename still require matrix testing.
