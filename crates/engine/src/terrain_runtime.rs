@@ -4,17 +4,16 @@
 //! This is the first engine-side integration seam. It deliberately does not
 //! own Android threads, GPU resources, persistence, or player input yet.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
-use rustoria_renderer::{
-    build_chunk_mesh_greedy_with_neighbors, ChunkMesh, ChunkNeighbors, MeshBuildQueue, Particle,
-    ParticleSettings, ParticleSystem, ParticleTickReport,
-};
+use rustoria_renderer::{ChunkMesh, MeshBuildQueue, Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
 use rustoria_world::{
     Block, BlockEditError, BlockEditResult, ChunkLifecycle, ChunkPosition, ChunkStreamingManager,
     StreamingConfig, TerrainGenerationError, TerrainGenerator, World, WorldPersistenceError,
     WorldStorage,
 };
+
+use crate::{MeshBuildInput, MeshWorkerPool, MAX_MESH_WORKERS};
 
 /// User-facing performance controls connected to actual engine work.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -46,6 +45,7 @@ pub struct TerrainTickReport {
     pub cancelled_chunks: usize,
     pub failed_chunks: usize,
     pub meshes_built: usize,
+    pub mesh_jobs_submitted: usize,
     pub loaded_chunks: usize,
     pub queued_meshes: usize,
     pub evicted_chunks: usize,
@@ -88,6 +88,8 @@ pub struct TerrainRuntime {
     streaming: ChunkStreamingManager,
     world: World,
     mesh_queue: MeshBuildQueue,
+    mesh_workers: MeshWorkerPool,
+    mesh_jobs_in_flight: HashSet<ChunkPosition>,
     meshes: HashMap<ChunkPosition, ChunkMesh>,
     particles: ParticleSystem,
     generation_budget: usize,
@@ -103,6 +105,9 @@ impl TerrainRuntime {
             streaming: ChunkStreamingManager::new(config),
             world: World::new(),
             mesh_queue: MeshBuildQueue::new(mesh_capacity),
+            // Two workers limit CPU contention and cloned chunk memory on ARMv7.
+            mesh_workers: MeshWorkerPool::new(2.min(MAX_MESH_WORKERS), 8),
+            mesh_jobs_in_flight: HashSet::with_capacity(10),
             meshes: HashMap::new(),
             particles: ParticleSystem::new(ParticleSettings::default()),
             generation_budget: config.max_generation_jobs,
@@ -424,42 +429,46 @@ impl TerrainRuntime {
             }
         }
 
+        // Commit only completed results whose target and neighbor revisions still
+        // match the live world. A stale result is discarded and queued again.
+        let completed = self.mesh_workers.drain_completed(self.mesh_budget);
+        let mut meshes_built = 0;
+        for result in completed {
+            let position = result.position();
+            self.mesh_jobs_in_flight.remove(&position);
+            if result.is_current(&self.world) {
+                self.meshes.insert(position, result.into_mesh());
+                self.streaming.mark_resident(position);
+                meshes_built += 1;
+            } else if self.world.get_chunk(position).is_some() {
+                self.mesh_queue.enqueue(position);
+            }
+        }
+
+        // Snapshot and submit a bounded number of jobs. The live World remains
+        // owned by this thread; workers receive cloned immutable chunk inputs.
         let mut pending = Vec::with_capacity(self.mesh_budget);
         self.mesh_queue
             .drain_budget_into(self.mesh_budget, &mut pending);
-        let mut meshes_built = 0;
+        let mut mesh_jobs_submitted = 0;
         for position in pending {
-            let Some(chunk) = self.world.get_chunk(position) else {
+            if self.mesh_jobs_in_flight.contains(&position) {
+                continue;
+            }
+            let Some(input) = MeshBuildInput::capture(&self.world, position) else {
                 continue;
             };
-            let west = position
-                .x
-                .checked_sub(1)
-                .and_then(|x| self.world.get_chunk(ChunkPosition { x, z: position.z }));
-            let east = position
-                .x
-                .checked_add(1)
-                .and_then(|x| self.world.get_chunk(ChunkPosition { x, z: position.z }));
-            let north = position
-                .z
-                .checked_sub(1)
-                .and_then(|z| self.world.get_chunk(ChunkPosition { x: position.x, z }));
-            let south = position
-                .z
-                .checked_add(1)
-                .and_then(|z| self.world.get_chunk(ChunkPosition { x: position.x, z }));
-            let mesh = build_chunk_mesh_greedy_with_neighbors(
-                chunk,
-                ChunkNeighbors {
-                    west,
-                    east,
-                    north,
-                    south,
-                },
-            );
-            self.meshes.insert(position, mesh);
-            self.streaming.mark_resident(position);
-            meshes_built += 1;
+            match self.mesh_workers.try_submit(input) {
+                Ok(()) => {
+                    self.mesh_jobs_in_flight.insert(position);
+                    mesh_jobs_submitted += 1;
+                }
+                Err(_input) => {
+                    // Never lose work when the worker queue is full or closed.
+                    self.mesh_queue.enqueue(position);
+                    break;
+                }
+            }
         }
 
         let out_of_range_evictions = self.evict_out_of_range(center);
@@ -472,6 +481,7 @@ impl TerrainRuntime {
             cancelled_chunks,
             failed_chunks,
             meshes_built,
+            mesh_jobs_submitted,
             loaded_chunks: self.world.chunk_count(),
             queued_meshes: self.mesh_queue.len(),
             evicted_chunks,
