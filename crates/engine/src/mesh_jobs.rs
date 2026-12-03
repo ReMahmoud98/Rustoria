@@ -4,8 +4,11 @@
 //! the live World. Results must be validated on the world-owning thread before
 //! their mesh is installed or uploaded.
 
+use std::sync::atomic::AtomicBool;
+
 use rustoria_renderer::{
-    build_chunk_mesh_greedy_with_neighbors, ChunkMesh, ChunkNeighbors,
+    build_chunk_mesh_greedy_with_neighbors,
+    build_chunk_mesh_greedy_with_neighbors_cancellable, ChunkMesh, ChunkNeighbors,
 };
 use rustoria_world::{Chunk, ChunkPosition, World};
 
@@ -76,6 +79,26 @@ impl MeshBuildInput {
             revisions: self.revisions,
         }
     }
+
+    /// Performs greedy meshing but abandons the result when the worker pool is
+    /// shutting down. Cancellation is checked between face slices.
+    pub fn build_cancellable(self, cancellation: &AtomicBool) -> Option<MeshBuildResult> {
+        let mesh = build_chunk_mesh_greedy_with_neighbors_cancellable(
+            &self.center,
+            ChunkNeighbors {
+                west: self.west.as_ref(),
+                east: self.east.as_ref(),
+                north: self.north.as_ref(),
+                south: self.south.as_ref(),
+            },
+            cancellation,
+        )?;
+        Some(MeshBuildResult {
+            position: self.position,
+            mesh,
+            revisions: self.revisions,
+        })
+    }
 }
 
 impl MeshBuildResult {
@@ -107,6 +130,15 @@ fn revision_for(world: &World, position: Option<ChunkPosition>) -> ChunkRevision
 mod tests {
     use super::*;
     use rustoria_world::Block;
+
+    #[test]
+    fn cancelled_mesh_build_returns_no_result() {
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(ChunkPosition::default()));
+        let input = MeshBuildInput::capture(&world, ChunkPosition::default()).unwrap();
+        let cancelled = std::sync::atomic::AtomicBool::new(true);
+        assert!(input.build_cancellable(&cancelled).is_none());
+    }
 
     #[test]
     fn result_is_current_when_all_captured_chunks_are_unchanged() {
