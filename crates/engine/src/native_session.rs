@@ -299,6 +299,59 @@ mod tests {
     }
 
     #[test]
+    fn leaving_nearest_gpu_set_queues_removal_before_forgetting_residency() {
+        let mut session = NativeTerrainSession::new(18);
+        for x in -7..=7 {
+            let position = ChunkPosition { x, z: 0 };
+            session.runtime.meshes.insert(
+                position,
+                crate::renderer::ChunkMesh { vertices: Vec::new(), indices: Vec::new() },
+            );
+            session.runtime.mesh_revisions.insert(position, 1);
+        }
+        let far = ChunkPosition { x: 100, z: 0 };
+        session.runtime.meshes.insert(
+            far,
+            crate::renderer::ChunkMesh { vertices: Vec::new(), indices: Vec::new() },
+        );
+        session.runtime.mesh_revisions.insert(far, 1);
+        session.uploaded_mesh_revisions.insert(far, 1);
+
+        session.tick(ChunkPosition::default());
+
+        assert_eq!(session.peek_gpu_removal(), Some(far));
+        assert!(!session.uploaded_mesh_revisions.contains_key(&far));
+    }
+
+    #[test]
+    fn full_gpu_removal_queue_retains_residency_until_a_slot_opens() {
+        let mut session = NativeTerrainSession::new(19);
+        for x in -7..=7 {
+            let position = ChunkPosition { x, z: 0 };
+            session.runtime.meshes.insert(
+                position,
+                crate::renderer::ChunkMesh { vertices: Vec::new(), indices: Vec::new() },
+            );
+            session.runtime.mesh_revisions.insert(position, 1);
+        }
+        let far = ChunkPosition { x: 100, z: 0 };
+        session.runtime.meshes.insert(
+            far,
+            crate::renderer::ChunkMesh { vertices: Vec::new(), indices: Vec::new() },
+        );
+        session.runtime.mesh_revisions.insert(far, 1);
+        session.uploaded_mesh_revisions.insert(far, 1);
+        for index in 0..MAX_PENDING_GPU_REMOVALS {
+            session.pending_gpu_removals.push_back(ChunkPosition { x: 1_000 + index as i32, z: 0 });
+        }
+
+        session.tick(ChunkPosition::default());
+
+        assert_eq!(session.pending_gpu_removals.len(), MAX_PENDING_GPU_REMOVALS);
+        assert!(session.uploaded_mesh_revisions.contains_key(&far));
+    }
+
+    #[test]
     fn unacknowledged_mesh_upload_is_offered_again_after_next_tick() {
         let mut session = NativeTerrainSession::new(21);
         let position = ChunkPosition { x: 3, z: -2 };
