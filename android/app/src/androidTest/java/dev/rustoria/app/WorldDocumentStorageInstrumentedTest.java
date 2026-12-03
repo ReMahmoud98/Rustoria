@@ -129,6 +129,26 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void failedManifestReplacementRecoversPreviousCommittedManifest() throws Exception {
+        byte[] previous = new byte[] {3, 1, 4, 1, 5};
+        byte[] attempted = new byte[] {9, 2, 6, 5, 3};
+        storage.commitManifest(previous);
+
+        TestDocumentsProvider.setFailInstall(context, true);
+        TestDocumentsProvider.setFailRollback(context, true);
+        try {
+            storage.commitManifest(attempted);
+            fail("Expected manifest commit replacement to fail");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("replacement"));
+        }
+
+        TestDocumentsProvider.setFailInstall(context, false);
+        TestDocumentsProvider.setFailRollback(context, false);
+        assertArrayEquals(previous, storage.readCommittedManifest());
+    }
+
+    @Test
     public void generationScopedStorageRejectsNonPositiveGeneration() throws Exception {
         try {
             storage.writeGenerationMetadata(0L, new byte[] {1});
