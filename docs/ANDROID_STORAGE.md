@@ -42,7 +42,12 @@ storage adapters without changing the world format.
 
 ## Current implementation status
 
-This document records a product and architecture requirement. SAF integration,
-folder selection UI, persisted URI grants, file operations, atomic replacement,
-and recovery are not implemented yet. No world data is currently written to
-device storage.
+The Rust world crate now has a backend-neutral `WorldStorage` contract,
+revision-aware save/load orchestration, and a desktop/test filesystem adapter.
+The desktop adapter is deliberately excluded from Android builds.
+
+The Android SAF adapter is still not implemented. The remaining Android work
+includes the shared-folder picker, persisted URI grants, mapping logical world
+files through document-tree operations, provider-compatible atomic replacement,
+and real device verification. The Rust save orchestration is ready to consume
+that adapter, but this does not yet mean the Android app writes world data.
