@@ -29,7 +29,10 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
     }
 
     fn read_named(&mut self, name: &str) -> Result<Option<Vec<u8>>, String> {
-        let java_name = self.env.new_string(name).map_err(|error| error.to_string())?;
+        let java_name = self
+            .env
+            .new_string(name)
+            .map_err(|error| error.to_string())?;
         let value = self
             .env
             .call_method(
@@ -51,7 +54,10 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
 
     fn write_named(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
         let java_name = self.env.new_string(name).map_err(|error| error.to_string())?;
-        let java_bytes = self.env.byte_array_from_slice(bytes).map_err(|error| error.to_string())?;
+        let java_bytes = self
+            .env
+            .byte_array_from_slice(bytes)
+            .map_err(|error| error.to_string())?;
         self.env
             .call_method(
                 &self.storage,
@@ -76,7 +82,10 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
             return Err("Java storage returned a null chunk coordinate array".to_owned());
         }
         let array = jni::objects::JIntArray::from(object);
-        let length = self.env.get_array_length(&array).map_err(|error| error.to_string())?;
+        let length = self
+            .env
+            .get_array_length(&array)
+            .map_err(|error| error.to_string())?;
         if length % 2 != 0 {
             return Err("Java storage returned an incomplete chunk coordinate pair".to_owned());
         }
@@ -86,7 +95,10 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
             .map_err(|error| error.to_string())?;
         Ok(coordinates
             .chunks_exact(2)
-            .map(|pair| ChunkPosition { x: pair[0], z: pair[1] })
+            .map(|pair| ChunkPosition {
+                x: pair[0],
+                z: pair[1],
+            })
             .collect())
     }
 }
@@ -109,10 +121,7 @@ impl WorldStorage for JniWorldStorage<'_, '_> {
 
 /// Runs the real Rust save/load orchestration through the Java SAF adapter.
 /// The diagnostic world is isolated under the supplied adapter's world ID.
-pub(crate) fn verify_storage_round_trip(
-    env: &mut JNIEnv,
-    storage: JObject,
-) -> Result<(), String> {
+pub(crate) fn verify_storage_round_trip(env: &mut JNIEnv, storage: JObject) -> Result<(), String> {
     let mut backend = JniWorldStorage::new(env, storage);
     let position = ChunkPosition { x: -2, z: 3 };
     let mut chunk = Chunk::new(position);
