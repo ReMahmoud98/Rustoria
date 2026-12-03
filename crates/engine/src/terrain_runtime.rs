@@ -8,11 +8,33 @@ use std::collections::HashMap;
 
 use rustoria_renderer::{
     build_chunk_mesh_greedy_with_neighbors, ChunkMesh, ChunkNeighbors, MeshBuildQueue,
+    Particle, ParticleSettings, ParticleSystem, ParticleTickReport,
 };
 use rustoria_world::{
     ChunkLifecycle, ChunkPosition, ChunkStreamingManager, StreamingConfig, TerrainGenerationError,
     TerrainGenerator, World,
 };
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+/// User-facing performance controls connected to actual engine work.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PerformanceSettings {
+    pub render_distance_chunks: u32,
+    pub generation_budget_per_tick: usize,
+    pub mesh_budget_per_tick: usize,
+    pub particles: ParticleSettings,
+}
+
+impl Default for PerformanceSettings {
+    fn default() -> Self {
+        Self {
+            render_distance_chunks: 4,
+            generation_budget_per_tick: 2,
+            mesh_budget_per_tick: 2,
+            particles: ParticleSettings::default(),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainTickReport {
@@ -35,6 +57,7 @@ pub struct TerrainRuntime {
     world: World,
     mesh_queue: MeshBuildQueue,
     meshes: HashMap<ChunkPosition, ChunkMesh>,
+    particles: ParticleSystem,
     generation_budget: usize,
     mesh_budget: usize,
 }
@@ -48,9 +71,35 @@ impl TerrainRuntime {
             world: World::new(),
             mesh_queue: MeshBuildQueue::new(mesh_capacity),
             meshes: HashMap::new(),
+            particles: ParticleSystem::new(ParticleSettings::default()),
             generation_budget: config.max_generation_jobs,
             mesh_budget,
         }
+    }
+
+    /// Applies validated settings to streaming, meshing, and particle systems.
+    pub fn apply_performance_settings(&mut self, mut settings: PerformanceSettings) -> PerformanceSettings {
+        settings.render_distance_chunks = settings.render_distance_chunks.clamp(2, 16);
+        settings.generation_budget_per_tick = settings.generation_budget_per_tick.clamp(1, 4);
+        settings.mesh_budget_per_tick = settings.mesh_budget_per_tick.clamp(1, 8);
+        let effective_distance = self.streaming.set_view_distance(settings.render_distance_chunks);
+        settings.render_distance_chunks = effective_distance;
+        self.generation_budget = settings.generation_budget_per_tick;
+        self.mesh_budget = settings.mesh_budget_per_tick;
+        self.particles.set_settings(settings.particles);
+        settings
+    }
+
+    pub fn spawn_particle(&mut self, particle: Particle) -> bool {
+        self.particles.spawn(particle)
+    }
+
+    pub fn tick_particles(&mut self, delta_seconds: f32) -> ParticleTickReport {
+        self.particles.tick(delta_seconds)
+    }
+
+    pub fn particles(&self) -> &ParticleSystem {
+        &self.particles
     }
 
     pub fn set_view_distance(&mut self, chunks: u32) -> u32 {
@@ -222,6 +271,44 @@ mod tests {
 
         let position = ChunkPosition::default();
         assert_eq!(first.mesh(position), second.mesh(position));
+    }
+
+    #[test]
+    fn performance_settings_change_real_streaming_mesh_and_particle_limits() {
+        let mut runtime = TerrainRuntime::new(7, compact_config(), 0);
+        let applied = runtime.apply_performance_settings(PerformanceSettings {
+            render_distance_chunks: 99,
+            generation_budget_per_tick: 99,
+            mesh_budget_per_tick: 99,
+            particles: ParticleSettings {
+                max_particles: 12,
+                spawn_budget_per_tick: 3,
+                ..ParticleSettings::default()
+            },
+        });
+        assert_eq!(applied.render_distance_chunks, 16);
+        assert_eq!(applied.generation_budget_per_tick, 4);
+        assert_eq!(applied.mesh_budget_per_tick, 8);
+        assert_eq!(runtime.particles().capacity(), 12);
+        let report = runtime.tick(ChunkPosition::default());
+        assert!(report.generated_chunks <= 4);
+        assert!(report.meshes_built <= 8);
+    }
+
+    #[test]
+    fn particle_simulation_is_available_through_engine_runtime() {
+        let mut runtime = TerrainRuntime::new(1, compact_config(), 1);
+        let particle = Particle {
+            position: [0.0, 1.0, 0.0],
+            velocity: [0.0, 1.0, 0.0],
+            age_seconds: 0.0,
+            lifetime_seconds: 1.0,
+            size: 0.1,
+        };
+        assert!(runtime.spawn_particle(particle));
+        let report = runtime.tick_particles(0.016);
+        assert_eq!(report.updated, 1);
+        assert_eq!(runtime.particles().len(), 1);
     }
 
     #[test]
