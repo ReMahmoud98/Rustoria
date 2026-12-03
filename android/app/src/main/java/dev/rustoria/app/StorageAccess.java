@@ -34,7 +34,7 @@ final class StorageAccess {
         }
 
         Uri rootDocument = DocumentsContract.buildDocumentUriUsingTree(
-                treeUri, DocumentsContract.getDocumentId(treeUri));
+                treeUri, treeId);
         Uri rustoria = findOrCreateDirectory(context.getContentResolver(), treeUri, rootDocument, ROOT_NAME);
 
         findOrCreateDirectory(context.getContentResolver(), treeUri, rustoria, "Worlds");
