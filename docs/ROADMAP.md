@@ -44,7 +44,7 @@ Verification evidence:
 - [x] Package the shared library in an armeabi-v7a debug APK.
 - [x] Add native loading and JNI smoke-call code to the diagnostic activity.
 - [x] Add branded launcher icon, app name, and prototype landing screen.
-- [ ] Verify updated APK installation and native loading on a physical ARMv7 phone.
+- [ ] Verify updated APK installation and native loading on a physical ARMv7 phone.\n- [ ] Verify SAF folder selection, persisted permission, and directory creation on a physical phone.
 - [ ] Verify cold start, shutdown, pause/resume, touch, and back navigation.
 - [ ] Record APK size and startup time.
 - [ ] Add a phone-side build guide for Termux where feasible.
@@ -136,7 +136,7 @@ Verification evidence:
 - [x] Add tests for world round-trip, dirty-only saves, failed writes, and validation.
 - [x] Save world seed and terrain settings through the persistence API.
 - [x] Save chunk data individually and save dirty chunks by revision.
-- [ ] Implement Android SAF adapter for the user-selected shared internal-storage folder.
+- [x] Add SAF shared-storage root picker, persist read/write URI permission, and prepare Rustoria/Worlds, Mods, and Backups folders.\n- [ ] Implement SAF document read/write adapter and bridge it to Rust WorldStorage.
 - [ ] Add shared-folder picker and persist URI permissions.
 - [ ] Add whole-world journal/manifest transaction and crash recovery.
 - [ ] Save player state and add autosave scheduling.
@@ -144,7 +144,7 @@ Verification evidence:
 - [ ] Add world format migration strategy.
 - [ ] Benchmark chunk compression.
 
-Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Android app does not save worlds yet.
+Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Android app does not save worlds yet. The current SAF milestone only prepares and remembers the folder structure; it does not yet read or write world data.
 
 ## J. Modding foundation
 
