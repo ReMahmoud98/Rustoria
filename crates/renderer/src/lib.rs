@@ -1,10 +1,10 @@
-pub mod particles;
-pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
-
 //! Renderer boundary and memory-conscious CPU voxel meshing.
 //!
 //! Mesh vertices use byte-sized chunk-local coordinates and RGB channels.
 //! Four vertices plus six u32 indices describe each visible quad.
+
+pub mod particles;
+pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
 
 use std::collections::{HashSet, VecDeque};
 
