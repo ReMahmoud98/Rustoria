@@ -125,6 +125,16 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Memory reporting is explicitly documented as CPU payload estimation rather than RSS/PSS: it uses vector capacities and bounded worker estimates, while excluding map/deque metadata, allocator fragmentation, thread stacks, session transfer scratch, and GPU-driver allocations. Those exclusions remain part of the device profiling checklist.
 - Mesh snapshot revisions and epoch checks remain in place; the complete cancellation/eviction race audit and worker shutdown timing still require focused tests.
 
+## Phase E implementation notes (validation pending)
+
+- Legacy full-world loading now rejects storage listings above the 1,024-chunk runtime resident bound before allocating the World map. Filesystem and SAF adapters enforce the same listing bound; the JNI adapter checks coordinate-array length before allocating its Rust vector.
+- Filesystem reads are bounded to the exact format-specific maximum for metadata/chunk records and use a max-plus-one read to detect oversized files. Filesystem writes reject non-exact encoded sizes before replacing a good document.
+- SAF reads/writes now use format-specific bounds: 19-byte metadata, fixed-size chunk records, and a bounded manifest up to the format's 65,536-entry ceiling. Invalid/truncated writes are rejected before the backup/rename transaction begins.
+- Snapshot sessions reject insertion beyond the 512-chunk full-snapshot limit before growing their in-memory world; save also checks this bound before allocating revision snapshots. Snapshot loading reserves the verified World map capacity.
+- Manifest generation IDs are now limited to the signed 64-bit range used by Android document APIs, with validation on both encode and decode. Save-queue capacity is clamped to 64 and preallocated within that bound.
+- The legacy filesystem write contract now documents post-rename durability ambiguity accurately: an error never exposes partial bytes, the previous version remains or is recoverable, and dirty state is not acknowledged until success.
+- Added source-only boundary/failure regression cases for oversized listings/files, malformed writes, snapshot chunk limits, manifest generation range, and save-queue capacity. Phase E remains open pending execution and Android SAF fault-injection/device verification.
+
 ## Current checkpoint
 
 - [x] Reusable bounded direct-buffer mesh transfer is present; Rust scratch bytes are copied synchronously under the session lock.
