@@ -104,6 +104,8 @@ pub struct TerrainRuntime {
     mesh_epochs: HashMap<ChunkPosition, u64>,
     next_mesh_epoch: u64,
     meshes: HashMap<ChunkPosition, ChunkMesh>,
+    mesh_revisions: HashMap<ChunkPosition, u64>,
+    next_mesh_revision: u64,
     particles: ParticleSystem,
     generation_budget: usize,
     mesh_budget: usize,
@@ -127,6 +129,8 @@ impl TerrainRuntime {
             mesh_epochs: HashMap::with_capacity(config.max_loaded_chunks),
             next_mesh_epoch: 0,
             meshes: HashMap::new(),
+            mesh_revisions: HashMap::with_capacity(config.max_loaded_chunks),
+            next_mesh_revision: 0,
             particles: ParticleSystem::new(ParticleSettings::default()),
             generation_budget: config.max_generation_jobs,
             mesh_budget,
@@ -191,6 +195,12 @@ impl TerrainRuntime {
 
     pub fn mesh_count(&self) -> usize {
         self.meshes.len()
+    }
+
+    /// Monotonic content revision for a ready CPU mesh. A renderer can retain
+    /// its GPU buffer until this value changes instead of re-uploading every frame.
+    pub fn mesh_revision(&self, position: ChunkPosition) -> Option<u64> {
+        self.mesh_revisions.get(&position).copied()
     }
 
     /// Copies a ready chunk mesh into a reusable, non-indexed GLES-friendly
@@ -421,6 +431,7 @@ impl TerrainRuntime {
             let had_in_flight_mesh = self.mesh_jobs_in_flight.contains_key(&position);
             let (_, impact) = self.world.remove_chunk_with_impact(position);
             self.meshes.remove(&position);
+            self.mesh_revisions.remove(&position);
             self.enqueue_topology_impact(impact);
             if !had_in_flight_mesh {
                 self.mesh_epochs.remove(&position);
@@ -479,6 +490,7 @@ impl TerrainRuntime {
             let had_in_flight_mesh = self.mesh_jobs_in_flight.contains_key(&position);
             let (_, impact) = self.world.remove_chunk_with_impact(position);
             self.meshes.remove(&position);
+            self.mesh_revisions.remove(&position);
             self.enqueue_topology_impact(impact);
             if !had_in_flight_mesh {
                 self.mesh_epochs.remove(&position);
@@ -589,6 +601,8 @@ impl TerrainRuntime {
                 && result.is_current(&self.world)
             {
                 self.meshes.insert(position, result.into_mesh());
+                self.next_mesh_revision = self.next_mesh_revision.wrapping_add(1).max(1);
+                self.mesh_revisions.insert(position, self.next_mesh_revision);
                 self.streaming.mark_resident(position);
                 meshes_built += 1;
             } else if self.world.get_chunk(position).is_some() {
