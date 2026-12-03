@@ -332,5 +332,4 @@ mod tests {
         ));
         assert!(manager.finish_cancelled_generation(position));
     }
-
 }
