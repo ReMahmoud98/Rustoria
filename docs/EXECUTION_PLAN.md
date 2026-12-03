@@ -1,5 +1,9 @@
 
 
+## Manifest-pinned session loading
+
+Added `load_snapshot_for_manifest` so callers that have already selected and parsed a committed manifest can load exactly that generation without rereading the mutable manifest pointer. `WorldSession::load` now uses this path, removing a small selection/load race where two manifest reads could otherwise refer to different generations. A regression test was added for loading the earlier pinned generation after a newer generation is committed. The test has not been run.
+
 ## Bounded save scheduler core
 
 Added `WorldSaveQueue` in the portable world crate. It enforces one active writer, bounded pending capacity, per-world request coalescing, priority upgrades, one follow-up request while a world is being saved, explicit full-queue reporting, and stale-ticket protection. Failed saves are surfaced without immediate retry loops so the application layer can retain dirty state and apply a deliberate retry/backoff policy.
