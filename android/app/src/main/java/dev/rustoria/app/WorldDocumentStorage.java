@@ -33,8 +33,9 @@ import java.util.regex.Pattern;
 final class WorldDocumentStorage {
     private static final String DIR_MIME = DocumentsContract.Document.MIME_TYPE_DIR;
     private static final String FILE_MIME = "application/octet-stream";
-    // Defensive ceiling: a corrupt or hostile document must not exhaust the phone's heap.
-    private static final int MAX_WORLD_FILE_BYTES = 16 * 1024 * 1024;
+    private static final int WORLD_METADATA_BYTES = 19;
+    private static final int CHUNK_FILE_BYTES = 18 + 16 * 64 * 16 * 2;
+    private static final int MAX_MANIFEST_FILE_BYTES = 28 + 65_536 * 16 + 8;
     // Keep provider listings and the JNI coordinate array bounded on low-memory devices.
     private static final int MAX_WORLD_CHUNKS = 1_024;
     private static final Pattern CHUNK_NAME =
@@ -257,12 +258,14 @@ final class WorldDocumentStorage {
         if (file == null) return null;
         try (java.io.InputStream input = resolver.openInputStream(file)) {
             if (input == null) throw new FileNotFoundException("Could not open " + name);
-            java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+            int maximum = maximumFileBytes(name);
+            java.io.ByteArrayOutputStream output =
+                    new java.io.ByteArrayOutputStream(Math.min(maximum, 8192));
             byte[] buffer = new byte[8192];
             int count;
             while ((count = input.read(buffer)) != -1) {
-                if (output.size() > MAX_WORLD_FILE_BYTES - count) {
-                    throw new IOException("World file exceeds the 16 MiB safety limit: " + name);
+                if (count > maximum - output.size()) {
+                    throw new IOException("World file exceeds its format-specific size limit: " + name);
                 }
                 output.write(buffer, 0, count);
             }
@@ -277,10 +280,22 @@ final class WorldDocumentStorage {
     }
 
     private void writeAtomic(String name, byte[] bytes) throws IOException {
-        if (bytes != null && bytes.length > MAX_WORLD_FILE_BYTES) {
-            throw new IOException("World file exceeds the 16 MiB safety limit: " + name);
+        if (bytes != null && bytes.length > maximumFileBytes(name)) {
+            throw new IOException("World file exceeds its format-specific size limit: " + name);
         }
         replacement.replace(name, bytes);
+    }
+
+    private static int maximumFileBytes(String name) throws IOException {
+        if ("world.manifest".equals(name)) return MAX_MANIFEST_FILE_BYTES;
+        if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
+            return WORLD_METADATA_BYTES;
+        }
+        if (CHUNK_NAME.matcher(name).matches()
+                || GENERATION_CHUNK_NAME.matcher(name).matches()) {
+            return CHUNK_FILE_BYTES;
+        }
+        throw new IOException("Unsupported world storage file name.");
     }
 
     private Uri findOrCreateDirectory(Uri parent, String name) throws IOException {
