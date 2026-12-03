@@ -331,6 +331,7 @@ public final class GlesPreviewActivity extends Activity {
                 }
                 int buffer = existing == null ? 0 : existing.buffer;
                 if (buffer == 0) {
+                    glBufferScratch[0] = 0;
                     GLES20.glGenBuffers(1, glBufferScratch, 0);
                     buffer = glBufferScratch[0];
                     if (buffer == 0) continue;
