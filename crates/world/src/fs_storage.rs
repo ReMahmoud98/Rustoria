@@ -63,18 +63,26 @@ impl WorldStorage for FsWorldStorage {
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing parent folder"))?;
         fs::create_dir_all(parent)?;
 
-        let sequence = TEMP_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
         let file_name = destination
             .file_name()
             .and_then(|name| name.to_str())
             .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid file name"))?;
-        let temporary = parent.join(format!(".{file_name}.tmp-{sequence}"));
 
-        let write_result = (|| {
-            let mut file = OpenOptions::new()
+        let (temporary, mut file) = loop {
+            let sequence = TEMP_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+            let candidate = parent.join(format!(".{file_name}.tmp-{sequence}"));
+            match OpenOptions::new()
                 .write(true)
                 .create_new(true)
-                .open(&temporary)?;
+                .open(&candidate)
+            {
+                Ok(file) => break (candidate, file),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error),
+            }
+        };
+
+        let write_result = (|| {
             file.write_all(bytes)?;
             file.sync_all()?;
             drop(file);
