@@ -10,7 +10,9 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -31,6 +33,8 @@ final class WorldDocumentStorage {
     private static final String FILE_MIME = "application/octet-stream";
     // Defensive ceiling: a corrupt or hostile document must not exhaust the phone's heap.
     private static final int MAX_WORLD_FILE_BYTES = 16 * 1024 * 1024;
+    // Keep provider listings and the JNI coordinate array bounded on low-memory devices.
+    private static final int MAX_WORLD_CHUNKS = 65_536;
     private static final Pattern CHUNK_NAME =
             Pattern.compile("chunk_(-?\\d+)_(-?\\d+)\\.rstc");
 
@@ -104,6 +108,7 @@ final class WorldDocumentStorage {
 
     synchronized List<int[]> listChunks() throws IOException {
         List<int[]> result = new ArrayList<>();
+        Set<Long> seenCoordinates = new HashSet<>();
         Uri children = childrenUri(worldDirectory);
         String[] projection = {
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME
@@ -115,14 +120,25 @@ final class WorldDocumentStorage {
             while (cursor.moveToNext()) {
                 Matcher matcher = CHUNK_NAME.matcher(cursor.getString(nameColumn));
                 if (matcher.matches()) {
+                    final int x;
+                    final int z;
                     try {
-                        result.add(new int[] {
-                                Integer.parseInt(matcher.group(1)),
-                                Integer.parseInt(matcher.group(2))
-                        });
-                    } catch (NumberFormatException ignored) {
-                        // Ignore malformed filenames; never interpret them as chunks.
+                        x = Integer.parseInt(matcher.group(1));
+                        z = Integer.parseInt(matcher.group(2));
+                    } catch (NumberFormatException error) {
+                        throw new IOException("Chunk filename contains coordinates outside the supported range: "
+                                + cursor.getString(nameColumn), error);
                     }
+                    long key = ((long) x << 32) ^ (z & 0xffff_ffffL);
+                    if (!seenCoordinates.add(key)) {
+                        throw new IOException("Duplicate chunk coordinates found in world storage: "
+                                + x + ", " + z);
+                    }
+                    if (result.size() >= MAX_WORLD_CHUNKS) {
+                        throw new IOException("World contains more than the supported "
+                                + MAX_WORLD_CHUNKS + " chunk files.");
+                    }
+                    result.add(new int[] {x, z});
                 }
             }
         } catch (SecurityException error) {
