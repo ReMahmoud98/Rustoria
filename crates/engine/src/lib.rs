@@ -301,12 +301,14 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy(
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
     _env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
     center_x: jint, center_z: jint, frame_interval_ns: jni::sys::jlong,
+    target_frame_ns: jni::sys::jlong,
 ) -> jint {
     let Some(pointer) = native_session_ptr(handle) else { return 0; };
     let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
     session.tick_with_frame_interval(
         ChunkPosition { x: center_x, z: center_z },
         frame_interval_ns.max(0) as u64,
+        target_frame_ns.max(0) as u64,
     ) as jint
 }
 
