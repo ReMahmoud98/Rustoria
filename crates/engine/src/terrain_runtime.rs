@@ -62,6 +62,22 @@ pub struct TerrainMemoryStats {
     pub meshes: usize,
 }
 
+/// Why a runtime block edit could not be safely applied.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TerrainEditError {
+    Block(BlockEditError),
+    ChunkNotEditable {
+        position: ChunkPosition,
+        lifecycle: Option<ChunkLifecycle>,
+    },
+}
+
+impl From<BlockEditError> for TerrainEditError {
+    fn from(error: BlockEditError) -> Self {
+        Self::Block(error)
+    }
+}
+
 /// Owns the first end-to-end CPU terrain pipeline.
 ///
 /// Work is explicitly budgeted per call. Generation is synchronous for now;
@@ -162,14 +178,36 @@ impl TerrainRuntime {
         y: usize,
         z: i32,
         block: Block,
-    ) -> Result<BlockEditResult, BlockEditError> {
+    ) -> Result<BlockEditResult, TerrainEditError> {
+        let position = ChunkPosition::from_block(x, z);
+        if self.world.get_chunk(position).is_none() {
+            return Err(BlockEditError::MissingChunk { position }.into());
+        }
+
+        // Do not mutate world data unless the streaming lifecycle can protect
+        // the edited chunk from eviction until a durable save is acknowledged.
+        let lifecycle = self.streaming.lifecycle(position);
+        if !matches!(
+            lifecycle,
+            Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident | ChunkLifecycle::Dirty)
+        ) {
+            return Err(TerrainEditError::ChunkNotEditable {
+                position,
+                lifecycle,
+            });
+        }
+
         let result = self.world.set_block_with_impact(x, y, z, block)?;
-        if let Some(position) = result.impact.changed_chunk {
+        if let Some(changed_position) = result.impact.changed_chunk {
             if matches!(
-                self.streaming.lifecycle(position),
+                lifecycle,
                 Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
-            ) {
-                self.streaming.mark_dirty(position);
+            ) && !self.streaming.mark_dirty(changed_position)
+            {
+                return Err(TerrainEditError::ChunkNotEditable {
+                    position: changed_position,
+                    lifecycle: self.streaming.lifecycle(changed_position),
+                });
             }
             self.mesh_queue.enqueue_edit_impact(result.impact);
         }
