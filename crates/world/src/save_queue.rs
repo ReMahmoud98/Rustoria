@@ -131,6 +131,24 @@ impl WorldSaveQueue {
         Ok(SaveRequestOutcome::Queued { ticket })
     }
 
+    /// Cancels queued work for one world and removes its coalesced follow-up.
+    ///
+    /// An already-running writer is never cancelled: its storage/session handle
+    /// must remain alive until the matching ticket is completed with finish().
+    pub fn cancel_pending(&mut self, world: WorldSaveKey) -> bool {
+        let previous_len = self.pending.len();
+        self.pending.retain(|job| job.world != world);
+        let mut cancelled = self.pending.len() != previous_len;
+        if self
+            .active_follow_up
+            .is_some_and(|(active_world, _)| active_world == world)
+        {
+            self.active_follow_up = None;
+            cancelled = true;
+        }
+        cancelled
+    }
+
     /// Reserves the next job. No second job can be dispatched until finish().
     pub fn take_next(&mut self) -> Option<SaveJob> {
         if self.in_flight.is_some() {
@@ -247,6 +265,33 @@ mod tests {
         );
         assert_eq!(queue.pending_count(), 1);
         assert_eq!(queue.in_flight(), Some(active));
+    }
+
+    #[test]
+    fn cancellation_removes_pending_world_without_affecting_active_writer() {
+        let mut queue = WorldSaveQueue::new(3);
+        queue.request(WorldSaveKey(1), SaveReason::Close).unwrap();
+        queue.request(WorldSaveKey(2), SaveReason::Autosave).unwrap();
+        let active = queue.take_next().unwrap();
+
+        assert_eq!(active.world, WorldSaveKey(1));
+        assert!(queue.cancel_pending(WorldSaveKey(2)));
+        assert_eq!(queue.pending_count(), 0);
+        assert_eq!(queue.in_flight(), Some(active));
+        assert!(!queue.cancel_pending(WorldSaveKey(2)));
+    }
+
+    #[test]
+    fn cancellation_during_active_save_removes_only_its_follow_up() {
+        let mut queue = WorldSaveQueue::new(2);
+        queue.request(WorldSaveKey(8), SaveReason::Autosave).unwrap();
+        let active = queue.take_next().unwrap();
+        queue.request(WorldSaveKey(8), SaveReason::Close).unwrap();
+
+        assert!(queue.cancel_pending(WorldSaveKey(8)));
+        assert_eq!(queue.in_flight(), Some(active));
+        assert!(!queue.finish(active, true).unwrap().follow_up_queued);
+        assert!(queue.is_idle());
     }
 
     #[test]
