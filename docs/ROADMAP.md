@@ -281,3 +281,10 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [ ] User-visible claims match implemented behavior.
 - [ ] Roadmap and execution plan are updated with completed work and remaining limitations.
 - [ ] No final/release APK is declared ready solely because CI packaged a debug smoke APK.
+
+
+### Revision-safe background mesh jobs
+- Added an owned mesh input that snapshots the target chunk and its four horizontal neighbors, so CPU meshing can move to a bounded worker without borrowing the live world.
+- Each result carries target/neighbor presence and content revisions; the world-owning thread must reject stale results before installing or uploading the mesh.
+- This is an execution seam only: the current terrain tick remains synchronous, and no worker pool or render-thread handoff is wired yet.
+- Regression coverage was added for target edits and neighbor appearance/removal. Tests and builds have intentionally not been run.
