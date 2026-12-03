@@ -151,9 +151,7 @@ impl TerrainRuntime {
             generation_job_scratch: Vec::with_capacity(
                 MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS,
             ),
-            mesh_result_scratch: Vec::with_capacity(
-                MOBILE_MESH_WORKERS + MOBILE_MESH_QUEUE_CAPACITY,
-            ),
+            mesh_result_scratch: Vec::with_capacity(MOBILE_MESH_WORKERS),
             pending_mesh_scratch: Vec::with_capacity(mesh_capacity),
             chunk_position_scratch: Vec::with_capacity(config.max_loaded_chunks),
             mesh_epochs: HashMap::with_capacity(config.max_loaded_chunks),
