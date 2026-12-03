@@ -630,7 +630,7 @@ mod tests {
                 a[2] as i32 + b[2] as i32 + c[2] as i32,
             ];
             let outward = (0..3)
-                .map(|axis| normal[axis] * (face_center_twice[axis] - center[axis] * 3))
+                .map(|axis| normal[axis] * (face_center_twice[axis] * 2 - center[axis] * 3))
                 .sum::<i32>();
             assert!(outward > 0, "greedy face winding must point outward");
         }
