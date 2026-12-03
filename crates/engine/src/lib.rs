@@ -382,6 +382,16 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRe
 
 #[cfg(target_os = "android")]
 #[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeRecordFrameInterval(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, interval_ns: jni::sys::jlong,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.record_frame_interval_ns(interval_ns.max(0) as u64) as jni::sys::jboolean
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeFrameMetrics(
     mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
 ) -> jni::sys::jintArray {
