@@ -372,7 +372,7 @@ impl TerrainRuntime {
         // A worker can hold a greedy-mesh result in addition to its five
         // cloned chunk snapshots. Reserve a conservative result allowance
         // close to the maximum packed upload size plus vertex/index overhead.
-        const ESTIMATED_MESH_RESULT_BYTES: usize = 2 * 1024 * 1024;
+        const ESTIMATED_MESH_RESULT_BYTES: usize = 8 * 1024 * 1024;
         let chunk_payload_bytes = self.world.allocated_block_bytes();
         let mesh_payload_bytes = self.meshes.values().fold(0usize, |total, mesh| {
             total.saturating_add(mesh.allocated_bytes())
@@ -1153,7 +1153,7 @@ mod tests {
             .insert(ChunkPosition::default(), 1);
         let with_mesh_job = runtime.memory_stats().worker_payload_bytes;
 
-        assert!(with_mesh_job >= baseline + 2 * 1024 * 1024);
+        assert!(with_mesh_job >= baseline + 8 * 1024 * 1024);
     }
 
     #[test]
