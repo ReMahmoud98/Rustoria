@@ -11,7 +11,8 @@ use rustoria_renderer::{
     ChunkMesh, MeshBuildQueue, Particle, ParticleSettings, ParticleSystem, ParticleTickReport,
 };
 use rustoria_world::{
-    Block, BlockEditError, BlockEditResult, ChunkLifecycle, ChunkPosition, ChunkStreamingManager,
+    Block, BlockEditError, BlockEditImpact, BlockEditResult, ChunkLifecycle, ChunkPosition,
+    ChunkStreamingManager, ChunkTopologyImpact,
     StreamingConfig, TerrainGenerationError, TerrainGenerator, World, WorldPersistenceError,
     WorldStorage,
 };
@@ -98,7 +99,9 @@ pub struct TerrainRuntime {
     world: World,
     mesh_queue: MeshBuildQueue,
     mesh_workers: MeshWorkerPool,
-    mesh_jobs_in_flight: HashSet<ChunkPosition>,
+    mesh_jobs_in_flight: HashMap<ChunkPosition, u64>,
+    mesh_epochs: HashMap<ChunkPosition, u64>,
+    next_mesh_epoch: u64,
     meshes: HashMap<ChunkPosition, ChunkMesh>,
     particles: ParticleSystem,
     generation_budget: usize,
@@ -119,7 +122,9 @@ impl TerrainRuntime {
             mesh_queue: MeshBuildQueue::new(mesh_capacity),
             // Two workers limit CPU contention and cloned chunk memory on ARMv7.
             mesh_workers: MeshWorkerPool::new(2.min(MAX_MESH_WORKERS), 8),
-            mesh_jobs_in_flight: HashSet::with_capacity(10),
+            mesh_jobs_in_flight: HashMap::with_capacity(10),
+            mesh_epochs: HashMap::with_capacity(config.max_loaded_chunks),
+            next_mesh_epoch: 0,
             meshes: HashMap::new(),
             particles: ParticleSystem::new(ParticleSettings::default()),
             generation_budget: config.max_generation_jobs,
@@ -227,7 +232,7 @@ impl TerrainRuntime {
                     lifecycle: self.streaming.lifecycle(changed_position),
                 });
             }
-            self.mesh_queue.enqueue_edit_impact(result.impact);
+            self.enqueue_edit_impact(result.impact);
         }
         Ok(result)
     }
@@ -288,6 +293,47 @@ impl TerrainRuntime {
         }
     }
 
+    fn bump_mesh_epoch(&mut self, position: ChunkPosition) -> u64 {
+        self.next_mesh_epoch = self.next_mesh_epoch.wrapping_add(1);
+        if self.next_mesh_epoch == 0 {
+            self.next_mesh_epoch = 1;
+        }
+        self.mesh_epochs.insert(position, self.next_mesh_epoch);
+        self.next_mesh_epoch
+    }
+
+    fn enqueue_mesh_positions(
+        &mut self,
+        positions: impl IntoIterator<Item = ChunkPosition>,
+    ) -> usize {
+        let mut added = 0;
+        for position in positions {
+            self.bump_mesh_epoch(position);
+            if self.mesh_queue.enqueue(position) {
+                added += 1;
+            }
+        }
+        added
+    }
+
+    fn enqueue_edit_impact(&mut self, impact: BlockEditImpact) -> usize {
+        let mut positions = Vec::with_capacity(3);
+        if let Some(position) = impact.changed_chunk {
+            positions.push(position);
+        }
+        positions.extend(impact.neighbor_chunks_to_remesh.into_iter().flatten());
+        self.enqueue_mesh_positions(positions)
+    }
+
+    fn enqueue_topology_impact(&mut self, impact: ChunkTopologyImpact) -> usize {
+        let mut positions = Vec::with_capacity(5);
+        if let Some(position) = impact.chunk_to_build {
+            positions.push(position);
+        }
+        positions.extend(impact.neighbors_to_remesh.into_iter().flatten());
+        self.enqueue_mesh_positions(positions)
+    }
+
     /// Releases clean chunks that have left the complete view + preload window.
     ///
     /// This runs independently of memory pressure: otherwise clean resident
@@ -325,9 +371,14 @@ impl TerrainRuntime {
             if !self.streaming.begin_eviction(position) {
                 continue;
             }
+            self.bump_mesh_epoch(position);
+            let had_in_flight_mesh = self.mesh_jobs_in_flight.contains_key(&position);
             let (_, impact) = self.world.remove_chunk_with_impact(position);
             self.meshes.remove(&position);
-            self.mesh_queue.enqueue_topology_impact(impact);
+            self.enqueue_topology_impact(impact);
+            if !had_in_flight_mesh {
+                self.mesh_epochs.remove(&position);
+            }
             if self.streaming.finish_eviction(position) {
                 evicted += 1;
             }
@@ -478,13 +529,21 @@ impl TerrainRuntime {
         let mut meshes_built = 0;
         for result in completed {
             let position = result.position();
-            self.mesh_jobs_in_flight.remove(&position);
-            if result.is_current(&self.world) {
+            let submitted_epoch = self.mesh_jobs_in_flight.remove(&position);
+            let current_epoch = self.mesh_epochs.get(&position).copied();
+            if submitted_epoch.is_some()
+                && submitted_epoch == current_epoch
+                && result.is_current(&self.world)
+            {
                 self.meshes.insert(position, result.into_mesh());
                 self.streaming.mark_resident(position);
                 meshes_built += 1;
             } else if self.world.get_chunk(position).is_some() {
+                // Epochs also reject a result from a chunk that was unloaded and
+                // reinserted with a coincidentally identical revision number.
                 self.mesh_queue.enqueue(position);
+            } else {
+                self.mesh_epochs.remove(&position);
             }
         }
 
@@ -495,7 +554,7 @@ impl TerrainRuntime {
             .drain_budget_into(self.mesh_budget, &mut pending);
         let mut mesh_jobs_submitted = 0;
         for position in pending {
-            if self.mesh_jobs_in_flight.contains(&position) {
+            if self.mesh_jobs_in_flight.contains_key(&position) {
                 continue;
             }
             let Some(input) = MeshBuildInput::capture(&self.world, position) else {
@@ -503,7 +562,8 @@ impl TerrainRuntime {
             };
             match self.mesh_workers.try_submit(input) {
                 Ok(()) => {
-                    self.mesh_jobs_in_flight.insert(position);
+                    let epoch = self.mesh_epochs.get(&position).copied().unwrap_or(0);
+                    self.mesh_jobs_in_flight.insert(position, epoch);
                     mesh_jobs_submitted += 1;
                 }
                 Err(_input) => {
