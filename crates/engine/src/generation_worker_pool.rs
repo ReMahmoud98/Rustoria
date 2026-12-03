@@ -109,7 +109,7 @@ mod tests {
     use rustoria_world::{ChunkPosition, ChunkStreamingManager, StreamingConfig};
 
     #[test]
-    fn worker_pool_accepts_a_valid_streaming_generation_job() {
+    fn worker_pool_returns_owned_chunks_for_the_exact_generation_job() {
         let mut manager = ChunkStreamingManager::new(StreamingConfig {
             view_distance_chunks: 2,
             preload_margin_chunks: 0,
@@ -118,8 +118,20 @@ mod tests {
         });
         manager.refresh(ChunkPosition::default());
         let job = manager.take_generation_jobs(1).remove(0);
+        let expected_position = job.request.position;
         let pool = GenerationWorkerPool::new(TerrainGenerator::new(7));
         assert!(pool.try_submit(job).is_ok());
+
+        for _ in 0..10_000 {
+            if let Some(result) = pool.drain_completed(1).into_iter().next() {
+                let chunk = result.result.expect("valid coordinates must generate");
+                assert_eq!(chunk.position(), expected_position);
+                assert!(manager.complete_generation(&result.job));
+                return;
+            }
+            thread::yield_now();
+        }
+        panic!("generated chunk result did not arrive");
     }
 
     #[test]
@@ -138,6 +150,7 @@ mod tests {
         for _ in 0..10_000 {
             if let Some(result) = pool.drain_completed(1).into_iter().next() {
                 assert!(matches!(result.result, Err(TerrainGenerationError::Cancelled)));
+                assert!(manager.finish_cancelled_job(&result.job));
                 return;
             }
             thread::yield_now();
