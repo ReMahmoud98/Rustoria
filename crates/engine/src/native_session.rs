@@ -169,8 +169,24 @@ impl NativeTerrainSession {
         true
     }
 
-    /// Returns a chunk whose previously-uploaded GPU buffer must be deleted.
-    /// Drain these notifications on the GLES context thread.
+    /// Peeks at the next GPU deletion notification without consuming it.
+    /// The platform adapter must acknowledge only after copying the coordinates
+    /// successfully to its output buffer.
+    pub fn peek_gpu_removal(&self) -> Option<ChunkPosition> {
+        self.pending_gpu_removals.front().copied()
+    }
+
+    /// Consumes the front deletion notification after the platform adapter
+    /// has successfully delivered it to the GLES owner thread.
+    pub fn acknowledge_gpu_removal(&mut self, position: ChunkPosition) -> bool {
+        if self.pending_gpu_removals.front().copied() != Some(position) {
+            return false;
+        }
+        self.pending_gpu_removals.pop_front();
+        true
+    }
+
+    /// Convenience drain for Rust-only callers that can consume infallibly.
     pub fn next_gpu_removal(&mut self) -> Option<ChunkPosition> {
         self.pending_gpu_removals.pop_front()
     }
@@ -224,6 +240,21 @@ mod tests {
         assert_eq!(metrics.samples, 2);
         assert!((metrics.average_frame_ms - 18.333334).abs() < 0.01);
         assert_eq!(metrics.worst_frame_ms, 20.0);
+    }
+
+    #[test]
+    fn gpu_removal_is_retained_until_explicit_acknowledgement() {
+        let mut session = NativeTerrainSession::new(11);
+        let position = ChunkPosition { x: 4, z: -3 };
+        session.pending_gpu_removals.push_back(position);
+
+        assert_eq!(session.peek_gpu_removal(), Some(position));
+        assert_eq!(session.peek_gpu_removal(), Some(position));
+        assert!(!session.acknowledge_gpu_removal(ChunkPosition::default()));
+        assert_eq!(session.peek_gpu_removal(), Some(position));
+        assert!(session.acknowledge_gpu_removal(position));
+        assert_eq!(session.peek_gpu_removal(), None);
+        assert!(!session.acknowledge_gpu_removal(position));
     }
 
     #[test]
