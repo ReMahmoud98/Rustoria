@@ -258,6 +258,30 @@ mod tests {
     }
 
     #[test]
+    fn renderer_release_is_idempotent_and_clears_pending_acknowledgement() {
+        let mut session = NativeTerrainSession::new(13);
+        let position = ChunkPosition { x: -2, z: 5 };
+        session.pending_mesh_uploads.insert(position, 7);
+        session.uploaded_mesh_revisions.insert(position, 6);
+
+        assert!(session.release_mesh_upload(position));
+        assert!(!session.release_mesh_upload(position));
+        assert!(!session.pending_mesh_uploads.contains_key(&position));
+        assert!(!session.uploaded_mesh_revisions.contains_key(&position));
+    }
+
+    #[test]
+    fn stale_mesh_acknowledgement_does_not_mark_gpu_resident() {
+        let mut session = NativeTerrainSession::new(17);
+        let position = ChunkPosition { x: 8, z: -4 };
+        session.pending_mesh_uploads.insert(position, 99);
+
+        assert!(!session.acknowledge_mesh_upload(position));
+        assert!(!session.uploaded_mesh_revisions.contains_key(&position));
+        assert!(!session.pending_mesh_uploads.contains_key(&position));
+    }
+
+    #[test]
     fn session_starts_with_bounded_mobile_defaults() {
         let mut session = NativeTerrainSession::new(7);
         let report = session.tick(ChunkPosition::default());
