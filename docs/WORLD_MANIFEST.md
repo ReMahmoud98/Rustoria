@@ -58,3 +58,16 @@ The coordinator requires a backend to keep files immutable and generation-scoped
 This API accepts a **complete snapshot**, not a dirty-chunk delta. That is intentional for this first safe protocol: carrying unchanged chunks forward requires a backend-level immutable-generation copy/link operation or a verified reference model. Do not adapt it to overwrite legacy fixed chunk names. A failed staging operation may leave orphaned generation files; they are harmless because no committed manifest references them. Cleanup must be a separate operation that first proves a generation is not current and is not needed for recovery.
 
 The protocol is still an abstraction only. The Android SAF adapter does not implement `GenerationWorldStorage`, so this API is not yet used by the application. Provider-specific atomic manifest replacement and sync durability still require instrumentation and device validation.
+
+
+## Android SAF/JNI adapter status
+
+The Android adapter now has generation-scoped logical files:
+
+- `g<generation>_world.rstw`
+- `g<generation>_chunk_<x>_<z>.rstc`
+- `world.manifest` as the committed pointer
+
+The generation ID must be positive and fit Android's signed `long`. Rust's JNI adapter implements `GenerationWorldStorage` by calling these Java methods. The launcher storage diagnostic now runs both the legacy fixed-name round trip and a generation snapshot commit/readback round trip in the isolated `jni_storage_check` world. Instrumentation coverage has been added for generation file names, invalid generation IDs, and manifest replacement rollback.
+
+This is integration groundwork, not gameplay persistence: the current world catalogue/session does not call this API, the snapshot API writes a full snapshot rather than dirty deltas, and no old-generation garbage collector exists. The new instrumentation and JNI paths have not been run or built yet. They must pass CI before their behavior is considered verified.
