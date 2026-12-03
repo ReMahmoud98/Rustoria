@@ -296,3 +296,13 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - Shutdown closes the result receiver before joining workers so a worker blocked publishing a result can exit cleanly.
 - Integration into TerrainRuntime is still pending: callers must validate each result's revision stamps before installing it, and retain/requeue inputs rejected by a full queue.
 - Tests were added but intentionally not run; no APK build or CI was started.
+
+
+### TerrainRuntime background mesh integration
+- Connected the bounded CPU mesh worker pool to `TerrainRuntime::tick` using owned chunk snapshots; the live world and renderer remain on the owning thread.
+- Mesh submissions are non-blocking and limited by the configured per-tick mesh budget. Queue saturation re-enqueues the position rather than dropping work.
+- Completed results are drained with a per-tick bound and accepted only when target and horizontal-neighbor revisions/presence still match. Stale results are discarded and requeued while the target remains loaded.
+- A per-chunk in-flight set prevents duplicate concurrent builds for the same chunk. The ARMv7-oriented runtime starts with two workers and an eight-job input queue.
+- `meshes_built` now counts validated results installed this tick; `mesh_jobs_submitted` reports accepted background jobs.
+- Regression tests were updated for asynchronous completion and stale-result validation. They have not been run. No build or CI was started.
+- Remaining: move terrain generation to an equally bounded worker handoff, account for worker-snapshot/result memory in the runtime budget, and connect validated CPU meshes to incremental GPU upload.
