@@ -332,6 +332,13 @@ impl TerrainRuntime {
         true
     }
 
+    /// Returns true when tracked CPU payloads approach the configured memory ceiling.
+    /// Worker-owned snapshots and allocator overhead are not included in this estimate.
+    pub fn memory_pressure(&self) -> bool {
+        let stats = self.memory_stats();
+        stats.total_payload_bytes >= self.memory_budget_bytes.saturating_mul(4) / 5
+    }
+
     /// Reports reserved CPU payload capacities; allocator/map overhead and GPU copies are excluded.
     pub fn memory_stats(&self) -> TerrainMemoryStats {
         let chunk_payload_bytes = self.world.allocated_block_bytes();
