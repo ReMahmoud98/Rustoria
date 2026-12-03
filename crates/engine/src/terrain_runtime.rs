@@ -391,7 +391,7 @@ impl TerrainRuntime {
                 .generate_chunk_cancellable(position, &job.cancellation)
             {
                 Ok(chunk) => {
-                    if self.streaming.mark_generated(position) {
+                    if self.streaming.complete_generation(&job) {
                         let (_, impact) = self.world.insert_chunk_with_impact(chunk);
                         self.mesh_queue.enqueue_topology_impact(impact);
                         generated_chunks += 1;
@@ -399,14 +399,14 @@ impl TerrainRuntime {
                 }
                 Err(TerrainGenerationError::Cancelled) => {
                     if self.streaming.lifecycle(position) == Some(ChunkLifecycle::CancelPending) {
-                        self.streaming.finish_cancelled_generation(position);
+                        self.streaming.finish_cancelled_job(&job);
                     } else {
                         failed_chunks += 1;
                     }
                     cancelled_chunks += 1;
                 }
                 Err(TerrainGenerationError::ChunkCoordinateOverflow { .. }) => {
-                    self.streaming.mark_generation_failed(position);
+                    self.streaming.fail_generation_job(&job);
                     failed_chunks += 1;
                 }
             }
