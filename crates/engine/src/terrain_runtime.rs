@@ -7,8 +7,8 @@
 use std::collections::HashMap;
 
 use rustoria_renderer::{
-    build_chunk_mesh_greedy_with_neighbors, ChunkMesh, ChunkNeighbors, MeshBuildQueue,
-    Particle, ParticleSettings, ParticleSystem, ParticleTickReport,
+    build_chunk_mesh_greedy_with_neighbors, ChunkMesh, ChunkNeighbors, MeshBuildQueue, Particle,
+    ParticleSettings, ParticleSystem, ParticleTickReport,
 };
 use rustoria_world::{
     ChunkLifecycle, ChunkPosition, ChunkStreamingManager, StreamingConfig, TerrainGenerationError,
@@ -78,11 +78,16 @@ impl TerrainRuntime {
     }
 
     /// Applies validated settings to streaming, meshing, and particle systems.
-    pub fn apply_performance_settings(&mut self, mut settings: PerformanceSettings) -> PerformanceSettings {
+    pub fn apply_performance_settings(
+        &mut self,
+        mut settings: PerformanceSettings,
+    ) -> PerformanceSettings {
         settings.render_distance_chunks = settings.render_distance_chunks.clamp(2, 16);
         settings.generation_budget_per_tick = settings.generation_budget_per_tick.clamp(1, 4);
         settings.mesh_budget_per_tick = settings.mesh_budget_per_tick.clamp(1, 8);
-        let effective_distance = self.streaming.set_view_distance(settings.render_distance_chunks);
+        let effective_distance = self
+            .streaming
+            .set_view_distance(settings.render_distance_chunks);
         settings.render_distance_chunks = effective_distance;
         self.generation_budget = settings.generation_budget_per_tick;
         self.mesh_budget = settings.mesh_budget_per_tick;
