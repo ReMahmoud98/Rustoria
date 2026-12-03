@@ -20,12 +20,8 @@ pub enum BlockEditOutcome {
 /// Why a world-coordinate block edit could not be applied.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BlockEditError {
-    MissingChunk {
-        position: ChunkPosition,
-    },
-    YOutOfBounds {
-        y: usize,
-    },
+    MissingChunk { position: ChunkPosition },
+    YOutOfBounds { y: usize },
 }
 
 /// Owns loaded chunks. It does not perform generation, saving, or eviction.
@@ -102,14 +98,14 @@ impl World {
     /// Sum of reserved block-vector payloads; excludes HashMap, allocator,
     /// chunk structs, and future mesh/GPU memory.
     pub fn allocated_block_bytes(&self) -> usize {
-        self.chunks
-            .values()
-            .map(Chunk::allocated_block_bytes)
-            .sum()
+        self.chunks.values().map(Chunk::allocated_block_bytes).sum()
     }
 
     pub fn dirty_chunk_count(&self) -> usize {
-        self.chunks.values().filter(|chunk| chunk.is_dirty()).count()
+        self.chunks
+            .values()
+            .filter(|chunk| chunk.is_dirty())
+            .count()
     }
 }
 
