@@ -95,6 +95,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Phase C implementation notes (validation pending)
 
+- Generation dispatch now also fills caller-owned job storage; a focused unexecuted test verifies the buffer is cleared and reused without losing capacity.
 - ChunkStreamingManager now reuses its request vector, desired-position set, tracked map, and generation queue; World exposes an unsorted reusable chunk-coordinate copy for hot-path eviction scans while preserving the sorted public API.
 - Out-of-range and memory-pressure eviction scans no longer allocate candidate vectors, and mesh impact propagation no longer allocates temporary vectors.
 - Runtime startup now reserves the bounded world-chunk and mesh maps up front, avoiding repeated map growth while the resident set fills.
