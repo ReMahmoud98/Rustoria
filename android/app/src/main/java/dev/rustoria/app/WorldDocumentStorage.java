@@ -36,7 +36,7 @@ final class WorldDocumentStorage {
     // Defensive ceiling: a corrupt or hostile document must not exhaust the phone's heap.
     private static final int MAX_WORLD_FILE_BYTES = 16 * 1024 * 1024;
     // Keep provider listings and the JNI coordinate array bounded on low-memory devices.
-    private static final int MAX_WORLD_CHUNKS = 65_536;
+    private static final int MAX_WORLD_CHUNKS = 1_024;
     private static final Pattern CHUNK_NAME =
             Pattern.compile("chunk_(-?\\d+)_(-?\\d+)\\.rstc");
     private static final Pattern GENERATION_CHUNK_NAME =
