@@ -1,8 +1,9 @@
-//! Synchronous, budgeted terrain runtime that joins the world streamer,
-//! deterministic generator, world store, and CPU mesh queue.
+//! Budgeted terrain runtime that joins the world streamer, deterministic
+//! generator, world store, and bounded background CPU meshing.
 //!
-//! This is the first engine-side integration seam. It deliberately does not
-//! own Android threads, GPU resources, persistence, or player input yet.
+//! Terrain generation and world mutation remain on the owning thread for now.
+//! Mesh workers receive immutable owned snapshots and return revision-stamped
+//! CPU results; GPU resources, persistence, and player input remain external.
 
 use std::collections::{HashMap, HashSet};
 
@@ -82,7 +83,7 @@ impl From<BlockEditError> for TerrainEditError {
 /// Owns the first end-to-end CPU terrain pipeline.
 ///
 /// Work is explicitly budgeted per call. Generation is synchronous for now;
-/// a later Android worker pool can consume the same GenerationJob contract.
+/// CPU meshing runs on a bounded worker pool using immutable chunk snapshots.
 pub struct TerrainRuntime {
     generator: TerrainGenerator,
     streaming: ChunkStreamingManager,
