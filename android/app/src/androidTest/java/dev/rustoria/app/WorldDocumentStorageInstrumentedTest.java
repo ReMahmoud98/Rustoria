@@ -109,6 +109,36 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void generationScopedFilesAndManifestRoundTripThroughSaf() throws Exception {
+        byte[] metadata = new byte[] {1, 4, 9, 16};
+        byte[] chunk = new byte[] {2, 3, 5, 7};
+        byte[] manifest = new byte[] {11, 13, 17, 19};
+
+        storage.writeGenerationMetadata(12L, metadata);
+        storage.writeGenerationChunk(12L, -4, 8, chunk);
+        assertArrayEquals(metadata, storage.readGenerationMetadata(12L));
+        assertArrayEquals(chunk, storage.readGenerationChunk(12L, -4, 8));
+
+        storage.commitManifest(manifest);
+        assertArrayEquals(manifest, storage.readCommittedManifest());
+
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("g12_world.rstw"));
+        assertTrue(names.contains("g12_chunk_-4_8.rstc"));
+        assertTrue(names.contains("world.manifest"));
+    }
+
+    @Test
+    public void generationScopedStorageRejectsNonPositiveGeneration() throws Exception {
+        try {
+            storage.writeGenerationMetadata(0L, new byte[] {1});
+            fail("Expected generation zero to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("positive"));
+        }
+    }
+
+    @Test
     public void failedInstallAndRollbackRecoverPreviousBytesOnNextRead() throws Exception {
         byte[] previous = new byte[] {21, 22, 23};
         storage.writeMetadata(previous);
