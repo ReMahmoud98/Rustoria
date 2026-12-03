@@ -229,66 +229,78 @@ final class WorldDocumentStorage {
     }
 
     synchronized List<int[]> listChunks() throws IOException {
-        List<int[]> result = new ArrayList<>();
-        Set<Long> seenCoordinates = new HashSet<>();
-        Uri children = childrenUri(worldDirectory);
-        String[] projection = {
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME
-        };
-        try (Cursor cursor = resolver.query(children, projection, null, null, null)) {
-            if (cursor == null) throw new IOException("Storage provider returned no world listing.");
-            int nameColumn = cursor.getColumnIndexOrThrow(
-                    DocumentsContract.Document.COLUMN_DISPLAY_NAME);
-            while (cursor.moveToNext()) {
-                Matcher matcher = CHUNK_NAME.matcher(cursor.getString(nameColumn));
-                if (matcher.matches()) {
-                    final int x;
-                    final int z;
-                    try {
-                        x = Integer.parseInt(matcher.group(1));
-                        z = Integer.parseInt(matcher.group(2));
-                    } catch (NumberFormatException error) {
-                        throw new IOException("Chunk filename contains coordinates outside the supported range: "
-                                + cursor.getString(nameColumn), error);
+        WORLD_TRANSACTION_LOCK.lock();
+        try {
+            List<int[]> result = new ArrayList<>();
+            Set<Long> seenCoordinates = new HashSet<>();
+            Uri children = childrenUri(worldDirectory);
+            String[] projection = {
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME
+            };
+            try (Cursor cursor = resolver.query(children, projection, null, null, null)) {
+                if (cursor == null) throw new IOException("Storage provider returned no world listing.");
+                int nameColumn = cursor.getColumnIndexOrThrow(
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                while (cursor.moveToNext()) {
+                    Matcher matcher = CHUNK_NAME.matcher(cursor.getString(nameColumn));
+                    if (matcher.matches()) {
+                        final int x;
+                        final int z;
+                        try {
+                            x = Integer.parseInt(matcher.group(1));
+                            z = Integer.parseInt(matcher.group(2));
+                        } catch (NumberFormatException error) {
+                            throw new IOException("Chunk filename contains coordinates outside the supported range: "
+                                    + cursor.getString(nameColumn), error);
+                        }
+                        long key = ((long) x << 32) ^ (z & 0xffff_ffffL);
+                        if (!seenCoordinates.add(key)) {
+                            throw new IOException("Duplicate chunk coordinates found in world storage: "
+                                    + x + ", " + z);
+                        }
+                        if (result.size() >= MAX_WORLD_CHUNKS) {
+                            throw new IOException("World contains more than the supported "
+                                    + MAX_WORLD_CHUNKS + " chunk files.");
+                        }
+                        result.add(new int[] {x, z});
                     }
-                    long key = ((long) x << 32) ^ (z & 0xffff_ffffL);
-                    if (!seenCoordinates.add(key)) {
-                        throw new IOException("Duplicate chunk coordinates found in world storage: "
-                                + x + ", " + z);
-                    }
-                    if (result.size() >= MAX_WORLD_CHUNKS) {
-                        throw new IOException("World contains more than the supported "
-                                + MAX_WORLD_CHUNKS + " chunk files.");
-                    }
-                    result.add(new int[] {x, z});
                 }
+            } catch (SecurityException error) {
+                throw new IOException("Permission to list this world was revoked.", error);
             }
-        } catch (SecurityException error) {
-            throw new IOException("Permission to list this world was revoked.", error);
+            return result;
+        
+        } finally {
+            WORLD_TRANSACTION_LOCK.unlock();
         }
-        return result;
     }
 
     private byte[] readNamed(String name) throws IOException {
-        recoverBackup(name);
-        Uri file = findFile(name);
-        if (file == null) return null;
-        try (java.io.InputStream input = resolver.openInputStream(file)) {
-            if (input == null) throw new FileNotFoundException("Could not open " + name);
-            int maximum = maximumFileBytes(name);
-            java.io.ByteArrayOutputStream output =
-                    new java.io.ByteArrayOutputStream(Math.min(maximum, 8192));
-            byte[] buffer = new byte[8192];
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                if (count > maximum - output.size()) {
-                    throw new IOException("World file exceeds its format-specific size limit: " + name);
+        WORLD_TRANSACTION_LOCK.lock();
+        try {
+            recoverBackup(name);
+            Uri file = findFile(name);
+            if (file == null) return null;
+            try (java.io.InputStream input = resolver.openInputStream(file)) {
+                if (input == null) throw new FileNotFoundException("Could not open " + name);
+                int maximum = maximumFileBytes(name);
+                java.io.ByteArrayOutputStream output =
+                        new java.io.ByteArrayOutputStream(Math.min(maximum, 8192));
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (count > maximum - output.size()) {
+                        throw new IOException("World file exceeds its format-specific size limit: " + name);
+                    }
+                    output.write(buffer, 0, count);
                 }
-                output.write(buffer, 0, count);
+                return output.toByteArray();
+            } catch (SecurityException error) {
+                throw new IOException("Permission to read " + name + " was revoked.", error);
             }
-            return output.toByteArray();
-        } catch (SecurityException error) {
-            throw new IOException("Permission to read " + name + " was revoked.", error);
+        
+        } finally {
+            WORLD_TRANSACTION_LOCK.unlock();
         }
     }
 
@@ -297,13 +309,19 @@ final class WorldDocumentStorage {
     }
 
     private void writeAtomic(String name, byte[] bytes) throws IOException {
-        if (bytes == null) throw new IOException("Cannot write null world file data.");
-        int minimum = minimumFileBytes(name);
-        int maximum = maximumFileBytes(name);
-        if (bytes.length < minimum || bytes.length > maximum) {
-            throw new IOException("World file does not match its format-specific size bounds: " + name);
+        WORLD_TRANSACTION_LOCK.lock();
+        try {
+            if (bytes == null) throw new IOException("Cannot write null world file data.");
+            int minimum = minimumFileBytes(name);
+            int maximum = maximumFileBytes(name);
+            if (bytes.length < minimum || bytes.length > maximum) {
+                throw new IOException("World file does not match its format-specific size bounds: " + name);
+            }
+            replacement.replace(name, bytes);
+        
+        } finally {
+            WORLD_TRANSACTION_LOCK.unlock();
         }
-        replacement.replace(name, bytes);
     }
 
     private static int minimumFileBytes(String name) throws IOException {
@@ -331,15 +349,21 @@ final class WorldDocumentStorage {
     }
 
     private Uri findOrCreateDirectory(Uri parent, String name) throws IOException {
-        Uri found = findChild(parent, name, true);
-        if (found != null) return found;
+        WORLD_TRANSACTION_LOCK.lock();
         try {
-            Uri created = DocumentsContract.createDocument(
-                    resolver, parent, DIR_MIME, name);
-            if (created == null) throw new IOException("Could not create folder " + name + ".");
-            return created;
-        } catch (SecurityException error) {
-            throw new IOException("Permission denied while creating folder " + name + ".", error);
+            Uri found = findChild(parent, name, true);
+            if (found != null) return found;
+            try {
+                Uri created = DocumentsContract.createDocument(
+                        resolver, parent, DIR_MIME, name);
+                if (created == null) throw new IOException("Could not create folder " + name + ".");
+                return created;
+            } catch (SecurityException error) {
+                throw new IOException("Permission denied while creating folder " + name + ".", error);
+            }
+        
+        } finally {
+            WORLD_TRANSACTION_LOCK.unlock();
         }
     }
 
