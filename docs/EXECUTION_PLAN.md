@@ -8,11 +8,10 @@ counts as implementation.
 ## Non-negotiable project constraints
 
 - Independent Rust-first project; do not modify Starling or NovaCraft.
-- ARMv7 / `armeabi-v7a` is the minimum Android target.
+- ARMv7 / armeabi-v7a is the minimum Android target.
 - User worlds and managed files belong under the user's selected
-  `Internal storage/Rustoria/` shared-storage folder.
-- Never silently use `Android/data` or app-private `/data/user/0` for world
-  saves.
+  Internal storage/Rustoria/ shared-storage folder.
+- Never silently use Android/data or app-private /data/user/0 for world saves.
 - Android 10+ storage access must use SAF and retain the user's granted folder
   permission.
 - No Minecraft proprietary code/assets, Java runtime, Forge, or Java JAR mods.
@@ -29,7 +28,7 @@ counts as implementation.
 | Desktop filesystem adapter | Done (baseline) | Atomic temp-file replacement and filesystem tests |
 | Android shared-storage integration | Not started | SAF picker, persisted URI grants, SAF adapter, device test |
 | Whole-world crash recovery | Not started | Multi-file journal/manifest and recovery tests |
-| ARMv7 Android native library | Cross-build verified | CI run `47062240911`: ELF32 ARM EABI5 shared object, API 24; APK and phone test pending |
+| ARMv7 Android APK packaging | CI verified | Debug APK builds; embedded ELF32 ARM and JNI symbols plus APK signature verified; physical phone test pending |
 | Renderer and playable game | Not started | No selected backend, first frame, or gameplay loop yet |
 
 ## Ordered phases and acceptance gates
@@ -37,8 +36,8 @@ counts as implementation.
 | Order | Phase | Tasks | Exit criteria | Status |
 | ---: | --- | --- | --- | --- |
 | 0 | Build foundation | Pin toolchain; document Rust MSRV; dependency/license audit; contribution rules; versioning policy | Reproducible CI, license inventory, documented build commands | In progress |
-| 1 | ARMv7 feasibility | Build minimal `armv7-linux-androideabi` library; verify ELF ABI; package in APK and load on device | Installable 32-bit test APK loads the native library on a real ARMv7 device | In progress |
-| 2 | Android storage | SAF folder picker; create/select `Rustoria/Worlds`; persist URI grant; implement Android `WorldStorage`; handle revoked permissions | Real device creates, saves, closes, and reloads a world in shared internal storage; no `Android/data` fallback | Not started |
+| 1 | ARMv7 feasibility | Build armv7-linux-androideabi library; verify ELF ABI; package in APK; install, launch, and call JNI on device | Installable 32-bit APK loads the native library and smoke call succeeds on a real ARMv7 device | In progress |
+| 2 | Android storage | SAF folder picker; create/select Rustoria/Worlds; persist URI grant; implement Android WorldStorage; handle revoked permissions | Real device creates, saves, closes, and reloads a world in shared internal storage; no Android/data fallback | Not started |
 | 3 | Persistence safety | World manifest/journal; recover interrupted saves; player state format; autosave scheduler; format migrations | Fault-injection tests recover the last complete world after interrupted writes; player state round-trips | In progress |
 | 4 | Renderer proof | Compare GLES 2/3; test shader/compiler support; select backend only after ARMv7 smoke test; clear screen and triangle | Stable first frame on target phone; pause/resume and context recreation tested | Not started |
 | 5 | Voxel rendering | Face visibility rules; chunk meshing; mesh invalidation queue; upload budget; batching; frustum culling | Correct visible terrain, bounded frame work, measured draw calls and frame time | Not started |
@@ -49,40 +48,38 @@ counts as implementation.
 | 10 | UI, audio, accessibility | Main menu; world list/create; settings; touch controls; audio; Arabic/English; RTL | Complete navigable interface tested on target display and touch input | Not started |
 | 11 | Quality and release | ARMv7 profiling; long-session/thermal tests; crash diagnostics; APK size/startup; compatibility matrix; release signing | Release checklist passes on physical target device and known limitations are published | Not started |
 
-## Verified ARMv7 cross-build
+## Verified ARMv7 native build and APK
 
-Commit `7e4c885` passed workflow run
+The native library cross-build passed in workflow run
 [47062240911](https://github.com/ReMahmoud98/Rustoria/actions/runs/47062240911).
-Both the desktop checks and the Android ARMv7 job succeeded. The Android job
-built `librustoria_engine.so`, verified ELF32 / ARM / EABI5, Android API 24,
-and the exported `rustoria_android_smoke_value` symbol, then uploaded the
-artifact `rustoria-engine-android-armeabi-v7a`.
+The subsequent Android smoke APK build passed in workflow run
+[47063637273](https://github.com/ReMahmoud98/Rustoria/actions/runs/47063637273).
+Both desktop checks and Android ARMv7 job succeeded in the latter run.
 
-This is not yet an Android application or APK. The next gate is a minimal app
-shell that packages the library at `lib/armeabi-v7a/`, loads it, and calls the
-smoke symbol on the actual target phone. Do not claim device support before
-that test succeeds.
+The APK job verified the JNI symbols, packaged
+lib/armeabi-v7a/librustoria_engine.so, checked the packaged binary again as
+ELF32 / ARM, validated the application ID and debug APK signature, and uploaded
+artifact rustoria-armv7-smoke-apk. This is static build/package verification,
+not a real-phone runtime test.
 
 ## Detailed next actions
 
-1. Add the smallest Android application shell needed to package the library under
-   `lib/armeabi-v7a/`, then verify installation and native symbol loading on the
-   target phone.
-2. Implement the SAF folder picker, persisted URI grant, and Android
-   `WorldStorage` adapter using the already-tested logical file contract.
-3. Add a world manifest/journal and fault-injection recovery tests before claiming
+1. Install the generated debug APK on a physical ARMv7 phone and confirm the
+   activity launches and the JNI smoke marker is displayed.
+2. Record and fix any install, launch, or native-linker failures; repeat CI.
+3. Test pause/resume, shutdown, and Android lifecycle behavior on the device.
+4. Implement the SAF folder picker, persisted URI grant, and Android
+   WorldStorage adapter using the already-tested logical file contract.
+5. Add a world manifest/journal and fault-injection recovery tests before claiming
    whole-world crash safety.
-4. Add player-state serialization when the player model exists, then add autosave
-   scheduling after save/load/recovery semantics are stable.
-5. Begin renderer backend selection only after the ARMv7 native-library and
-   Android lifecycle gates pass.
+6. Begin renderer backend selection only after the Android lifecycle gate passes.
 
 ## Change-control rules
 
 - One focused implementation milestone per change set.
-- Read the current `main` state before editing; never work from stale file contents.
+- Read the current main state before editing; never work from stale file contents.
 - Run CI after every code change and fix failures before proceeding.
-- Update this plan and `docs/ROADMAP.md` in the same milestone.
+- Update this plan and docs/ROADMAP.md in the same milestone.
 - Do not mark Android, ARMv7, performance, renderer, or gameplay tasks complete
   based on desktop CI alone.
 - Record benchmark hardware, ABI, Android version, settings, and raw measurements.
