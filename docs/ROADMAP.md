@@ -100,7 +100,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Add caves after baseline terrain performance is measured.
 - [ ] Add biome distribution.
 - [ ] Make generation deterministic across reloads.
-- [ ] Integrate cancellation-token polling into the terrain generation worker (manager-side signaling is implemented; worker does not exist yet).
+- [ ] Add cancellation-token polling to terrain generation (implemented in the chunk generator; CI pending; a real worker pool remains planned).
 - [ ] Benchmark generation time per chunk on ARMv7.
 
 ## G. Meshing and rendering performance
@@ -190,7 +190,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 
 ## Current terrain-generation boundary
 
-The first dependency-free integer value-noise generator creates deterministic rolling surface terrain from a caller-supplied seed. It currently produces grass, dirt, stone, and air only. Its initial implementation passed CI run `47056860862` (40 world tests). It does not yet persist world seed/algorithm metadata, generate caves or biomes, or run as a cancellable background worker. ARMv7 performance has not been measured. See `docs/TERRAIN_GENERATION.md`.
+The first dependency-free integer value-noise generator creates deterministic rolling surface terrain from a caller-supplied seed. It currently produces grass, dirt, stone, and air only. Its initial implementation passed CI run `47056860862` (40 world tests). A cancellable entry point now polls the streaming token between Z rows; it still needs CI verification and does not replace a real worker pool. World seed/algorithm metadata is not persisted, caves and biomes are absent, and ARMv7 performance has not been measured. See `docs/TERRAIN_GENERATION.md`.
 
 ## Current world-storage boundary
 
