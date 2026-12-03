@@ -39,6 +39,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     private static volatile boolean failWrite;
     private static volatile boolean failBackupMove;
     private static volatile boolean failBackupDelete;
+    private static volatile boolean nullInstall;
 
     private static final class Node {
         final String id;
@@ -77,6 +78,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         failWrite = false;
         failBackupMove = false;
         failBackupDelete = false;
+        nullInstall = false;
         File rootDir = new File(context.getCacheDir(), "documents-provider");
         deleteRecursively(rootDir);
         rootDir.mkdirs();
@@ -144,6 +146,10 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         }
         if ("test-fail-backup-delete".equals(method)) {
             failBackupDelete = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-null-install".equals(method)) {
+            nullInstall = extras != null && extras.getBoolean("value");
             return Bundle.EMPTY;
         }
         return super.call(method, arg, extras);
@@ -266,6 +272,9 @@ public final class TestDocumentsProvider extends DocumentsProvider {
             Node node = requireNode(documentId);
             if (failBackupMove && displayName.endsWith(".bak") && "world.rstw".equals(node.name)) {
                 throw new FileNotFoundException("Injected original-to-backup rename failure.");
+            }
+            if (nullInstall && displayName.equals("world.rstw") && node.name.endsWith(".tmp")) {
+                return null;
             }
             if (failInstall && displayName.equals("world.rstw") && node.name.endsWith(".tmp")) {
                 throw new FileNotFoundException("Injected staged-document install failure.");
