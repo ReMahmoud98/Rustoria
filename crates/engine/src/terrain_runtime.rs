@@ -734,6 +734,7 @@ mod tests {
             runtime.tick(ChunkPosition::default());
         }
         let center = ChunkPosition::default();
+        tick_until_chunk_loaded(&mut runtime, center, center);
         runtime.set_block(1, 2, 1, Block::STONE).unwrap();
         let first_revision = runtime.world().get_chunk(center).unwrap().revision();
         runtime.set_block(2, 2, 1, Block::DIRT).unwrap();
@@ -852,6 +853,7 @@ mod tests {
             runtime.tick(ChunkPosition::default());
         }
         let center = ChunkPosition::default();
+        tick_until_chunk_loaded(&mut runtime, center, center);
         runtime.set_block(1, 63, 1, Block::STONE).unwrap();
 
         let mut storage = TestStorage {
@@ -901,6 +903,7 @@ mod tests {
         for _ in 0..12 {
             runtime.tick(ChunkPosition::default());
         }
+        tick_until_loaded_chunks(&mut runtime, ChunkPosition::default(), 8);
         let report = runtime.tick(ChunkPosition::default());
         assert!(runtime
             .world()
