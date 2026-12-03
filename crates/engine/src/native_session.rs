@@ -79,10 +79,13 @@ impl NativeTerrainSession {
         &mut self,
         center: ChunkPosition,
         frame_interval_ns: u64,
+        target_frame_ns: u64,
     ) -> usize {
-        let budget: FrameWorkBudget = self
-            .frame_budget
-            .update(frame_interval_ns, self.runtime.memory_pressure());
+        let budget: FrameWorkBudget = self.frame_budget.update(
+            frame_interval_ns,
+            target_frame_ns,
+            self.runtime.memory_pressure(),
+        );
         self.runtime.set_generation_budget(budget.generation_jobs);
         self.runtime.set_mesh_budget(budget.mesh_jobs);
         let _ = self.tick(center);
