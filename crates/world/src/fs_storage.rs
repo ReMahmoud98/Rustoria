@@ -5,11 +5,14 @@
 //! shared-storage directory.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use crate::{ChunkPosition, WorldFile, WorldStorage};
+use crate::{
+    ChunkPosition, WorldFile, WorldStorage, CHUNK_ENCODED_SIZE, MAX_LOADED_CHUNKS,
+    WORLD_METADATA_SIZE,
+};
 
 static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
@@ -49,14 +52,37 @@ impl WorldStorage for FsWorldStorage {
 
     fn read(&mut self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
         let path = self.path_for(file);
-        match fs::read(path) {
-            Ok(bytes) => Ok(Some(bytes)),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error),
+        let maximum = match file {
+            WorldFile::Metadata => WORLD_METADATA_SIZE,
+            WorldFile::Chunk(_) => CHUNK_ENCODED_SIZE,
+        };
+        let mut input = match File::open(path) {
+            Ok(input) => input,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let mut bytes = Vec::with_capacity(maximum);
+        input.by_ref().take(maximum as u64 + 1).read_to_end(&mut bytes)?;
+        if bytes.len() > maximum {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "world file exceeds its format-specific size limit",
+            ));
         }
+        Ok(Some(bytes))
     }
 
     fn write_atomic(&mut self, file: WorldFile, bytes: &[u8]) -> Result<(), Self::Error> {
+        let maximum = match file {
+            WorldFile::Metadata => WORLD_METADATA_SIZE,
+            WorldFile::Chunk(_) => CHUNK_ENCODED_SIZE,
+        };
+        if bytes.len() > maximum {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "world file exceeds its format-specific size limit",
+            ));
+        }
         let destination = self.path_for(file);
         let parent = destination
             .parent()
@@ -126,6 +152,12 @@ impl WorldStorage for FsWorldStorage {
             let (Ok(x), Ok(z)) = (x.parse::<i32>(), z.parse::<i32>()) else {
                 continue;
             };
+            if positions.len() >= MAX_LOADED_CHUNKS {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "world contains more chunks than the supported resident limit",
+                ));
+            }
             positions.push(ChunkPosition { x, z });
         }
         positions.sort_unstable_by_key(|position| (position.x, position.z));
@@ -183,6 +215,20 @@ mod tests {
         let (_, reloaded) = load_world(&mut storage).unwrap();
         assert_eq!(reloaded.get_block(-29, 8, 84), Some(Block::DIRT));
 
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn filesystem_reader_rejects_oversized_world_files_before_unbounded_read() {
+        let directory = temporary_world_directory();
+        fs::create_dir_all(&directory).unwrap();
+        fs::write(directory.join("world.rstw"), vec![0_u8; WORLD_METADATA_SIZE + 1]).unwrap();
+        let mut storage = FsWorldStorage::new(&directory);
+
+        assert_eq!(
+            storage.read(WorldFile::Metadata).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
         fs::remove_dir_all(directory).unwrap();
     }
 
