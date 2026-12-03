@@ -216,7 +216,9 @@ impl TerrainRuntime {
         if required == 0 || required > MAX_PACKED_BYTES_PER_CHUNK {
             return false;
         }
-        output.reserve(required.saturating_sub(output.capacity()));
+        if output.capacity() < required {
+            output.reserve(required);
+        }
         for &index in &mesh.indices {
             let Some(vertex) = mesh.vertices.get(index as usize) else {
                 output.clear();
