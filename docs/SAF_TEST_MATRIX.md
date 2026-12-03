@@ -23,6 +23,12 @@ Target baseline: Android 14 on the Samsung Galaxy M13 4G (ARMv7). CI currently u
 | Resource bounds | Oversized file and over-limit chunk listing | Read/list fails before unbounded allocation | Limits implemented; provider-backed cases pending |
 | Malformed listing | Duplicate names, duplicate coordinates, malformed/overflow coordinates | Fail closed; do not select an arbitrary item | Some checks implemented; instrumentation cases pending |
 
+| Generation files | Write/read metadata and negative-coordinate chunk under a positive generation ID | Exact bytes round-trip under generation-scoped names | Instrumentation added; not run |
+| Manifest commit | Replace world.manifest after staged files are verified | Manifest is the only committed-generation pointer | JNI diagnostic added; not run |
+| Manifest rollback | Inject failed install and failed rollback, then read committed manifest | Previous manifest is restored from backup on next read | Instrumentation added; not run |
+| Snapshot integrity | Read back staged metadata/chunks before publishing manifest | Corrupt or missing staged bytes prevent manifest publication | Rust unit coverage added; not run |
+| Session lifecycle | Create/edit/save/close/reopen through JNI and SAF | Committed block data and metadata are restored | JNI diagnostic added; not run |
+
 ## Real provider/device matrix
 
 Run only after the automated URI-grant fix is verified.
