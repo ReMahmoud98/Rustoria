@@ -21,14 +21,15 @@ import javax.microedition.khronos.opengles.GL10;
 public final class GlesPreviewActivity extends Activity {
     private GLSurfaceView surface;
     private TerrainRenderer renderer;
+    private boolean framePumpActive;
     private float lastX;
     private float lastY;
     private final Choreographer.FrameCallback framePump = new Choreographer.FrameCallback() {
         @Override public void doFrame(long frameTimeNanos) {
-            if (surface == null) return;
+            if (!framePumpActive || surface == null) return;
             if (renderer != null) renderer.onVsync(frameTimeNanos);
             surface.requestRender();
-            Choreographer.getInstance().postFrameCallback(this);
+            if (framePumpActive) Choreographer.getInstance().postFrameCallback(this);
         }
     };
 
@@ -92,6 +93,7 @@ public final class GlesPreviewActivity extends Activity {
         super.onResume();
         if (surface != null) {
             surface.onResume();
+            framePumpActive = true;
             Choreographer.getInstance().removeFrameCallback(framePump);
             Choreographer.getInstance().postFrameCallback(framePump);
         }
@@ -99,6 +101,7 @@ public final class GlesPreviewActivity extends Activity {
 
     @Override
     protected void onPause() {
+        framePumpActive = false;
         Choreographer.getInstance().removeFrameCallback(framePump);
         if (surface != null) {
             if (renderer != null) surface.queueEvent(renderer::pauseSession);
