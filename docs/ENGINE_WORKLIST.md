@@ -28,7 +28,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [ ] Audit JNI signatures, imports, null checks, direct-buffer capacity checks, and pointer lifetimes.
 - [ ] Verify Rust scratch memory remains locked and valid for the entire synchronous direct-buffer copy.
 - [ ] Verify Java direct buffers are allocated lazily and reused, with no accidental per-frame heap allocation.
-- [ ] Search for all callers of the legacy byte-array mesh API before considering its removal.
+- [x] Search all application source call sites for the legacy byte-array mesh API; only its own Java/JNI declarations existed, so both unused allocating entry points were removed.
 - [ ] Verify JNI failures leave meshes eligible for a later retry and never acknowledge an incomplete upload.
 - [ ] Keep per-chunk payload limits consistent across Rust, JNI, Java, and documentation.
 
@@ -85,6 +85,13 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - GPU-removal delivery is now transactional across JNI: Rust peeks the queued coordinate, Java receives it, and Rust removes the queue entry only after the JNI array copy succeeds. A failed copy leaves the notification available for retry.
 - Pause handling now releases the native terrain session and current-context VBO/program objects on the GL thread; EGL context preservation is explicitly disabled so resume creates a fresh renderer object set.
 - These are source-level changes only. They do not close the remaining lifecycle, failure-injection, or on-device validation items.
+
+## Phase B implementation notes (validation pending)
+
+- Source review confirmed the GLES renderer uses the reusable direct-buffer path; the unused Java byte-array wrapper and matching JNI entry point were removed to eliminate an accidental allocating transfer path.
+- The direct-buffer JNI path checks Java array length, direct-buffer capacity, and non-null address, then copies synchronously while the native session mutex protects the Rust scratch slice. The Java side lazily allocates and reuses its 1.5 MB direct buffer.
+- Native session close now enforces the same owner-thread rule as other bridge operations.
+- No build, test, CI, or device validation has been run; JNI ABI compatibility and ARMv7 behavior remain unverified.
 
 ## Current checkpoint
 
