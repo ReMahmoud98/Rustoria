@@ -66,7 +66,11 @@ fn preview_mesh_vertices() -> Vec<f32> {
         for x in 3..13 {
             let height = 2 + ((x + z) % 3);
             for y in 0..height {
-                let block = if y + 1 == height { Block::GRASS } else { Block::DIRT };
+                let block = if y + 1 == height {
+                    Block::GRASS
+                } else {
+                    Block::DIRT
+                };
                 let _ = chunk.set(x, y, z, block);
             }
         }
@@ -95,8 +99,12 @@ pub extern "system" fn Java_dev_rustoria_app_GlesPreviewActivity_nativePreviewMe
     _class: JClass<'local>,
 ) -> jfloatArray {
     let result = std::panic::catch_unwind(preview_mesh_vertices);
-    let Ok(vertices) = result else { return std::ptr::null_mut(); };
-    let Ok(array) = env.new_float_array(vertices.len() as i32) else { return std::ptr::null_mut(); };
+    let Ok(vertices) = result else {
+        return std::ptr::null_mut();
+    };
+    let Ok(array) = env.new_float_array(vertices.len() as i32) else {
+        return std::ptr::null_mut();
+    };
     if env.set_float_array_region(&array, 0, &vertices).is_err() {
         return std::ptr::null_mut();
     }
