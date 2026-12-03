@@ -7,7 +7,7 @@
 
 use crate::{
     Chunk, ChunkCodecError, ChunkPosition, ManifestChunkEntry, WorldManifest,
-    WorldManifestError, WorldMetadata, WorldMetadataError,
+    WorldManifestError, WorldMetadata, WorldMetadataError, MAX_WORLD_GENERATION,
 };
 
 /// Conservative in-memory limit for the current full-snapshot/session loader.
@@ -141,7 +141,7 @@ pub fn commit_snapshot<S: GenerationWorldStorage>(
         .transpose()
         .map_err(SnapshotCommitError::Manifest)?;
 
-    if generation > i64::MAX as u64 {
+    if generation > MAX_WORLD_GENERATION {
         return Err(SnapshotCommitError::GenerationOutOfRange {
             requested: generation,
         });
