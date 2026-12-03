@@ -6,7 +6,7 @@
 use std::collections::{HashSet, VecDeque};
 
 use rustoria_world::{
-    Block, BlockEditImpact, Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH,
+    Block, BlockEditImpact, Chunk, ChunkPosition, ChunkTopologyImpact, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
