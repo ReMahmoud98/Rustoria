@@ -54,11 +54,17 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeReleaseMeshUpload(requireHandle(), chunkX, chunkZ);
     }
 
-    /** Returns one pending GPU-buffer removal notification. */
+    /** Peeks at one pending GPU-buffer removal notification. */
     public synchronized boolean nextGpuRemoval(int[] positionOut) {
         requireOwnerThread();
         checkPosition(positionOut);
         return nativeNextGpuRemoval(requireHandle(), positionOut);
+    }
+
+    /** Acknowledges a GPU removal only after GLES deletion succeeds. */
+    public synchronized boolean acknowledgeGpuRemoval(int chunkX, int chunkZ) {
+        requireOwnerThread();
+        return nativeAcknowledgeGpuRemoval(requireHandle(), chunkX, chunkZ);
     }
 
     /** Records a single observed GL draw-to-draw interval in nanoseconds. */
@@ -116,6 +122,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native boolean nativeAcknowledgeMeshUpload(long handle, int x, int z);
     private static native boolean nativeReleaseMeshUpload(long handle, int x, int z);
     private static native boolean nativeNextGpuRemoval(long handle, int[] positionOut);
+    private static native boolean nativeAcknowledgeGpuRemoval(long handle, int x, int z);
     private static native int[] nativeMemoryStats(long handle);
     private static native int[] nativeFrameMetrics(long handle);
     private static native boolean nativeRecordFrameInterval(long handle, long intervalNanos);
