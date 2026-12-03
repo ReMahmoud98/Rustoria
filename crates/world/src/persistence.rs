@@ -295,6 +295,49 @@ mod tests {
     }
 
     #[test]
+    fn load_rejects_duplicate_chunk_coordinates_from_storage_provider() {
+        struct DuplicateListingStorage {
+            inner: MemoryStorage,
+            position: ChunkPosition,
+        }
+
+        impl WorldStorage for DuplicateListingStorage {
+            type Error = &'static str;
+
+            fn read(&mut self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
+                self.inner.read(file)
+            }
+
+            fn write_atomic(
+                &mut self,
+                file: WorldFile,
+                bytes: &[u8],
+            ) -> Result<(), Self::Error> {
+                self.inner.write_atomic(file, bytes)
+            }
+
+            fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error> {
+                Ok(vec![self.position, self.position])
+            }
+        }
+
+        let position = ChunkPosition { x: -3, z: 8 };
+        let mut inner = MemoryStorage::default();
+        inner
+            .write_atomic(WorldFile::Metadata, &metadata().to_bytes())
+            .unwrap();
+        inner
+            .write_atomic(WorldFile::Chunk(position), &Chunk::new(position).to_bytes())
+            .unwrap();
+        let mut storage = DuplicateListingStorage { inner, position };
+
+        assert_eq!(
+            load_world(&mut storage),
+            Err(WorldPersistenceError::DuplicateChunkPosition { position })
+        );
+    }
+
+    #[test]
     fn world_chunk_positions_are_loaded_from_storage_in_stable_order() {
         let mut storage = MemoryStorage::default();
         for position in [
