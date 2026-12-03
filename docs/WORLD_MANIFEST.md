@@ -47,3 +47,14 @@ The existing RSTW metadata and RSTC chunk formats remain unchanged. The manifest
 8. If the newest manifest is corrupt, preserve it and all referenced files for recovery; do not silently create an empty world or overwrite it.
 
 The current SAF adapter only supports the legacy logical names. Generation-scoped naming, manifest read/write, provider-specific sync guarantees, migration, recovery UI, and fault injection at every transaction boundary remain future work.
+
+
+## Generation commit API groundwork
+
+The Rust world crate now also exposes `GenerationWorldStorage`, `WorldSnapshot`, `commit_snapshot`, and `load_committed_snapshot` from `crates/world/src/transaction.rs`.
+
+The coordinator requires a backend to keep files immutable and generation-scoped, and to implement `commit_manifest` as an atomic replacement. It validates metadata and chunk payloads before staging, writes metadata and all chunks under the new generation, reads them back byte-for-byte, builds the manifest from the verified bytes, and publishes that manifest last. Loading follows only the committed manifest and verifies metadata and every chunk before returning them. It never deletes older generations.
+
+This API accepts a **complete snapshot**, not a dirty-chunk delta. That is intentional for this first safe protocol: carrying unchanged chunks forward requires a backend-level immutable-generation copy/link operation or a verified reference model. Do not adapt it to overwrite legacy fixed chunk names. A failed staging operation may leave orphaned generation files; they are harmless because no committed manifest references them. Cleanup must be a separate operation that first proves a generation is not current and is not needed for recovery.
+
+The protocol is still an abstraction only. The Android SAF adapter does not implement `GenerationWorldStorage`, so this API is not yet used by the application. Provider-specific atomic manifest replacement and sync durability still require instrumentation and device validation.
