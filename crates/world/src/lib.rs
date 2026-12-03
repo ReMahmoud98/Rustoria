@@ -42,7 +42,7 @@ pub use persistence::{
 pub use session::{WorldSession, WorldSessionError};
 pub use save_queue::{
     SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason, SaveRequestOutcome, WorldSaveKey,
-    WorldSaveQueue,
+    WorldSaveQueue, MAX_SAVE_QUEUE_CAPACITY,
 };
 pub use streaming::{
     plan_chunk_requests, plan_chunk_requests_into, ChunkPriority, ChunkRequest, StreamingConfig,
