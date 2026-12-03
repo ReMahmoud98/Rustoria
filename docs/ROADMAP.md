@@ -93,9 +93,9 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 ## F. Terrain generation
 
 - [ ] Define deterministic world seed format.
-- [ ] Implement seeded noise primitives.
+- [ ] Implement seeded integer value-noise primitives (implemented; awaiting CI).
 - [ ] Generate a flat test world.
-- [ ] Generate basic hills and valleys.
+- [ ] Generate basic rolling hills and valleys (implemented; awaiting CI).
 - [ ] Generate surface layers and underground strata.
 - [ ] Add caves after baseline terrain performance is measured.
 - [ ] Add biome distribution.
@@ -187,6 +187,10 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Define alpha acceptance criteria.
 - [ ] Produce signed test APK after Android pipeline is verified.
 - [ ] Publish known limitations and compatibility matrix.
+
+## Current terrain-generation boundary
+
+The first dependency-free integer value-noise generator creates deterministic rolling surface terrain from a caller-supplied seed. It currently produces grass, dirt, stone, and air only. It does not yet persist world seed/algorithm metadata, generate caves or biomes, or run as a cancellable background worker. ARMv7 performance has not been measured. See `docs/TERRAIN_GENERATION.md`.
 
 ## Current world-storage boundary
 
