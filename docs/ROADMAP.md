@@ -4,7 +4,7 @@ The ordered phase sequence, exit criteria, and current milestone snapshot are ma
 
 A checkbox is marked complete only after code exists and the relevant checks pass. Android and ARMv7 runtime tasks require a physical target-device test before completion.
 
-## Current milestone: SAF/JNI bridge validation and first playable-world path
+## Current milestone: connect chunk streaming and mesh invalidation to the first playable-world path
 
 - [x] Add Rust Android target armv7-linux-androideabi to CI.
 - [x] Build the Rust engine as an ARMv7 Android shared library.
@@ -94,7 +94,7 @@ Verification evidence:
 - [x] Add request deduplication and cooperative cancellation signaling.
 - [ ] Add Android settings slider and persist view distance.
 - [ ] Apply changes live without restarting the world.
-- [ ] Add per-frame generation time budget and priority updates.
+- [x] Reprioritize queued chunk-generation work around the newest player center after movement (running jobs remain undisturbed; covered by a regression test).\n- [ ] Add per-frame generation time budget and measured worker limits.
 - [ ] Add camera-frustum visibility selection.
 - [ ] Add resident chunk tracking and memory accounting.
 - [ ] Add total CPU chunk-payload byte budget and telemetry.
