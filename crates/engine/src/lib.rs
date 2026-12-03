@@ -404,11 +404,20 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRe
     let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
     let Some(position) = session.peek_gpu_removal() else { return 0; };
     let coordinates = [position.x, position.z];
-    // Keep the notification queued if JNI cannot copy it to Java. The next
-    // frame can retry instead of silently leaking the corresponding VBO.
+    // Delivery is not deletion: Java acknowledges only after GLES confirms
+    // the corresponding buffer deletion on the active context thread.
     if env.set_int_array_region(&position_out, 0, &coordinates).is_err() { return 0; }
-    if !session.acknowledge_gpu_removal(position) { return 0; }
     1
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeGpuRemoval(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, x: jint, z: jint,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.acknowledge_gpu_removal(ChunkPosition { x, z }) as jni::sys::jboolean
 }
 
 #[cfg(target_os = "android")]
