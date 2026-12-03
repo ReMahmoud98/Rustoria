@@ -282,13 +282,13 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(
+        assert!(matches!(
             load_chunk(&storage, ChunkPosition { x: 1, z: 2 }),
             Err(WorldPersistenceError::ChunkPositionMismatch {
                 expected: ChunkPosition { x: 1, z: 2 },
                 found: ChunkPosition { x: 8, z: 9 },
             })
-        );
+        ));
     }
 
     #[test]
