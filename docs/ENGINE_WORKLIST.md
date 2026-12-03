@@ -141,8 +141,10 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Current checkpoint
 
-- [x] Reusable bounded direct-buffer mesh transfer is present; Rust scratch bytes are copied synchronously under the session lock.
-- [x] Java allocates the 1.5 MB direct transfer buffer lazily and reuses position/GL scratch arrays.
-- [x] GPU preview VBO payload tracking has a 24 MiB cap and LRU eviction path.
-- [ ] Phase A is not yet fully audited; in particular, failure/retry and EGL lifecycle paths still require a complete pass.
+- [x] Reusable bounded direct-buffer mesh transfer is present; Rust scratch bytes are copied synchronously under the session lock and the 1,500,000-byte limit is shared across Rust, JNI, and Java.
+- [x] GPU preview VBO payload tracking has a 24 MiB cap, LRU eviction, a fixed retired-buffer table, and deletion-before-reupload ordering.
+- [x] Worker shutdown is cooperative for generation and greedy-mesh work; queued mesh results are backpressured and memory estimates include bounded worker-held outputs.
+- [x] Streaming, particle, mesh-queue, save-queue, snapshot, manifest, filesystem, JNI, and SAF input/allocation limits have explicit bounds.
+- [ ] Phases A–E remain source-audit/integration work until their focused tests and Android SAF/GLES failure scenarios are executed.
+- [ ] Phase F profiling on target ARMv7 hardware has not started.
 - [ ] No build, tests, CI, or on-device profiling have been run for this checkpoint.
