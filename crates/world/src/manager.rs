@@ -224,6 +224,9 @@ impl ChunkStreamingManager {
         true
     }
 
+    /// Position-only completion for synchronous, same-call-stack callers.
+    /// Asynchronous workers must use complete_generation(job) so stale results
+    /// cannot complete a newer request for the same chunk coordinate.
     pub fn mark_generated(&mut self, position: ChunkPosition) -> bool {
         let Some(tracked) = self.tracked.get_mut(&position) else {
             return false;
