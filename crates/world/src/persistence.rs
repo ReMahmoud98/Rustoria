@@ -287,7 +287,7 @@ mod tests {
 
     #[test]
     fn missing_metadata_is_reported_without_creating_a_world() {
-        let storage = MemoryStorage::default();
+        let mut storage = MemoryStorage::default();
         assert_eq!(
             load_metadata(&mut storage),
             Err(WorldPersistenceError::MissingMetadata)
