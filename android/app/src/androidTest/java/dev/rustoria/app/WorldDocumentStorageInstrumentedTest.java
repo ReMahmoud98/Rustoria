@@ -121,6 +121,58 @@ public final class WorldDocumentStorageInstrumentedTest {
         assertArrayEquals(saved, storage.readMetadata());
     }
 
+    @Test
+    public void backupWithoutTargetIsRecoveredThroughDocumentsContract() throws Exception {
+        byte[] saved = new byte[] {51, 52, 53};
+        storage.writeMetadata(saved);
+
+        Uri target = findWorldChild("world.rstw");
+        Uri backup = DocumentsContract.renameDocument(
+                context.getContentResolver(), target, "world.rstw.bak");
+        assertNotNull(backup);
+
+        assertArrayEquals(saved, storage.readMetadata());
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertFalse(names.contains("world.rstw.bak"));
+
+        // Recovery must remain safe when repeated.
+        assertArrayEquals(saved, storage.readMetadata());
+    }
+
+    @Test
+    public void staleTemporaryDocumentIsRemovedBeforeNextAtomicWrite() throws Exception {
+        Uri worldDirectory = findWorldChild("world.rstw");
+        Uri parent = DocumentsContract.buildDocumentUriUsingTree(
+                treeUri, DocumentsContract.getDocumentId(worldDirectory));
+        Uri stale = DocumentsContract.createDocument(
+                context.getContentResolver(), parent,
+                "application/octet-stream", "world.rstw.tmp");
+        assertNotNull(stale);
+
+        storage.writeMetadata(new byte[] {61, 62, 63});
+
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertFalse(names.contains("world.rstw.tmp"));
+        assertArrayEquals(new byte[] {61, 62, 63}, storage.readMetadata());
+    }
+
+    private Uri findWorldChild(String expectedName) throws Exception {
+        Uri rootChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri, TestDocumentsProvider.ROOT_ID);
+        Uri rustoria = findChild(rootChildren, "Rustoria");
+        Uri worldsChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri, DocumentsContract.getDocumentId(rustoria));
+        Uri worldsDirectory = findChild(worldsChildren, "Worlds");
+        Uri worldDirectoryChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri, DocumentsContract.getDocumentId(worldsDirectory));
+        Uri worldDirectory = findChild(worldDirectoryChildren, "instrumented_world");
+        Uri worldChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri, DocumentsContract.getDocumentId(worldDirectory));
+        return findChild(worldChildren, expectedName);
+    }
+
     private Set<String> listWorldDocumentNames() throws Exception {
         // Resolve the world directory by walking the provider's visible tree.
         Uri rootChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
