@@ -324,11 +324,7 @@ public final class GlesPreviewActivity extends Activity {
                 long key = chunkKey(positionScratch[0], positionScratch[1]);
                 GpuChunk existing = chunks.get(key);
                 int previousBytes = existing == null ? 0 : existing.bytes;
-                int additionalBytes = Math.max(0, packedLength - previousBytes);
-                if (packedLength > MAX_PACKED_MESH_BYTES
-                        || !ensureGpuCapacity(additionalBytes, key)) {
-                    continue;
-                }
+                if (packedLength > MAX_PACKED_MESH_BYTES) continue;
                 // Reserve the complete replacement payload while the previous
                 // VBO remains valid. This keeps failed updates transactional.
                 if (!ensureGpuCapacity(packedLength, key)) continue;
