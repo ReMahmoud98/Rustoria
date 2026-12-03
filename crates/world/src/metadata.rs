@@ -111,7 +111,10 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(WorldMetadata::from_bytes(&metadata.to_bytes()), Ok(metadata));
+        assert_eq!(
+            WorldMetadata::from_bytes(&metadata.to_bytes()),
+            Ok(metadata)
+        );
     }
 
     #[test]
