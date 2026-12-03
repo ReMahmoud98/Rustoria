@@ -14,6 +14,10 @@ manager: the manager schedules work, while `World` stores completed chunk data.
 - Edits never create or generate chunks implicitly.
 - Edits that do not change the block value are reported as unchanged and do
   not increment the chunk revision.
+- `World::set_block_with_impact` returns a mesh-invalidation hint for the edited
+  chunk and any already-loaded horizontal neighbor whose shared edge changed.
+  Corner edits can identify two neighbors; unloaded neighbors are omitted and
+  must build their first mesh against current world data when loaded.
 
 ## Memory accounting
 
@@ -25,5 +29,7 @@ complete process-memory measurement.
 ## Deliberate limitations
 
 This is an in-memory storage layer only. It does not generate terrain, persist
-chunks, evict chunks, track neighbor relationships, or invalidate renderer
-meshes. Those systems must be connected explicitly in later milestones.
+chunks, persist chunks, or evict chunks. The block-edit API now reports the
+loaded horizontal chunk meshes affected by an edge edit, but it does not build
+meshes, queue renderer work, or upload GPU data. Those systems must be connected
+explicitly in later milestones.
