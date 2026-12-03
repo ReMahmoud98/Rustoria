@@ -27,7 +27,7 @@ counts as implementation.
 | Save/load orchestration | Done (baseline) | Metadata/chunk save, dirty chunk saves, world load |
 | Desktop filesystem adapter | Done (baseline) | Atomic temp-file replacement and filesystem tests |
 | Android launcher shell | Implemented (placeholder) | Branded status screen, icon, JNI smoke check; not a playable game |
-| Android shared-storage integration | Not started | SAF picker, persisted URI grants, SAF adapter, device test |
+| Android shared-storage integration | Partially implemented | SAF picker, persisted URI grant, and directory bootstrap are coded; document adapter and device test remain |
 | Whole-world crash recovery | Not started | Multi-file journal/manifest and recovery tests |
 | ARMv7 Android APK packaging | Previously CI verified | Updated branded APK still needs CI and physical phone verification |
 | Renderer and playable game | Not started | No selected backend, first frame, world UI, or gameplay loop yet |
