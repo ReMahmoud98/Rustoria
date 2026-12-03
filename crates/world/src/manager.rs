@@ -151,7 +151,11 @@ impl ChunkStreamingManager {
 
     /// Starts at most the configured number of generation jobs per call.
     pub fn take_generation_jobs(&mut self, requested_limit: usize) -> Vec<GenerationJob> {
-        let mut jobs = Vec::with_capacity(requested_limit);
+        let available_slots = self
+            .config
+            .max_generation_jobs
+            .saturating_sub(self.generating_count());
+        let mut jobs = Vec::with_capacity(requested_limit.min(available_slots));
         self.take_generation_jobs_into(requested_limit, &mut jobs);
         jobs
     }
