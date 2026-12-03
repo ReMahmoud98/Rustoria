@@ -4,7 +4,7 @@ The ordered phase sequence, exit criteria, and current milestone snapshot are ma
 
 A checkbox is marked complete only after code exists and the relevant checks pass. Android and ARMv7 runtime tasks require a physical target-device test before completion.
 
-## Current milestone: ARMv7 smoke APK
+## Current milestone: branded Android shell and ARMv7 smoke test
 
 - [x] Add Rust Android target armv7-linux-androideabi to CI.
 - [x] Build the Rust engine as an ARMv7 Android shared library.
@@ -14,14 +14,17 @@ A checkbox is marked complete only after code exists and the relevant checks pas
 - [x] Verify the packaged ELF architecture and JNI export.
 - [x] Verify APK application ID and debug signature.
 - [x] Upload the ARMv7 debug APK as a GitHub Actions artifact.
-- [ ] Install and launch the APK on a physical ARMv7 phone.
+- [x] Replace the JNI-only text screen with a branded Rustoria prototype status screen.
+- [x] Add a vector launcher icon and user-facing app label.
+- [ ] Rebuild and verify the updated APK in CI.
+- [ ] Install and launch the updated APK on a physical ARMv7 phone.
 - [ ] Confirm the JNI smoke marker appears at runtime.
 - [ ] Test pause/resume, shutdown, touch, and back navigation on the phone.
 
 Verification evidence:
 - Native cross-build: [CI run 47062240911](https://github.com/ReMahmoud98/Rustoria/actions/runs/47062240911).
-- APK build and package verification: [CI run 47063637273](https://github.com/ReMahmoud98/Rustoria/actions/runs/47063637273).
-- The APK is a diagnostic shell only. It is not a playable game and has no renderer, world UI, gameplay, or storage integration.
+- Previous APK package verification: [CI run 47063637273](https://github.com/ReMahmoud98/Rustoria/actions/runs/47063637273).
+- The APK remains a diagnostic shell, not a playable game. It has no renderer, world creation, gameplay, or Android storage integration.
 
 ## A. Build foundation and project hygiene
 
@@ -40,7 +43,8 @@ Verification evidence:
 - [x] Produce an ELF32 ARM EABI5 shared library.
 - [x] Package the shared library in an armeabi-v7a debug APK.
 - [x] Add native loading and JNI smoke-call code to the diagnostic activity.
-- [ ] Verify installation and native loading on a physical ARMv7 phone.
+- [x] Add branded launcher icon, app name, and prototype landing screen.
+- [ ] Verify updated APK installation and native loading on a physical ARMv7 phone.
 - [ ] Verify cold start, shutdown, pause/resume, touch, and back navigation.
 - [ ] Record APK size and startup time.
 - [ ] Add a phone-side build guide for Termux where feasible.
@@ -154,8 +158,10 @@ Storage constraint: world files must be saved in the user's selected shared inte
 - [ ] Add mod API compatibility versioning, error isolation, and conflict reporting.
 - [ ] Add a sample block/content mod.
 
-## K. Audio, UI, accessibility, and localization
+## K. UI, audio, accessibility, and localization
 
+- [x] Add a branded prototype landing/status screen and launcher icon.
+- [ ] Build the navigable main menu and world list/create flow.
 - [ ] Choose audio backend after Android compatibility tests.
 - [ ] Add master, music, and effects volume controls.
 - [ ] Add scalable HUD and configurable touch controls.
