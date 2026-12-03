@@ -387,3 +387,4 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - GL error draining is bounded to avoid an unbounded loop on a faulty driver.
 - This cap covers tracked mesh payload bytes, not driver-side allocation overhead or total process/GPU memory.
 - No build, tests, CI, or device measurements have been run for this change.
+- The preview tick JNI call now returns void because its eight-counter array was unused, avoiding one Java array allocation on every 30 Hz terrain update.
