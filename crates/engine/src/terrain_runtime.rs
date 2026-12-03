@@ -132,7 +132,7 @@ impl TerrainRuntime {
                 MAX_GENERATION_WORKERS + MAX_GENERATION_QUEUED_JOBS,
             ),
             streaming: ChunkStreamingManager::new(config),
-            world: World::new(),
+            world: World::with_capacity(config.max_loaded_chunks),
             mesh_queue: MeshBuildQueue::new(mesh_capacity),
             // Two workers limit CPU contention and cloned chunk memory on ARMv7.
             mesh_workers: MeshWorkerPool::new(
@@ -155,7 +155,7 @@ impl TerrainRuntime {
             chunk_position_scratch: Vec::with_capacity(config.max_loaded_chunks),
             mesh_epochs: HashMap::with_capacity(config.max_loaded_chunks),
             next_mesh_epoch: 0,
-            meshes: HashMap::new(),
+            meshes: HashMap::with_capacity(config.max_loaded_chunks),
             mesh_revisions: HashMap::with_capacity(config.max_loaded_chunks),
             next_mesh_revision: 0,
             particles: ParticleSystem::new(ParticleSettings::default()),
