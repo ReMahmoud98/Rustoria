@@ -42,9 +42,9 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @After
     public void tearDown() {
-        TestDocumentsProvider.setDenyAccess(false);
-        TestDocumentsProvider.setFailInstall(false);
-        TestDocumentsProvider.setFailRollback(false);
+        TestDocumentsProvider.setDenyAccess(context, false);
+        TestDocumentsProvider.setFailInstall(context, false);
+        TestDocumentsProvider.setFailRollback(context, false);
     }
 
     @Test
@@ -79,8 +79,8 @@ public final class WorldDocumentStorageInstrumentedTest {
         byte[] previous = new byte[] {21, 22, 23};
         storage.writeMetadata(previous);
 
-        TestDocumentsProvider.setFailInstall(true);
-        TestDocumentsProvider.setFailRollback(true);
+        TestDocumentsProvider.setFailInstall(context, true);
+        TestDocumentsProvider.setFailRollback(context, true);
         try {
             storage.writeMetadata(new byte[] {31, 32, 33});
             fail("Expected injected provider rename failure");
@@ -106,7 +106,7 @@ public final class WorldDocumentStorageInstrumentedTest {
     public void revokedProviderPermissionReturnsAnIoErrorWithoutDeletingData() throws Exception {
         byte[] saved = new byte[] {41, 42, 43};
         storage.writeMetadata(saved);
-        TestDocumentsProvider.setDenyAccess(true);
+        TestDocumentsProvider.setDenyAccess(context, true);
 
         try {
             storage.readMetadata();
