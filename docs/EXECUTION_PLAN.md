@@ -63,3 +63,10 @@ Added `GenerationWorldStorage` and `WorldSnapshot` with a complete-snapshot comm
 Added the Java SAF names `g<generation>_world.rstw`, `g<generation>_chunk_<x>_<z>.rstc`, and `world.manifest`; added a Rust JNI adapter and a separate generation round-trip diagnostic invoked after the legacy storage diagnostic. Android instrumentation now covers generation file round-trip, invalid generation IDs, and rollback of a failed manifest replacement.
 
 **Important limits:** this remains a complete-snapshot diagnostic path. Gameplay still uses the legacy fixed-name `WorldStorage` path; no `WorldSession` owns save/load yet, no dirty-delta generation carry-forward exists, and old-generation cleanup is intentionally absent. No build or test was run for this batch. Next work is to validate CI, then design safe immutable-generation reuse/retention and connect the transaction API to an owned session without allowing a failed save to acknowledge dirty chunks.
+
+
+## Owned world-session core
+
+Added `WorldSession` with create/load/edit/insert/remove/save/close semantics over `GenerationWorldStorage`. A session tracks both chunk revisions and structural changes (including clean chunk insertion/removal), commits complete snapshots, acknowledges revisions only after manifest publication, and remains open/retryable when save or close fails. Loading reconstructs the in-memory world only from the committed manifest's verified generation. The Android JNI storage diagnostic now exercises create-or-reopen → edit → close/save → reopen → verify against the SAF adapter.
+
+The session is synchronous and is not yet owned by an Android gameplay Activity or worker scheduler. Autosave, background/foreground lifecycle integration, player state, and bounded save queues remain outstanding. These changes have not been built or tested.
