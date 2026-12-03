@@ -194,7 +194,7 @@ This does not yet make the renderer a complete playable world: the preview still
 - [x] Notify the Rust session when a renderer buffer is evicted so its unchanged CPU mesh becomes eligible for a later upload.
 - [x] Bound stale GLES error draining.
 - [x] Drain the full bounded set of up to 96 pending chunk removals before uploads, avoiding stale-delete races after large streaming-window shifts.
-- [x] Make the 30 Hz terrain tick JNI call return void, eliminating an unused eight-element Java array allocation per update.
+- [x] Make the 30 Hz terrain tick JNI call return only the adaptive mesh-upload allowance, eliminating the unused eight-element Java array allocation.
 - [ ] Validate JNI signatures and Java/Rust integration with an Android build when explicitly authorized.
 - [ ] Measure actual GPU/process memory and adjust the preview budget on ARMv7 hardware.
 
