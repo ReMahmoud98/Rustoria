@@ -7,6 +7,8 @@
 pub use rustoria_renderer as renderer;
 pub use rustoria_world as world;
 
+pub mod terrain_runtime;
+
 #[cfg(any(target_os = "android", test))]
 use rustoria_renderer::{build_chunk_mesh_greedy_with_neighbors, ChunkNeighbors};
 #[cfg(any(target_os = "android", test))]
