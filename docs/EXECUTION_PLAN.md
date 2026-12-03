@@ -92,3 +92,10 @@ The terrain runtime now evicts clean chunks that leave the configured view-plus-
 
 Regression tests were added for normal movement cleanup and dirty-chunk retention. They have not been run. Generation and meshing are still synchronous in this runtime; this change does not claim worker-thread streaming or measured FPS gains.
 
+
+## Generation worker completion ownership
+
+The chunk lifecycle manager now accepts worker completion, failure, and cancellation acknowledgement only when the supplied `GenerationJob` carries the exact active cancellation token for that chunk position. A stale result cannot mark a replacement request ready or remove it after a failure. The synchronous terrain runtime uses these token-aware methods. If a worker returns a result after cancellation was requested, the runtime discards the obsolete chunk and releases the cancelled slot rather than leaking capacity.
+
+Regression coverage was added for stale workers, forged cancellation tokens, and late successful results after cancellation. No tests or builds have been run. The next step is still to implement the bounded worker executor and completion handoff; these changes establish the ownership contract but do not create background threads.
+
