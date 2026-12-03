@@ -71,3 +71,8 @@ The Android adapter now has generation-scoped logical files:
 The generation ID must be positive and fit Android's signed `long`. Rust's JNI adapter implements `GenerationWorldStorage` by calling these Java methods. The launcher storage diagnostic now runs both the legacy fixed-name round trip and a generation snapshot commit/readback round trip in the isolated `jni_storage_check` world. Instrumentation coverage has been added for generation file names, invalid generation IDs, and manifest replacement rollback.
 
 This is integration groundwork, not gameplay persistence: the current world catalogue/session does not call this API, the snapshot API writes a full snapshot rather than dirty deltas, and no old-generation garbage collector exists. The new instrumentation and JNI paths have not been run or built yet. They must pass CI before their behavior is considered verified.
+
+
+## Current resident-memory guard
+
+Although the on-disk manifest format allows up to 65,536 entries, the current complete-snapshot API and owned session loader are capped at 512 resident chunks (`MAX_SNAPSHOT_CHUNKS`). This prevents a corrupted or simply very large manifest from causing an unbounded eager allocation on 32-bit ARM devices. The larger manifest ceiling is reserved for a future windowed/streaming loader; do not raise the resident cap without measured ARMv7 memory budgets and bounded streaming implementation.
