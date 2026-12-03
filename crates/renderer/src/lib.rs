@@ -7,6 +7,7 @@ pub mod particles;
 pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
 
 use std::collections::{HashSet, VecDeque};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use rustoria_world::{
     Block, BlockEditImpact, Chunk, ChunkPosition, ChunkTopologyImpact, CHUNK_DEPTH, CHUNK_HEIGHT,
@@ -306,6 +307,24 @@ pub fn build_chunk_mesh_greedy_with_neighbors(
     chunk: &Chunk,
     neighbors: ChunkNeighbors<'_>,
 ) -> ChunkMesh {
+    build_chunk_mesh_greedy_inner(chunk, neighbors, None).unwrap_or_default()
+}
+
+/// Builds a greedy mesh while checking a worker-shutdown signal between face
+/// slices. Returns None when the caller requests cancellation.
+pub fn build_chunk_mesh_greedy_with_neighbors_cancellable(
+    chunk: &Chunk,
+    neighbors: ChunkNeighbors<'_>,
+    cancellation: &AtomicBool,
+) -> Option<ChunkMesh> {
+    build_chunk_mesh_greedy_inner(chunk, neighbors, Some(cancellation))
+}
+
+fn build_chunk_mesh_greedy_inner(
+    chunk: &Chunk,
+    neighbors: ChunkNeighbors<'_>,
+    cancellation: Option<&AtomicBool>,
+) -> Option<ChunkMesh> {
     let mut mesh = ChunkMesh {
         vertices: Vec::with_capacity(256),
         indices: Vec::with_capacity(384),
@@ -316,12 +335,18 @@ pub fn build_chunk_mesh_greedy_with_neighbors(
     let mut mask = vec![Block::AIR; CHUNK_WIDTH * CHUNK_HEIGHT];
 
     for face in GREEDY_FACES {
+        if cancellation.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+            return None;
+        }
         let normal_len = axis_size(face.normal_axis);
         let u_len = axis_size(face.u_axis);
         let v_len = axis_size(face.v_axis);
         let mask_len = u_len * v_len;
 
         for slice in 0..normal_len {
+            if cancellation.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+                return None;
+            }
             mask[..mask_len].fill(Block::AIR);
             for v in 0..v_len {
                 for u in 0..u_len {
@@ -422,7 +447,10 @@ pub fn build_chunk_mesh_greedy_with_neighbors(
         }
     }
 
-    mesh
+    if cancellation.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
+        return None;
+    }
+    Some(mesh)
 }
 
 fn block_color(block: Block) -> [u8; 3] {
@@ -563,6 +591,18 @@ mod tests {
             }
         }
         assert_eq!(build_chunk_mesh(&chunk).face_count(), 16);
+    }
+
+    #[test]
+    fn greedy_mesher_honors_preexisting_cancellation() {
+        let chunk = Chunk::new(ChunkPosition::default());
+        let cancelled = AtomicBool::new(true);
+        assert!(build_chunk_mesh_greedy_with_neighbors_cancellable(
+            &chunk,
+            ChunkNeighbors::default(),
+            &cancelled,
+        )
+        .is_none());
     }
 
     #[test]
