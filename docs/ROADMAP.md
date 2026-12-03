@@ -149,9 +149,14 @@ Storage constraint: world files must be saved in the user's selected shared inte
 
 ## J. Modding foundation
 
+Direction: independently rebuild gameplay concepts inspired by selected Minecraft 1.10.2-era mods; do not run Forge or Java JARs, and do not copy third-party code, assets, names, or protected content. CurseForge/Modrinth can be reference catalogs, not sources for unlicensed redistribution.
+
 - [ ] Define mod goals and threat model.
 - [ ] Prefer data-driven block and item definitions first.
-- [ ] Define versioned manifest and namespaced identifiers.
+- [ ] Define versioned Rustoria content-pack manifest and namespaced identifiers.
+- [ ] Add data-driven blocks, items, recipes, crops, machines, and entity definitions.
+- [ ] Store enabled content-pack IDs and versions per world/profile.
+- [ ] Load the last world's enabled pack set automatically when resuming that world.
 - [ ] Add dependency and load-order validation.
 - [ ] Add content-pack loading limits and safe script/runtime boundary.
 - [ ] Benchmark WebAssembly option before choosing it.
@@ -163,6 +168,7 @@ Storage constraint: world files must be saved in the user's selected shared inte
 
 - [x] Add a branded prototype landing/status screen and launcher icon.
 - [ ] Build the navigable main menu and world list/create flow.
+- [ ] Add direct resume of the last world on app launch, with safe first-launch and recovery fallback.
 - [ ] Choose audio backend after Android compatibility tests.
 - [ ] Add master, music, and effects volume controls.
 - [ ] Add scalable HUD and configurable touch controls.
