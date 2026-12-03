@@ -79,6 +79,8 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - `NativeTerrainBridge.close()` now enforces the same first-owner-thread rule as the other session operations, preventing a session from being destroyed from an arbitrary caller thread.
 - GPU-removal notifications now remain queued until Java confirms GLES deletion on the active context thread; a failed GL deletion leaves both the event and Java byte accounting available for retry.
 - LRU eviction now checks the GL deletion result before removing the Java chunk entry, decrementing tracked bytes, or releasing Rust residency. VBO generation errors are checked explicitly, and stale Rust upload acknowledgements no longer replace the existing VBO.
+- Replacement, failed-upload cleanup, and LRU deletion now retain failed VBO handles in a fixed 96-entry retirement table. Their payload bytes remain charged to the 24 MiB cap until GLES confirms deletion; staged VBO bookkeeping is prepared before Rust acknowledges the mesh.
+- A pending GPU-removal notification now blocks new mesh uploads until the deletion queue is fully drained. This prevents a delayed deletion for an old chunk incarnation from deleting a newly uploaded VBO at the same coordinates.
 - The Rust GPU-removal queue is capped at the session's 96-chunk bound. When saturated, mesh-upload allowance is set to zero until GLES drains notifications, preventing unbounded stale residency bookkeeping.
 - Added an unexecuted regression case for GPU-removal queue saturation and upload backpressure. All validation remains pending because builds/tests/CI are still intentionally paused.
 
