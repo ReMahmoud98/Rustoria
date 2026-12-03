@@ -199,7 +199,7 @@ pub fn load_chunk<S: WorldStorage>(
 pub fn load_world<S: WorldStorage>(
     storage: &mut S,
 ) -> Result<(WorldMetadata, World), WorldPersistenceError<S::Error>> {
-    storage.with_transaction(load_world_inner)
+    storage.with_transaction(|storage| load_world_inner(storage))
 }
 
 fn load_world_inner<S: WorldStorage>(
