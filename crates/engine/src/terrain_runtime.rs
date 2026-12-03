@@ -91,6 +91,7 @@ impl TerrainRuntime {
         self.generation_budget = settings.generation_budget_per_tick;
         self.mesh_budget = settings.mesh_budget_per_tick;
         self.particles.set_settings(settings.particles);
+        settings.particles = self.particles.settings();
         settings
     }
 
