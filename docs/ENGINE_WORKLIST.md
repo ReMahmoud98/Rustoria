@@ -91,6 +91,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - GPU-removal delivery is now transactional across JNI: Rust peeks the queued coordinate, Java receives it, and Rust removes the queue entry only after the JNI array copy succeeds. A failed copy leaves the notification available for retry.
 - The GPU-removal JNI poll now distinguishes empty (0), delivered (1), and delivery failure (-1). Java blocks uploads on delivery failure instead of mistaking it for an empty queue, preserving deletion-before-reupload ordering.
 - Pause handling now releases the native terrain session and current-context VBO/program objects on the GL thread; EGL context preservation is explicitly disabled so resume creates a fresh renderer object set.
+- The Choreographer frame pump now has an explicit active flag checked before rendering and reposting, preventing a callback already in flight during `onPause` from restarting the loop while the activity is paused.
 - These are source-level changes only. They do not close the remaining lifecycle, failure-injection, or on-device validation items.
 
 ## Phase B implementation notes (validation pending)
