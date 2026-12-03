@@ -129,7 +129,12 @@ public final class GlesPreviewActivity extends Activity {
         private final float[] model = new float[16];
         private final float[] viewModel = new float[16];
         private final float[] mvp = new float[16];
-        private ByteBuffer uploadBuffer = ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder());
+        // One bounded reusable transfer buffer avoids a new JNI byte[] and a second copy per mesh.
+        private static final int MAX_PACKED_MESH_BYTES = 1_500_000;
+        private final ByteBuffer uploadBuffer = ByteBuffer.allocateDirect(MAX_PACKED_MESH_BYTES)
+                .order(ByteOrder.nativeOrder());
+        private final int[] positionScratch = new int[2];
+        private final int[] glBufferScratch = new int[1];
         private NativeTerrainBridge terrain;
         private int program;
         private int positionLocation;
@@ -304,77 +309,63 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         private void drainMeshUploads(int maximum) {
-            int[] position = new int[2];
             for (int i = 0; i < maximum; i++) {
-                byte[] packed = terrain.nextMeshUpload(position);
-                if (packed == null || packed.length == 0 || packed.length % 6 != 0) break;
-                if (uploadBuffer.capacity() < packed.length) {
-                    int capacity = Math.max(packed.length, Math.max(4096, uploadBuffer.capacity() * 2));
-                    uploadBuffer = ByteBuffer.allocateDirect(capacity).order(ByteOrder.nativeOrder());
-                }
                 uploadBuffer.clear();
-                uploadBuffer.put(packed);
-                uploadBuffer.flip();
+                int packedLength = terrain.nextMeshUploadInto(positionScratch, uploadBuffer);
+                if (packedLength <= 0 || packedLength % 6 != 0) break;
+                uploadBuffer.position(0);
+                uploadBuffer.limit(packedLength);
 
-                long key = chunkKey(position[0], position[1]);
+                long key = chunkKey(positionScratch[0], positionScratch[1]);
                 GpuChunk existing = chunks.get(key);
                 int previousBytes = existing == null ? 0 : existing.bytes;
-                int additionalBytes = Math.max(0, packed.length - previousBytes);
-                if (packed.length > MAX_GPU_MESH_BYTES
+                int additionalBytes = Math.max(0, packedLength - previousBytes);
+                if (packedLength > MAX_PACKED_MESH_BYTES
                         || !ensureGpuCapacity(additionalBytes, key)) {
-                    // Oversized meshes are not acknowledged; a later frame can
-                    // retry after other chunks leave the renderer's window.
                     continue;
                 }
                 int buffer = existing == null ? 0 : existing.buffer;
                 if (buffer == 0) {
-                    int[] generated = new int[1];
-                    GLES20.glGenBuffers(1, generated, 0);
-                    buffer = generated[0];
+                    GLES20.glGenBuffers(1, glBufferScratch, 0);
+                    buffer = glBufferScratch[0];
                     if (buffer == 0) continue;
                 }
-
-                // Drain a bounded number of stale GL errors; never spin forever
-                // if a driver reports an error persistently.
                 for (int errors = 0; errors < 8
                         && GLES20.glGetError() != GLES20.GL_NO_ERROR; errors++) { }
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer);
-                GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, packed.length,
+                GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, packedLength,
                         uploadBuffer, GLES20.GL_DYNAMIC_DRAW);
                 int error = GLES20.glGetError();
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
                 if (error != GLES20.GL_NO_ERROR) {
                     if (existing == null) {
-                        int[] failed = { buffer };
-                        GLES20.glDeleteBuffers(1, failed, 0);
+                        glBufferScratch[0] = buffer;
+                        GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                     }
                     continue;
                 }
-
                 GpuChunk uploaded = existing;
                 if (uploaded == null) {
-                    uploaded = new GpuChunk(position[0], position[1], buffer,
-                            packed.length / 6, packed.length, frameNumber);
+                    uploaded = new GpuChunk(positionScratch[0], positionScratch[1], buffer,
+                            packedLength / 6, packedLength, frameNumber);
                     chunks.put(key, uploaded);
                 } else {
-                    uploaded.vertexCount = packed.length / 6;
-                    uploaded.bytes = packed.length;
+                    uploaded.vertexCount = packedLength / 6;
+                    uploaded.bytes = packedLength;
                     uploaded.lastUsedFrame = frameNumber;
                 }
-                gpuMeshBytes += packed.length - previousBytes;
-                // Acknowledge only after GLES accepted the replacement buffer.
-                terrain.acknowledgeMeshUpload(position[0], position[1]);
+                gpuMeshBytes += packedLength - previousBytes;
+                terrain.acknowledgeMeshUpload(positionScratch[0], positionScratch[1]);
             }
         }
 
         private void drainGpuRemovals(int maximum) {
-            int[] position = new int[2];
-            for (int i = 0; i < maximum && terrain.nextGpuRemoval(position); i++) {
-                GpuChunk removed = chunks.remove(chunkKey(position[0], position[1]));
+            for (int i = 0; i < maximum && terrain.nextGpuRemoval(positionScratch); i++) {
+                GpuChunk removed = chunks.remove(chunkKey(positionScratch[0], positionScratch[1]));
                 if (removed != null) {
                     gpuMeshBytes = Math.max(0, gpuMeshBytes - removed.bytes);
-                    int[] buffer = { removed.buffer };
-                    GLES20.glDeleteBuffers(1, buffer, 0);
+                    glBufferScratch[0] = removed.buffer;
+                    GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                 }
             }
         }
@@ -394,8 +385,8 @@ public final class GlesPreviewActivity extends Activity {
                 if (oldest == null) return false;
                 chunks.remove(oldestKey);
                 gpuMeshBytes = Math.max(0, gpuMeshBytes - oldest.bytes);
-                int[] buffer = { oldest.buffer };
-                GLES20.glDeleteBuffers(1, buffer, 0);
+                glBufferScratch[0] = oldest.buffer;
+                GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                 // Let Rust offer this still-resident CPU mesh again if it is
                 // needed after the camera moves back into range.
                 terrain.releaseMeshUpload(oldest.x, oldest.z);
