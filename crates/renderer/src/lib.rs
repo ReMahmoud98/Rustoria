@@ -307,14 +307,18 @@ pub fn build_chunk_mesh_greedy_with_neighbors(
         indices: Vec::with_capacity(384),
     };
 
+    // The largest face plane is 16 × 64 cells. Reuse one scratch mask
+    // across all six directions instead of allocating a Vec for every face.
+    let mut mask = vec![Block::AIR; CHUNK_WIDTH * CHUNK_HEIGHT];
+
     for face in GREEDY_FACES {
         let normal_len = axis_size(face.normal_axis);
         let u_len = axis_size(face.u_axis);
         let v_len = axis_size(face.v_axis);
-        let mut mask = vec![Block::AIR; u_len * v_len];
+        let mask_len = u_len * v_len;
 
         for slice in 0..normal_len {
-            mask.fill(Block::AIR);
+            mask[..mask_len].fill(Block::AIR);
             for v in 0..v_len {
                 for u in 0..u_len {
                     let mut p = [0usize; 3];
