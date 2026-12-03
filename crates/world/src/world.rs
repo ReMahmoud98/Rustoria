@@ -319,7 +319,7 @@ mod tests {
         world.insert_chunk(Chunk::new(north));
 
         let result = world
-            .set_block_with_impact(15, 2, 0, Block::STONE)
+            .set_block_with_impact(15, 2, 5, Block::STONE)
             .unwrap();
         assert_eq!(result.impact.changed_chunk, Some(center));
         assert_eq!(
