@@ -48,8 +48,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeReleaseMeshUpload(requireHandle(), chunkX, chunkZ);
     }
 
-    /** Peeks at one pending GPU-buffer removal notification. */
-    public synchronized boolean nextGpuRemoval(int[] positionOut) {
+    /** Returns 1 when a removal was copied, 0 when empty, or -1 on delivery failure. */
+    public synchronized int nextGpuRemoval(int[] positionOut) {
         requireOwnerThread();
         checkPosition(positionOut);
         return nativeNextGpuRemoval(requireHandle(), positionOut);
