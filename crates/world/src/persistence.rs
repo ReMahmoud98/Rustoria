@@ -412,13 +412,21 @@ mod tests {
             ))
         );
 
-        assert!(storage.inner.files.contains_key(&WorldFile::Chunk(positions[0])));
-        assert!(!storage.inner.files.contains_key(&WorldFile::Chunk(positions[1])));
-        assert!(!storage.inner.files.contains_key(&WorldFile::Chunk(positions[2])));
+        assert!(storage
+            .inner
+            .files
+            .contains_key(&WorldFile::Chunk(positions[0])));
+        assert!(!storage
+            .inner
+            .files
+            .contains_key(&WorldFile::Chunk(positions[1])));
+        assert!(!storage
+            .inner
+            .files
+            .contains_key(&WorldFile::Chunk(positions[2])));
         assert!(!world.get_chunk(positions[0]).unwrap().is_dirty());
         assert!(world.get_chunk(positions[1]).unwrap().is_dirty());
         assert!(world.get_chunk(positions[2]).unwrap().is_dirty());
         assert_eq!(world.dirty_chunk_count(), 2);
     }
-
 }
