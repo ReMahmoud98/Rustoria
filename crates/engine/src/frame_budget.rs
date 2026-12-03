@@ -45,6 +45,10 @@ impl FrameBudgetController {
         memory_pressure: bool,
     ) -> FrameWorkBudget {
         if memory_pressure {
+            // Do not carry pre-pressure stability streaks across a period in
+            // which background work was deliberately throttled.
+            self.overloaded_frames = 0;
+            self.stable_frames = 0;
             return FrameWorkBudget::CONSERVATIVE;
         }
         if !(4_000_000..=250_000_000).contains(&frame_interval_ns)
@@ -132,6 +136,28 @@ mod tests {
         assert_eq!(
             controller.update(SIXTY_HZ, SIXTY_HZ, true),
             FrameWorkBudget::CONSERVATIVE
+        );
+    }
+
+    #[test]
+    fn memory_pressure_resets_stability_hysteresis() {
+        let mut controller = FrameBudgetController::default();
+        for _ in 0..7 {
+            controller.update(SIXTY_HZ, SIXTY_HZ, false);
+        }
+        assert_eq!(
+            controller.update(SIXTY_HZ, SIXTY_HZ, true),
+            FrameWorkBudget::CONSERVATIVE
+        );
+        for _ in 0..7 {
+            assert_eq!(
+                controller.update(SIXTY_HZ, SIXTY_HZ, false),
+                FrameWorkBudget::BALANCED
+            );
+        }
+        assert_eq!(
+            controller.update(SIXTY_HZ, SIXTY_HZ, false),
+            FrameWorkBudget::NORMAL
         );
     }
 
