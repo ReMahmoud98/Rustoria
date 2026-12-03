@@ -7,7 +7,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [x] Create the Rust workspace.
 - [x] Separate engine, world, and renderer crates.
 - [x] Add initial CI workflow.
-- [ ] Confirm CI is green on the current main commit (latest verified green run: 8ebaa64; newer commits are awaiting a CI run).
+- [ ] Confirm CI is green on the current main commit (latest verified green run: 4b1e4a6; newer commits are awaiting a CI run).
 - [x] Add cargo fmt check.
 - [x] Add Clippy check for all targets.
 - [ ] Add dependency and license audit policy.
@@ -93,9 +93,9 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 ## F. Terrain generation
 
 - [ ] Define deterministic world seed format.
-- [ ] Implement seeded integer value-noise primitives (implemented; awaiting CI).
+- [x] Implement seeded integer value-noise primitives.
 - [ ] Generate a flat test world.
-- [ ] Generate basic rolling hills and valleys (implemented; awaiting CI).
+- [x] Generate basic rolling hills and valleys.
 - [ ] Generate surface layers and underground strata.
 - [ ] Add caves after baseline terrain performance is measured.
 - [ ] Add biome distribution.
@@ -190,7 +190,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 
 ## Current terrain-generation boundary
 
-The first dependency-free integer value-noise generator creates deterministic rolling surface terrain from a caller-supplied seed. It currently produces grass, dirt, stone, and air only. It does not yet persist world seed/algorithm metadata, generate caves or biomes, or run as a cancellable background worker. ARMv7 performance has not been measured. See `docs/TERRAIN_GENERATION.md`.
+The first dependency-free integer value-noise generator creates deterministic rolling surface terrain from a caller-supplied seed. It currently produces grass, dirt, stone, and air only. Its initial implementation passed CI run `47056860862` (40 world tests). It does not yet persist world seed/algorithm metadata, generate caves or biomes, or run as a cancellable background worker. ARMv7 performance has not been measured. See `docs/TERRAIN_GENERATION.md`.
 
 ## Current world-storage boundary
 
