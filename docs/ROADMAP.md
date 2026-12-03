@@ -288,3 +288,11 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - Each result carries target/neighbor presence and content revisions; the world-owning thread must reject stale results before installing or uploading the mesh.
 - This is an execution seam only: the current terrain tick remains synchronous, and no worker pool or render-thread handoff is wired yet.
 - Regression coverage was added for target edits and neighbor appearance/removal. Tests and builds have intentionally not been run.
+
+
+### Bounded mesh worker pool
+- Added a fixed-size CPU mesh worker pool with conservative worker and queue caps, non-blocking submission, and non-blocking completion draining.
+- Input and result channels are bounded. Workers receive owned chunk snapshots and never touch the live world or GPU state.
+- Shutdown closes the result receiver before joining workers so a worker blocked publishing a result can exit cleanly.
+- Integration into TerrainRuntime is still pending: callers must validate each result's revision stamps before installing it, and retain/requeue inputs rejected by a full queue.
+- Tests were added but intentionally not run; no APK build or CI was started.
