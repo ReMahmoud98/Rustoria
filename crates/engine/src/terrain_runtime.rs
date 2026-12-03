@@ -519,7 +519,7 @@ impl TerrainRuntime {
                 if distance_squared <= radius_squared {
                     continue;
                 }
-                if candidate.is_none_or(|(_, farthest)| distance_squared > farthest) {
+                if candidate.map_or(true, |(_, farthest)| distance_squared > farthest) {
                     candidate = Some((position, distance_squared));
                 }
             }
