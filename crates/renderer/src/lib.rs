@@ -1,6 +1,7 @@
-//! Renderer boundary and CPU-side voxel mesh generation.
+//! Renderer boundary and memory-conscious CPU voxel meshing.
 //!
-//! GPU upload and Android context ownership remain platform-backend concerns.
+//! Mesh vertices use byte-sized chunk-local coordinates and RGB channels.
+//! Four vertices plus six u32 indices describe each visible quad.
 
 use rustoria_world::{Block, Chunk, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
 
@@ -16,26 +17,25 @@ impl FrameSize {
     }
 }
 
-/// Minimal renderer contract for the first engine prototype.
 pub trait Renderer {
     type Error;
-
     fn resize(&mut self, size: FrameSize) -> Result<(), Self::Error>;
     fn render_frame(&mut self) -> Result<(), Self::Error>;
 }
 
-/// Interleaved CPU mesh vertex. Coordinates are chunk-local block units.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// Compact GPU-friendly vertex: 3 position bytes + 3 normalized color bytes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(C)]
-pub struct MeshVertex {
-    pub position: [f32; 3],
-    pub color: [f32; 3],
+pub struct PackedMeshVertex {
+    pub position: [u8; 3],
+    pub color: [u8; 3],
 }
 
-/// Triangle-list mesh generated from one chunk's exposed block faces.
+/// Indexed triangle mesh. Each visible quad stores four vertices and six indices.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChunkMesh {
-    pub vertices: Vec<MeshVertex>,
+    pub vertices: Vec<PackedMeshVertex>,
+    pub indices: Vec<u32>,
 }
 
 impl ChunkMesh {
@@ -43,21 +43,28 @@ impl ChunkMesh {
         self.vertices.len()
     }
 
+    pub fn index_count(&self) -> usize {
+        self.indices.len()
+    }
+
+    pub fn face_count(&self) -> usize {
+        self.indices.len() / 6
+    }
+
     pub fn is_empty(&self) -> bool {
-        self.vertices.is_empty()
+        self.indices.is_empty()
     }
 
     pub fn allocated_bytes(&self) -> usize {
-        self.vertices.capacity() * std::mem::size_of::<MeshVertex>()
+        self.vertices.capacity() * std::mem::size_of::<PackedMeshVertex>()
+            + self.indices.capacity() * std::mem::size_of::<u32>()
     }
 }
 
-/// Builds only faces adjacent to air or the chunk boundary.
-///
-/// Neighboring chunk faces at chunk edges are emitted conservatively. A later
-/// world-aware mesher can suppress those faces when adjacent chunks are loaded.
+/// Builds exposed faces within one chunk. Faces at chunk boundaries are emitted
+/// until a world-aware neighboring-chunk mesher is connected.
 pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
-    const FACES: [([[i32; 3]; 4], [i32; 3]); 6] = [
+    const FACES: [([[u8; 3]; 4], [i32; 3]); 6] = [
         ([[0,0,1],[1,0,1],[1,1,1],[0,1,1]], [0,0,1]),
         ([[1,0,0],[0,0,0],[0,1,0],[1,1,0]], [0,0,-1]),
         ([[0,0,0],[0,0,1],[0,1,1],[0,1,0]], [-1,0,0]),
@@ -65,9 +72,15 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
         ([[0,1,1],[1,1,1],[1,1,0],[0,1,0]], [0,1,0]),
         ([[0,0,0],[1,0,0],[1,0,1],[0,0,1]], [0,-1,0]),
     ];
-    const TRIANGLE: [usize; 6] = [0, 1, 2, 0, 2, 3];
+    const TRIANGLE: [u32; 6] = [0, 1, 2, 0, 2, 3];
 
-    let mut mesh = ChunkMesh::default();
+    // Small initial reservations avoid repeated tiny reallocations without
+    // reserving worst-case memory for every mostly-empty chunk.
+    let mut mesh = ChunkMesh {
+        vertices: Vec::with_capacity(256),
+        indices: Vec::with_capacity(384),
+    };
+
     for y in 0..CHUNK_HEIGHT {
         for z in 0..CHUNK_DEPTH {
             for x in 0..CHUNK_WIDTH {
@@ -89,17 +102,19 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
                     if !neighbor_is_air {
                         continue;
                     }
-                    for corner_index in TRIANGLE {
-                        let corner = corners[corner_index];
-                        mesh.vertices.push(MeshVertex {
+
+                    let base = mesh.vertices.len() as u32;
+                    for corner in corners {
+                        mesh.vertices.push(PackedMeshVertex {
                             position: [
-                                x as f32 + corner[0] as f32,
-                                y as f32 + corner[1] as f32,
-                                z as f32 + corner[2] as f32,
+                                x as u8 + corner[0],
+                                y as u8 + corner[1],
+                                z as u8 + corner[2],
                             ],
                             color,
                         });
                     }
+                    mesh.indices.extend(TRIANGLE.iter().map(|index| base + index));
                 }
             }
         }
@@ -107,33 +122,37 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
     mesh
 }
 
-fn block_color(block: Block) -> [f32; 3] {
+fn block_color(block: Block) -> [u8; 3] {
     match block {
-        Block::STONE => [0.52, 0.55, 0.59],
-        Block::DIRT => [0.48, 0.30, 0.18],
-        Block::GRASS => [0.25, 0.62, 0.28],
-        _ => [0.75, 0.75, 0.75],
+        Block::STONE => [133, 140, 150],
+        Block::DIRT => [122, 77, 46],
+        Block::GRASS => [64, 158, 71],
+        _ => [191, 191, 191],
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustoria_world::{ChunkPosition};
+    use rustoria_world::ChunkPosition;
 
     #[test]
-    fn empty_chunk_has_no_mesh_vertices() {
+    fn empty_chunk_has_no_mesh_data() {
         let chunk = Chunk::new(ChunkPosition::default());
-        assert!(build_chunk_mesh(&chunk).is_empty());
+        let mesh = build_chunk_mesh(&chunk);
+        assert!(mesh.is_empty());
+        assert_eq!(mesh.vertex_count(), 0);
     }
 
     #[test]
-    fn single_block_emits_six_visible_faces() {
+    fn single_block_emits_six_indexed_faces() {
         let mut chunk = Chunk::new(ChunkPosition::default());
         assert!(chunk.set(2, 3, 4, Block::STONE));
         let mesh = build_chunk_mesh(&chunk);
-        assert_eq!(mesh.vertex_count(), 36);
-        assert!(mesh.allocated_bytes() >= 36 * std::mem::size_of::<MeshVertex>());
+        assert_eq!(mesh.face_count(), 6);
+        assert_eq!(mesh.vertex_count(), 24);
+        assert_eq!(mesh.index_count(), 36);
+        assert_eq!(mesh.vertices[0].position, [2, 3, 5]);
     }
 
     #[test]
@@ -141,7 +160,10 @@ mod tests {
         let mut chunk = Chunk::new(ChunkPosition::default());
         assert!(chunk.set(2, 3, 4, Block::STONE));
         assert!(chunk.set(3, 3, 4, Block::DIRT));
-        assert_eq!(build_chunk_mesh(&chunk).vertex_count(), 60);
+        let mesh = build_chunk_mesh(&chunk);
+        assert_eq!(mesh.face_count(), 10);
+        assert_eq!(mesh.vertex_count(), 40);
+        assert_eq!(mesh.index_count(), 60);
     }
 
     #[test]
@@ -152,7 +174,19 @@ mod tests {
                 assert!(chunk.set(x, 0, z, Block::GRASS));
             }
         }
-        // Four blocks have 24 faces; four shared sides are hidden: 16 faces.
-        assert_eq!(build_chunk_mesh(&chunk).vertex_count(), 16 * 6);
+        assert_eq!(build_chunk_mesh(&chunk).face_count(), 16);
+    }
+
+    #[test]
+    fn packed_vertices_use_six_bytes() {
+        assert_eq!(std::mem::size_of::<PackedMeshVertex>(), 6);
+    }
+
+    #[test]
+    fn mesh_indices_are_in_bounds() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert!(chunk.set(0, 0, 0, Block::STONE));
+        let mesh = build_chunk_mesh(&chunk);
+        assert!(mesh.indices.iter().all(|index| (*index as usize) < mesh.vertices.len()));
     }
 }
