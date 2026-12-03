@@ -126,7 +126,6 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
     mesh
 }
 
-
 #[derive(Clone, Copy)]
 struct FaceSpec {
     normal_axis: usize,
@@ -136,12 +135,42 @@ struct FaceSpec {
 }
 
 const GREEDY_FACES: [FaceSpec; 6] = [
-    FaceSpec { normal_axis: 0, sign: 1, u_axis: 1, v_axis: 2 },
-    FaceSpec { normal_axis: 0, sign: -1, u_axis: 2, v_axis: 1 },
-    FaceSpec { normal_axis: 1, sign: 1, u_axis: 2, v_axis: 0 },
-    FaceSpec { normal_axis: 1, sign: -1, u_axis: 0, v_axis: 2 },
-    FaceSpec { normal_axis: 2, sign: 1, u_axis: 0, v_axis: 1 },
-    FaceSpec { normal_axis: 2, sign: -1, u_axis: 1, v_axis: 0 },
+    FaceSpec {
+        normal_axis: 0,
+        sign: 1,
+        u_axis: 1,
+        v_axis: 2,
+    },
+    FaceSpec {
+        normal_axis: 0,
+        sign: -1,
+        u_axis: 2,
+        v_axis: 1,
+    },
+    FaceSpec {
+        normal_axis: 1,
+        sign: 1,
+        u_axis: 2,
+        v_axis: 0,
+    },
+    FaceSpec {
+        normal_axis: 1,
+        sign: -1,
+        u_axis: 0,
+        v_axis: 2,
+    },
+    FaceSpec {
+        normal_axis: 2,
+        sign: 1,
+        u_axis: 0,
+        v_axis: 1,
+    },
+    FaceSpec {
+        normal_axis: 2,
+        sign: -1,
+        u_axis: 1,
+        v_axis: 0,
+    },
 ];
 
 fn axis_size(axis: usize) -> usize {
@@ -185,9 +214,8 @@ pub fn build_chunk_mesh_greedy(chunk: &Chunk) -> ChunkMesh {
                     }
 
                     let neighbor_slice = slice as i32 + face.sign;
-                    let neighbor_is_air = neighbor_slice < 0
-                        || neighbor_slice >= normal_len as i32
-                        || {
+                    let neighbor_is_air =
+                        neighbor_slice < 0 || neighbor_slice >= normal_len as i32 || {
                             let mut neighbor = p;
                             neighbor[face.normal_axis] = neighbor_slice as usize;
                             block_at_axes(chunk, neighbor).is_air()
@@ -209,9 +237,7 @@ pub fn build_chunk_mesh_greedy(chunk: &Chunk) -> ChunkMesh {
                     }
 
                     let mut width = 1;
-                    while u + width < u_len
-                        && mask[v * u_len + u + width] == block
-                    {
+                    while u + width < u_len && mask[v * u_len + u + width] == block {
                         width += 1;
                     }
 
@@ -237,13 +263,18 @@ pub fn build_chunk_mesh_greedy(chunk: &Chunk) -> ChunkMesh {
                     let corners = [
                         origin,
                         [origin[0] + du[0], origin[1] + du[1], origin[2] + du[2]],
-                        [origin[0] + du[0] + dv[0], origin[1] + du[1] + dv[1], origin[2] + du[2] + dv[2]],
+                        [
+                            origin[0] + du[0] + dv[0],
+                            origin[1] + du[1] + dv[1],
+                            origin[2] + du[2] + dv[2],
+                        ],
                         [origin[0] + dv[0], origin[1] + dv[1], origin[2] + dv[2]],
                     ];
                     let color = block_color(block);
                     let base = mesh.vertices.len() as u32;
                     for position in corners {
-                        mesh.vertices.push(PackedMeshVertex { position, color });
+                        mesh.vertices
+                            .push(PackedMeshVertex { position, color });
                     }
                     // Each face basis is ordered so U × V points outward.
                     mesh.indices
@@ -345,7 +376,10 @@ mod tests {
             }
         }
         let mesh = build_chunk_mesh_greedy(&chunk);
-        assert!(mesh.indices.iter().all(|index| (*index as usize) < mesh.vertices.len()));
+        assert!(mesh
+            .indices
+            .iter()
+            .all(|index| (*index as usize) < mesh.vertices.len()));
     }
 
     #[test]
