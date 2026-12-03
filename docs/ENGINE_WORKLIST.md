@@ -75,6 +75,8 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - This is a source-level implementation change only. Phase A checklist items remain open until focused regression coverage and lifecycle validation are completed; no build, test, CI, or device run has been performed.
 
 - Added focused Rust regression cases for retained GPU-removal notifications, idempotent renderer residency release, and stale mesh acknowledgements. They are committed but intentionally not executed because test/build authorization remains withheld.
+- Shader allocation/link failures now clean up every shader/program object created in that attempt; failed shader allocation is detected before issuing compile calls.
+- `NativeTerrainBridge.close()` now enforces the same first-owner-thread rule as the other session operations, preventing a session from being destroyed from an arbitrary caller thread.
 - GPU-removal notifications now remain queued until Java confirms GLES deletion on the active context thread; a failed GL deletion leaves both the event and Java byte accounting available for retry.
 - LRU eviction now checks the GL deletion result before removing the Java chunk entry, decrementing tracked bytes, or releasing Rust residency. VBO generation errors are checked explicitly, and stale Rust upload acknowledgements no longer replace the existing VBO.
 - The Rust GPU-removal queue is capped at the session's 96-chunk bound. When saturated, mesh-upload allowance is set to zero until GLES drains notifications, preventing unbounded stale residency bookkeeping.
