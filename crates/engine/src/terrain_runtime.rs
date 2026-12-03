@@ -111,6 +111,7 @@ pub struct TerrainRuntime {
     generation_job_scratch: Vec<GenerationJob>,
     mesh_result_scratch: Vec<MeshBuildResult>,
     pending_mesh_scratch: Vec<ChunkPosition>,
+    chunk_position_scratch: Vec<ChunkPosition>,
     mesh_epochs: HashMap<ChunkPosition, u64>,
     next_mesh_epoch: u64,
     meshes: HashMap<ChunkPosition, ChunkMesh>,
@@ -151,6 +152,7 @@ impl TerrainRuntime {
                 MOBILE_MESH_WORKERS + MOBILE_MESH_QUEUE_CAPACITY,
             ),
             pending_mesh_scratch: Vec::with_capacity(mesh_capacity),
+            chunk_position_scratch: Vec::with_capacity(config.max_loaded_chunks),
             mesh_epochs: HashMap::with_capacity(config.max_loaded_chunks),
             next_mesh_epoch: 0,
             meshes: HashMap::new(),
@@ -452,27 +454,23 @@ impl TerrainRuntime {
             .min(rustoria_world::MAX_STREAM_RADIUS) as u64;
         let radius_squared = radius.saturating_mul(radius);
 
-        let candidates: Vec<_> = self
-            .world
-            .chunk_positions()
-            .into_iter()
-            .filter(|position| {
-                let dx = u64::from(position.x.abs_diff(center.x));
-                let dz = u64::from(position.z.abs_diff(center.z));
-                dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz))
-                    > radius_squared
-            })
-            .filter(|position| self.world.chunk_is_dirty(*position) == Some(false))
-            .filter(|position| {
-                matches!(
-                    self.streaming.lifecycle(*position),
+        self.world.chunk_positions_into(&mut self.chunk_position_scratch);
+        let candidate_count = self.chunk_position_scratch.len();
+        let mut evicted = 0;
+        for index in 0..candidate_count {
+            let position = self.chunk_position_scratch[index];
+            let dx = u64::from(position.x.abs_diff(center.x));
+            let dz = u64::from(position.z.abs_diff(center.z));
+            if dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz))
+                <= radius_squared
+                || self.world.chunk_is_dirty(position) != Some(false)
+                || !matches!(
+                    self.streaming.lifecycle(position),
                     Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
                 )
-            })
-            .collect();
-
-        let mut evicted = 0;
-        for position in candidates {
+            {
+                continue;
+            }
             if !self.streaming.begin_eviction(position) {
                 continue;
             }
@@ -489,41 +487,45 @@ impl TerrainRuntime {
                 evicted += 1;
             }
         }
+        self.chunk_position_scratch.clear();
         evicted
     }
 
     fn trim_memory(&mut self, center: ChunkPosition) -> usize {
         let mut evicted = 0;
         while self.memory_stats().total_payload_bytes > self.memory_budget_bytes {
-            let candidate = self
-                .world
-                .chunk_positions()
-                .into_iter()
-                .filter(|position| *position != center)
-                // Keep chunks inside the active view radius to avoid eviction/reload churn.
-                .filter(|position| {
-                    let dx = position.x.abs_diff(center.x) as u64;
-                    let dz = position.z.abs_diff(center.z) as u64;
-                    let radius = u64::from(self.streaming.config().effective_view_distance());
-                    dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz))
-                        > radius.saturating_mul(radius)
-                })
-                .filter(|position| self.world.chunk_is_dirty(*position) == Some(false))
-                .filter(|position| {
-                    matches!(
-                        self.streaming.lifecycle(*position),
+            self.world.chunk_positions_into(&mut self.chunk_position_scratch);
+            let radius = u64::from(self.streaming.config().effective_view_distance());
+            let radius_squared = radius.saturating_mul(radius);
+            let mut candidate: Option<(ChunkPosition, u64)> = None;
+
+            for index in 0..self.chunk_position_scratch.len() {
+                let position = self.chunk_position_scratch[index];
+                if position == center
+                    || self.world.chunk_is_dirty(position) != Some(false)
+                    || !matches!(
+                        self.streaming.lifecycle(position),
                         Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
                     )
-                })
-                .max_by_key(|position| {
-                    (position.x.abs_diff(center.x) as u64)
-                        .saturating_mul(position.x.abs_diff(center.x) as u64)
-                        .saturating_add(
-                            (position.z.abs_diff(center.z) as u64)
-                                .saturating_mul(position.z.abs_diff(center.z) as u64),
-                        )
-                });
-            let Some(position) = candidate else {
+                {
+                    continue;
+                }
+                let dx = u64::from(position.x.abs_diff(center.x));
+                let dz = u64::from(position.z.abs_diff(center.z));
+                let distance_squared = dx
+                    .saturating_mul(dx)
+                    .saturating_add(dz.saturating_mul(dz));
+                // Keep chunks inside the active view radius to avoid eviction/reload churn.
+                if distance_squared <= radius_squared {
+                    continue;
+                }
+                if candidate.is_none_or(|(_, farthest)| distance_squared > farthest) {
+                    candidate = Some((position, distance_squared));
+                }
+            }
+            self.chunk_position_scratch.clear();
+
+            let Some((position, _)) = candidate else {
                 let current_distance = self.streaming.config().effective_view_distance();
                 if current_distance > 2 {
                     self.streaming.set_view_distance(current_distance - 1);
