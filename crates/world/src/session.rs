@@ -4,7 +4,7 @@
 //! and worker queues remain responsibilities of a later application layer.
 
 use crate::{
-    commit_snapshot, load_committed_snapshot, Block, BlockEditError, BlockEditOutcome,
+    commit_snapshot, load_snapshot_for_manifest, Block, BlockEditError, BlockEditOutcome,
     Chunk, ChunkPosition, GenerationWorldStorage, SnapshotBuildError, SnapshotCommitError,
     SnapshotLoadError, World, WorldManifest, WorldManifestError, WorldMetadata, WorldSnapshot,
 };
@@ -56,7 +56,7 @@ impl WorldSession {
         let manifest = WorldManifest::from_bytes(&manifest_bytes)
             .map_err(WorldSessionError::Manifest)?;
         let (metadata, chunks) =
-            load_committed_snapshot(storage).map_err(WorldSessionError::SnapshotLoad)?;
+            load_snapshot_for_manifest(storage, &manifest).map_err(WorldSessionError::SnapshotLoad)?;
 
         let mut world = World::new();
         for chunk in chunks {
