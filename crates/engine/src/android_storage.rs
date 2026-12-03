@@ -1,15 +1,14 @@
 //! JNI-backed adapter implementing the portable Rust WorldStorage contract.
 //!
-//! Android document operations remain in Java/SAF. This module only marshals
+//! Android document operations remain in Java/SAF. This module marshals
 //! logical file keys and byte arrays across JNI; it never creates filesystem
-//! paths or stores world bytes in app-private storage.
+//! paths or uses app-private storage.
 
-use jni::objects::{JByteArray, JObject, JString, JValue};
-use jni::sys::jint;
+use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
 use rustoria_world::{
-    load_world, save_world, Block, Chunk, ChunkPosition, TerrainConfig, World, WorldMetadata,
-    WorldFile, WorldStorage,
+    load_world, save_world, Block, Chunk, ChunkPosition, TerrainConfig, World, WorldFile,
+    WorldMetadata, WorldStorage,
 };
 
 struct JniWorldStorage<'env, 'local> {
@@ -25,9 +24,7 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
     fn file_name(file: WorldFile) -> String {
         match file {
             WorldFile::Metadata => "world.rstw".to_owned(),
-            WorldFile::Chunk(position) => {
-                format!("chunk_{}_{}.rstc", position.x, position.z)
-            }
+            WorldFile::Chunk(position) => format!("chunk_{}_{}.rstc", position.x, position.z),
         }
     }
 
@@ -46,19 +43,15 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
         if object.is_null() {
             return Ok(None);
         }
-        let array = JByteArray::from(object);
         self.env
-            .convert_byte_array(array)
+            .convert_byte_array(JByteArray::from(object))
             .map(Some)
             .map_err(|error| error.to_string())
     }
 
     fn write_named(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
         let java_name = self.env.new_string(name).map_err(|error| error.to_string())?;
-        let java_bytes = self
-            .env
-            .byte_array_from_slice(bytes)
-            .map_err(|error| error.to_string())?;
+        let java_bytes = self.env.byte_array_from_slice(bytes).map_err(|error| error.to_string())?;
         self.env
             .call_method(
                 &self.storage,
@@ -83,10 +76,7 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
             return Err("Java storage returned a null chunk coordinate array".to_owned());
         }
         let array = jni::objects::JIntArray::from(object);
-        let length = self
-            .env
-            .get_array_length(&array)
-            .map_err(|error| error.to_string())?;
+        let length = self.env.get_array_length(&array).map_err(|error| error.to_string())?;
         if length % 2 != 0 {
             return Err("Java storage returned an incomplete chunk coordinate pair".to_owned());
         }
@@ -96,10 +86,7 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
             .map_err(|error| error.to_string())?;
         Ok(coordinates
             .chunks_exact(2)
-            .map(|pair| ChunkPosition {
-                x: pair[0],
-                z: pair[1],
-            })
+            .map(|pair| ChunkPosition { x: pair[0], z: pair[1] })
             .collect())
     }
 }
@@ -107,24 +94,21 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
 impl WorldStorage for JniWorldStorage<'_, '_> {
     type Error = String;
 
-    fn read(&self, _file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
-        // The trait uses &self while JNI calls require a mutable JNIEnv handle.
-        // The adapter is only used synchronously on this native call stack.
-        Err("JNI storage read requires mutable bridge access".to_owned())
+    fn read(&mut self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
+        self.read_named(&Self::file_name(file))
     }
 
     fn write_atomic(&mut self, file: WorldFile, bytes: &[u8]) -> Result<(), Self::Error> {
         self.write_named(&Self::file_name(file), bytes)
     }
 
-    fn list_chunks(&self) -> Result<Vec<ChunkPosition>, Self::Error> {
-        Err("JNI chunk listing requires mutable bridge access".to_owned())
+    fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error> {
+        self.list_chunk_positions()
     }
 }
 
-/// Performs a deterministic save/load test through the actual Rust persistence
-/// orchestration and the Java SAF adapter. No renderer or gameplay state is
-/// changed by this diagnostic.
+/// Runs the real Rust save/load orchestration through the Java SAF adapter.
+/// The diagnostic world is isolated under the supplied adapter's world ID.
 pub(crate) fn verify_storage_round_trip(
     env: &mut JNIEnv,
     storage: JObject,
@@ -132,42 +116,22 @@ pub(crate) fn verify_storage_round_trip(
     let mut backend = JniWorldStorage::new(env, storage);
     let position = ChunkPosition { x: -2, z: 3 };
     let mut chunk = Chunk::new(position);
-    chunk.set(2, 12, 4, Block::GRASS);
+    assert!(chunk.set(2, 12, 4, Block::GRASS));
     let mut world = World::new();
     world.insert_chunk(chunk);
     let metadata = WorldMetadata::new(0x5255_5354_4F52_4941, TerrainConfig::default())
         .map_err(|error| format!("invalid test metadata: {error:?}"))?;
 
-    // Temporary mutable bridge calls are used here until the storage trait
-    // evolves to support JNI's mutable environment requirement.
-    backend.write_named("world.rstw", &metadata.to_bytes())?;
-    backend.write_named(
-        &JniWorldStorage::file_name(WorldFile::Chunk(position)),
-        &world
-            .get_chunk(position)
-            .ok_or_else(|| "test chunk disappeared".to_owned())?
-            .to_bytes(),
-    )?;
-    let loaded_metadata = backend
-        .read_named("world.rstw")?
-        .ok_or_else(|| "metadata missing after write".to_owned())?;
-    if loaded_metadata != metadata.to_bytes() {
-        return Err("metadata bytes changed during SAF round trip".to_owned());
+    save_world(&mut backend, &mut world, metadata)
+        .map_err(|error| format!("native save failed: {error:?}"))?;
+    let (loaded_metadata, loaded_world) =
+        load_world(&mut backend).map_err(|error| format!("native load failed: {error:?}"))?;
+
+    if loaded_metadata != metadata {
+        return Err("world metadata changed during JNI/SAF round trip".to_owned());
     }
-    let loaded_chunk = backend
-        .read_named(&JniWorldStorage::file_name(WorldFile::Chunk(position)))?
-        .ok_or_else(|| "chunk missing after write".to_owned())?;
-    let decoded = Chunk::from_bytes(&loaded_chunk)
-        .map_err(|error| format!("saved chunk did not decode: {error:?}"))?;
-    if decoded.position() != position || decoded.get(2, 12, 4) != Some(Block::GRASS) {
-        return Err("chunk content changed during SAF round trip".to_owned());
+    if loaded_world.get_block(-30, 12, 100) != Some(Block::GRASS) {
+        return Err("world block changed during JNI/SAF round trip".to_owned());
     }
-    let listed = backend.list_chunk_positions()?;
-    if !listed.contains(&position) {
-        return Err("chunk listing omitted the saved test chunk".to_owned());
-    }
-    // Keep the generic orchestration linked into this integration path as
-    // the next step extends this diagnostic into full WorldStorage usage.
-    let _ = (&save_world::<JniWorldStorage<'_, '_>>, &load_world::<JniWorldStorage<'_, '_>>);
     Ok(())
 }
