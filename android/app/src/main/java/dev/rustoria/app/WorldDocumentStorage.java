@@ -303,14 +303,22 @@ final class WorldDocumentStorage {
                     DocumentsContract.Document.COLUMN_DISPLAY_NAME);
             int mimeColumn = cursor.getColumnIndexOrThrow(
                     DocumentsContract.Document.COLUMN_MIME_TYPE);
+            Uri match = null;
             while (cursor.moveToNext()) {
+                if (!name.equals(cursor.getString(nameColumn))) continue;
                 boolean isDirectory = DIR_MIME.equals(cursor.getString(mimeColumn));
-                if (name.equals(cursor.getString(nameColumn))
-                        && directory == isDirectory) {
-                    return DocumentsContract.buildDocumentUriUsingTree(
-                            treeUri, cursor.getString(idColumn));
+                if (directory != isDirectory) {
+                    throw new IOException("A storage item named " + name
+                            + " exists but has the wrong type.");
                 }
+                if (match != null) {
+                    throw new IOException("Storage provider returned duplicate items named "
+                            + name + "; refusing an ambiguous world file.");
+                }
+                match = DocumentsContract.buildDocumentUriUsingTree(
+                        treeUri, cursor.getString(idColumn));
             }
+            return match;
         } catch (SecurityException error) {
             throw new IOException("Permission to access the world folder was revoked.", error);
         }
