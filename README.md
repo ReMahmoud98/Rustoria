@@ -6,7 +6,7 @@ The long-term design aims to recreate selected gameplay systems associated with 
 
 ## Current status
 
-**Prototype 0.1 — engine foundations and Android shell.** The repository contains Rust crates for voxel-world primitives, versioned world/chunk codecs, save/load orchestration, and a desktop/test filesystem adapter. The Android ARMv7 diagnostic APK now has a Rustoria-branded landing screen and launcher icon, and attempts a JNI smoke check at startup.
+**Prototype 0.1 — engine foundations and Android shell.** The repository contains Rust crates for voxel-world primitives, versioned world/chunk codecs, an additive world-manifest integrity codec, save/load orchestration, and a desktop/test filesystem adapter. The Android ARMv7 diagnostic APK now has a Rustoria-branded landing screen and launcher icon, and attempts a JNI smoke check at startup.
 
 This is **not a playable game**. The Android shell now includes a GLES2 device-preview screen that draws a touch-rotatable colored cube, and the Rust↔SAF diagnostic passed on the user's phone. That preview is an isolated graphics probe, not the Rust engine renderer: world creation/listing, terrain rendering, player controls, gameplay loop, and gameplay save/load integration are still missing. The planned mod system is for original Rustoria content packs, not direct Forge compatibility. The current home screen is a progress/status shell, not a finished game menu. Android shared-storage access must use SAF; world data must stay in the user's selected shared internal-storage folder under `Rustoria/`, never `Android/data` or app-private storage.
 
@@ -22,6 +22,8 @@ The immediate goal is a genuinely playable Android game: create/enter/reopen a w
 - `docs/ROADMAP.md` — detailed project task board.
 - `docs/EXECUTION_PLAN.md` — ordered phases, dependencies, and acceptance gates.
 - `docs/PERSISTENCE.md` — save/load API and storage adapter guarantees.
+- `docs/WORLD_MANIFEST.md` — additive manifest binary format and the required future commit/recovery protocol.
+- `docs/SAF_TEST_MATRIX.md` — planned provider and failure-path validation matrix.
 - `docs/ANDROID_ARMV7.md` — Android target notes and validation checklist.
 
 ## Build and test
