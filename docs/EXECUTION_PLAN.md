@@ -126,7 +126,7 @@ A follow-up hardening pass also handles the case where cancellation races with a
 - A per-chunk in-flight set prevents duplicate concurrent builds for the same chunk. The ARMv7-oriented runtime starts with two workers and an eight-job input queue.
 - `meshes_built` now counts validated results installed this tick; `mesh_jobs_submitted` reports accepted background jobs.
 - Regression tests were updated for asynchronous completion and stale-result validation. They have not been run. No build or CI was started.
-- Remaining: move terrain generation to an equally bounded worker handoff, account for worker-snapshot/result memory in the runtime budget, and connect validated CPU meshes to incremental GPU upload.
+- At the time of this entry, generation was still synchronous; the following bounded-generation integration entry records its completion. Remaining: account for worker-snapshot/result memory in the runtime budget and connect validated CPU meshes to incremental GPU upload.
 
 
 ### Bounded terrain generation worker integration
