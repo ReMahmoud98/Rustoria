@@ -378,14 +378,14 @@ impl TerrainRuntime {
             total.saturating_add(mesh.allocated_bytes())
         });
         let particle_payload_bytes = self.particles.allocated_bytes();
-        // Every queued/active mesh job owns up to five chunk snapshots, but
-        // only active workers can simultaneously own a completed CPU mesh.
-        // Charge result storage to at most the fixed worker count, not every
-        // queued job, to avoid turning queue depth into fictitious RAM use.
+        // Every queued/active mesh job owns up to five chunk snapshots.
+        // The result channel buffers one completed mesh per worker, while each
+        // worker may also hold one result blocked on publication. Reserve for
+        // both bounded groups, not for every queued input job.
         let mesh_jobs = self.mesh_jobs_in_flight.len();
         let mesh_snapshot_bytes = mesh_jobs
             .saturating_mul(ESTIMATED_CHUNK_BYTES.saturating_mul(5));
-        let active_mesh_results = mesh_jobs.min(MOBILE_MESH_WORKERS);
+        let active_mesh_results = mesh_jobs.min(MOBILE_MESH_WORKERS.saturating_mul(2));
         let mesh_result_bytes =
             active_mesh_results.saturating_mul(ESTIMATED_MESH_RESULT_BYTES);
         let worker_payload_bytes = self
@@ -1170,7 +1170,7 @@ mod tests {
             );
         }
         let with_queued_jobs = runtime.memory_stats().worker_payload_bytes;
-        let expected_result_reserve = MOBILE_MESH_WORKERS * 8 * 1024 * 1024;
+        let expected_result_reserve = MOBILE_MESH_WORKERS * 2 * 8 * 1024 * 1024;
         assert!(
             with_queued_jobs >= baseline + expected_result_reserve,
             "result allowance must cover every active worker"
