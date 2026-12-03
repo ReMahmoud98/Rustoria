@@ -69,8 +69,9 @@ fresh CI build and physical-device validation.
 1. Build the updated branded ARMv7 debug APK and inspect its contents and signature.
 2. Install it on a physical ARMv7 phone and confirm the icon, landing screen, and JNI status.
 3. Test pause/resume, shutdown, touch, and Android lifecycle behavior on the device.
-4. Implement the SAF folder picker, persisted URI grant, and Android
-   WorldStorage adapter using the already-tested logical file contract.
+4. Implement the SAF document read/write adapter and bridge it to Android
+   WorldStorage using the already-tested logical file contract. The picker and
+   persistent folder bootstrap are implemented, but world bytes are not saved yet.
 5. Add a world manifest/journal and fault-injection recovery tests before claiming
    whole-world crash safety.
 6. Begin renderer backend selection only after the Android lifecycle gate passes.
