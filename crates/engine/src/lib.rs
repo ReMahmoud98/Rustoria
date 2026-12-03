@@ -105,7 +105,12 @@ fn preview_terrain_vertices(seed: u64, center_x: i32, center_z: i32) -> Vec<f32>
         };
         let mesh = build_chunk_mesh_greedy_with_neighbors(
             &chunks[index],
-            ChunkNeighbors { west, east, north, south },
+            ChunkNeighbors {
+                west,
+                east,
+                north,
+                south,
+            },
         );
         let chunk_dx = (index % 3) as f32 - 1.0;
         let chunk_dz = (index / 3) as f32 - 1.0;
@@ -167,7 +172,10 @@ mod preview_tests {
         assert!(!vertices.is_empty());
         assert_eq!(vertices.len() % 18, 0);
         assert!(vertices.iter().all(|value| value.is_finite()));
-        assert!(vertices.iter().step_by(6).all(|value| (-1.1..=1.1).contains(value)));
+        assert!(vertices
+            .iter()
+            .step_by(6)
+            .all(|value| (-1.1..=1.1).contains(value)));
     }
 
     #[test]
