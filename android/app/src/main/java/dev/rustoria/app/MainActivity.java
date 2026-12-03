@@ -182,6 +182,17 @@ public final class MainActivity extends Activity {
         unavailableParams.topMargin = dp(18);
         worldsCard.addView(unavailable, unavailableParams);
 
+        Button rendererPreview = new Button(this);
+        rendererPreview.setText("Open GLES2 first-frame test");
+        rendererPreview.setAllCaps(false);
+        rendererPreview.setTextColor(BG);
+        rendererPreview.setBackground(round(ACCENT, 12));
+        rendererPreview.setOnClickListener(view ->
+                startActivity(new Intent(this, GlesPreviewActivity.class)));
+        LinearLayout.LayoutParams rendererParams = new LinearLayout.LayoutParams(-1, dp(48));
+        rendererParams.topMargin = dp(12);
+        worldsCard.addView(rendererPreview, rendererParams);
+
         LinearLayout nextCard = card();
         LinearLayout.LayoutParams nextParams = new LinearLayout.LayoutParams(-1, -2);
         nextParams.topMargin = dp(12);
