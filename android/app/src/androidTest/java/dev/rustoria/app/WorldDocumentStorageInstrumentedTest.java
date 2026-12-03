@@ -35,8 +35,8 @@ public final class WorldDocumentStorageInstrumentedTest {
     @Before
     public void setUp() throws Exception {
         // The test provider is declared by the instrumentation APK. Use its context
-        // so the provider and ContentResolver share the same UID; the provider still
-        // declares MANAGE_DOCUMENTS as required by Android's DocumentsProvider contract.
+        // to address that provider; instrumentation calls execute with the target app
+        // identity, so the tree URI grant below models the system picker result.
         context = InstrumentationRegistry.getInstrumentation().getContext();
         TestDocumentsProvider.reset(context);
         treeUri = DocumentsContract.buildTreeDocumentUri(
@@ -53,9 +53,12 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @After
     public void tearDown() {
-        context.revokeUriPermission(
-                treeUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        if (context == null) return;
+        if (treeUri != null) {
+            context.revokeUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        }
         TestDocumentsProvider.setDenyAccess(context, false);
         TestDocumentsProvider.setFailInstall(context, false);
         TestDocumentsProvider.setFailRollback(context, false);
@@ -201,7 +204,7 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
-    public void revokedProviderPermissionReturnsAnIoErrorWithoutDeletingData() throws Exception {
+    public void providerAccessDenialReturnsAnIoErrorWithoutDeletingData() throws Exception {
         byte[] saved = new byte[] {41, 42, 43};
         storage.writeMetadata(saved);
         TestDocumentsProvider.setDenyAccess(context, true);
