@@ -44,3 +44,8 @@ Clean chunks outside the configured view radius plus preload margin are eligible
 ## Native frame pacing telemetry
 
 The Rust session keeps a rolling window of up to 60 valid GL draw-to-draw frame intervals; the renderer records each frame rather than sampling only at the slower terrain tick. The JNI/Java diagnostic accessor returns four integers: sample count, average interval in microseconds, worst interval in microseconds, and estimated FPS scaled by 1,000. The estimate is derived from frame cadence; it is not a GPU execution timer and must not be presented as one. Invalid intervals outside 4–250 ms are ignored. The rolling maximum is updated in constant time on the normal sample path and rescanned only when the previous maximum expires.
+
+
+## JNI-to-GLES mesh transfer
+
+The renderer owns one reusable 1,500,000-byte direct ByteBuffer, matching the Rust per-chunk packed-mesh ceiling. JNI copies the session's reusable Rust scratch slice directly into that buffer while the session lock is held, then Java submits the same buffer to GLES. This removes the per-mesh Java byte-array allocation and the intermediate ByteBuffer.put(byte[]) copy. The buffer is renderer-local, not GPU memory. Position and GL buffer scratch arrays are also reused on the GLES thread.
