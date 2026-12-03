@@ -87,9 +87,7 @@ impl TerrainRuntime {
     pub fn tick(&mut self, center: ChunkPosition) -> TerrainTickReport {
         self.last_center = Some(center);
         let requested_chunks = self.streaming.refresh(center);
-        let jobs = self
-            .streaming
-            .take_generation_jobs(self.generation_budget);
+        let jobs = self.streaming.take_generation_jobs(self.generation_budget);
         let mut generated_chunks = 0;
         let mut cancelled_chunks = 0;
         let mut failed_chunks = 0;
