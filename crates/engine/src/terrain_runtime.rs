@@ -377,7 +377,8 @@ impl TerrainRuntime {
         stats.total_payload_bytes >= self.memory_budget_bytes.saturating_mul(4) / 5
     }
 
-    /// Reports CPU payload capacities plus conservative worker-snapshot estimates; allocator/map overhead and GPU copies are excluded.
+    /// Reports CPU payload capacities and conservative worker estimates.
+    /// Runtime scratch, allocator/map overhead, and GPU copies are excluded.
     pub fn memory_stats(&self) -> TerrainMemoryStats {
         const ESTIMATED_CHUNK_BYTES: usize = 32 * 1024;
         // A worker can hold a greedy-mesh result in addition to its five
