@@ -12,7 +12,7 @@ use rustoria_renderer::{
 };
 use rustoria_world::{
     Block, BlockEditError, BlockEditImpact, BlockEditResult, ChunkLifecycle, ChunkPosition,
-    ChunkStreamingManager, ChunkTopologyImpact,
+    ChunkStreamingManager, ChunkTopologyImpact, GenerationJob,
     StreamingConfig, TerrainGenerationError, TerrainGenerator, World, WorldPersistenceError,
     WorldStorage,
 };
@@ -108,6 +108,7 @@ pub struct TerrainRuntime {
     mesh_workers: MeshWorkerPool,
     mesh_jobs_in_flight: HashMap<ChunkPosition, u64>,
     generation_result_scratch: Vec<GenerationWorkerResult>,
+    generation_job_scratch: Vec<GenerationJob>,
     mesh_result_scratch: Vec<MeshBuildResult>,
     pending_mesh_scratch: Vec<ChunkPosition>,
     mesh_epochs: HashMap<ChunkPosition, u64>,
@@ -141,6 +142,9 @@ impl TerrainRuntime {
                 MOBILE_MESH_WORKERS + MOBILE_MESH_QUEUE_CAPACITY,
             ),
             generation_result_scratch: Vec::with_capacity(
+                MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS,
+            ),
+            generation_job_scratch: Vec::with_capacity(
                 MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS,
             ),
             mesh_result_scratch: Vec::with_capacity(
@@ -612,8 +616,11 @@ impl TerrainRuntime {
         let available_generation_slots =
             generation_capacity.saturating_sub(self.generation_jobs_in_flight.len());
         let generation_limit = self.generation_budget.min(available_generation_slots);
-        let jobs = self.streaming.take_generation_jobs(generation_limit);
-        for job in jobs {
+        self.streaming.take_generation_jobs_into(
+            generation_limit,
+            &mut self.generation_job_scratch,
+        );
+        while let Some(job) = self.generation_job_scratch.pop() {
             let position = job.request.position;
             match self.generation_workers.try_submit(job) {
                 Ok(()) => {
