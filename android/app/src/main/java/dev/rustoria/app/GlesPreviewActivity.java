@@ -18,7 +18,6 @@ import javax.microedition.khronos.opengles.GL10;
 
 /** OpenGL ES 2.0 preview of deterministic Rust-generated voxel terrain. */
 public final class GlesPreviewActivity extends Activity {
-    private static native byte[] nativeTerrainMeshPacked(long seed, int centerX, int centerZ);
     private GLSurfaceView surface;
     private TerrainRenderer renderer;
     private float lastX;
@@ -29,22 +28,17 @@ public final class GlesPreviewActivity extends Activity {
         super.onCreate(state);
         surface = new GLSurfaceView(this);
         surface.setEGLContextClientVersion(2);
-        byte[] meshData;
         try {
             System.loadLibrary("rustoria_engine");
-            meshData = nativeTerrainMeshPacked(0x525553544F524941L, 0, 0);
-            if (meshData == null || meshData.length == 0 || meshData.length % 6 != 0) {
-                throw new IllegalStateException("Rust returned an invalid preview mesh");
-            }
-        } catch (LinkageError | RuntimeException error) {
+        } catch (LinkageError error) {
             TextView unavailable = new TextView(this);
-            unavailable.setText("Rust mesh preview unavailable: " + error.getMessage());
+            unavailable.setText("Rust terrain engine unavailable: " + error.getMessage());
             unavailable.setTextColor(0xFFEFF5FA);
             unavailable.setGravity(Gravity.CENTER);
             setContentView(unavailable);
             return;
         }
-        renderer = new TerrainRenderer(meshData);
+        renderer = new TerrainRenderer();
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
@@ -89,7 +83,10 @@ public final class GlesPreviewActivity extends Activity {
 
     @Override
     protected void onPause() {
-        if (surface != null) {\n            if (renderer != null) surface.queueEvent(renderer::release);\n            surface.onPause();\n        }
+        if (surface != null) {
+            if (renderer != null) surface.queueEvent(renderer::release);
+            surface.onPause();
+        }
         super.onPause();
     }
 
