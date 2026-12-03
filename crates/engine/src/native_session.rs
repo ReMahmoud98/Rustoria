@@ -1,0 +1,103 @@
+//! Owner-thread terrain session facade for the future Android/JNI game loop.
+//!
+//! This type deliberately keeps the mutable world and TerrainRuntime inside
+//! Rust. Android should pass camera/player chunk coordinates and consume
+//! bounded packed-mesh uploads; it must not mirror world or meshing state.
+
+use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig};
+
+use crate::{
+    PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRuntime,
+    TerrainTickReport,
+};
+
+/// One native world session. All methods require exclusive mutable access,
+/// which makes the owning-thread rule explicit and avoids cross-thread world
+/// mutation from Java or GLES callbacks.
+pub struct NativeTerrainSession {
+    runtime: TerrainRuntime,
+    mesh_positions: Vec<ChunkPosition>,
+    upload_cursor: usize,
+}
+
+impl NativeTerrainSession {
+    /// Creates a bounded session using the engine's conservative mobile defaults.
+    pub fn new(seed: u64) -> Self {
+        let settings = PerformanceSettings::default();
+        let config = StreamingConfig {
+            view_distance_chunks: settings.render_distance_chunks,
+            preload_margin_chunks: 1,
+            max_loaded_chunks: 96,
+            max_generation_jobs: settings.generation_budget_per_tick,
+        };
+        let mut runtime = TerrainRuntime::new(seed, config, settings.mesh_budget_per_tick);
+        runtime.apply_performance_settings(settings);
+        Self {
+            runtime,
+            mesh_positions: Vec::with_capacity(config.max_loaded_chunks),
+            upload_cursor: 0,
+        }
+    }
+
+    /// Advances streaming, generation, meshing and eviction by one bounded tick.
+    pub fn tick(&mut self, center: ChunkPosition) -> TerrainTickReport {
+        let report = self.runtime.tick(center);
+        self.runtime.mesh_positions_into(&mut self.mesh_positions);
+        self.upload_cursor = 0;
+        report
+    }
+
+    /// Applies a block edit on the session's owner thread.
+    pub fn set_block(
+        &mut self,
+        x: i32,
+        y: usize,
+        z: i32,
+        block: Block,
+    ) -> Result<BlockEditResult, TerrainEditError> {
+        self.runtime.set_block(x, y, z, block)
+    }
+
+    /// Returns the next currently-ready chunk mesh as packed XYZ/RGB bytes.
+    ///
+    /// The caller supplies a reusable vector and uploads the bytes to GLES on
+    /// its context thread. Each ready mesh is visited at most once per tick.
+    /// The returned position identifies the GPU chunk buffer to replace.
+    pub fn next_mesh_upload(&mut self, output: &mut Vec<u8>) -> Option<ChunkPosition> {
+        while self.upload_cursor < self.mesh_positions.len() {
+            let position = self.mesh_positions[self.upload_cursor];
+            self.upload_cursor += 1;
+            if self.runtime.copy_mesh_vertices_packed(position, output) {
+                return Some(position);
+            }
+        }
+        output.clear();
+        None
+    }
+
+    pub fn memory_stats(&self) -> TerrainMemoryStats {
+        self.runtime.memory_stats()
+    }
+
+    pub fn loaded_chunk_count(&self) -> usize {
+        self.runtime.world().chunk_count()
+    }
+
+    pub fn mesh_count(&self) -> usize {
+        self.runtime.mesh_count()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn session_starts_with_bounded_mobile_defaults() {
+        let mut session = NativeTerrainSession::new(7);
+        let report = session.tick(ChunkPosition::default());
+        assert!(report.generation_jobs_submitted <= 2);
+        assert!(report.mesh_jobs_submitted <= 2);
+        assert!(session.loaded_chunk_count() <= 96);
+    }
+}
