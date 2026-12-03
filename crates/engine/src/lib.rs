@@ -67,6 +67,34 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeStorageRoundTrip
     }
 }
 
+/// Runs a generation-scoped snapshot commit/load round trip through Java SAF.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeGenerationStorageRoundTrip<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    storage: JObject<'local>,
+) -> jint {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        android_storage::verify_generation_snapshot_round_trip(&mut env, storage)
+    }));
+    match result {
+        Ok(Ok(())) => 0,
+        Ok(Err(_)) => {
+            let _ = env.exception_check().and_then(|pending| {
+                if pending { env.exception_clear() } else { Ok(()) }
+            });
+            -1
+        }
+        Err(_) => {
+            let _ = env.exception_check().and_then(|pending| {
+                if pending { env.exception_clear() } else { Ok(()) }
+            });
+            -2
+        }
+    }
+}
+
 #[cfg(any(target_os = "android", test))]
 /// Builds a 3×3 terrain window using the world's deterministic terrain generator.
 /// Neighbor-aware greedy meshing removes internal faces between loaded chunks.
