@@ -43,7 +43,10 @@ pub use save_queue::{
     SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason, SaveRequestOutcome, WorldSaveKey,
     WorldSaveQueue,
 };
-pub use streaming::{plan_chunk_requests, ChunkPriority, ChunkRequest, StreamingConfig};
+pub use streaming::{
+    plan_chunk_requests, ChunkPriority, ChunkRequest, StreamingConfig, MAX_STREAM_RADIUS,
+    MAX_VIEW_DISTANCE, MIN_VIEW_DISTANCE,
+};
 pub use transaction::{
     commit_snapshot, load_committed_snapshot, load_snapshot_for_manifest, GenerationWorldStorage, SnapshotBuildError,
     SnapshotCommitError, SnapshotLoadError, WorldSnapshot, MAX_SNAPSHOT_CHUNKS,
