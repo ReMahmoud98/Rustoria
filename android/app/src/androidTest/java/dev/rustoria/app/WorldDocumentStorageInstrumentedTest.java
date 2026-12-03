@@ -142,7 +142,7 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void staleTemporaryDocumentIsRemovedBeforeNextAtomicWrite() throws Exception {
-        Uri worldDirectory = findWorldChild("world.rstw");
+        Uri worldDirectory = findWorldDirectory();
         Uri parent = DocumentsContract.buildDocumentUriUsingTree(
                 treeUri, DocumentsContract.getDocumentId(worldDirectory));
         Uri stale = DocumentsContract.createDocument(
@@ -159,6 +159,13 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     private Uri findWorldChild(String expectedName) throws Exception {
+        Uri worldDirectory = findWorldDirectory();
+        Uri worldChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri, DocumentsContract.getDocumentId(worldDirectory));
+        return findChild(worldChildren, expectedName);
+    }
+
+    private Uri findWorldDirectory() throws Exception {
         Uri rootChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, TestDocumentsProvider.ROOT_ID);
         Uri rustoria = findChild(rootChildren, "Rustoria");
@@ -167,10 +174,7 @@ public final class WorldDocumentStorageInstrumentedTest {
         Uri worldsDirectory = findChild(worldsChildren, "Worlds");
         Uri worldDirectoryChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, DocumentsContract.getDocumentId(worldsDirectory));
-        Uri worldDirectory = findChild(worldDirectoryChildren, "instrumented_world");
-        Uri worldChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
-                treeUri, DocumentsContract.getDocumentId(worldDirectory));
-        return findChild(worldChildren, expectedName);
+        return findChild(worldDirectoryChildren, "instrumented_world");
     }
 
     private Set<String> listWorldDocumentNames() throws Exception {
