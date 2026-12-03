@@ -308,11 +308,7 @@ mod tests {
                 self.inner.read(file)
             }
 
-            fn write_atomic(
-                &mut self,
-                file: WorldFile,
-                bytes: &[u8],
-            ) -> Result<(), Self::Error> {
+            fn write_atomic(&mut self, file: WorldFile, bytes: &[u8]) -> Result<(), Self::Error> {
                 self.inner.write_atomic(file, bytes)
             }
 
