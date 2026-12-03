@@ -489,6 +489,19 @@ mod tests {
     }
 
     #[test]
+    fn shutdown_cancels_all_active_generation_tokens() {
+        let mut manager = ChunkStreamingManager::new(config());
+        manager.refresh(ChunkPosition::default());
+        let jobs = manager.take_generation_jobs(2);
+        assert!(!jobs.is_empty());
+        assert!(jobs.iter().all(|job| !job.is_cancelled()));
+
+        manager.cancel_all_generation_jobs();
+
+        assert!(jobs.iter().all(GenerationJob::is_cancelled));
+    }
+
+    #[test]
     fn stale_worker_cannot_complete_or_fail_a_different_generation() {
         let mut manager = ChunkStreamingManager::new(config());
         let position = ChunkPosition::default();
