@@ -85,3 +85,10 @@ The session is synchronous and is not yet owned by an Android gameplay Activity 
 ## ARMv7 eager-load memory guard
 
 The disk manifest remains capable of describing up to 65,536 chunk entries, but the current full-snapshot writer/loader and `WorldSession` are now capped at 512 resident chunks. Oversized committed manifests are rejected before allocating chunk payloads. This is a conservative stopgap for the 32-bit target; the next scalable step is windowed loading tied to chunk streaming, not increasing the cap.
+
+## Streaming-window cleanup
+
+The terrain runtime now evicts clean chunks that leave the configured view-plus-preload radius even when the memory budget has not been exceeded. This prevents old resident chunks from permanently consuming the manager's tracked-chunk capacity after player movement. Dirty chunks remain protected and are not removed until their save acknowledgement clears the dirty state. The tick report includes both out-of-range and memory-pressure evictions.
+
+Regression tests were added for normal movement cleanup and dirty-chunk retention. They have not been run. Generation and meshing are still synchronous in this runtime; this change does not claim worker-thread streaming or measured FPS gains.
+
