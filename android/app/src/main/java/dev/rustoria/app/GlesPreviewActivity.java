@@ -489,7 +489,9 @@ public final class GlesPreviewActivity extends Activity {
         private boolean drainGpuRemovals(int maximum) {
             int processed = 0;
             for (; processed < maximum; processed++) {
-                if (!terrain.nextGpuRemoval(positionScratch)) return true;
+                int removalStatus = terrain.nextGpuRemoval(positionScratch);
+                if (removalStatus == 0) return true;
+                if (removalStatus < 0) return false;
                 long key = chunkKey(positionScratch[0], positionScratch[1]);
                 GpuChunk pending = chunks.get(key);
                 if (pending != null) {
