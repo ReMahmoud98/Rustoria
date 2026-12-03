@@ -1,5 +1,7 @@
 # Rustoria master task board
 
+The ordered phase sequence, exit criteria, and current milestone snapshot are maintained in [`docs/EXECUTION_PLAN.md`](EXECUTION_PLAN.md). Update both documents when a milestone changes.
+
 This is the project-wide execution backlog. A checkbox is marked complete only after code exists and the relevant checks have passed. Android/ARMv7 tasks require a real target build or device test before completion.
 
 ## A. Build foundation and project hygiene
@@ -137,6 +139,8 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [x] Define user-visible shared internal-storage folder policy (Android SAF integration remains planned).
 - [x] Define versioned world metadata (19-byte encode/decode contract).
 - [x] Add backend-neutral `WorldStorage` interface and save/load orchestration.
+- [x] Add desktop/test filesystem adapter with atomic per-file replacement (Android excluded).
+- [x] Add tests for world round-trip, dirty-only saves, failed writes, coordinate validation, and filesystem replacement.
 - [x] Save world seed and terrain settings through the persistence API.
 - [x] Save chunk data individually and save dirty chunks by revision.
 - [x] Add desktop/test filesystem adapter with temporary-file replacement and sync.
@@ -221,3 +225,7 @@ World saves and user-managed files are intended for the visible shared internal-
 ## Persistence implementation status
 
 The persistence orchestration is covered by in-memory adapter tests. The non-Android filesystem adapter is covered by filesystem round-trip tests and is excluded from Android builds. Neither is evidence of a working Android save location yet: the Android SAF adapter must use the user's selected folder under shared internal storage, and must never fall back to `Android/data` or app-private storage. See `docs/PERSISTENCE.md` and `docs/ANDROID_STORAGE.md`.
+
+## Execution-plan control
+
+The ordered phases, task dependencies, acceptance gates, and change-control rules are tracked in `docs/EXECUTION_PLAN.md`. The next code verification after persistence orchestration is CI for commit `3a7fcb2`; do not use the earlier green run as proof for that later code change.
