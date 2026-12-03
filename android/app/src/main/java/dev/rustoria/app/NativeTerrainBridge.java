@@ -1,0 +1,73 @@
+package dev.rustoria.app;
+
+/**
+ * Serialized Java owner for one Rust terrain session.
+ * Call tick and drain events from the engine owner thread. GLES uploads and
+ * GPU deletion must run on the thread that owns the current GLES context.
+ */
+public final class NativeTerrainBridge implements AutoCloseable {
+    private long handle;
+
+    static {
+        System.loadLibrary("rustoria_engine");
+    }
+
+    public NativeTerrainBridge(long seed) {
+        handle = nativeCreate(seed);
+        if (handle == 0L) throw new IllegalStateException("Could not create native terrain session");
+    }
+
+    /** Returns eight bounded terrain tick counters. */
+    public synchronized int[] tick(int centerChunkX, int centerChunkZ) {
+        return nativeTick(requireHandle(), centerChunkX, centerChunkZ);
+    }
+
+    /** Returns packed XYZ/RGB mesh bytes, or null; positionOut receives chunk X/Z. */
+    public synchronized byte[] nextMeshUpload(int[] positionOut) {
+        checkPosition(positionOut);
+        return nativeNextMeshUpload(requireHandle(), positionOut);
+    }
+
+    /** Call only after the GLES upload has succeeded. */
+    public synchronized boolean acknowledgeMeshUpload(int chunkX, int chunkZ) {
+        return nativeAcknowledgeMeshUpload(requireHandle(), chunkX, chunkZ);
+    }
+
+    /** Returns one pending GPU-buffer removal notification. */
+    public synchronized boolean nextGpuRemoval(int[] positionOut) {
+        checkPosition(positionOut);
+        return nativeNextGpuRemoval(requireHandle(), positionOut);
+    }
+
+    /** [chunk bytes, mesh bytes, particle bytes, total bytes, loaded chunks, meshes]. */
+    public synchronized int[] memoryStats() {
+        return nativeMemoryStats(requireHandle());
+    }
+
+    private static void checkPosition(int[] positionOut) {
+        if (positionOut == null || positionOut.length < 2)
+            throw new IllegalArgumentException("positionOut must contain chunk X and Z");
+    }
+
+    private long requireHandle() {
+        if (handle == 0L) throw new IllegalStateException("Native terrain session is closed");
+        return handle;
+    }
+
+    @Override
+    public synchronized void close() {
+        if (handle != 0L) {
+            long closing = handle;
+            handle = 0L;
+            nativeDestroy(closing);
+        }
+    }
+
+    private static native long nativeCreate(long seed);
+    private static native void nativeDestroy(long handle);
+    private static native int[] nativeTick(long handle, int centerX, int centerZ);
+    private static native byte[] nativeNextMeshUpload(long handle, int[] positionOut);
+    private static native boolean nativeAcknowledgeMeshUpload(long handle, int x, int z);
+    private static native boolean nativeNextGpuRemoval(long handle, int[] positionOut);
+    private static native int[] nativeMemoryStats(long handle);
+}
