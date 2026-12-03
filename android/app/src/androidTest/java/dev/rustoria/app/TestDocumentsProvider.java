@@ -94,7 +94,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     }
 
     private static void callControl(Context context, String method, Bundle extras) {
-        Bundle result = context.getContentResolver().call(AUTHORITY, method, null, extras);
+        Bundle result = context.getContentResolver().call(Uri.parse("content://" + AUTHORITY), method, null, extras);
         if (result == null) throw new IllegalStateException("Test DocumentsProvider control call failed: " + method);
     }
 
