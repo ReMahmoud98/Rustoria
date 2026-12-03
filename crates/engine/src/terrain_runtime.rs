@@ -413,8 +413,13 @@ impl TerrainRuntime {
                     cancelled_chunks += 1;
                 }
                 Err(TerrainGenerationError::ChunkCoordinateOverflow { .. }) => {
-                    self.streaming.fail_generation_job(&job);
-                    failed_chunks += 1;
+                    if self.streaming.lifecycle(position) == Some(ChunkLifecycle::CancelPending) {
+                        self.streaming.finish_cancelled_job(&job);
+                        cancelled_chunks += 1;
+                    } else {
+                        self.streaming.fail_generation_job(&job);
+                        failed_chunks += 1;
+                    }
                 }
             }
         }
