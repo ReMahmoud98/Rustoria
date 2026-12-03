@@ -31,6 +31,7 @@ public final class WorldDocumentStorageInstrumentedTest {
     private Context context;
     private Uri treeUri;
     private WorldDocumentStorage storage;
+    private boolean treeGrantIssued;
 
     @Before
     public void setUp() throws Exception {
@@ -49,6 +50,7 @@ public final class WorldDocumentStorageInstrumentedTest {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
                         | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                         | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        treeGrantIssued = true;
         // Reset only after granting access: provider.call() is protected as well.
         TestDocumentsProvider.reset(context);
         storage = new WorldDocumentStorage(context, treeUri, "instrumented_world");
@@ -56,22 +58,26 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @After
     public void tearDown() {
-        if (context == null) return;
+        if (context == null || !treeGrantIssued) return;
         // Reset provider controls while the target process still holds the tree grant.
-        TestDocumentsProvider.setDenyAccess(context, false);
-        TestDocumentsProvider.setFailInstall(context, false);
-        TestDocumentsProvider.setFailRollback(context, false);
-        TestDocumentsProvider.setFailure(context, "test-fail-create", false);
-        TestDocumentsProvider.setFailure(context, "test-fail-write", false);
-        TestDocumentsProvider.setFailure(context, "test-fail-backup-move", false);
-        TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
-        TestDocumentsProvider.setFailure(context, "test-null-install", false);
-        if (treeUri != null) {
-            context.revokeUriPermission(
-                    treeUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                            | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        try {
+            TestDocumentsProvider.setDenyAccess(context, false);
+            TestDocumentsProvider.setFailInstall(context, false);
+            TestDocumentsProvider.setFailRollback(context, false);
+            TestDocumentsProvider.setFailure(context, "test-fail-create", false);
+            TestDocumentsProvider.setFailure(context, "test-fail-write", false);
+            TestDocumentsProvider.setFailure(context, "test-fail-backup-move", false);
+            TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
+            TestDocumentsProvider.setFailure(context, "test-null-install", false);
+        } finally {
+            if (treeUri != null) {
+                context.revokeUriPermission(
+                        treeUri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+            }
+            treeGrantIssued = false;
         }
     }
 
