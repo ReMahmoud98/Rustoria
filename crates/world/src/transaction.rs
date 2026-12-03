@@ -268,6 +268,7 @@ mod tests {
         metadata: HashMap<u64, Vec<u8>>,
         chunks: HashMap<(u64, ChunkPosition), Vec<u8>>,
         fail_chunk_write_after: Option<usize>,
+        corrupt_chunk_readback: bool,
         fail_manifest_commit: bool,
     }
 
@@ -299,7 +300,15 @@ mod tests {
         }
 
         fn read_generation_chunk(&mut self, generation: u64, position: ChunkPosition) -> Result<Option<Vec<u8>>, Self::Error> {
-            Ok(self.chunks.get(&(generation, position)).cloned())
+            let mut bytes = self.chunks.get(&(generation, position)).cloned();
+            if self.corrupt_chunk_readback {
+                if let Some(bytes) = bytes.as_mut() {
+                    if let Some(first) = bytes.first_mut() {
+                        *first ^= 0x01;
+                    }
+                }
+            }
+            Ok(bytes)
         }
 
         fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
@@ -371,6 +380,19 @@ mod tests {
         assert_eq!(storage.manifests.last().unwrap(), &old_manifest);
         let (_, chunks) = load_committed_snapshot(&mut storage).unwrap();
         assert_eq!(chunks[0].get(1, 2, 3), Block::STONE);
+    }
+
+    #[test]
+    fn refuses_to_publish_manifest_when_staged_chunk_readback_is_corrupt() {
+        let mut storage = MemoryGenerationStorage {
+            corrupt_chunk_readback: true,
+            ..MemoryGenerationStorage::default()
+        };
+        assert!(matches!(
+            commit_snapshot(&mut storage, 1, &snapshot(Block::STONE)),
+            Err(SnapshotCommitError::VerificationChunkMismatch { .. })
+        ));
+        assert!(storage.manifests.is_empty());
     }
 
     #[test]
