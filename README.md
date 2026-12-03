@@ -8,7 +8,7 @@ The long-term design aims to recreate selected gameplay systems associated with 
 
 **Prototype 0.1 — engine foundations and Android shell.** The repository contains Rust crates for voxel-world primitives, versioned world/chunk codecs, save/load orchestration, and a desktop/test filesystem adapter. The Android ARMv7 diagnostic APK now has a Rustoria-branded landing screen and launcher icon, and attempts a JNI smoke check at startup.
 
-This is **not a playable game**: there is no renderer, first 3D frame, world creation/list, player, gameplay loop, or Android save integration yet. The current home screen is a progress/status shell, not a finished game menu. Android shared-storage access must use SAF; world data must stay in the user's selected shared internal-storage folder under `Rustoria/`, never `Android/data` or app-private storage.
+This is **not a playable game**: there is no renderer, first 3D frame, world creation/list, player, gameplay loop, or Android save integration yet. The planned mod system is for original Rustoria content packs, not direct Forge compatibility. The current home screen is a progress/status shell, not a finished game menu. Android shared-storage access must use SAF; world data must stay in the user's selected shared internal-storage folder under `Rustoria/`, never `Android/data` or app-private storage.
 
 ## Workspace
 
