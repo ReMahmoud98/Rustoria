@@ -36,7 +36,6 @@ impl Default for PerformanceSettings {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainTickReport {
     pub requested_chunks: usize,
     pub generated_chunks: usize,
