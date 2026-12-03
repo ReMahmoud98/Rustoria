@@ -26,6 +26,7 @@ public final class GlesPreviewActivity extends Activity {
     private final Choreographer.FrameCallback framePump = new Choreographer.FrameCallback() {
         @Override public void doFrame(long frameTimeNanos) {
             if (surface == null) return;
+            if (renderer != null) renderer.onVsync(frameTimeNanos);
             surface.requestRender();
             Choreographer.getInstance().postFrameCallback(this);
         }
@@ -140,6 +141,21 @@ public final class GlesPreviewActivity extends Activity {
         private long lastTickNanos;
         private long lastFrameNanos;
         private long frameIntervalNanos = 16_666_667L;
+        private long lastVsyncFrameTimeNanos;
+        private volatile long vsyncSequence;
+        private volatile long latestVsyncIntervalNanos = 16_666_667L;
+        private long consumedVsyncSequence;
+
+        void onVsync(long frameTimeNanos) {
+            if (lastVsyncFrameTimeNanos != 0L) {
+                long interval = frameTimeNanos - lastVsyncFrameTimeNanos;
+                if (interval >= 4_000_000L && interval <= 100_000_000L) {
+                    latestVsyncIntervalNanos = interval;
+                }
+            }
+            lastVsyncFrameTimeNanos = frameTimeNanos;
+            vsyncSequence++;
+        }
 
         void rotate(float dx, float dy) {
             angleY += dx;
@@ -177,6 +193,7 @@ public final class GlesPreviewActivity extends Activity {
             if (terrain != null) terrain.close();
             terrain = new NativeTerrainBridge(0x525553544F524941L);
             lastFrameNanos = 0L;
+            consumedVsyncSequence = vsyncSequence;
             chunks.clear();
             gpuMeshBytes = 0;
             GLES20.glClearColor(0.04f, 0.06f, 0.10f, 1f);
@@ -220,7 +237,15 @@ public final class GlesPreviewActivity extends Activity {
             if (terrain == null) terrain = new NativeTerrainBridge(0x525553544F524941L);
 
             long now = System.nanoTime();
-            if (lastFrameNanos != 0L) {
+            long currentVsyncSequence = vsyncSequence;
+            long elapsedVsyncs = currentVsyncSequence - consumedVsyncSequence;
+            if (elapsedVsyncs > 0L) {
+                frameIntervalNanos = Math.min(250_000_000L,
+                        latestVsyncIntervalNanos * elapsedVsyncs);
+                consumedVsyncSequence = currentVsyncSequence;
+            } else if (lastFrameNanos != 0L) {
+                // Fallback for the initial frame before Choreographer has
+                // delivered a timestamp to the renderer.
                 frameIntervalNanos = Math.max(1L, now - lastFrameNanos);
             }
             lastFrameNanos = now;
