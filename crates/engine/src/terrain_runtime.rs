@@ -546,6 +546,39 @@ mod tests {
         }
     }
 
+    fn tick_until_loaded_chunks(
+        runtime: &mut TerrainRuntime,
+        center: ChunkPosition,
+        target: usize,
+    ) {
+        for _ in 0..10_000 {
+            if runtime.world().chunk_count() >= target {
+                return;
+            }
+            runtime.tick(center);
+            std::thread::yield_now();
+        }
+        assert!(
+            runtime.world().chunk_count() >= target,
+            "background generation did not produce enough chunks"
+        );
+    }
+
+    fn tick_until_chunk_loaded(
+        runtime: &mut TerrainRuntime,
+        center: ChunkPosition,
+        target: ChunkPosition,
+    ) {
+        for _ in 0..10_000 {
+            if runtime.world().get_chunk(target).is_some() {
+                return;
+            }
+            runtime.tick(center);
+            std::thread::yield_now();
+        }
+        assert!(runtime.world().get_chunk(target).is_some(), "target chunk was not generated");
+    }
+
     fn tick_until_mesh_count(
         runtime: &mut TerrainRuntime,
         center: ChunkPosition,
@@ -562,19 +595,14 @@ mod tests {
     }
 
     #[test]
-    fn tick_submits_only_the_mesh_budget_and_workers_build_asynchronously() {
+    fn tick_schedules_bounded_generation_and_mesh_work_asynchronously() {
         let mut runtime = TerrainRuntime::new(42, compact_config(), 1);
         let center = ChunkPosition::default();
 
         let first = runtime.tick(center);
-        assert_eq!(first.generated_chunks, 2);
-        assert_eq!(first.mesh_jobs_submitted, 1);
-        assert_eq!(first.loaded_chunks, 2);
-        assert_eq!(first.queued_meshes, 1);
-
-        let second = runtime.tick(center);
-        assert_eq!(second.generated_chunks, 2);
-        assert!(second.mesh_jobs_submitted <= 1);
+        assert!(first.generated_chunks <= 2);
+        assert!(first.mesh_jobs_submitted <= 1);
+        tick_until_loaded_chunks(&mut runtime, center, 4);
         tick_until_mesh_count(&mut runtime, center, 2);
         assert_eq!(runtime.mesh_count(), 2);
     }
@@ -611,8 +639,8 @@ mod tests {
         runtime.tick(first_center);
         let moved = runtime.tick(next_center);
 
-        assert!(runtime.world().get_chunk(next_center).is_some());
-        assert!(moved.generated_chunks > 0);
+        assert!(moved.requested_chunks > 0);
+        tick_until_chunk_loaded(&mut runtime, next_center, next_center);
     }
 
     #[test]
@@ -624,6 +652,8 @@ mod tests {
             second.tick(ChunkPosition::default());
         }
         let position = ChunkPosition::default();
+        tick_until_chunk_loaded(&mut first, position, position);
+        tick_until_chunk_loaded(&mut second, position, position);
         tick_until_mesh_count(&mut first, position, 1);
         tick_until_mesh_count(&mut second, position, 1);
         assert_eq!(first.mesh(position), second.mesh(position));
@@ -676,6 +706,7 @@ mod tests {
             runtime.tick(ChunkPosition::default());
         }
         let center = ChunkPosition::default();
+        tick_until_loaded_chunks(&mut runtime, center, 8);
         assert!(runtime.world().get_chunk(center).is_some());
         let edit = runtime.set_block(1, 63, 1, Block::STONE).unwrap();
         assert!(matches!(
@@ -726,7 +757,7 @@ mod tests {
         let mut runtime = TerrainRuntime::new(16, compact_config(), 8);
         let remote_center = ChunkPosition { x: 6, z: 0 };
         runtime.tick(remote_center);
-        assert!(runtime.world().get_chunk(remote_center).is_some());
+        tick_until_chunk_loaded(&mut runtime, remote_center, remote_center);
 
         let world_x = remote_center.x * 16 + 1;
         runtime.set_block(world_x, 63, 1, Block::STONE).unwrap();
@@ -787,6 +818,7 @@ mod tests {
             runtime.tick(ChunkPosition::default());
         }
         let center = ChunkPosition::default();
+        tick_until_loaded_chunks(&mut runtime, center, 8);
         runtime.set_block(1, 63, 1, Block::STONE).unwrap();
         assert_eq!(
             runtime.streaming_lifecycle(center),
@@ -893,10 +925,11 @@ mod tests {
             runtime.tick(ChunkPosition::default());
         }
         let old_center = ChunkPosition::default();
-        assert!(runtime.world().get_chunk(old_center).is_some());
+        tick_until_chunk_loaded(&mut runtime, old_center, old_center);
 
         let moved_center = ChunkPosition { x: 40, z: -20 };
         let report = runtime.tick(moved_center);
+        tick_until_chunk_loaded(&mut runtime, moved_center, moved_center);
 
         assert!(report.evicted_chunks > 0);
         assert!(runtime.world().get_chunk(old_center).is_none());
@@ -911,6 +944,7 @@ mod tests {
             runtime.tick(ChunkPosition::default());
         }
         let old_center = ChunkPosition::default();
+        tick_until_chunk_loaded(&mut runtime, old_center, old_center);
         runtime.set_block(1, 63, 1, Block::STONE).unwrap();
 
         let moved_center = ChunkPosition { x: 40, z: -20 };
