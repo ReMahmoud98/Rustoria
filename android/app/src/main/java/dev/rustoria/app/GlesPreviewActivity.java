@@ -333,8 +333,14 @@ public final class GlesPreviewActivity extends Activity {
             if (maximum <= 0) return;
             // Allocate the bounded transfer buffer only when the first mesh is ready.
             if (uploadBuffer == null) {
-                uploadBuffer = ByteBuffer.allocateDirect(MAX_PACKED_MESH_BYTES)
-                        .order(ByteOrder.nativeOrder());
+                try {
+                    uploadBuffer = ByteBuffer.allocateDirect(MAX_PACKED_MESH_BYTES)
+                            .order(ByteOrder.nativeOrder());
+                } catch (OutOfMemoryError allocationFailure) {
+                    // Leave the Rust mesh unacknowledged; a later tick may
+                    // retry after transient native-memory pressure subsides.
+                    return;
+                }
             }
             for (int i = 0; i < maximum; i++) {
                 uploadBuffer.clear();
