@@ -328,18 +328,25 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshU
         return std::ptr::null_mut();
     }
     let Ok(mut session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
-    let mut packed = Vec::<u8>::new();
-    let Some(position) = session.next_mesh_upload(&mut packed) else { return std::ptr::null_mut(); };
-    let coordinates = [position.x, position.z];
-    if env.set_int_array_region(&position_out, 0, &coordinates).is_err() {
-        return std::ptr::null_mut();
-    }
-    if packed.is_empty() || packed.len() > i32::MAX as usize { return std::ptr::null_mut(); }
-    let Ok(array) = env.new_byte_array(packed.len() as jint) else { return std::ptr::null_mut(); };
-    // u8 and i8 have identical layout; JNI copies the bytes before packed is dropped.
-    let signed = unsafe { std::slice::from_raw_parts(packed.as_ptr() as *const i8, packed.len()) };
-    if env.set_byte_array_region(&array, 0, signed).is_err() { return std::ptr::null_mut(); }
-    array.into_raw()
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    session.with_next_mesh_upload(|position, packed| {
+        let coordinates = [position.x, position.z];
+        if env.set_int_array_region(&position_out, 0, &coordinates).is_err()
+            || packed.is_empty()
+            || packed.len() > i32::MAX as usize
+        {
+            return std::ptr::null_mut();
+        }
+        let Ok(array) = env.new_byte_array(packed.len() as jint) else {
+            return std::ptr::null_mut();
+        };
+        // u8 and i8 have identical layout; JNI copies bytes before the borrow ends.
+        let signed = unsafe { std::slice::from_raw_parts(packed.as_ptr() as *const i8, packed.len()) };
+        if env.set_byte_array_region(&array, 0, signed).is_err() {
+            return std::ptr::null_mut();
+        }
+        array.into_raw()
+    }).unwrap_or(std::ptr::null_mut())
 }
 
 #[cfg(target_os = "android")]
