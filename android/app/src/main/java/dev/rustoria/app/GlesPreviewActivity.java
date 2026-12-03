@@ -532,8 +532,8 @@ public final class GlesPreviewActivity extends Activity {
                 }
                 // Rust must first relinquish the uploaded revision. If JNI
                 // cannot confirm that transition, keep the live VBO untouched.
-                if (!terrain.releaseMeshUpload(oldest.x, oldest.z)) return false;
                 if (!clearGlErrors()) return false;
+                if (!terrain.releaseMeshUpload(oldest.x, oldest.z)) return false;
                 glBufferScratch[0] = oldest.buffer;
                 GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                 if (GLES20.glGetError() != GLES20.GL_NO_ERROR) {
