@@ -27,7 +27,7 @@ counts as implementation.
 | Save/load orchestration | Done (baseline) | Metadata/chunk save, dirty chunk saves, world load |
 | Desktop filesystem adapter | Done (baseline) | Atomic temp-file replacement and filesystem tests |
 | Android launcher shell | Implemented (placeholder) | Branded status screen, icon, JNI smoke check; not a playable game |
-| Android shared-storage integration | Partially implemented | SAF picker, persisted URI grant, directory bootstrap, and Java per-world document adapter are coded; Rust bridge and device test remain |
+| Android shared-storage integration | Partially implemented | SAF picker, persisted URI grant, Java per-world document adapter, and JNI-backed Rust `WorldStorage` diagnostic are coded; CI and device validation plus lifecycle wiring remain |
 | Whole-world crash recovery | Not started | Multi-file journal/manifest and recovery tests |
 | ARMv7 Android APK packaging | CI verified | Branded ARMv7 APK and Rust checks passed in run 47073267494; physical phone verification remains |
 | Renderer and playable game | Not started | No selected backend, first frame, world UI, or gameplay loop yet |
@@ -58,7 +58,7 @@ Each option must be wired to the relevant renderer, world streamer, input system
 | ---: | --- | --- | --- | --- |
 | 0 | Build foundation | Pin toolchain; document Rust MSRV; dependency/license audit; contribution rules; versioning policy | Reproducible CI, license inventory, documented build commands | In progress |
 | 1 | ARMv7 feasibility | Build armv7-linux-androideabi library; verify ELF ABI; package in APK; install, launch, and call JNI on device | Installable 32-bit APK loads the native library and smoke call succeeds on a real ARMv7 device | In progress |
-| 2 | Android storage | SAF picker, persist URI grant, create Rustoria/Worlds/Mods/Backups, Java document adapter, bridge to Rust WorldStorage | Real device creates, saves, closes, and reloads a world in shared internal storage; no Android/data fallback | In progress (Java document adapter coded; Rust bridge and device validation pending) |
+| 2 | Android storage | SAF picker, persist URI grant, create Rustoria/Worlds/Mods/Backups, Java document adapter, JNI-backed Rust `WorldStorage`, connect to world lifecycle | Real device creates, saves, closes, and reloads a world in shared internal storage; no Android/data fallback | In progress (JNI diagnostic path coded; CI, lifecycle wiring, and device validation pending) |
 | 3 | Persistence safety | World manifest/journal; recover interrupted saves; player state format; autosave scheduler; format migrations | Fault-injection tests recover the last complete world after interrupted writes; player state round-trips | In progress |
 | 4 | Renderer proof | Compare GLES 2/3; test shader/compiler support; select backend only after ARMv7 smoke test; clear screen and triangle | Stable first frame on target phone; pause/resume and context recreation tested | Not started |
 | 5 | Voxel rendering | Face visibility rules; chunk meshing; mesh invalidation queue; upload budget; batching; frustum culling | Correct visible terrain, bounded frame work, measured draw calls and frame time | Not started |
@@ -87,8 +87,8 @@ not a real-phone runtime test. Physical-device installation, JNI execution, and 
 
 1. Install the CI-verified branded ARMv7 debug APK on the target phone and verify launch, JNI status, pause/resume, shutdown, touch, and back navigation.
 2. Exercise the Java SAF adapter against the actual Android DocumentsProvider: create/read/write/list/replace metadata and chunks, revoke permission, and simulate provider rename failures.
-3. Add a narrow JNI bridge that invokes the Java SAF adapter from Rust without copying world data into app-private storage; connect it to the existing WorldStorage contract.
-4. Add Rust/Android integration tests for missing files, negative chunk coordinates, failed writes, and permission errors. The adapter currently exists but is not connected to Rust persistence.
+3. Validate the JNI-backed Rust `WorldStorage` adapter and native save/load diagnostic in CI and on device.
+4. Wire the verified adapter into the real world create/save/load lifecycle; add fault-injection tests for missing files, negative chunk coordinates, failed writes, and permission errors.
 5. Add a world manifest/journal and fault-injection recovery tests before claiming
    whole-world crash safety.
 6. Begin renderer backend selection only after the Android lifecycle gate passes.
