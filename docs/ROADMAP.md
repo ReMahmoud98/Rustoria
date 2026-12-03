@@ -242,6 +242,19 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 **Acceptance gate:** install, create, play, save, update, reopen, restore backup, and uninstall/reinstall behavior are documented and verified.
 
+## Bounded world-save scheduling foundation
+
+- [x] Add a bounded FIFO save scheduler with one active writer globally.
+- [x] Coalesce duplicate pending requests per world and upgrade urgency (autosave < pause < close).
+- [x] Coalesce requests arriving during an active save into one follow-up for that world.
+- [x] Reject new world requests when capacity is exhausted; callers must keep dirty state and retry.
+- [x] Report failed saves without tight-loop retries; stale completion tickets cannot release another job.
+- [ ] Connect the scheduler to an owned worker that exclusively owns each session/storage handle.
+- [ ] Add lifecycle triggers, retry/backoff policy, and shutdown drain semantics.
+- [ ] Add Android SAF integration and instrumentation proving UI/render threads never perform save I/O.
+
+**Boundary:** this commit adds scheduling metadata only. It does not spawn threads, perform I/O, or connect the scheduler to gameplay. No tests or builds have been run.
+
 ## Current execution order (do not skip gates)
 
 1. Harden SAF document operations and failure recovery.
