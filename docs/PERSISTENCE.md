@@ -57,7 +57,4 @@ of multiple chunk writes is not a whole-world transaction: a crash between
 writes can leave a mixture of old and new valid chunk snapshots. A journal or
 generation manifest is still needed for whole-world crash recovery.
 
-The Android SAF adapter, persisted folder permission, world-folder picker,
-autosave scheduler, player-state persistence, whole-world transaction/recovery,
-and real Android device testing remain unimplemented. See
-`docs/ANDROID_STORAGE.md` for the required shared internal-storage policy.
+The persisted folder permission and world-folder picker are implemented, and a Java SAF document adapter now supports per-world metadata/chunk reads, writes, and listing. The adapter is not yet connected to Rust `WorldStorage` through JNI. Autosave scheduling, player-state persistence, whole-world transaction/recovery, provider fault-injection, and real Android device testing remain outstanding. See `docs/ANDROID_STORAGE.md` for the required shared internal-storage policy.
