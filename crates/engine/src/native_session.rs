@@ -9,8 +9,8 @@ use std::collections::{HashMap, VecDeque};
 use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig};
 
 use crate::{
-    PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRuntime,
-    TerrainTickReport,
+    FrameBudgetController, FrameWorkBudget, PerformanceSettings, TerrainEditError,
+    TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
 };
 
 /// One native world session. All methods require exclusive mutable access,
@@ -24,6 +24,7 @@ pub struct NativeTerrainSession {
     pending_mesh_uploads: HashMap<ChunkPosition, u64>,
     pending_gpu_removals: VecDeque<ChunkPosition>,
     upload_scratch: Vec<u8>,
+    frame_budget: FrameBudgetController,
 }
 
 impl NativeTerrainSession {
@@ -46,6 +47,7 @@ impl NativeTerrainSession {
             pending_mesh_uploads: HashMap::with_capacity(config.max_loaded_chunks),
             pending_gpu_removals: VecDeque::with_capacity(config.max_loaded_chunks),
             upload_scratch: Vec::new(),
+            frame_budget: FrameBudgetController::default(),
         }
     }
 
@@ -68,6 +70,23 @@ impl NativeTerrainSession {
         self.pending_mesh_uploads.clear();
         self.upload_cursor = 0;
         report
+    }
+
+    /// Feeds the latest GL-thread frame interval into Rust's scheduler,
+    /// then advances bounded terrain work and returns the mesh-upload allowance.
+    /// The interval is a frame-pacing signal, not a GPU timer measurement.
+    pub fn tick_with_frame_interval(
+        &mut self,
+        center: ChunkPosition,
+        frame_interval_ns: u64,
+    ) -> usize {
+        let budget: FrameWorkBudget = self
+            .frame_budget
+            .update(frame_interval_ns, self.runtime.memory_pressure());
+        self.runtime.set_generation_budget(budget.generation_jobs);
+        self.runtime.set_mesh_budget(budget.mesh_jobs);
+        let _ = self.tick(center);
+        budget.mesh_uploads
     }
 
     /// Applies a block edit on the session's owner thread.
