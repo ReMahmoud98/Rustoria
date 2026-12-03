@@ -154,5 +154,6 @@ mod tests {
         assert_eq!(session.next_mesh_upload(&mut upload), None);
         assert!(upload.is_empty());
         assert!(upload.capacity() >= 256);
+        assert!(!session.acknowledge_mesh_upload(ChunkPosition::default()));
     }
 }
