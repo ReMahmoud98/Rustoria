@@ -74,6 +74,32 @@ final class WorldDocumentStorage {
         writeAtomic(chunkName(x, z), bytes);
     }
 
+    synchronized byte[] readFile(String name) throws IOException {
+        validateLogicalName(name);
+        return readNamed(name);
+    }
+
+    synchronized void writeFile(String name, byte[] bytes) throws IOException {
+        validateLogicalName(name);
+        writeAtomic(name, bytes);
+    }
+
+    synchronized int[] listChunkCoordinates() throws IOException {
+        List<int[]> chunks = listChunks();
+        int[] coordinates = new int[chunks.size() * 2];
+        for (int i = 0; i < chunks.size(); i++) {
+            coordinates[i * 2] = chunks.get(i)[0];
+            coordinates[i * 2 + 1] = chunks.get(i)[1];
+        }
+        return coordinates;
+    }
+
+    private static void validateLogicalName(String name) throws IOException {
+        if ("world.rstw".equals(name)) return;
+        if (name != null && CHUNK_NAME.matcher(name).matches()) return;
+        throw new IOException("Unsupported world storage file name.");
+    }
+
     synchronized List<int[]> listChunks() throws IOException {
         List<int[]> result = new ArrayList<>();
         Uri children = childrenUri(worldDirectory);
