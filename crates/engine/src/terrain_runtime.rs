@@ -12,7 +12,8 @@ use rustoria_renderer::{
 };
 use rustoria_world::{
     Block, BlockEditError, BlockEditResult, ChunkLifecycle, ChunkPosition, ChunkStreamingManager,
-    StreamingConfig, TerrainGenerationError, TerrainGenerator, World,
+    StreamingConfig, TerrainGenerationError, TerrainGenerator, World, WorldFile, WorldPersistenceError,
+    WorldStorage,
 };
 
 /// User-facing performance controls connected to actual engine work.
@@ -212,6 +213,30 @@ impl TerrainRuntime {
             self.mesh_queue.enqueue_edit_impact(result.impact);
         }
         Ok(result)
+    }
+
+    /// Synchronously persists dirty chunks through the supplied storage backend.
+    ///
+    /// Call this from a storage worker, not the render thread. Each successful
+    /// per-chunk atomic write is acknowledged even if a later chunk write fails.
+    /// This does not save world metadata or player state.
+    pub fn save_dirty_chunks<S: WorldStorage>(
+        &mut self,
+        storage: &mut S,
+    ) -> Result<usize, WorldPersistenceError<S::Error>> {
+        let result = rustoria_world::save_dirty_chunks(storage, &mut self.world);
+
+        // The persistence routine acknowledges each completed file write.
+        // Reconcile the streaming lifecycle even when a later write failed.
+        for position in self.world.chunk_positions() {
+            if self.world.chunk_is_dirty(position) == Some(false)
+                && self.streaming.lifecycle(position) == Some(ChunkLifecycle::Dirty)
+            {
+                self.streaming.mark_saved(position);
+            }
+        }
+
+        result
     }
 
     /// Acknowledges a revision only after its snapshot has been persisted.
@@ -568,6 +593,67 @@ mod tests {
             runtime.streaming_lifecycle(remote_center),
             Some(ChunkLifecycle::Dirty)
         );
+    }
+
+    #[derive(Default)]
+    struct TestStorage {
+        files: std::collections::HashMap<WorldFile, Vec<u8>>,
+        fail_writes: bool,
+    }
+
+    impl WorldStorage for TestStorage {
+        type Error = &'static str;
+
+        fn read(&mut self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.files.get(&file).cloned())
+        }
+
+        fn write_atomic(&mut self, file: WorldFile, bytes: &[u8]) -> Result<(), Self::Error> {
+            if self.fail_writes {
+                return Err("write failed");
+            }
+            self.files.insert(file, bytes.to_vec());
+            Ok(())
+        }
+
+        fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error> {
+            Ok(self.files.keys().filter_map(|file| match file {
+                WorldFile::Chunk(position) => Some(*position),
+                WorldFile::Metadata => None,
+            }).collect())
+        }
+    }
+
+    #[test]
+    fn runtime_save_acknowledges_only_chunks_written_successfully() {
+        let mut runtime = TerrainRuntime::new(21, compact_config(), 8);
+        for _ in 0..8 {
+            runtime.tick(ChunkPosition::default());
+        }
+        let center = ChunkPosition::default();
+        runtime.set_block(1, 63, 1, Block::STONE).unwrap();
+        assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Dirty));
+
+        let mut storage = TestStorage::default();
+        assert_eq!(runtime.save_dirty_chunks(&mut storage), Ok(1));
+        assert_eq!(runtime.world().chunk_is_dirty(center), Some(false));
+        assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Resident));
+        assert!(storage.files.contains_key(&WorldFile::Chunk(center)));
+    }
+
+    #[test]
+    fn failed_runtime_save_keeps_chunk_dirty_and_protected() {
+        let mut runtime = TerrainRuntime::new(22, compact_config(), 8);
+        for _ in 0..8 {
+            runtime.tick(ChunkPosition::default());
+        }
+        let center = ChunkPosition::default();
+        runtime.set_block(1, 63, 1, Block::STONE).unwrap();
+
+        let mut storage = TestStorage { fail_writes: true, ..TestStorage::default() };
+        assert!(runtime.save_dirty_chunks(&mut storage).is_err());
+        assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
+        assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Dirty));
     }
 
     #[test]
