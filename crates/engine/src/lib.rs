@@ -328,7 +328,6 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshU
         return std::ptr::null_mut();
     }
     let Ok(mut session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
     session.with_next_mesh_upload(|position, packed| {
         let coordinates = [position.x, position.z];
         if env.set_int_array_region(&position_out, 0, &coordinates).is_err()
