@@ -52,6 +52,8 @@ Verification evidence:
 
 ## C. Renderer research and first frame
 
+**Top product priority:** get a real world rendered and enterable before expanding the mod platform.
+
 - [ ] Compare OpenGL ES 2.0 and 3.x support on target hardware.
 - [ ] Benchmark Rust graphics crates for ARMv7 Android support.
 - [ ] Check shader compiler and driver compatibility.
@@ -147,7 +149,7 @@ Verification evidence:
 
 Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Android app does not save worlds yet. The current SAF milestone only prepares and remembers the folder structure; it does not yet read or write world data.
 
-## J. Modding foundation
+## J. Modding foundation (after playable core, controls, settings, and stability)
 
 Direction: independently rebuild gameplay concepts inspired by selected Minecraft 1.10.2-era mods; do not run Forge or Java JARs, and do not copy third-party code, assets, names, or protected content. CurseForge/Modrinth can be reference catalogs, not sources for unlicensed redistribution.
 
@@ -165,6 +167,12 @@ Direction: independently rebuild gameplay concepts inspired by selected Minecraf
 - [ ] Add a sample block/content mod.
 
 ## K. UI, audio, accessibility, and localization
+
+- [ ] Add functional graphics settings (render distance, quality preset, supported lighting/effects, frame cap/VSync).
+- [ ] Add functional performance settings (validated chunk/worker budgets, cache/memory limits, background loading).
+- [ ] Add touch-control customization (sensitivity, button size/position/opacity, handedness, visibility).
+- [ ] Add interface/HUD settings (UI scale, HUD scale, crosshair, hotbar, language, accessibility).
+- [ ] Persist settings and provide reset-to-defaults; do not show nonfunctional options.
 
 - [x] Add a branded prototype landing/status screen and launcher icon.
 - [ ] Build the navigable main menu and world list/create flow.
@@ -189,6 +197,10 @@ Direction: independently rebuild gameplay concepts inspired by selected Minecraf
 - [ ] Define alpha acceptance criteria.
 - [ ] Produce signed release APK after Android pipeline and device tests pass.
 - [ ] Publish known limitations and compatibility matrix.
+
+## Product priority and acceptance gate
+
+A milestone is not considered playable until the user can create a world, enter it, move and look around using touch controls, interact with blocks, leave safely, and reopen the same world with saved changes. The settings screen must affect real engine/UI behavior and persist across launches. Performance work must be measured on the ARMv7 target; do not claim stability or FPS improvements from desktop CI alone. Modding remains secondary until this gate passes.
 
 ## Execution rules
 
