@@ -37,6 +37,12 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeAcknowledgeMeshUpload(requireHandle(), chunkX, chunkZ);
     }
 
+    /** Call when the renderer evicts a GPU buffer to free memory. */
+    public synchronized boolean releaseMeshUpload(int chunkX, int chunkZ) {
+        requireOwnerThread();
+        return nativeReleaseMeshUpload(requireHandle(), chunkX, chunkZ);
+    }
+
     /** Returns one pending GPU-buffer removal notification. */
     public synchronized boolean nextGpuRemoval(int[] positionOut) {
         requireOwnerThread();
@@ -83,6 +89,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int[] nativeTick(long handle, int centerX, int centerZ);
     private static native byte[] nativeNextMeshUpload(long handle, int[] positionOut);
     private static native boolean nativeAcknowledgeMeshUpload(long handle, int x, int z);
+    private static native boolean nativeReleaseMeshUpload(long handle, int x, int z);
     private static native boolean nativeNextGpuRemoval(long handle, int[] positionOut);
     private static native int[] nativeMemoryStats(long handle);
 }
