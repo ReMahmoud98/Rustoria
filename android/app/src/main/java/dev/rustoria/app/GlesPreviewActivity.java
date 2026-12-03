@@ -124,9 +124,11 @@ public final class GlesPreviewActivity extends Activity {
                 "void main(){ gl_FragColor=vec4(vColor,1.0); }";
 
         private static final int MAX_GPU_MESH_BYTES = 24 * 1024 * 1024;
+        private static final int MAX_GPU_RESIDENT_CHUNKS =
+                MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_BYTES - 1;
         private static final int MAX_RETIRED_GPU_BUFFERS = 96;
-        private final java.util.HashMap<Long, GpuChunk> chunks = new java.util.HashMap<>(128);
-        private final java.util.HashSet<Long> evictedThisFrame = new java.util.HashSet<>(128);
+        private final java.util.HashMap<Long, GpuChunk> chunks = new java.util.HashMap<>(32);
+        private final java.util.HashSet<Long> evictedThisFrame = new java.util.HashSet<>(32);
         // Fixed storage keeps failed GL deletions bounded without allocating on retry.
         private final int[] retiredBufferIds = new int[MAX_RETIRED_GPU_BUFFERS];
         private final int[] retiredBufferBytes = new int[MAX_RETIRED_GPU_BUFFERS];
@@ -374,6 +376,7 @@ public final class GlesPreviewActivity extends Activity {
                 GpuChunk existing = chunks.get(key);
                 int previousBytes = existing == null ? 0 : existing.bytes;
                 if (packedLength > MAX_PACKED_MESH_BYTES) continue;
+                if (existing == null && chunks.size() >= MAX_GPU_RESIDENT_CHUNKS) break;
                 if (retiredBufferCount >= MAX_RETIRED_GPU_BUFFERS) {
                     // Do not replace another live VBO until failed deletions
                     // have drained; otherwise retired handles could grow forever.
