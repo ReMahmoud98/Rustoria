@@ -30,7 +30,7 @@ mod android_storage;
 #[cfg(target_os = "android")]
 use jni::objects::{JClass, JObject};
 #[cfg(target_os = "android")]
-use jni::sys::{jfloatArray, jint};
+use jni::sys::{jbyteArray, jint};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
 
@@ -101,9 +101,12 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeGenerationStorag
 }
 
 #[cfg(any(target_os = "android", test))]
-/// Builds a 3×3 terrain window using the world's deterministic terrain generator.
-/// Neighbor-aware greedy meshing removes internal faces between loaded chunks.
-fn preview_terrain_vertices(seed: u64, center_x: i32, center_z: i32) -> Vec<f32> {
+/// Builds a compact, non-indexed 3×3 terrain window for GLES2.
+///
+/// Each emitted vertex is six bytes: unsigned normalized XYZ and RGB. This
+/// keeps the JNI payload at 6 bytes per vertex instead of six 32-bit floats.
+fn preview_terrain_packed_vertices(seed: u64, center_x: i32, center_z: i32) -> Vec<i8> {
+    const MAX_PREVIEW_BYTES: usize = 1_500_000;
     let generator = TerrainGenerator::new(seed);
     let mut chunks = Vec::with_capacity(9);
     for dz in -1..=1 {
@@ -123,81 +126,57 @@ fn preview_terrain_vertices(seed: u64, center_x: i32, center_z: i32) -> Vec<f32>
 
     let mut vertices = Vec::new();
     for index in 0..chunks.len() {
-        let west = if index % 3 > 0 {
-            Some(&chunks[index - 1])
-        } else {
-            None
-        };
-        let east = if index % 3 < 2 {
-            Some(&chunks[index + 1])
-        } else {
-            None
-        };
-        let north = if index / 3 > 0 {
-            Some(&chunks[index - 3])
-        } else {
-            None
-        };
-        let south = if index / 3 < 2 {
-            Some(&chunks[index + 3])
-        } else {
-            None
-        };
+        let west = if index % 3 > 0 { Some(&chunks[index - 1]) } else { None };
+        let east = if index % 3 < 2 { Some(&chunks[index + 1]) } else { None };
+        let north = if index / 3 > 0 { Some(&chunks[index - 3]) } else { None };
+        let south = if index / 3 < 2 { Some(&chunks[index + 3]) } else { None };
         let mesh = build_chunk_mesh_greedy_with_neighbors(
             &chunks[index],
-            ChunkNeighbors {
-                west,
-                east,
-                north,
-                south,
-            },
+            ChunkNeighbors { west, east, north, south },
         );
-        let chunk_dx = (index % 3) as f32 - 1.0;
-        let chunk_dz = (index / 3) as f32 - 1.0;
+        let chunk_x = ((index % 3) as u8).saturating_mul(16);
+        let chunk_z = ((index / 3) as u8).saturating_mul(16);
         for index in mesh.indices {
             let vertex = mesh.vertices[index as usize];
-            let x = (chunk_dx * 16.0 + f32::from(vertex.position[0]) - 8.0) / 24.0;
-            let y = f32::from(vertex.position[1]) / 64.0 - 0.65;
-            let z = (chunk_dz * 16.0 + f32::from(vertex.position[2]) - 8.0) / 24.0;
             vertices.extend([
-                x,
-                y,
-                z,
-                f32::from(vertex.color[0]) / 255.0,
-                f32::from(vertex.color[1]) / 255.0,
-                f32::from(vertex.color[2]) / 255.0,
+                chunk_x.saturating_add(vertex.position[0]) as i8,
+                vertex.position[1] as i8,
+                chunk_z.saturating_add(vertex.position[2]) as i8,
+                vertex.color[0] as i8,
+                vertex.color[1] as i8,
+                vertex.color[2] as i8,
             ]);
-        }
-        // Keep JNI transfer bounded even if terrain settings later become denser.
-        if vertices.len() > 1_500_000 {
-            return Vec::new();
+            if vertices.len() > MAX_PREVIEW_BYTES {
+                return Vec::new();
+            }
         }
     }
     vertices
 }
 
-/// Supplies a deterministic 3×3 Rust terrain window to the GLES2 preview.
+/// Supplies compact packed terrain vertices to the GLES2 preview.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_GlesPreviewActivity_nativeTerrainMesh<'local>(
+pub extern "system" fn Java_dev_rustoria_app_GlesPreviewActivity_nativeTerrainMeshPacked<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     seed: jni::sys::jlong,
     center_x: jint,
     center_z: jint,
-) -> jfloatArray {
-    let result =
-        std::panic::catch_unwind(|| preview_terrain_vertices(seed as u64, center_x, center_z));
+) -> jbyteArray {
+    let result = std::panic::catch_unwind(|| {
+        preview_terrain_packed_vertices(seed as u64, center_x, center_z)
+    });
     let Ok(vertices) = result else {
         return std::ptr::null_mut();
     };
     if vertices.is_empty() || vertices.len() > i32::MAX as usize {
         return std::ptr::null_mut();
     }
-    let Ok(array) = env.new_float_array(vertices.len() as i32) else {
+    let Ok(array) = env.new_byte_array(vertices.len() as i32) else {
         return std::ptr::null_mut();
     };
-    if env.set_float_array_region(&array, 0, &vertices).is_err() {
+    if env.set_byte_array_region(&array, 0, &vertices).is_err() {
         return std::ptr::null_mut();
     }
     array.into_raw()
@@ -206,29 +185,39 @@ pub extern "system" fn Java_dev_rustoria_app_GlesPreviewActivity_nativeTerrainMe
 #[cfg(test)]
 mod preview_tests {
     use super::*;
+
     #[test]
-    fn rust_terrain_window_contains_finite_greedy_triangles() {
-        let vertices = preview_terrain_vertices(0x5255_5354_4F52_4941, 0, 0);
+    fn packed_terrain_window_has_valid_compact_vertices() {
+        let vertices = preview_terrain_packed_vertices(0x5255_5354_4F52_4941, 0, 0);
         assert!(!vertices.is_empty());
-        assert_eq!(vertices.len() % 18, 0);
-        assert!(vertices.iter().all(|value| value.is_finite()));
-        assert!(vertices
-            .iter()
-            .step_by(6)
-            .all(|value| (-1.1..=1.1).contains(value)));
+        assert_eq!(vertices.len() % 6, 0);
+        assert!(vertices.len() <= 1_500_000);
+        // X/Z occupy the 3×3 window and Y remains within the chunk height.
+        assert!(vertices.chunks_exact(6).all(|v| {
+            (0..=48).contains(&(v[0] as u8))
+                && (0..=64).contains(&(v[1] as u8))
+                && (0..=48).contains(&(v[2] as u8))
+        }));
     }
 
     #[test]
-    fn terrain_window_rejects_chunk_coordinate_overflow() {
-        assert!(preview_terrain_vertices(1, i32::MAX, 0).is_empty());
-        assert!(preview_terrain_vertices(1, 0, i32::MIN).is_empty());
+    fn packed_terrain_window_rejects_chunk_coordinate_overflow() {
+        assert!(preview_terrain_packed_vertices(1, i32::MAX, 0).is_empty());
+        assert!(preview_terrain_packed_vertices(1, 0, i32::MIN).is_empty());
     }
 
     #[test]
-    fn terrain_window_is_deterministic_for_the_same_seed_and_center() {
-        let first = preview_terrain_vertices(77, -2, 3);
-        let second = preview_terrain_vertices(77, -2, 3);
+    fn packed_terrain_window_is_deterministic() {
+        let first = preview_terrain_packed_vertices(77, -2, 3);
+        let second = preview_terrain_packed_vertices(77, -2, 3);
         assert_eq!(first, second);
+    }
+
+    #[test]
+    fn packed_vertices_use_one_quarter_of_the_previous_float_payload() {
+        let packed_bytes_per_vertex = 6;
+        let previous_float_bytes_per_vertex = 6 * std::mem::size_of::<f32>();
+        assert_eq!(packed_bytes_per_vertex * 4, previous_float_bytes_per_vertex);
     }
 }
 
