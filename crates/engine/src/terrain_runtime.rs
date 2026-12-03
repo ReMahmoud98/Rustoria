@@ -14,7 +14,10 @@ use rustoria_world::{
     WorldStorage,
 };
 
-use crate::{MeshBuildInput, MeshWorkerPool, MAX_MESH_WORKERS};
+use crate::{
+    generation_worker_pool::{GenerationWorkerPool, MAX_GENERATION_QUEUED_JOBS, MAX_GENERATION_WORKERS},
+    MeshBuildInput, MeshWorkerPool, MAX_MESH_WORKERS,
+};
 
 /// User-facing performance controls connected to actual engine work.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -86,6 +89,8 @@ impl From<BlockEditError> for TerrainEditError {
 /// CPU meshing runs on a bounded worker pool using immutable chunk snapshots.
 pub struct TerrainRuntime {
     generator: TerrainGenerator,
+    generation_workers: GenerationWorkerPool,
+    generation_jobs_in_flight: HashSet<ChunkPosition>,
     streaming: ChunkStreamingManager,
     world: World,
     mesh_queue: MeshBuildQueue,
@@ -103,6 +108,10 @@ impl TerrainRuntime {
         let mesh_capacity = config.max_loaded_chunks.saturating_mul(5);
         Self {
             generator: TerrainGenerator::new(seed),
+            generation_workers: GenerationWorkerPool::new(TerrainGenerator::new(seed)),
+            generation_jobs_in_flight: HashSet::with_capacity(
+                MAX_GENERATION_WORKERS + MAX_GENERATION_QUEUED_JOBS,
+            ),
             streaming: ChunkStreamingManager::new(config),
             world: World::new(),
             mesh_queue: MeshBuildQueue::new(mesh_capacity),
@@ -385,17 +394,20 @@ impl TerrainRuntime {
     /// Advances bounded generation and mesh work around the current player chunk.
     pub fn tick(&mut self, center: ChunkPosition) -> TerrainTickReport {
         let requested_chunks = self.streaming.refresh(center);
-        let jobs = self.streaming.take_generation_jobs(self.generation_budget);
+        // Process worker completions before scheduling more work so manager
+        // slots are released promptly, including cancelled and failed jobs.
+        let generation_results = self.generation_workers.drain_completed(
+            MAX_GENERATION_WORKERS + MAX_GENERATION_QUEUED_JOBS,
+        );
         let mut generated_chunks = 0;
         let mut cancelled_chunks = 0;
         let mut failed_chunks = 0;
 
-        for job in jobs {
+        for completed in generation_results {
+            let job = completed.job;
             let position = job.request.position;
-            match self
-                .generator
-                .generate_chunk_cancellable(position, &job.cancellation)
-            {
+            self.generation_jobs_in_flight.remove(&position);
+            match completed.result {
                 Ok(chunk) => {
                     if self.streaming.complete_generation(&job) {
                         let (_, impact) = self.world.insert_chunk_with_impact(chunk);
@@ -404,8 +416,6 @@ impl TerrainRuntime {
                     } else if self.streaming.lifecycle(position)
                         == Some(ChunkLifecycle::CancelPending)
                     {
-                        // A worker can finish just as cancellation arrives. The
-                        // result is obsolete, but its slot must still be released.
                         self.streaming.finish_cancelled_job(&job);
                         cancelled_chunks += 1;
                     }
@@ -414,6 +424,7 @@ impl TerrainRuntime {
                     if self.streaming.lifecycle(position) == Some(ChunkLifecycle::CancelPending) {
                         self.streaming.finish_cancelled_job(&job);
                     } else {
+                        self.streaming.fail_generation_job(&job);
                         failed_chunks += 1;
                     }
                     cancelled_chunks += 1;
@@ -425,6 +436,35 @@ impl TerrainRuntime {
                     } else {
                         self.streaming.fail_generation_job(&job);
                         failed_chunks += 1;
+                    }
+                }
+            }
+        }
+
+        // The pool has two workers and two queued slots. Count both active and
+        // queued submissions so the manager never hands out more work than the
+        // executor can retain without blocking or losing cancellation ownership.
+        let generation_capacity =
+            MAX_GENERATION_WORKERS + MAX_GENERATION_QUEUED_JOBS;
+        let available_generation_slots =
+            generation_capacity.saturating_sub(self.generation_jobs_in_flight.len());
+        let generation_limit = self.generation_budget.min(available_generation_slots);
+        let jobs = self.streaming.take_generation_jobs(generation_limit);
+        for job in jobs {
+            let position = job.request.position;
+            match self.generation_workers.try_submit(job) {
+                Ok(()) => {
+                    self.generation_jobs_in_flight.insert(position);
+                }
+                Err(job) => {
+                    // This should only occur if the executor has disconnected or
+                    // saturated unexpectedly. Release the manager slot; refresh()
+                    // will request the still-needed chunk again on the next tick.
+                    if self.streaming.lifecycle(position) == Some(ChunkLifecycle::CancelPending) {
+                        self.streaming.finish_cancelled_job(&job);
+                        cancelled_chunks += 1;
+                    } else {
+                        self.streaming.fail_generation_job(&job);
                     }
                 }
             }
