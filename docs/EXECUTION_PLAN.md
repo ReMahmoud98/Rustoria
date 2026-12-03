@@ -1,5 +1,11 @@
 
 
+## Bounded save scheduler core
+
+Added `WorldSaveQueue` in the portable world crate. It enforces one active writer, bounded pending capacity, per-world request coalescing, priority upgrades, one follow-up request while a world is being saved, explicit full-queue reporting, and stale-ticket protection. Failed saves are surfaced without immediate retry loops so the application layer can retain dirty state and apply a deliberate retry/backoff policy.
+
+This is not yet a worker or gameplay integration: it performs no I/O and creates no threads. The next step is an Android/application-owned worker that exclusively owns the session and SAF storage adapter, with lifecycle-aware shutdown and retry behavior. No tests or builds have been run for this change.
+
 ## Engine edit/save safety seam
 
 `TerrainRuntime::set_block` now connects block edits to mesh invalidation and the streaming lifecycle. A changed chunk becomes `Dirty`, preventing memory-pressure eviction. The caller can acknowledge a specific revision through `mark_chunk_saved(position, revision)` only after the corresponding snapshot has been durably written. If a newer edit happened after that snapshot, the chunk remains dirty. This is an engine contract only: SAF persistence and the gameplay autosave scheduler still need to call it.
