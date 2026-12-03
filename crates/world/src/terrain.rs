@@ -24,10 +24,7 @@ impl Default for TerrainConfig {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TerrainConfigError {
     CellSizeOutOfRange { cell_size: u8 },
-    HeightRangeOutOfBounds {
-        minimum: i16,
-        maximum: i16,
-    },
+    HeightRangeOutOfBounds { minimum: i16, maximum: i16 },
 }
 
 /// Why a chunk could not be generated from its coordinate.
@@ -54,10 +51,7 @@ impl TerrainGenerator {
         }
     }
 
-    pub fn with_config(
-        seed: u64,
-        config: TerrainConfig,
-    ) -> Result<Self, TerrainConfigError> {
+    pub fn with_config(seed: u64, config: TerrainConfig) -> Result<Self, TerrainConfigError> {
         if !(2..=64).contains(&config.cell_size) {
             return Err(TerrainConfigError::CellSizeOutOfRange {
                 cell_size: config.cell_size,
@@ -67,10 +61,7 @@ impl TerrainGenerator {
         let minimum = i16::from(config.base_height) - i16::from(config.amplitude);
         let maximum = i16::from(config.base_height) + i16::from(config.amplitude);
         if minimum < 1 || maximum >= CHUNK_HEIGHT as i16 {
-            return Err(TerrainConfigError::HeightRangeOutOfBounds {
-                minimum,
-                maximum,
-            });
+            return Err(TerrainConfigError::HeightRangeOutOfBounds { minimum, maximum });
         }
 
         Ok(Self { seed, config })
@@ -109,10 +100,7 @@ impl TerrainGenerator {
     }
 
     /// Builds one chunk. The caller decides when and where to insert it.
-    pub fn generate_chunk(
-        &self,
-        position: ChunkPosition,
-    ) -> Result<Chunk, TerrainGenerationError> {
+    pub fn generate_chunk(&self, position: ChunkPosition) -> Result<Chunk, TerrainGenerationError> {
         let origin_x = position
             .x
             .checked_mul(CHUNK_WIDTH as i32)
@@ -202,9 +190,7 @@ mod tests {
     #[test]
     fn generated_columns_have_grass_dirt_stone_and_air_layers() {
         let generator = TerrainGenerator::new(7);
-        let chunk = generator
-            .generate_chunk(ChunkPosition::default())
-            .unwrap();
+        let chunk = generator.generate_chunk(ChunkPosition::default()).unwrap();
 
         for z in 0..CHUNK_DEPTH {
             for x in 0..CHUNK_WIDTH {
@@ -263,10 +249,7 @@ mod tests {
     #[test]
     fn extreme_chunk_coordinates_return_an_error() {
         let generator = TerrainGenerator::new(1);
-        let position = ChunkPosition {
-            x: i32::MAX,
-            z: 0,
-        };
+        let position = ChunkPosition { x: i32::MAX, z: 0 };
         assert!(matches!(
             generator.generate_chunk(position),
             Err(TerrainGenerationError::ChunkCoordinateOverflow {
@@ -291,5 +274,4 @@ mod tests {
             }
         }
     }
-
 }
