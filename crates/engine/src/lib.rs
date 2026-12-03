@@ -116,9 +116,9 @@ fn preview_terrain_vertices(seed: u64, center_x: i32, center_z: i32) -> Vec<f32>
         let chunk_dz = (index / 3) as f32 - 1.0;
         for index in mesh.indices {
             let vertex = mesh.vertices[index as usize];
-            let x = (chunk_dx * 16.0 + f32::from(vertex.position[0]) - 24.0) / 24.0;
+            let x = (chunk_dx * 16.0 + f32::from(vertex.position[0]) - 8.0) / 24.0;
             let y = f32::from(vertex.position[1]) / 64.0 - 0.65;
-            let z = (chunk_dz * 16.0 + f32::from(vertex.position[2]) - 24.0) / 24.0;
+            let z = (chunk_dz * 16.0 + f32::from(vertex.position[2]) - 8.0) / 24.0;
             vertices.extend([
                 x,
                 y,
