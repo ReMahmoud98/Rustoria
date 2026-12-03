@@ -28,7 +28,7 @@ The bootstrap rejects non-primary storage providers and paths resolving into
 `Android/data`. It does not request broad all-files access and does not use
 raw filesystem paths.
 
-**Current implementation boundary:** the Java `WorldDocumentStorage` adapter now locates per-world folders and supports metadata/chunk reads, writes, and chunk listing through SAF. Writes stage a temporary document and attempt a backup/rename replacement. The adapter is not yet invoked by Rust persistence: there is no JNI bridge to `WorldStorage`, no complete world lifecycle, and no physical-device test. The UI must continue to state that world saving is not connected. Do not claim world saving works until the JNI bridge, provider compatibility, recovery behavior, and physical-device round-trip test are complete.
+**Current implementation boundary:** the Java `WorldDocumentStorage` adapter now locates per-world folders and supports metadata/chunk reads, writes, and chunk listing through SAF. Writes stage a temporary document and attempt a backup/rename replacement. A JNI-backed Rust `WorldStorage` adapter and native save/load diagnostic entry point have now been added. The diagnostic is not yet invoked by the app's real world lifecycle, and there is no complete world lifecycle or physical-device test. The UI must continue to state that world saving is not connected. Do not claim world saving works until the JNI bridge, provider compatibility, recovery behavior, and physical-device round-trip test are complete.
 
 ## Permission loss and data safety
 
