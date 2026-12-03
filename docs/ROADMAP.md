@@ -120,9 +120,9 @@ Verification evidence:
 - [x] Add greedy meshing to merge adjacent coplanar faces of the same block type.
 - [x] Add greedy-mesh outward-winding regression test covering all six face directions.
 - [x] Add greedy mesher support for loaded west/east/north/south neighbor chunks and suppress shared boundary faces.
-- [ ] Add world-to-renderer mesh invalidation queue and rebuild integration.
+- [x] Connect world topology changes to the bounded mesh queue and CPU rebuild loop through engine TerrainRuntime.
 - [ ] Benchmark simple versus greedy meshing on representative terrain chunks.
-- [ ] Connect world block-edit invalidation hints to a chunk mesh build queue.
+- [ ] Connect live gameplay block-edit events to the engine mesh queue (queue API exists; player/world edit loop is not playable yet).
 - [x] Provide neighbor-aware greedy meshing that suppresses shared faces across loaded horizontal chunk boundaries.
 - [x] Provide a bounded per-frame mesh-build queue budget.
 - [ ] Upload meshes incrementally within a GPU transfer budget.
@@ -130,7 +130,9 @@ Verification evidence:
 - [ ] Add frustum culling.
 - [ ] Evaluate greedy meshing against simple meshing.
 - [ ] Measure draw calls, triangles, upload time, and GPU frame time.
-- [ ] Establish low/medium/high presets with hard limits for visible chunks, queued generation, and per-frame mesh uploads.
+- [x] Add validated engine performance settings that affect render distance, generation budget, mesh-build budget, and particle limits.
+- [ ] Add low/medium/high presets with measured device-specific limits for visible chunks, worker count, memory, and per-frame GPU uploads.
+- [x] Add bounded CPU particle simulation with enable/disable, capacity, per-tick spawn budget, gravity, lifetime cleanup, and clamped delta time.
 - [ ] Add memory/CPU/frame-time telemetry and thermal-aware workload reduction.
 
 ## H. Player and basic gameplay
@@ -184,8 +186,9 @@ Direction: independently rebuild gameplay concepts inspired by selected Minecraf
 
 ## K. UI, audio, accessibility, and localization
 
-- [ ] Add functional graphics settings (render distance, quality preset, supported lighting/effects, frame cap/VSync).
-- [ ] Add functional performance settings (validated chunk/worker budgets, cache/memory limits, background loading).
+- [ ] Add functional graphics UI settings (quality preset, supported lighting/effects, frame cap/VSync); engine render-distance control is implemented but not yet exposed in UI.
+- [x] Add engine-side validated render-distance, generation, mesh-build, and particle budgets.
+- [ ] Add settings UI/persistence, worker-count controls, cache/memory limits, and background loading.
 - [ ] Add touch-control customization (sensitivity, button size/position/opacity, handedness, visibility).
 - [ ] Add interface/HUD settings (UI scale, HUD scale, crosshair, hotbar, language, accessibility).
 - [ ] Persist settings and provide reset-to-defaults; do not show nonfunctional options.
