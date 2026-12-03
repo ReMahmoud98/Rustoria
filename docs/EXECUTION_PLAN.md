@@ -99,3 +99,6 @@ The chunk lifecycle manager now accepts worker completion, failure, and cancella
 
 Regression coverage was added for stale workers, forged cancellation tokens, and late successful results after cancellation. No tests or builds have been run. The next step is still to implement the bounded worker executor and completion handoff; these changes establish the ownership contract but do not create background threads.
 
+
+A follow-up hardening pass also handles the case where cancellation races with a non-cancellation generation error: the runtime acknowledges the cancelled job and releases its slot instead of leaving the manager permanently counting it as active.
+
