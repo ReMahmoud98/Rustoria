@@ -12,4 +12,4 @@ pub use manager::{
     ChunkLifecycle, ChunkStreamingManager, GenerationCancellationToken, GenerationJob, TrackedChunk,
 };
 pub use streaming::{plan_chunk_requests, ChunkPriority, ChunkRequest, StreamingConfig};
-pub use world::{BlockEditError, BlockEditOutcome, World};
+pub use world::{BlockEditError, BlockEditImpact, BlockEditOutcome, BlockEditResult, World};
