@@ -124,6 +124,27 @@ mod tests {
     use super::*;
 
     #[test]
+    fn reusable_planner_matches_owned_result_without_reallocating() {
+        let center = ChunkPosition { x: -7, z: 12 };
+        let config = StreamingConfig {
+            view_distance_chunks: 4,
+            preload_margin_chunks: 1,
+            max_loaded_chunks: 96,
+            max_generation_jobs: 2,
+        };
+        let expected = plan_chunk_requests(center, config);
+        let mut scratch = Vec::with_capacity(128);
+
+        plan_chunk_requests_into(center, config, &mut scratch);
+        let capacity = scratch.capacity();
+        assert_eq!(scratch, expected);
+
+        plan_chunk_requests_into(center, config, &mut scratch);
+        assert_eq!(scratch, expected);
+        assert_eq!(scratch.capacity(), capacity);
+    }
+
+    #[test]
     fn center_chunk_is_first_and_visible() {
         let requests = plan_chunk_requests(
             ChunkPosition { x: 4, z: -2 },
