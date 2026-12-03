@@ -49,6 +49,7 @@ public final class WorldDocumentStorageInstrumentedTest {
         TestDocumentsProvider.setFailure(context, "test-fail-write", false);
         TestDocumentsProvider.setFailure(context, "test-fail-backup-move", false);
         TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
+        TestDocumentsProvider.setFailure(context, "test-null-install", false);
     }
 
     @Test
@@ -147,6 +148,27 @@ public final class WorldDocumentStorageInstrumentedTest {
         assertTrue(names.contains("world.rstw"));
         assertFalse(names.contains("world.rstw.bak"));
         assertFalse(names.contains("world.rstw.tmp"));
+    }
+
+    @Test
+    public void nullInstallResultRollsBackPreviousDocument() throws Exception {
+        byte[] previous = new byte[] {111, 112, 113};
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-null-install", true);
+
+        try {
+            storage.writeMetadata(new byte[] {114, 115, 116});
+            fail("Expected null finalization result to fail the replacement");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("finalize")
+                    || expected.getMessage().contains("replacement"));
+        }
+
+        TestDocumentsProvider.setFailure(context, "test-null-install", false);
+        assertArrayEquals(previous, storage.readMetadata());
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertFalse(names.contains("world.rstw.bak"));
     }
 
     @Test
