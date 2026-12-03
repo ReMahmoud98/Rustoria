@@ -386,12 +386,24 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         private void drainGpuRemovals(int maximum) {
-            for (int i = 0; i < maximum && terrain.nextGpuRemoval(positionScratch); i++) {
-                GpuChunk removed = chunks.remove(chunkKey(positionScratch[0], positionScratch[1]));
-                if (removed != null) {
-                    gpuMeshBytes = Math.max(0, gpuMeshBytes - removed.bytes);
-                    glBufferScratch[0] = removed.buffer;
+            for (int i = 0; i < maximum; i++) {
+                if (!terrain.nextGpuRemoval(positionScratch)) break;
+                long key = chunkKey(positionScratch[0], positionScratch[1]);
+                GpuChunk pending = chunks.get(key);
+                if (pending != null) {
+                    // Do not drop the Rust notification or Java accounting if
+                    // GLES rejects deletion; retry it on a later render tick.
+                    if (!clearGlErrors()) break;
+                    glBufferScratch[0] = pending.buffer;
                     GLES20.glDeleteBuffers(1, glBufferScratch, 0);
+                    if (GLES20.glGetError() != GLES20.GL_NO_ERROR) break;
+                    chunks.remove(key);
+                    gpuMeshBytes = Math.max(0, gpuMeshBytes - pending.bytes);
+                }
+                // A missing Java entry means this VBO was already evicted and
+                // deleted by the LRU path, so the notification is now obsolete.
+                if (!terrain.acknowledgeGpuRemoval(positionScratch[0], positionScratch[1])) {
+                    break;
                 }
             }
         }
