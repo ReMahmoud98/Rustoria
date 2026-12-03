@@ -60,8 +60,21 @@ pub struct ChunkRequest {
 /// Larger view radii select more visible chunks, approximately proportional
 /// to the square of the radius, until the resident request budget is reached.
 pub fn plan_chunk_requests(center: ChunkPosition, config: StreamingConfig) -> Vec<ChunkRequest> {
+    let mut requests = Vec::new();
+    plan_chunk_requests_into(center, config, &mut requests);
+    requests
+}
+
+/// Reuses caller-owned storage while producing the same deterministic request
+/// order as `plan_chunk_requests`.
+pub fn plan_chunk_requests_into(
+    center: ChunkPosition,
+    config: StreamingConfig,
+    requests: &mut Vec<ChunkRequest>,
+) {
+    requests.clear();
     if config.max_loaded_chunks == 0 {
-        return Vec::new();
+        return;
     }
 
     let view_radius = config.effective_view_distance();
@@ -71,7 +84,6 @@ pub fn plan_chunk_requests(center: ChunkPosition, config: StreamingConfig) -> Ve
     let radius = total_radius as i32;
     let view_radius_squared = u64::from(view_radius) * u64::from(view_radius);
     let total_radius_squared = u64::from(total_radius) * u64::from(total_radius);
-    let mut requests = Vec::new();
 
     for dz in -radius..=radius {
         for dx in -radius..=radius {
@@ -106,9 +118,7 @@ pub fn plan_chunk_requests(center: ChunkPosition, config: StreamingConfig) -> Ve
         )
     });
     requests.truncate(config.max_loaded_chunks);
-    requests
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
