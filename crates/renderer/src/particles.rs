@@ -22,6 +22,18 @@ impl Default for ParticleSettings {
     }
 }
 
+impl ParticleSettings {
+    fn normalized(mut self) -> Self {
+        self.max_particles = self.max_particles.min(16_384);
+        self.spawn_budget_per_tick = self.spawn_budget_per_tick.min(self.max_particles);
+        if !self.gravity.is_finite() {
+            self.gravity = 9.8;
+        }
+        self.gravity = self.gravity.clamp(-100.0, 100.0);
+        self
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Particle {
     pub position: [f32; 3],
@@ -60,6 +72,7 @@ pub struct ParticleSystem {
 
 impl ParticleSystem {
     pub fn new(settings: ParticleSettings) -> Self {
+        let settings = settings.normalized();
         let capacity = settings.max_particles;
         Self {
             settings,
@@ -72,13 +85,8 @@ impl ParticleSystem {
         self.settings
     }
 
-    pub fn set_settings(&mut self, mut settings: ParticleSettings) {
-        settings.max_particles = settings.max_particles.min(16_384);
-        settings.spawn_budget_per_tick = settings.spawn_budget_per_tick.min(settings.max_particles);
-        if !settings.gravity.is_finite() {
-            settings.gravity = 9.8;
-        }
-        settings.gravity = settings.gravity.clamp(-100.0, 100.0);
+    pub fn set_settings(&mut self, settings: ParticleSettings) {
+        let settings = settings.normalized();
         self.settings = settings;
         self.particles.truncate(settings.max_particles);
         if self.particles.capacity() > settings.max_particles.saturating_mul(2).max(16) {
@@ -163,6 +171,20 @@ mod tests {
             lifetime_seconds: 1.0,
             size: 0.1,
         }
+    }
+
+    #[test]
+    fn constructor_clamps_untrusted_particle_capacity_and_settings() {
+        let system = ParticleSystem::new(ParticleSettings {
+            max_particles: usize::MAX,
+            spawn_budget_per_tick: usize::MAX,
+            gravity: f32::INFINITY,
+            ..ParticleSettings::default()
+        });
+        assert_eq!(system.capacity(), 16_384);
+        assert_eq!(system.settings().max_particles, 16_384);
+        assert_eq!(system.settings().spawn_budget_per_tick, 16_384);
+        assert_eq!(system.settings().gravity, 9.8);
     }
 
     #[test]
