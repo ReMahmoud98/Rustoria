@@ -45,7 +45,7 @@ pub use save_queue::{
 };
 pub use streaming::{plan_chunk_requests, ChunkPriority, ChunkRequest, StreamingConfig};
 pub use transaction::{
-    commit_snapshot, load_committed_snapshot, GenerationWorldStorage, SnapshotBuildError,
+    commit_snapshot, load_committed_snapshot, load_snapshot_for_manifest, GenerationWorldStorage, SnapshotBuildError,
     SnapshotCommitError, SnapshotLoadError, WorldSnapshot, MAX_SNAPSHOT_CHUNKS,
 };
 pub use terrain::{TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator};
