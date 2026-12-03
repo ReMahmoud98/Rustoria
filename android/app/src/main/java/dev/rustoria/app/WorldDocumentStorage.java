@@ -193,19 +193,40 @@ final class WorldDocumentStorage {
             oldMoved = true;
         }
 
-        Uri installed = renameDocument(temporary, name);
-        if (installed == null) {
-            if (oldMoved) {
-                Uri restored = renameDocument(backup, name);
-                if (restored == null) {
-                    throw new IOException("Save replacement failed and the previous save remains as " + backupName + ".");
-                }
-            }
+        Uri installed;
+        try {
+            installed = renameDocument(temporary, name);
+        } catch (IOException installError) {
+            rollbackPreviousSave(backup, backupName, oldMoved, installError);
             deleteDocumentQuietly(temporary);
-            throw new IOException("Storage provider could not finalize the new save.");
+            throw installError;
+        }
+        if (installed == null) {
+            IOException installError =
+                    new IOException("Storage provider could not finalize the new save.");
+            rollbackPreviousSave(backup, backupName, oldMoved, installError);
+            deleteDocumentQuietly(temporary);
+            throw installError;
         }
 
         if (oldMoved) deleteDocumentQuietly(backup);
+    }
+
+    private void rollbackPreviousSave(
+            Uri backup, String backupName, boolean oldMoved, IOException installError)
+            throws IOException {
+        if (!oldMoved) return;
+        try {
+            Uri restored = renameDocument(backup, "world.rstw".equals(backupName)
+                    ? "world.rstw" : backupName.replace(".bak", ""));
+            if (restored == null) {
+                throw new IOException("The previous save remains recoverable as " + backupName + ".");
+            }
+        } catch (IOException rollbackError) {
+            installError.addSuppressed(rollbackError);
+            throw new IOException("Save replacement failed. The previous file remains at "
+                    + backupName + " if the provider did not complete rollback.", installError);
+        }
     }
 
     private Uri findOrCreateDirectory(Uri parent, String name) throws IOException {
