@@ -24,7 +24,6 @@ pub enum BlockEditError {
     YOutOfBounds { y: usize },
 }
 
-
 /// Mesh work made necessary by one successful block edit.
 ///
 /// Only already-loaded horizontal neighbors are included. A neighbor loaded
@@ -136,37 +135,32 @@ impl World {
         })
     }
 
-    fn mesh_invalidation_for(
-        &self,
-        position: ChunkPosition,
-        x: i32,
-        z: i32,
-    ) -> BlockEditImpact {
+    fn mesh_invalidation_for(&self, position: ChunkPosition, x: i32, z: i32) -> BlockEditImpact {
         let (local_x, local_z) = ChunkPosition::local_block(x, z);
         let mut candidates = [None, None];
 
         if local_x == 0 {
-            candidates[0] = position.x.checked_sub(1).map(|x| ChunkPosition {
-                x,
-                z: position.z,
-            });
+            candidates[0] = position
+                .x
+                .checked_sub(1)
+                .map(|x| ChunkPosition { x, z: position.z });
         } else if local_x == CHUNK_WIDTH - 1 {
-            candidates[0] = position.x.checked_add(1).map(|x| ChunkPosition {
-                x,
-                z: position.z,
-            });
+            candidates[0] = position
+                .x
+                .checked_add(1)
+                .map(|x| ChunkPosition { x, z: position.z });
         }
 
         if local_z == 0 {
-            candidates[1] = position.z.checked_sub(1).map(|z| ChunkPosition {
-                x: position.x,
-                z,
-            });
+            candidates[1] = position
+                .z
+                .checked_sub(1)
+                .map(|z| ChunkPosition { x: position.x, z });
         } else if local_z == CHUNK_DEPTH - 1 {
-            candidates[1] = position.z.checked_add(1).map(|z| ChunkPosition {
-                x: position.x,
-                z,
-            });
+            candidates[1] = position
+                .z
+                .checked_add(1)
+                .map(|z| ChunkPosition { x: position.x, z });
         }
 
         let mut neighbors = [None, None];
@@ -303,9 +297,7 @@ mod tests {
         let position = ChunkPosition::default();
         world.insert_chunk(Chunk::new(position));
 
-        let result = world
-            .set_block_with_impact(5, 3, 7, Block::STONE)
-            .unwrap();
+        let result = world.set_block_with_impact(5, 3, 7, Block::STONE).unwrap();
         assert_eq!(
             result.impact,
             BlockEditImpact {
@@ -325,18 +317,11 @@ mod tests {
         world.insert_chunk(Chunk::new(east));
         world.insert_chunk(Chunk::new(north));
 
-        let result = world
-            .set_block_with_impact(15, 2, 5, Block::STONE)
-            .unwrap();
+        let result = world.set_block_with_impact(15, 2, 5, Block::STONE).unwrap();
         assert_eq!(result.impact.changed_chunk, Some(center));
-        assert_eq!(
-            result.impact.neighbor_chunks_to_remesh,
-            [Some(east), None]
-        );
+        assert_eq!(result.impact.neighbor_chunks_to_remesh, [Some(east), None]);
 
-        let corner = world
-            .set_block_with_impact(15, 2, 0, Block::DIRT)
-            .unwrap();
+        let corner = world.set_block_with_impact(15, 2, 0, Block::DIRT).unwrap();
         assert_eq!(
             corner.impact.neighbor_chunks_to_remesh,
             [Some(east), Some(north)]
@@ -367,9 +352,7 @@ mod tests {
         let mut world = World::new();
         world.insert_chunk(Chunk::new(ChunkPosition::default()));
 
-        let result = world
-            .set_block_with_impact(15, 2, 0, Block::AIR)
-            .unwrap();
+        let result = world.set_block_with_impact(15, 2, 0, Block::AIR).unwrap();
         assert_eq!(
             result.impact,
             BlockEditImpact {
@@ -394,5 +377,4 @@ mod tests {
         assert_eq!(result.impact.changed_chunk, Some(center));
         assert_eq!(result.impact.neighbor_chunks_to_remesh, [None, None]);
     }
-
 }
