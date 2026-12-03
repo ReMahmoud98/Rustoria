@@ -11,7 +11,7 @@ pub use rustoria_world as world;
 mod android_storage;
 
 #[cfg(target_os = "android")]
-use jni::objects::{JByteArray, JClass, JObject, JString, JValue};
+use jni::objects::{JClass, JObject};
 #[cfg(target_os = "android")]
 use jni::sys::jint;
 #[cfg(target_os = "android")]
@@ -23,9 +23,9 @@ use jni::JNIEnv;
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeStorageRoundTrip(
-    mut env: JNIEnv,
-    _class: JClass,
-    storage: JObject,
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    storage: JObject<'_>,
 ) -> jint {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         android_storage::verify_storage_round_trip(&mut env, storage)
