@@ -29,20 +29,20 @@ counts as implementation.
 | Desktop filesystem adapter | Done (baseline) | Atomic temp-file replacement and filesystem tests |
 | Android shared-storage integration | Not started | SAF picker, persisted URI grants, SAF adapter, device test |
 | Whole-world crash recovery | Not started | Multi-file journal/manifest and recovery tests |
-| ARMv7 Android build | Not started | NDK target and packaged 32-bit library proof |
+| ARMv7 Android build | In progress | Engine `cdylib`, NDK cross-build and ELF checks added to CI; APK and phone test pending |
 | Renderer and playable game | Not started | No selected backend, first frame, or gameplay loop yet |
 
-Latest persistence code verification: commit `3a7fcb2`, CI run `47060651632`,
-passed formatting, workspace checks, Clippy, and tests (63 world tests). The
-subsequent commits only update planning and README documentation. Any later
-code commit must receive its own green CI run before being marked verified.
+Latest baseline CI before this milestone: run `47060953186` passed. The new
+Android ARMv7 job must pass on the current code before this milestone can be
+called cross-build verified. A green cross-build still does not prove APK
+loading or physical-device compatibility.
 
 ## Ordered phases and acceptance gates
 
 | Order | Phase | Tasks | Exit criteria | Status |
 | ---: | --- | --- | --- | --- |
 | 0 | Build foundation | Pin toolchain; document Rust MSRV; dependency/license audit; contribution rules; versioning policy | Reproducible CI, license inventory, documented build commands | In progress |
-| 1 | ARMv7 feasibility | Install/configure Android NDK target; build minimal `armv7-linux-androideabi` library; verify ELF ABI and APK packaging | Installable 32-bit test APK loads the native library on a real ARMv7 device | Not started |
+| 1 | ARMv7 feasibility | Install/configure Android NDK target; build minimal `armv7-linux-androideabi` library; verify ELF ABI and APK packaging | Installable 32-bit test APK loads the native library on a real ARMv7 device | In progress |
 | 2 | Android storage | SAF folder picker; create/select `Rustoria/Worlds`; persist URI grant; implement Android `WorldStorage`; handle revoked permissions | Real device creates, saves, closes, and reloads a world in shared internal storage; no `Android/data` fallback | Not started |
 | 3 | Persistence safety | World manifest/journal; recover interrupted saves; player state format; autosave scheduler; format migrations | Fault-injection tests recover the last complete world after interrupted writes; player state round-trips | In progress |
 | 4 | Renderer proof | Compare GLES 2/3; test shader/compiler support; select backend only after ARMv7 smoke test; clear screen and triangle | Stable first frame on target phone; pause/resume and context recreation tested | Not started |
@@ -56,20 +56,18 @@ code commit must receive its own green CI run before being marked verified.
 
 ## Detailed next actions
 
-The immediate next sequence is deliberately narrow and follows the phase dependencies:
-
-1. Keep CI green after every code change (the current persistence implementation
-   has passed; documentation-only updates also run the same CI workflow).
-2. Configure the Android NDK Rust target and build a minimal ARMv7 shared library.
-3. Add the smallest Android application shell needed to package and load that
-   library, then verify it on the target phone.
-4. Implement the SAF folder picker, persisted URI grant, and Android
+1. Inspect the new CI run and fix any host or Android cross-build failures before
+   proceeding.
+2. Add the smallest Android application shell needed to package the library under
+   `lib/armeabi-v7a/`, then verify installation and native symbol loading on the
+   target phone.
+3. Implement the SAF folder picker, persisted URI grant, and Android
    `WorldStorage` adapter using the already-tested logical file contract.
-5. Add a world manifest/journal and fault-injection recovery tests before claiming
+4. Add a world manifest/journal and fault-injection recovery tests before claiming
    whole-world crash safety.
-6. Add player-state serialization when the player model exists, then add autosave
+5. Add player-state serialization when the player model exists, then add autosave
    scheduling after save/load/recovery semantics are stable.
-7. Begin renderer backend selection only after the ARMv7 native-library and
+6. Begin renderer backend selection only after the ARMv7 native-library and
    Android lifecycle gates pass.
 
 ## Change-control rules
