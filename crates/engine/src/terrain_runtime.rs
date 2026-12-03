@@ -359,7 +359,7 @@ mod tests {
         assert_eq!(applied.render_distance_chunks, 16);
         assert_eq!(applied.generation_budget_per_tick, 4);
         assert_eq!(applied.mesh_budget_per_tick, 8);
-        assert_eq!(applied.memory_budget_bytes, 4 * 1024 * 1024);
+        assert_eq!(applied.memory_budget_bytes, 64 * 1024);
         assert_eq!(runtime.particles().capacity(), 12);
         let report = runtime.tick(ChunkPosition::default());
         assert!(report.generated_chunks <= 4);
