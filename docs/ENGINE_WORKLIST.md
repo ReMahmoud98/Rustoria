@@ -67,6 +67,13 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [ ] After explicit authorization, run formatting and focused tests first, then native/Android builds, then CI.
 - [ ] Record exact commands, toolchain versions, commit SHA, and pass/fail results.
 
+## Phase A implementation notes (validation pending)
+
+- The GLES upload path now stages every new or replacement VBO in a separate buffer.
+- The previous VBO remains registered and drawable until the replacement upload and GL error checks succeed; a failed attempt deletes only the staged buffer and does not acknowledge the Rust mesh.
+- Capacity planning reserves the full replacement payload while the old VBO is still live, so the tracked payload cap also covers the temporary replacement peak.
+- This is a source-level implementation change only. Phase A checklist items remain open until focused regression coverage and lifecycle validation are completed; no build, test, CI, or device run has been performed.
+
 ## Current checkpoint
 
 - [x] Reusable bounded direct-buffer mesh transfer is present; Rust scratch bytes are copied synchronously under the session lock.
