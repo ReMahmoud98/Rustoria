@@ -140,14 +140,16 @@ Verification evidence:
 - [x] Save world seed and terrain settings through the persistence API.
 - [x] Save chunk data individually and save dirty chunks by revision.
 - [x] Add SAF shared-storage root picker, persist read/write URI permission, and prepare Rustoria/Worlds, Mods, and Backups folders.
-- [x] Implement initial SAF document read/write adapter for metadata/chunk files (Java adapter exists; CI compilation passed).\n- [ ] Bridge SAF adapter to Rust WorldStorage and verify end-to-end read/write on device.
+- [x] Implement initial SAF document read/write adapter for metadata/chunk files.
+- [x] Add JNI-backed Rust `WorldStorage` adapter and native save/load diagnostic entry point (CI validation pending).
+- [ ] Invoke the bridge from the real world lifecycle and verify end-to-end read/write on device.
 - [ ] Add whole-world journal/manifest transaction and crash recovery.
 - [ ] Save player state and add autosave scheduling.
 - [ ] Ensure dirty chunks are saved before eviction.
 - [ ] Add world format migration strategy.
 - [ ] Benchmark chunk compression.
 
-Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Java SAF document adapter can read/write per-world metadata and chunk documents, but it is not yet called by Rust persistence. End-to-end world saving/loading is not implemented.
+Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Java SAF adapter is now callable from Rust through a JNI `WorldStorage` implementation and a native save/load round-trip diagnostic. The diagnostic is not yet invoked by the app's world lifecycle, and it has not yet been validated on a physical device. End-to-end player world saving/loading is not implemented.
 
 ## J. Modding foundation (after playable core, controls, settings, and stability)
 
