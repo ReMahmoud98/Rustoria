@@ -193,6 +193,49 @@ impl TerrainRuntime {
         self.meshes.len()
     }
 
+    /// Copies a ready chunk mesh into a reusable, non-indexed GLES-friendly
+    /// vertex buffer. Each vertex is XYZ + RGB (six bytes); indices are
+    /// expanded in triangle order so the Android side can use glDrawArrays.
+    ///
+    /// The caller owns and reuses `output` across frames. This avoids a new
+    /// allocation for every upload and keeps GPU/JNI work outside the engine.
+    /// Returns false when the mesh is not ready or exceeds the per-chunk cap.
+    pub fn copy_mesh_vertices_packed(
+        &self,
+        position: ChunkPosition,
+        output: &mut Vec<u8>,
+    ) -> bool {
+        const MAX_PACKED_BYTES_PER_CHUNK: usize = 1_500_000;
+        output.clear();
+        let Some(mesh) = self.meshes.get(&position) else {
+            return false;
+        };
+        let Some(required) = mesh.indices.len().checked_mul(6) else {
+            return false;
+        };
+        if required == 0 || required > MAX_PACKED_BYTES_PER_CHUNK {
+            return false;
+        }
+        output.reserve(required.saturating_sub(output.capacity()));
+        for &index in &mesh.indices {
+            let Some(vertex) = mesh.vertices.get(index as usize) else {
+                output.clear();
+                return false;
+            };
+            output.extend_from_slice(&vertex.position);
+            output.extend_from_slice(&vertex.color);
+        }
+        output.len() == required
+    }
+
+    /// Appends ready mesh positions to a caller-owned reusable vector.
+    /// Sorting makes upload order stable despite the backing HashMap.
+    pub fn mesh_positions_into(&self, output: &mut Vec<ChunkPosition>) {
+        output.clear();
+        output.extend(self.meshes.keys().copied());
+        output.sort_unstable_by_key(|position| (position.x, position.z));
+    }
+
     /// Edits a loaded block and schedules the changed chunk plus affected
     /// loaded neighbors for bounded remeshing. Successful edits protect the
     /// chunk from eviction until the caller acknowledges a completed save.
@@ -669,6 +712,28 @@ mod tests {
             runtime.mesh_count() >= target,
             "background mesh result did not arrive"
         );
+    }
+
+    #[test]
+    fn packed_mesh_upload_clears_reusable_buffer_when_mesh_is_missing() {
+        let runtime = TerrainRuntime::new(41, compact_config(), 1);
+        let mut output = Vec::with_capacity(128);
+        output.extend_from_slice(&[1, 2, 3]);
+        assert!(!runtime.copy_mesh_vertices_packed(ChunkPosition::default(), &mut output));
+        assert!(output.is_empty());
+        assert!(output.capacity() >= 128);
+    }
+
+    #[test]
+    fn mesh_positions_are_sorted_for_stable_upload_order() {
+        let mut runtime = TerrainRuntime::new(41, compact_config(), 1);
+        let a = ChunkPosition { x: 2, z: -1 };
+        let b = ChunkPosition { x: -1, z: 4 };
+        runtime.meshes.insert(a, ChunkMesh::default());
+        runtime.meshes.insert(b, ChunkMesh::default());
+        let mut positions = Vec::with_capacity(8);
+        runtime.mesh_positions_into(&mut positions);
+        assert_eq!(positions, vec![b, a]);
     }
 
     #[test]
