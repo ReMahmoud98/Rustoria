@@ -382,6 +382,26 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRe
 
 #[cfg(target_os = "android")]
 #[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeFrameMetrics(
+    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+) -> jni::sys::jintArray {
+    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
+    let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let metrics = session.frame_metrics();
+    // Integer scaling avoids platform-dependent float formatting across JNI.
+    let values: [jint; 4] = [
+        metrics.samples.min(i32::MAX as usize) as jint,
+        (metrics.average_frame_ms * 1_000.0).round().clamp(0.0, i32::MAX as f32) as jint,
+        (metrics.worst_frame_ms * 1_000.0).round().clamp(0.0, i32::MAX as f32) as jint,
+        (metrics.estimated_fps * 1_000.0).round().clamp(0.0, i32::MAX as f32) as jint,
+    ];
+    let Ok(array) = env.new_int_array(values.len() as jint) else { return std::ptr::null_mut(); };
+    if env.set_int_array_region(&array, 0, &values).is_err() { return std::ptr::null_mut(); }
+    array.into_raw()
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMemoryStats(
     mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
 ) -> jni::sys::jintArray {
