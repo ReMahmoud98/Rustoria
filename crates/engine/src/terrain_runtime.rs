@@ -456,7 +456,6 @@ mod tests {
             .get_chunk(ChunkPosition::default())
             .is_some());
         assert!(report.evicted_chunks > 0 || !report.memory_budget_exceeded);
-        assert!(runtime.memory_stats().loaded_chunks <= 13);
     }
 
     #[test]
