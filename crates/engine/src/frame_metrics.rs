@@ -42,11 +42,17 @@ impl FrameTimeWindow {
         if self.samples.len() == self.capacity {
             if let Some(oldest) = self.samples.pop_front() {
                 self.sum_ms -= f64::from(oldest);
+                // The common path is O(1). Rescan only when the evicted
+                // sample was the current maximum; this keeps frame recording
+                // cheap without maintaining a second allocating data structure.
+                if oldest >= self.worst_ms {
+                    self.worst_ms = self.samples.iter().copied().fold(0.0, f32::max);
+                }
             }
         }
         self.samples.push_back(frame_ms);
         self.sum_ms += f64::from(frame_ms);
-        self.worst_ms = self.samples.iter().copied().fold(0.0, f32::max);
+        self.worst_ms = self.worst_ms.max(frame_ms);
         true
     }
 
