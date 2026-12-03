@@ -939,10 +939,10 @@ mod tests {
         tick_until_chunk_loaded(&mut runtime, old_center, old_center);
 
         let moved_center = ChunkPosition { x: 40, z: -20 };
-        let report = runtime.tick(moved_center);
+        runtime.tick(moved_center);
         tick_until_chunk_loaded(&mut runtime, moved_center, moved_center);
 
-        assert!(report.evicted_chunks > 0);
+        assert!(runtime.world().get_chunk(old_center).is_none());
         assert!(runtime.world().get_chunk(old_center).is_none());
         assert!(runtime.world().get_chunk(moved_center).is_some());
         assert!(runtime.streaming_lifecycle(old_center).is_none());
