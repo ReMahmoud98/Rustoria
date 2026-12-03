@@ -83,9 +83,6 @@ impl NativeTerrainSession {
         frame_interval_ns: u64,
         target_frame_ns: u64,
     ) -> usize {
-        if (4_000_000..=250_000_000).contains(&frame_interval_ns) {
-            self.frame_metrics.record(frame_interval_ns as f32 / 1_000_000.0);
-        }
         let budget: FrameWorkBudget = self.frame_budget.update(
             frame_interval_ns,
             target_frame_ns,
@@ -184,6 +181,15 @@ impl NativeTerrainSession {
     pub fn release_mesh_upload(&mut self, position: ChunkPosition) -> bool {
         self.pending_mesh_uploads.remove(&position);
         self.uploaded_mesh_revisions.remove(&position).is_some()
+    }
+
+    /// Records one rendered-frame interval supplied by the GLES owner thread.
+    /// Values outside the supported diagnostic range are ignored.
+    pub fn record_frame_interval_ns(&mut self, frame_interval_ns: u64) -> bool {
+        if !(4_000_000..=250_000_000).contains(&frame_interval_ns) {
+            return false;
+        }
+        self.frame_metrics.record(frame_interval_ns as f32 / 1_000_000.0)
     }
 
     /// Rolling display-frame interval metrics; these are pacing estimates, not GPU timings.
