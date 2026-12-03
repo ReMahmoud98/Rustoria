@@ -6,6 +6,8 @@
 
 use std::collections::VecDeque;
 
+pub const MAX_SAVE_QUEUE_CAPACITY: usize = 64;
+
 /// Stable application-assigned identity for one world.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct WorldSaveKey(pub u64);
@@ -64,11 +66,13 @@ pub struct WorldSaveQueue {
 }
 
 impl WorldSaveQueue {
-    /// Capacity counts pending jobs plus the active job. Zero is clamped to one.
+    /// Capacity counts pending jobs plus the active job and is clamped to a
+    /// conservative bound so callers cannot request an unbounded queue.
     pub fn new(capacity: usize) -> Self {
+        let capacity = capacity.clamp(1, MAX_SAVE_QUEUE_CAPACITY);
         Self {
-            capacity: capacity.max(1),
-            pending: VecDeque::new(),
+            capacity,
+            pending: VecDeque::with_capacity(capacity),
             in_flight: None,
             active_follow_up: None,
             next_ticket: 1,
@@ -177,6 +181,13 @@ impl WorldSaveQueue {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn queue_clamps_untrusted_capacity_before_allocation() {
+        let queue = WorldSaveQueue::new(usize::MAX);
+        assert_eq!(queue.capacity(), MAX_SAVE_QUEUE_CAPACITY);
+        assert_eq!(queue.pending_count(), 0);
+    }
 
     #[test]
     fn queue_never_dispatches_two_writers_at_once() {
