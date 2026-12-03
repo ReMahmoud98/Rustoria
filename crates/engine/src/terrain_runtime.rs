@@ -429,9 +429,14 @@ impl TerrainRuntime {
             if !self.streaming.begin_eviction(position) {
                 break;
             }
+            self.bump_mesh_epoch(position);
+            let had_in_flight_mesh = self.mesh_jobs_in_flight.contains_key(&position);
             let (_, impact) = self.world.remove_chunk_with_impact(position);
             self.meshes.remove(&position);
-            self.mesh_queue.enqueue_topology_impact(impact);
+            self.enqueue_topology_impact(impact);
+            if !had_in_flight_mesh {
+                self.mesh_epochs.remove(&position);
+            }
             if !self.streaming.finish_eviction(position) {
                 break;
             }
@@ -464,7 +469,7 @@ impl TerrainRuntime {
                 Ok(chunk) => {
                     if self.streaming.complete_generation(&job) {
                         let (_, impact) = self.world.insert_chunk_with_impact(chunk);
-                        self.mesh_queue.enqueue_topology_impact(impact);
+                        self.enqueue_topology_impact(impact);
                         generated_chunks += 1;
                     } else if self.streaming.lifecycle(position)
                         == Some(ChunkLifecycle::CancelPending)
