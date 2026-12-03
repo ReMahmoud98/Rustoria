@@ -107,6 +107,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Phase D implementation notes (validation pending)
 
+- In-flight mesh memory pressure now includes a conservative allowance for each queued/active mesh result as well as its five cloned chunk snapshots; this avoids counting only the input side of worker memory.
 - Runtime shutdown now signals every active generation cancellation token before the worker pool is dropped and joined. Generation workers check cancellation at row boundaries, so pause/close does not needlessly finish obsolete chunk generation.
 - Added an unexecuted manager regression case confirming shutdown cancellation reaches every active generation token.
 - Mesh snapshot revisions and epoch checks remain in place; the complete cancellation/eviction race audit and worker shutdown timing still require focused tests.
