@@ -180,7 +180,7 @@ mod tests {
         replacement_world.insert_chunk(changed);
         crate::save_chunk(&mut storage, &mut replacement_world, position).unwrap();
 
-        let (_, reloaded) = load_world(&storage).unwrap();
+        let (_, reloaded) = load_world(&mut storage).unwrap();
         assert_eq!(reloaded.get_block(-29, 8, 84), Some(Block::DIRT));
 
         fs::remove_dir_all(directory).unwrap();
