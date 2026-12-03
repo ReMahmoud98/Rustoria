@@ -47,7 +47,7 @@ impl FsWorldStorage {
 impl WorldStorage for FsWorldStorage {
     type Error = io::Error;
 
-    fn read(&self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
+    fn read(&mut self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
         let path = self.path_for(file);
         match fs::read(path) {
             Ok(bytes) => Ok(Some(bytes)),
@@ -97,7 +97,7 @@ impl WorldStorage for FsWorldStorage {
         write_result
     }
 
-    fn list_chunks(&self) -> Result<Vec<ChunkPosition>, Self::Error> {
+    fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error> {
         let directory = self.world_directory.join("chunks");
         let entries = match fs::read_dir(directory) {
             Ok(entries) => entries,
@@ -170,7 +170,7 @@ mod tests {
 
         assert_eq!(save_world(&mut storage, &mut world, metadata).unwrap(), 1);
         assert_eq!(world.dirty_chunk_count(), 0);
-        let (loaded_metadata, loaded_world) = load_world(&storage).unwrap();
+        let (loaded_metadata, loaded_world) = load_world(&mut storage).unwrap();
         assert_eq!(loaded_metadata, metadata);
         assert_eq!(loaded_world.get_block(-29, 8, 84), Some(Block::STONE));
 
@@ -189,7 +189,7 @@ mod tests {
     #[test]
     fn missing_world_directory_is_an_empty_chunk_listing() {
         let directory = temporary_world_directory();
-        let storage = FsWorldStorage::new(&directory);
+        let mut storage = FsWorldStorage::new(&directory);
         assert_eq!(storage.list_chunks().unwrap(), Vec::<ChunkPosition>::new());
     }
 }
