@@ -16,6 +16,8 @@ use crate::{
 /// One native world session. All methods require exclusive mutable access,
 /// which makes the owning-thread rule explicit and avoids cross-thread world
 /// mutation from Java or GLES callbacks.
+const MAX_PENDING_GPU_REMOVALS: usize = 96;
+
 pub struct NativeTerrainSession {
     runtime: TerrainRuntime,
     mesh_positions: Vec<ChunkPosition>,
@@ -63,12 +65,18 @@ impl NativeTerrainSession {
         for &position in self.uploaded_mesh_revisions.keys() {
             if self.runtime.mesh_revision(position).is_none()
                 && !self.pending_gpu_removals.contains(&position)
+                && self.pending_gpu_removals.len() < MAX_PENDING_GPU_REMOVALS
             {
                 self.pending_gpu_removals.push_back(position);
             }
         }
-        self.uploaded_mesh_revisions
-            .retain(|position, _| self.runtime.mesh_revision(*position).is_some());
+        // If the notification queue is full, retain the residency record so
+        // the next tick can enqueue its deletion after the GLES thread drains
+        // an earlier notification. Never drop a required GPU deletion event.
+        self.uploaded_mesh_revisions.retain(|position, _| {
+            self.runtime.mesh_revision(*position).is_some()
+                || !self.pending_gpu_removals.contains(position)
+        });
         self.pending_mesh_uploads.clear();
         self.upload_cursor = 0;
         report
