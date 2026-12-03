@@ -178,3 +178,10 @@ A follow-up hardening pass also handles the case where cancellation races with a
 Added Android-facing NativeTerrainBridge and JNI entry points over NativeTerrainSession. Java owns one opaque handle, serializes method calls, enforces a single engine-owner thread, and destroys the native allocation once from close(). JNI exposes bounded tick counters, reusable packed mesh transfer, explicit acknowledgement only after successful GLES upload, queued GPU-removal notifications, and CPU payload statistics. The Rust session retains its packed upload scratch capacity to avoid a fresh native Vec allocation for each mesh transfer.
 
 This is an API bridge only: the production renderer does not yet create or tick the session, upload returned meshes, acknowledge successful uploads, or drain GPU-removal notifications. GLES calls must be performed by the caller on the thread owning the active context. Native block editing and persistent world-session wiring remain pending. No build, tests, or CI were run for this batch.
+
+
+## Incremental GLES terrain preview integration
+
+The GLES preview now owns a live NativeTerrainBridge on the GL thread instead of requesting one static 3×3 mesh before rendering. It advances bounded terrain streaming at roughly 30 Hz, uploads at most two changed chunk meshes per update into per-chunk GLES2 vertex buffers, and acknowledges each mesh only after a successful GLES buffer upload. It also drains GPU-removal notifications on the GL context thread and reuses a direct upload ByteBuffer as mesh sizes grow. The preview closes the native session on pause and recreates it when drawing resumes.
+
+This does not yet make the renderer a complete playable world: the preview still uses a fixed center, has no player/camera movement, block editing, world-session loading, or persistence acknowledgements. No build, tests, or CI were run for this batch.
