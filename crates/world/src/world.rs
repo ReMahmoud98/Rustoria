@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use crate::{Block, Chunk, ChunkPosition, CHUNK_HEIGHT};
+use crate::{Block, Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
 
 /// Result of attempting to edit a block in a loaded chunk.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -22,6 +22,24 @@ pub enum BlockEditOutcome {
 pub enum BlockEditError {
     MissingChunk { position: ChunkPosition },
     YOutOfBounds { y: usize },
+}
+
+
+/// Mesh work made necessary by one successful block edit.
+///
+/// Only already-loaded horizontal neighbors are included. A neighbor loaded
+/// later must build its initial mesh against the current world boundary.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct BlockEditImpact {
+    pub changed_chunk: Option<ChunkPosition>,
+    pub neighbor_chunks_to_remesh: [Option<ChunkPosition>; 2],
+}
+
+/// A block edit together with the minimum mesh invalidation hints.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BlockEditResult {
+    pub outcome: BlockEditOutcome,
+    pub impact: BlockEditImpact,
 }
 
 /// Owns loaded chunks. It does not perform generation, saving, or eviction.
@@ -67,6 +85,18 @@ impl World {
         z: i32,
         block: Block,
     ) -> Result<BlockEditOutcome, BlockEditError> {
+        self.set_block_with_impact(x, y, z, block)
+            .map(|result| result.outcome)
+    }
+
+    /// Edit a block and report which loaded chunk meshes need rebuilding.
+    pub fn set_block_with_impact(
+        &mut self,
+        x: i32,
+        y: usize,
+        z: i32,
+        block: Block,
+    ) -> Result<BlockEditResult, BlockEditError> {
         let position = ChunkPosition::from_block(x, z);
         let Some(chunk) = self.chunks.get_mut(&position) else {
             return Err(BlockEditError::MissingChunk { position });
@@ -79,16 +109,66 @@ impl World {
             .get_world(x, y, z)
             .expect("validated chunk position and vertical coordinate");
         if previous == block {
-            return Ok(BlockEditOutcome::Unchanged { block });
+            return Ok(BlockEditResult {
+                outcome: BlockEditOutcome::Unchanged { block },
+                impact: BlockEditImpact::default(),
+            });
         }
 
         let changed = chunk.set_world(x, y, z, block);
         debug_assert!(changed, "validated world coordinates must fit the chunk");
-        Ok(BlockEditOutcome::Changed {
-            previous,
-            current: block,
-            revision: chunk.revision(),
+        let revision = chunk.revision();
+        let impact = self.mesh_invalidation_for(position, x, z);
+        Ok(BlockEditResult {
+            outcome: BlockEditOutcome::Changed {
+                previous,
+                current: block,
+                revision,
+            },
+            impact,
         })
+    }
+
+    fn mesh_invalidation_for(
+        &self,
+        position: ChunkPosition,
+        x: i32,
+        z: i32,
+    ) -> BlockEditImpact {
+        let (local_x, local_z) = ChunkPosition::local_block(x, z);
+        let mut neighbors = [None, None];
+        let mut next = 0;
+
+        let candidates = [
+            (local_x == 0).then(|| position.x.checked_sub(1).map(|x| ChunkPosition {
+                x,
+                z: position.z,
+            })).flatten(),
+            (local_x == CHUNK_WIDTH - 1).then(|| position.x.checked_add(1).map(|x| ChunkPosition {
+                x,
+                z: position.z,
+            })).flatten(),
+            (local_z == 0).then(|| position.z.checked_sub(1).map(|z| ChunkPosition {
+                x: position.x,
+                z,
+            })).flatten(),
+            (local_z == CHUNK_DEPTH - 1).then(|| position.z.checked_add(1).map(|z| ChunkPosition {
+                x: position.x,
+                z,
+            })).flatten(),
+        ];
+
+        for candidate in candidates.into_iter().flatten() {
+            if self.chunks.contains_key(&candidate) && next < neighbors.len() {
+                neighbors[next] = Some(candidate);
+                next += 1;
+            }
+        }
+
+        BlockEditImpact {
+            changed_chunk: Some(position),
+            neighbor_chunks_to_remesh: neighbors,
+        }
     }
 
     pub fn chunk_count(&self) -> usize {
@@ -204,4 +284,86 @@ mod tests {
         assert!(world.remove_chunk(position).is_some());
         assert_eq!(world.chunk_count(), 0);
     }
+    #[test]
+    fn interior_edit_invalidates_only_the_edited_chunk() {
+        let mut world = World::new();
+        let position = ChunkPosition::default();
+        world.insert_chunk(Chunk::new(position));
+
+        let result = world
+            .set_block_with_impact(5, 3, 7, Block::STONE)
+            .unwrap();
+        assert_eq!(
+            result.impact,
+            BlockEditImpact {
+                changed_chunk: Some(position),
+                neighbor_chunks_to_remesh: [None, None],
+            }
+        );
+    }
+
+    #[test]
+    fn boundary_edit_invalidates_loaded_neighbor_only() {
+        let mut world = World::new();
+        let center = ChunkPosition::default();
+        let east = ChunkPosition { x: 1, z: 0 };
+        let north = ChunkPosition { x: 0, z: -1 };
+        world.insert_chunk(Chunk::new(center));
+        world.insert_chunk(Chunk::new(east));
+        world.insert_chunk(Chunk::new(north));
+
+        let result = world
+            .set_block_with_impact(15, 2, 0, Block::STONE)
+            .unwrap();
+        assert_eq!(result.impact.changed_chunk, Some(center));
+        assert_eq!(
+            result.impact.neighbor_chunks_to_remesh,
+            [Some(east), None]
+        );
+
+        let corner = world
+            .set_block_with_impact(15, 2, -1, Block::DIRT)
+            .unwrap();
+        assert_eq!(
+            corner.impact.neighbor_chunks_to_remesh,
+            [Some(east), Some(north)]
+        );
+    }
+
+    #[test]
+    fn negative_coordinate_boundary_finds_west_and_south_neighbors() {
+        let mut world = World::new();
+        let center = ChunkPosition { x: -1, z: -1 };
+        let west = ChunkPosition { x: -2, z: -1 };
+        let south = ChunkPosition { x: -1, z: 0 };
+        world.insert_chunk(Chunk::new(center));
+        world.insert_chunk(Chunk::new(west));
+        world.insert_chunk(Chunk::new(south));
+
+        let result = world
+            .set_block_with_impact(-16, 2, -16, Block::GRASS)
+            .unwrap();
+        assert_eq!(
+            result.impact.neighbor_chunks_to_remesh,
+            [Some(west), Some(south)]
+        );
+    }
+
+    #[test]
+    fn unchanged_edit_does_not_request_mesh_invalidation() {
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(ChunkPosition::default()));
+
+        let result = world
+            .set_block_with_impact(15, 2, 0, Block::AIR)
+            .unwrap();
+        assert_eq!(
+            result.impact,
+            BlockEditImpact {
+                changed_chunk: None,
+                neighbor_chunks_to_remesh: [None, None],
+            }
+        );
+    }
+
 }
