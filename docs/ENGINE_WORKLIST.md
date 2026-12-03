@@ -98,6 +98,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - ChunkStreamingManager now reuses its request vector, desired-position set, tracked map, and generation queue; World exposes an unsorted reusable chunk-coordinate copy for hot-path eviction scans while preserving the sorted public API.
 - Out-of-range and memory-pressure eviction scans no longer allocate candidate vectors, and mesh impact propagation no longer allocates temporary vectors.
 - Runtime startup now reserves the bounded world-chunk and mesh maps up front, avoiding repeated map growth while the resident set fills.
+- The first direct-buffer allocation now fails closed on native-memory exhaustion: upload stops without acknowledging the Rust mesh, leaving it eligible for a later retry.
 - Runtime tick now reuses preallocated buffers for generation completions/jobs, mesh completions, pending mesh positions, and chunk-coordinate scans. Worker-pool drain APIs accept caller-owned vectors.
 - Chunk streaming refresh reuses its request vector and desired-position set; the public sorted coordinate API retains its behavior while runtime eviction uses an unsorted reusable snapshot.
 - Mesh impact enqueue no longer constructs temporary vectors. Mesh submission now requeues the current and all remaining pending positions if the worker queue saturates, closing a previously identified work-loss path.
