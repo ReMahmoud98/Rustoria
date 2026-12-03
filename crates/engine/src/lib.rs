@@ -8,9 +8,11 @@ pub use rustoria_renderer as renderer;
 pub use rustoria_world as world;
 
 #[cfg(any(target_os = "android", test))]
+use rustoria_renderer::{build_chunk_mesh_greedy_with_neighbors, ChunkNeighbors};
+#[cfg(any(target_os = "android", test))]
 use rustoria_renderer::build_chunk_mesh_greedy;
 #[cfg(any(target_os = "android", test))]
-use rustoria_world::{Block, Chunk, ChunkPosition};
+use rustoria_world::{ChunkPosition, TerrainGenerator};
 
 #[cfg(target_os = "android")]
 mod android_storage;
@@ -61,50 +63,73 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeStorageRoundTrip
 }
 
 #[cfg(any(target_os = "android", test))]
-/// Builds a small original voxel sample using the production Rust greedy mesher.
-/// The result is interleaved XYZ/RGB floats suitable for a GLES2 triangle draw.
-fn preview_mesh_vertices() -> Vec<f32> {
-    let mut chunk = Chunk::new(ChunkPosition::default());
-    for z in 3..13 {
-        for x in 3..13 {
-            let height = 2 + ((x + z) % 3);
-            for y in 0..height {
-                let block = if y + 1 == height {
-                    Block::GRASS
-                } else {
-                    Block::DIRT
-                };
-                let _ = chunk.set(x, y, z, block);
-            }
+/// Builds a 3×3 terrain window using the world's deterministic terrain generator.
+/// Neighbor-aware greedy meshing removes internal faces between loaded chunks.
+fn preview_terrain_vertices(seed: u64, center_x: i32, center_z: i32) -> Vec<f32> {
+    let generator = TerrainGenerator::new(seed);
+    let mut chunks = Vec::with_capacity(9);
+    for dz in -1..=1 {
+        for dx in -1..=1 {
+            let Some(x) = center_x.checked_add(dx) else { return Vec::new(); };
+            let Some(z) = center_z.checked_add(dz) else { return Vec::new(); };
+            let Ok(chunk) = generator.generate_chunk(ChunkPosition { x, z }) else {
+                return Vec::new();
+            };
+            chunks.push(chunk);
         }
     }
-    let mesh = build_chunk_mesh_greedy(&chunk);
-    let mut vertices = Vec::with_capacity(mesh.indices.len() * 6);
-    for index in mesh.indices {
-        let vertex = mesh.vertices[index as usize];
-        vertices.extend([
-            f32::from(vertex.position[0]) / 8.0 - 1.0,
-            f32::from(vertex.position[1]) / 16.0 - 1.0,
-            f32::from(vertex.position[2]) / 8.0 - 1.0,
-            f32::from(vertex.color[0]) / 255.0,
-            f32::from(vertex.color[1]) / 255.0,
-            f32::from(vertex.color[2]) / 255.0,
-        ]);
+
+    let mut vertices = Vec::new();
+    for index in 0..chunks.len() {
+        let west = (index % 3 > 0).then(|| &chunks[index - 1]);
+        let east = (index % 3 < 2).then(|| &chunks[index + 1]);
+        let north = (index / 3 > 0).then(|| &chunks[index - 3]);
+        let south = (index / 3 < 2).then(|| &chunks[index + 3]);
+        let mesh = build_chunk_mesh_greedy_with_neighbors(
+            &chunks[index],
+            ChunkNeighbors { west, east, north, south },
+        );
+        let chunk_dx = (index % 3) as f32 - 1.0;
+        let chunk_dz = (index / 3) as f32 - 1.0;
+        for index in mesh.indices {
+            let vertex = mesh.vertices[index as usize];
+            let x = (chunk_dx * 16.0 + f32::from(vertex.position[0]) - 24.0) / 24.0;
+            let y = f32::from(vertex.position[1]) / 64.0 - 0.65;
+            let z = (chunk_dz * 16.0 + f32::from(vertex.position[2]) - 24.0) / 24.0;
+            vertices.extend([
+                x,
+                y,
+                z,
+                f32::from(vertex.color[0]) / 255.0,
+                f32::from(vertex.color[1]) / 255.0,
+                f32::from(vertex.color[2]) / 255.0,
+            ]);
+        }
+        // Keep JNI transfer bounded even if terrain settings later become denser.
+        if vertices.len() > 1_500_000 {
+            return Vec::new();
+        }
     }
     vertices
 }
 
-/// Supplies Rust-generated greedy-mesh triangles to the isolated GLES2 preview.
+/// Supplies a deterministic 3×3 Rust terrain window to the GLES2 preview.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_GlesPreviewActivity_nativePreviewMesh<'local>(
+pub extern "system" fn Java_dev_rustoria_app_GlesPreviewActivity_nativeTerrainMesh<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
+    seed: jni::sys::jlong,
+    center_x: jint,
+    center_z: jint,
 ) -> jfloatArray {
-    let result = std::panic::catch_unwind(preview_mesh_vertices);
-    let Ok(vertices) = result else {
+    let result = std::panic::catch_unwind(|| {
+        preview_terrain_vertices(seed as u64, center_x, center_z)
+    });
+    let Ok(vertices) = result else { return std::ptr::null_mut(); };
+    if vertices.is_empty() || vertices.len() > i32::MAX as usize {
         return std::ptr::null_mut();
-    };
+    }
     let Ok(array) = env.new_float_array(vertices.len() as i32) else {
         return std::ptr::null_mut();
     };
@@ -118,8 +143,8 @@ pub extern "system" fn Java_dev_rustoria_app_GlesPreviewActivity_nativePreviewMe
 mod preview_tests {
     use super::*;
     #[test]
-    fn rust_preview_mesh_contains_finite_greedy_triangles() {
-        let vertices = preview_mesh_vertices();
+    fn rust_terrain_window_contains_finite_greedy_triangles() {
+        let vertices = preview_terrain_vertices(0x5255_5354_4F52_4941, 0, 0);
         assert!(!vertices.is_empty());
         assert_eq!(vertices.len() % 18, 0);
         assert!(vertices.iter().all(|value| value.is_finite()));
