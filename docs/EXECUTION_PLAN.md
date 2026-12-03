@@ -27,10 +27,10 @@ counts as implementation.
 | Save/load orchestration | Done (baseline) | Metadata/chunk save, dirty chunk saves, world load |
 | Desktop filesystem adapter | Done (baseline) | Atomic temp-file replacement and filesystem tests |
 | Android launcher shell | Implemented (placeholder) | Branded status screen, icon, JNI smoke check; not a playable game |
-| Android shared-storage integration | Partially implemented | SAF picker, persisted URI grant, Java per-world document adapter, JNI-backed Rust `WorldStorage`, and isolated on-screen save/load diagnostic are coded; CI validation passed in runs 47076778747 and 47076817898; user confirmed the SAF/JNI round-trip passes on the physical phone; gameplay lifecycle wiring remains |
+| Android shared-storage integration | Partially implemented | SAF/JNI adapter and isolated round-trip pass CI and the user's physical-phone test; gameplay lifecycle wiring remains |
 | Whole-world crash recovery | Not started | Multi-file journal/manifest and recovery tests |
 | ARMv7 Android APK packaging | CI verified | Branded ARMv7 APK and Rust checks passed in run 47073267494; physical phone verification remains |
-| Renderer and playable game | Not started | No selected backend, first frame, world UI, or gameplay loop yet |
+| Renderer and playable game | Early probe only | Android GLES2 preview draws a touch-rotatable colored cube; not connected to Rust renderer/chunk meshes and physical-device rendering test remains |
 
 ## Modding direction and boundaries
 
@@ -60,7 +60,7 @@ Each option must be wired to the relevant renderer, world streamer, input system
 | 1 | ARMv7 feasibility | Build armv7-linux-androideabi library; verify ELF ABI; package in APK; install, launch, and call JNI on device | Installable 32-bit APK loads the native library and smoke call succeeds on a real ARMv7 device | In progress |
 | 2 | Android storage | SAF picker, persist URI grant, create Rustoria/Worlds/Mods/Backups, Java document adapter, JNI-backed Rust `WorldStorage`, connect to world lifecycle | Real device creates, saves, closes, and reloads a world in shared internal storage; no Android/data fallback | In progress (CI passed in runs 47076778747 and 47076817898; user confirmed on-device SAF/JNI round-trip; gameplay lifecycle wiring remains) |
 | 3 | Persistence safety | World manifest/journal; recover interrupted saves; player state format; autosave scheduler; format migrations | Fault-injection tests recover the last complete world after interrupted writes; player state round-trips | In progress |
-| 4 | Renderer proof | Compare GLES 2/3; test shader/compiler support; select backend only after ARMv7 smoke test; clear screen and triangle | Stable first frame on target phone; pause/resume and context recreation tested | Not started |
+| 4 | Renderer proof | GLES2 clear, shaders, depth-tested colored cube, touch rotation, pause/resume preview implemented; target-device test and Rust backend integration remain | Stable first frame on target phone; pause/resume and context recreation tested | In progress |
 | 5 | Voxel rendering | Face visibility rules; chunk meshing; mesh invalidation queue; upload budget; batching; frustum culling | Correct visible terrain, bounded frame work, measured draw calls and frame time | Not started |
 | 6 | Streaming and memory | Worker pool; generation dispatch/commit; frame-time budgets; resident tracking; total memory budget; eviction; save-before-evict | Stress tests show bounded queues/memory and no dirty-data loss while moving | In progress |
 | 7 | Terrain | ARMv7 generation benchmarks; caves; biomes; structures; deterministic reload tests | Terrain features deterministic and within measured CPU/memory budgets | In progress |
