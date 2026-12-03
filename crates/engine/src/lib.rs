@@ -366,17 +366,17 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseMe
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRemoval(
     mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
     position_out: jni::sys::jintArray,
-) -> jni::sys::jboolean {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    if position_out.is_null() { return 0; }
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return -1; };
+    if position_out.is_null() { return -1; }
     let position_out = unsafe { JIntArray::from_raw(position_out) };
-    if env.get_array_length(&position_out).unwrap_or(0) < 2 { return 0; }
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    if env.get_array_length(&position_out).unwrap_or(0) < 2 { return -1; }
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return -1; };
     let Some(position) = session.peek_gpu_removal() else { return 0; };
     let coordinates = [position.x, position.z];
     // Delivery is not deletion: Java acknowledges only after GLES confirms
     // the corresponding buffer deletion on the active context thread.
-    if env.set_int_array_region(&position_out, 0, &coordinates).is_err() { return 0; }
+    if env.set_int_array_region(&position_out, 0, &coordinates).is_err() { return -1; }
     1
 }
 
