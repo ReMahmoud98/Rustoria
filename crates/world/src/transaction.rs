@@ -347,7 +347,7 @@ mod tests {
         let (loaded_metadata, chunks) = load_committed_snapshot(&mut storage).unwrap();
         assert_eq!(loaded_metadata, metadata());
         assert_eq!(chunks.len(), 1);
-        assert_eq!(chunks[0].get(1, 2, 3), Block::STONE);
+        assert_eq!(chunks[0].get(1, 2, 3), Some(Block::STONE));
     }
 
     #[test]
