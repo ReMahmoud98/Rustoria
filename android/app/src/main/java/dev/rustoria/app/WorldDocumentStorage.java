@@ -37,6 +37,10 @@ final class WorldDocumentStorage {
     private static final int MAX_WORLD_CHUNKS = 65_536;
     private static final Pattern CHUNK_NAME =
             Pattern.compile("chunk_(-?\\d+)_(-?\\d+)\\.rstc");
+    private static final Pattern GENERATION_CHUNK_NAME =
+            Pattern.compile("g([1-9]\\d*)_chunk_(-?\\d+)_(-?\\d+)\\.rstc");
+    private static final Pattern GENERATION_METADATA_NAME =
+            Pattern.compile("g([1-9]\\d*)_world\\.rstw");
 
     private final ContentResolver resolver;
     private final Uri treeUri;
@@ -130,6 +134,36 @@ final class WorldDocumentStorage {
         writeAtomic(chunkName(x, z), bytes);
     }
 
+    // Immutable generation-scoped files used by the Rust snapshot transaction API.
+    // The committed manifest remains the sole authority for selecting a generation.
+    synchronized byte[] readGenerationMetadata(long generation) throws IOException {
+        return readNamed(generationMetadataName(generation));
+    }
+
+    synchronized void writeGenerationMetadata(long generation, byte[] bytes) throws IOException {
+        writeAtomic(generationMetadataName(generation), bytes);
+    }
+
+    synchronized byte[] readGenerationChunk(long generation, int x, int z) throws IOException {
+        return readNamed(generationChunkName(generation, x, z));
+    }
+
+    synchronized void writeGenerationChunk(long generation, int x, int z, byte[] bytes)
+            throws IOException {
+        writeAtomic(generationChunkName(generation, x, z), bytes);
+    }
+
+    synchronized byte[] readCommittedManifest() throws IOException {
+        return readNamed("world.manifest");
+    }
+
+    synchronized void commitManifest(byte[] bytes) throws IOException {
+        if (bytes == null || bytes.length == 0) {
+            throw new IOException("A committed world manifest cannot be empty.");
+        }
+        writeAtomic("world.manifest", bytes);
+    }
+
     synchronized byte[] readFile(String name) throws IOException {
         validateLogicalName(name);
         return readNamed(name);
@@ -151,9 +185,27 @@ final class WorldDocumentStorage {
     }
 
     private static void validateLogicalName(String name) throws IOException {
-        if ("world.rstw".equals(name)) return;
-        if (name != null && CHUNK_NAME.matcher(name).matches()) return;
+        if ("world.rstw".equals(name) || "world.manifest".equals(name)) return;
+        if (name != null && (CHUNK_NAME.matcher(name).matches()
+                || GENERATION_CHUNK_NAME.matcher(name).matches()
+                || GENERATION_METADATA_NAME.matcher(name).matches())) return;
         throw new IOException("Unsupported world storage file name.");
+    }
+
+    private static String generationMetadataName(long generation) throws IOException {
+        validateGeneration(generation);
+        return "g" + generation + "_world.rstw";
+    }
+
+    private static String generationChunkName(long generation, int x, int z) throws IOException {
+        validateGeneration(generation);
+        return "g" + generation + "_chunk_" + x + "_" + z + ".rstc";
+    }
+
+    private static void validateGeneration(long generation) throws IOException {
+        if (generation <= 0) {
+            throw new IOException("World save generation must be a positive integer.");
+        }
     }
 
     synchronized List<int[]> listChunks() throws IOException {
