@@ -463,7 +463,10 @@ mod tests {
         let center = ChunkPosition::default();
         assert!(runtime.world().get_chunk(center).is_some());
         let edit = runtime.set_block(1, 2, 1, Block::STONE).unwrap();
-        assert!(matches!(edit.outcome, rustoria_world::BlockEditOutcome::Changed { .. }));
+        assert!(matches!(
+            edit.outcome,
+            rustoria_world::BlockEditOutcome::Changed { .. }
+        ));
         assert_eq!(
             runtime.streaming_lifecycle(center),
             Some(ChunkLifecycle::Dirty)
@@ -489,7 +492,10 @@ mod tests {
         let first_revision = runtime.world().get_chunk(center).unwrap().revision();
         runtime.set_block(2, 2, 1, Block::DIRT).unwrap();
         assert!(runtime.mark_chunk_saved(center, first_revision));
-        assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Dirty));
+        assert_eq!(
+            runtime.streaming_lifecycle(center),
+            Some(ChunkLifecycle::Dirty)
+        );
         assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
     }
 
@@ -499,7 +505,6 @@ mod tests {
         assert!(runtime.set_block(0, 1, 0, Block::STONE).is_err());
         assert_eq!(runtime.world().chunk_count(), 0);
     }
-
 
     #[test]
     fn memory_pressure_never_evicts_a_dirty_chunk_outside_view_radius() {
