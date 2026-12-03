@@ -98,7 +98,7 @@ public final class GlesPreviewActivity extends Activity {
     protected void onPause() {
         frameHandler.removeCallbacks(framePump);
         if (surface != null) {
-            if (renderer != null) surface.queueEvent(renderer::release);
+            if (renderer != null) surface.queueEvent(renderer::pauseSession);
             surface.onPause();
         }
         super.onPause();
@@ -140,6 +140,13 @@ public final class GlesPreviewActivity extends Activity {
         void rotate(float dx, float dy) {
             angleY += dx;
             angleX = Math.max(-85f, Math.min(85f, angleX + dy));
+        }
+
+        void pauseSession() {
+            if (terrain != null) {
+                terrain.close();
+                terrain = null;
+            }
         }
 
         void release() {
@@ -203,7 +210,8 @@ public final class GlesPreviewActivity extends Activity {
         @Override
         public void onDrawFrame(GL10 gl) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
-            if (program == 0 || terrain == null) return;
+            if (program == 0) return;
+            if (terrain == null) terrain = new NativeTerrainBridge(0x525553544F524941L);
 
             // Keep world streaming bounded to 30 updates per second; GLES can
             // still redraw between ticks without repeatedly scheduling CPU work.
