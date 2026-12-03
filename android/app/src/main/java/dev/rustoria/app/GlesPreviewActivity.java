@@ -126,6 +126,7 @@ public final class GlesPreviewActivity extends Activity {
         private static final int MAX_GPU_MESH_BYTES = 24 * 1024 * 1024;
         private static final int MAX_RETIRED_GPU_BUFFERS = 96;
         private final java.util.HashMap<Long, GpuChunk> chunks = new java.util.HashMap<>(128);
+        private final java.util.HashSet<Long> evictedThisFrame = new java.util.HashSet<>(128);
         // Fixed storage keeps failed GL deletions bounded without allocating on retry.
         private final int[] retiredBufferIds = new int[MAX_RETIRED_GPU_BUFFERS];
         private final int[] retiredBufferBytes = new int[MAX_RETIRED_GPU_BUFFERS];
@@ -347,6 +348,7 @@ public final class GlesPreviewActivity extends Activity {
 
         private void drainMeshUploads(int maximum) {
             if (maximum <= 0) return;
+            evictedThisFrame.clear();
             // Allocate the bounded transfer buffer only when the first mesh is ready.
             if (uploadBuffer == null) {
                 try {
@@ -366,6 +368,9 @@ public final class GlesPreviewActivity extends Activity {
                 uploadBuffer.limit(packedLength);
 
                 long key = chunkKey(positionScratch[0], positionScratch[1]);
+                // A just-evicted coordinate is not eligible for re-upload in
+                // this same drain pass; it can be reconsidered on the next tick.
+                if (evictedThisFrame.contains(key)) continue;
                 GpuChunk existing = chunks.get(key);
                 int previousBytes = existing == null ? 0 : existing.bytes;
                 if (packedLength > MAX_PACKED_MESH_BYTES) continue;
@@ -534,6 +539,7 @@ public final class GlesPreviewActivity extends Activity {
                 // cannot confirm that transition, keep the live VBO untouched.
                 if (!clearGlErrors()) return false;
                 if (!terrain.releaseMeshUpload(oldest.x, oldest.z)) return false;
+                evictedThisFrame.add(oldestKey);
                 glBufferScratch[0] = oldest.buffer;
                 GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                 if (GLES20.glGetError() != GLES20.GL_NO_ERROR) {
