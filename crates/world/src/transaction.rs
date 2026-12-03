@@ -231,6 +231,18 @@ pub fn load_committed_snapshot<S: GenerationWorldStorage>(
         .ok_or(SnapshotLoadError::MissingManifest)?;
     let manifest =
         WorldManifest::from_bytes(&manifest_bytes).map_err(SnapshotLoadError::Manifest)?;
+    load_snapshot_for_manifest(storage, &manifest)
+}
+
+/// Loads the exact generation described by an already-read manifest.
+///
+/// Passing the parsed manifest avoids a second manifest read between session
+/// identity selection and chunk loading. The caller must treat the manifest as
+/// the authoritative snapshot selector for the duration of this operation.
+pub fn load_snapshot_for_manifest<S: GenerationWorldStorage>(
+    storage: &mut S,
+    manifest: &WorldManifest,
+) -> Result<(WorldMetadata, Vec<Chunk>), SnapshotLoadError<S::Error>> {
     if manifest.chunks().len() > MAX_SNAPSHOT_CHUNKS {
         return Err(SnapshotLoadError::TooManyChunks {
             found: manifest.chunks().len(),
