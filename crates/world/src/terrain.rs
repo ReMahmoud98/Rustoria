@@ -1,6 +1,9 @@
 //! Deterministic, dependency-free heightmap terrain generation.
 
-use crate::{Block, Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
+use crate::{
+    Block, Chunk, ChunkPosition, GenerationCancellationToken, CHUNK_DEPTH, CHUNK_HEIGHT,
+    CHUNK_WIDTH,
+};
 
 /// Small integer-noise terrain settings suitable for constrained devices.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -31,6 +34,7 @@ pub enum TerrainConfigError {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TerrainGenerationError {
     ChunkCoordinateOverflow { position: ChunkPosition },
+    Cancelled,
 }
 
 /// Generates reproducible rolling terrain using integer-only value noise.
@@ -101,6 +105,30 @@ impl TerrainGenerator {
 
     /// Builds one chunk. The caller decides when and where to insert it.
     pub fn generate_chunk(&self, position: ChunkPosition) -> Result<Chunk, TerrainGenerationError> {
+        self.generate_chunk_inner(position, None)
+    }
+
+    /// Builds a chunk while cooperatively checking a streaming job's cancel token.
+    ///
+    /// Cancellation is checked before work, once per Z row, and before returning.
+    /// The partially generated chunk is discarded when cancellation is observed.
+    pub fn generate_chunk_cancellable(
+        &self,
+        position: ChunkPosition,
+        cancellation: &GenerationCancellationToken,
+    ) -> Result<Chunk, TerrainGenerationError> {
+        self.generate_chunk_inner(position, Some(cancellation))
+    }
+
+    fn generate_chunk_inner(
+        &self,
+        position: ChunkPosition,
+        cancellation: Option<&GenerationCancellationToken>,
+    ) -> Result<Chunk, TerrainGenerationError> {
+        if cancellation.is_some_and(GenerationCancellationToken::is_cancelled) {
+            return Err(TerrainGenerationError::Cancelled);
+        }
+
         let origin_x = position
             .x
             .checked_mul(CHUNK_WIDTH as i32)
@@ -112,6 +140,9 @@ impl TerrainGenerator {
 
         let mut chunk = Chunk::new(position);
         for local_z in 0..CHUNK_DEPTH {
+            if cancellation.is_some_and(GenerationCancellationToken::is_cancelled) {
+                return Err(TerrainGenerationError::Cancelled);
+            }
             let world_z = origin_z + local_z as i32;
             for local_x in 0..CHUNK_WIDTH {
                 let world_x = origin_x + local_x as i32;
@@ -130,6 +161,9 @@ impl TerrainGenerator {
             }
         }
 
+        if cancellation.is_some_and(GenerationCancellationToken::is_cancelled) {
+            return Err(TerrainGenerationError::Cancelled);
+        }
         Ok(chunk)
     }
 
@@ -275,4 +309,27 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn cancelled_streaming_job_stops_terrain_generation() {
+        let generator = TerrainGenerator::new(55);
+        let config = crate::StreamingConfig {
+            view_distance_chunks: 2,
+            preload_margin_chunks: 0,
+            max_loaded_chunks: 128,
+            max_generation_jobs: 1,
+        };
+        let mut manager = crate::ChunkStreamingManager::new(config);
+        manager.refresh(ChunkPosition::default());
+        let job = manager.take_generation_jobs(1).remove(0);
+        let position = job.request.position;
+
+        manager.refresh(ChunkPosition { x: 100, z: 100 });
+        assert!(job.is_cancelled());
+        assert_eq!(
+            generator.generate_chunk_cancellable(position, &job.cancellation),
+            Err(TerrainGenerationError::Cancelled)
+        );
+        assert!(manager.finish_cancelled_generation(position));
+    }
+
 }
