@@ -77,6 +77,9 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Run Android storage transaction unit tests
+        run: gradle --no-daemon :android:app:testDebugUnitTest
+
       - name: Assemble ARMv7 debug APK
         run: gradle --no-daemon :android:app:assembleDebug
 
