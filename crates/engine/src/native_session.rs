@@ -113,5 +113,10 @@ mod tests {
         assert!(report.generation_jobs_submitted <= 2);
         assert!(report.mesh_jobs_submitted <= 2);
         assert!(session.loaded_chunk_count() <= 96);
+        let mut upload = Vec::with_capacity(256);
+        upload.extend_from_slice(&[9, 8, 7]);
+        assert_eq!(session.next_mesh_upload(&mut upload), None);
+        assert!(upload.is_empty());
+        assert!(upload.capacity() >= 256);
     }
 }
