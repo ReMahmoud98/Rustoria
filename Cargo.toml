@@ -14,3 +14,15 @@ rust-version = "1.75"
 [workspace.dependencies]
 rustoria-world = { path = "crates/world" }
 rustoria-renderer = { path = "crates/renderer" }
+
+# Keep the Android native engine optimized and small on memory-constrained
+# devices. Thin LTO improves cross-crate hot paths without the peak build-memory
+# cost of full LTO; one codegen unit gives LLVM a wider optimization view.
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+debug = false
+incremental = false
