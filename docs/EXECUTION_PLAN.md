@@ -123,7 +123,7 @@ A follow-up hardening pass also handles the case where cancellation races with a
 - Connected the bounded CPU mesh worker pool to `TerrainRuntime::tick` using owned chunk snapshots; the live world and renderer remain on the owning thread.
 - Mesh submissions are non-blocking and limited by the configured per-tick mesh budget. Queue saturation re-enqueues the position rather than dropping work.
 - Completed results are drained with a per-tick bound and accepted only when target and horizontal-neighbor revisions/presence still match. Stale results are discarded and requeued while the target remains loaded.
-- A per-chunk in-flight set prevents duplicate concurrent builds for the same chunk. The ARMv7-oriented runtime starts with two workers and an eight-job input queue.
+- A per-chunk in-flight map prevents duplicate concurrent builds, while invalidation epochs reject late results even if a chunk is unloaded and reinserted with a coincidentally matching revision. The ARMv7-oriented runtime starts with two workers and an eight-job input queue.
 - `meshes_built` now counts validated results installed this tick; `mesh_jobs_submitted` reports accepted background jobs.
 - Regression tests were updated for asynchronous completion and stale-result validation. They have not been run. No build or CI was started.
 - At the time of this entry, generation was still synchronous; the following bounded-generation integration entry records its completion. Remaining: account for worker-snapshot/result memory in the runtime budget and connect validated CPU meshes to incremental GPU upload.
