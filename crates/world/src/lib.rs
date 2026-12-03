@@ -27,6 +27,7 @@ pub use manager::{
 };
 pub use manifest::{
     ManifestChunkEntry, WorldManifest, WorldManifestError, MAX_MANIFEST_CHUNKS,
+    MAX_WORLD_GENERATION,
     WORLD_MANIFEST_ENTRY_SIZE, WORLD_MANIFEST_HEADER_SIZE, WORLD_MANIFEST_TRAILER_SIZE,
     WORLD_MANIFEST_VERSION,
 };
