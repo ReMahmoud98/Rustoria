@@ -88,9 +88,12 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeFrameMetrics
             Java_dev_rustoria_app_NativeTerrainBridge_nativeMemoryStats
           )
+          BRIDGE="android/app/src/main/java/dev/rustoria/app/NativeTerrainBridge.java"
           for symbol in "${JNI_SYMBOLS[@]}"; do
             readelf -Ws "$LIB" | grep -q "$symbol"
             readelf -Ws "$X86_LIB" | grep -q "$symbol"
+            method="${symbol##*_}"
+            grep -q "$method(" "$BRIDGE"
           done
 
       - name: Stage native libraries for APK packaging
