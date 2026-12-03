@@ -4,6 +4,7 @@
 //! They never access World, renderer/GPU state, JNI, or Android storage.
 
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
@@ -18,6 +19,7 @@ pub struct MeshWorkerPool {
     workers: Vec<JoinHandle<()>>,
     worker_count: usize,
     queue_capacity: usize,
+    shutdown: Arc<AtomicBool>,
 }
 
 impl MeshWorkerPool {
@@ -32,11 +34,13 @@ impl MeshWorkerPool {
         let (result_sender, result_receiver) =
             mpsc::sync_channel::<MeshBuildResult>(worker_count + queue_capacity);
         let task_receiver = Arc::new(Mutex::new(task_receiver));
+        let shutdown = Arc::new(AtomicBool::new(false));
         let mut workers = Vec::with_capacity(worker_count);
 
         for _ in 0..worker_count {
             let tasks = Arc::clone(&task_receiver);
             let results = result_sender.clone();
+            let worker_shutdown = Arc::clone(&shutdown);
             workers.push(thread::spawn(move || loop {
                 // Hold the mutex only while waiting for and taking one job.
                 // Meshing itself runs outside the lock on separate workers.
@@ -47,7 +51,13 @@ impl MeshWorkerPool {
                 let Ok(input) = task else {
                     return;
                 };
-                if results.send(input.build()).is_err() {
+                if worker_shutdown.load(Ordering::Acquire) {
+                    return;
+                }
+                let Some(result) = input.build_cancellable(&worker_shutdown) else {
+                    return;
+                };
+                if results.send(result).is_err() {
                     return;
                 }
             }));
@@ -60,6 +70,7 @@ impl MeshWorkerPool {
             workers,
             worker_count,
             queue_capacity,
+            shutdown,
         }
     }
 
@@ -116,8 +127,11 @@ impl MeshWorkerPool {
 
 impl Drop for MeshWorkerPool {
     fn drop(&mut self) {
-        // Closing the result receiver first ensures a worker blocked while
-        // publishing a completed mesh can exit instead of deadlocking shutdown.
+        // Stop active meshing at the next face-slice boundary and prevent
+        // queued inputs from starting while the pool is being torn down.
+        self.shutdown.store(true, Ordering::Release);
+        // Closing the result receiver lets a worker already publishing a
+        // completed mesh exit instead of deadlocking shutdown.
         self.result_receiver.take();
         self.task_sender.take();
         for worker in self.workers.drain(..) {
