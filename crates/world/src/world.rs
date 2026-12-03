@@ -136,30 +136,36 @@ impl World {
         z: i32,
     ) -> BlockEditImpact {
         let (local_x, local_z) = ChunkPosition::local_block(x, z);
+        let mut candidates = [None, None];
+
+        if local_x == 0 {
+            candidates[0] = position.x.checked_sub(1).map(|x| ChunkPosition {
+                x,
+                z: position.z,
+            });
+        } else if local_x == CHUNK_WIDTH - 1 {
+            candidates[0] = position.x.checked_add(1).map(|x| ChunkPosition {
+                x,
+                z: position.z,
+            });
+        }
+
+        if local_z == 0 {
+            candidates[1] = position.z.checked_sub(1).map(|z| ChunkPosition {
+                x: position.x,
+                z,
+            });
+        } else if local_z == CHUNK_DEPTH - 1 {
+            candidates[1] = position.z.checked_add(1).map(|z| ChunkPosition {
+                x: position.x,
+                z,
+            });
+        }
+
         let mut neighbors = [None, None];
         let mut next = 0;
-
-        let candidates = [
-            (local_x == 0).then(|| position.x.checked_sub(1).map(|x| ChunkPosition {
-                x,
-                z: position.z,
-            })).flatten(),
-            (local_x == CHUNK_WIDTH - 1).then(|| position.x.checked_add(1).map(|x| ChunkPosition {
-                x,
-                z: position.z,
-            })).flatten(),
-            (local_z == 0).then(|| position.z.checked_sub(1).map(|z| ChunkPosition {
-                x: position.x,
-                z,
-            })).flatten(),
-            (local_z == CHUNK_DEPTH - 1).then(|| position.z.checked_add(1).map(|z| ChunkPosition {
-                x: position.x,
-                z,
-            })).flatten(),
-        ];
-
         for candidate in candidates.into_iter().flatten() {
-            if self.chunks.contains_key(&candidate) && next < neighbors.len() {
+            if self.chunks.contains_key(&candidate) {
                 neighbors[next] = Some(candidate);
                 next += 1;
             }
@@ -322,7 +328,7 @@ mod tests {
         );
 
         let corner = world
-            .set_block_with_impact(15, 2, -1, Block::DIRT)
+            .set_block_with_impact(15, 2, 0, Block::DIRT)
             .unwrap();
         assert_eq!(
             corner.impact.neighbor_chunks_to_remesh,
@@ -335,10 +341,10 @@ mod tests {
         let mut world = World::new();
         let center = ChunkPosition { x: -1, z: -1 };
         let west = ChunkPosition { x: -2, z: -1 };
-        let south = ChunkPosition { x: -1, z: 0 };
+        let north = ChunkPosition { x: -1, z: -2 };
         world.insert_chunk(Chunk::new(center));
         world.insert_chunk(Chunk::new(west));
-        world.insert_chunk(Chunk::new(south));
+        world.insert_chunk(Chunk::new(north));
 
         let result = world
             .set_block_with_impact(-16, 2, -16, Block::GRASS)
