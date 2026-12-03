@@ -30,7 +30,7 @@ use rustoria_world::{ChunkPosition, TerrainGenerator};
 mod android_storage;
 
 #[cfg(target_os = "android")]
-use jni::objects::{JClass, JObject};
+use jni::objects::{JClass, JIntArray, JObject};
 #[cfg(target_os = "android")]
 use jni::sys::{jbyteArray, jint};
 #[cfg(target_os = "android")]
@@ -324,9 +324,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshU
     position_out: jni::sys::jintArray,
 ) -> jbyteArray {
     let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
-    if position_out.is_null() || env.get_array_length(&position_out).unwrap_or(0) < 2 {
-        return std::ptr::null_mut();
-    }
+    if position_out.is_null() { return std::ptr::null_mut(); }
+    let position_out = unsafe { JIntArray::from_raw(position_out) };
+    if env.get_array_length(&position_out).unwrap_or(0) < 2 { return std::ptr::null_mut(); }
     let Ok(mut session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
     session.with_next_mesh_upload(|position, packed| {
         let coordinates = [position.x, position.z];
@@ -365,7 +365,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRe
     position_out: jni::sys::jintArray,
 ) -> jni::sys::jboolean {
     let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    if position_out.is_null() || env.get_array_length(&position_out).unwrap_or(0) < 2 { return 0; }
+    if position_out.is_null() { return 0; }
+    let position_out = unsafe { JIntArray::from_raw(position_out) };
+    if env.get_array_length(&position_out).unwrap_or(0) < 2 { return 0; }
     let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
     let Some(position) = session.next_gpu_removal() else { return 0; };
     let coordinates = [position.x, position.z];
