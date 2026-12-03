@@ -185,3 +185,13 @@ This is an API bridge only: the production renderer does not yet create or tick 
 The GLES preview now owns a live NativeTerrainBridge on the GL thread instead of requesting one static 3×3 mesh before rendering. It advances bounded terrain streaming at roughly 30 Hz, uploads at most two changed chunk meshes per update into per-chunk GLES2 vertex buffers, and acknowledges each mesh only after a successful GLES buffer upload. It also drains GPU-removal notifications on the GL context thread and reuses a direct upload ByteBuffer as mesh sizes grow. The preview closes the native session on pause and recreates it when drawing resumes.
 
 This does not yet make the renderer a complete playable world: the preview still uses a fixed center, has no player/camera movement, block editing, world-session loading, or persistence acknowledgements. No build, tests, or CI were run for this batch.
+
+
+### Renderer GPU residency controls
+
+- [x] Process queued GPU removals before same-tick mesh uploads to avoid deleting a newly recreated buffer at a reused chunk coordinate.
+- [x] Bound preview mesh VBO payload residency to 24 MiB with least-recently-used eviction.
+- [x] Notify the Rust session when a renderer buffer is evicted so its unchanged CPU mesh becomes eligible for a later upload.
+- [x] Bound stale GLES error draining.
+- [ ] Validate JNI signatures and Java/Rust integration with an Android build when explicitly authorized.
+- [ ] Measure actual GPU/process memory and adjust the preview budget on ARMv7 hardware.
