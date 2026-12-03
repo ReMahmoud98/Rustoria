@@ -102,7 +102,7 @@ impl TerrainRuntime {
         settings.render_distance_chunks = settings.render_distance_chunks.clamp(2, 16);
         settings.generation_budget_per_tick = settings.generation_budget_per_tick.clamp(1, 4);
         settings.mesh_budget_per_tick = settings.mesh_budget_per_tick.clamp(1, 8);
-        settings.memory_budget_bytes = settings.memory_budget_bytes.clamp(4 * 1024 * 1024, 512 * 1024 * 1024);
+        settings.memory_budget_bytes = settings.memory_budget_bytes.clamp(64 * 1024, 512 * 1024 * 1024);
         let effective_distance = self
             .streaming
             .set_view_distance(settings.render_distance_chunks);
