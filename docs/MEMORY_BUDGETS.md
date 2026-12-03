@@ -39,3 +39,8 @@ Clean chunks outside the configured view radius plus preload margin are eligible
 - Add supported GPU timing/memory telemetry where the driver exposes it.
 - Measure process PSS/RSS, native heap, GPU memory, thermal state, and frame-time percentiles on the target ARMv7 device.
 - Tune the initial 64 MiB CPU and 24 MiB preview GPU limits from sustained measurements rather than assuming they are optimal.
+
+
+## Native frame pacing telemetry
+
+The Rust session keeps a rolling window of up to 60 valid observed frame intervals. The JNI/Java diagnostic accessor returns four integers: sample count, average interval in microseconds, worst interval in microseconds, and estimated FPS scaled by 1,000. The estimate is derived from frame cadence; it is not a GPU execution timer and must not be presented as one. Invalid intervals outside 4–250 ms are ignored. The rolling maximum is updated in constant time on the normal sample path and rescanned only when the previous maximum expires.
