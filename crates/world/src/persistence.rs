@@ -120,12 +120,6 @@ pub fn save_chunk<S: WorldStorage>(
         .map_err(WorldPersistenceError::Storage)?;
 
     if let Some(current) = world.get_chunk_mut(position) {
-        if saved_revision > current.revision() {
-            return Err(WorldPersistenceError::ChunkPositionMismatch {
-                expected: position,
-                found: current.position(),
-            });
-        }
         if saved_revision > 0 && current.is_dirty() {
             let _ = current.mark_saved(saved_revision);
         }
