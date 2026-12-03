@@ -15,7 +15,7 @@ use rustoria_world::{
 };
 
 use crate::{
-    generation_worker_pool::{GenerationWorkerPool, MAX_GENERATION_QUEUED_JOBS, MAX_GENERATION_WORKERS},
+    generation_worker_pool::{GenerationWorkerPool, MAX_QUEUED_GENERATION_JOBS, MAX_GENERATION_WORKERS},
     MeshBuildInput, MeshWorkerPool, MAX_MESH_WORKERS,
 };
 
