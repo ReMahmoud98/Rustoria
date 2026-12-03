@@ -245,6 +245,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 ## Bounded world-save scheduling foundation
 
 - [x] Add a bounded FIFO save scheduler with one active writer globally.
+- [x] Pin session loading to the single manifest snapshot selected at open, avoiding a second manifest read that could redirect generation selection.
 - [x] Coalesce duplicate pending requests per world and upgrade urgency (autosave < pause < close).
 - [x] Coalesce requests arriving during an active save into one follow-up for that world.
 - [x] Reject new world requests when capacity is exhausted; callers must keep dirty state and retry.
