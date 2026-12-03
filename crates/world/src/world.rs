@@ -263,7 +263,9 @@ impl World {
     /// Sum of reserved block-vector payloads; excludes HashMap, allocator,
     /// chunk structs, and future mesh/GPU memory.
     pub fn allocated_block_bytes(&self) -> usize {
-        self.chunks.values().map(Chunk::allocated_block_bytes).sum()
+        self.chunks.values().fold(0usize, |total, chunk| {
+            total.saturating_add(chunk.allocated_block_bytes())
+        })
     }
 
     pub fn dirty_chunk_count(&self) -> usize {
