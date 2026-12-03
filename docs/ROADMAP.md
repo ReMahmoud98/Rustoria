@@ -1,10 +1,12 @@
 
 
-## Latest telemetry implementation
+## Latest CPU memory-budget implementation
 
-- [x] Add bounded rolling frame-time telemetry in the engine (`FrameTimeWindow`), reporting sample count, average frame duration, worst frame duration, and estimated FPS.
-- [x] Reject invalid frame durations and cap the rolling sample window at 240 entries.
-- [ ] Wire telemetry into the actual Android gameplay render loop and surface it in diagnostics.
-- [ ] Add backend-specific GPU timing only when supported by the selected graphics API; CPU frame intervals are not GPU timings.
+- [x] Account for reserved chunk block payloads, CPU mesh payloads, and particle storage capacity.
+- [x] Apply a configurable memory payload budget (64 KiB–512 MiB).
+- [x] Under pressure, evict the farthest clean non-center chunks first and enqueue neighboring mesh rebuilds.
+- [x] Keep dirty chunks protected from eviction until persistence confirms they are saved.
+- [ ] Include allocator/container overhead and actual GPU allocations in memory telemetry.
+- [ ] Connect budget controls to persisted Android settings and verify SAF save-before-evict behavior in gameplay.
 
-The telemetry API is implemented and unit-tested, but it is not yet connected to the Android preview or a playable game loop. It does not constitute a device benchmark or an FPS improvement claim.
+Memory figures are payload-capacity estimates, not total process RSS. The current terrain prototype has no live gameplay persistence loop, so dirty chunks are deliberately not evicted.
