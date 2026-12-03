@@ -12,7 +12,7 @@ use rustoria_renderer::{
 };
 use rustoria_world::{
     Block, BlockEditError, BlockEditResult, ChunkLifecycle, ChunkPosition, ChunkStreamingManager,
-    StreamingConfig, TerrainGenerationError, TerrainGenerator, World, WorldFile,
+    StreamingConfig, TerrainGenerationError, TerrainGenerator, World,
     WorldPersistenceError, WorldStorage,
 };
 
