@@ -21,8 +21,8 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 ## B. Android and ARMv7 feasibility
 
 - [ ] Record target CPU, GPU, Android API, RAM, and ABI baseline.
-- [ ] Verify Rust target armv7-linux-androideabi with NDK.
-- [ ] Build a minimal ARMv7 Rust shared library.
+- [x] Verify Rust target armv7-linux-androideabi with NDK (CI run 47062240911).
+- [x] Build a minimal ARMv7 Rust shared library (ELF32 ARM EABI5; CI run 47062240911).
 - [ ] Verify 32-bit library packaging in an Android APK.
 - [ ] Add Android application shell and activity lifecycle.
 - [ ] Add native library loading and error reporting.
@@ -209,7 +209,9 @@ The first dependency-free integer value-noise generator creates deterministic ro
 
 ## Current streaming-manager boundary
 
-The first manager tracks request/generation/residency/dirty/eviction metadata, deduplicates requests, and limits queued plus in-flight work using configured budgets. Obsolete in-flight jobs receive a cooperative cancellation signal and remain counted until the caller acknowledges completion. The terrain generator polls the cancellation token, but there is no worker thread pool or automatic dispatch/commit loop yet. Chunk block edits now carry content revisions and saved-snapshot acknowledgements, but no chunk bytes are written to disk yet. Renderer/physics resource coordination remains future work.\n\n## Execution rules
+The first manager tracks request/generation/residency/dirty/eviction metadata, deduplicates requests, and limits queued plus in-flight work using configured budgets. Obsolete in-flight jobs receive a cooperative cancellation signal and remain counted until the caller acknowledges completion. The terrain generator polls the cancellation token, but there is no worker thread pool or automatic dispatch/commit loop yet. Chunk block edits now carry content revisions and saved-snapshot acknowledgements, but no chunk bytes are written to disk yet. Renderer/physics resource coordination remains future work.
+
+## Execution rules
 
 1. Work in dependency order: ABI proof, renderer smoke test, streaming lifecycle, terrain, gameplay, persistence, then modding.
 2. Keep ARMv7 as the minimum performance target; do not optimize only for desktop CI.
@@ -226,6 +228,10 @@ World saves and user-managed files are intended for the visible shared internal-
 
 The persistence orchestration is covered by in-memory adapter tests. The non-Android filesystem adapter is covered by filesystem round-trip tests and is excluded from Android builds. Neither is evidence of a working Android save location yet: the Android SAF adapter must use the user's selected folder under shared internal storage, and must never fall back to `Android/data` or app-private storage. See `docs/PERSISTENCE.md` and `docs/ANDROID_STORAGE.md`.
 
+## Android ARMv7 cross-build status
+
+The engine `cdylib` cross-compiles successfully for `armv7-linux-androideabi`. GitHub Actions run `47062240911` verified the ELF32 ARM EABI5 shared library, API 24, and exported smoke symbol, and uploaded a workflow artifact. This does not yet include an Android application shell, APK packaging, JNI loading, or a physical-device test. See `docs/ANDROID_ARMV7.md`.
+
 ## Execution-plan control
 
-The ordered phases, task dependencies, acceptance gates, and change-control rules are tracked in `docs/EXECUTION_PLAN.md`. Persistence orchestration commit `3a7fcb2` passed CI run `47060651632` with 63 world tests. The ordered task sequence and acceptance gates are in `docs/EXECUTION_PLAN.md`.
+The ordered phases, task dependencies, acceptance gates, and change-control rules are tracked in `docs/EXECUTION_PLAN.md`. Persistence orchestration commit `3a7fcb2` passed CI run `47060651632` with 63 world tests. ARMv7 native cross-build commit `7e4c885` passed CI run `47062240911`, including ELF ABI and symbol checks.
