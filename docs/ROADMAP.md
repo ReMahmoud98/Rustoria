@@ -363,3 +363,18 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [ ] Validate JNI symbols, ARMv7 build, and real-device GL upload/deletion behavior after implementation is complete.
 
 The bridge API exists but is not yet called by the production renderer. No build or tests were run for this implementation batch.
+
+
+## Incremental GLES terrain preview integration
+
+- [x] Replace the static one-shot preview mesh with a live NativeTerrainSession.
+- [x] Tick bounded Rust terrain streaming on the GL owner thread at a paced preview cadence.
+- [x] Upload at most two changed chunk meshes per tick into per-chunk GLES2 VBOs.
+- [x] Acknowledge mesh revisions only after GLES reports a successful buffer upload.
+- [x] Drain GPU-removal notifications and delete matching VBOs on the GL context thread.
+- [x] Reuse a direct Java upload buffer and cap preview frame requests to approximately 30 Hz.
+- [ ] Connect this preview renderer to the actual world/player camera and persisted world session.
+- [ ] Add camera-driven center chunk updates, block edits, and save acknowledgements.
+- [ ] Validate context-loss, lifecycle, memory ceilings, and ARMv7 device behavior after the implementation batch is complete.
+
+This is a streamed renderer preview, not yet the complete playable world renderer. No build, tests, or CI were run.
