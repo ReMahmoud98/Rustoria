@@ -183,6 +183,18 @@ impl ChunkStreamingManager {
         true
     }
 
+    /// Removes a generation request that failed for a permanent reason.
+    /// Cancelled jobs must use finish_cancelled_generation instead.
+    pub fn mark_generation_failed(&mut self, position: ChunkPosition) -> bool {
+        if self.tracked.get(&position).map(|chunk| chunk.lifecycle)
+            != Some(ChunkLifecycle::Generating)
+        {
+            return false;
+        }
+        self.tracked.remove(&position);
+        true
+    }
+
     /// Acknowledges that a cancelled worker has stopped and releases its slot.
     pub fn finish_cancelled_generation(&mut self, position: ChunkPosition) -> bool {
         if self.tracked.get(&position).map(|chunk| chunk.lifecycle)
