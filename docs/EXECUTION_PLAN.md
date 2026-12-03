@@ -133,7 +133,7 @@ A follow-up hardening pass also handles the case where cancellation races with a
 - Added a fixed two-worker terrain generator with a two-job bounded input queue and bounded completion channel.
 - The worker receives the streaming manager's `GenerationJob` and cooperative cancellation token, generates an owned chunk, and returns the original job with its result.
 - `TerrainRuntime::tick` now drains completion results, validates the exact generation token through the manager, discards late cancelled chunks, and inserts accepted chunks only on the world-owning thread.
-- In-flight accounting includes active and queued jobs; the runtime never asks the manager for more jobs than the executor can retain. Submission is non-blocking, and unexpected saturation releases the manager slot so a still-desired chunk can be requested again on the next refresh.
+- In-flight accounting includes active and queued jobs; the runtime never asks the manager for more jobs than the executor can retain. Submission is non-blocking, unexpected saturation releases the manager slot so a still-desired chunk can be requested again on the next refresh, and `generation_jobs_submitted` exposes accepted work in the tick report.
 - Generation and meshing are now both off the tick's CPU path. World mutation, mesh-result validation, and mesh installation remain on the owner thread.
 - Tests were added/updated for async completion, cancellation, and lifecycle handling. They have not been run. No build or CI was started.
 - Remaining: measure and include worker-owned chunk snapshots/results in memory accounting, harden worker panic reporting, connect mesh output to incremental GPU upload, and validate sustained ARMv7 performance on-device.
