@@ -106,6 +106,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     @Override
     public synchronized void close() {
+        requireOwnerThread();
         if (handle != 0L) {
             long closing = handle;
             handle = 0L;
