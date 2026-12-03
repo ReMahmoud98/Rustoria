@@ -74,6 +74,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Capacity planning reserves the full replacement payload while the old VBO is still live, so the tracked payload cap also covers the temporary replacement peak.
 - This is a source-level implementation change only. Phase A checklist items remain open until focused regression coverage and lifecycle validation are completed; no build, test, CI, or device run has been performed.
 
+- Added focused Rust regression cases for retained GPU-removal notifications, idempotent renderer residency release, and stale mesh acknowledgements. They are committed but intentionally not executed because test/build authorization remains withheld.
 - GPU-removal delivery is now transactional across JNI: Rust peeks the queued coordinate, Java receives it, and Rust removes the queue entry only after the JNI array copy succeeds. A failed copy leaves the notification available for retry.
 - Pause handling now releases the native terrain session and current-context VBO/program objects on the GL thread; EGL context preservation is explicitly disabled so resume creates a fresh renderer object set.
 - These are source-level changes only. They do not close the remaining lifecycle, failure-injection, or on-device validation items.
