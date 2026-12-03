@@ -245,11 +245,9 @@ pub fn build_chunk_mesh_greedy(chunk: &Chunk) -> ChunkMesh {
                     for position in corners {
                         mesh.vertices.push(PackedMeshVertex { position, color });
                     }
-                    if face.sign > 0 {
-                        mesh.indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
-                    } else {
-                        mesh.indices.extend([base, base + 3, base + 2, base, base + 2, base + 1]);
-                    }
+                    // Each face basis is ordered so U × V points outward.
+                    mesh.indices
+                        .extend([base, base + 1, base + 2, base, base + 2, base + 3]);
 
                     for clear_v in 0..height {
                         for clear_u in 0..width {
