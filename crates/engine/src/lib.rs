@@ -10,8 +10,10 @@ pub use rustoria_world as world;
 
 pub mod frame_metrics;
 pub mod mesh_jobs;
+pub mod mesh_worker_pool;
 pub mod terrain_runtime;
 pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
+pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
 pub use terrain_runtime::{
     PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
 };
