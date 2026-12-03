@@ -27,9 +27,9 @@ counts as implementation.
 | Save/load orchestration | Done (baseline) | Metadata/chunk save, dirty chunk saves, world load |
 | Desktop filesystem adapter | Done (baseline) | Atomic temp-file replacement and filesystem tests |
 | Android launcher shell | Implemented (placeholder) | Branded status screen, icon, JNI smoke check; not a playable game |
-| Android shared-storage integration | Partially implemented | SAF picker, persisted URI grant, and directory bootstrap are coded; document adapter and device test remain |
+| Android shared-storage integration | Partially implemented | SAF picker, persisted URI grant, directory bootstrap, and Java per-world document adapter are coded; Rust bridge and device test remain |
 | Whole-world crash recovery | Not started | Multi-file journal/manifest and recovery tests |
-| ARMv7 Android APK packaging | Previously CI verified | Updated branded APK still needs CI and physical phone verification |
+| ARMv7 Android APK packaging | CI verified | Branded ARMv7 APK and Rust checks passed in run 47073267494; physical phone verification remains |
 | Renderer and playable game | Not started | No selected backend, first frame, world UI, or gameplay loop yet |
 
 ## Modding direction and boundaries
@@ -58,7 +58,7 @@ Each option must be wired to the relevant renderer, world streamer, input system
 | ---: | --- | --- | --- | --- |
 | 0 | Build foundation | Pin toolchain; document Rust MSRV; dependency/license audit; contribution rules; versioning policy | Reproducible CI, license inventory, documented build commands | In progress |
 | 1 | ARMv7 feasibility | Build armv7-linux-androideabi library; verify ELF ABI; package in APK; install, launch, and call JNI on device | Installable 32-bit APK loads the native library and smoke call succeeds on a real ARMv7 device | In progress |
-| 2 | Android storage | SAF picker, persist URI grant, create Rustoria/Worlds/Mods/Backups, implement document read/write and bridge to Rust WorldStorage | Real device creates, saves, closes, and reloads a world in shared internal storage; no Android/data fallback | In progress (folder bootstrap implemented; document IO pending) |
+| 2 | Android storage | SAF picker, persist URI grant, create Rustoria/Worlds/Mods/Backups, Java document adapter, bridge to Rust WorldStorage | Real device creates, saves, closes, and reloads a world in shared internal storage; no Android/data fallback | In progress (Java document adapter coded; Rust bridge and device validation pending) |
 | 3 | Persistence safety | World manifest/journal; recover interrupted saves; player state format; autosave scheduler; format migrations | Fault-injection tests recover the last complete world after interrupted writes; player state round-trips | In progress |
 | 4 | Renderer proof | Compare GLES 2/3; test shader/compiler support; select backend only after ARMv7 smoke test; clear screen and triangle | Stable first frame on target phone; pause/resume and context recreation tested | Not started |
 | 5 | Voxel rendering | Face visibility rules; chunk meshing; mesh invalidation queue; upload budget; batching; frustum culling | Correct visible terrain, bounded frame work, measured draw calls and frame time | Not started |
@@ -73,25 +73,22 @@ Each option must be wired to the relevant renderer, world streamer, input system
 
 The native library cross-build passed in workflow run
 [47062240911](https://github.com/ReMahmoud98/Rustoria/actions/runs/47062240911).
-The previous Android smoke APK build passed in workflow run
-[47063637273](https://github.com/ReMahmoud98/Rustoria/actions/runs/47063637273).
+The latest branded Android smoke APK and Rust checks passed in workflow run
+[47073267494](https://github.com/ReMahmoud98/Rustoria/actions/runs/47073267494).
 Both desktop checks and the Android ARMv7 job succeeded in that run.
 
-The previous APK job verified the JNI symbols, packaged
+The latest APK job (run 47073267494) verified the JNI symbols, packaged
 lib/armeabi-v7a/librustoria_engine.so, checked the packaged binary again as
 ELF32 / ARM, validated the application ID and debug APK signature, and uploaded
 artifact rustoria-armv7-smoke-apk. This is static build/package verification,
-not a real-phone runtime test. The latest branded-screen changes still need a
-fresh CI build and physical-device validation.
+not a real-phone runtime test. Physical-device installation, JNI execution, and lifecycle validation are still outstanding.
 
 ## Detailed next actions
 
-1. Build the updated branded ARMv7 debug APK and inspect its contents and signature.
-2. Install it on a physical ARMv7 phone and confirm the icon, landing screen, and JNI status.
-3. Test pause/resume, shutdown, touch, and Android lifecycle behavior on the device.
-4. Implement the SAF document read/write adapter and bridge it to Android
-   WorldStorage using the already-tested logical file contract. The picker and
-   persistent folder bootstrap are implemented, but world bytes are not saved yet.
+1. Install the CI-verified branded ARMv7 debug APK on the target phone and verify launch, JNI status, pause/resume, shutdown, touch, and back navigation.
+2. Exercise the Java SAF adapter against the actual Android DocumentsProvider: create/read/write/list/replace metadata and chunks, revoke permission, and simulate provider rename failures.
+3. Add a narrow JNI bridge that invokes the Java SAF adapter from Rust without copying world data into app-private storage; connect it to the existing WorldStorage contract.
+4. Add Rust/Android integration tests for missing files, negative chunk coordinates, failed writes, and permission errors. The adapter currently exists but is not connected to Rust persistence.
 5. Add a world manifest/journal and fault-injection recovery tests before claiming
    whole-world crash safety.
 6. Begin renderer backend selection only after the Android lifecycle gate passes.
