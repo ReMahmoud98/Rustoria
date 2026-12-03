@@ -41,6 +41,7 @@ final class WorldDocumentStorage {
     private final ContentResolver resolver;
     private final Uri treeUri;
     private final Uri worldDirectory;
+    private final AtomicDocumentReplacement<Uri> replacement;
 
     WorldDocumentStorage(Context context, Uri selectedTree, String worldId)
             throws IOException {
@@ -62,6 +63,55 @@ final class WorldDocumentStorage {
         }
         Uri worlds = findOrCreateDirectory(rustoria, "Worlds");
         worldDirectory = findOrCreateDirectory(worlds, worldId);
+        replacement = new AtomicDocumentReplacement<>(new AtomicDocumentReplacement.Operations<Uri>() {
+            @Override
+            public Uri find(String name) throws IOException {
+                return findFile(name);
+            }
+
+            @Override
+            public Uri createAndWrite(String name, byte[] bytes) throws IOException {
+                Uri document = DocumentsContract.createDocument(
+                        resolver, worldDirectory, FILE_MIME, name);
+                if (document == null) {
+                    throw new IOException("Could not create temporary save file.");
+                }
+                try (android.os.ParcelFileDescriptor descriptor =
+                             resolver.openFileDescriptor(document, "w")) {
+                    if (descriptor == null) {
+                        throw new IOException("Could not open temporary save file.");
+                    }
+                    try (java.io.FileOutputStream output =
+                                 new java.io.FileOutputStream(descriptor.getFileDescriptor())) {
+                        output.write(bytes);
+                        output.flush();
+                        output.getFD().sync();
+                    }
+                } catch (SecurityException error) {
+                    deleteDocumentQuietly(document);
+                    throw new IOException("Permission to write the save file was denied.", error);
+                } catch (IOException error) {
+                    deleteDocumentQuietly(document);
+                    throw error;
+                }
+                return document;
+            }
+
+            @Override
+            public Uri rename(Uri document, String newName) throws IOException {
+                return renameDocument(document, newName);
+            }
+
+            @Override
+            public void delete(Uri document) throws IOException {
+                deleteDocument(document);
+            }
+
+            @Override
+            public void deleteQuietly(Uri document) {
+                deleteDocumentQuietly(document);
+            }
+        });
     }
 
     synchronized byte[] readMetadata() throws IOException {
@@ -168,107 +218,15 @@ final class WorldDocumentStorage {
         }
     }
 
-    /**
-     * Recover the last complete file if a previous process stopped after
-     * moving the original document to its backup but before installing temp.
-     */
     private void recoverBackup(String name) throws IOException {
-        Uri current = findFile(name);
-        if (current != null) return;
-        Uri backup = findFile(name + ".bak");
-        if (backup == null) return;
-        Uri restored = renameDocument(backup, name);
-        if (restored == null) {
-            throw new IOException("The previous save is recoverable as " + name
-                    + ".bak, but the provider could not restore it.");
-        }
+        replacement.recover(name);
     }
 
     private void writeAtomic(String name, byte[] bytes) throws IOException {
-        if (bytes == null) throw new IOException("Cannot write null file data.");
-        if (bytes.length > MAX_WORLD_FILE_BYTES) {
+        if (bytes != null && bytes.length > MAX_WORLD_FILE_BYTES) {
             throw new IOException("World file exceeds the 16 MiB safety limit: " + name);
         }
-        recoverBackup(name);
-        String temporaryName = name + ".tmp";
-        String backupName = name + ".bak";
-        Uri temporary = findFile(temporaryName);
-        if (temporary != null) deleteDocument(temporary);
-        temporary = DocumentsContract.createDocument(
-                resolver, worldDirectory, FILE_MIME, temporaryName);
-        if (temporary == null) throw new IOException("Could not create temporary save file.");
-
-        boolean staged = false;
-        try {
-            try (android.os.ParcelFileDescriptor descriptor =
-                         resolver.openFileDescriptor(temporary, "w")) {
-                if (descriptor == null) throw new IOException("Could not open temporary save file.");
-                try (java.io.FileOutputStream output =
-                             new java.io.FileOutputStream(descriptor.getFileDescriptor())) {
-                    output.write(bytes);
-                    output.flush();
-                    output.getFD().sync();
-                }
-            }
-            staged = true;
-        } catch (SecurityException error) {
-            deleteDocumentQuietly(temporary);
-            throw new IOException("Permission to write the save file was denied.", error);
-        } catch (IOException error) {
-            deleteDocumentQuietly(temporary);
-            throw error;
-        }
-        if (!staged) throw new IOException("Temporary save file was not completed.");
-
-        Uri current = findFile(name);
-        Uri backup = findFile(backupName);
-        if (backup != null) deleteDocument(backup);
-
-        boolean oldMoved = false;
-        if (current != null) {
-            Uri moved = renameDocument(current, backupName);
-            if (moved == null) {
-                deleteDocumentQuietly(temporary);
-                throw new IOException("Storage provider cannot safely stage the previous save.");
-            }
-            backup = moved;
-            oldMoved = true;
-        }
-
-        Uri installed;
-        try {
-            installed = renameDocument(temporary, name);
-        } catch (IOException installError) {
-            rollbackPreviousSave(backup, name, backupName, oldMoved, installError);
-            deleteDocumentQuietly(temporary);
-            throw installError;
-        }
-        if (installed == null) {
-            IOException installError =
-                    new IOException("Storage provider could not finalize the new save.");
-            rollbackPreviousSave(backup, name, backupName, oldMoved, installError);
-            deleteDocumentQuietly(temporary);
-            throw installError;
-        }
-
-        if (oldMoved) deleteDocumentQuietly(backup);
-    }
-
-    private void rollbackPreviousSave(
-            Uri backup, String originalName, String backupName,
-            boolean oldMoved, IOException installError)
-            throws IOException {
-        if (!oldMoved) return;
-        try {
-            Uri restored = renameDocument(backup, originalName);
-            if (restored == null) {
-                throw new IOException("The previous save remains recoverable as " + backupName + ".");
-            }
-        } catch (IOException rollbackError) {
-            installError.addSuppressed(rollbackError);
-            throw new IOException("Save replacement failed. The previous file remains at "
-                    + backupName + " if the provider did not complete rollback.", installError);
-        }
+        replacement.replace(name, bytes);
     }
 
     private Uri findOrCreateDirectory(Uri parent, String name) throws IOException {
