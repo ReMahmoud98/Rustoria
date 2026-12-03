@@ -91,7 +91,7 @@ impl MeshWorkerPool {
     /// Results still require MeshBuildResult::is_current before world commit.
     pub fn drain_completed(&self, max_results: usize) -> Vec<MeshBuildResult> {
         let mut completed = Vec::with_capacity(
-            max_results.min(self.worker_count + self.queue_capacity),
+            max_results.min(self.worker_count),
         );
         self.drain_completed_into(max_results, &mut completed);
         completed
