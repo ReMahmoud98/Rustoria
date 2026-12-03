@@ -36,13 +36,14 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Temporary-document write, sync, backup/rename replacement, rollback, and backup recovery path.
 - [x] JNI-backed Rust `WorldStorage` adapter and isolated diagnostic round-trip.
 - [x] Confirm isolated Rust↔SAF diagnostic on the target ARMv7 phone (previously reported by user).
-- [ ] Test supported Android DocumentsProviders for create, query, rename, delete, open, sync, and persisted grants.
+- [ ] Test supported Android DocumentsProviders for create, query, rename, delete, open, sync, and persisted grants. (Still requires device/provider matrix testing.)
 - [ ] Fault-inject every write stage: temp creation, partial stream write, fsync, old-file rename, new-file rename, rollback, and backup restore.
 - [ ] Define cleanup policy for stale `.tmp` files; never delete the only recoverable `.bak` copy.
 - [ ] Handle duplicate document names and providers that change document IDs after rename.
 - [ ] Test permission revocation, re-selection, app restart, reboot, low storage, and provider unavailable.
 - [ ] Review 16 MiB per-file ceiling and replace with bounded streaming/chunked IO if format growth requires it.
-- [ ] Add storage adapter tests for malformed names, coordinate overflow, duplicate chunk coordinates, and oversized files.
+- [x] Reject chunk coordinate overflow and duplicate coordinates; bound SAF chunk listings to 65,536 entries.
+- [ ] Add provider-backed Android tests for malformed names, coordinate overflow, duplicate chunk coordinates, and oversized files.
 
 ### World format and recovery
 - [x] Versioned world metadata and chunk codecs.
