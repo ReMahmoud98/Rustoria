@@ -52,6 +52,26 @@ impl Chunk {
         self.position
     }
 
+    pub(crate) fn blocks(&self) -> &[Block] {
+        &self.blocks
+    }
+
+    pub(crate) fn from_serialized_blocks(
+        position: ChunkPosition,
+        blocks: Vec<Block>,
+    ) -> Option<Self> {
+        if blocks.len() != BLOCK_COUNT {
+            return None;
+        }
+
+        Some(Self {
+            position,
+            blocks,
+            revision: 0,
+            saved_revision: 0,
+        })
+    }
+
     /// Bytes reserved by the block vector, excluding allocator and struct overhead.
     pub fn allocated_block_bytes(&self) -> usize {
         self.blocks.capacity() * std::mem::size_of::<Block>()
