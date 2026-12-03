@@ -26,13 +26,9 @@ final class StorageAccess {
         String treeId = DocumentsContract.getTreeDocumentId(treeUri);
         String normalized = treeId.toLowerCase(Locale.ROOT);
 
-        if (!normalized.startsWith("primary:")) {
+        if (!"primary:".equals(normalized)) {
             throw new IOException("Please select the device's shared Internal storage, not an SD card or another provider.");
         }
-        if (normalized.contains("/android/data") || normalized.endsWith(":android")) {
-            throw new IOException("Android/data is not a valid Rustoria storage location. Select the Internal storage root.");
-        }
-
         Uri rootDocument = DocumentsContract.buildDocumentUriUsingTree(
                 treeUri, treeId);
         Uri rustoria = findOrCreateDirectory(context.getContentResolver(), treeUri, rootDocument, ROOT_NAME);
