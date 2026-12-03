@@ -360,6 +360,16 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowled
 
 #[cfg(target_os = "android")]
 #[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseMeshUpload(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, x: jint, z: jint,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.release_mesh_upload(ChunkPosition { x, z }) as jni::sys::jboolean
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRemoval(
     mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
     position_out: jni::sys::jintArray,
