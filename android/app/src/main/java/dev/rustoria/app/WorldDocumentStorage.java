@@ -130,6 +130,7 @@ final class WorldDocumentStorage {
     }
 
     private byte[] readNamed(String name) throws IOException {
+        recoverBackup(name);
         Uri file = findFile(name);
         if (file == null) return null;
         try (java.io.InputStream input = resolver.openInputStream(file)) {
@@ -146,8 +147,25 @@ final class WorldDocumentStorage {
         }
     }
 
+    /**
+     * Recover the last complete file if a previous process stopped after
+     * moving the original document to its backup but before installing temp.
+     */
+    private void recoverBackup(String name) throws IOException {
+        Uri current = findFile(name);
+        if (current != null) return;
+        Uri backup = findFile(name + ".bak");
+        if (backup == null) return;
+        Uri restored = renameDocument(backup, name);
+        if (restored == null) {
+            throw new IOException("The previous save is recoverable as " + name
+                    + ".bak, but the provider could not restore it.");
+        }
+    }
+
     private void writeAtomic(String name, byte[] bytes) throws IOException {
         if (bytes == null) throw new IOException("Cannot write null file data.");
+        recoverBackup(name);
         String temporaryName = name + ".tmp";
         String backupName = name + ".bak";
         Uri temporary = findFile(temporaryName);
