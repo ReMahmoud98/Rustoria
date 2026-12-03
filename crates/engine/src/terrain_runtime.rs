@@ -812,6 +812,29 @@ mod tests {
     }
 
     #[test]
+    fn packed_mesh_upload_rejects_payloads_over_the_shared_limit() {
+        let mut runtime = TerrainRuntime::new(41, compact_config(), 1);
+        let position = ChunkPosition::default();
+        let vertex_count = MAX_PACKED_MESH_BYTES_PER_CHUNK / 6 + 1;
+        let vertex = rustoria_renderer::PackedMeshVertex {
+            position: [0, 0, 0],
+            color: [255, 255, 255],
+        };
+        runtime.meshes.insert(
+            position,
+            ChunkMesh {
+                vertices: vec![vertex; vertex_count],
+                indices: (0..vertex_count as u32).collect(),
+            },
+        );
+
+        let mut output = Vec::with_capacity(64);
+        output.extend_from_slice(&[1, 2, 3]);
+        assert!(!runtime.copy_mesh_vertices_packed(position, &mut output));
+        assert!(output.is_empty());
+    }
+
+    #[test]
     fn packed_mesh_upload_clears_reusable_buffer_when_mesh_is_missing() {
         let runtime = TerrainRuntime::new(41, compact_config(), 1);
         let mut output = Vec::with_capacity(128);
