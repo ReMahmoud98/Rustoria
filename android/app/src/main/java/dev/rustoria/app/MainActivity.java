@@ -210,9 +210,13 @@ public final class MainActivity extends Activity {
             return;
         }
 
-        int grantedFlags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
-                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        int requiredFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        int grantedFlags = data.getFlags() & requiredFlags;
         try {
+            if (grantedFlags != requiredFlags) {
+                throw new SecurityException("Android did not grant both read and write folder permissions.");
+            }
             getContentResolver().takePersistableUriPermission(treeUri, grantedFlags);
             StorageAccess.prepareRoot(this, treeUri);
             getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE)
