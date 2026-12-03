@@ -185,10 +185,26 @@ fn block_at_axes(chunk: &Chunk, p: [usize; 3]) -> Block {
     chunk.get(p[0], p[1], p[2]).unwrap_or(Block::AIR)
 }
 
+/// Loaded horizontal neighbors used to suppress faces shared by adjacent chunks.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ChunkNeighbors<'a> {
+    pub west: Option<&'a Chunk>,
+    pub east: Option<&'a Chunk>,
+    pub north: Option<&'a Chunk>,
+    pub south: Option<&'a Chunk>,
+}
+
 /// Greedy meshing merges adjacent coplanar faces of the same block type.
-/// It reduces geometry on broad flat surfaces; chunk-edge faces remain visible
-/// until neighboring chunks are supplied to a world-aware mesher.
+/// Missing neighbors are treated as air, so newly loaded chunks can be meshed
+/// immediately and remeshed when their neighbors arrive.
 pub fn build_chunk_mesh_greedy(chunk: &Chunk) -> ChunkMesh {
+    build_chunk_mesh_greedy_with_neighbors(chunk, ChunkNeighbors::default())
+}
+
+pub fn build_chunk_mesh_greedy_with_neighbors(
+    chunk: &Chunk,
+    neighbors: ChunkNeighbors<'_>,
+) -> ChunkMesh {
     let mut mesh = ChunkMesh {
         vertices: Vec::with_capacity(256),
         indices: Vec::with_capacity(384),
@@ -214,12 +230,22 @@ pub fn build_chunk_mesh_greedy(chunk: &Chunk) -> ChunkMesh {
                     }
 
                     let neighbor_slice = slice as i32 + face.sign;
-                    let neighbor_is_air =
-                        neighbor_slice < 0 || neighbor_slice >= normal_len as i32 || {
-                            let mut neighbor = p;
-                            neighbor[face.normal_axis] = neighbor_slice as usize;
-                            block_at_axes(chunk, neighbor).is_air()
+                    let neighbor_is_air = if neighbor_slice < 0
+                        || neighbor_slice >= normal_len as i32
+                    {
+                        let adjacent = match (face.normal_axis, face.sign) {
+                            (0, -1) => neighbors.west.map(|n| n.get(CHUNK_WIDTH - 1, p[1], p[2])),
+                            (0, 1) => neighbors.east.map(|n| n.get(0, p[1], p[2])),
+                            (2, -1) => neighbors.north.map(|n| n.get(p[0], p[1], CHUNK_DEPTH - 1)),
+                            (2, 1) => neighbors.south.map(|n| n.get(p[0], p[1], 0)),
+                            _ => None,
                         };
+                        adjacent.flatten().map_or(true, Block::is_air)
+                    } else {
+                        let mut neighbor = p;
+                        neighbor[face.normal_axis] = neighbor_slice as usize;
+                        block_at_axes(chunk, neighbor).is_air()
+                    };
                     if neighbor_is_air {
                         mask[v * u_len + u] = block;
                     }
@@ -407,6 +433,33 @@ mod tests {
             ab[2] * ac[0] - ab[0] * ac[2],
             ab[0] * ac[1] - ab[1] * ac[0],
         ]
+    }
+
+    #[test]
+    fn greedy_mesher_hides_faces_shared_with_loaded_horizontal_neighbors() {
+        let mut center = Chunk::new(ChunkPosition::default());
+        let mut east = Chunk::new(ChunkPosition { x: 1, z: 0 });
+        assert!(center.set(CHUNK_WIDTH - 1, 4, 5, Block::STONE));
+        assert!(east.set(0, 4, 5, Block::DIRT));
+
+        let isolated = build_chunk_mesh_greedy(&center);
+        let joined = build_chunk_mesh_greedy_with_neighbors(
+            &center,
+            ChunkNeighbors { east: Some(&east), ..ChunkNeighbors::default() },
+        );
+        assert_eq!(isolated.face_count(), 6);
+        assert_eq!(joined.face_count(), 5);
+    }
+
+    #[test]
+    fn missing_neighbor_keeps_chunk_boundary_face_visible() {
+        let mut center = Chunk::new(ChunkPosition::default());
+        assert!(center.set(0, 4, 5, Block::STONE));
+        let mesh = build_chunk_mesh_greedy_with_neighbors(
+            &center,
+            ChunkNeighbors::default(),
+        );
+        assert_eq!(mesh.face_count(), 6);
     }
 
     #[test]
