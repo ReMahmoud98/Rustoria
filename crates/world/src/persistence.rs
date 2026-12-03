@@ -331,10 +331,11 @@ mod tests {
             .unwrap();
         let mut storage = DuplicateListingStorage { inner, position };
 
-        assert_eq!(
+        assert!(matches!(
             load_world(&mut storage),
-            Err(WorldPersistenceError::DuplicateChunkPosition { position })
-        );
+            Err(WorldPersistenceError::DuplicateChunkPosition { position: found })
+                if found == position
+        ));
     }
 
     #[test]
