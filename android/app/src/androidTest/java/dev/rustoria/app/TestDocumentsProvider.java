@@ -35,6 +35,10 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     private static volatile boolean denyAccess;
     private static volatile boolean failInstall;
     private static volatile boolean failRollback;
+    private static volatile boolean failCreate;
+    private static volatile boolean failWrite;
+    private static volatile boolean failBackupMove;
+    private static volatile boolean failBackupDelete;
 
     private static final class Node {
         final String id;
@@ -69,6 +73,10 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         denyAccess = false;
         failInstall = false;
         failRollback = false;
+        failCreate = false;
+        failWrite = false;
+        failBackupMove = false;
+        failBackupDelete = false;
         File rootDir = new File(context.getCacheDir(), "documents-provider");
         deleteRecursively(rootDir);
         rootDir.mkdirs();
@@ -93,6 +101,12 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         callControl(context, "test-fail-rollback", extras);
     }
 
+    static void setFailure(Context context, String method, boolean value) {
+        Bundle extras = new Bundle();
+        extras.putBoolean("value", value);
+        callControl(context, method, extras);
+    }
+
     private static void callControl(Context context, String method, Bundle extras) {
         Bundle result = context.getContentResolver().call(Uri.parse("content://" + AUTHORITY), method, null, extras);
         if (result == null) throw new IllegalStateException("Test DocumentsProvider control call failed: " + method);
@@ -114,6 +128,22 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         }
         if ("test-fail-rollback".equals(method)) {
             failRollback = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-fail-create".equals(method)) {
+            failCreate = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-fail-write".equals(method)) {
+            failWrite = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-fail-backup-move".equals(method)) {
+            failBackupMove = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-fail-backup-delete".equals(method)) {
+            failBackupDelete = extras != null && extras.getBoolean("value");
             return Bundle.EMPTY;
         }
         return super.call(method, arg, extras);
@@ -184,6 +214,9 @@ public final class TestDocumentsProvider extends DocumentsProvider {
             if (ROOT_MIME.equals(node.mimeType)) {
                 throw new FileNotFoundException("Cannot open a directory.");
             }
+            if (!"r".equals(mode) && failWrite && node.name.endsWith(".tmp")) {
+                throw new FileNotFoundException("Injected temporary-document write failure.");
+            }
             int flags = "r".equals(mode)
                     ? ParcelFileDescriptor.MODE_READ_ONLY
                     : ParcelFileDescriptor.MODE_WRITE_ONLY
@@ -209,6 +242,9 @@ public final class TestDocumentsProvider extends DocumentsProvider {
                     throw new FileNotFoundException("Duplicate document name.");
                 }
             }
+            if (failCreate && displayName.endsWith(".tmp")) {
+                throw new FileNotFoundException("Injected temporary-document creation failure.");
+            }
             String id = "doc-" + NEXT_ID.getAndIncrement();
             boolean directory = ROOT_MIME.equals(mimeType);
             File file = directory ? new File(parent.file, id) : new File(parent.file, id + ".bin");
@@ -228,6 +264,9 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         checkAccess();
         synchronized (NODES) {
             Node node = requireNode(documentId);
+            if (failBackupMove && displayName.endsWith(".bak") && "world.rstw".equals(node.name)) {
+                throw new FileNotFoundException("Injected original-to-backup rename failure.");
+            }
             if (failInstall && displayName.equals("world.rstw") && node.name.endsWith(".tmp")) {
                 throw new FileNotFoundException("Injected staged-document install failure.");
             }
@@ -251,6 +290,9 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         checkAccess();
         synchronized (NODES) {
             Node node = requireNode(documentId);
+            if (failBackupDelete && node.name.endsWith(".bak")) {
+                throw new FileNotFoundException("Injected backup cleanup failure.");
+            }
             for (String childId : new ArrayList<>(node.children)) {
                 deleteDocument(childId);
             }
