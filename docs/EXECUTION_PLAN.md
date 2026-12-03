@@ -171,3 +171,10 @@ A follow-up hardening pass also handles the case where cancellation races with a
 - Acknowledgements for missing or superseded revisions are rejected, preventing a stale upload from being treated as current.
 - Added `next_gpu_removal` notifications for chunks whose previously uploaded GPU buffers became obsolete after streaming eviction. The Android GLES owner must drain these notifications and delete the corresponding buffers on the GL context thread.
 - The JNI/Java bridge and actual GPU upload/delete calls are still not connected.
+
+
+## JNI terrain-session bridge
+
+Added Android-facing NativeTerrainBridge and JNI entry points over NativeTerrainSession. Java owns one opaque handle, serializes method calls, enforces a single engine-owner thread, and destroys the native allocation once from close(). JNI exposes bounded tick counters, reusable packed mesh transfer, explicit acknowledgement only after successful GLES upload, queued GPU-removal notifications, and CPU payload statistics. The Rust session retains its packed upload scratch capacity to avoid a fresh native Vec allocation for each mesh transfer.
+
+This is an API bridge only: the production renderer does not yet create or tick the session, upload returned meshes, acknowledge successful uploads, or drain GPU-removal notifications. GLES calls must be performed by the caller on the thread owning the active context. Native block editing and persistent world-session wiring remain pending. No build, tests, or CI were run for this batch.
