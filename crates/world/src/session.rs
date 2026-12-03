@@ -7,6 +7,7 @@ use crate::{
     commit_snapshot, load_snapshot_for_manifest, Block, BlockEditError, BlockEditOutcome,
     Chunk, ChunkPosition, GenerationWorldStorage, SnapshotBuildError, SnapshotCommitError,
     SnapshotLoadError, World, WorldManifest, WorldManifestError, WorldMetadata, WorldSnapshot,
+    MAX_WORLD_GENERATION,
 };
 
 #[derive(Debug, PartialEq)]
@@ -155,7 +156,7 @@ impl WorldSession {
         let generation = self
             .committed_generation
             .checked_add(1)
-            .filter(|value| *value <= i64::MAX as u64)
+            .filter(|value| *value <= MAX_WORLD_GENERATION)
             .ok_or(WorldSessionError::GenerationExhausted)?;
 
         let revisions: Vec<(ChunkPosition, u64)> = self
