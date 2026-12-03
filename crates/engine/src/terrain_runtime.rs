@@ -912,6 +912,8 @@ mod tests {
             runtime.tick(ChunkPosition::default());
         }
         tick_until_loaded_chunks(&mut runtime, ChunkPosition::default(), 8);
+        let mut storage = TestStorage::default();
+        runtime.save_dirty_chunks(&mut storage).unwrap();
         let report = runtime.tick(ChunkPosition::default());
         assert!(runtime
             .world()
@@ -937,6 +939,8 @@ mod tests {
         }
         let old_center = ChunkPosition::default();
         tick_until_chunk_loaded(&mut runtime, old_center, old_center);
+        let mut storage = TestStorage::default();
+        runtime.save_dirty_chunks(&mut storage).unwrap();
 
         let moved_center = ChunkPosition { x: 40, z: -20 };
         runtime.tick(moved_center);
