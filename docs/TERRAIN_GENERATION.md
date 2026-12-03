@@ -14,6 +14,9 @@ baseline before more expensive terrain features are considered.
 - Each column contains grass at the surface, three dirt blocks below it, stone
   deeper down, and air above.
 - Chunk generation is deterministic for a given seed and chunk position.
+- The cancellable generation entry point checks a streaming job's cancellation
+  token before work, between Z rows, and before returning; a cancelled partial
+  chunk is discarded.
 - Negative world coordinates use Euclidean division/remainder through the
   same absolute-coordinate sampling path as positive coordinates.
 - The generator uses integer arithmetic and a small SplitMix64-style hash;
