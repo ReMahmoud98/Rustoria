@@ -136,6 +136,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - The save queue remains a portable scheduling primitive only; no Android background writer/autosave lifecycle is wired to it yet. SAF provider fault injection, process-death recovery, and device-level durability checks remain open.
 - Manifest generation IDs are now limited to the signed 64-bit range used by Android document APIs, with validation on both encode and decode. Save-queue capacity is clamped to 64 and preallocated within that bound.
 - The legacy filesystem write contract now documents post-rename durability ambiguity accurately: an error never exposes partial bytes, the previous version remains or is recoverable, and dirty state is not acknowledged until success.
+- Android `AtomicDocumentReplacementTest` already contains injected failures for staging, install, rollback, stale temporary/backup cleanup, and recovery; added an explicit successful replacement case. These JUnit tests are also unexecuted.
 - Added source-only boundary/failure regression cases for oversized listings/files, malformed writes, snapshot chunk limits, manifest generation range, and save-queue capacity. Phase E remains open pending execution and Android SAF fault-injection/device verification.
 
 ## Current checkpoint
