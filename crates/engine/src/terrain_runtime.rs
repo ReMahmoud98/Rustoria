@@ -12,8 +12,8 @@ use rustoria_renderer::{
 };
 use rustoria_world::{
     Block, BlockEditError, BlockEditResult, ChunkLifecycle, ChunkPosition, ChunkStreamingManager,
-    StreamingConfig, TerrainGenerationError, TerrainGenerator, World, WorldFile, WorldPersistenceError,
-    WorldStorage,
+    StreamingConfig, TerrainGenerationError, TerrainGenerator, World, WorldFile,
+    WorldPersistenceError, WorldStorage,
 };
 
 /// User-facing performance controls connected to actual engine work.
@@ -617,10 +617,14 @@ mod tests {
         }
 
         fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error> {
-            Ok(self.files.keys().filter_map(|file| match file {
-                WorldFile::Chunk(position) => Some(*position),
-                WorldFile::Metadata => None,
-            }).collect())
+            Ok(self
+                .files
+                .keys()
+                .filter_map(|file| match file {
+                    WorldFile::Chunk(position) => Some(*position),
+                    WorldFile::Metadata => None,
+                })
+                .collect())
         }
     }
 
@@ -632,12 +636,18 @@ mod tests {
         }
         let center = ChunkPosition::default();
         runtime.set_block(1, 63, 1, Block::STONE).unwrap();
-        assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Dirty));
+        assert_eq!(
+            runtime.streaming_lifecycle(center),
+            Some(ChunkLifecycle::Dirty)
+        );
 
         let mut storage = TestStorage::default();
         assert_eq!(runtime.save_dirty_chunks(&mut storage), Ok(1));
         assert_eq!(runtime.world().chunk_is_dirty(center), Some(false));
-        assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Resident));
+        assert_eq!(
+            runtime.streaming_lifecycle(center),
+            Some(ChunkLifecycle::Resident)
+        );
         assert!(storage.files.contains_key(&WorldFile::Chunk(center)));
     }
 
@@ -650,7 +660,10 @@ mod tests {
         let center = ChunkPosition::default();
         runtime.set_block(1, 63, 1, Block::STONE).unwrap();
 
-        let mut storage = TestStorage { fail_writes: true, ..TestStorage::default() };
+        let mut storage = TestStorage {
+            fail_writes: true,
+            ..TestStorage::default()
+        };
         assert!(runtime.save_dirty_chunks(&mut storage).is_err());
         assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
         assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Dirty));
