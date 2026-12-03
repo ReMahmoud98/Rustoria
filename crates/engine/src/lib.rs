@@ -297,26 +297,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy(
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
-    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong, center_x: jint, center_z: jint,
-) -> jni::sys::jintArray {
-    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
-    let report = session.tick(ChunkPosition { x: center_x, z: center_z });
-    let values: [jint; 8] = [
-        report.requested_chunks.min(i32::MAX as usize) as jint,
-        report.generated_chunks.min(i32::MAX as usize) as jint,
-        report.generation_jobs_submitted.min(i32::MAX as usize) as jint,
-        report.meshes_built.min(i32::MAX as usize) as jint,
-        report.mesh_jobs_submitted.min(i32::MAX as usize) as jint,
-        report.loaded_chunks.min(i32::MAX as usize) as jint,
-        report.evicted_chunks.min(i32::MAX as usize) as jint,
-        report.memory_bytes.min(i32::MAX as usize) as jint,
-    ];
-    let Ok(array) = env.new_int_array(values.len() as jint) else { return std::ptr::null_mut(); };
-    if env.set_int_array_region(&array, 0, &values).is_err() { return std::ptr::null_mut(); }
-    array.into_raw()
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, center_x: jint, center_z: jint,
+) {
+    let Some(pointer) = native_session_ptr(handle) else { return; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return; };
+    let _ = session.tick(ChunkPosition { x: center_x, z: center_z });
 }
-
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUpload(
