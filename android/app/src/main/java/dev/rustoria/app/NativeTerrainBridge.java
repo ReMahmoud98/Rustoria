@@ -6,6 +6,7 @@ package dev.rustoria.app;
  * GPU deletion must run on the thread that owns the current GLES context.
  */
 public final class NativeTerrainBridge implements AutoCloseable {
+    static final int MAX_PACKED_MESH_BYTES_PER_CHUNK = 1_500_000;
     private long handle;
     private Thread ownerThread;
 
@@ -30,8 +31,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     public synchronized int nextMeshUploadInto(int[] positionOut, java.nio.ByteBuffer output) {
         requireOwnerThread();
         checkPosition(positionOut);
-        if (output == null || !output.isDirect() || output.capacity() < 1_500_000)
-            throw new IllegalArgumentException("output must be a direct buffer of at least 1,500,000 bytes");
+        if (output == null || !output.isDirect() || output.capacity() < MAX_PACKED_MESH_BYTES_PER_CHUNK)
+            throw new IllegalArgumentException("output must be a direct buffer of at least " + MAX_PACKED_MESH_BYTES_PER_CHUNK + " bytes");
         return nativeNextMeshUploadInto(requireHandle(), positionOut, output);
     }
 
