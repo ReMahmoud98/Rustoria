@@ -113,6 +113,8 @@ public final class GlesPreviewActivity extends Activity {
         private final float[] viewModel = new float[16];
         private final float[] mvp = new float[16];
         private int program;
+        private int vertexBuffer;
+        private final int vertexCount;
         private int positionLocation;
         private int colorLocation;
         private int matrixLocation;
@@ -123,6 +125,7 @@ public final class GlesPreviewActivity extends Activity {
             vertices = ByteBuffer.allocateDirect(meshData.length * 4)
                     .order(ByteOrder.nativeOrder()).asFloatBuffer();
             vertices.put(meshData).position(0);
+            vertexCount = meshData.length / 6;
         }
 
         void rotate(float dx, float dy) {
@@ -152,6 +155,16 @@ public final class GlesPreviewActivity extends Activity {
             }
             GLES20.glDeleteShader(vertex);
             GLES20.glDeleteShader(fragment);
+            int[] buffers = new int[1];
+            GLES20.glGenBuffers(1, buffers, 0);
+            vertexBuffer = buffers[0];
+            if (vertexBuffer == 0) {
+                throw new IllegalStateException("Could not allocate the terrain vertex buffer");
+            }
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vertexBuffer);
+            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, vertices.limit() * 4,
+                    vertices, GLES20.GL_STATIC_DRAW);
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
             positionLocation = GLES20.glGetAttribLocation(program, "aPosition");
             colorLocation = GLES20.glGetAttribLocation(program, "aColor");
             matrixLocation = GLES20.glGetUniformLocation(program, "uMvp");
@@ -177,17 +190,17 @@ public final class GlesPreviewActivity extends Activity {
 
             GLES20.glUseProgram(program);
             GLES20.glUniformMatrix4fv(matrixLocation, 1, false, mvp, 0);
-            vertices.position(0);
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vertexBuffer);
             GLES20.glEnableVertexAttribArray(positionLocation);
             GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_FLOAT,
-                    false, 6 * 4, vertices);
-            vertices.position(3);
+                    false, 6 * 4, 0);
             GLES20.glEnableVertexAttribArray(colorLocation);
             GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_FLOAT,
-                    false, 6 * 4, vertices);
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertices.limit() / 6);
+                    false, 6 * 4, 3 * 4);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertexCount);
             GLES20.glDisableVertexAttribArray(positionLocation);
             GLES20.glDisableVertexAttribArray(colorLocation);
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
         }
 
         private static int compile(int type, String source) {
