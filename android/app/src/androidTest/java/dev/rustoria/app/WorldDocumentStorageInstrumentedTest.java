@@ -45,6 +45,10 @@ public final class WorldDocumentStorageInstrumentedTest {
         TestDocumentsProvider.setDenyAccess(context, false);
         TestDocumentsProvider.setFailInstall(context, false);
         TestDocumentsProvider.setFailRollback(context, false);
+        TestDocumentsProvider.setFailure(context, "test-fail-create", false);
+        TestDocumentsProvider.setFailure(context, "test-fail-write", false);
+        TestDocumentsProvider.setFailure(context, "test-fail-backup-move", false);
+        TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
     }
 
     @Test
@@ -100,6 +104,64 @@ public final class WorldDocumentStorageInstrumentedTest {
         Set<String> recoveredNames = listWorldDocumentNames();
         assertTrue(recoveredNames.contains("world.rstw"));
         assertFalse(recoveredNames.contains("world.rstw.bak"));
+    }
+
+    @Test
+    public void stagingCreationFailurePreservesPreviousDocument() throws Exception {
+        byte[] previous = new byte[] {71, 72, 73};
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-fail-create", true);
+        try {
+            storage.writeMetadata(new byte[] {74, 75, 76});
+            fail("Expected temporary document creation failure");
+        } catch (IOException expected) {
+            assertArrayEquals(previous, storage.readMetadata());
+        }
+    }
+
+    @Test
+    public void stagingWriteFailurePreservesPreviousDocument() throws Exception {
+        byte[] previous = new byte[] {81, 82, 83};
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-fail-write", true);
+        try {
+            storage.writeMetadata(new byte[] {84, 85, 86});
+            fail("Expected temporary document write failure");
+        } catch (IOException expected) {
+            assertArrayEquals(previous, storage.readMetadata());
+        }
+    }
+
+    @Test
+    public void failureMovingOriginalToBackupPreservesPreviousDocument() throws Exception {
+        byte[] previous = new byte[] {91, 92, 93};
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-fail-backup-move", true);
+        try {
+            storage.writeMetadata(new byte[] {94, 95, 96});
+            fail("Expected original-to-backup rename failure");
+        } catch (IOException expected) {
+            assertArrayEquals(previous, storage.readMetadata());
+        }
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertFalse(names.contains("world.rstw.bak"));
+        assertFalse(names.contains("world.rstw.tmp"));
+    }
+
+    @Test
+    public void backupCleanupFailureKeepsNewTargetReadable() throws Exception {
+        byte[] previous = new byte[] {101, 102, 103};
+        byte[] replacement = new byte[] {104, 105, 106};
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", true);
+
+        storage.writeMetadata(replacement);
+
+        assertArrayEquals(replacement, storage.readMetadata());
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertTrue(names.contains("world.rstw.bak"));
     }
 
     @Test
