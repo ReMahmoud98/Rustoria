@@ -125,6 +125,7 @@ pub struct TerrainRuntime {
 
 impl TerrainRuntime {
     pub fn new(seed: u64, config: StreamingConfig, mesh_budget: usize) -> Self {
+        let config = config.normalized();
         let mesh_capacity = config.max_loaded_chunks.saturating_mul(5);
         Self {
             generation_workers: GenerationWorkerPool::new(TerrainGenerator::new(seed)),
