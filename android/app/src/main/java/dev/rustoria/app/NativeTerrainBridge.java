@@ -52,6 +52,12 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeNextGpuRemoval(requireHandle(), positionOut);
     }
 
+    /** Records a single observed GL draw-to-draw interval in nanoseconds. */
+    public synchronized boolean recordFrameInterval(long intervalNanos) {
+        requireOwnerThread();
+        return nativeRecordFrameInterval(requireHandle(), intervalNanos);
+    }
+
     /** [samples, average microseconds, worst microseconds, estimated FPS × 1000]. */
     public synchronized int[] frameMetrics() {
         requireOwnerThread();
@@ -102,4 +108,5 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native boolean nativeNextGpuRemoval(long handle, int[] positionOut);
     private static native int[] nativeMemoryStats(long handle);
     private static native int[] nativeFrameMetrics(long handle);
+    private static native boolean nativeRecordFrameInterval(long handle, long intervalNanos);
 }
