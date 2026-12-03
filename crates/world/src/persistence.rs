@@ -240,6 +240,8 @@ mod tests {
     struct MemoryStorage {
         files: HashMap<WorldFile, Vec<u8>>,
         fail_writes: bool,
+        transaction_active: bool,
+        transactions_started: usize,
     }
 
     impl WorldStorage for MemoryStorage {
@@ -267,6 +269,18 @@ mod tests {
                 })
                 .collect())
         }
+
+        fn with_transaction<R>(
+            &mut self,
+            operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
+        ) -> Result<R, Self::Error> {
+            assert!(!self.transaction_active);
+            self.transaction_active = true;
+            self.transactions_started += 1;
+            let result = operation(self);
+            self.transaction_active = false;
+            result
+        }
     }
 
     fn metadata() -> WorldMetadata {
@@ -284,8 +298,12 @@ mod tests {
 
         assert_eq!(save_world(&mut storage, &mut world, metadata()), Ok(1));
         assert_eq!(world.dirty_chunk_count(), 0);
+        assert_eq!(storage.transactions_started, 1);
+        assert!(!storage.transaction_active);
 
         let (loaded_metadata, loaded_world) = load_world(&mut storage).unwrap();
+        assert_eq!(storage.transactions_started, 2);
+        assert!(!storage.transaction_active);
         assert_eq!(loaded_metadata, metadata());
         assert_eq!(loaded_world.chunk_count(), 1);
         assert_eq!(loaded_world.get_block(-62, 10, 115), Some(Block::GRASS));
