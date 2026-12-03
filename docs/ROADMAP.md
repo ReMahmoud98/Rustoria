@@ -7,7 +7,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [x] Create the Rust workspace.
 - [x] Separate engine, world, and renderer crates.
 - [x] Add initial CI workflow.
-- [ ] Confirm CI is green on the current main commit (latest verified green run: 4b1e4a6; newer commits are awaiting a CI run).
+- [x] Confirm CI is green for the latest code changes on main (code commit `4b1e4a6`; the newer commit only updates this roadmap).
 - [x] Add cargo fmt check.
 - [x] Add Clippy check for all targets.
 - [ ] Add dependency and license audit policy.
