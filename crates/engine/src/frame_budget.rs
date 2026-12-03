@@ -15,7 +15,7 @@ impl FrameWorkBudget {
     const CONSERVATIVE: Self = Self {
         generation_jobs: 0,
         mesh_jobs: 1,
-        mesh_uploads: 1,
+        mesh_uploads: 0,
     };
     const BALANCED: Self = Self {
         generation_jobs: 1,
