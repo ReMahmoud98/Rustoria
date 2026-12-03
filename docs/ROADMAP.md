@@ -1,10 +1,261 @@
+# Rustoria master roadmap
 
+This is the canonical task board for the project. Work proceeds in dependency order; a task is not complete merely because code compiles. Each milestone needs automated checks and, where relevant, a real-device acceptance test. Keep this file updated in every meaningful implementation batch.
 
-## Engine edit/save safety seam
+## Product rules and non-negotiable constraints
 
-- [x] Route block edits through `TerrainRuntime::set_block` so the changed chunk and loaded boundary neighbors are queued for remeshing.
-- [x] Mark edited chunks dirty in the streaming lifecycle so memory eviction refuses them.
-- [x] Accept a saved-revision acknowledgement only after the storage caller reports a successful durable write; newer edits remain dirty.
-- [ ] Connect this acknowledgement to the SAF persistence adapter and implement the gameplay autosave queue before enabling eviction in a playable world.
+- [ ] Keep Rustoria an independent clean-room voxel sandbox. Do not bundle Minecraft/Forge code, assets, branding, or Java mods.
+- [ ] Keep all user worlds and managed game files under shared internal storage: `Internal storage/Rustoria/` via SAF. Never silently use app-private storage or `Android/data`.
+- [ ] Preserve existing worlds through app upgrades, failed saves, permission loss, and interrupted writes.
+- [ ] ARMv7 / `armeabi-v7a` remains a first-class target; test on the Samsung Galaxy M13 4G / Android 14 when device access is available.
+- [ ] Do not expose settings until each option changes a real runtime behavior and survives restart.
+- [ ] Do not advertise performance gains without repeatable measurements on the target phone.
+- [ ] Do not ship a release APK until core acceptance gates pass. CI debug/smoke APKs are permitted for validation.
+- [ ] Keep gameplay work off the UI/render thread where possible; all queues and memory use must be bounded.
+- [ ] Every user-visible failure must be actionable and must not imply that data was saved when it was not.
 
-The engine API does not write files itself. Callers must only acknowledge the exact revision that was successfully persisted.
+## Milestone 0 — Repository health and delivery discipline
+
+- [x] Rust workspace formatting, check, Clippy, and unit-test workflow.
+- [x] Android ARMv7 native build and debug smoke-APK packaging in CI.
+- [x] Verify ELF32 ARM ABI, JNI exports, packaged native library, and APK debug signature.
+- [ ] Add CI artifact metadata (commit SHA, build variant, ABI) and document artifact retrieval.
+- [ ] Add Android instrumentation/smoke coverage for app launch, JNI load, and storage picker.
+- [ ] Add a repeatable emulator/device test checklist and attach test evidence per milestone.
+- [ ] Add dependency/license inventory and third-party notices before distributing builds.
+- [ ] Add crash-safe diagnostics export with user consent and without private world contents.
+
+**Acceptance gate:** `cargo fmt --all -- --check`, workspace check, Clippy with warnings denied, all workspace tests, ARMv7 shared-library verification, APK assembly/signature verification. Current baseline passed in CI run [47104316487](https://github.com/ReMahmoud98/Rustoria/actions/runs/47104316487).
+
+## Milestone 1 — Shared storage and durable world persistence
+
+### SAF adapter hardening
+- [x] Folder picker and persistable read/write URI permission.
+- [x] Prepare/reuse `Rustoria/Worlds`, `Mods`, and `Backups` under the selected shared internal-storage tree.
+- [x] Per-world Java SAF adapter for metadata/chunk read, write, and chunk listing.
+- [x] Temporary-document write, sync, backup/rename replacement, rollback, and backup recovery path.
+- [x] JNI-backed Rust `WorldStorage` adapter and isolated diagnostic round-trip.
+- [x] Confirm isolated Rust↔SAF diagnostic on the target ARMv7 phone (previously reported by user).
+- [ ] Test supported Android DocumentsProviders for create, query, rename, delete, open, sync, and persisted grants.
+- [ ] Fault-inject every write stage: temp creation, partial stream write, fsync, old-file rename, new-file rename, rollback, and backup restore.
+- [ ] Define cleanup policy for stale `.tmp` files; never delete the only recoverable `.bak` copy.
+- [ ] Handle duplicate document names and providers that change document IDs after rename.
+- [ ] Test permission revocation, re-selection, app restart, reboot, low storage, and provider unavailable.
+- [ ] Review 16 MiB per-file ceiling and replace with bounded streaming/chunked IO if format growth requires it.
+- [ ] Add storage adapter tests for malformed names, coordinate overflow, duplicate chunk coordinates, and oversized files.
+
+### World format and recovery
+- [x] Versioned world metadata and chunk codecs.
+- [x] Revision-aware chunk snapshot saving and dirty acknowledgement.
+- [x] Generic load-world validation and deterministic chunk enumeration.
+- [ ] Add a world manifest/save generation ID and format migration policy.
+- [ ] Add a journal or generation-manifest protocol so a multi-chunk save can recover after process death.
+- [ ] Define backup rotation and restore UI/API; verify backup before replacing current data.
+- [ ] Persist world display name, seed, terrain settings, creation time, last-played time, and format version.
+- [ ] Persist player position, orientation, selected slot, health/state if those systems are implemented, and last safe spawn.
+- [ ] Persist gameplay settings per world where appropriate.
+- [ ] Add load limits and validation to avoid excessive allocation from corrupt metadata or chunk lists.
+- [ ] Add corruption reporting with safe recovery choices; never silently overwrite damaged worlds.
+
+### Engine/runtime integration
+- [x] Guard block edits through `TerrainRuntime::set_block`; dirty chunks are protected from eviction.
+- [x] Save dirty chunks through generic `WorldStorage` and reconcile successful save lifecycle states.
+- [ ] Introduce an owned world-session API with explicit create, load, tick, edit, save, close, and dispose lifecycle.
+- [ ] Load persisted chunks into the session and register their streaming lifecycle as resident.
+- [ ] Connect the JNI SAF adapter to the owned session; use safe handle ownership and reject stale/double-disposed handles.
+- [ ] Keep JNI calls synchronous only within a valid Java call context; if storage runs on a worker, invoke JNI from that Java worker thread or attach it correctly.
+- [ ] Add a bounded single-writer save queue with coalescing by chunk coordinate and revision.
+- [ ] Snapshot immutable chunk revisions before queueing; acknowledge only the exact revision successfully committed.
+- [ ] Ensure failed/partial saves leave affected chunks dirty and non-evictable.
+- [ ] Save metadata and player state as part of explicit save/close; report partial failure honestly.
+- [ ] Add autosave interval, save-on-background, save-on-close, and manual save behavior.
+- [ ] Add shutdown timeout policy that never reports success if pending writes were dropped.
+- [ ] Add create → edit → save → close → process restart → reopen → verify block data acceptance test on device.
+- [ ] Verify the visible files exist under `Internal storage/Rustoria/Worlds/<world-id>/`.
+
+**Acceptance gate:** a real world survives app force-stop/restart and device reboot; metadata, chunk edits, and player state are restored; injected failures preserve the last valid save; no world data appears under `Android/data` or app-private directories.
+
+## Milestone 2 — World catalogue and playable world lifecycle
+
+- [ ] Replace the current "coming next" placeholder with a real world catalogue backed by SAF metadata.
+- [ ] Create-world flow: name validation, seed entry/random seed, world options, progress, cancel.
+- [ ] Prevent duplicate/unsafe world IDs; separate display name from storage ID.
+- [ ] Show existing worlds, last-played timestamp, seed, and recoverable backup/corruption state.
+- [ ] Add resume-last-world behavior from the launcher icon/home action.
+- [ ] First launch or no saved world: guide user to storage setup, then create a world.
+- [ ] Add loading screen with cancellable stages and clear error reporting.
+- [ ] Add world close/dispose path that stops workers, flushes saves, releases renderer resources, and returns to menu.
+- [ ] Add world deletion only behind explicit confirmation and a recoverable backup/trash policy.
+- [ ] Add rename/export/import only after the storage transaction model is reliable.
+- [ ] Add tests for empty catalogue, invalid metadata, missing chunks, duplicate names, and interrupted creation.
+
+**Acceptance gate:** create two worlds, switch between them, close/reopen each, and verify they remain isolated and intact.
+
+## Milestone 3 — Runtime scheduling and streaming
+
+- [x] Deterministic terrain generation foundation.
+- [x] Bounded chunk request queue and request deduplication.
+- [x] Player-center refresh reprioritizes queued generation.
+- [x] Cooperative cancellation tokens and cancelled-job slot release.
+- [x] Bounded generation/mesh budgets per runtime tick.
+- [x] Neighbor-aware greedy meshing and shared-boundary face suppression.
+- [x] Mesh invalidation after block edits/topology changes.
+- [x] Payload memory accounting and dirty-chunk eviction protection prototype.
+- [ ] Move chunk generation to a bounded worker pool; never generate full chunks synchronously on render thread.
+- [ ] Move meshing to bounded workers with immutable snapshots and generation/revision checks.
+- [ ] Add a main-thread completion queue for world insertion and GPU upload.
+- [ ] Prevent stale worker results from replacing newer chunk revisions.
+- [ ] Add cancellation checks within terrain generation and meshing loops, not only before/after jobs.
+- [ ] Separate urgent visible chunks from preload/background work.
+- [ ] Prioritize chunks by distance and view direction; avoid queue starvation.
+- [ ] Add load/unload hysteresis to prevent thrashing near view-distance boundaries.
+- [ ] Bound worker count by device CPU cores and a conservative memory estimate.
+- [ ] Implement memory-pressure callbacks and graceful quality reduction.
+- [ ] Protect dirty, saving, and in-flight chunks from eviction.
+- [ ] Add telemetry for queue depth, generation duration, mesh duration, cancellations, and evictions.
+
+**Acceptance gate:** moving rapidly across terrain does not grow queues without bound, stale jobs do not corrupt current state, and frame-thread work remains within a measured budget.
+
+## Milestone 4 — Real renderer and Android gameplay loop
+
+- [x] GLES2 context/device preview and touch-rotatable cube probe.
+- [x] CPU-side packed mesh and greedy meshing foundations.
+- [x] JNI terrain preview mesh transfer for a fixed 3×3 window.
+- [ ] Replace fixed preview activity with a gameplay surface owned by a world session.
+- [ ] Add renderer backend interface with explicit device capability detection.
+- [ ] Upload chunk meshes to GPU buffers incrementally; never upload an unbounded batch in one frame.
+- [ ] Add GPU mesh cache keyed by chunk coordinate and mesh revision.
+- [ ] Reuse VBO/IBO allocations and avoid per-frame large Java/Rust copies.
+- [ ] Add frustum/view-distance culling and distance-based chunk visibility.
+- [ ] Add depth testing, face winding/culling, camera matrices, and robust resize/surface recreation.
+- [ ] Add basic directional/ambient lighting with low-cost shader path for GLES2.
+- [ ] Add texture atlas/material lookup using original or properly licensed textures.
+- [ ] Add opaque and transparent render queues with correct sorting policy.
+- [ ] Add sky/fog/underwater or other effects only after base rendering is stable.
+- [ ] Add device loss/context recreation handling and resource cleanup.
+- [ ] Add render-thread ownership rules and prevent GL calls from worker threads.
+- [ ] Add on-device screenshots/video evidence for terrain, movement, edits, and reload.
+
+**Acceptance gate:** a real generated world is rendered from the session, the player can move, chunks stream around the camera, and surface recreation does not crash or lose world state.
+
+## Milestone 5 — Player, input, collision, and interaction
+
+- [ ] Define player state and coordinate conventions.
+- [ ] Implement camera yaw/pitch and touch-look with configurable sensitivity.
+- [ ] Add virtual joystick or touch movement controls with adjustable layout.
+- [ ] Add jump, gravity, grounded detection, and configurable movement speed.
+- [ ] Implement collision against solid blocks with swept/step-safe movement.
+- [ ] Prevent tunneling through terrain at low frame rates.
+- [ ] Add raycast targeting with reach limit.
+- [ ] Add block selection, placement, and removal through the engine edit API.
+- [ ] Ensure edits trigger dirty state, neighbor remeshing, and autosave.
+- [ ] Add pause/resume lifecycle and input focus handling.
+- [ ] Add keyboard/controller support only where reliable and testable.
+- [ ] Add control layout editor with reset-to-default.
+- [ ] Add accessibility options for button size, opacity, and sensitivity.
+
+**Acceptance gate:** player can spawn, walk, look, jump, collide, select and edit blocks; edits survive close/reopen.
+
+## Milestone 6 — Settings and user experience
+
+- [ ] Build a complete but staged settings system; expose only settings already wired to real behavior.
+- [ ] Persist global settings safely and migrate setting versions.
+- [ ] Graphics: view distance, render scale, frame cap, VSync policy, fog, lighting, particles, transparency.
+- [ ] Performance: worker budgets, generation budget, mesh budget, memory target, background throttling.
+- [ ] Particles: enable/disable, max count, spawn budget, gravity, lifetime/size presets, quality.
+- [ ] Controls: sensitivity, joystick size/opacity/position, button positions, invert axes.
+- [ ] HUD: show/hide elements, scale, opacity, safe-area positioning.
+- [ ] Audio: master/music/effects volumes and mute; only expose after audio mixer exists.
+- [ ] Add per-world overrides with clear global/default precedence.
+- [ ] Add settings validation and safe defaults for low-memory ARMv7 devices.
+- [ ] Add "reset settings" with confirmation.
+- [ ] Add live preview where rollback is possible.
+- [ ] Add localization infrastructure and Arabic/English UI pass.
+- [ ] Ensure no overlapping text/buttons on small screens and system insets are respected.
+
+**Acceptance gate:** every visible setting has a test proving it changes runtime behavior and persists after process restart.
+
+## Milestone 7 — Audio and game feedback
+
+- [ ] Choose a small, Android-compatible audio backend after ABI and licensing review.
+- [ ] Add bounded audio command queue and resource limits.
+- [ ] Add original or properly licensed sound assets.
+- [ ] Implement block interaction, footsteps, ambience, and UI feedback.
+- [ ] Add audio focus, interruption, mute, and lifecycle handling.
+- [ ] Add particle rendering only after CPU particle system is connected to the gameplay renderer.
+- [ ] Add quality scaling and hard caps for particles and audio voices.
+
+**Acceptance gate:** audio/particles remain optional, bounded, and do not cause frame spikes on ARMv7.
+
+## Milestone 8 — Content packs and extension API
+
+- [ ] Define a versioned Rustoria content-pack manifest and compatibility rules.
+- [ ] Support original textures, block definitions, recipes, and configuration data first.
+- [ ] Validate archive paths, sizes, duplicate entries, checksums, and decompression limits.
+- [ ] Install/update/remove packs transactionally under shared `Rustoria/Mods/`.
+- [ ] Keep per-world enabled-pack lists and deterministic load order.
+- [ ] Add dependency resolution with clear conflict messages.
+- [ ] Do not execute arbitrary native code from packs; document trust boundaries.
+- [ ] Add pack backup/rollback and corruption recovery.
+- [ ] Build a pack browser/library only after the format and installer are stable.
+- [ ] Add test packs made entirely from original/licensed content.
+
+**Acceptance gate:** valid packs install and load; malformed or incompatible packs fail without changing existing files.
+
+## Milestone 9 — Performance, reliability, and target-device validation
+
+- [x] Rolling CPU-observed frame interval metrics foundation.
+- [x] Chunk/mesh/particle payload memory accounting foundation.
+- [ ] Add frame-time percentiles (P50/P90/P95/P99), dropped-frame counts, and hitch markers.
+- [ ] Measure CPU generation, meshing, JNI transfer, GPU upload, and render timings separately.
+- [ ] Add device profile for ARMv7 low-memory phones without hard-coding a single model.
+- [ ] Create reproducible benchmark worlds/seeds and scripted camera paths.
+- [ ] Benchmark cold start, warm start, world create, world load, chunk generation, movement, save, and reopen.
+- [ ] Compare settings configurations using identical seeds and camera paths.
+- [ ] Record temperature/throttling and test sustained sessions, not only short bursts.
+- [ ] Add low-memory and storage-full fault tests.
+- [ ] Add stress tests for rapid movement, repeated edits, save contention, app background/foreground, and process death.
+- [ ] Fix all crashes, data loss, unbounded allocations, and queue starvation before tuning visuals.
+- [ ] Set evidence-based default view distance and worker budgets for ARMv7.
+- [ ] Do not claim a target FPS until multiple repeat runs support it.
+
+**Acceptance gate:** stable multi-minute gameplay on the target phone with no data loss, bounded memory/queues, and published measured frame-time results.
+
+## Milestone 10 — Release readiness
+
+- [ ] Complete all critical acceptance gates above.
+- [ ] Add app version/build metadata and migration tests.
+- [ ] Add signed release build and verify ARMv7 package contents.
+- [ ] Add privacy policy and data-handling disclosure if any network/analytics features are introduced.
+- [ ] Add attribution and third-party notices for every dependency/asset.
+- [ ] Add backup/restore instructions and storage permission troubleshooting.
+- [ ] Test upgrade from previous debug/release build without losing worlds.
+- [ ] Test fresh install, update, uninstall/reinstall policy, permission revocation, and backup restore.
+- [ ] Create release notes with known limitations and tested devices.
+- [ ] Keep release blocked if world recovery or save integrity tests fail.
+
+**Acceptance gate:** install, create, play, save, update, reopen, restore backup, and uninstall/reinstall behavior are documented and verified.
+
+## Current execution order (do not skip gates)
+
+1. Harden SAF document operations and failure recovery.
+2. Add world manifest/journal and persistence fault-injection tests.
+3. Introduce a safe owned world-session API and load existing chunks into runtime.
+4. Wire session save/load to the Java SAF adapter through JNI.
+5. Implement a bounded save worker and lifecycle autosave.
+6. Deliver world catalogue/create/open/close/reopen flows.
+7. Connect streaming workers and the real renderer.
+8. Add player movement, collision, and block interaction.
+9. Add settings UI only as each setting becomes functional.
+10. Validate sustained gameplay and persistence on the target ARMv7 phone.
+11. Add content packs/audio and release polish after the playable core is stable.
+
+## Definition of done for every implementation batch
+
+- [ ] Change is scoped and documented; no unrelated feature churn.
+- [ ] Rust formatting, check, Clippy, and relevant tests pass.
+- [ ] Android ARMv7 build/JNI/APK checks pass when native or Android code changes.
+- [ ] Failure paths and resource limits are tested.
+- [ ] User-visible claims match implemented behavior.
+- [ ] Roadmap and execution plan are updated with completed work and remaining limitations.
+- [ ] No final/release APK is declared ready solely because CI packaged a debug smoke APK.
