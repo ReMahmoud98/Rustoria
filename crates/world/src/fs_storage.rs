@@ -157,7 +157,7 @@ mod tests {
         world.insert_chunk(chunk);
         let metadata = WorldMetadata::new(77, TerrainConfig::default()).unwrap();
 
-        assert_eq!(save_world(&mut storage, &mut world, metadata), Ok(1));
+        assert_eq!(save_world(&mut storage, &mut world, metadata).unwrap(), 1);
         assert_eq!(world.dirty_chunk_count(), 0);
         let (loaded_metadata, loaded_world) = load_world(&storage).unwrap();
         assert_eq!(loaded_metadata, metadata);
