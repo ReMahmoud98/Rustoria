@@ -80,8 +80,19 @@ impl GenerationWorkerPool {
         max_results: usize,
     ) -> Vec<GenerationWorkerResult> {
         let mut completed = Vec::with_capacity(max_results);
+        self.drain_completed_into(max_results, &mut completed);
+        completed
+    }
+
+    /// Drains into reusable runtime storage to avoid allocating on each tick.
+    pub(crate) fn drain_completed_into(
+        &self,
+        max_results: usize,
+        completed: &mut Vec<GenerationWorkerResult>,
+    ) -> usize {
+        completed.clear();
         let Some(receiver) = self.result_receiver.as_ref() else {
-            return completed;
+            return 0;
         };
         for _ in 0..max_results {
             match receiver.try_recv() {
@@ -89,7 +100,7 @@ impl GenerationWorkerPool {
                 Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
             }
         }
-        completed
+        completed.len()
     }
 }
 
