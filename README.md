@@ -8,7 +8,7 @@ The long-term design aims to recreate selected gameplay systems associated with 
 
 **Prototype 0.1 — engine foundations and Android shell.** The repository contains Rust crates for voxel-world primitives, versioned world/chunk codecs, save/load orchestration, and a desktop/test filesystem adapter. The Android ARMv7 diagnostic APK now has a Rustoria-branded landing screen and launcher icon, and attempts a JNI smoke check at startup.
 
-This is **not a playable game**: there is no renderer, first 3D frame, world creation/list, player, gameplay loop, or Android save integration yet. The planned mod system is for original Rustoria content packs, not direct Forge compatibility. The current home screen is a progress/status shell, not a finished game menu. Android shared-storage access must use SAF; world data must stay in the user's selected shared internal-storage folder under `Rustoria/`, never `Android/data` or app-private storage.
+This is **not a playable game**. The Android shell now includes a GLES2 device-preview screen that draws a touch-rotatable colored cube, and the Rust↔SAF diagnostic passed on the user's phone. That preview is an isolated graphics probe, not the Rust engine renderer: world creation/listing, terrain rendering, player controls, gameplay loop, and gameplay save/load integration are still missing. The planned mod system is for original Rustoria content packs, not direct Forge compatibility. The current home screen is a progress/status shell, not a finished game menu. Android shared-storage access must use SAF; world data must stay in the user's selected shared internal-storage folder under `Rustoria/`, never `Android/data` or app-private storage.
 
 ## Product priorities
 
@@ -33,7 +33,7 @@ cargo test --workspace
 cargo check --workspace
 ```
 
-The Android debug APK is built by the GitHub Actions workflow. A successful CI package check does not prove the app works on a physical phone; ARMv7 installation, JNI loading, and lifecycle behavior still require device testing. Android world storage is not implemented yet. See `docs/ANDROID_STORAGE.md` and `docs/ANDROID_ARMV7.md`.
+The Android debug APK is packaged by the GitHub Actions workflow. CI packaging does not prove the GLES2 cube preview works on the physical phone; that screen still needs a device check. The isolated SAF/JNI round-trip has passed on the user's phone, but gameplay world creation and save/load are not connected yet. See `docs/ANDROID_STORAGE.md` and `docs/ANDROID_ARMV7.md`.
 
 ## Principles
 
