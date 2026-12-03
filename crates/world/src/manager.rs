@@ -355,6 +355,15 @@ impl ChunkStreamingManager {
             .count()
     }
 
+    /// Signals every active generation worker to stop before runtime teardown.
+    pub fn cancel_all_generation_jobs(&mut self) {
+        for tracked in self.tracked.values_mut() {
+            if let Some(token) = &tracked.cancellation {
+                token.cancel();
+            }
+        }
+    }
+
     fn transition(
         &mut self,
         position: ChunkPosition,
