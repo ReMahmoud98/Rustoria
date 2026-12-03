@@ -7,7 +7,7 @@ use crate::{
     commit_snapshot, load_snapshot_for_manifest, Block, BlockEditError, BlockEditOutcome,
     Chunk, ChunkPosition, GenerationWorldStorage, SnapshotBuildError, SnapshotCommitError,
     SnapshotLoadError, World, WorldManifest, WorldManifestError, WorldMetadata, WorldSnapshot,
-    MAX_WORLD_GENERATION,
+    MAX_WORLD_GENERATION, MAX_SNAPSHOT_CHUNKS,
 };
 
 #[derive(Debug, PartialEq)]
@@ -100,6 +100,17 @@ impl WorldSession {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
+        let position = chunk.position();
+        if self.world.get_chunk(position).is_none()
+            && self.world.chunk_count() >= MAX_SNAPSHOT_CHUNKS
+        {
+            return Err(WorldSessionError::SnapshotBuild(
+                SnapshotBuildError::TooManyChunks {
+                    found: self.world.chunk_count().saturating_add(1),
+                    maximum: MAX_SNAPSHOT_CHUNKS,
+                },
+            ));
+        }
         self.world.insert_chunk(chunk);
         self.snapshot_dirty = true;
         Ok(())
@@ -152,6 +163,14 @@ impl WorldSession {
             && self.world.dirty_chunk_count() == 0
         {
             return Ok(self.committed_generation);
+        }
+        if self.world.chunk_count() > MAX_SNAPSHOT_CHUNKS {
+            return Err(WorldSessionError::SnapshotBuild(
+                SnapshotBuildError::TooManyChunks {
+                    found: self.world.chunk_count(),
+                    maximum: MAX_SNAPSHOT_CHUNKS,
+                },
+            ));
         }
         let generation = self
             .committed_generation
@@ -276,6 +295,24 @@ mod tests {
         session.insert_chunk(Chunk::new(position)).unwrap();
         session.edit_block(-1, 3, 33, Block::STONE).unwrap();
         session
+    }
+
+    #[test]
+    fn session_rejects_new_chunks_after_full_snapshot_limit() {
+        let mut session = WorldSession::create(metadata());
+        for x in 0..MAX_SNAPSHOT_CHUNKS {
+            session
+                .insert_chunk(Chunk::new(ChunkPosition { x: x as i32, z: 0 }))
+                .unwrap();
+        }
+        let extra = ChunkPosition { x: MAX_SNAPSHOT_CHUNKS as i32, z: 0 };
+        assert!(matches!(
+            session.insert_chunk(Chunk::new(extra)),
+            Err(WorldSessionError::SnapshotBuild(
+                SnapshotBuildError::TooManyChunks { found, maximum }
+            )) if found == MAX_SNAPSHOT_CHUNKS + 1 && maximum == MAX_SNAPSHOT_CHUNKS
+        ));
+        assert_eq!(session.world().chunk_count(), MAX_SNAPSHOT_CHUNKS);
     }
 
     #[test]
