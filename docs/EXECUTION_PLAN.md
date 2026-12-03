@@ -26,10 +26,11 @@ counts as implementation.
 | Versioned metadata and chunk codecs | Done (baseline) | Strict in-memory binary codecs |
 | Save/load orchestration | Done (baseline) | Metadata/chunk save, dirty chunk saves, world load |
 | Desktop filesystem adapter | Done (baseline) | Atomic temp-file replacement and filesystem tests |
+| Android launcher shell | Implemented (placeholder) | Branded status screen, icon, JNI smoke check; not a playable game |
 | Android shared-storage integration | Not started | SAF picker, persisted URI grants, SAF adapter, device test |
 | Whole-world crash recovery | Not started | Multi-file journal/manifest and recovery tests |
-| ARMv7 Android APK packaging | CI verified | Debug APK builds; embedded ELF32 ARM and JNI symbols plus APK signature verified; physical phone test pending |
-| Renderer and playable game | Not started | No selected backend, first frame, or gameplay loop yet |
+| ARMv7 Android APK packaging | Previously CI verified | Updated branded APK still needs CI and physical phone verification |
+| Renderer and playable game | Not started | No selected backend, first frame, world UI, or gameplay loop yet |
 
 ## Ordered phases and acceptance gates
 
@@ -45,29 +46,29 @@ counts as implementation.
 | 7 | Terrain | ARMv7 generation benchmarks; caves; biomes; structures; deterministic reload tests | Terrain features deterministic and within measured CPU/memory budgets | In progress |
 | 8 | Player and gameplay | Player state; camera; movement; collision; gravity; targeting; block interaction; hotbar | A player can enter, move through, edit, save, and reload a world | Not started |
 | 9 | Modding | Data-driven content first; manifest; namespaced IDs; dependency/load-order validation; sandbox limits; compatibility version | Sample content mod loads safely with clear conflict/error reporting | Not started |
-| 10 | UI, audio, accessibility | Main menu; world list/create; settings; touch controls; audio; Arabic/English; RTL | Complete navigable interface tested on target display and touch input | Not started |
+| 10 | UI, audio, accessibility | Branded prototype status screen exists; next: navigable main menu, world list/create, settings, touch controls, audio, Arabic/English, RTL | Complete navigable interface tested on target display and touch input | In progress (placeholder only) |
 | 11 | Quality and release | ARMv7 profiling; long-session/thermal tests; crash diagnostics; APK size/startup; compatibility matrix; release signing | Release checklist passes on physical target device and known limitations are published | Not started |
 
 ## Verified ARMv7 native build and APK
 
 The native library cross-build passed in workflow run
 [47062240911](https://github.com/ReMahmoud98/Rustoria/actions/runs/47062240911).
-The subsequent Android smoke APK build passed in workflow run
+The previous Android smoke APK build passed in workflow run
 [47063637273](https://github.com/ReMahmoud98/Rustoria/actions/runs/47063637273).
-Both desktop checks and Android ARMv7 job succeeded in the latter run.
+Both desktop checks and the Android ARMv7 job succeeded in that run.
 
-The APK job verified the JNI symbols, packaged
+The previous APK job verified the JNI symbols, packaged
 lib/armeabi-v7a/librustoria_engine.so, checked the packaged binary again as
 ELF32 / ARM, validated the application ID and debug APK signature, and uploaded
 artifact rustoria-armv7-smoke-apk. This is static build/package verification,
-not a real-phone runtime test.
+not a real-phone runtime test. The latest branded-screen changes still need a
+fresh CI build and physical-device validation.
 
 ## Detailed next actions
 
-1. Install the generated debug APK on a physical ARMv7 phone and confirm the
-   activity launches and the JNI smoke marker is displayed.
-2. Record and fix any install, launch, or native-linker failures; repeat CI.
-3. Test pause/resume, shutdown, and Android lifecycle behavior on the device.
+1. Build the updated branded ARMv7 debug APK and inspect its contents and signature.
+2. Install it on a physical ARMv7 phone and confirm the icon, landing screen, and JNI status.
+3. Test pause/resume, shutdown, touch, and Android lifecycle behavior on the device.
 4. Implement the SAF folder picker, persisted URI grant, and Android
    WorldStorage adapter using the already-tested logical file contract.
 5. Add a world manifest/journal and fault-injection recovery tests before claiming
