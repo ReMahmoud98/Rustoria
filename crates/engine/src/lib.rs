@@ -10,8 +10,6 @@ pub use rustoria_world as world;
 #[cfg(any(target_os = "android", test))]
 use rustoria_renderer::{build_chunk_mesh_greedy_with_neighbors, ChunkNeighbors};
 #[cfg(any(target_os = "android", test))]
-use rustoria_renderer::build_chunk_mesh_greedy;
-#[cfg(any(target_os = "android", test))]
 use rustoria_world::{ChunkPosition, TerrainGenerator};
 
 #[cfg(target_os = "android")]
@@ -70,8 +68,12 @@ fn preview_terrain_vertices(seed: u64, center_x: i32, center_z: i32) -> Vec<f32>
     let mut chunks = Vec::with_capacity(9);
     for dz in -1..=1 {
         for dx in -1..=1 {
-            let Some(x) = center_x.checked_add(dx) else { return Vec::new(); };
-            let Some(z) = center_z.checked_add(dz) else { return Vec::new(); };
+            let Some(x) = center_x.checked_add(dx) else {
+                return Vec::new();
+            };
+            let Some(z) = center_z.checked_add(dz) else {
+                return Vec::new();
+            };
             let Ok(chunk) = generator.generate_chunk(ChunkPosition { x, z }) else {
                 return Vec::new();
             };
@@ -81,10 +83,26 @@ fn preview_terrain_vertices(seed: u64, center_x: i32, center_z: i32) -> Vec<f32>
 
     let mut vertices = Vec::new();
     for index in 0..chunks.len() {
-        let west = (index % 3 > 0).then(|| &chunks[index - 1]);
-        let east = (index % 3 < 2).then(|| &chunks[index + 1]);
-        let north = (index / 3 > 0).then(|| &chunks[index - 3]);
-        let south = (index / 3 < 2).then(|| &chunks[index + 3]);
+        let west = if index % 3 > 0 {
+            Some(&chunks[index - 1])
+        } else {
+            None
+        };
+        let east = if index % 3 < 2 {
+            Some(&chunks[index + 1])
+        } else {
+            None
+        };
+        let north = if index / 3 > 0 {
+            Some(&chunks[index - 3])
+        } else {
+            None
+        };
+        let south = if index / 3 < 2 {
+            Some(&chunks[index + 3])
+        } else {
+            None
+        };
         let mesh = build_chunk_mesh_greedy_with_neighbors(
             &chunks[index],
             ChunkNeighbors { west, east, north, south },
@@ -123,10 +141,11 @@ pub extern "system" fn Java_dev_rustoria_app_GlesPreviewActivity_nativeTerrainMe
     center_x: jint,
     center_z: jint,
 ) -> jfloatArray {
-    let result = std::panic::catch_unwind(|| {
-        preview_terrain_vertices(seed as u64, center_x, center_z)
-    });
-    let Ok(vertices) = result else { return std::ptr::null_mut(); };
+    let result =
+        std::panic::catch_unwind(|| preview_terrain_vertices(seed as u64, center_x, center_z));
+    let Ok(vertices) = result else {
+        return std::ptr::null_mut();
+    };
     if vertices.is_empty() || vertices.len() > i32::MAX as usize {
         return std::ptr::null_mut();
     }
@@ -148,6 +167,20 @@ mod preview_tests {
         assert!(!vertices.is_empty());
         assert_eq!(vertices.len() % 18, 0);
         assert!(vertices.iter().all(|value| value.is_finite()));
+        assert!(vertices.iter().step_by(6).all(|value| (-1.1..=1.1).contains(value)));
+    }
+
+    #[test]
+    fn terrain_window_rejects_chunk_coordinate_overflow() {
+        assert!(preview_terrain_vertices(1, i32::MAX, 0).is_empty());
+        assert!(preview_terrain_vertices(1, 0, i32::MIN).is_empty());
+    }
+
+    #[test]
+    fn terrain_window_is_deterministic_for_the_same_seed_and_center() {
+        let first = preview_terrain_vertices(77, -2, 3);
+        let second = preview_terrain_vertices(77, -2, 3);
+        assert_eq!(first, second);
     }
 }
 
