@@ -52,6 +52,7 @@ pub struct ParticleTickReport {
 pub struct ParticleSystem {
     settings: ParticleSettings,
     particles: Vec<Particle>,
+    spawned_this_tick: usize,
 }
 
 impl ParticleSystem {
@@ -60,6 +61,7 @@ impl ParticleSystem {
         Self {
             settings,
             particles: Vec::with_capacity(capacity),
+            spawned_this_tick: 0,
         }
     }
 
@@ -88,16 +90,18 @@ impl ParticleSystem {
             || !particle.is_valid()
             || self.particles.len() >= self.settings.max_particles
             || self.particles.len() >= self.particles.capacity()
-            || self.particles.len() >= self.settings.spawn_budget_per_tick
+            || self.spawned_this_tick >= self.settings.spawn_budget_per_tick
         {
             return false;
         }
         self.particles.push(particle);
+        self.spawned_this_tick += 1;
         true
     }
 
     /// Advances simulation with a bounded delta to avoid large catch-up spikes.
     pub fn tick(&mut self, delta_seconds: f32) -> ParticleTickReport {
+        self.spawned_this_tick = 0;
         if !self.settings.enabled {
             return ParticleTickReport::default();
         }
