@@ -106,8 +106,18 @@ impl ChunkStreamingManager {
                 _ => true,
             }
         });
-        self.generation_queue
-            .retain(|position| self.tracked.contains_key(position));
+        // Rebuild pending order from the latest center so movement reprioritizes
+        // queued work without disturbing jobs already running.
+        self.generation_queue.clear();
+        for request in &requests {
+            if self
+                .tracked
+                .get(&request.position)
+                .is_some_and(|tracked| tracked.lifecycle == ChunkLifecycle::Requested)
+            {
+                self.generation_queue.push_back(request.position);
+            }
+        }
 
         let mut added = 0;
         let queue_limit = self.config.max_loaded_chunks;
@@ -284,6 +294,20 @@ mod tests {
             max_loaded_chunks: 128,
             max_generation_jobs: 2,
         }
+    }
+
+    #[test]
+    fn refresh_reprioritizes_queued_work_after_player_moves() {
+        let mut manager = ChunkStreamingManager::new(config());
+        let first_center = ChunkPosition { x: 0, z: 0 };
+        let next_center = ChunkPosition { x: 20, z: 0 };
+
+        manager.refresh(first_center);
+        manager.refresh(next_center);
+
+        let jobs = manager.take_generation_jobs(1);
+        assert_eq!(jobs.len(), 1);
+        assert_eq!(jobs[0].request.position, next_center);
     }
 
     #[test]
