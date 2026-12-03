@@ -197,7 +197,7 @@ final class WorldDocumentStorage {
         try {
             installed = renameDocument(temporary, name);
         } catch (IOException installError) {
-            rollbackPreviousSave(backup, backupName, oldMoved, installError);
+            rollbackPreviousSave(backup, name, backupName, oldMoved, installError);
             deleteDocumentQuietly(temporary);
             throw installError;
         }
@@ -213,12 +213,12 @@ final class WorldDocumentStorage {
     }
 
     private void rollbackPreviousSave(
-            Uri backup, String backupName, boolean oldMoved, IOException installError)
+            Uri backup, String originalName, String backupName,
+            boolean oldMoved, IOException installError)
             throws IOException {
         if (!oldMoved) return;
         try {
-            Uri restored = renameDocument(backup, "world.rstw".equals(backupName)
-                    ? "world.rstw" : backupName.replace(".bak", ""));
+            Uri restored = renameDocument(backup, originalName);
             if (restored == null) {
                 throw new IOException("The previous save remains recoverable as " + backupName + ".");
             }
