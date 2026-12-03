@@ -33,7 +33,10 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Before
     public void setUp() throws Exception {
-        context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        // The test provider is declared by the instrumentation APK. Use its context
+        // so the provider and ContentResolver share the same UID; the provider still
+        // declares MANAGE_DOCUMENTS as required by Android's DocumentsProvider contract.
+        context = InstrumentationRegistry.getInstrumentation().getContext();
         TestDocumentsProvider.reset(context);
         treeUri = DocumentsContract.buildTreeDocumentUri(
                 TestDocumentsProvider.AUTHORITY, TestDocumentsProvider.ROOT_ID);
@@ -262,7 +265,6 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     private Set<String> listWorldDocumentNames() throws Exception {
-        // Resolve the world directory by walking the provider's visible tree.
         Uri rootChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, TestDocumentsProvider.ROOT_ID);
         Uri rustoria = findChild(rootChildren, "Rustoria");
