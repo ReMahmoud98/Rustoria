@@ -1,33 +1,185 @@
 package dev.rustoria.app;
 
 import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 public final class MainActivity extends Activity {
+    private static final int BG = Color.rgb(10, 15, 24);
+    private static final int PANEL = Color.rgb(20, 29, 43);
+    private static final int PANEL_ALT = Color.rgb(25, 37, 53);
+    private static final int TEXT = Color.rgb(239, 245, 250);
+    private static final int MUTED = Color.rgb(151, 166, 184);
+    private static final int ACCENT = Color.rgb(73, 211, 184);
+
+    private String engineStatus;
+    private boolean engineLoaded;
+
     private static native int nativeSmoke();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        getWindow().getDecorView().setSystemUiVisibility(0);
 
-        TextView status = new TextView(this);
-        status.setTextSize(18.0f);
-        status.setPadding(32, 48, 32, 32);
+        checkNativeEngine();
+        setContentView(buildHomeScreen());
+    }
 
+    private void checkNativeEngine() {
         try {
             System.loadLibrary("rustoria_engine");
             int marker = nativeSmoke();
-            if (marker == 0x52535452) {
-                status.setText("Rustoria native engine loaded successfully.\nARMv7 JNI smoke test passed.");
-            } else {
-                status.setText("Native library loaded, but the smoke marker was unexpected: 0x"
-                        + Integer.toHexString(marker));
-            }
-        } catch (LinkageError error) {
-            status.setText("Rustoria native load failed:\n" + error);
+            engineLoaded = marker == 0x52535452;
+            engineStatus = engineLoaded
+                    ? "Native engine connected · ARMv7 JNI check passed"
+                    : "Library loaded, but the native check returned an unexpected value";
+        } catch (LinkageError | RuntimeException error) {
+            engineLoaded = false;
+            engineStatus = "Native engine is not available: " + error.getClass().getSimpleName();
         }
+    }
 
-        setContentView(status);
+    private View buildHomeScreen() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(BG);
+
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(24), dp(28), dp(24), dp(28));
+        scroll.addView(page);
+
+        LinearLayout brandRow = new LinearLayout(this);
+        brandRow.setGravity(Gravity.CENTER_VERTICAL);
+        brandRow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView mark = text("R", 25, TEXT, true);
+        mark.setGravity(Gravity.CENTER);
+        mark.setBackground(round(ACCENT, 18));
+        brandRow.addView(mark, new LinearLayout.LayoutParams(dp(52), dp(52)));
+
+        LinearLayout brandCopy = new LinearLayout(this);
+        brandCopy.setOrientation(LinearLayout.VERTICAL);
+        brandCopy.setPadding(dp(14), 0, 0, 0);
+        brandCopy.addView(text("RUSTORIA", 17, TEXT, true));
+        brandCopy.addView(text("ANDROID · EARLY BUILD", 10, MUTED, true));
+        brandRow.addView(brandCopy, new LinearLayout.LayoutParams(0, -2, 1));
+        page.addView(brandRow);
+
+        TextView version = text("PROTOTYPE 0.1.0", 11, ACCENT, true);
+        version.setPadding(dp(12), dp(8), dp(12), dp(8));
+        version.setBackground(round(Color.rgb(19, 55, 55), 30));
+        LinearLayout.LayoutParams versionParams = new LinearLayout.LayoutParams(-2, -2);
+        versionParams.topMargin = dp(34);
+        page.addView(version, versionParams);
+
+        TextView headline = text("A new world\nbegins here.", 34, TEXT, true);
+        headline.setLineSpacing(dp(2), 1.0f);
+        LinearLayout.LayoutParams headlineParams = new LinearLayout.LayoutParams(-1, -2);
+        headlineParams.topMargin = dp(16);
+        page.addView(headline, headlineParams);
+
+        TextView intro = text(
+                "Rustoria is an independent voxel sandbox, built with Rust and designed for Android.",
+                15, MUTED, false);
+        intro.setLineSpacing(dp(5), 1.0f);
+        LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(-1, -2);
+        introParams.topMargin = dp(12);
+        page.addView(intro, introParams);
+
+        LinearLayout engineCard = card();
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
+        cardParams.topMargin = dp(30);
+        page.addView(engineCard, cardParams);
+        engineCard.addView(text("ENGINE CONNECTION", 11, MUTED, true));
+        TextView engineTitle = text(engineLoaded ? "Engine is connected" : "Engine check needs attention",
+                19, TEXT, true);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(-1, -2);
+        titleParams.topMargin = dp(12);
+        engineCard.addView(engineTitle, titleParams);
+        TextView engineDetail = text(engineStatus, 13, engineLoaded ? ACCENT : Color.rgb(255, 185, 120), false);
+        engineDetail.setLineSpacing(dp(4), 1.0f);
+        LinearLayout.LayoutParams detailParams = new LinearLayout.LayoutParams(-1, -2);
+        detailParams.topMargin = dp(8);
+        engineCard.addView(engineDetail, detailParams);
+
+        TextView worldsHeading = text("YOUR GAME", 11, MUTED, true);
+        LinearLayout.LayoutParams worldsParams = new LinearLayout.LayoutParams(-1, -2);
+        worldsParams.topMargin = dp(30);
+        page.addView(worldsHeading, worldsParams);
+
+        LinearLayout worldsCard = card();
+        LinearLayout.LayoutParams worldsCardParams = new LinearLayout.LayoutParams(-1, -2);
+        worldsCardParams.topMargin = dp(12);
+        page.addView(worldsCard, worldsCardParams);
+        worldsCard.addView(text("Worlds", 19, TEXT, true));
+        TextView worldsDetail = text(
+                "World creation and the 3D renderer are still under development. No playable world is available in this build.",
+                13, MUTED, false);
+        worldsDetail.setLineSpacing(dp(4), 1.0f);
+        LinearLayout.LayoutParams worldsDetailParams = new LinearLayout.LayoutParams(-1, -2);
+        worldsDetailParams.topMargin = dp(8);
+        worldsCard.addView(worldsDetail, worldsDetailParams);
+        TextView unavailable = text("WORLD SYSTEM — COMING NEXT", 10, MUTED, true);
+        unavailable.setGravity(Gravity.CENTER);
+        unavailable.setPadding(dp(12), dp(12), dp(12), dp(12));
+        unavailable.setBackground(round(PANEL_ALT, 12));
+        LinearLayout.LayoutParams unavailableParams = new LinearLayout.LayoutParams(-1, -2);
+        unavailableParams.topMargin = dp(18);
+        worldsCard.addView(unavailable, unavailableParams);
+
+        LinearLayout nextCard = card();
+        LinearLayout.LayoutParams nextParams = new LinearLayout.LayoutParams(-1, -2);
+        nextParams.topMargin = dp(12);
+        page.addView(nextCard, nextParams);
+        nextCard.addView(text("What comes next", 17, TEXT, true));
+        nextCard.addView(text(
+                "Shared-storage access, world saving, the first rendered frame, then player controls.",
+                13, MUTED, false));
+
+        TextView footer = text("RUSTORIA IS A WORK IN PROGRESS · BUILT FOR ARMv7", 10, MUTED, true);
+        footer.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(-1, -2);
+        footerParams.topMargin = dp(30);
+        page.addView(footer, footerParams);
+
+        return scroll;
+    }
+
+    private LinearLayout card() {
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(dp(18), dp(18), dp(18), dp(18));
+        layout.setBackground(round(PANEL, 18));
+        return layout;
+    }
+
+    private TextView text(String value, float size, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        view.setTypeface(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL);
+        return view;
+    }
+
+    private GradientDrawable round(int color, int radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radius));
+        return drawable;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 }
