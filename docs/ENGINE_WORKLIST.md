@@ -93,6 +93,14 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Native session close now enforces the same owner-thread rule as other bridge operations.
 - No build, test, CI, or device validation has been run; JNI ABI compatibility and ARMv7 behavior remain unverified.
 
+## Phase C implementation notes (validation pending)
+
+- Runtime tick now reuses preallocated buffers for generation completions/jobs, mesh completions, pending mesh positions, and chunk-coordinate scans. Worker-pool drain APIs accept caller-owned vectors.
+- Chunk streaming refresh reuses its request vector and desired-position set; the public sorted coordinate API retains its behavior while runtime eviction uses an unsorted reusable snapshot.
+- Mesh impact enqueue no longer constructs temporary vectors. Mesh submission now requeues the current and all remaining pending positions if the worker queue saturates, closing a previously identified work-loss path.
+- Added an unexecuted planner regression test confirming reusable-buffer output matches the owned-return API and retains capacity.
+- This is source-level allocation/workflow hardening only; no frame-time or allocation measurements have been taken.
+
 ## Current checkpoint
 
 - [x] Reusable bounded direct-buffer mesh transfer is present; Rust scratch bytes are copied synchronously under the session lock.
