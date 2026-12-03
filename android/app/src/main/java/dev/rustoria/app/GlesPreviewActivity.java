@@ -21,7 +21,7 @@ import javax.microedition.khronos.opengles.GL10;
 public final class GlesPreviewActivity extends Activity {
     private static native float[] nativeTerrainMesh(long seed, int centerX, int centerZ);
     private GLSurfaceView surface;
-    private CubeRenderer renderer;
+    private TerrainRenderer renderer;
     private float lastX;
     private float lastY;
 
