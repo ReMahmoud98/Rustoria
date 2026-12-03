@@ -6,7 +6,9 @@
 
 pub use rustoria_renderer as renderer;
 pub use rustoria_world as world;
+pub use frame_metrics::{FrameMetrics, FrameTimeWindow};
 
+pub mod frame_metrics;
 pub mod terrain_runtime;
 
 #[cfg(any(target_os = "android", test))]
