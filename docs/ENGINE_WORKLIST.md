@@ -117,6 +117,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Greedy CPU meshing now supports cooperative shutdown checks between face slices. MeshWorkerPool signals shutdown before closing channels, so active jobs abort at the next slice and queued jobs do not begin; the renderer and engine cancellation regression tests are source-only and unexecuted.
 - Mesh memory estimation distinguishes snapshot storage for every in-flight job from result storage for at most twice the fixed worker count (bounded result channel plus worker-held outputs). An unexecuted regression test checks that queued jobs do not multiply the full result reserve.
 - StreamingConfig now normalizes view radius, preload margin, resident-chunk count (hard cap 1,024), and generation concurrency (hard cap 4) before planner, manager, or runtime allocations. Zero budgets remain supported as explicit disabled settings; an unexecuted boundary test covers maximum integer inputs.
+- ParticleSystem and MeshBuildQueue now clamp caller-supplied capacities before their initial allocations (16,384 particles and 8,192 queued mesh positions maximum). Runtime mesh-result scratch capacity was reduced to match the newly bounded result channel.
 - Mesh snapshot revisions and epoch checks remain in place; the complete cancellation/eviction race audit and worker shutdown timing still require focused tests.
 
 ## Current checkpoint
