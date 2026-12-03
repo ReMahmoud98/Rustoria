@@ -378,20 +378,22 @@ impl TerrainRuntime {
             total.saturating_add(mesh.allocated_bytes())
         });
         let particle_payload_bytes = self.particles.allocated_bytes();
-        // A generation job can retain one chunk. A mesh job can retain the
-        // target plus four horizontal neighbor snapshots. This deliberately
-        // overestimates shared/empty snapshots to keep the mobile budget safe.
+        // Every queued/active mesh job owns up to five chunk snapshots, but
+        // only active workers can simultaneously own a completed CPU mesh.
+        // Charge result storage to at most the fixed worker count, not every
+        // queued job, to avoid turning queue depth into fictitious RAM use.
+        let mesh_jobs = self.mesh_jobs_in_flight.len();
+        let mesh_snapshot_bytes = mesh_jobs
+            .saturating_mul(ESTIMATED_CHUNK_BYTES.saturating_mul(5));
+        let active_mesh_results = mesh_jobs.min(MOBILE_MESH_WORKERS);
+        let mesh_result_bytes =
+            active_mesh_results.saturating_mul(ESTIMATED_MESH_RESULT_BYTES);
         let worker_payload_bytes = self
             .generation_jobs_in_flight
             .len()
             .saturating_mul(ESTIMATED_CHUNK_BYTES)
-            .saturating_add(
-                self.mesh_jobs_in_flight.len().saturating_mul(
-                    ESTIMATED_CHUNK_BYTES
-                        .saturating_mul(5)
-                        .saturating_add(ESTIMATED_MESH_RESULT_BYTES),
-                ),
-            );
+            .saturating_add(mesh_snapshot_bytes)
+            .saturating_add(mesh_result_bytes);
         TerrainMemoryStats {
             chunk_payload_bytes,
             mesh_payload_bytes,
@@ -1156,7 +1158,27 @@ mod tests {
             .insert(ChunkPosition::default(), 1);
         let with_mesh_job = runtime.memory_stats().worker_payload_bytes;
 
-        assert!(with_mesh_job >= baseline + 8 * 1024 * 1024);
+        assert!(
+            with_mesh_job >= baseline + 8 * 1024 * 1024,
+            "one active mesh job must reserve its result allowance"
+        );
+
+        for index in 1..6 {
+            runtime.mesh_jobs_in_flight.insert(
+                ChunkPosition { x: index, z: 0 },
+                1,
+            );
+        }
+        let with_queued_jobs = runtime.memory_stats().worker_payload_bytes;
+        let expected_result_reserve = MOBILE_MESH_WORKERS * 8 * 1024 * 1024;
+        assert!(
+            with_queued_jobs >= baseline + expected_result_reserve,
+            "result allowance must cover every active worker"
+        );
+        assert!(
+            with_queued_jobs < baseline + 6 * 8 * 1024 * 1024,
+            "queued jobs must not be charged as active mesh results"
+        );
     }
 
     #[test]
