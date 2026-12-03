@@ -228,4 +228,4 @@ The persistence orchestration is covered by in-memory adapter tests. The non-And
 
 ## Execution-plan control
 
-The ordered phases, task dependencies, acceptance gates, and change-control rules are tracked in `docs/EXECUTION_PLAN.md`. The next code verification after persistence orchestration is CI for commit `3a7fcb2`; do not use the earlier green run as proof for that later code change.
+The ordered phases, task dependencies, acceptance gates, and change-control rules are tracked in `docs/EXECUTION_PLAN.md`. Persistence orchestration commit `3a7fcb2` passed CI run `47060651632` with 63 world tests. The ordered task sequence and acceptance gates are in `docs/EXECUTION_PLAN.md`.
