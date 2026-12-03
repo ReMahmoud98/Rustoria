@@ -53,16 +53,28 @@ impl MeshBuildQueue {
         true
     }
 
-    /// Removes at most the requested number of positions for this frame.
-    pub fn take_budget(&mut self, budget: usize) -> Vec<ChunkPosition> {
+    /// Appends at most the requested number of positions into a reusable buffer.
+    /// Reusing the caller's buffer avoids a fresh allocation on every frame.
+    pub fn drain_budget_into(
+        &mut self,
+        budget: usize,
+        output: &mut Vec<ChunkPosition>,
+    ) -> usize {
+        output.clear();
         let count = budget.min(self.queued.len());
-        let mut result = Vec::with_capacity(count);
         for _ in 0..count {
             if let Some(position) = self.queued.pop_front() {
                 self.membership.remove(&position);
-                result.push(position);
+                output.push(position);
             }
         }
+        count
+    }
+
+    /// Convenience API for callers that do not keep a reusable output buffer.
+    pub fn take_budget(&mut self, budget: usize) -> Vec<ChunkPosition> {
+        let mut result = Vec::with_capacity(budget.min(self.queued.len()));
+        self.drain_budget_into(budget, &mut result);
         result
     }
 
@@ -403,6 +415,22 @@ mod tests {
         assert!(queue.enqueue(c));
         assert_eq!(queue.take_budget(10), vec![b, c]);
         assert!(queue.is_empty());
+    }
+
+    #[test]
+    fn mesh_queue_reuses_output_buffer_and_respects_budget() {
+        let mut queue = MeshBuildQueue::new(4);
+        let a = ChunkPosition { x: 7, z: -2 };
+        let b = ChunkPosition { x: 8, z: -2 };
+        assert!(queue.enqueue(a));
+        assert!(queue.enqueue(b));
+
+        let mut output = Vec::with_capacity(8);
+        output.push(ChunkPosition::default());
+        assert_eq!(queue.drain_budget_into(1, &mut output), 1);
+        assert_eq!(output, vec![a]);
+        assert_eq!(output.capacity(), 8);
+        assert_eq!(queue.len(), 1);
     }
 
     #[test]
