@@ -297,6 +297,26 @@ mod tests {
     }
 
     #[test]
+    fn saturated_gpu_removal_queue_applies_upload_backpressure() {
+        let mut session = NativeTerrainSession::new(19);
+        for index in 0..MAX_PENDING_GPU_REMOVALS {
+            session.pending_gpu_removals.push_back(ChunkPosition {
+                x: index as i32,
+                z: -(index as i32),
+            });
+        }
+
+        let upload_budget = session.tick_with_frame_interval(
+            ChunkPosition::default(),
+            16_666_667,
+            16_666_667,
+        );
+
+        assert_eq!(session.pending_gpu_removals.len(), MAX_PENDING_GPU_REMOVALS);
+        assert_eq!(upload_budget, 0);
+    }
+
+    #[test]
     fn session_starts_with_bounded_mobile_defaults() {
         let mut session = NativeTerrainSession::new(7);
         let report = session.tick(ChunkPosition::default());
