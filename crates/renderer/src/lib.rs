@@ -126,6 +126,146 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
     mesh
 }
 
+
+#[derive(Clone, Copy)]
+struct FaceSpec {
+    normal_axis: usize,
+    sign: i32,
+    u_axis: usize,
+    v_axis: usize,
+}
+
+const GREEDY_FACES: [FaceSpec; 6] = [
+    FaceSpec { normal_axis: 0, sign: 1, u_axis: 1, v_axis: 2 },
+    FaceSpec { normal_axis: 0, sign: -1, u_axis: 2, v_axis: 1 },
+    FaceSpec { normal_axis: 1, sign: 1, u_axis: 2, v_axis: 0 },
+    FaceSpec { normal_axis: 1, sign: -1, u_axis: 0, v_axis: 2 },
+    FaceSpec { normal_axis: 2, sign: 1, u_axis: 0, v_axis: 1 },
+    FaceSpec { normal_axis: 2, sign: -1, u_axis: 1, v_axis: 0 },
+];
+
+fn axis_size(axis: usize) -> usize {
+    match axis {
+        0 => CHUNK_WIDTH,
+        1 => CHUNK_HEIGHT,
+        _ => CHUNK_DEPTH,
+    }
+}
+
+fn block_at_axes(chunk: &Chunk, p: [usize; 3]) -> Block {
+    chunk.get(p[0], p[1], p[2]).unwrap_or(Block::AIR)
+}
+
+/// Greedy meshing merges adjacent coplanar faces of the same block type.
+/// It reduces geometry on broad flat surfaces; chunk-edge faces remain visible
+/// until neighboring chunks are supplied to a world-aware mesher.
+pub fn build_chunk_mesh_greedy(chunk: &Chunk) -> ChunkMesh {
+    let mut mesh = ChunkMesh {
+        vertices: Vec::with_capacity(256),
+        indices: Vec::with_capacity(384),
+    };
+
+    for face in GREEDY_FACES {
+        let normal_len = axis_size(face.normal_axis);
+        let u_len = axis_size(face.u_axis);
+        let v_len = axis_size(face.v_axis);
+        let mut mask = vec![Block::AIR; u_len * v_len];
+
+        for slice in 0..normal_len {
+            mask.fill(Block::AIR);
+            for v in 0..v_len {
+                for u in 0..u_len {
+                    let mut p = [0usize; 3];
+                    p[face.normal_axis] = slice;
+                    p[face.u_axis] = u;
+                    p[face.v_axis] = v;
+                    let block = block_at_axes(chunk, p);
+                    if block.is_air() {
+                        continue;
+                    }
+
+                    let neighbor_slice = slice as i32 + face.sign;
+                    let neighbor_is_air = neighbor_slice < 0
+                        || neighbor_slice >= normal_len as i32
+                        || {
+                            let mut neighbor = p;
+                            neighbor[face.normal_axis] = neighbor_slice as usize;
+                            block_at_axes(chunk, neighbor).is_air()
+                        };
+                    if neighbor_is_air {
+                        mask[v * u_len + u] = block;
+                    }
+                }
+            }
+
+            let mut v = 0;
+            while v < v_len {
+                let mut u = 0;
+                while u < u_len {
+                    let block = mask[v * u_len + u];
+                    if block.is_air() {
+                        u += 1;
+                        continue;
+                    }
+
+                    let mut width = 1;
+                    while u + width < u_len
+                        && mask[v * u_len + u + width] == block
+                    {
+                        width += 1;
+                    }
+
+                    let mut height = 1;
+                    'height: while v + height < v_len {
+                        for offset in 0..width {
+                            if mask[(v + height) * u_len + u + offset] != block {
+                                break 'height;
+                            }
+                        }
+                        height += 1;
+                    }
+
+                    let plane = if face.sign > 0 { slice + 1 } else { slice };
+                    let mut origin = [0u8; 3];
+                    origin[face.normal_axis] = plane as u8;
+                    origin[face.u_axis] = u as u8;
+                    origin[face.v_axis] = v as u8;
+                    let mut du = [0u8; 3];
+                    du[face.u_axis] = width as u8;
+                    let mut dv = [0u8; 3];
+                    dv[face.v_axis] = height as u8;
+                    let corners = [
+                        origin,
+                        [origin[0] + du[0], origin[1] + du[1], origin[2] + du[2]],
+                        [origin[0] + du[0] + dv[0], origin[1] + du[1] + dv[1], origin[2] + du[2] + dv[2]],
+                        [origin[0] + dv[0], origin[1] + dv[1], origin[2] + dv[2]],
+                    ];
+                    let color = block_color(block);
+                    let base = mesh.vertices.len() as u32;
+                    for position in corners {
+                        mesh.vertices.push(PackedMeshVertex { position, color });
+                    }
+                    if face.sign > 0 {
+                        mesh.indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+                    } else {
+                        mesh.indices.extend([base, base + 3, base + 2, base, base + 2, base + 1]);
+                    }
+
+                    for clear_v in 0..height {
+                        for clear_u in 0..width {
+                            mask[(v + clear_v) * u_len + u + clear_u] = Block::AIR;
+                        }
+                    }
+                    u += width;
+                }
+                v += 1;
+            }
+        }
+    }
+
+    mesh
+}
+
 fn block_color(block: Block) -> [u8; 3] {
     match block {
         Block::STONE => [133, 140, 150],
@@ -179,6 +319,44 @@ mod tests {
             }
         }
         assert_eq!(build_chunk_mesh(&chunk).face_count(), 16);
+    }
+
+
+    #[test]
+    fn greedy_meshing_merges_flat_top_surface() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 2..10 {
+            for x in 3..11 {
+                assert!(chunk.set(x, 0, z, Block::GRASS));
+            }
+        }
+        let simple = build_chunk_mesh(&chunk);
+        let greedy = build_chunk_mesh_greedy(&chunk);
+        assert!(greedy.face_count() < simple.face_count());
+        assert_eq!(greedy.face_count(), 6);
+    }
+
+    #[test]
+    fn greedy_mesh_indices_are_in_bounds() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for y in 0..3 {
+            for z in 0..3 {
+                for x in 0..3 {
+                    assert!(chunk.set(x, y, z, Block::STONE));
+                }
+            }
+        }
+        let mesh = build_chunk_mesh_greedy(&chunk);
+        assert!(mesh.indices.iter().all(|index| (*index as usize) < mesh.vertices.len()));
+    }
+
+    #[test]
+    fn greedy_meshing_does_not_merge_different_block_types() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert!(chunk.set(1, 1, 1, Block::STONE));
+        assert!(chunk.set(2, 1, 1, Block::DIRT));
+        let mesh = build_chunk_mesh_greedy(&chunk);
+        assert_eq!(mesh.face_count(), 10);
     }
 
     #[test]
