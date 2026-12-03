@@ -410,12 +410,9 @@ public final class GlesPreviewActivity extends Activity {
                 // revision. Allocation failure must not strand an acknowledged
                 // mesh without a tracked VBO.
                 final GpuChunk uploaded;
-                final RetiredGpuBuffer retired;
                 try {
                     uploaded = new GpuChunk(positionScratch[0], positionScratch[1],
                             replacementBuffer, packedLength / 6, packedLength, frameNumber);
-                    retired = existing == null ? null
-                            : new RetiredGpuBuffer(existing.buffer, previousBytes);
                     chunks.put(key, uploaded);
                 } catch (OutOfMemoryError allocationFailure) {
                     if (existing == null) chunks.remove(key);
