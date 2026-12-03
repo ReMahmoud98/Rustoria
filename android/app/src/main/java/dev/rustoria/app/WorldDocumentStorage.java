@@ -204,7 +204,7 @@ final class WorldDocumentStorage {
         if (installed == null) {
             IOException installError =
                     new IOException("Storage provider could not finalize the new save.");
-            rollbackPreviousSave(backup, backupName, oldMoved, installError);
+            rollbackPreviousSave(backup, name, backupName, oldMoved, installError);
             deleteDocumentQuietly(temporary);
             throw installError;
         }
