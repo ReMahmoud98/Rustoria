@@ -12,14 +12,13 @@ import android.widget.TextView;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.nio.FloatBuffer;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
 /** OpenGL ES 2.0 preview of deterministic Rust-generated voxel terrain. */
 public final class GlesPreviewActivity extends Activity {
-    private static native float[] nativeTerrainMesh(long seed, int centerX, int centerZ);
+    private static native byte[] nativeTerrainMeshPacked(long seed, int centerX, int centerZ);
     private GLSurfaceView surface;
     private TerrainRenderer renderer;
     private float lastX;
@@ -30,11 +29,11 @@ public final class GlesPreviewActivity extends Activity {
         super.onCreate(state);
         surface = new GLSurfaceView(this);
         surface.setEGLContextClientVersion(2);
-        float[] meshData;
+        byte[] meshData;
         try {
             System.loadLibrary("rustoria_engine");
-            meshData = nativeTerrainMesh(0x525553544F524941L, 0, 0);
-            if (meshData == null || meshData.length == 0 || meshData.length % 18 != 0) {
+            meshData = nativeTerrainMeshPacked(0x525553544F524941L, 0, 0);
+            if (meshData == null || meshData.length == 0 || meshData.length % 6 != 0) {
                 throw new IllegalStateException("Rust returned an invalid preview mesh");
             }
         } catch (LinkageError | RuntimeException error) {
@@ -100,13 +99,13 @@ public final class GlesPreviewActivity extends Activity {
                 "attribute vec3 aColor;\n" +
                 "uniform mat4 uMvp;\n" +
                 "varying vec3 vColor;\n" +
-                "void main(){ gl_Position=uMvp*vec4(aPosition,1.0); vColor=aColor; }";
+                "void main(){ vec3 p=vec3(aPosition.x*2.0-1.0,aPosition.y-0.65,aPosition.z*2.0-1.0); gl_Position=uMvp*vec4(p,1.0); vColor=aColor; }";
         private static final String FRAGMENT =
                 "precision mediump float;\n" +
                 "varying vec3 vColor;\n" +
                 "void main(){ gl_FragColor=vec4(vColor,1.0); }";
 
-        private final FloatBuffer vertices;
+        private final ByteBuffer vertices;
         private final float[] projection = new float[16];
         private final float[] view = new float[16];
         private final float[] model = new float[16];
@@ -122,8 +121,8 @@ public final class GlesPreviewActivity extends Activity {
         private volatile float angleY = -32f;
 
         TerrainRenderer(float[] meshData) {
-            vertices = ByteBuffer.allocateDirect(meshData.length * 4)
-                    .order(ByteOrder.nativeOrder()).asFloatBuffer();
+            vertices = ByteBuffer.allocateDirect(meshData.length)
+                    .order(ByteOrder.nativeOrder());
             vertices.put(meshData).position(0);
             vertexCount = meshData.length / 6;
         }
@@ -162,7 +161,7 @@ public final class GlesPreviewActivity extends Activity {
                 throw new IllegalStateException("Could not allocate the terrain vertex buffer");
             }
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vertexBuffer);
-            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, vertices.limit() * 4,
+            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, vertices.limit(),
                     vertices, GLES20.GL_STATIC_DRAW);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
             positionLocation = GLES20.glGetAttribLocation(program, "aPosition");
@@ -192,11 +191,11 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glUniformMatrix4fv(matrixLocation, 1, false, mvp, 0);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, vertexBuffer);
             GLES20.glEnableVertexAttribArray(positionLocation);
-            GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_FLOAT,
-                    false, 6 * 4, 0);
+            GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_BYTE,
+                    true, 6, 0);
             GLES20.glEnableVertexAttribArray(colorLocation);
-            GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_FLOAT,
-                    false, 6 * 4, 3 * 4);
+            GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_UNSIGNED_BYTE,
+                    true, 6, 3);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertexCount);
             GLES20.glDisableVertexAttribArray(positionLocation);
             GLES20.glDisableVertexAttribArray(colorLocation);
