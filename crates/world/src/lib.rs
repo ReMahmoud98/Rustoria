@@ -5,9 +5,13 @@ pub mod chunk;
 pub mod chunk_codec;
 pub mod manager;
 pub mod metadata;
+pub mod persistence;
 pub mod streaming;
 pub mod terrain;
 pub mod world;
+
+#[cfg(not(target_os = "android"))]
+pub mod fs_storage;
 
 pub use block::Block;
 pub use chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
@@ -16,6 +20,10 @@ pub use chunk_codec::{
 };
 pub use manager::{
     ChunkLifecycle, ChunkStreamingManager, GenerationCancellationToken, GenerationJob, TrackedChunk,
+};
+pub use persistence::{
+    load_chunk, load_metadata, load_world, save_chunk, save_dirty_chunks, save_metadata, save_world,
+    WorldFile, WorldPersistenceError, WorldStorage,
 };
 pub use metadata::{
     WorldMetadata, WorldMetadataError, TERRAIN_ALGORITHM_VERSION, WORLD_FORMAT_VERSION,
