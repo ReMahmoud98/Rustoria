@@ -14,7 +14,7 @@ counts as implementation.
 - Never silently use Android/data or app-private /data/user/0 for world saves.
 - Android 10+ storage access must use SAF and retain the user's granted folder
   permission.
-- No Minecraft proprietary code/assets, Java runtime, Forge, or Java JAR mods.
+- No Minecraft proprietary code/assets, Java runtime, Forge runtime, or Java JAR mod execution. Mod ideas may be independently reimplemented as original Rustoria features; do not copy source code, assets, branding, or protected content.
 - Reuse third-party code only after license and compatibility review.
 
 ## Current milestone snapshot
@@ -31,6 +31,12 @@ counts as implementation.
 | Whole-world crash recovery | Not started | Multi-file journal/manifest and recovery tests |
 | ARMv7 Android APK packaging | Previously CI verified | Updated branded APK still needs CI and physical phone verification |
 | Renderer and playable game | Not started | No selected backend, first frame, world UI, or gameplay loop yet |
+
+## Modding direction and boundaries
+
+Rustoria will not run Forge 1.10.2 or load Java `.jar` mods. CurseForge and Modrinth may be used as discovery/reference catalogs to identify gameplay concepts and feature expectations. Rustoria implementations must be independently designed and written, with original code, assets, names, balance, and data. Review each referenced project's license and terms before reusing any code, assets, or files; default to not redistributing them. The initial implementation should prioritize data-driven blocks, items, recipes, crops, machines, and entities. Behavioral extensions can use a versioned Rustoria-owned API after a sandbox/runtime decision and ARMv7 performance tests.
+
+The in-game Mod Library should show Rustoria-native content packs, not imply that Forge JARs are installable. Each world/profile records its enabled pack IDs and versions. On normal app launch, resume the last selected world and load its saved pack set; first launch or missing-world recovery must show a setup/world selection flow instead of failing silently.
 
 ## Ordered phases and acceptance gates
 
@@ -75,6 +81,8 @@ fresh CI build and physical-device validation.
 5. Add a world manifest/journal and fault-injection recovery tests before claiming
    whole-world crash safety.
 6. Begin renderer backend selection only after the Android lifecycle gate passes.
+7. After a playable world and persistence exist, define the Rustoria content-pack manifest and data-driven block/item/recipe API.
+8. Add a small original sample pack, then add world-specific mod profiles and automatic loading of the last world's enabled pack set.
 
 ## Change-control rules
 
