@@ -107,7 +107,10 @@ mod tests {
             u16::from_le_bytes([bytes[4], bytes[5]]),
             CHUNK_FORMAT_VERSION
         );
-        assert_eq!(i32::from_le_bytes([bytes[6], bytes[7], bytes[8], bytes[9]]), 2);
+        assert_eq!(
+            i32::from_le_bytes([bytes[6], bytes[7], bytes[8], bytes[9]]),
+            2
+        );
         assert_eq!(
             i32::from_le_bytes([bytes[10], bytes[11], bytes[12], bytes[13]]),
             -3
