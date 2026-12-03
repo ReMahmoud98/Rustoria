@@ -102,7 +102,9 @@ impl TerrainRuntime {
         settings.render_distance_chunks = settings.render_distance_chunks.clamp(2, 16);
         settings.generation_budget_per_tick = settings.generation_budget_per_tick.clamp(1, 4);
         settings.mesh_budget_per_tick = settings.mesh_budget_per_tick.clamp(1, 8);
-        settings.memory_budget_bytes = settings.memory_budget_bytes.clamp(64 * 1024, 512 * 1024 * 1024);
+        settings.memory_budget_bytes = settings
+            .memory_budget_bytes
+            .clamp(64 * 1024, 512 * 1024 * 1024);
         let effective_distance = self
             .streaming
             .set_view_distance(settings.render_distance_chunks);
@@ -171,20 +173,38 @@ impl TerrainRuntime {
     fn trim_memory(&mut self, center: ChunkPosition) -> usize {
         let mut evicted = 0;
         while self.memory_stats().total_payload_bytes > self.memory_budget_bytes {
-            let candidate = self.world.chunk_positions().into_iter()
+            let candidate = self
+                .world
+                .chunk_positions()
+                .into_iter()
                 .filter(|position| *position != center)
                 .filter(|position| self.world.chunk_is_dirty(*position) == Some(false))
-                .filter(|position| matches!(self.streaming.lifecycle(*position), Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)))
+                .filter(|position| {
+                    matches!(
+                        self.streaming.lifecycle(*position),
+                        Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+                    )
+                })
                 .max_by_key(|position| {
-                    (position.x.abs_diff(center.x) as u64).saturating_mul(position.x.abs_diff(center.x) as u64)
-                        .saturating_add((position.z.abs_diff(center.z) as u64).saturating_mul(position.z.abs_diff(center.z) as u64))
+                    (position.x.abs_diff(center.x) as u64)
+                        .saturating_mul(position.x.abs_diff(center.x) as u64)
+                        .saturating_add(
+                            (position.z.abs_diff(center.z) as u64)
+                                .saturating_mul(position.z.abs_diff(center.z) as u64),
+                        )
                 });
-            let Some(position) = candidate else { break; };
-            if !self.streaming.begin_eviction(position) { break; }
+            let Some(position) = candidate else {
+                break;
+            };
+            if !self.streaming.begin_eviction(position) {
+                break;
+            }
             let (_, impact) = self.world.remove_chunk_with_impact(position);
             self.meshes.remove(&position);
             self.mesh_queue.enqueue_topology_impact(impact);
-            if !self.streaming.finish_eviction(position) { break; }
+            if !self.streaming.finish_eviction(position) {
+                break;
+            }
             evicted += 1;
         }
         evicted
@@ -382,7 +402,6 @@ mod tests {
         assert_eq!(runtime.particles().len(), 1);
     }
 
-
     #[test]
     fn memory_stats_account_for_chunk_mesh_and_particle_payloads() {
         let mut runtime = TerrainRuntime::new(11, compact_config(), 8);
@@ -399,7 +418,10 @@ mod tests {
         assert!(stats.chunk_payload_bytes > 0);
         assert!(stats.mesh_payload_bytes > 0);
         assert!(stats.particle_payload_bytes > 0);
-        assert_eq!(stats.total_payload_bytes, stats.chunk_payload_bytes + stats.mesh_payload_bytes + stats.particle_payload_bytes);
+        assert_eq!(
+            stats.total_payload_bytes,
+            stats.chunk_payload_bytes + stats.mesh_payload_bytes + stats.particle_payload_bytes
+        );
     }
 
     #[test]
@@ -413,7 +435,10 @@ mod tests {
             runtime.tick(ChunkPosition::default());
         }
         let report = runtime.tick(ChunkPosition::default());
-        assert!(runtime.world().get_chunk(ChunkPosition::default()).is_some());
+        assert!(runtime
+            .world()
+            .get_chunk(ChunkPosition::default())
+            .is_some());
         assert!(report.evicted_chunks > 0 || !report.memory_budget_exceeded);
         assert!(runtime.memory_stats().loaded_chunks <= 13);
     }
