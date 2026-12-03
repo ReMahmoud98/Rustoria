@@ -5,6 +5,8 @@ import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.widget.FrameLayout;
@@ -22,6 +24,13 @@ public final class GlesPreviewActivity extends Activity {
     private TerrainRenderer renderer;
     private float lastX;
     private float lastY;
+    private final Handler frameHandler = new Handler(Looper.getMainLooper());
+    private final Runnable framePump = new Runnable() {
+        @Override public void run() {
+            if (surface != null) surface.requestRender();
+            frameHandler.postDelayed(this, 33L);
+        }
+    };
 
     @Override
     protected void onCreate(Bundle state) {
@@ -78,11 +87,16 @@ public final class GlesPreviewActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (surface != null) surface.onResume();
+        if (surface != null) {
+            surface.onResume();
+            frameHandler.removeCallbacks(framePump);
+            frameHandler.post(framePump);
+        }
     }
 
     @Override
     protected void onPause() {
+        frameHandler.removeCallbacks(framePump);
         if (surface != null) {
             if (renderer != null) surface.queueEvent(renderer::release);
             surface.onPause();
@@ -92,18 +106,18 @@ public final class GlesPreviewActivity extends Activity {
 
     private static final class TerrainRenderer implements GLSurfaceView.Renderer {
         private static final String VERTEX =
-                "attribute vec3 aPosition;\\n" +
-                "attribute vec3 aColor;\\n" +
-                "uniform mat4 uMvp;\\n" +
-                "uniform vec2 uChunkOffset;\\n" +
-                "varying vec3 vColor;\\n" +
+                "attribute vec3 aPosition;\n" +
+                "attribute vec3 aColor;\n" +
+                "uniform mat4 uMvp;\n" +
+                "uniform vec2 uChunkOffset;\n" +
+                "varying vec3 vColor;\n" +
                 "void main(){ vec3 p=vec3((aPosition.x/16.0+uChunkOffset.x)*0.28," +
                 "aPosition.y/64.0*1.35-0.65," +
                 "(aPosition.z/16.0+uChunkOffset.y)*0.28); " +
                 "gl_Position=uMvp*vec4(p,1.0); vColor=aColor; }";
         private static final String FRAGMENT =
-                "precision mediump float;\\n" +
-                "varying vec3 vColor;\\n" +
+                "precision mediump float;\n" +
+                "varying vec3 vColor;\n" +
                 "void main(){ gl_FragColor=vec4(vColor,1.0); }";
 
         private final java.util.HashMap<Long, GpuChunk> chunks = new java.util.HashMap<>();
