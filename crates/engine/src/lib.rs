@@ -22,10 +22,10 @@ use jni::JNIEnv;
 /// explicitly supplied world's storage adapter.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeStorageRoundTrip(
-    mut env: JNIEnv<'_>,
-    _class: JClass<'_>,
-    storage: JObject<'_>,
+pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeStorageRoundTrip<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    storage: JObject<'local>,
 ) -> jint {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         android_storage::verify_storage_round_trip(&mut env, storage)
