@@ -1,0 +1,323 @@
+//! Owned world-session lifecycle over the generation snapshot persistence API.
+//!
+//! This is a synchronous core API. Android UI threading, autosave scheduling,
+//! and worker queues remain responsibilities of a later application layer.
+
+use crate::{
+    commit_snapshot, load_committed_snapshot, Block, BlockEditError, BlockEditOutcome,
+    Chunk, ChunkPosition, GenerationWorldStorage, SnapshotBuildError, SnapshotCommitError,
+    SnapshotLoadError, World, WorldManifest, WorldManifestError, WorldMetadata, WorldSnapshot,
+};
+
+#[derive(Debug, PartialEq)]
+pub enum WorldSessionError<E> {
+    Closed,
+    GenerationExhausted,
+    MissingCommittedManifest,
+    Manifest(WorldManifestError),
+    SnapshotBuild(SnapshotBuildError),
+    SnapshotCommit(SnapshotCommitError<E>),
+    SnapshotLoad(SnapshotLoadError<E>),
+    WorldEdit(BlockEditError),
+}
+
+/// Owns metadata, loaded chunks, and the last committed generation for one world.
+#[derive(Debug)]
+pub struct WorldSession {
+    metadata: WorldMetadata,
+    world: World,
+    committed_generation: u64,
+    closed: bool,
+}
+
+impl WorldSession {
+    /// Starts a new unsaved world. The first successful save commits generation 1.
+    pub fn create(metadata: WorldMetadata) -> Self {
+        Self {
+            metadata,
+            world: World::new(),
+            committed_generation: 0,
+            closed: false,
+        }
+    }
+
+    /// Opens only the generation referenced by the committed manifest.
+    pub fn load<S: GenerationWorldStorage>(
+        storage: &mut S,
+    ) -> Result<Self, WorldSessionError<S::Error>> {
+        let manifest_bytes = storage
+            .read_committed_manifest()
+            .map_err(|error| {
+                WorldSessionError::SnapshotLoad(SnapshotLoadError::Storage(error))
+            })?
+            .ok_or(WorldSessionError::MissingCommittedManifest)?;
+        let manifest = WorldManifest::from_bytes(&manifest_bytes)
+            .map_err(WorldSessionError::Manifest)?;
+        let (metadata, chunks) =
+            load_committed_snapshot(storage).map_err(WorldSessionError::SnapshotLoad)?;
+
+        let mut world = World::new();
+        for chunk in chunks {
+            world.insert_chunk(chunk);
+        }
+        Ok(Self {
+            metadata,
+            world,
+            committed_generation: manifest.generation(),
+            closed: false,
+        })
+    }
+
+    pub const fn metadata(&self) -> WorldMetadata {
+        self.metadata
+    }
+
+    pub const fn committed_generation(&self) -> u64 {
+        self.committed_generation
+    }
+
+    pub const fn is_closed(&self) -> bool {
+        self.closed
+    }
+
+    pub fn world(&self) -> &World {
+        &self.world
+    }
+
+    pub fn dirty_chunk_count(&self) -> usize {
+        self.world.dirty_chunk_count()
+    }
+
+    pub fn insert_chunk(&mut self, chunk: Chunk) -> Result<(), WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        self.world.insert_chunk(chunk);
+        Ok(())
+    }
+
+    pub fn edit_block(
+        &mut self,
+        x: i32,
+        y: usize,
+        z: i32,
+        block: Block,
+    ) -> Result<BlockEditOutcome, WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        self.world
+            .set_block(x, y, z, block)
+            .map_err(WorldSessionError::WorldEdit)
+    }
+
+    /// Commits a complete immutable generation and acknowledges chunks only after
+    /// the manifest commit succeeds. A failed commit leaves all dirty revisions dirty.
+    pub fn save<S: GenerationWorldStorage>(
+        &mut self,
+        storage: &mut S,
+    ) -> Result<u64, WorldSessionError<S::Error>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        if self.committed_generation > 0 && self.world.dirty_chunk_count() == 0 {
+            return Ok(self.committed_generation);
+        }
+        let generation = self
+            .committed_generation
+            .checked_add(1)
+            .filter(|value| *value <= i64::MAX as u64)
+            .ok_or(WorldSessionError::GenerationExhausted)?;
+
+        let revisions: Vec<(ChunkPosition, u64)> = self
+            .world
+            .chunk_positions()
+            .into_iter()
+            .filter_map(|position| {
+                self.world
+                    .get_chunk(position)
+                    .map(|chunk| (position, chunk.revision()))
+            })
+            .collect();
+        let snapshot = WorldSnapshot::from_world(&self.metadata, &self.world)
+            .map_err(WorldSessionError::SnapshotBuild)?;
+        commit_snapshot(storage, generation, &snapshot)
+            .map_err(WorldSessionError::SnapshotCommit)?;
+
+        // The session is mutably borrowed throughout the synchronous commit, so
+        // these revisions are still the exact snapshots that were persisted.
+        for (position, revision) in revisions {
+            if revision > 0 {
+                if let Some(chunk) = self.world.get_chunk_mut(position) {
+                    let _ = chunk.mark_saved(revision);
+                }
+            }
+        }
+        self.committed_generation = generation;
+        Ok(generation)
+    }
+
+    /// Saves pending edits first. On failure the session remains open and retryable.
+    pub fn close<S: GenerationWorldStorage>(
+        &mut self,
+        storage: &mut S,
+    ) -> Result<u64, WorldSessionError<S::Error>> {
+        if self.closed {
+            return Ok(self.committed_generation);
+        }
+        let generation = self.save(storage)?;
+        self.closed = true;
+        Ok(generation)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{TerrainConfig, WorldManifest};
+    use std::collections::HashMap;
+
+    #[derive(Default)]
+    struct MemoryStorage {
+        manifest: Option<Vec<u8>>,
+        metadata: HashMap<u64, Vec<u8>>,
+        chunks: HashMap<(u64, ChunkPosition), Vec<u8>>,
+        fail_commit: bool,
+    }
+
+    impl GenerationWorldStorage for MemoryStorage {
+        type Error = &'static str;
+
+        fn read_committed_manifest(&mut self) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.manifest.clone())
+        }
+
+        fn write_generation_metadata(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.metadata.insert(generation, bytes.to_vec());
+            Ok(())
+        }
+
+        fn read_generation_metadata(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.metadata.get(&generation).cloned())
+        }
+
+        fn write_generation_chunk(
+            &mut self,
+            generation: u64,
+            position: ChunkPosition,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.chunks.insert((generation, position), bytes.to_vec());
+            Ok(())
+        }
+
+        fn read_generation_chunk(
+            &mut self,
+            generation: u64,
+            position: ChunkPosition,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.chunks.get(&(generation, position)).cloned())
+        }
+
+        fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
+            if self.fail_commit {
+                return Err("injected manifest failure");
+            }
+            self.manifest = Some(bytes.to_vec());
+            Ok(())
+        }
+    }
+
+    fn metadata() -> WorldMetadata {
+        WorldMetadata::new(123, TerrainConfig::default()).unwrap()
+    }
+
+    fn session_with_edited_chunk() -> WorldSession {
+        let mut session = WorldSession::create(metadata());
+        let position = ChunkPosition { x: -1, z: 2 };
+        session.insert_chunk(Chunk::new(position)).unwrap();
+        session.edit_block(-1, 3, 33, Block::STONE).unwrap();
+        session
+    }
+
+    #[test]
+    fn create_save_close_and_reopen_restores_world_data() {
+        let mut storage = MemoryStorage::default();
+        let mut session = session_with_edited_chunk();
+        assert_eq!(session.dirty_chunk_count(), 1);
+        assert_eq!(session.save(&mut storage), Ok(1));
+        assert_eq!(session.dirty_chunk_count(), 0);
+        assert_eq!(session.close(&mut storage), Ok(1));
+        assert!(session.is_closed());
+
+        let reopened = WorldSession::load(&mut storage).unwrap();
+        assert_eq!(reopened.committed_generation(), 1);
+        assert_eq!(reopened.metadata(), metadata());
+        assert_eq!(reopened.world().get_block(-1, 3, 33), Some(Block::STONE));
+        assert_eq!(reopened.dirty_chunk_count(), 0);
+    }
+
+    #[test]
+    fn failed_save_keeps_session_open_and_chunks_dirty() {
+        let mut storage = MemoryStorage {
+            fail_commit: true,
+            ..MemoryStorage::default()
+        };
+        let mut session = session_with_edited_chunk();
+        assert!(matches!(
+            session.save(&mut storage),
+            Err(WorldSessionError::SnapshotCommit(
+                SnapshotCommitError::Storage("injected manifest failure")
+            ))
+        ));
+        assert_eq!(session.committed_generation(), 0);
+        assert_eq!(session.dirty_chunk_count(), 1);
+        assert!(!session.is_closed());
+    }
+
+    #[test]
+    fn failed_close_is_retryable_and_does_not_close_session() {
+        let mut storage = MemoryStorage {
+            fail_commit: true,
+            ..MemoryStorage::default()
+        };
+        let mut session = session_with_edited_chunk();
+        assert!(session.close(&mut storage).is_err());
+        assert!(!session.is_closed());
+        storage.fail_commit = false;
+        assert_eq!(session.close(&mut storage), Ok(1));
+        assert!(session.is_closed());
+    }
+
+    #[test]
+    fn closed_session_rejects_edits_and_saves() {
+        let mut storage = MemoryStorage::default();
+        let mut session = session_with_edited_chunk();
+        session.close(&mut storage).unwrap();
+        assert_eq!(
+            session.edit_block(-1, 3, 33, Block::DIRT),
+            Err(WorldSessionError::Closed)
+        );
+        assert_eq!(
+            session.save(&mut storage),
+            Err(WorldSessionError::Closed)
+        );
+    }
+
+    #[test]
+    fn session_does_not_commit_an_empty_new_generation_when_already_clean() {
+        let mut storage = MemoryStorage::default();
+        let mut session = WorldSession::create(metadata());
+        assert_eq!(session.save(&mut storage), Ok(1));
+        assert_eq!(session.save(&mut storage), Ok(1));
+        let manifest = WorldManifest::from_bytes(storage.manifest.as_ref().unwrap()).unwrap();
+        assert_eq!(manifest.generation(), 1);
+    }
+}
