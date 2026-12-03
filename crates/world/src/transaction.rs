@@ -88,6 +88,7 @@ pub enum SnapshotCommitError<E> {
     DuplicateChunk { position: ChunkPosition },
     TooManyChunks { found: usize, maximum: usize },
     GenerationNotIncreasing { committed: u64, requested: u64 },
+    GenerationOutOfRange { requested: u64 },
     VerificationReadMissingMetadata,
     VerificationMetadataMismatch,
     VerificationReadMissingChunk { position: ChunkPosition },
@@ -135,6 +136,11 @@ pub fn commit_snapshot<S: GenerationWorldStorage>(
         .transpose()
         .map_err(SnapshotCommitError::Manifest)?;
 
+    if generation > i64::MAX as u64 {
+        return Err(SnapshotCommitError::GenerationOutOfRange {
+            requested: generation,
+        });
+    }
     if let Some(previous) = previous {
         if generation <= previous.generation() {
             return Err(SnapshotCommitError::GenerationNotIncreasing {
@@ -406,6 +412,19 @@ mod tests {
                 requested: 4
             })
         ));
+    }
+
+    #[test]
+    fn rejects_generation_outside_android_signed_long_range() {
+        let mut storage = MemoryGenerationStorage::default();
+        assert_eq!(
+            commit_snapshot(&mut storage, (i64::MAX as u64) + 1, &snapshot(Block::STONE)),
+            Err(SnapshotCommitError::GenerationOutOfRange {
+                requested: (i64::MAX as u64) + 1,
+            })
+        );
+        assert!(storage.metadata.is_empty());
+        assert!(storage.manifests.is_empty());
     }
 
     #[test]
