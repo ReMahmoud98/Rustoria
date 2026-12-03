@@ -10,7 +10,9 @@ pub use rustoria_world as world;
 
 pub mod frame_metrics;
 pub mod terrain_runtime;
-pub use terrain_runtime::{PerformanceSettings, TerrainMemoryStats, TerrainRuntime, TerrainTickReport};
+pub use terrain_runtime::{
+    PerformanceSettings, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
+};
 
 #[cfg(any(target_os = "android", test))]
 use rustoria_renderer::{build_chunk_mesh_greedy_with_neighbors, ChunkNeighbors};
