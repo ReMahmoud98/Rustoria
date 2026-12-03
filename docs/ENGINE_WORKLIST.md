@@ -130,12 +130,6 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Memory reporting is explicitly documented as CPU payload estimation rather than RSS/PSS: it uses vector capacities and bounded worker estimates, while excluding runtime/session scratch, map/deque metadata, allocator fragmentation, thread stacks, and GPU-driver allocations. Those exclusions remain part of the device profiling checklist.
 - Mesh snapshot revisions and epoch checks remain in place; the complete cancellation/eviction race audit and worker shutdown timing still require focused tests.
 
-## Phase F source preparation notes (not validated)
-
-- CI's ARMv7 and x86_64 ELF inspection now checks every declared NativeTerrainBridge JNI export, not only the smoke-test symbol. The workflow still must be executed after source repair completion.
-- The release profile remains thin-LTO/one-codegen-unit with aborting panics and stripped symbols; the ARMv7 linker target is API 24 and the Android app minSdk is 24.
-- No ABI build, APK assembly, emulator run, target-device profiling, FPS/memory measurement, or power/thermal test has been run.
-
 ## Phase E implementation notes (validation pending)
 
 - Legacy full-world loading now rejects storage listings above the 1,024-chunk runtime resident bound before allocating the World map.
@@ -150,6 +144,12 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - The legacy filesystem write contract now documents post-rename durability ambiguity accurately: an error never exposes partial bytes, the previous version remains or is recoverable, and dirty state is not acknowledged until success.
 - Android `AtomicDocumentReplacementTest` already contains injected failures for staging, install, rollback, stale temporary/backup cleanup, and recovery; added an explicit successful replacement case. These JUnit tests are also unexecuted.
 - Added source-only boundary/failure regression cases for oversized listings/files, malformed writes, snapshot chunk limits, manifest generation range, and save-queue capacity. Phase E remains open pending execution and Android SAF fault-injection/device verification.
+
+## Phase F source preparation notes (not validated)
+
+- CI's ARMv7 and x86_64 ELF inspection now checks every declared NativeTerrainBridge JNI export, not only the smoke-test symbol. The workflow still must be executed after source repair completion.
+- The release profile remains thin-LTO/one-codegen-unit with aborting panics and stripped symbols; the ARMv7 linker target is API 24 and the Android app minSdk is 24.
+- No ABI build, APK assembly, emulator run, target-device profiling, FPS/memory measurement, or power/thermal test has been run.
 
 ## Current checkpoint
 
