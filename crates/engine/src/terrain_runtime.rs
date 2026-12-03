@@ -21,6 +21,8 @@ pub struct PerformanceSettings {
     pub render_distance_chunks: u32,
     pub generation_budget_per_tick: usize,
     pub mesh_budget_per_tick: usize,
+    /// Approximate CPU payload budget for loaded chunks, meshes, and particles.
+    pub memory_budget_bytes: usize,
     pub particles: ParticleSettings,
 }
 
@@ -30,6 +32,7 @@ impl Default for PerformanceSettings {
             render_distance_chunks: 4,
             generation_budget_per_tick: 2,
             mesh_budget_per_tick: 2,
+            memory_budget_bytes: 64 * 1024 * 1024,
             particles: ParticleSettings::default(),
         }
     }
@@ -44,6 +47,19 @@ pub struct TerrainTickReport {
     pub meshes_built: usize,
     pub loaded_chunks: usize,
     pub queued_meshes: usize,
+    pub evicted_chunks: usize,
+    pub memory_bytes: usize,
+    pub memory_budget_exceeded: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct TerrainMemoryStats {
+    pub chunk_payload_bytes: usize,
+    pub mesh_payload_bytes: usize,
+    pub particle_payload_bytes: usize,
+    pub total_payload_bytes: usize,
+    pub loaded_chunks: usize,
+    pub meshes: usize,
 }
 
 /// Owns the first end-to-end CPU terrain pipeline.
@@ -59,6 +75,7 @@ pub struct TerrainRuntime {
     particles: ParticleSystem,
     generation_budget: usize,
     mesh_budget: usize,
+    memory_budget_bytes: usize,
 }
 
 impl TerrainRuntime {
@@ -73,6 +90,7 @@ impl TerrainRuntime {
             particles: ParticleSystem::new(ParticleSettings::default()),
             generation_budget: config.max_generation_jobs,
             mesh_budget,
+            memory_budget_bytes: 64 * 1024 * 1024,
         }
     }
 
@@ -84,12 +102,14 @@ impl TerrainRuntime {
         settings.render_distance_chunks = settings.render_distance_chunks.clamp(2, 16);
         settings.generation_budget_per_tick = settings.generation_budget_per_tick.clamp(1, 4);
         settings.mesh_budget_per_tick = settings.mesh_budget_per_tick.clamp(1, 8);
+        settings.memory_budget_bytes = settings.memory_budget_bytes.clamp(4 * 1024 * 1024, 512 * 1024 * 1024);
         let effective_distance = self
             .streaming
             .set_view_distance(settings.render_distance_chunks);
         settings.render_distance_chunks = effective_distance;
         self.generation_budget = settings.generation_budget_per_tick;
         self.mesh_budget = settings.mesh_budget_per_tick;
+        self.memory_budget_bytes = settings.memory_budget_bytes;
         self.particles.set_settings(settings.particles);
         settings.particles = self.particles.settings();
         settings
@@ -129,6 +149,45 @@ impl TerrainRuntime {
 
     pub fn mesh_count(&self) -> usize {
         self.meshes.len()
+    }
+
+    /// Reports reserved CPU payload capacities; allocator/map overhead and GPU copies are excluded.
+    pub fn memory_stats(&self) -> TerrainMemoryStats {
+        let chunk_payload_bytes = self.world.allocated_block_bytes();
+        let mesh_payload_bytes = self.meshes.values().map(ChunkMesh::allocated_bytes).sum();
+        let particle_payload_bytes = self.particles.allocated_bytes();
+        TerrainMemoryStats {
+            chunk_payload_bytes,
+            mesh_payload_bytes,
+            particle_payload_bytes,
+            total_payload_bytes: chunk_payload_bytes
+                .saturating_add(mesh_payload_bytes)
+                .saturating_add(particle_payload_bytes),
+            loaded_chunks: self.world.chunk_count(),
+            meshes: self.meshes.len(),
+        }
+    }
+
+    fn trim_memory(&mut self, center: ChunkPosition) -> usize {
+        let mut evicted = 0;
+        while self.memory_stats().total_payload_bytes > self.memory_budget_bytes {
+            let candidate = self.world.chunk_positions().into_iter()
+                .filter(|position| *position != center)
+                .filter(|position| self.world.chunk_is_dirty(*position) == Some(false))
+                .filter(|position| matches!(self.streaming.lifecycle(*position), Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)))
+                .max_by_key(|position| {
+                    (position.x.abs_diff(center.x) as u64).saturating_mul(position.x.abs_diff(center.x) as u64)
+                        .saturating_add((position.z.abs_diff(center.z) as u64).saturating_mul(position.z.abs_diff(center.z) as u64))
+                });
+            let Some(position) = candidate else { break; };
+            if !self.streaming.begin_eviction(position) { break; }
+            let (_, impact) = self.world.remove_chunk_with_impact(position);
+            self.meshes.remove(&position);
+            self.mesh_queue.enqueue_topology_impact(impact);
+            if !self.streaming.finish_eviction(position) { break; }
+            evicted += 1;
+        }
+        evicted
     }
 
     pub fn streaming_lifecycle(&self, position: ChunkPosition) -> Option<ChunkLifecycle> {
@@ -209,6 +268,8 @@ impl TerrainRuntime {
             meshes_built += 1;
         }
 
+        let evicted_chunks = self.trim_memory(center);
+        let memory = self.memory_stats();
         TerrainTickReport {
             requested_chunks,
             generated_chunks,
@@ -217,6 +278,9 @@ impl TerrainRuntime {
             meshes_built,
             loaded_chunks: self.world.chunk_count(),
             queued_meshes: self.mesh_queue.len(),
+            evicted_chunks,
+            memory_bytes: memory.total_payload_bytes,
+            memory_budget_exceeded: memory.total_payload_bytes > self.memory_budget_bytes,
         }
     }
 }
