@@ -92,6 +92,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 - Source review confirmed the GLES renderer uses the reusable direct-buffer path; the unused Java byte-array wrapper and matching JNI entry point were removed to eliminate an accidental allocating transfer path.
 - The direct-buffer JNI path checks Java array length, direct-buffer capacity, and non-null address, then copies synchronously while the native session mutex protects the Rust scratch slice. The Java side lazily allocates and reuses its 1.5 MB direct buffer.
+- Rust now defines one exported 1,500,000-byte per-chunk packed-mesh limit used by both runtime packing and the JNI direct-buffer capacity check; Java allocates the same fixed capacity. An unexecuted regression case covers rejection above that shared cap.
 - Native session close now enforces the same owner-thread rule as other bridge operations.
 - No build, test, CI, or device validation has been run; JNI ABI compatibility and ARMv7 behavior remain unverified.
 
