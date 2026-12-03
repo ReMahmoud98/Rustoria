@@ -343,3 +343,10 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - The default session uses a conservative 96-chunk tracked limit, view distance 4, one preload ring, two generation jobs per tick, and two mesh jobs per tick. These are initial guardrails, not measured optimal settings.
 - Added a regression check for empty upload behavior and retained buffer capacity. Tests and Android builds remain intentionally unrun.
 - Remaining: add JNI handle lifecycle and Java bridge, consume changed mesh uploads on the GLES context thread, release GPU buffers on chunk eviction, and validate memory/frame pacing on real ARMv7 hardware.
+
+
+### GPU upload acknowledgement and eviction cleanup
+- Added an explicit `acknowledge_mesh_upload` step. The session records a mesh revision as GPU-resident only after the GLES owner confirms a successful buffer replacement; failed uploads are offered again on a later tick.
+- Acknowledgements for missing or superseded revisions are rejected, preventing a stale upload from being treated as current.
+- Added `next_gpu_removal` notifications for chunks whose previously uploaded GPU buffers became obsolete after streaming eviction. The Android GLES owner must drain these notifications and delete the corresponding buffers on the GL context thread.
+- The JNI/Java bridge and actual GPU upload/delete calls are still not connected.
