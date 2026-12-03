@@ -5,8 +5,7 @@ import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.widget.FrameLayout;
@@ -24,11 +23,11 @@ public final class GlesPreviewActivity extends Activity {
     private TerrainRenderer renderer;
     private float lastX;
     private float lastY;
-    private final Handler frameHandler = new Handler(Looper.getMainLooper());
-    private final Runnable framePump = new Runnable() {
-        @Override public void run() {
-            if (surface != null) surface.requestRender();
-            frameHandler.postDelayed(this, 33L);
+    private final Choreographer.FrameCallback framePump = new Choreographer.FrameCallback() {
+        @Override public void doFrame(long frameTimeNanos) {
+            if (surface == null) return;
+            surface.requestRender();
+            Choreographer.getInstance().postFrameCallback(this);
         }
     };
 
@@ -73,7 +72,7 @@ public final class GlesPreviewActivity extends Activity {
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
 
         TextView label = new TextView(this);
-        label.setText("RUSTORIA · STREAMED TERRAIN · RUST + GLES2\nTouch and drag to rotate · chunk meshes upload incrementally");
+        label.setText("RUSTORIA · DISPLAY-PACED TERRAIN · RUST + GLES2\nTouch and drag to rotate · adaptive CPU and mesh scheduling");
         label.setTextColor(0xFFEFF5FA);
         label.setTextSize(14);
         label.setGravity(Gravity.CENTER);
@@ -89,14 +88,14 @@ public final class GlesPreviewActivity extends Activity {
         super.onResume();
         if (surface != null) {
             surface.onResume();
-            frameHandler.removeCallbacks(framePump);
-            frameHandler.post(framePump);
+            Choreographer.getInstance().removeFrameCallback(framePump);
+            Choreographer.getInstance().postFrameCallback(framePump);
         }
     }
 
     @Override
     protected void onPause() {
-        frameHandler.removeCallbacks(framePump);
+        Choreographer.getInstance().removeFrameCallback(framePump);
         if (surface != null) {
             if (renderer != null) surface.queueEvent(renderer::pauseSession);
             surface.onPause();
@@ -139,6 +138,8 @@ public final class GlesPreviewActivity extends Activity {
         private volatile float angleX = 24f;
         private volatile float angleY = -32f;
         private long lastTickNanos;
+        private long lastFrameNanos;
+        private long frameIntervalNanos = 16_666_667L;
 
         void rotate(float dx, float dy) {
             angleY += dx;
@@ -175,6 +176,7 @@ public final class GlesPreviewActivity extends Activity {
             // A recreated EGL context invalidates every old GPU object.
             if (terrain != null) terrain.close();
             terrain = new NativeTerrainBridge(0x525553544F524941L);
+            lastFrameNanos = 0L;
             chunks.clear();
             gpuMeshBytes = 0;
             GLES20.glClearColor(0.04f, 0.06f, 0.10f, 1f);
@@ -217,16 +219,22 @@ public final class GlesPreviewActivity extends Activity {
             if (program == 0) return;
             if (terrain == null) terrain = new NativeTerrainBridge(0x525553544F524941L);
 
-            // Keep world streaming bounded to 30 updates per second; GLES can
-            // still redraw between ticks without repeatedly scheduling CPU work.
             long now = System.nanoTime();
+            if (lastFrameNanos != 0L) {
+                frameIntervalNanos = Math.max(1L, now - lastFrameNanos);
+            }
+            lastFrameNanos = now;
+
+            // Terrain scheduling remains bounded to 30 Hz, while the renderer
+            // follows display vsync. Rust adjusts generation, meshing and upload
+            // budgets from observed frame pacing and CPU-memory pressure.
             if (now - lastTickNanos >= 33_000_000L) {
                 lastTickNanos = now;
-                terrain.tick(0, 0);
+                int uploadBudget = terrain.tick(0, 0, frameIntervalNanos);
                 // Process old-world deletions before uploads: a coordinate may
                 // already have been regenerated and uploaded in this same tick.
                 drainGpuRemovals(96);
-                drainMeshUploads(2);
+                drainMeshUploads(uploadBudget);
             }
 
             Matrix.setLookAtM(view, 0, 0f, 0.55f, 4.8f, 0f, -0.15f, 0f, 0f, 1f, 0f);
