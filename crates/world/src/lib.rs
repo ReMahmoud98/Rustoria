@@ -9,6 +9,7 @@ pub mod metadata;
 pub mod persistence;
 pub mod streaming;
 pub mod terrain;
+pub mod transaction;
 pub mod world;
 
 #[cfg(not(target_os = "android"))]
@@ -36,6 +37,10 @@ pub use persistence::{
     save_world, WorldFile, WorldPersistenceError, WorldStorage,
 };
 pub use streaming::{plan_chunk_requests, ChunkPriority, ChunkRequest, StreamingConfig};
+pub use transaction::{
+    commit_snapshot, load_committed_snapshot, GenerationWorldStorage, SnapshotBuildError,
+    SnapshotCommitError, SnapshotLoadError, WorldSnapshot,
+};
 pub use terrain::{TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator};
 pub use world::{
     BlockEditError, BlockEditImpact, BlockEditOutcome, BlockEditResult, ChunkTopologyImpact, World,
