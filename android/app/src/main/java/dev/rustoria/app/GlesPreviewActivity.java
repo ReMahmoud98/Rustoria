@@ -370,17 +370,26 @@ public final class GlesPreviewActivity extends Activity {
                     continue;
                 }
 
+                // Rust may reject an acknowledgement if the CPU mesh revision
+                // changed while this payload was being prepared. Keep the old
+                // VBO intact and discard the stale staged replacement.
+                if (!terrain.acknowledgeMeshUpload(positionScratch[0], positionScratch[1])) {
+                    glBufferScratch[0] = replacementBuffer;
+                    GLES20.glDeleteBuffers(1, glBufferScratch, 0);
+                    continue;
+                }
+
                 GpuChunk uploaded = new GpuChunk(positionScratch[0], positionScratch[1],
                         replacementBuffer, packedLength / 6, packedLength, frameNumber);
                 chunks.put(key, uploaded);
                 gpuMeshBytes -= previousBytes;
                 gpuMeshBytes += packedLength;
-                // Delete the old VBO only after the replacement was accepted.
+                // Delete the old VBO only after Rust and GLES both accepted
+                // the replacement; the previous buffer stays valid on failure.
                 if (existing != null) {
                     glBufferScratch[0] = existing.buffer;
                     GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                 }
-                terrain.acknowledgeMeshUpload(positionScratch[0], positionScratch[1]);
             }
         }
 
