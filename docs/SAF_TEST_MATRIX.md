@@ -10,7 +10,7 @@ Target baseline: Android 14 on the Samsung Galaxy M13 4G (ARMv7). CI currently u
 
 | Area | Scenario | Expected result | Current state |
 |---|---|---|---|
-| URI access | Instrumentation grants read/write tree URI to target package | DocumentsProvider operations are reachable only with the grant | Test setup updated in 2dc07b2, hardened in 896d8c3, and extended to descendant URIs in 06012dc, moved ahead of provider control calls in 0d20464, routed control calls through the granted tree URI in 2a767d4, and reordered teardown before grant revocation in a43d8bf; not yet verified |
+| URI access | Instrumentation grants read/write tree URI to target package | DocumentsProvider operations are reachable only with the grant | Test setup updated in 2dc07b2, hardened in 896d8c3, and extended to descendant URIs in 06012dc, moved ahead of provider control calls in 0d20464, routed control calls through the granted tree URI in 2a767d4, and reordered teardown before grant revocation in a43d8bf, and guarded teardown with an explicit grant-lifecycle flag in 8d190f3; not yet verified |
 | Bootstrap | Root listing and create Rustoria/Worlds | Existing folders reused; no nested Rustoria/Rustoria | Implemented |
 | Metadata | Write/read/replace world.rstw | Exact bytes round-trip | Implemented |
 | Chunks | Write/read/list negative coordinates | Coordinates and bytes remain exact | Implemented |
