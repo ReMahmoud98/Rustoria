@@ -1,13 +1,15 @@
 //! Budgeted terrain runtime that joins the world streamer, deterministic
 //! generator, world store, and bounded background CPU meshing.
 //!
-//! Terrain generation and world mutation remain on the owning thread for now.
-//! Mesh workers receive immutable owned snapshots and return revision-stamped
-//! CPU results; GPU resources, persistence, and player input remain external.
+//! Terrain generation workers receive cancellation-aware jobs and return owned
+//! chunks; mesh workers receive immutable snapshots and return revision-stamped
+//! CPU results. GPU resources, persistence, and player input remain external.
 
 use std::collections::{HashMap, HashSet};
 
-use rustoria_renderer::{ChunkMesh, MeshBuildQueue, Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
+use rustoria_renderer::{
+    ChunkMesh, MeshBuildQueue, Particle, ParticleSettings, ParticleSystem, ParticleTickReport,
+};
 use rustoria_world::{
     Block, BlockEditError, BlockEditResult, ChunkLifecycle, ChunkPosition, ChunkStreamingManager,
     StreamingConfig, TerrainGenerationError, TerrainGenerator, World, WorldPersistenceError,
@@ -15,7 +17,9 @@ use rustoria_world::{
 };
 
 use crate::{
-    generation_worker_pool::{GenerationWorkerPool, MAX_QUEUED_GENERATION_JOBS, MAX_GENERATION_WORKERS},
+    generation_worker_pool::{
+        GenerationWorkerPool, MAX_GENERATION_WORKERS, MAX_QUEUED_GENERATION_JOBS,
+    },
     MeshBuildInput, MeshWorkerPool, MAX_MESH_WORKERS,
 };
 
@@ -85,10 +89,9 @@ impl From<BlockEditError> for TerrainEditError {
 
 /// Owns the first end-to-end CPU terrain pipeline.
 ///
-/// Work is explicitly budgeted per call. Generation is synchronous for now;
-/// CPU meshing runs on a bounded worker pool using immutable chunk snapshots.
+/// Work is explicitly budgeted per call. Generation and CPU meshing run on
+/// bounded worker pools; world mutation remains on the owning thread.
 pub struct TerrainRuntime {
-    generator: TerrainGenerator,
     generation_workers: GenerationWorkerPool,
     generation_jobs_in_flight: HashSet<ChunkPosition>,
     streaming: ChunkStreamingManager,
@@ -107,7 +110,6 @@ impl TerrainRuntime {
     pub fn new(seed: u64, config: StreamingConfig, mesh_budget: usize) -> Self {
         let mesh_capacity = config.max_loaded_chunks.saturating_mul(5);
         Self {
-            generator: TerrainGenerator::new(seed),
             generation_workers: GenerationWorkerPool::new(TerrainGenerator::new(seed)),
             generation_jobs_in_flight: HashSet::with_capacity(
                 MAX_GENERATION_WORKERS + MAX_GENERATION_QUEUED_JOBS,
@@ -576,7 +578,10 @@ mod tests {
             runtime.tick(center);
             std::thread::yield_now();
         }
-        assert!(runtime.world().get_chunk(target).is_some(), "target chunk was not generated");
+        assert!(
+            runtime.world().get_chunk(target).is_some(),
+            "target chunk was not generated"
+        );
     }
 
     fn tick_until_mesh_count(
@@ -591,7 +596,10 @@ mod tests {
             runtime.tick(center);
             std::thread::yield_now();
         }
-        assert!(runtime.mesh_count() >= target, "background mesh result did not arrive");
+        assert!(
+            runtime.mesh_count() >= target,
+            "background mesh result did not arrive"
+        );
     }
 
     #[test]
@@ -622,7 +630,7 @@ mod tests {
         );
 
         // Model a worker returning a valid chunk after cancellation was requested.
-        let chunk = runtime.generator.generate_chunk(obsolete_position).unwrap();
+        let chunk = TerrainGenerator::new(43).generate_chunk(obsolete_position).unwrap();
         assert!(!runtime.streaming.complete_generation(&job));
         assert!(runtime.streaming.finish_cancelled_job(&job));
         assert!(runtime.world().get_chunk(obsolete_position).is_none());
