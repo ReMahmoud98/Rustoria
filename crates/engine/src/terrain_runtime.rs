@@ -37,7 +37,6 @@ pub struct TerrainRuntime {
     meshes: HashMap<ChunkPosition, ChunkMesh>,
     generation_budget: usize,
     mesh_budget: usize,
-    last_center: Option<ChunkPosition>,
 }
 
 impl TerrainRuntime {
@@ -51,7 +50,6 @@ impl TerrainRuntime {
             meshes: HashMap::new(),
             generation_budget: config.max_generation_jobs,
             mesh_budget,
-            last_center: None,
         }
     }
 
@@ -85,7 +83,6 @@ impl TerrainRuntime {
 
     /// Advances bounded generation and mesh work around the current player chunk.
     pub fn tick(&mut self, center: ChunkPosition) -> TerrainTickReport {
-        self.last_center = Some(center);
         let requested_chunks = self.streaming.refresh(center);
         let jobs = self.streaming.take_generation_jobs(self.generation_budget);
         let mut generated_chunks = 0;
