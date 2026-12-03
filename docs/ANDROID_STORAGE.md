@@ -28,7 +28,7 @@ The bootstrap rejects non-primary storage providers and paths resolving into
 `Android/data`. It does not request broad all-files access and does not use
 raw filesystem paths.
 
-**Current implementation boundary:** the Java `WorldDocumentStorage` adapter now locates per-world folders and supports metadata/chunk reads, writes, and chunk listing through SAF. Writes stage a temporary document and use backup/rename replacement with rollback on install failure. Reads and writes attempt to restore a `.bak` document when the previous process stopped before installing the staged file. A JNI-backed Rust `WorldStorage` adapter and native save/load diagnostic entry point have been added. The home screen exposes an isolated diagnostic action that writes under `Worlds/jni_storage_check/` and exercises Rust save/load through the selected SAF tree. This diagnostic is not the gameplay world's lifecycle; a physical-device test is still required. The UI must continue to state that gameplay world saving is not connected. Do not claim world saving works until the JNI bridge, provider compatibility, recovery behavior, and physical-device round-trip test are complete.
+**Current implementation boundary:** the Java `WorldDocumentStorage` adapter now locates per-world folders and supports metadata/chunk reads, writes, and chunk listing through SAF. Writes stage a temporary document and use backup/rename replacement with rollback on install failure. Reads and writes attempt to restore a `.bak` document when the previous process stopped before installing the staged file. A JNI-backed Rust `WorldStorage` adapter and native save/load diagnostic entry point have been added. The home screen exposes an isolated diagnostic action that writes under `Worlds/jni_storage_check/` and exercises Rust save/load through the selected SAF tree. The user confirmed the isolated diagnostic passed on a physical ARMv7 phone. This diagnostic is not the gameplay world's lifecycle. The UI must continue to state that gameplay world saving is not connected. Do not claim gameplay world saving works until the adapter is connected to world creation/load/autosave and close/reopen tests pass.
 
 ## Permission loss and data safety
 
@@ -40,6 +40,6 @@ hidden directory.
 ## Next implementation steps
 
 1. Review and test provider-aware document lookup, stream reads/writes, chunk listing, and rename/rollback behavior on Android DocumentsProviders.
-2. Run the on-screen diagnostic on the target ARMv7 phone and verify the JNI/SAF save-load round trip.
+2. [x] Run the on-screen diagnostic on the target ARMv7 phone; the user confirmed the JNI/SAF save-load round trip passed.
 3. Add fault-injection coverage for interrupted replacement and recoverable `.tmp` / `.bak` documents.
 4. Wire the verified adapter into the gameplay world lifecycle, then test create/save/close/reopen/load on a real ARMv7 Android device and verify files in shared Internal storage.
