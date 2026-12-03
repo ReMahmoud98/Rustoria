@@ -80,12 +80,19 @@ jobs:
       - name: Assemble ARMv7 debug APK
         run: gradle --no-daemon :android:app:assembleDebug
 
-      - name: Verify APK contains the ARMv7 native library
+      - name: Verify APK, packaged ELF, and debug signature
         shell: bash
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='dev.rustoria.app'"
           unzip -l "$APK" | grep -q 'lib/armeabi-v7a/librustoria_engine.so'
+          unzip -p "$APK" lib/armeabi-v7a/librustoria_engine.so > "$RUNNER_TEMP/librustoria_engine_from_apk.so"
+          readelf -h "$RUNNER_TEMP/librustoria_engine_from_apk.so" | grep -q 'Class:.*ELF32'
+          readelf -h "$RUNNER_TEMP/librustoria_engine_from_apk.so" | grep -q 'Machine:.*ARM'
+          readelf -Ws "$RUNNER_TEMP/librustoria_engine_from_apk.so" | grep -q 'Java_dev_rustoria_app_MainActivity_nativeSmoke'
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
+          stat -c 'APK size: %s bytes' "$APK"
           unzip -l "$APK" | grep 'lib/armeabi-v7a/librustoria_engine.so'
 
       - name: Upload ARMv7 smoke-test APK
