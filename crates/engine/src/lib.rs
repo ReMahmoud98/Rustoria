@@ -11,7 +11,7 @@ pub use rustoria_world as world;
 pub mod frame_metrics;
 pub mod terrain_runtime;
 pub use terrain_runtime::{
-    PerformanceSettings, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
+    PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
 };
 
 #[cfg(any(target_os = "android", test))]
