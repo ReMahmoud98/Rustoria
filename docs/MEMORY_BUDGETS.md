@@ -1,16 +1,41 @@
-# Chunk memory accounting
+# Chunk and runtime memory accounting
 
 The current chunk stores one `u16` block identifier per voxel.
 
 - Dimensions: 16 × 64 × 16 blocks.
 - Block count: 16,384.
 - Block-vector payload: 32,768 bytes (32 KiB) per chunk.
-- This estimate excludes the `Chunk` struct, vector header, allocator bookkeeping, future metadata, lighting, mesh buffers, and GPU copies.
+- `Chunk::allocated_block_bytes()` reports the actual block-vector capacity multiplied by the size of a block identifier. This excludes the `Chunk` struct, vector header, allocator bookkeeping, and future metadata/lighting.
 
-`Chunk::allocated_block_bytes()` reports the actual vector capacity multiplied by the size of a block identifier. It is a payload measurement, not a complete process-RAM measurement.
+## Current CPU payload accounting
 
-At this stage Rustoria does not yet own a resident-chunk store or enforce a total byte budget. The next memory tasks are to account for CPU chunk payloads and mesh/GPU allocations separately, enforce a configurable budget, and evict only chunks that are saved and no longer referenced by rendering or physics.
+`TerrainRuntime::memory_stats()` tracks:
+
+- Loaded chunk block-vector capacities.
+- Installed CPU mesh vertex/index capacities.
+- Particle-system payload capacity.
+- A conservative estimate for in-flight generation and meshing work:
+  - one 32 KiB chunk allowance per generation job;
+  - up to five 32 KiB chunk snapshots per mesh job (target plus four horizontal neighbors).
+
+The worker estimate intentionally overcounts missing/shared neighbor snapshots. It helps avoid ignoring bounded worker memory, but it is not a process-RAM measurement and does not include allocator/map overhead, JVM objects, temporary JNI byte arrays, thread stacks, or all completed-result overhead.
+
+The default runtime CPU payload budget is 64 MiB. Performance settings clamp the configured budget to 64 KiB–512 MiB. Runtime trimming evicts clean chunks outside the active view radius first and can reduce view distance down to two chunks if necessary; dirty chunks remain protected until their save acknowledgement. The frame scheduler starts reducing background generation and GPU uploads when tracked CPU payloads reach 80% of the configured budget.
+
+## GPU memory
+
+The current GLES preview tracks chunk-mesh VBO payload bytes and caps them at 24 MiB, using least-recently-used eviction on the GLES context thread. Rust is notified when a renderer buffer is evicted so the CPU mesh can be uploaded again later.
+
+This 24 MiB value accounts only for submitted mesh payload bytes. It excludes driver allocation overhead, shader/program resources, depth buffers, swapchain surfaces, and other GPU allocations. The preview is not yet the production world renderer.
 
 ## Streaming-window retention
 
-Clean chunks outside the configured view radius plus preload margin are now eligible for eviction on every terrain tick, independent of memory pressure. Dirty chunks remain pinned until a successful save acknowledgement. This bounds stale resident-world growth during travel, but does not account for allocator overhead, GPU resources, or chunks held by future renderer/physics references; those ownership checks must be added before asynchronous rendering/physics integration.
+Clean chunks outside the configured view radius plus preload margin are eligible for eviction on every terrain tick, independent of memory pressure. Dirty chunks remain pinned until a successful save acknowledgement. GPU removal notifications are drained on the GLES context thread before new mesh uploads to prevent stale deletion of a replacement buffer.
+
+## Remaining measurement work
+
+- Replace conservative worker estimates with exact owned-capacity reporting.
+- Account for temporary JNI arrays and Java direct buffers without double-counting.
+- Add supported GPU timing/memory telemetry where the driver exposes it.
+- Measure process PSS/RSS, native heap, GPU memory, thermal state, and frame-time percentiles on the target ARMv7 device.
+- Tune the initial 64 MiB CPU and 24 MiB preview GPU limits from sustained measurements rather than assuming they are optimal.
