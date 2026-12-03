@@ -251,6 +251,9 @@ public final class GlesPreviewActivity extends Activity {
                 frameIntervalNanos = Math.max(1L, now - lastFrameNanos);
             }
             lastFrameNanos = now;
+            // Capture every rendered-frame interval, not only the coarser
+            // terrain tick's worst interval, so rolling averages remain meaningful.
+            terrain.recordFrameInterval(frameIntervalNanos);
             maxFrameIntervalSinceTick = Math.max(
                     maxFrameIntervalSinceTick, frameIntervalNanos);
 
