@@ -402,9 +402,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRe
     let position_out = unsafe { JIntArray::from_raw(position_out) };
     if env.get_array_length(&position_out).unwrap_or(0) < 2 { return 0; }
     let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
-    let Some(position) = session.next_gpu_removal() else { return 0; };
+    let Some(position) = session.peek_gpu_removal() else { return 0; };
     let coordinates = [position.x, position.z];
+    // Keep the notification queued if JNI cannot copy it to Java. The next
+    // frame can retry instead of silently leaking the corresponding VBO.
     if env.set_int_array_region(&position_out, 0, &coordinates).is_err() { return 0; }
+    if !session.acknowledge_gpu_removal(position) { return 0; }
     1
 }
 
