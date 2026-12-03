@@ -308,7 +308,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
         ChunkPosition { x: center_x, z: center_z },
         frame_interval_ns.max(0) as u64,
     ) as jint
-}#[cfg(target_os = "android")]
+}
+
+#[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUpload(
     mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
