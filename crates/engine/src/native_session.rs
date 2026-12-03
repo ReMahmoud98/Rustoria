@@ -23,6 +23,7 @@ pub struct NativeTerrainSession {
     uploaded_mesh_revisions: HashMap<ChunkPosition, u64>,
     pending_mesh_uploads: HashMap<ChunkPosition, u64>,
     pending_gpu_removals: VecDeque<ChunkPosition>,
+    upload_scratch: Vec<u8>,
 }
 
 impl NativeTerrainSession {
@@ -44,6 +45,7 @@ impl NativeTerrainSession {
             uploaded_mesh_revisions: HashMap::with_capacity(config.max_loaded_chunks),
             pending_mesh_uploads: HashMap::with_capacity(config.max_loaded_chunks),
             pending_gpu_removals: VecDeque::with_capacity(config.max_loaded_chunks),
+            upload_scratch: Vec::new(),
         }
     }
 
@@ -101,6 +103,30 @@ impl NativeTerrainSession {
             }
         }
         output.clear();
+        None
+    }
+
+    /// Passes the next packed mesh through a callback while reusing session-owned
+    /// scratch capacity. This avoids allocating a temporary Rust Vec per JNI upload.
+    pub fn with_next_mesh_upload<R>(
+        &mut self,
+        consume: impl FnOnce(ChunkPosition, &[u8]) -> R,
+    ) -> Option<R> {
+        while self.upload_cursor < self.mesh_positions.len() {
+            let position = self.mesh_positions[self.upload_cursor];
+            self.upload_cursor += 1;
+            let Some(revision) = self.runtime.mesh_revision(position) else {
+                continue;
+            };
+            if self.uploaded_mesh_revisions.get(&position).copied() == Some(revision) {
+                continue;
+            }
+            if self.runtime.copy_mesh_vertices_packed(position, &mut self.upload_scratch) {
+                self.pending_mesh_uploads.insert(position, revision);
+                return Some(consume(position, &self.upload_scratch));
+            }
+        }
+        self.upload_scratch.clear();
         None
     }
 
