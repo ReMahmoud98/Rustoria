@@ -30,7 +30,7 @@ counts as implementation.
 | Android shared-storage integration | Partially implemented | SAF/JNI adapter and isolated round-trip pass CI and the user's physical-phone test; gameplay lifecycle wiring remains |
 | Whole-world crash recovery | Not started | Multi-file journal/manifest and recovery tests |
 | ARMv7 Android APK packaging | CI verified | Branded ARMv7 APK and Rust checks passed in run 47073267494; physical phone verification remains |
-| Renderer and playable game | Early foundations | Android GLES2 cube preview exists; Rust indexed and greedy CPU chunk meshers, neighbor culling, topology/edit invalidation hooks, and bounded mesh queue added; GPU upload, device verification, terrain display, and gameplay remain |
+| Renderer and playable game | Early foundations | Android GLES2 preview uses a VBO; engine TerrainRuntime now connects chunk streaming, terrain generation, neighbor-aware greedy meshing, and bounded mesh rebuilds; GPU batching/culling and playable world lifecycle remain |
 
 ## Modding direction and boundaries
 
@@ -42,10 +42,10 @@ The in-game Mod Library should show Rustoria-native content packs, not imply tha
 
 The primary release goal is a playable mobile game, not a mod platform. Work must prioritize: (1) a real rendered world that can be created, entered, saved, and reopened; (2) usable touch controls and in-game HUD; (3) real graphics, performance, control, and interface settings; (4) measured ARMv7 stability and performance; only then (5) Rustoria-native content packs inspired by gameplay concepts from the Minecraft 1.10.2-era mod ecosystem.
 
-Settings must be functional and persisted, not decorative. Planned groups:
+Settings must be functional and persisted, not decorative. The engine now has validated controls for render distance, generation work per tick, mesh rebuilds per tick, and particle enable/capacity/spawn budget/gravity. These are engine APIs, not yet a settings screen or persisted user preferences. Planned groups:
 
 - Graphics: render distance, graphics preset, view bobbing, particles, smooth lighting/shadow options only where supported, and frame-rate cap / VSync where supported.
-- Performance: chunk generation budget, worker count within safe device limits, memory/cache budget, background loading, and low-memory behavior. Avoid exposing unsafe values outside validated ranges.
+- Performance: chunk generation budget, worker count within safe device limits, memory/cache budget, background loading, and low-memory behavior. The current generation and mesh budgets are synchronous per-tick limits; they are not a multithreaded worker pool yet. Avoid exposing unsafe values outside validated ranges.
 - Controls: touch sensitivity, invert/look behavior, button positions and sizes, opacity, left/right-handed layout, and configurable control visibility.
 - Interface: HUD scale, crosshair, hotbar layout, UI scale, language, and accessibility/contrast options.
 - Profiles: save settings per device and optionally per world; provide a safe Reset to defaults.
@@ -61,8 +61,8 @@ Each option must be wired to the relevant renderer, world streamer, input system
 | 2 | Android storage | SAF picker, persist URI grant, create Rustoria/Worlds/Mods/Backups, Java document adapter, JNI-backed Rust `WorldStorage`, connect to world lifecycle | Real device creates, saves, closes, and reloads a world in shared internal storage; no Android/data fallback | In progress (CI passed in runs 47076778747 and 47076817898; user confirmed on-device SAF/JNI round-trip; gameplay lifecycle wiring remains) |
 | 3 | Persistence safety | World manifest/journal; recover interrupted saves; player state format; autosave scheduler; format migrations | Fault-injection tests recover the last complete world after interrupted writes; player state round-trips | In progress |
 | 4 | Renderer proof | GLES2 clear, shaders, depth-tested colored cube, touch rotation, pause/resume preview implemented; target-device test and Rust backend integration remain | Stable first frame on target phone; pause/resume and context recreation tested | In progress |
-| 5 | Voxel rendering | Indexed exposed-face mesher and greedy coplanar-face merger implemented with CPU tests; cross-chunk culling, mesh invalidation queue, GPU upload budget, batching, frustum culling, winding regression tests, and benchmarks remain | Correct visible terrain, bounded frame work, measured draw calls and frame time | In progress |
-| 6 | Streaming and memory | Streaming lifecycle and cancellation exist; pending generation queue now reprioritizes around the latest player center after movement; frame-time budgets, resident tracking, total memory budget, eviction, and save-before-evict remain | Regression test verifies new-center work is selected first; stress and device profiling remain | In progress |
+| 5 | Voxel rendering | Indexed and greedy CPU meshers, cross-chunk face suppression, engine mesh invalidation/rebuild queue, and bounded per-tick CPU rebuilds implemented; GPU upload budget, batching, frustum culling, actual gameplay edit wiring, and device benchmarks remain | Correct visible terrain, bounded frame work, measured draw calls and frame time | In progress |
+| 6 | Streaming and memory | Streaming lifecycle/cancellation and center reprioritization exist; TerrainRuntime now applies validated generation and mesh budgets; particle simulation has bounded capacity and per-tick spawn work. Worker threads, memory-wide accounting, eviction, save-before-evict, and telemetry remain | Regression tests cover budgets and deterministic terrain; stress and ARMv7 profiling remain | In progress |
 | 7 | Terrain | ARMv7 generation benchmarks; caves; biomes; structures; deterministic reload tests | Terrain features deterministic and within measured CPU/memory budgets | In progress |
 | 8 | Player and gameplay | Player state; camera; movement; collision; gravity; targeting; block interaction; hotbar | A player can enter, move through, edit, save, and reload a world | Not started |
 | 9 | Modding | Data-driven content first; manifest; namespaced IDs; dependency/load-order validation; sandbox limits; compatibility version | Sample content mod loads safely with clear conflict/error reporting | Not started |
@@ -93,10 +93,11 @@ not a real-phone runtime test. Physical-device installation, JNI execution, and 
 5. Add a world manifest/journal and fault-injection recovery tests before claiming
    whole-world crash safety.
 6. Begin renderer backend selection only after the Android lifecycle gate passes.
-7. Implement the functional settings system: graphics, performance, touch controls, HUD/interface, persistence, validation, and reset; expose only implemented options.
-8. Profile and stabilize the complete ARMv7 gameplay loop, including memory limits, chunk loading, frame pacing, lifecycle recovery, and long-session behavior.
-9. After the playable game and settings are stable, define the Rustoria content-pack manifest and data-driven block/item/recipe API.
-10. Add a small original sample pack, then add world-specific mod profiles and automatic loading of the last world's enabled pack set.
+7. Connect engine-side performance settings to a real settings UI and persistent preferences. Add GPU upload budgeting, render batching, culling, and actual frame-time telemetry before exposing graphics options.
+8. Implement the functional settings system: graphics, performance, touch controls, HUD/interface, persistence, validation, and reset; expose only implemented options.
+9. Profile and stabilize the complete ARMv7 gameplay loop, including memory limits, chunk loading, frame pacing, lifecycle recovery, and long-session behavior.
+10. After the playable game and settings are stable, define the Rustoria content-pack manifest and data-driven block/item/recipe API.
+11. Add a small original sample pack, then add world-specific mod profiles and automatic loading of the last world's enabled pack set.
 
 ## Change-control rules
 
