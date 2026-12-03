@@ -11,8 +11,8 @@ use rustoria_renderer::{
     ParticleSettings, ParticleSystem, ParticleTickReport,
 };
 use rustoria_world::{
-    ChunkLifecycle, ChunkPosition, ChunkStreamingManager, StreamingConfig, TerrainGenerationError,
-    TerrainGenerator, World,
+    Block, BlockEditError, BlockEditResult, ChunkLifecycle, ChunkPosition, ChunkStreamingManager,
+    StreamingConfig, TerrainGenerationError, TerrainGenerator, World,
 };
 
 /// User-facing performance controls connected to actual engine work.
@@ -151,6 +151,44 @@ impl TerrainRuntime {
 
     pub fn mesh_count(&self) -> usize {
         self.meshes.len()
+    }
+
+    /// Edits a loaded block and schedules the changed chunk plus affected
+    /// loaded neighbors for bounded remeshing. Successful edits protect the
+    /// chunk from eviction until the caller acknowledges a completed save.
+    pub fn set_block(
+        &mut self,
+        x: i32,
+        y: usize,
+        z: i32,
+        block: Block,
+    ) -> Result<BlockEditResult, BlockEditError> {
+        let result = self.world.set_block_with_impact(x, y, z, block)?;
+        if let Some(position) = result.impact.changed_chunk {
+            if matches!(
+                self.streaming.lifecycle(position),
+                Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+            ) {
+                self.streaming.mark_dirty(position);
+            }
+            self.mesh_queue.enqueue_edit_impact(result.impact);
+        }
+        Ok(result)
+    }
+
+    /// Acknowledges a revision only after its snapshot has been persisted.
+    /// If newer edits exist, the chunk remains dirty and cannot be evicted.
+    pub fn mark_chunk_saved(&mut self, position: ChunkPosition, revision: u64) -> bool {
+        let Some(chunk) = self.world.get_chunk_mut(position) else {
+            return false;
+        };
+        if !chunk.mark_saved(revision) {
+            return false;
+        }
+        if !chunk.is_dirty() {
+            self.streaming.mark_saved(position);
+        }
+        true
     }
 
     /// Reports reserved CPU payload capacities; allocator/map overhead and GPU copies are excluded.
@@ -414,6 +452,53 @@ mod tests {
         let report = runtime.tick_particles(0.016);
         assert_eq!(report.updated, 1);
         assert_eq!(runtime.particles().len(), 1);
+    }
+
+
+    #[test]
+    fn block_edits_mark_chunks_dirty_and_require_save_acknowledgement() {
+        let mut runtime = TerrainRuntime::new(13, compact_config(), 8);
+        for _ in 0..8 {
+            runtime.tick(ChunkPosition::default());
+        }
+        let center = ChunkPosition::default();
+        assert!(runtime.world().get_chunk(center).is_some());
+        let edit = runtime.set_block(1, 2, 1, Block::STONE).unwrap();
+        assert!(matches!(edit.outcome, rustoria_world::BlockEditOutcome::Changed { .. }));
+        assert_eq!(
+            runtime.streaming_lifecycle(center),
+            Some(ChunkLifecycle::Dirty)
+        );
+        assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
+        let revision = runtime.world().get_chunk(center).unwrap().revision();
+        assert!(runtime.mark_chunk_saved(center, revision));
+        assert_eq!(
+            runtime.streaming_lifecycle(center),
+            Some(ChunkLifecycle::Resident)
+        );
+        assert_eq!(runtime.world().chunk_is_dirty(center), Some(false));
+    }
+
+    #[test]
+    fn older_save_acknowledgement_does_not_clear_newer_edits() {
+        let mut runtime = TerrainRuntime::new(14, compact_config(), 8);
+        for _ in 0..8 {
+            runtime.tick(ChunkPosition::default());
+        }
+        let center = ChunkPosition::default();
+        runtime.set_block(1, 2, 1, Block::STONE).unwrap();
+        let first_revision = runtime.world().get_chunk(center).unwrap().revision();
+        runtime.set_block(2, 2, 1, Block::DIRT).unwrap();
+        assert!(runtime.mark_chunk_saved(center, first_revision));
+        assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Dirty));
+        assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
+    }
+
+    #[test]
+    fn editing_missing_chunk_returns_error_without_mutating_world() {
+        let mut runtime = TerrainRuntime::new(15, compact_config(), 8);
+        assert!(runtime.set_block(0, 1, 0, Block::STONE).is_err());
+        assert_eq!(runtime.world().chunk_count(), 0);
     }
 
     #[test]
