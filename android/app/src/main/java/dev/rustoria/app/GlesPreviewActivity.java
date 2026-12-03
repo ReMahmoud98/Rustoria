@@ -120,7 +120,10 @@ public final class GlesPreviewActivity extends Activity {
                 "varying vec3 vColor;\n" +
                 "void main(){ gl_FragColor=vec4(vColor,1.0); }";
 
+        private static final int MAX_GPU_MESH_BYTES = 24 * 1024 * 1024;
         private final java.util.HashMap<Long, GpuChunk> chunks = new java.util.HashMap<>();
+        private int gpuMeshBytes;
+        private long frameNumber;
         private final float[] projection = new float[16];
         private final float[] view = new float[16];
         private final float[] model = new float[16];
@@ -173,6 +176,7 @@ public final class GlesPreviewActivity extends Activity {
             if (terrain != null) terrain.close();
             terrain = new NativeTerrainBridge(0x525553544F524941L);
             chunks.clear();
+            gpuMeshBytes = 0;
             GLES20.glClearColor(0.04f, 0.06f, 0.10f, 1f);
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
 
@@ -219,8 +223,10 @@ public final class GlesPreviewActivity extends Activity {
             if (now - lastTickNanos >= 33_000_000L) {
                 lastTickNanos = now;
                 terrain.tick(0, 0);
-                drainMeshUploads(2);
+                // Process old-world deletions before uploads: a coordinate may
+                // already have been regenerated and uploaded in this same tick.
                 drainGpuRemovals(8);
+                drainMeshUploads(2);
             }
 
             Matrix.setLookAtM(view, 0, 0f, 0.55f, 4.8f, 0f, -0.15f, 0f, 0f, 1f, 0f);
@@ -230,12 +236,14 @@ public final class GlesPreviewActivity extends Activity {
             Matrix.multiplyMM(viewModel, 0, view, 0, model, 0);
             Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0);
 
+            frameNumber++;
             GLES20.glUseProgram(program);
             GLES20.glUniformMatrix4fv(matrixLocation, 1, false, mvp, 0);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
             GLES20.glEnableVertexAttribArray(positionLocation);
             GLES20.glEnableVertexAttribArray(colorLocation);
             for (GpuChunk chunk : chunks.values()) {
+                chunk.lastUsedFrame = frameNumber;
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, chunk.buffer);
                 GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_BYTE,
                         true, 6, 0);
@@ -264,6 +272,14 @@ public final class GlesPreviewActivity extends Activity {
 
                 long key = chunkKey(position[0], position[1]);
                 GpuChunk existing = chunks.get(key);
+                int previousBytes = existing == null ? 0 : existing.bytes;
+                int additionalBytes = Math.max(0, packed.length - previousBytes);
+                if (packed.length > MAX_GPU_MESH_BYTES
+                        || !ensureGpuCapacity(additionalBytes, key)) {
+                    // Oversized meshes are not acknowledged; a later frame can
+                    // retry after other chunks leave the renderer's window.
+                    continue;
+                }
                 int buffer = existing == null ? 0 : existing.buffer;
                 if (buffer == 0) {
                     int[] generated = new int[1];
@@ -272,7 +288,10 @@ public final class GlesPreviewActivity extends Activity {
                     if (buffer == 0) continue;
                 }
 
-                while (GLES20.glGetError() != GLES20.GL_NO_ERROR) { }
+                // Drain a bounded number of stale GL errors; never spin forever
+                // if a driver reports an error persistently.
+                for (int errors = 0; errors < 8
+                        && GLES20.glGetError() != GLES20.GL_NO_ERROR; errors++) { }
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer);
                 GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, packed.length,
                         uploadBuffer, GLES20.GL_DYNAMIC_DRAW);
@@ -286,7 +305,17 @@ public final class GlesPreviewActivity extends Activity {
                     continue;
                 }
 
-                chunks.put(key, new GpuChunk(position[0], position[1], buffer, packed.length / 6));
+                GpuChunk uploaded = existing;
+                if (uploaded == null) {
+                    uploaded = new GpuChunk(position[0], position[1], buffer,
+                            packed.length / 6, packed.length, frameNumber);
+                    chunks.put(key, uploaded);
+                } else {
+                    uploaded.vertexCount = packed.length / 6;
+                    uploaded.bytes = packed.length;
+                    uploaded.lastUsedFrame = frameNumber;
+                }
+                gpuMeshBytes += packed.length - previousBytes;
                 // Acknowledge only after GLES accepted the replacement buffer.
                 terrain.acknowledgeMeshUpload(position[0], position[1]);
             }
@@ -297,10 +326,35 @@ public final class GlesPreviewActivity extends Activity {
             for (int i = 0; i < maximum && terrain.nextGpuRemoval(position); i++) {
                 GpuChunk removed = chunks.remove(chunkKey(position[0], position[1]));
                 if (removed != null) {
+                    gpuMeshBytes = Math.max(0, gpuMeshBytes - removed.bytes);
                     int[] buffer = { removed.buffer };
                     GLES20.glDeleteBuffers(1, buffer, 0);
                 }
             }
+        }
+
+        private boolean ensureGpuCapacity(int additionalBytes, long protectedKey) {
+            while ((long) gpuMeshBytes + additionalBytes > MAX_GPU_MESH_BYTES) {
+                long oldestKey = 0L;
+                GpuChunk oldest = null;
+                for (java.util.Map.Entry<Long, GpuChunk> entry : chunks.entrySet()) {
+                    if (entry.getKey() == protectedKey) continue;
+                    GpuChunk candidate = entry.getValue();
+                    if (oldest == null || candidate.lastUsedFrame < oldest.lastUsedFrame) {
+                        oldest = candidate;
+                        oldestKey = entry.getKey();
+                    }
+                }
+                if (oldest == null) return false;
+                chunks.remove(oldestKey);
+                gpuMeshBytes = Math.max(0, gpuMeshBytes - oldest.bytes);
+                int[] buffer = { oldest.buffer };
+                GLES20.glDeleteBuffers(1, buffer, 0);
+                // Let Rust offer this still-resident CPU mesh again if it is
+                // needed after the camera moves back into range.
+                terrain.releaseMeshUpload(oldest.x, oldest.z);
+            }
+            return true;
         }
 
         private static long chunkKey(int x, int z) {
@@ -311,13 +365,18 @@ public final class GlesPreviewActivity extends Activity {
             final int x;
             final int z;
             final int buffer;
-            final int vertexCount;
+            int vertexCount;
+            int bytes;
+            long lastUsedFrame;
 
-            GpuChunk(int x, int z, int buffer, int vertexCount) {
+            GpuChunk(int x, int z, int buffer, int vertexCount,
+                    int bytes, long lastUsedFrame) {
                 this.x = x;
                 this.z = z;
                 this.buffer = buffer;
                 this.vertexCount = vertexCount;
+                this.bytes = bytes;
+                this.lastUsedFrame = lastUsedFrame;
             }
         }
 
