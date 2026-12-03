@@ -59,7 +59,7 @@ impl WorldSession {
         let (metadata, chunks) =
             load_snapshot_for_manifest(storage, &manifest).map_err(WorldSessionError::SnapshotLoad)?;
 
-        let mut world = World::new();
+        let mut world = World::with_capacity(chunks.len());
         for chunk in chunks {
             world.insert_chunk(chunk);
         }
