@@ -14,6 +14,8 @@ use rustoria_world::{
     CHUNK_WIDTH,
 };
 
+pub const MAX_MESH_QUEUE_CAPACITY: usize = 8_192;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FrameSize {
     pub width: u32,
@@ -43,6 +45,7 @@ pub struct MeshBuildQueue {
 
 impl MeshBuildQueue {
     pub fn new(capacity: usize) -> Self {
+        let capacity = capacity.min(MAX_MESH_QUEUE_CAPACITY);
         Self {
             capacity,
             queued: VecDeque::with_capacity(capacity),
@@ -467,6 +470,13 @@ fn block_color(block: Block) -> [u8; 3] {
 mod tests {
     use super::*;
     use rustoria_world::ChunkPosition;
+
+    #[test]
+    fn mesh_queue_clamps_untrusted_capacity_before_allocation() {
+        let queue = MeshBuildQueue::new(usize::MAX);
+        assert_eq!(queue.capacity(), MAX_MESH_QUEUE_CAPACITY);
+        assert_eq!(queue.len(), 0);
+    }
 
     #[test]
     fn mesh_queue_deduplicates_positions_and_obeys_capacity() {
