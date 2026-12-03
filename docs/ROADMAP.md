@@ -326,3 +326,11 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - Configured the Rust release profile for optimized Android hot paths and lower runtime/debug footprint: opt-level 3, thin LTO, one codegen unit, panic abort, symbol stripping, and no incremental release artifacts.
 - This change covers the existing GLES preview path; the production chunk renderer still needs a native session/GPU upload interface before it can use the same zero-expansion path.
 - No tests or builds were run as part of this change. Actual frame-time and memory impact still require device measurement.
+
+
+### Reusable Rust mesh-upload bridge
+- Added `TerrainRuntime::mesh_positions_into` to expose a stable, sorted list of ready chunk positions into a caller-owned reusable vector.
+- Added `TerrainRuntime::copy_mesh_vertices_packed` to expand a validated indexed CPU mesh into a caller-owned six-byte-per-vertex triangle stream (XYZ + RGB), ready for GLES2 `glDrawArrays` without Java-side float conversion or index expansion.
+- The API clears stale output on missing/invalid meshes, checks index access, enforces a 1.5 MB per-chunk output cap, and reuses caller capacity between uploads.
+- This is an engine-side production-renderer bridge only. It does not yet create a native session, call JNI, upload GPU buffers, or prove frame-time improvements.
+- Added regression tests for reusable-buffer clearing and deterministic upload ordering. Tests and builds remain intentionally unrun.
