@@ -7,7 +7,9 @@
 pub use rustoria_renderer as renderer;
 pub use rustoria_world as world;
 
+#[cfg(any(target_os = "android", test))]
 use rustoria_renderer::build_chunk_mesh_greedy;
+#[cfg(any(target_os = "android", test))]
 use rustoria_world::{Block, Chunk, ChunkPosition};
 
 #[cfg(target_os = "android")]
@@ -58,6 +60,7 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeStorageRoundTrip
     }
 }
 
+#[cfg(any(target_os = "android", test))]
 /// Builds a small original voxel sample using the production Rust greedy mesher.
 /// The result is interleaved XYZ/RGB floats suitable for a GLES2 triangle draw.
 fn preview_mesh_vertices() -> Vec<f32> {
