@@ -38,6 +38,20 @@ Rustoria will not run Forge 1.10.2 or load Java `.jar` mods. CurseForge and Modr
 
 The in-game Mod Library should show Rustoria-native content packs, not imply that Forge JARs are installable. Each world/profile records its enabled pack IDs and versions. On normal app launch, resume the last selected world and load its saved pack set; first launch or missing-world recovery must show a setup/world selection flow instead of failing silently.
 
+## Updated product priority
+
+The primary release goal is a playable mobile game, not a mod platform. Work must prioritize: (1) a real rendered world that can be created, entered, saved, and reopened; (2) usable touch controls and in-game HUD; (3) real graphics, performance, control, and interface settings; (4) measured ARMv7 stability and performance; only then (5) Rustoria-native content packs inspired by gameplay concepts from the Minecraft 1.10.2-era mod ecosystem.
+
+Settings must be functional and persisted, not decorative. Planned groups:
+
+- Graphics: render distance, graphics preset, view bobbing, particles, smooth lighting/shadow options only where supported, and frame-rate cap / VSync where supported.
+- Performance: chunk generation budget, worker count within safe device limits, memory/cache budget, background loading, and low-memory behavior. Avoid exposing unsafe values outside validated ranges.
+- Controls: touch sensitivity, invert/look behavior, button positions and sizes, opacity, left/right-handed layout, and configurable control visibility.
+- Interface: HUD scale, crosshair, hotbar layout, UI scale, language, and accessibility/contrast options.
+- Profiles: save settings per device and optionally per world; provide a safe Reset to defaults.
+
+Each option must be wired to the relevant renderer, world streamer, input system, or UI component and have a documented effect. Unsupported options must remain hidden/disabled until implemented. Performance claims require before/after measurements on the target ARMv7 phone.
+
 ## Ordered phases and acceptance gates
 
 | Order | Phase | Tasks | Exit criteria | Status |
@@ -81,8 +95,10 @@ fresh CI build and physical-device validation.
 5. Add a world manifest/journal and fault-injection recovery tests before claiming
    whole-world crash safety.
 6. Begin renderer backend selection only after the Android lifecycle gate passes.
-7. After a playable world and persistence exist, define the Rustoria content-pack manifest and data-driven block/item/recipe API.
-8. Add a small original sample pack, then add world-specific mod profiles and automatic loading of the last world's enabled pack set.
+7. Implement the functional settings system: graphics, performance, touch controls, HUD/interface, persistence, validation, and reset; expose only implemented options.
+8. Profile and stabilize the complete ARMv7 gameplay loop, including memory limits, chunk loading, frame pacing, lifecycle recovery, and long-session behavior.
+9. After the playable game and settings are stable, define the Rustoria content-pack manifest and data-driven block/item/recipe API.
+10. Add a small original sample pack, then add world-specific mod profiles and automatic loading of the last world's enabled pack set.
 
 ## Change-control rules
 
