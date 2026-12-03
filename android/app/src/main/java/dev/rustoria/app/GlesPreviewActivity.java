@@ -329,40 +329,53 @@ public final class GlesPreviewActivity extends Activity {
                         || !ensureGpuCapacity(additionalBytes, key)) {
                     continue;
                 }
-                int buffer = existing == null ? 0 : existing.buffer;
-                if (buffer == 0) {
-                    glBufferScratch[0] = 0;
-                    GLES20.glGenBuffers(1, glBufferScratch, 0);
-                    buffer = glBufferScratch[0];
-                    if (buffer == 0) continue;
+                // Reserve the complete replacement payload while the previous
+                // VBO remains valid. This keeps failed updates transactional.
+                if (!ensureGpuCapacity(packedLength, key)) continue;
+                if (!clearGlErrors()) continue;
+
+                glBufferScratch[0] = 0;
+                GLES20.glGenBuffers(1, glBufferScratch, 0);
+                int replacementBuffer = glBufferScratch[0];
+                if (replacementBuffer == 0) continue;
+
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, replacementBuffer);
+                int bindError = GLES20.glGetError();
+                if (bindError == GLES20.GL_NO_ERROR) {
+                    GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, packedLength,
+                            uploadBuffer, GLES20.GL_DYNAMIC_DRAW);
                 }
-                for (int errors = 0; errors < 8
-                        && GLES20.glGetError() != GLES20.GL_NO_ERROR; errors++) { }
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer);
-                GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, packedLength,
-                        uploadBuffer, GLES20.GL_DYNAMIC_DRAW);
-                int error = GLES20.glGetError();
+                int uploadError = GLES20.glGetError();
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
-                if (error != GLES20.GL_NO_ERROR) {
-                    if (existing == null) {
-                        glBufferScratch[0] = buffer;
-                        GLES20.glDeleteBuffers(1, glBufferScratch, 0);
-                    }
+                int unbindError = GLES20.glGetError();
+                if (bindError != GLES20.GL_NO_ERROR
+                        || uploadError != GLES20.GL_NO_ERROR
+                        || unbindError != GLES20.GL_NO_ERROR) {
+                    glBufferScratch[0] = replacementBuffer;
+                    GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                     continue;
                 }
-                GpuChunk uploaded = existing;
-                if (uploaded == null) {
-                    uploaded = new GpuChunk(positionScratch[0], positionScratch[1], buffer,
-                            packedLength / 6, packedLength, frameNumber);
-                    chunks.put(key, uploaded);
-                } else {
-                    uploaded.vertexCount = packedLength / 6;
-                    uploaded.bytes = packedLength;
-                    uploaded.lastUsedFrame = frameNumber;
+
+                GpuChunk uploaded = new GpuChunk(positionScratch[0], positionScratch[1],
+                        replacementBuffer, packedLength / 6, packedLength, frameNumber);
+                chunks.put(key, uploaded);
+                gpuMeshBytes -= previousBytes;
+                gpuMeshBytes += packedLength;
+                // Delete the old VBO only after the replacement was accepted.
+                if (existing != null) {
+                    glBufferScratch[0] = existing.buffer;
+                    GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                 }
-                gpuMeshBytes += packedLength - previousBytes;
                 terrain.acknowledgeMeshUpload(positionScratch[0], positionScratch[1]);
             }
+        }
+
+        /** Clears stale GL errors without an unbounded loop. */
+        private static boolean clearGlErrors() {
+            for (int errors = 0; errors < 8; errors++) {
+                if (GLES20.glGetError() == GLES20.GL_NO_ERROR) return true;
+            }
+            return false;
         }
 
         private void drainGpuRemovals(int maximum) {
