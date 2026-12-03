@@ -271,6 +271,53 @@ impl TerrainRuntime {
         }
     }
 
+    /// Releases clean chunks that have left the complete view + preload window.
+    ///
+    /// This runs independently of memory pressure: otherwise clean resident
+    /// chunks from old player locations could occupy the tracked-chunk budget
+    /// forever and prevent new terrain from being requested.
+    fn evict_out_of_range(&mut self, center: ChunkPosition) -> usize {
+        let config = self.streaming.config();
+        let radius = config
+            .effective_view_distance()
+            .saturating_add(config.preload_margin_chunks)
+            .min(rustoria_world::MAX_STREAM_RADIUS) as u64;
+        let radius_squared = radius.saturating_mul(radius);
+
+        let candidates: Vec<_> = self
+            .world
+            .chunk_positions()
+            .into_iter()
+            .filter(|position| {
+                let dx = u64::from(position.x.abs_diff(center.x));
+                let dz = u64::from(position.z.abs_diff(center.z));
+                dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz))
+                    > radius_squared
+            })
+            .filter(|position| self.world.chunk_is_dirty(*position) == Some(false))
+            .filter(|position| {
+                matches!(
+                    self.streaming.lifecycle(*position),
+                    Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+                )
+            })
+            .collect();
+
+        let mut evicted = 0;
+        for position in candidates {
+            if !self.streaming.begin_eviction(position) {
+                continue;
+            }
+            let (_, impact) = self.world.remove_chunk_with_impact(position);
+            self.meshes.remove(&position);
+            self.mesh_queue.enqueue_topology_impact(impact);
+            if self.streaming.finish_eviction(position) {
+                evicted += 1;
+            }
+        }
+        evicted
+    }
+
     fn trim_memory(&mut self, center: ChunkPosition) -> usize {
         let mut evicted = 0;
         while self.memory_stats().total_payload_bytes > self.memory_budget_bytes {
@@ -403,7 +450,9 @@ impl TerrainRuntime {
             meshes_built += 1;
         }
 
-        let evicted_chunks = self.trim_memory(center);
+        let out_of_range_evictions = self.evict_out_of_range(center);
+        let budget_evictions = self.trim_memory(center);
+        let evicted_chunks = out_of_range_evictions.saturating_add(budget_evictions);
         let memory = self.memory_stats();
         TerrainTickReport {
             requested_chunks,
@@ -734,4 +783,45 @@ mod tests {
         let report = runtime.tick(ChunkPosition::default());
         assert!(report.requested_chunks > 0);
     }
+    #[test]
+    fn clean_chunks_outside_stream_window_are_evicted_without_memory_pressure() {
+        let mut runtime = TerrainRuntime::new(31, compact_config(), 8);
+        for _ in 0..8 {
+            runtime.tick(ChunkPosition::default());
+        }
+        let old_center = ChunkPosition::default();
+        assert!(runtime.world().get_chunk(old_center).is_some());
+
+        let moved_center = ChunkPosition { x: 40, z: -20 };
+        let report = runtime.tick(moved_center);
+
+        assert!(report.evicted_chunks > 0);
+        assert!(runtime.world().get_chunk(old_center).is_none());
+        assert!(runtime.world().get_chunk(moved_center).is_some());
+        assert!(runtime.streaming_lifecycle(old_center).is_none());
+    }
+
+    #[test]
+    fn out_of_range_dirty_chunks_remain_resident_until_saved() {
+        let mut runtime = TerrainRuntime::new(32, compact_config(), 8);
+        for _ in 0..8 {
+            runtime.tick(ChunkPosition::default());
+        }
+        let old_center = ChunkPosition::default();
+        runtime.set_block(1, 63, 1, Block::STONE).unwrap();
+
+        let moved_center = ChunkPosition { x: 40, z: -20 };
+        for _ in 0..3 {
+            runtime.tick(moved_center);
+        }
+
+        assert!(runtime.world().get_chunk(old_center).is_some());
+        assert_eq!(runtime.world().chunk_is_dirty(old_center), Some(true));
+        assert_eq!(
+            runtime.streaming_lifecycle(old_center),
+            Some(ChunkLifecycle::Dirty)
+        );
+    }
+
+
 }
