@@ -505,21 +505,36 @@ mod tests {
         }
     }
 
+    fn tick_until_mesh_count(
+        runtime: &mut TerrainRuntime,
+        center: ChunkPosition,
+        target: usize,
+    ) {
+        for _ in 0..10_000 {
+            if runtime.mesh_count() >= target {
+                return;
+            }
+            runtime.tick(center);
+            std::thread::yield_now();
+        }
+        assert!(runtime.mesh_count() >= target, "background mesh result did not arrive");
+    }
+
     #[test]
-    fn tick_generates_chunks_and_builds_only_the_mesh_budget() {
+    fn tick_submits_only_the_mesh_budget_and_workers_build_asynchronously() {
         let mut runtime = TerrainRuntime::new(42, compact_config(), 1);
         let center = ChunkPosition::default();
 
         let first = runtime.tick(center);
         assert_eq!(first.generated_chunks, 2);
-        assert_eq!(first.meshes_built, 1);
+        assert_eq!(first.mesh_jobs_submitted, 1);
         assert_eq!(first.loaded_chunks, 2);
         assert_eq!(first.queued_meshes, 1);
-        assert_eq!(runtime.mesh_count(), 1);
 
         let second = runtime.tick(center);
         assert_eq!(second.generated_chunks, 2);
-        assert_eq!(second.meshes_built, 1);
+        assert!(second.mesh_jobs_submitted <= 1);
+        tick_until_mesh_count(&mut runtime, center, 2);
         assert_eq!(runtime.mesh_count(), 2);
     }
 
@@ -567,8 +582,9 @@ mod tests {
             first.tick(ChunkPosition::default());
             second.tick(ChunkPosition::default());
         }
-
         let position = ChunkPosition::default();
+        tick_until_mesh_count(&mut first, position, 1);
+        tick_until_mesh_count(&mut second, position, 1);
         assert_eq!(first.mesh(position), second.mesh(position));
     }
 
@@ -789,6 +805,7 @@ mod tests {
         };
         runtime.spawn_particle(particle);
         runtime.tick(ChunkPosition::default());
+        tick_until_mesh_count(&mut runtime, ChunkPosition::default(), 1);
         let stats = runtime.memory_stats();
         assert!(stats.chunk_payload_bytes > 0);
         assert!(stats.mesh_payload_bytes > 0);
