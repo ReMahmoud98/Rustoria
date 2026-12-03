@@ -105,6 +105,12 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Added an unexecuted planner regression test confirming reusable-buffer output matches the owned-return API and retains capacity.
 - This is source-level allocation/workflow hardening only; no frame-time or allocation measurements have been taken.
 
+## Phase D implementation notes (validation pending)
+
+- Runtime shutdown now signals every active generation cancellation token before the worker pool is dropped and joined. Generation workers check cancellation at row boundaries, so pause/close does not needlessly finish obsolete chunk generation.
+- Added an unexecuted manager regression case confirming shutdown cancellation reaches every active generation token.
+- Mesh snapshot revisions and epoch checks remain in place; the complete cancellation/eviction race audit and worker shutdown timing still require focused tests.
+
 ## Current checkpoint
 
 - [x] Reusable bounded direct-buffer mesh transfer is present; Rust scratch bytes are copied synchronously under the session lock.
