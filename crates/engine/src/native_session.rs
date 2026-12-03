@@ -21,6 +21,7 @@ pub struct NativeTerrainSession {
     mesh_positions: Vec<ChunkPosition>,
     upload_cursor: usize,
     uploaded_mesh_revisions: HashMap<ChunkPosition, u64>,
+    pending_mesh_uploads: HashMap<ChunkPosition, u64>,
     pending_gpu_removals: VecDeque<ChunkPosition>,
 }
 
@@ -41,6 +42,7 @@ impl NativeTerrainSession {
             mesh_positions: Vec::with_capacity(config.max_loaded_chunks),
             upload_cursor: 0,
             uploaded_mesh_revisions: HashMap::with_capacity(config.max_loaded_chunks),
+            pending_mesh_uploads: HashMap::with_capacity(config.max_loaded_chunks),
             pending_gpu_removals: VecDeque::with_capacity(config.max_loaded_chunks),
         }
     }
@@ -61,6 +63,7 @@ impl NativeTerrainSession {
         }
         self.uploaded_mesh_revisions
             .retain(|position, _| self.runtime.mesh_revision(*position).is_some());
+        self.pending_mesh_uploads.clear();
         self.upload_cursor = 0;
         report
     }
@@ -93,12 +96,27 @@ impl NativeTerrainSession {
                 continue;
             }
             if self.runtime.copy_mesh_vertices_packed(position, output) {
-                self.uploaded_mesh_revisions.insert(position, revision);
+                self.pending_mesh_uploads.insert(position, revision);
                 return Some(position);
             }
         }
         output.clear();
         None
+    }
+
+    /// Confirms that GLES successfully replaced the chunk's GPU buffer.
+    /// Failed uploads must not be acknowledged; they are offered again on a
+    /// later tick. A stale acknowledgement is rejected if the CPU mesh changed.
+    pub fn acknowledge_mesh_upload(&mut self, position: ChunkPosition) -> bool {
+        let Some(pending_revision) = self.pending_mesh_uploads.remove(&position) else {
+            return false;
+        };
+        if self.runtime.mesh_revision(position) != Some(pending_revision) {
+            return false;
+        }
+        self.uploaded_mesh_revisions
+            .insert(position, pending_revision);
+        true
     }
 
     /// Returns a chunk whose previously-uploaded GPU buffer must be deleted.
