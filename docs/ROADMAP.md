@@ -8,6 +8,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [x] Separate engine, world, and renderer crates.
 - [x] Add initial CI workflow.
 - [x] Confirm CI is green for world-metadata code commit `39dcfef` (run 47058153358: fmt, check, Clippy, and tests passed; 48 world tests).
+- [x] Confirm CI is green for chunk-codec implementation `2ec931d` (run 47059319612: fmt, check, Clippy, and tests passed; 55 world tests).
 - [x] Add cargo fmt check.
 - [x] Add Clippy check for all targets.
 - [ ] Add dependency and license audit policy.
