@@ -1,0 +1,76 @@
+# Rustoria engineering worklist
+
+This is the source-of-truth checklist for the next implementation passes. Work proceeds in small, reviewable changes; each item is checked only after the code has been inspected and the relevant validation has been completed. A checked item does not imply that an Android device build or performance target has been verified.
+
+## Working rules
+
+- [ ] Read the current `main` revision and the complete target files before every edit.
+- [ ] Keep Rust responsible for portable simulation, scheduling, resource accounting, and state transitions.
+- [ ] Keep Android/Java limited to platform lifecycle, SAF/permissions, JNI ownership, and GLES context-bound calls.
+- [ ] Preserve bounded queues, bounded worker counts, checked arithmetic, cancellation safety, and dirty-world save protection.
+- [ ] Avoid startup allocations that are not needed immediately; reuse buffers on hot paths.
+- [ ] Do not start Gradle/Cargo builds, tests, or CI until explicitly authorized.
+- [ ] Never report a build, test, device result, FPS gain, or memory measurement that was not actually observed.
+
+## Phase A — renderer and GPU resource correctness
+
+- [ ] Audit every GLES allocation, upload, replacement, eviction, and deletion path.
+- [ ] Verify failed `glGenBuffers` / `glBufferData` calls cannot leak handles or corrupt byte accounting.
+- [ ] Verify replacing an existing VBO preserves a valid retry path after upload failure.
+- [ ] Verify GPU-cap eviction and Rust residency notifications cannot lose a CPU mesh or double-count bytes.
+- [ ] Verify deferred GPU removals are drained only on the active GLES context thread.
+- [ ] Verify pause/resume, EGL context recreation, and renderer shutdown invalidate or release resources safely.
+- [ ] Add focused regression coverage for upload acknowledgement, retry, stale revisions, and residency release.
+- [ ] Reconcile the documented GPU cap with actual tracked VBO payload and clearly document excluded driver allocations.
+
+## Phase B — JNI and memory-transfer boundary
+
+- [ ] Audit JNI signatures, imports, null checks, direct-buffer capacity checks, and pointer lifetimes.
+- [ ] Verify Rust scratch memory remains locked and valid for the entire synchronous direct-buffer copy.
+- [ ] Verify Java direct buffers are allocated lazily and reused, with no accidental per-frame heap allocation.
+- [ ] Search for all callers of the legacy byte-array mesh API before considering its removal.
+- [ ] Verify JNI failures leave meshes eligible for a later retry and never acknowledge an incomplete upload.
+- [ ] Keep per-chunk payload limits consistent across Rust, JNI, Java, and documentation.
+
+## Phase C — frame pacing and render-thread workload
+
+- [ ] Separate bounded simulation ticks, mesh upload work, and draw work.
+- [ ] Audit worst-case loops and map scans executed on the GLES thread.
+- [ ] Keep upload/removal budgets bounded and adapt them conservatively to frame pacing and memory pressure.
+- [ ] Avoid blocking waits, storage access, generation, or mesh building on the GLES thread.
+- [ ] Validate frame interval metrics, rolling-window edge cases, and units before exposing diagnostics.
+- [ ] Distinguish display cadence estimates from actual GPU execution timing.
+
+## Phase D — Rust world/runtime correctness
+
+- [ ] Audit generation cancellation, stale completion rejection, queue saturation, and worker shutdown.
+- [ ] Audit mesh snapshot revisions, topology invalidation, duplicate suppression, and stale-result rejection.
+- [ ] Audit chunk eviction against streaming radius, memory pressure, and dirty-save protection.
+- [ ] Audit all memory accounting for capacity versus length, overflow, worker payloads, and omitted allocator overhead.
+- [ ] Add deterministic tests for boundary coordinates, cancellation races, queue saturation, and eviction invariants.
+- [ ] Keep all resource limits configurable only through validated and clamped settings.
+
+## Phase E — persistence and platform boundary
+
+- [ ] Audit snapshot/manifest consistency and transaction recovery paths.
+- [ ] Audit save-queue coalescing, priority, cancellation, and stale completion tokens.
+- [ ] Ensure dirty chunks remain resident until a successful durable-save acknowledgement.
+- [ ] Keep Android SAF document/URI operations in the Android adapter; move only portable validation/orchestration into Rust.
+- [ ] Add fault-injection coverage for partial writes, missing documents, and interrupted commits before changing persistence behavior.
+
+## Phase F — profiling and release readiness
+
+- [ ] Add reproducible diagnostic scenarios for cold start, terrain generation, mesh upload, movement, pause/resume, and memory pressure.
+- [ ] Measure process RAM/PSS, native allocations, GPU payload, frame-time percentiles, and thermal behavior on target hardware.
+- [ ] Tune ARMv7 defaults only from repeatable measurements, not assumptions.
+- [ ] Review API compatibility, error reporting, logs, and documentation.
+- [ ] After explicit authorization, run formatting and focused tests first, then native/Android builds, then CI.
+- [ ] Record exact commands, toolchain versions, commit SHA, and pass/fail results.
+
+## Current checkpoint
+
+- [x] Reusable bounded direct-buffer mesh transfer is present; Rust scratch bytes are copied synchronously under the session lock.
+- [x] Java allocates the 1.5 MB direct transfer buffer lazily and reuses position/GL scratch arrays.
+- [x] GPU preview VBO payload tracking has a 24 MiB cap and LRU eviction path.
+- [ ] Phase A is not yet fully audited; in particular, failure/retry and EGL lifecycle paths still require a complete pass.
+- [ ] No build, tests, CI, or on-device profiling have been run for this checkpoint.
