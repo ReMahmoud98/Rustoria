@@ -18,10 +18,10 @@ public final class NativeTerrainBridge implements AutoCloseable {
         if (handle == 0L) throw new IllegalStateException("Could not create native terrain session");
     }
 
-    /** Advances bounded terrain streaming without allocating an unused report array. */
-    public synchronized void tick(int centerChunkX, int centerChunkZ) {
+    /** Advances bounded terrain streaming and returns Rust's mesh-upload allowance. */
+    public synchronized int tick(int centerChunkX, int centerChunkZ, long frameIntervalNanos) {
         requireOwnerThread();
-        nativeTick(requireHandle(), centerChunkX, centerChunkZ);
+        return nativeTick(requireHandle(), centerChunkX, centerChunkZ, frameIntervalNanos);
     }
 
     /** Returns packed XYZ/RGB mesh bytes, or null; positionOut receives chunk X/Z. */
@@ -86,7 +86,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     private static native long nativeCreate(long seed);
     private static native void nativeDestroy(long handle);
-    private static native void nativeTick(long handle, int centerX, int centerZ);
+    private static native int nativeTick(long handle, int centerX, int centerZ, long frameIntervalNanos);
     private static native byte[] nativeNextMeshUpload(long handle, int[] positionOut);
     private static native boolean nativeAcknowledgeMeshUpload(long handle, int x, int z);
     private static native boolean nativeReleaseMeshUpload(long handle, int x, int z);
