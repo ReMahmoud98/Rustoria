@@ -79,7 +79,9 @@ impl GenerationWorkerPool {
         &self,
         max_results: usize,
     ) -> Vec<GenerationWorkerResult> {
-        let mut completed = Vec::with_capacity(max_results);
+        let mut completed = Vec::with_capacity(
+            max_results.min(MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS),
+        );
         self.drain_completed_into(max_results, &mut completed);
         completed
     }
