@@ -15,9 +15,11 @@ manager: the manager schedules work, while `World` stores completed chunk data.
 - Edits that do not change the block value are reported as unchanged and do
   not increment the chunk revision.
 - `World::set_block_with_impact` returns a mesh-invalidation hint for the edited
-  chunk and any already-loaded horizontal neighbor whose shared edge changed.
-  Corner edits can identify two neighbors; unloaded neighbors are omitted and
-  must build their first mesh against current world data when loaded.
+  chunk and any already-loaded horizontal neighbor whose shared edge changed visibility (air versus
+  non-air). Replacing one opaque block material with another does not invalidate
+  neighboring meshes. Corner edits can identify two neighbors; unloaded
+  neighbors are omitted and must build their first mesh against current world
+  data when loaded.
 
 ## Memory accounting
 
