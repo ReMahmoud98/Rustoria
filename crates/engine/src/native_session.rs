@@ -99,7 +99,14 @@ impl NativeTerrainSession {
         self.runtime.set_generation_budget(budget.generation_jobs);
         self.runtime.set_mesh_budget(budget.mesh_jobs);
         let _ = self.tick(center);
-        budget.mesh_uploads
+        // Apply backpressure when the GLES deletion queue is saturated. This
+        // prevents new GPU residency from growing stale bookkeeping while the
+        // platform thread is unable to retire old buffers.
+        if self.pending_gpu_removals.len() >= MAX_PENDING_GPU_REMOVALS {
+            0
+        } else {
+            budget.mesh_uploads
+        }
     }
 
     /// Applies a block edit on the session's owner thread.
