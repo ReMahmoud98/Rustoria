@@ -15,7 +15,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
-            abiFilters.add("armeabi-v7a")
+            abiFilters.addAll(listOf("armeabi-v7a", "x86_64"))
         }
     }
 
