@@ -134,13 +134,18 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 
 ## I. Persistence and world lifecycle
 
-- [x] Define user-visible shared internal-storage folder policy (SAF integration remains planned).
-- [x] Define versioned world metadata (19-byte encode/decode contract; disk persistence remains planned).
-- [ ] Save seed, settings, and player state.
-- [ ] Save chunk data incrementally.
-- [ ] Add crash-safe write strategy.
+- [x] Define user-visible shared internal-storage folder policy (Android SAF integration remains planned).
+- [x] Define versioned world metadata (19-byte encode/decode contract).
+- [x] Add backend-neutral `WorldStorage` interface and save/load orchestration.
+- [x] Save world seed and terrain settings through the persistence API.
+- [x] Save chunk data individually and save dirty chunks by revision.
+- [x] Add desktop/test filesystem adapter with temporary-file replacement and sync.
+- [x] Load metadata and listed chunks with strict validation.
+- [ ] Implement Android SAF adapter for the user-selected shared internal-storage folder.
+- [ ] Add shared-folder picker and persist URI permissions.
+- [ ] Add whole-world journal/manifest transaction and crash recovery across multiple chunk writes.
+- [ ] Save player state.
 - [ ] Benchmark chunk compression.
-- [ ] Add world load and recovery.
 - [ ] Add autosave scheduling.
 - [ ] Ensure dirty chunks are saved before eviction.
 - [ ] Add world format migration strategy.
@@ -196,7 +201,7 @@ The first dependency-free integer value-noise generator creates deterministic ro
 
 ## Current world-storage boundary
 
-`World` owns only explicitly inserted chunks in an in-memory map. World-coordinate reads and edits route to the correct loaded chunk, including negative coordinates and chunk boundaries. Edits report missing chunks and invalid vertical coordinates instead of generating chunks implicitly. Per-chunk revisions and saved-snapshot acknowledgements support dirty tracking. Boundary edits return visibility-aware neighbor mesh invalidation hints, but no mesh builder or renderer queue consumes them yet. Chunk records now have a versioned 18-byte-header binary codec (32,786 bytes per uncompressed chunk), but there is still no disk file I/O, asynchronous save, or eviction integration.
+`World` owns only explicitly inserted chunks in an in-memory map. World-coordinate reads and edits route to the correct loaded chunk, including negative coordinates and chunk boundaries. Edits report missing chunks and invalid vertical coordinates instead of generating chunks implicitly. Per-chunk revisions and saved-snapshot acknowledgements support dirty tracking. Boundary edits return visibility-aware neighbor mesh invalidation hints, but no mesh builder or renderer queue consumes them yet. Chunk records have a versioned 18-byte-header binary codec (32,786 bytes per uncompressed chunk). A backend-neutral persistence API now saves metadata, individual chunks, and dirty chunks and reconstructs worlds from storage. A desktop/test filesystem adapter uses temporary-file replacement and sync; Android SAF integration and whole-world multi-file crash recovery remain pending.
 
 ## Current streaming-manager boundary
 
@@ -212,3 +217,7 @@ The first manager tracks request/generation/residency/dirty/eviction metadata, d
 ## Android storage requirement
 
 World saves and user-managed files are intended for the visible shared internal-storage folder `Internal storage/Rustoria/`, never `Android/data` or app-private `/data/user/0`. Android 10+ integration must use SAF directory access and persist the user's URI grant where required. This is documented in `docs/ANDROID_STORAGE.md`; no SAF or device file I/O exists yet.
+
+## Persistence implementation status
+
+The persistence orchestration is covered by in-memory adapter tests. The non-Android filesystem adapter is covered by filesystem round-trip tests and is excluded from Android builds. Neither is evidence of a working Android save location yet: the Android SAF adapter must use the user's selected folder under shared internal storage, and must never fall back to `Android/data` or app-private storage. See `docs/PERSISTENCE.md` and `docs/ANDROID_STORAGE.md`.
