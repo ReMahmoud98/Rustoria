@@ -20,6 +20,9 @@ All multi-byte integers are little-endian. The record is exactly 19 bytes.
 
 The initial supported world format and terrain algorithm versions are both 1.
 
+The encoder/decoder and validation tests passed GitHub Actions run
+`47058153358` together with formatting, workspace checks, and Clippy.
+
 ## Validation
 
 Decoding rejects incorrect lengths, unknown magic bytes, unsupported format
