@@ -1,3 +1,6 @@
+pub mod particles;
+pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
+
 //! Renderer boundary and memory-conscious CPU voxel meshing.
 //!
 //! Mesh vertices use byte-sized chunk-local coordinates and RGB channels.
