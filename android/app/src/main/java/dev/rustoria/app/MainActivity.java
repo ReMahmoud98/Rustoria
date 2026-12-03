@@ -126,7 +126,7 @@ public final class MainActivity extends Activity {
         storageParams.topMargin = dp(18);
         page.addView(storageCard, storageParams);
         storageCard.addView(text("WORLD STORAGE", 11, MUTED, true));
-        storageStatus = text("Choose the shared Internal storage folder to prepare Rustoria/Worlds, Mods and Backups.", 13, MUTED, false);
+        storageStatus = text("Choose Internal storage or the Rustoria folder inside it. Rustoria will prepare Worlds, Mods and Backups without creating a nested Rustoria folder.", 13, MUTED, false);
         storageStatus.setLineSpacing(dp(4), 1.0f);
         LinearLayout.LayoutParams storageStatusParams = new LinearLayout.LayoutParams(-1, -2);
         storageStatusParams.topMargin = dp(10);
@@ -234,7 +234,7 @@ public final class MainActivity extends Activity {
         SharedPreferences prefs = getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE);
         String saved = prefs.getString(STORAGE_TREE_URI, null);
         if (saved == null) {
-            storageStatus.setText("Not connected. Select the shared Internal storage root. Rustoria will create Rustoria/Worlds, Mods and Backups there.");
+            storageStatus.setText("Not connected. Select Internal storage or the Rustoria folder inside it. Rustoria will prepare Worlds, Mods and Backups there.");
             return;
         }
         Uri uri = Uri.parse(saved);
