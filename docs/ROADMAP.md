@@ -49,7 +49,8 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Versioned world metadata and chunk codecs.
 - [x] Revision-aware chunk snapshot saving and dirty acknowledgement.
 - [x] Generic load-world validation and deterministic chunk enumeration.
-- [ ] Add a world manifest/save generation ID and format migration policy.
+- [x] Add a versioned deterministic world-manifest codec with bounded inventory, sorted coordinates, metadata/chunk digests, and corruption checks. (Codec only; not wired into persistence.)
+- [ ] Integrate generation-scoped chunk storage, manifest commit point, crash recovery, and legacy-world migration policy.
 - [ ] Add a journal or generation-manifest protocol so a multi-chunk save can recover after process death.
 - [ ] Define backup rotation and restore UI/API; verify backup before replacing current data.
 - [ ] Persist world display name, seed, terrain settings, creation time, last-played time, and format version.
