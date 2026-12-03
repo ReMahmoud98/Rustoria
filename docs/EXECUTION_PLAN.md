@@ -102,3 +102,10 @@ Regression coverage was added for stale workers, forged cancellation tokens, and
 
 A follow-up hardening pass also handles the case where cancellation races with a non-cancellation generation error: the runtime acknowledges the cancelled job and releases its slot instead of leaving the manager permanently counting it as active.
 
+
+
+### Revision-safe background mesh jobs
+- Added an owned mesh input that snapshots the target chunk and its four horizontal neighbors, so CPU meshing can move to a bounded worker without borrowing the live world.
+- Each result carries target/neighbor presence and content revisions; the world-owning thread must reject stale results before installing or uploading the mesh.
+- This is an execution seam only: the current terrain tick remains synchronous, and no worker pool or render-thread handoff is wired yet.
+- Regression coverage was added for target edits and neighbor appearance/removal. Tests and builds have intentionally not been run.
