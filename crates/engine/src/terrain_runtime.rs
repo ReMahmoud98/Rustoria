@@ -12,8 +12,8 @@ use rustoria_renderer::{
 };
 use rustoria_world::{
     Block, BlockEditError, BlockEditResult, ChunkLifecycle, ChunkPosition, ChunkStreamingManager,
-    StreamingConfig, TerrainGenerationError, TerrainGenerator, World,
-    WorldPersistenceError, WorldStorage,
+    StreamingConfig, TerrainGenerationError, TerrainGenerator, World, WorldPersistenceError,
+    WorldStorage,
 };
 
 /// User-facing performance controls connected to actual engine work.
