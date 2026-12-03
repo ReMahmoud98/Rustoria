@@ -301,7 +301,7 @@ public final class MainActivity extends Activity {
         }
         try {
             StorageAccess.prepareRoot(this, uri);
-            storageStatus.setText("Connected: shared Internal storage/Rustoria/Worlds, Mods and Backups. SAF permission is saved. World save/load is not wired to the engine yet.");
+            storageStatus.setText("Connected: shared Internal storage/Rustoria/Worlds, Mods and Backups. SAF permission is saved. Use the storage test button to verify the Rust ↔ SAF bridge; gameplay world saving is not connected yet.");
         } catch (Exception error) {
             storageStatus.setText("Storage needs attention: " + error.getMessage());
         }
