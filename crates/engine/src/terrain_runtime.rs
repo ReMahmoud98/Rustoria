@@ -335,7 +335,7 @@ impl TerrainRuntime {
     }
 
     /// Returns true when tracked CPU payloads approach the configured memory ceiling.
-    /// Worker-owned snapshots and allocator overhead are not included in this estimate.
+    /// In-flight worker payloads are conservatively estimated; allocator overhead is excluded.
     pub fn memory_pressure(&self) -> bool {
         let stats = self.memory_stats();
         stats.total_payload_bytes >= self.memory_budget_bytes.saturating_mul(4) / 5
@@ -345,7 +345,9 @@ impl TerrainRuntime {
     pub fn memory_stats(&self) -> TerrainMemoryStats {
         const ESTIMATED_CHUNK_BYTES: usize = 32 * 1024;
         let chunk_payload_bytes = self.world.allocated_block_bytes();
-        let mesh_payload_bytes = self.meshes.values().map(ChunkMesh::allocated_bytes).sum();
+        let mesh_payload_bytes = self.meshes.values().fold(0usize, |total, mesh| {
+            total.saturating_add(mesh.allocated_bytes())
+        });
         let particle_payload_bytes = self.particles.allocated_bytes();
         // A generation job can retain one chunk. A mesh job can retain the
         // target plus four horizontal neighbor snapshots. This deliberately
