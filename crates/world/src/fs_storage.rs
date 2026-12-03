@@ -1,0 +1,184 @@
+//! Desktop/test filesystem adapter.
+//!
+//! This adapter is intentionally not compiled for Android. Android must use a
+//! SAF-backed `WorldStorage` implementation rooted at the user's selected
+//! shared-storage directory.
+
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use crate::{ChunkPosition, WorldFile, WorldStorage};
+
+static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Clone, Debug)]
+pub struct FsWorldStorage {
+    world_directory: PathBuf,
+}
+
+impl FsWorldStorage {
+    /// Bind this adapter to one already-selected world directory.
+    ///
+    /// The caller chooses the root. This module never chooses an Android
+    /// app-private or `Android/data` location on the caller's behalf.
+    pub fn new(world_directory: impl Into<PathBuf>) -> Self {
+        Self {
+            world_directory: world_directory.into(),
+        }
+    }
+
+    pub fn world_directory(&self) -> &Path {
+        &self.world_directory
+    }
+
+    fn path_for(&self, file: WorldFile) -> PathBuf {
+        match file {
+            WorldFile::Metadata => self.world_directory.join("world.rstw"),
+            WorldFile::Chunk(position) => self
+                .world_directory
+                .join("chunks")
+                .join(format!("chunk_{}_{}.rstc", position.x, position.z)),
+        }
+    }
+}
+
+impl WorldStorage for FsWorldStorage {
+    type Error = io::Error;
+
+    fn read(&self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
+        let path = self.path_for(file);
+        match fs::read(path) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn write_atomic(&mut self, file: WorldFile, bytes: &[u8]) -> Result<(), Self::Error> {
+        let destination = self.path_for(file);
+        let parent = destination
+            .parent()
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "missing parent folder"))?;
+        fs::create_dir_all(parent)?;
+
+        let sequence = TEMP_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
+        let file_name = destination
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "invalid file name"))?;
+        let temporary = parent.join(format!(".{file_name}.tmp-{sequence}"));
+
+        let write_result = (|| {
+            let mut file = OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&temporary)?;
+            file.write_all(bytes)?;
+            file.sync_all()?;
+            drop(file);
+            fs::rename(&temporary, &destination)?;
+            sync_directory(parent)?;
+            Ok(())
+        })();
+
+        if write_result.is_err() {
+            let _ = fs::remove_file(&temporary);
+        }
+        write_result
+    }
+
+    fn list_chunks(&self) -> Result<Vec<ChunkPosition>, Self::Error> {
+        let directory = self.world_directory.join("chunks");
+        let entries = match fs::read_dir(directory) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(error),
+        };
+
+        let mut positions = Vec::new();
+        for entry in entries {
+            let entry = entry?;
+            if !entry.file_type()?.is_file() {
+                continue;
+            }
+            let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
+                continue;
+            };
+            let Some(stem) = name.strip_prefix("chunk_").and_then(|value| value.strip_suffix(".rstc")) else {
+                continue;
+            };
+            let Some((x, z)) = stem.split_once('_') else {
+                continue;
+            };
+            let (Ok(x), Ok(z)) = (x.parse::<i32>(), z.parse::<i32>()) else {
+                continue;
+            };
+            positions.push(ChunkPosition { x, z });
+        }
+        positions.sort_unstable_by_key(|position| (position.x, position.z));
+        Ok(positions)
+    }
+}
+
+#[cfg(unix)]
+fn sync_directory(path: &Path) -> io::Result<()> {
+    File::open(path)?.sync_all()
+}
+
+#[cfg(not(unix))]
+fn sync_directory(_path: &Path) -> io::Result<()> {
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{load_world, save_world, Block, Chunk, TerrainConfig, World, WorldMetadata};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    fn temporary_world_directory() -> PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock must be after epoch")
+            .as_nanos();
+        std::env::temp_dir().join(format!("rustoria-world-storage-{nonce}"))
+    }
+
+    #[test]
+    fn filesystem_adapter_round_trips_world_and_replaces_chunk_atomically() {
+        let directory = temporary_world_directory();
+        let mut storage = FsWorldStorage::new(&directory);
+        let position = ChunkPosition { x: -2, z: 5 };
+        let mut chunk = Chunk::new(position);
+        assert!(chunk.set(3, 8, 4, Block::STONE));
+        let mut world = World::new();
+        world.insert_chunk(chunk);
+        let metadata = WorldMetadata::new(77, TerrainConfig::default()).unwrap();
+
+        assert_eq!(save_world(&mut storage, &mut world, metadata), Ok(1));
+        assert_eq!(world.dirty_chunk_count(), 0);
+        let (loaded_metadata, loaded_world) = load_world(&storage).unwrap();
+        assert_eq!(loaded_metadata, metadata);
+        assert_eq!(loaded_world.get_block(-29, 8, 84), Some(Block::STONE));
+
+        let mut changed = loaded_world.get_chunk(position).unwrap().clone();
+        assert!(changed.set(3, 8, 4, Block::DIRT));
+        let mut replacement_world = World::new();
+        replacement_world.insert_chunk(changed);
+        crate::save_chunk(&mut storage, &mut replacement_world, position).unwrap();
+
+        let (_, reloaded) = load_world(&storage).unwrap();
+        assert_eq!(reloaded.get_block(-29, 8, 84), Some(Block::DIRT));
+
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn missing_world_directory_is_an_empty_chunk_listing() {
+        let directory = temporary_world_directory();
+        let storage = FsWorldStorage::new(&directory);
+        assert_eq!(storage.list_chunks().unwrap(), Vec::<ChunkPosition>::new());
+    }
+}
