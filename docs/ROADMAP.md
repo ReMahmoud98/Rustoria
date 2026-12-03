@@ -388,3 +388,14 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - This cap covers tracked mesh payload bytes, not driver-side allocation overhead or total process/GPU memory.
 - No build, tests, CI, or device measurements have been run for this change.
 - The preview tick JNI call now returns void because its eight-counter array was unused, avoiding one Java array allocation on every 30 Hz terrain update.
+
+
+## Display-paced rendering and adaptive Rust work scheduling
+
+- Replaced the preview's fixed 33 ms frame pump with Android Choreographer callbacks, so render requests follow the device display cadence rather than being capped at approximately 30 FPS.
+- Terrain streaming remains independently paced at approximately 30 Hz; drawing continues between terrain updates.
+- Added a Rust `FrameBudgetController` that consumes observed GL-thread frame intervals and tracked CPU-payload memory pressure. It applies hysteresis to background generation, CPU meshing, and GPU mesh-upload allowances: it backs off after repeated slow-frame intervals or memory pressure, then restores normal throughput only after sustained stability.
+- The Java bridge now passes the observed frame interval to Rust and uses Rust's returned upload allowance. The scheduler does not claim to measure GPU execution time; GLES2 GPU timer telemetry is not wired.
+- CPU memory pressure currently covers tracked chunk, mesh, and particle payload capacities only. Worker snapshots, allocator/map overhead, JNI arrays, and GPU driver allocations remain outside that estimate. The preview VBO payload cap remains 24 MiB.
+- Added deterministic controller tests for stable ramp-up, slow-frame backoff, memory pressure, and invalid samples. They have not been run.
+- No build, CI, device test, GPU timing, or FPS benchmark has been run. This change removes the artificial 30 FPS preview cap but does not establish a measured FPS result.
