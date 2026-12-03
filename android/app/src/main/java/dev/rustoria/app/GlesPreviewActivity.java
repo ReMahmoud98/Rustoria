@@ -141,6 +141,7 @@ public final class GlesPreviewActivity extends Activity {
         private long lastTickNanos;
         private long lastFrameNanos;
         private long frameIntervalNanos = 16_666_667L;
+        private long maxFrameIntervalSinceTick = 16_666_667L;
         private long lastVsyncFrameTimeNanos;
         private volatile long vsyncSequence;
         private volatile long latestVsyncIntervalNanos = 16_666_667L;
@@ -193,6 +194,7 @@ public final class GlesPreviewActivity extends Activity {
             if (terrain != null) terrain.close();
             terrain = new NativeTerrainBridge(0x525553544F524941L);
             lastFrameNanos = 0L;
+            maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
             consumedVsyncSequence = vsyncSequence;
             chunks.clear();
             gpuMeshBytes = 0;
@@ -249,14 +251,17 @@ public final class GlesPreviewActivity extends Activity {
                 frameIntervalNanos = Math.max(1L, now - lastFrameNanos);
             }
             lastFrameNanos = now;
+            maxFrameIntervalSinceTick = Math.max(
+                    maxFrameIntervalSinceTick, frameIntervalNanos);
 
             // Terrain scheduling remains bounded to 30 Hz, while the renderer
             // follows display vsync. Rust adjusts generation, meshing and upload
             // budgets from observed frame pacing and CPU-memory pressure.
             if (now - lastTickNanos >= 33_000_000L) {
                 lastTickNanos = now;
-                int uploadBudget = terrain.tick(0, 0, frameIntervalNanos,
+                int uploadBudget = terrain.tick(0, 0, maxFrameIntervalSinceTick,
                         latestVsyncIntervalNanos);
+                maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
                 // Process old-world deletions before uploads: a coordinate may
                 // already have been regenerated and uploaded in this same tick.
                 drainGpuRemovals(96);
