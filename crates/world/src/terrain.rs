@@ -224,13 +224,11 @@ mod tests {
     }
 
     #[test]
-    fn height_sampling_is_stable_for_negative_world_coordinates() {
+    fn negative_world_coordinates_stay_inside_the_configured_height_range() {
         let generator = TerrainGenerator::new(99);
         for (x, z) in [(-1, -1), (-16, -32), (-17, 15), (0, -24)] {
-            assert_eq!(
-                generator.height_at(x, z),
-                generator.height_at(x, z)
-            );
+            let height = generator.height_at(x, z);
+            assert!((16..=32).contains(&height));
         }
     }
 
