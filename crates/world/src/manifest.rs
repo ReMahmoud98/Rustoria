@@ -92,6 +92,14 @@ impl WorldManifest {
         self.metadata_digest == digest64(bytes)
     }
 
+    pub fn validate_metadata(&self, bytes: &[u8]) -> Result<(), WorldManifestError> {
+        if self.matches_metadata(bytes) {
+            Ok(())
+        } else {
+            Err(WorldManifestError::MetadataDigestMismatch)
+        }
+    }
+
     pub fn validate_chunk(
         &self,
         position: ChunkPosition,
@@ -303,20 +311,25 @@ mod tests {
     #[test]
     fn validates_metadata_and_each_chunk_payload() {
         let chunk = b"chunk-payload";
-        let position = position(-1, 8);
+        let chunk_position = position(-1, 8);
         let manifest = WorldManifest::new(
             1,
             b"world-metadata",
-            vec![ManifestChunkEntry::from_bytes(position, chunk)],
+            vec![ManifestChunkEntry::from_bytes(chunk_position, chunk)],
         )
         .unwrap();
 
         assert!(manifest.matches_metadata(b"world-metadata"));
-        assert!(!manifest.matches_metadata(b"changed-metadata"));
-        assert_eq!(manifest.validate_chunk(position, chunk), Ok(()));
         assert_eq!(
-            manifest.validate_chunk(position, b"corrupted"),
-            Err(WorldManifestError::ChunkDigestMismatch { position })
+            manifest.validate_metadata(b"changed-metadata"),
+            Err(WorldManifestError::MetadataDigestMismatch)
+        );
+        assert_eq!(manifest.validate_chunk(chunk_position, chunk), Ok(()));
+        assert_eq!(
+            manifest.validate_chunk(chunk_position, b"corrupted"),
+            Err(WorldManifestError::ChunkDigestMismatch {
+                position: chunk_position
+            })
         );
         assert_eq!(
             manifest.validate_chunk(position(9, 9), chunk),
