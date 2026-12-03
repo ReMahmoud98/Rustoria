@@ -1,12 +1,16 @@
 package dev.rustoria.app;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -21,6 +25,10 @@ public final class MainActivity extends Activity {
 
     private String engineStatus;
     private boolean engineLoaded;
+    private TextView storageStatus;
+    private static final int REQUEST_STORAGE_TREE = 1001;
+    private static final String STORAGE_PREFS = "rustoria_storage";
+    private static final String STORAGE_TREE_URI = "tree_uri";
 
     private static native int nativeSmoke();
 
@@ -33,6 +41,7 @@ public final class MainActivity extends Activity {
 
         checkNativeEngine();
         setContentView(buildHomeScreen());
+        refreshStorageStatus();
     }
 
     private void checkNativeEngine() {
@@ -112,6 +121,27 @@ public final class MainActivity extends Activity {
         detailParams.topMargin = dp(8);
         engineCard.addView(engineDetail, detailParams);
 
+        LinearLayout storageCard = card();
+        LinearLayout.LayoutParams storageParams = new LinearLayout.LayoutParams(-1, -2);
+        storageParams.topMargin = dp(18);
+        page.addView(storageCard, storageParams);
+        storageCard.addView(text("WORLD STORAGE", 11, MUTED, true));
+        storageStatus = text("Choose the shared Internal storage folder to prepare Rustoria/Worlds, Mods and Backups.", 13, MUTED, false);
+        storageStatus.setLineSpacing(dp(4), 1.0f);
+        LinearLayout.LayoutParams storageStatusParams = new LinearLayout.LayoutParams(-1, -2);
+        storageStatusParams.topMargin = dp(10);
+        storageCard.addView(storageStatus, storageStatusParams);
+
+        Button chooseFolder = new Button(this);
+        chooseFolder.setText("Choose storage folder");
+        chooseFolder.setAllCaps(false);
+        chooseFolder.setTextColor(BG);
+        chooseFolder.setBackground(round(ACCENT, 12));
+        chooseFolder.setOnClickListener(view -> chooseStorageFolder());
+        LinearLayout.LayoutParams chooseParams = new LinearLayout.LayoutParams(-1, dp(48));
+        chooseParams.topMargin = dp(14);
+        storageCard.addView(chooseFolder, chooseParams);
+
         TextView worldsHeading = text("YOUR GAME", 11, MUTED, true);
         LinearLayout.LayoutParams worldsParams = new LinearLayout.LayoutParams(-1, -2);
         worldsParams.topMargin = dp(30);
@@ -153,6 +183,74 @@ public final class MainActivity extends Activity {
         page.addView(footer, footerParams);
 
         return scroll;
+    }
+
+
+    private void chooseStorageFolder() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try {
+            startActivityForResult(intent, REQUEST_STORAGE_TREE);
+        } catch (RuntimeException error) {
+            if (storageStatus != null) storageStatus.setText(
+                    "Android could not open the folder picker: " + error.getClass().getSimpleName());
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_STORAGE_TREE || resultCode != RESULT_OK || data == null) return;
+
+        Uri treeUri = data.getData();
+        if (treeUri == null) {
+            if (storageStatus != null) storageStatus.setText("No folder was selected.");
+            return;
+        }
+
+        int grantedFlags = data.getFlags() & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        try {
+            getContentResolver().takePersistableUriPermission(treeUri, grantedFlags);
+            StorageAccess.prepareRoot(this, treeUri);
+            getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE)
+                    .edit().putString(STORAGE_TREE_URI, treeUri.toString()).apply();
+            refreshStorageStatus();
+        } catch (Exception error) {
+            if (storageStatus != null) storageStatus.setText(
+                    "Storage setup failed: " + error.getMessage()
+                            + " Your existing files were not deleted.");
+        }
+    }
+
+    private void refreshStorageStatus() {
+        if (storageStatus == null) return;
+        SharedPreferences prefs = getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE);
+        String saved = prefs.getString(STORAGE_TREE_URI, null);
+        if (saved == null) {
+            storageStatus.setText("Not connected. Select the shared Internal storage root. Rustoria will create Rustoria/Worlds, Mods and Backups there.");
+            return;
+        }
+        Uri uri = Uri.parse(saved);
+        boolean permissionFound = false;
+        for (android.content.UriPermission permission : getContentResolver().getPersistedUriPermissions()) {
+            if (uri.equals(permission.getUri()) && permission.isReadPermission() && permission.isWritePermission()) {
+                permissionFound = true;
+                break;
+            }
+        }
+        if (!permissionFound) {
+            storageStatus.setText("Folder permission is missing or was revoked. Select the storage folder again. Existing files are preserved.");
+            return;
+        }
+        try {
+            StorageAccess.prepareRoot(this, uri);
+            storageStatus.setText("Connected: shared Internal storage/Rustoria/Worlds, Mods and Backups. SAF permission is saved. World save/load is not wired to the engine yet.");
+        } catch (Exception error) {
+            storageStatus.setText("Storage needs attention: " + error.getMessage());
+        }
     }
 
     private LinearLayout card() {
