@@ -51,6 +51,8 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Revision-aware chunk snapshot saving and dirty acknowledgement.
 - [x] Generic load-world validation and deterministic chunk enumeration.
 - [x] Add a versioned deterministic world-manifest codec with bounded inventory, sorted coordinates, metadata/chunk digests, and corruption checks. (Codec only; not wired into persistence.)
+- [x] Add generation-scoped snapshot commit/load API with staged-byte readback verification and manifest-last commit semantics; preserve previous generations on failure (portable backend contract; not yet used by gameplay sessions).
+- [x] Add Android SAF generation-named file operations and JNI adapter, plus a launcher diagnostic and instrumentation cases for generation files and manifest rollback (implemented, not yet built or executed).
 - [ ] Integrate generation-scoped chunk storage, manifest commit point, crash recovery, and legacy-world migration policy.
 - [ ] Add a journal or generation-manifest protocol so a multi-chunk save can recover after process death.
 - [ ] Define backup rotation and restore UI/API; verify backup before replacing current data.
