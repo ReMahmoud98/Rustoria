@@ -8,6 +8,7 @@ pub mod manifest;
 pub mod metadata;
 pub mod persistence;
 pub mod session;
+pub mod save_queue;
 pub mod streaming;
 pub mod terrain;
 pub mod transaction;
@@ -38,6 +39,10 @@ pub use persistence::{
     save_world, WorldFile, WorldPersistenceError, WorldStorage,
 };
 pub use session::{WorldSession, WorldSessionError};
+pub use save_queue::{
+    SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason, SaveRequestOutcome, WorldSaveKey,
+    WorldSaveQueue,
+};
 pub use streaming::{plan_chunk_requests, ChunkPriority, ChunkRequest, StreamingConfig};
 pub use transaction::{
     commit_snapshot, load_committed_snapshot, GenerationWorldStorage, SnapshotBuildError,
