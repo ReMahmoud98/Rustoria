@@ -56,16 +56,21 @@ code commit must receive its own green CI run before being marked verified.
 
 ## Detailed next actions
 
-The immediate next sequence is deliberately narrow:
+The immediate next sequence is deliberately narrow and follows the phase dependencies:
 
-1. Re-run CI after the latest persistence revision-acknowledgement change.
-2. Add a world manifest/journal design before claiming whole-world crash safety.
-3. Add fault-injection tests for failure between metadata and chunk writes.
-4. Define and serialize player state once the player model exists.
-5. Implement autosave scheduling only after save/load and recovery semantics are stable.
-6. Start Android NDK/ARMv7 feasibility before adding renderer dependencies.
-7. Implement the SAF bridge only after an Android application shell exists; keep its
-   logical file contract identical to `WorldStorage`.
+1. Keep CI green after every code change (the current persistence implementation
+   has passed; documentation-only updates also run the same CI workflow).
+2. Configure the Android NDK Rust target and build a minimal ARMv7 shared library.
+3. Add the smallest Android application shell needed to package and load that
+   library, then verify it on the target phone.
+4. Implement the SAF folder picker, persisted URI grant, and Android
+   `WorldStorage` adapter using the already-tested logical file contract.
+5. Add a world manifest/journal and fault-injection recovery tests before claiming
+   whole-world crash safety.
+6. Add player-state serialization when the player model exists, then add autosave
+   scheduling after save/load/recovery semantics are stable.
+7. Begin renderer backend selection only after the ARMv7 native-library and
+   Android lifecycle gates pass.
 
 ## Change-control rules
 
