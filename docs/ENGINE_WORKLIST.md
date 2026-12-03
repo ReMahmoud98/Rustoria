@@ -127,7 +127,8 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Phase E implementation notes (validation pending)
 
-- Legacy full-world loading now rejects storage listings above the 1,024-chunk runtime resident bound before allocating the World map. Filesystem and SAF adapters enforce the same listing bound; the JNI adapter checks coordinate-array length before allocating its Rust vector.
+- Legacy full-world loading now rejects storage listings above the 1,024-chunk runtime resident bound before allocating the World map.
+- Legacy full-world and dirty-chunk save entry points now reject worlds above the same 1,024-chunk limit before writing metadata or chunk files, preventing creation of saves that the bounded loader would later refuse. Filesystem and SAF adapters enforce the same listing bound; the JNI adapter checks coordinate-array length before allocating its Rust vector.
 - Filesystem reads are bounded to the exact format-specific maximum for metadata/chunk records and use a max-plus-one read to detect oversized files. Filesystem writes reject non-exact encoded sizes before replacing a good document.
 - SAF reads/writes now use format-specific bounds: 19-byte metadata, fixed-size chunk records, and a bounded manifest up to the format's 65,536-entry ceiling. Invalid/truncated writes are rejected before the backup/rename transaction begins.
 - Snapshot sessions reject insertion beyond the 512-chunk full-snapshot limit before growing their in-memory world; save also checks this bound before allocating revision snapshots. Snapshot loading reserves the verified World map capacity.
