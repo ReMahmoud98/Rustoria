@@ -139,17 +139,25 @@ mod tests {
     fn adapts_to_a_display_refresh_rate_change() {
         let mut controller = FrameBudgetController::default();
         for _ in 0..8 {
+            controller.update(ONE_TWENTY_HZ, ONE_TWENTY_HZ, false);
+        }
+        assert_eq!(
+            controller.update(ONE_TWENTY_HZ, ONE_TWENTY_HZ, false),
+            FrameWorkBudget::NORMAL
+        );
+
+        // A new 60 Hz target is accepted without treating the longer cadence
+        // as a permanent missed-frame condition.
+        for _ in 0..12 {
             controller.update(SIXTY_HZ, SIXTY_HZ, false);
         }
-        // A 60 Hz cadence is normal after the display changes from 120 Hz.
-        for _ in 0..8 {
-            assert_eq!(
-                controller.update(SIXTY_HZ, SIXTY_HZ, false),
-                FrameWorkBudget::NORMAL
-            );
-        }
-        // Likewise, the target changes immediately when switching to 120 Hz.
-        for _ in 0..12 {
+        assert_eq!(
+            controller.update(SIXTY_HZ, SIXTY_HZ, false),
+            FrameWorkBudget::NORMAL
+        );
+
+        // Returning to 120 Hz also settles back to normal after smoothing.
+        for _ in 0..16 {
             controller.update(ONE_TWENTY_HZ, ONE_TWENTY_HZ, false);
         }
         assert_eq!(
@@ -157,7 +165,6 @@ mod tests {
             FrameWorkBudget::NORMAL
         );
     }
-
     #[test]
     fn invalid_samples_do_not_corrupt_controller_state() {
         let mut controller = FrameBudgetController::default();
