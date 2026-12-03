@@ -59,7 +59,8 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [ ] Persist world display name, seed, terrain settings, creation time, last-played time, and format version.
 - [ ] Persist player position, orientation, selected slot, health/state if those systems are implemented, and last safe spawn.
 - [ ] Persist gameplay settings per world where appropriate.
-- [ ] Add load limits and validation to avoid excessive allocation from corrupt metadata or chunk lists.
+- [x] Bound the current eager snapshot/session loader to 512 resident chunks while retaining the larger on-disk manifest ceiling for future streaming; reject oversized manifests before allocating chunk payloads.
+- [ ] Add broader streaming load limits and validation for corrupt metadata, provider listings, and windowed chunk requests.
 - [ ] Add corruption reporting with safe recovery choices; never silently overwrite damaged worlds.
 
 ### Engine/runtime integration
