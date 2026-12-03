@@ -642,13 +642,23 @@ mod tests {
             Some(ChunkLifecycle::Dirty)
         );
 
+        // Newly generated terrain chunks are dirty too: they have never
+        // been persisted, so a full save must write every dirty chunk.
+        let dirty_before_save = runtime.world().dirty_chunk_count();
+        assert!(dirty_before_save > 1);
+
         let mut storage = TestStorage::default();
-        assert_eq!(runtime.save_dirty_chunks(&mut storage), Ok(1));
+        assert_eq!(
+            runtime.save_dirty_chunks(&mut storage),
+            Ok(dirty_before_save)
+        );
+        assert_eq!(runtime.world().dirty_chunk_count(), 0);
         assert_eq!(runtime.world().chunk_is_dirty(center), Some(false));
         assert_eq!(
             runtime.streaming_lifecycle(center),
             Some(ChunkLifecycle::Resident)
         );
+        assert_eq!(storage.files.len(), dirty_before_save);
         assert!(storage.files.contains_key(&WorldFile::Chunk(center)));
     }
 
