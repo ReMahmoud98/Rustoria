@@ -68,6 +68,8 @@ pub struct TerrainMemoryStats {
     pub chunk_payload_bytes: usize,
     pub mesh_payload_bytes: usize,
     pub particle_payload_bytes: usize,
+    /// Conservative estimate for generation jobs and owned mesh snapshots/results.
+    pub worker_payload_bytes: usize,
     pub total_payload_bytes: usize,
     pub loaded_chunks: usize,
     pub meshes: usize,
@@ -341,16 +343,31 @@ impl TerrainRuntime {
 
     /// Reports reserved CPU payload capacities; allocator/map overhead and GPU copies are excluded.
     pub fn memory_stats(&self) -> TerrainMemoryStats {
+        const ESTIMATED_CHUNK_BYTES: usize = 32 * 1024;
         let chunk_payload_bytes = self.world.allocated_block_bytes();
         let mesh_payload_bytes = self.meshes.values().map(ChunkMesh::allocated_bytes).sum();
         let particle_payload_bytes = self.particles.allocated_bytes();
+        // A generation job can retain one chunk. A mesh job can retain the
+        // target plus four horizontal neighbor snapshots. This deliberately
+        // overestimates shared/empty snapshots to keep the mobile budget safe.
+        let worker_payload_bytes = self
+            .generation_jobs_in_flight
+            .len()
+            .saturating_mul(ESTIMATED_CHUNK_BYTES)
+            .saturating_add(
+                self.mesh_jobs_in_flight
+                    .len()
+                    .saturating_mul(ESTIMATED_CHUNK_BYTES.saturating_mul(5)),
+            );
         TerrainMemoryStats {
             chunk_payload_bytes,
             mesh_payload_bytes,
             particle_payload_bytes,
+            worker_payload_bytes,
             total_payload_bytes: chunk_payload_bytes
                 .saturating_add(mesh_payload_bytes)
-                .saturating_add(particle_payload_bytes),
+                .saturating_add(particle_payload_bytes)
+                .saturating_add(worker_payload_bytes),
             loaded_chunks: self.world.chunk_count(),
             meshes: self.meshes.len(),
         }
