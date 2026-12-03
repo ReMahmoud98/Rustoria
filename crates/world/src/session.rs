@@ -91,6 +91,10 @@ impl WorldSession {
         self.world.dirty_chunk_count()
     }
 
+    pub fn is_dirty(&self) -> bool {
+        self.snapshot_dirty || self.world.dirty_chunk_count() > 0
+    }
+
     pub fn insert_chunk(&mut self, chunk: Chunk) -> Result<(), WorldSessionError<()>> {
         if self.closed {
             return Err(WorldSessionError::Closed);
@@ -335,6 +339,27 @@ mod tests {
             session.save(&mut storage),
             Err(WorldSessionError::Closed)
         );
+    }
+
+    #[test]
+    fn clean_chunk_insertion_and_removal_are_persisted_as_new_generations() {
+        let mut storage = MemoryStorage::default();
+        let mut session = session_with_edited_chunk();
+        assert_eq!(session.save(&mut storage), Ok(1));
+
+        let added = ChunkPosition { x: 2, z: -3 };
+        session.insert_chunk(Chunk::new(added)).unwrap();
+        assert!(session.is_dirty());
+        assert_eq!(session.save(&mut storage), Ok(2));
+
+        let mut reopened = WorldSession::load(&mut storage).unwrap();
+        assert!(reopened.world().get_chunk(added).is_some());
+        assert_eq!(reopened.remove_chunk(added).unwrap().is_some(), true);
+        assert_eq!(reopened.save(&mut storage), Ok(3));
+
+        let final_session = WorldSession::load(&mut storage).unwrap();
+        assert!(final_session.world().get_chunk(added).is_none());
+        assert_eq!(final_session.world().chunk_count(), 1);
     }
 
     #[test]
