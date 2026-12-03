@@ -8,5 +8,6 @@ rust-version.workspace = true
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
+jni = "0.21.1"
 rustoria-world.workspace = true
 rustoria-renderer.workspace = true
