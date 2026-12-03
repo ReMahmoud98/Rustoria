@@ -7,7 +7,7 @@
 
 use crate::{
     Chunk, ChunkCodecError, ChunkPosition, ManifestChunkEntry, WorldManifest,
-    WorldManifestError, WorldMetadata, WorldMetadataError, MAX_MANIFEST_CHUNKS,
+    WorldManifestError, WorldMetadata, WorldMetadataError,
 };
 
 /// Conservative in-memory limit for the current full-snapshot/session loader.
