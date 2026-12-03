@@ -139,7 +139,7 @@ pub(crate) fn verify_storage_round_trip(env: &mut JNIEnv, storage: JObject) -> R
     if loaded_metadata != metadata {
         return Err("world metadata changed during JNI/SAF round trip".to_owned());
     }
-    if loaded_world.get_block(-30, 12, 100) != Some(Block::GRASS) {
+    if loaded_world.get_block(-30, 12, 52) != Some(Block::GRASS) {
         return Err("world block changed during JNI/SAF round trip".to_owned());
     }
     Ok(())
