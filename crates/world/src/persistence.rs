@@ -360,4 +360,65 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn interrupted_multi_chunk_save_acknowledges_only_completed_chunks() {
+        struct FailAfterOneWrite {
+            inner: MemoryStorage,
+            remaining_successful_writes: usize,
+        }
+
+        impl WorldStorage for FailAfterOneWrite {
+            type Error = &'static str;
+
+            fn read(&mut self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
+                self.inner.read(file)
+            }
+
+            fn write_atomic(&mut self, file: WorldFile, bytes: &[u8]) -> Result<(), Self::Error> {
+                if self.remaining_successful_writes == 0 {
+                    return Err("simulated interruption during multi-chunk save");
+                }
+                self.remaining_successful_writes -= 1;
+                self.inner.write_atomic(file, bytes)
+            }
+
+            fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error> {
+                self.inner.list_chunks()
+            }
+        }
+
+        let positions = [
+            ChunkPosition { x: -1, z: 0 },
+            ChunkPosition { x: 0, z: 0 },
+            ChunkPosition { x: 1, z: 0 },
+        ];
+        let mut world = World::new();
+        for position in positions {
+            let mut chunk = Chunk::new(position);
+            assert!(chunk.set(1, 2, 3, Block::STONE));
+            world.insert_chunk(chunk);
+        }
+
+        let mut storage = FailAfterOneWrite {
+            inner: MemoryStorage::default(),
+            remaining_successful_writes: 1,
+        };
+
+        assert_eq!(
+            save_dirty_chunks(&mut storage, &mut world),
+            Err(WorldPersistenceError::Storage(
+                "simulated interruption during multi-chunk save"
+            ))
+        );
+
+        assert!(storage.inner.files.contains_key(&WorldFile::Chunk(positions[0])));
+        assert!(!storage.inner.files.contains_key(&WorldFile::Chunk(positions[1])));
+        assert!(!storage.inner.files.contains_key(&WorldFile::Chunk(positions[2])));
+        assert!(!world.get_chunk(positions[0]).unwrap().is_dirty());
+        assert!(world.get_chunk(positions[1]).unwrap().is_dirty());
+        assert!(world.get_chunk(positions[2]).unwrap().is_dirty());
+        assert_eq!(world.dirty_chunk_count(), 2);
+    }
+
 }
