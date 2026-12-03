@@ -53,7 +53,10 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
     }
 
     fn write_named(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
-        let java_name = self.env.new_string(name).map_err(|error| error.to_string())?;
+        let java_name = self
+            .env
+            .new_string(name)
+            .map_err(|error| error.to_string())?;
         let java_bytes = self
             .env
             .byte_array_from_slice(bytes)
