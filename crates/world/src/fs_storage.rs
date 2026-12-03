@@ -106,7 +106,10 @@ impl WorldStorage for FsWorldStorage {
             let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
                 continue;
             };
-            let Some(stem) = name.strip_prefix("chunk_").and_then(|value| value.strip_suffix(".rstc")) else {
+            let Some(stem) = name
+                .strip_prefix("chunk_")
+                .and_then(|value| value.strip_suffix(".rstc"))
+            else {
                 continue;
             };
             let Some((x, z)) = stem.split_once('_') else {
