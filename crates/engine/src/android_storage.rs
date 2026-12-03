@@ -259,7 +259,12 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
             }
             Err(payload) => {
                 let _ = unlock_result;
-                std::panic::resume_unwind(payload)
+                let message = payload
+                    .downcast_ref::<&str>()
+                    .copied()
+                    .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+                    .unwrap_or("unknown panic");
+                Err(format!("snapshot transaction panicked: {message}"))
             }
         }
     }
