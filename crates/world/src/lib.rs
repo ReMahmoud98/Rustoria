@@ -2,6 +2,7 @@
 
 pub mod block;
 pub mod chunk;
+pub mod chunk_codec;
 pub mod manager;
 pub mod metadata;
 pub mod streaming;
@@ -10,6 +11,10 @@ pub mod world;
 
 pub use block::Block;
 pub use chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
+pub use chunk_codec::{
+    ChunkCodecError, CHUNK_BLOCK_COUNT, CHUNK_ENCODED_SIZE, CHUNK_FORMAT_VERSION,
+    CHUNK_HEADER_SIZE,
+};
 pub use manager::{
     ChunkLifecycle, ChunkStreamingManager, GenerationCancellationToken, GenerationJob, TrackedChunk,
 };
