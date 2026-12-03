@@ -41,7 +41,7 @@ pub use session::{WorldSession, WorldSessionError};
 pub use streaming::{plan_chunk_requests, ChunkPriority, ChunkRequest, StreamingConfig};
 pub use transaction::{
     commit_snapshot, load_committed_snapshot, GenerationWorldStorage, SnapshotBuildError,
-    SnapshotCommitError, SnapshotLoadError, WorldSnapshot,
+    SnapshotCommitError, SnapshotLoadError, WorldSnapshot, MAX_SNAPSHOT_CHUNKS,
 };
 pub use terrain::{TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator};
 pub use world::{
