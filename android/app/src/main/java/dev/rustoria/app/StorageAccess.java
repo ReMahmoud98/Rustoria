@@ -63,12 +63,21 @@ final class StorageAccess {
             int nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME);
             int mimeColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE);
 
+            Uri match = null;
             while (cursor.moveToNext()) {
-                if (name.equals(cursor.getString(nameColumn))
-                        && MIME_DIRECTORY.equals(cursor.getString(mimeColumn))) {
-                    return DocumentsContract.buildDocumentUriUsingTree(treeUri, cursor.getString(idColumn));
+                if (!name.equals(cursor.getString(nameColumn))) continue;
+                if (!MIME_DIRECTORY.equals(cursor.getString(mimeColumn))) {
+                    throw new IOException("A storage item named " + name
+                            + " exists but is not a folder.");
                 }
+                if (match != null) {
+                    throw new IOException("Storage provider returned duplicate folders named "
+                            + name + "; refusing an ambiguous storage layout.");
+                }
+                match = DocumentsContract.buildDocumentUriUsingTree(
+                        treeUri, cursor.getString(idColumn));
             }
+            if (match != null) return match;
         } catch (SecurityException error) {
             throw new IOException("Rustoria no longer has permission to access this folder.", error);
         }
