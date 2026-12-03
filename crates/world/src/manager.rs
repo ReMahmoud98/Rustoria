@@ -9,7 +9,7 @@ use std::sync::{
     Arc,
 };
 
-use crate::{plan_chunk_requests, ChunkPosition, ChunkRequest, StreamingConfig};
+use crate::{plan_chunk_requests_into, ChunkPosition, ChunkRequest, StreamingConfig};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChunkLifecycle {
@@ -61,14 +61,18 @@ pub struct ChunkStreamingManager {
     config: StreamingConfig,
     tracked: HashMap<ChunkPosition, TrackedChunk>,
     generation_queue: VecDeque<ChunkPosition>,
+    request_scratch: Vec<ChunkRequest>,
+    desired_scratch: HashSet<ChunkPosition>,
 }
 
 impl ChunkStreamingManager {
     pub fn new(config: StreamingConfig) -> Self {
         Self {
             config,
-            tracked: HashMap::new(),
-            generation_queue: VecDeque::new(),
+            tracked: HashMap::with_capacity(config.max_loaded_chunks),
+            generation_queue: VecDeque::with_capacity(config.max_loaded_chunks),
+            request_scratch: Vec::with_capacity(config.max_loaded_chunks),
+            desired_scratch: HashSet::with_capacity(config.max_loaded_chunks),
         }
     }
 
@@ -87,11 +91,13 @@ impl ChunkStreamingManager {
     /// enqueue duplicates. Queued obsolete work is discarded; running work is
     /// cooperatively cancelled and remains tracked until its worker acknowledges.
     pub fn refresh(&mut self, center: ChunkPosition) -> usize {
-        let requests = plan_chunk_requests(center, self.config);
-        let desired: HashSet<_> = requests.iter().map(|request| request.position).collect();
+        plan_chunk_requests_into(center, self.config, &mut self.request_scratch);
+        self.desired_scratch.clear();
+        self.desired_scratch
+            .extend(self.request_scratch.iter().map(|request| request.position));
 
         self.tracked.retain(|position, tracked| {
-            if desired.contains(position) {
+            if self.desired_scratch.contains(position) {
                 return true;
             }
             match tracked.lifecycle {
@@ -109,7 +115,7 @@ impl ChunkStreamingManager {
         // Rebuild pending order from the latest center so movement reprioritizes
         // queued work without disturbing jobs already running.
         self.generation_queue.clear();
-        for request in &requests {
+        for request in &self.request_scratch {
             if self
                 .tracked
                 .get(&request.position)
@@ -121,7 +127,7 @@ impl ChunkStreamingManager {
 
         let mut added = 0;
         let queue_limit = self.config.max_loaded_chunks;
-        for request in requests {
+        for request in self.request_scratch.iter().copied() {
             if let Some(tracked) = self.tracked.get_mut(&request.position) {
                 tracked.request = request;
                 continue;
@@ -145,12 +151,23 @@ impl ChunkStreamingManager {
 
     /// Starts at most the configured number of generation jobs per call.
     pub fn take_generation_jobs(&mut self, requested_limit: usize) -> Vec<GenerationJob> {
+        let mut jobs = Vec::with_capacity(requested_limit);
+        self.take_generation_jobs_into(requested_limit, &mut jobs);
+        jobs
+    }
+
+    /// Fills reusable caller-owned storage with the next bounded generation jobs.
+    pub fn take_generation_jobs_into(
+        &mut self,
+        requested_limit: usize,
+        jobs: &mut Vec<GenerationJob>,
+    ) -> usize {
+        jobs.clear();
         let available_slots = self
             .config
             .max_generation_jobs
             .saturating_sub(self.generating_count());
         let limit = requested_limit.min(available_slots);
-        let mut jobs = Vec::with_capacity(limit);
         while jobs.len() < limit {
             let Some(position) = self.generation_queue.pop_front() else {
                 break;
@@ -168,7 +185,7 @@ impl ChunkStreamingManager {
                 }
             }
         }
-        jobs
+        jobs.len()
     }
 
     /// Completes a worker result only if it still owns the active generation token.
