@@ -12,9 +12,11 @@ pub mod frame_metrics;
 mod generation_worker_pool;
 pub mod mesh_jobs;
 pub mod mesh_worker_pool;
+pub mod native_session;
 pub mod terrain_runtime;
 pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
 pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
+pub use native_session::NativeTerrainSession;
 pub use terrain_runtime::{
     PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
 };
