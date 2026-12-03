@@ -322,7 +322,6 @@ final class WorldDocumentStorage {
         } catch (SecurityException error) {
             throw new IOException("Permission to access the world folder was revoked.", error);
         }
-        return null;
     }
 
     private Uri childrenUri(Uri parent) {
