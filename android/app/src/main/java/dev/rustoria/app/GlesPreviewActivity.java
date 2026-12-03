@@ -37,6 +37,9 @@ public final class GlesPreviewActivity extends Activity {
         super.onCreate(state);
         surface = new GLSurfaceView(this);
         surface.setEGLContextClientVersion(2);
+        // Force a fresh GL object set after resume; pauseSession releases the
+        // old set while its context is still current on the GL thread.
+        surface.setPreserveEGLContextOnPause(false);
         try {
             System.loadLibrary("rustoria_engine");
         } catch (LinkageError error) {
@@ -167,10 +170,28 @@ public final class GlesPreviewActivity extends Activity {
             angleX = Math.max(-85f, Math.min(85f, angleX + dy));
         }
 
+        /** Runs on the GL thread before GLSurfaceView pauses its context. */
         void pauseSession() {
             if (terrain != null) {
                 terrain.close();
                 terrain = null;
+            }
+            releaseGpuResources();
+        }
+
+        /** Releases only objects owned by the currently active EGL context. */
+        private void releaseGpuResources() {
+            if (!chunks.isEmpty()) {
+                int[] buffers = new int[chunks.size()];
+                int index = 0;
+                for (GpuChunk chunk : chunks.values()) buffers[index++] = chunk.buffer;
+                GLES20.glDeleteBuffers(buffers.length, buffers, 0);
+                chunks.clear();
+            }
+            gpuMeshBytes = 0;
+            if (program != 0) {
+                GLES20.glDeleteProgram(program);
+                program = 0;
             }
         }
 
@@ -179,17 +200,7 @@ public final class GlesPreviewActivity extends Activity {
                 terrain.close();
                 terrain = null;
             }
-            if (program != 0) {
-                GLES20.glDeleteProgram(program);
-                program = 0;
-            }
-            if (!chunks.isEmpty()) {
-                int[] buffers = new int[chunks.size()];
-                int index = 0;
-                for (GpuChunk chunk : chunks.values()) buffers[index++] = chunk.buffer;
-                GLES20.glDeleteBuffers(buffers.length, buffers, 0);
-                chunks.clear();
-            }
+            releaseGpuResources();
         }
 
         @Override
