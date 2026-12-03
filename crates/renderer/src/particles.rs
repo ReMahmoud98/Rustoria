@@ -33,7 +33,10 @@ pub struct Particle {
 
 impl Particle {
     pub fn is_valid(self) -> bool {
-        self.position.iter().chain(self.velocity.iter()).all(|v| v.is_finite())
+        self.position
+            .iter()
+            .chain(self.velocity.iter())
+            .all(|v| v.is_finite())
             && self.age_seconds.is_finite()
             && self.lifetime_seconds.is_finite()
             && self.size.is_finite()
@@ -118,7 +121,8 @@ impl ParticleSystem {
             }
         }
         let before = self.particles.len();
-        self.particles.retain(|p| p.age_seconds < p.lifetime_seconds);
+        self.particles
+            .retain(|p| p.age_seconds < p.lifetime_seconds);
         ParticleTickReport {
             updated: self.particles.len(),
             expired: before - self.particles.len(),
