@@ -32,9 +32,9 @@ use rustoria_world::{ChunkPosition, TerrainGenerator};
 mod android_storage;
 
 #[cfg(target_os = "android")]
-use jni::objects::{JClass, JIntArray, JObject};
+use jni::objects::{JByteBuffer, JClass, JIntArray, JObject};
 #[cfg(target_os = "android")]
-use jni::sys::{jbyteArray, jint};
+use jni::sys::{jbyteArray, jint, jintArray};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
 
@@ -341,6 +341,34 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshU
         }
         array.into_raw()
     }).unwrap_or(std::ptr::null_mut())
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUploadInto(
+    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+    position_out: jintArray, output_buffer: JObject,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    if position_out.is_null() || output_buffer.is_null() { return 0; }
+    let position_out = unsafe { JIntArray::from_raw(position_out) };
+    if env.get_array_length(&position_out).unwrap_or(0) < 2 { return 0; }
+    let output_buffer = JByteBuffer::from(output_buffer);
+    let Ok(output_capacity) = env.get_direct_buffer_capacity(&output_buffer) else { return 0; };
+    if output_capacity < 1_500_000 { return 0; }
+    let Ok(output_address) = env.get_direct_buffer_address(&output_buffer) else { return 0; };
+    if output_address.is_null() { return 0; }
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.with_next_mesh_upload(|position, packed| {
+        if packed.is_empty() || packed.len() > output_capacity || packed.len() > i32::MAX as usize {
+            return 0;
+        }
+        let coordinates = [position.x, position.z];
+        if env.set_int_array_region(&position_out, 0, &coordinates).is_err() { return 0; }
+        // Java owns this direct buffer; the session lock keeps packed stable through the copy.
+        unsafe { std::ptr::copy_nonoverlapping(packed.as_ptr(), output_address, packed.len()); }
+        packed.len() as jint
+    }).unwrap_or(0)
 }
 
 #[cfg(target_os = "android")]
