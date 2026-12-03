@@ -52,7 +52,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeNextGpuRemoval(requireHandle(), positionOut);
     }
 
-    /** [chunk bytes, mesh bytes, particle bytes, total bytes, loaded chunks, meshes]. */
+    /** [chunk, mesh, particle, worker-estimate, total bytes, loaded chunks, meshes]. */
     public synchronized int[] memoryStats() {
         requireOwnerThread();
         return nativeMemoryStats(requireHandle());
