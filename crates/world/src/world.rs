@@ -246,9 +246,16 @@ impl World {
 
     /// Returns loaded chunk coordinates in stable lexicographic order.
     pub fn chunk_positions(&self) -> Vec<ChunkPosition> {
-        let mut positions: Vec<_> = self.chunks.keys().copied().collect();
-        positions.sort_unstable_by_key(|position| (position.x, position.z));
+        let mut positions = Vec::with_capacity(self.chunks.len());
+        self.chunk_positions_into(&mut positions);
         positions
+    }
+
+    /// Copies loaded coordinates into reusable caller-owned storage.
+    pub fn chunk_positions_into(&self, positions: &mut Vec<ChunkPosition>) {
+        positions.clear();
+        positions.extend(self.chunks.keys().copied());
+        positions.sort_unstable_by_key(|position| (position.x, position.z));
     }
 
     pub fn chunk_count(&self) -> usize {
