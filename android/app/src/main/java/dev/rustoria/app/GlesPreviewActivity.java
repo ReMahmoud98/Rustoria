@@ -125,7 +125,7 @@ public final class GlesPreviewActivity extends Activity {
 
         private static final int MAX_GPU_MESH_BYTES = 24 * 1024 * 1024;
         private static final int MAX_RETIRED_GPU_BUFFERS = 96;
-        private final java.util.HashMap<Long, GpuChunk> chunks = new java.util.HashMap<>();
+        private final java.util.HashMap<Long, GpuChunk> chunks = new java.util.HashMap<>(128);
         // Fixed storage keeps failed GL deletions bounded without allocating on retry.
         private final int[] retiredBufferIds = new int[MAX_RETIRED_GPU_BUFFERS];
         private final int[] retiredBufferBytes = new int[MAX_RETIRED_GPU_BUFFERS];
