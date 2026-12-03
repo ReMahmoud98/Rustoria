@@ -3,6 +3,7 @@ package dev.rustoria.app;
 import android.content.ContentProvider;
 import android.content.ContentValues;
 import android.content.Context;
+import android.os.Bundle;
 import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.net.Uri;
@@ -54,11 +55,15 @@ public final class TestDocumentsProvider extends DocumentsProvider {
 
     @Override
     public boolean onCreate() {
-        reset(getContext());
+        resetState(getContext());
         return true;
     }
 
-    static synchronized void reset(Context context) {
+    static void reset(Context context) {
+        callControl(context, "test-reset", null);
+    }
+
+    private static synchronized void resetState(Context context) {
         NODES.clear();
         NEXT_ID.set(1);
         denyAccess = false;
@@ -70,16 +75,48 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         NODES.put(ROOT_ID, new Node(ROOT_ID, null, "Internal storage", ROOT_MIME, rootDir));
     }
 
-    static void setDenyAccess(boolean value) {
-        denyAccess = value;
+    static void setDenyAccess(Context context, boolean value) {
+        Bundle extras = new Bundle();
+        extras.putBoolean("value", value);
+        callControl(context, "test-deny-access", extras);
     }
 
-    static void setFailInstall(boolean value) {
-        failInstall = value;
+    static void setFailInstall(Context context, boolean value) {
+        Bundle extras = new Bundle();
+        extras.putBoolean("value", value);
+        callControl(context, "test-fail-install", extras);
     }
 
-    static void setFailRollback(boolean value) {
-        failRollback = value;
+    static void setFailRollback(Context context, boolean value) {
+        Bundle extras = new Bundle();
+        extras.putBoolean("value", value);
+        callControl(context, "test-fail-rollback", extras);
+    }
+
+    private static void callControl(Context context, String method, Bundle extras) {
+        Bundle result = context.getContentResolver().call(AUTHORITY, method, null, extras);
+        if (result == null) throw new IllegalStateException("Test DocumentsProvider control call failed: " + method);
+    }
+
+    @Override
+    public Bundle call(String method, String arg, Bundle extras) {
+        if ("test-reset".equals(method)) {
+            resetState(getContext());
+            return Bundle.EMPTY;
+        }
+        if ("test-deny-access".equals(method)) {
+            denyAccess = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-fail-install".equals(method)) {
+            failInstall = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-fail-rollback".equals(method)) {
+            failRollback = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        return super.call(method, arg, extras);
     }
 
     private static void checkAccess() {
