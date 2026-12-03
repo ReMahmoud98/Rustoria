@@ -28,12 +28,7 @@ The bootstrap rejects non-primary storage providers and paths resolving into
 `Android/data`. It does not request broad all-files access and does not use
 raw filesystem paths.
 
-**Important boundary:** this milestone only establishes and remembers the
-user-approved folder structure. World/chunk bytes are not yet read or written
-through SAF, and the Rust `WorldStorage` trait is not yet bridged to Android.
-The UI explicitly reports this. Do not claim world saving works until the
-document read/write adapter, recovery behavior, and physical-device round-trip
-test are complete.
+**Current implementation boundary:** the Java `WorldDocumentStorage` adapter now locates per-world folders and supports metadata/chunk reads, writes, and chunk listing through SAF. Writes stage a temporary document and attempt a backup/rename replacement. The adapter is not yet invoked by Rust persistence: there is no JNI bridge to `WorldStorage`, no complete world lifecycle, and no physical-device test. The UI must continue to state that world saving is not connected. Do not claim world saving works until the JNI bridge, provider compatibility, recovery behavior, and physical-device round-trip test are complete.
 
 ## Permission loss and data safety
 
@@ -44,10 +39,7 @@ hidden directory.
 
 ## Next implementation steps
 
-1. Implement provider-aware document lookup, stream reads/writes, and chunk
-   listing under the selected `Worlds/<world-id>/` folder.
-2. Define a crash-safe replacement strategy compatible with SAF providers.
-3. Bridge the Android adapter to the Rust `WorldStorage` contract without
-   introducing Android APIs into the portable Rust world crate.
-4. Test create/save/close/reopen/load on a real ARMv7 Android device and
-   verify the files are visible in the shared Internal storage folder.
+1. Review and test provider-aware document lookup, stream reads/writes, chunk listing, and rename/rollback behavior on Android DocumentsProviders.
+2. Bridge the Java adapter to the Rust `WorldStorage` contract through a narrow JNI boundary without introducing Android APIs into the portable Rust world crate.
+3. Add fault-injection coverage for interrupted replacement and recoverable `.tmp` / `.bak` documents.
+4. Test create/save/close/reopen/load on a real ARMv7 Android device and verify the files are visible in the shared Internal storage folder.
