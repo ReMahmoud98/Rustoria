@@ -4,6 +4,7 @@ pub mod block;
 pub mod chunk;
 pub mod chunk_codec;
 pub mod manager;
+pub mod manifest;
 pub mod metadata;
 pub mod persistence;
 pub mod streaming;
@@ -20,6 +21,11 @@ pub use chunk_codec::{
 };
 pub use manager::{
     ChunkLifecycle, ChunkStreamingManager, GenerationCancellationToken, GenerationJob, TrackedChunk,
+};
+pub use manifest::{
+    ManifestChunkEntry, WorldManifest, WorldManifestError, MAX_MANIFEST_CHUNKS,
+    WORLD_MANIFEST_ENTRY_SIZE, WORLD_MANIFEST_HEADER_SIZE, WORLD_MANIFEST_TRAILER_SIZE,
+    WORLD_MANIFEST_VERSION,
 };
 pub use metadata::{
     WorldMetadata, WorldMetadataError, TERRAIN_ALGORITHM_VERSION, WORLD_FORMAT_VERSION,
