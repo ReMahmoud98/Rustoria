@@ -46,3 +46,11 @@ The canonical task board is `docs/ROADMAP.md`. The ordered sequence below is man
 - Keep ARMv7 memory and transfer sizes bounded.
 - Preserve existing user data; never silently migrate or delete it.
 - Do not build or publish a release APK until the release acceptance gate is met.
+
+## World manifest codec groundwork
+
+A portable RSTM v1 codec now defines a bounded, deterministic world inventory with a generation number, metadata digest, sorted chunk coordinates, per-chunk digests, and a digest over the manifest record. It rejects malformed lengths, unsupported flags/versions, zero generations, oversized inventories, duplicate/unsorted entries, and corrupted records. This is only a format foundation: it is not yet connected to WorldStorage, JNI, SAF, or save/load orchestration. Generation-scoped file names and the manifest commit/recovery protocol remain required before claiming whole-world crash consistency. See docs/WORLD_MANIFEST.md.
+
+## Latest CI diagnosis and pending verification
+
+CI run 47123426863 completed with Rust formatting/check/Clippy/unit tests successful, ARMv7 and x86_64 native builds successful, JNI/ELF checks successful, and Android debug/instrumentation APK assembly successful. The Android SAF instrumentation step failed because the target app process did not hold a URI grant for the test DocumentsProvider tree. Commit 2dc07b2 adds a test-only read/write URI grant to the target package and revokes it during teardown. This change has not yet been verified by a subsequent CI run. Do not mark SAF instrumentation accepted until that run passes.
