@@ -10,13 +10,18 @@ use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig};
 
 use crate::{
     FrameMetrics, FrameTimeWindow, FrameBudgetController, FrameWorkBudget, PerformanceSettings, TerrainEditError,
-    TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
+    TerrainMemoryStats, TerrainRuntime, TerrainTickReport, MAX_PACKED_MESH_BYTES_PER_CHUNK,
 };
 
 /// One native world session. All methods require exclusive mutable access,
 /// which makes the owning-thread rule explicit and avoids cross-thread world
 /// mutation from Java or GLES callbacks.
 const MAX_PENDING_GPU_REMOVALS: usize = 96;
+/// Native preview GPU budget, kept in sync with the Android GLES renderer.
+pub const MAX_GPU_MESH_BYTES: usize = 24 * 1024 * 1024;
+/// Keep one maximum-sized replacement slot free under the fixed GPU budget.
+pub const MAX_GPU_RESIDENT_CHUNKS: usize =
+    MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_BYTES_PER_CHUNK - 1;
 
 pub struct NativeTerrainSession {
     runtime: TerrainRuntime,
@@ -44,10 +49,10 @@ impl NativeTerrainSession {
         runtime.apply_performance_settings(settings);
         Self {
             runtime,
-            mesh_positions: Vec::with_capacity(config.max_loaded_chunks),
+            mesh_positions: Vec::with_capacity(MAX_GPU_RESIDENT_CHUNKS),
             upload_cursor: 0,
-            uploaded_mesh_revisions: HashMap::with_capacity(config.max_loaded_chunks),
-            pending_mesh_uploads: HashMap::with_capacity(config.max_loaded_chunks),
+            uploaded_mesh_revisions: HashMap::with_capacity(MAX_GPU_RESIDENT_CHUNKS),
+            pending_mesh_uploads: HashMap::with_capacity(MAX_GPU_RESIDENT_CHUNKS),
             pending_gpu_removals: VecDeque::with_capacity(config.max_loaded_chunks),
             upload_scratch: Vec::new(),
             frame_budget: FrameBudgetController::default(),
@@ -59,11 +64,24 @@ impl NativeTerrainSession {
     pub fn tick(&mut self, center: ChunkPosition) -> TerrainTickReport {
         let report = self.runtime.tick(center);
         self.runtime.mesh_positions_into(&mut self.mesh_positions);
-        // A chunk can leave the streaming window after its GPU buffer was
-        // uploaded. Tell the GLES owner to delete that buffer before forgetting
-        // the uploaded revision locally.
+        self.mesh_positions.sort_unstable_by_key(|position| {
+            let dx = u64::from(position.x.abs_diff(center.x));
+            let dz = u64::from(position.z.abs_diff(center.z));
+            (
+                dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz)),
+                position.x,
+                position.z,
+            )
+        });
+        // Keep only the nearest GPU-resident set. Other CPU meshes remain in
+        // the runtime and become eligible when the camera center moves.
+        self.mesh_positions.truncate(MAX_GPU_RESIDENT_CHUNKS);
+
+        // A previously uploaded chunk can leave the visible GPU set either
+        // because streaming evicted it or because the nearest-resident window
+        // moved. Queue deletion before forgetting its uploaded revision.
         for &position in self.uploaded_mesh_revisions.keys() {
-            if self.runtime.mesh_revision(position).is_none()
+            if !self.mesh_positions.contains(&position)
                 && !self.pending_gpu_removals.contains(&position)
                 && self.pending_gpu_removals.len() < MAX_PENDING_GPU_REMOVALS
             {
@@ -71,11 +89,12 @@ impl NativeTerrainSession {
             }
         }
         // If the notification queue is full, retain the residency record so
-        // the next tick can enqueue its deletion after the GLES thread drains
-        // an earlier notification. Never drop a required GPU deletion event.
+        // the next tick can enqueue its deletion after GLES drains an earlier
+        // notification. Never drop a required GPU deletion event.
+        let visible_positions = &self.mesh_positions;
+        let pending_removals = &self.pending_gpu_removals;
         self.uploaded_mesh_revisions.retain(|position, _| {
-            self.runtime.mesh_revision(*position).is_some()
-                || !self.pending_gpu_removals.contains(position)
+            visible_positions.contains(position) || !pending_removals.contains(position)
         });
         self.pending_mesh_uploads.clear();
         self.upload_cursor = 0;
@@ -255,6 +274,28 @@ mod tests {
         assert_eq!(metrics.samples, 2);
         assert!((metrics.average_frame_ms - 18.333334).abs() < 0.01);
         assert_eq!(metrics.worst_frame_ms, 20.0);
+    }
+
+    #[test]
+    fn mesh_upload_set_is_bounded_to_nearest_gpu_resident_chunks() {
+        let mut session = NativeTerrainSession::new(20);
+        for x in -24..=24 {
+            let position = ChunkPosition { x, z: 0 };
+            session.runtime.meshes.insert(
+                position,
+                crate::renderer::ChunkMesh {
+                    vertices: Vec::new(),
+                    indices: Vec::new(),
+                },
+            );
+            session.runtime.mesh_revisions.insert(position, 1);
+        }
+
+        session.tick(ChunkPosition::default());
+
+        assert_eq!(session.mesh_positions.len(), MAX_GPU_RESIDENT_CHUNKS);
+        assert!(session.mesh_positions.iter().all(|position| position.x.abs() <= 7));
+        assert!(session.mesh_positions.contains(&ChunkPosition::default()));
     }
 
     #[test]
