@@ -769,7 +769,11 @@ impl TerrainRuntime {
             meshes_built,
             mesh_jobs_submitted,
             loaded_chunks: self.world.chunk_count(),
-            queued_meshes: self.mesh_queue.len(),
+            queued_meshes: self.mesh_queue.len().saturating_add(
+                self.full_mesh_rescan_positions
+                    .len()
+                    .saturating_sub(self.full_mesh_rescan_cursor),
+            ),
             evicted_chunks,
             memory_bytes: memory.total_payload_bytes,
             memory_budget_exceeded: memory.total_payload_bytes > self.memory_budget_bytes,
