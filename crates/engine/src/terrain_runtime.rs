@@ -51,6 +51,7 @@ impl Default for PerformanceSettings {
 pub struct TerrainTickReport {
     pub requested_chunks: usize,
     pub generated_chunks: usize,
+    pub generation_jobs_submitted: usize,
     pub cancelled_chunks: usize,
     pub failed_chunks: usize,
     pub meshes_built: usize,
@@ -458,6 +459,7 @@ impl TerrainRuntime {
             MAX_GENERATION_WORKERS + MAX_GENERATION_QUEUED_JOBS,
         );
         let mut generated_chunks = 0;
+        let mut generation_jobs_submitted = 0;
         let mut cancelled_chunks = 0;
         let mut failed_chunks = 0;
 
@@ -513,6 +515,7 @@ impl TerrainRuntime {
             match self.generation_workers.try_submit(job) {
                 Ok(()) => {
                     self.generation_jobs_in_flight.insert(position);
+                    generation_jobs_submitted += 1;
                 }
                 Err(job) => {
                     // This should only occur if the executor has disconnected or
@@ -586,6 +589,7 @@ impl TerrainRuntime {
         TerrainTickReport {
             requested_chunks,
             generated_chunks,
+            generation_jobs_submitted,
             cancelled_chunks,
             failed_chunks,
             meshes_built,
@@ -674,6 +678,7 @@ mod tests {
 
         let first = runtime.tick(center);
         assert!(first.generated_chunks <= 2);
+        assert!(first.generation_jobs_submitted <= 2);
         assert!(first.mesh_jobs_submitted <= 1);
         tick_until_loaded_chunks(&mut runtime, center, 4);
         tick_until_mesh_count(&mut runtime, center, 2);
