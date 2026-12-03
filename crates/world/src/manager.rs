@@ -171,6 +171,59 @@ impl ChunkStreamingManager {
         jobs
     }
 
+    /// Completes a worker result only if it still owns the active generation token.
+    /// This is the preferred API for asynchronous workers; position-only methods
+    /// remain for synchronous callers that cannot outlive the current tick.
+    pub fn complete_generation(&mut self, job: &GenerationJob) -> bool {
+        let Some(tracked) = self.tracked.get_mut(&job.request.position) else {
+            return false;
+        };
+        let Some(active_token) = tracked.cancellation.as_ref() else {
+            return false;
+        };
+        if tracked.lifecycle != ChunkLifecycle::Generating
+            || !Arc::ptr_eq(&active_token.0, &job.cancellation.0)
+            || job.is_cancelled()
+        {
+            return false;
+        }
+        tracked.lifecycle = ChunkLifecycle::Ready;
+        tracked.cancellation = None;
+        true
+    }
+
+    /// Fails only the exact worker request, never a newer request for the same position.
+    pub fn fail_generation_job(&mut self, job: &GenerationJob) -> bool {
+        let Some(tracked) = self.tracked.get(&job.request.position) else {
+            return false;
+        };
+        let owns_token = tracked
+            .cancellation
+            .as_ref()
+            .is_some_and(|token| Arc::ptr_eq(&token.0, &job.cancellation.0));
+        if tracked.lifecycle != ChunkLifecycle::Generating || !owns_token {
+            return false;
+        }
+        self.tracked.remove(&job.request.position);
+        true
+    }
+
+    /// Releases a cancelled worker only when its cancellation token matches.
+    pub fn finish_cancelled_job(&mut self, job: &GenerationJob) -> bool {
+        let Some(tracked) = self.tracked.get(&job.request.position) else {
+            return false;
+        };
+        let owns_token = tracked
+            .cancellation
+            .as_ref()
+            .is_some_and(|token| Arc::ptr_eq(&token.0, &job.cancellation.0));
+        if tracked.lifecycle != ChunkLifecycle::CancelPending || !owns_token {
+            return false;
+        }
+        self.tracked.remove(&job.request.position);
+        true
+    }
+
     pub fn mark_generated(&mut self, position: ChunkPosition) -> bool {
         let Some(tracked) = self.tracked.get_mut(&position) else {
             return false;
@@ -400,6 +453,42 @@ mod tests {
         assert!(manager.finish_cancelled_generation(position));
         assert_eq!(manager.generating_count(), 1);
         assert!(manager.lifecycle(position).is_none());
+    }
+
+    #[test]
+    fn stale_worker_cannot_complete_or_fail_a_different_generation() {
+        let mut manager = ChunkStreamingManager::new(config());
+        let position = ChunkPosition::default();
+        manager.refresh(position);
+        let old_job = manager.take_generation_jobs(1).remove(0);
+
+        manager.refresh(ChunkPosition { x: 100, z: 100 });
+        assert!(manager.finish_cancelled_job(&old_job));
+
+        manager.refresh(position);
+        let new_job = manager.take_generation_jobs(1).remove(0);
+        assert_eq!(new_job.request.position, old_job.request.position);
+        assert!(!manager.complete_generation(&old_job));
+        assert!(!manager.fail_generation_job(&old_job));
+        assert_eq!(manager.lifecycle(position), Some(ChunkLifecycle::Generating));
+        assert!(manager.complete_generation(&new_job));
+        assert_eq!(manager.lifecycle(position), Some(ChunkLifecycle::Ready));
+    }
+
+    #[test]
+    fn cancelled_job_completion_requires_its_own_token() {
+        let mut manager = ChunkStreamingManager::new(config());
+        manager.refresh(ChunkPosition::default());
+        let job = manager.take_generation_jobs(1).remove(0);
+        manager.refresh(ChunkPosition { x: 100, z: 100 });
+        assert!(job.is_cancelled());
+
+        let forged = GenerationJob {
+            request: job.request,
+            cancellation: GenerationCancellationToken(Arc::new(AtomicBool::new(true))),
+        };
+        assert!(!manager.finish_cancelled_job(&forged));
+        assert!(manager.finish_cancelled_job(&job));
     }
 
     #[test]
