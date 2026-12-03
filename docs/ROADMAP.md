@@ -54,13 +54,13 @@ Verification evidence:
 
 **Top product priority:** get a real world rendered and enterable before expanding the mod platform.
 
-- [ ] Compare OpenGL ES 2.0 and 3.x support on target hardware.
+- [ ] Compare OpenGL ES 2.0 and 3.x support on target hardware (GLES2 probe added; device result pending).
 - [ ] Benchmark Rust graphics crates for ARMv7 Android support.
 - [ ] Check shader compiler and driver compatibility.
 - [ ] Select backend only after a real ARMv7 smoke test.
 - [ ] Create renderer initialization and teardown interfaces.
-- [ ] Clear screen with a known color.
-- [ ] Draw one colored triangle.
+- [x] Clear screen with a known color in the Android GLES2 preview.
+- [x] Draw one colored triangle in the Android GLES2 preview.
 - [ ] Draw one textured cube.
 - [ ] Add camera matrices, projection, and touch-controlled camera look.
 - [ ] Add frame-time instrumentation.
@@ -142,14 +142,16 @@ Verification evidence:
 - [x] Add SAF shared-storage root picker, persist read/write URI permission, and prepare Rustoria/Worlds, Mods, and Backups folders.
 - [x] Implement initial SAF document read/write adapter for metadata/chunk files.
 - [x] Validate JNI-backed Rust `WorldStorage` adapter, JNI exports, and native save/load diagnostic build in CI (runs 47076778747 and 47076817898 passed).
-- [ ] Run the isolated SAF/JNI diagnostic on a physical ARMv7 device and verify provider rename/rollback behavior.\n- [ ] Invoke the bridge from the real world lifecycle and verify end-to-end read/write on device.
+- [x] Run the isolated SAF/JNI diagnostic on a physical ARMv7 device; user screenshot confirms Rust ↔ Android SAF round-trip passed.
+- [x] Add an on-device OpenGL ES 2.0 first-frame triangle preview with pause/resume handling.
+- [ ] Run the GLES2 preview on the physical ARMv7 phone and verify shader compile/link and visible frame.\n- [ ] Invoke the bridge from the real world lifecycle and verify end-to-end read/write on device.
 - [ ] Add whole-world journal/manifest transaction and crash recovery.
 - [ ] Save player state and add autosave scheduling.
 - [ ] Ensure dirty chunks are saved before eviction.
 - [ ] Add world format migration strategy.
 - [ ] Benchmark chunk compression.
 
-Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Java SAF adapter is callable from Rust through a JNI `WorldStorage` implementation. The home screen now exposes an isolated `Worlds/jni_storage_check` diagnostic action that exercises Rust save/load through SAF. Rust tests, Clippy, ARMv7 cross-build, JNI export verification, APK packaging, and APK checks passed in runs 47076778747 and 47076817898. The diagnostic still needs a physical-device run. It is not connected to gameplay world creation/autosave, so end-to-end player world saving/loading is not implemented.
+Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Java SAF adapter is callable from Rust through a JNI `WorldStorage` implementation. The home screen now exposes an isolated `Worlds/jni_storage_check` diagnostic action that exercises Rust save/load through SAF. Rust tests, Clippy, ARMv7 cross-build, JNI export verification, APK packaging, and APK checks passed in runs 47076778747 and 47076817898. The isolated storage diagnostic passed on the user's physical ARMv7 phone. The separate GLES2 preview is implemented but still needs a physical-device run. It is not connected to gameplay world creation/autosave, so end-to-end player world saving/loading is not implemented.
 
 ## J. Modding foundation (after playable core, controls, settings, and stability)
 
