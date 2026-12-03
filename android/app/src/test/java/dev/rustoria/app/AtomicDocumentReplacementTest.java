@@ -90,6 +90,18 @@ public final class AtomicDocumentReplacementTest {
     }
 
     @Test
+    public void successfulReplacementPublishesNewDocumentAndRemovesBackup() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
+
+        new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+
+        assertArrayEquals(NEW_DATA, ops.documents.get(TARGET).bytes);
+        assertFalse(ops.documents.containsKey(TARGET + ".bak"));
+        assertFalse(ops.documents.containsKey(TARGET + ".tmp"));
+    }
+
+    @Test
     public void failedInstallRollsBackToPreviousCompleteFile() throws Exception {
         FakeOperations ops = new FakeOperations();
         ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
