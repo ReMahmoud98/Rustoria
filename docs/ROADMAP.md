@@ -107,6 +107,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Neighbor-aware greedy meshing and shared-boundary face suppression.
 - [x] Mesh invalidation after block edits/topology changes.
 - [x] Payload memory accounting and dirty-chunk eviction protection prototype.
+- [x] Evict clean resident chunks outside the view + preload window even when memory is below budget; retain dirty chunks until a successful save acknowledgement.
 - [ ] Move chunk generation to a bounded worker pool; never generate full chunks synchronously on render thread.
 - [ ] Move meshing to bounded workers with immutable snapshots and generation/revision checks.
 - [ ] Add a main-thread completion queue for world insertion and GPU upload.
