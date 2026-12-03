@@ -309,6 +309,7 @@ mod tests {
             }
         }
     }
+
     #[test]
     fn cancelled_streaming_job_stops_terrain_generation() {
         let generator = TerrainGenerator::new(55);
@@ -325,10 +326,10 @@ mod tests {
 
         manager.refresh(ChunkPosition { x: 100, z: 100 });
         assert!(job.is_cancelled());
-        assert_eq!(
+        assert!(matches!(
             generator.generate_chunk_cancellable(position, &job.cancellation),
             Err(TerrainGenerationError::Cancelled)
-        );
+        ));
         assert!(manager.finish_cancelled_generation(position));
     }
 
