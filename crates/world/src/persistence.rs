@@ -20,9 +20,9 @@ pub enum WorldFile {
 pub trait WorldStorage {
     type Error;
 
-    fn read(&self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error>;
+    fn read(&mut self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error>;
     fn write_atomic(&mut self, file: WorldFile, bytes: &[u8]) -> Result<(), Self::Error>;
-    fn list_chunks(&self) -> Result<Vec<ChunkPosition>, Self::Error>;
+    fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error>;
 }
 
 #[derive(Debug, PartialEq)]
@@ -93,7 +93,7 @@ pub fn save_metadata<S: WorldStorage>(
 }
 
 pub fn load_metadata<S: WorldStorage>(
-    storage: &S,
+    storage: &mut S,
 ) -> Result<WorldMetadata, WorldPersistenceError<S::Error>> {
     let bytes = storage
         .read(WorldFile::Metadata)
@@ -128,7 +128,7 @@ pub fn save_chunk<S: WorldStorage>(
 }
 
 pub fn load_chunk<S: WorldStorage>(
-    storage: &S,
+    storage: &mut S,
     position: ChunkPosition,
 ) -> Result<Chunk, WorldPersistenceError<S::Error>> {
     let bytes = storage
@@ -147,7 +147,7 @@ pub fn load_chunk<S: WorldStorage>(
 
 /// Load every chunk reported by the backend, rejecting duplicate coordinates.
 pub fn load_world<S: WorldStorage>(
-    storage: &S,
+    storage: &mut S,
 ) -> Result<(WorldMetadata, World), WorldPersistenceError<S::Error>> {
     let metadata = load_metadata(storage)?;
     let mut positions = storage
@@ -183,7 +183,7 @@ mod tests {
     impl WorldStorage for MemoryStorage {
         type Error = &'static str;
 
-        fn read(&self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
+        fn read(&mut self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
             Ok(self.files.get(&file).cloned())
         }
 
@@ -195,7 +195,7 @@ mod tests {
             Ok(())
         }
 
-        fn list_chunks(&self) -> Result<Vec<ChunkPosition>, Self::Error> {
+        fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error> {
             Ok(self
                 .files
                 .keys()
@@ -223,7 +223,7 @@ mod tests {
         assert_eq!(save_world(&mut storage, &mut world, metadata()), Ok(1));
         assert_eq!(world.dirty_chunk_count(), 0);
 
-        let (loaded_metadata, loaded_world) = load_world(&storage).unwrap();
+        let (loaded_metadata, loaded_world) = load_world(&mut storage).unwrap();
         assert_eq!(loaded_metadata, metadata());
         assert_eq!(loaded_world.chunk_count(), 1);
         assert_eq!(loaded_world.get_block(-62, 10, 115), Some(Block::GRASS));
@@ -277,7 +277,7 @@ mod tests {
             .unwrap();
 
         assert!(matches!(
-            load_chunk(&storage, ChunkPosition { x: 1, z: 2 }),
+            load_chunk(&mut storage, ChunkPosition { x: 1, z: 2 }),
             Err(WorldPersistenceError::ChunkPositionMismatch {
                 expected: ChunkPosition { x: 1, z: 2 },
                 found: ChunkPosition { x: 8, z: 9 },
@@ -289,7 +289,7 @@ mod tests {
     fn missing_metadata_is_reported_without_creating_a_world() {
         let storage = MemoryStorage::default();
         assert_eq!(
-            load_metadata(&storage),
+            load_metadata(&mut storage),
             Err(WorldPersistenceError::MissingMetadata)
         );
     }
@@ -310,7 +310,7 @@ mod tests {
             .write_atomic(WorldFile::Metadata, &metadata().to_bytes())
             .unwrap();
 
-        let (_, world) = load_world(&storage).unwrap();
+        let (_, world) = load_world(&mut storage).unwrap();
         assert_eq!(
             world.chunk_positions(),
             vec![
