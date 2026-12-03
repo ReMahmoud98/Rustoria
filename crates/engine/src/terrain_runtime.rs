@@ -19,9 +19,10 @@ use rustoria_world::{
 
 use crate::{
     generation_worker_pool::{
-        GenerationWorkerPool, MAX_GENERATION_WORKERS, MAX_QUEUED_GENERATION_JOBS,
+        GenerationWorkerPool, GenerationWorkerResult, MAX_GENERATION_WORKERS,
+        MAX_QUEUED_GENERATION_JOBS,
     },
-    MeshBuildInput, MeshWorkerPool, MAX_MESH_WORKERS,
+    MeshBuildInput, MeshBuildResult, MeshWorkerPool, MAX_MESH_WORKERS,
 };
 
 /// User-facing performance controls connected to actual engine work.
@@ -91,6 +92,9 @@ impl From<BlockEditError> for TerrainEditError {
     }
 }
 
+const MOBILE_MESH_WORKERS: usize = 2;
+const MOBILE_MESH_QUEUE_CAPACITY: usize = 8;
+
 /// Owns the first end-to-end CPU terrain pipeline.
 ///
 /// Work is explicitly budgeted per call. Generation and CPU meshing run on
@@ -103,6 +107,9 @@ pub struct TerrainRuntime {
     mesh_queue: MeshBuildQueue,
     mesh_workers: MeshWorkerPool,
     mesh_jobs_in_flight: HashMap<ChunkPosition, u64>,
+    generation_result_scratch: Vec<GenerationWorkerResult>,
+    mesh_result_scratch: Vec<MeshBuildResult>,
+    pending_mesh_scratch: Vec<ChunkPosition>,
     mesh_epochs: HashMap<ChunkPosition, u64>,
     next_mesh_epoch: u64,
     meshes: HashMap<ChunkPosition, ChunkMesh>,
@@ -126,8 +133,20 @@ impl TerrainRuntime {
             world: World::new(),
             mesh_queue: MeshBuildQueue::new(mesh_capacity),
             // Two workers limit CPU contention and cloned chunk memory on ARMv7.
-            mesh_workers: MeshWorkerPool::new(2.min(MAX_MESH_WORKERS), 8),
-            mesh_jobs_in_flight: HashMap::with_capacity(10),
+            mesh_workers: MeshWorkerPool::new(
+                MOBILE_MESH_WORKERS.min(MAX_MESH_WORKERS),
+                MOBILE_MESH_QUEUE_CAPACITY,
+            ),
+            mesh_jobs_in_flight: HashMap::with_capacity(
+                MOBILE_MESH_WORKERS + MOBILE_MESH_QUEUE_CAPACITY,
+            ),
+            generation_result_scratch: Vec::with_capacity(
+                MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS,
+            ),
+            mesh_result_scratch: Vec::with_capacity(
+                MOBILE_MESH_WORKERS + MOBILE_MESH_QUEUE_CAPACITY,
+            ),
+            pending_mesh_scratch: Vec::with_capacity(mesh_capacity),
             mesh_epochs: HashMap::with_capacity(config.max_loaded_chunks),
             next_mesh_epoch: 0,
             meshes: HashMap::new(),
@@ -538,15 +557,16 @@ impl TerrainRuntime {
         let requested_chunks = self.streaming.refresh(center);
         // Process worker completions before scheduling more work so manager
         // slots are released promptly, including cancelled and failed jobs.
-        let generation_results = self.generation_workers.drain_completed(
+        self.generation_workers.drain_completed_into(
             MAX_GENERATION_WORKERS + MAX_GENERATION_QUEUED_JOBS,
+            &mut self.generation_result_scratch,
         );
         let mut generated_chunks = 0;
         let mut generation_jobs_submitted = 0;
         let mut cancelled_chunks = 0;
         let mut failed_chunks = 0;
 
-        for completed in generation_results {
+        while let Some(completed) = self.generation_result_scratch.pop() {
             let job = completed.job;
             let position = job.request.position;
             self.generation_jobs_in_flight.remove(&position);
@@ -616,9 +636,12 @@ impl TerrainRuntime {
 
         // Commit only completed results whose target and neighbor revisions still
         // match the live world. A stale result is discarded and queued again.
-        let completed = self.mesh_workers.drain_completed(self.mesh_budget);
+        self.mesh_workers.drain_completed_into(
+            self.mesh_budget,
+            &mut self.mesh_result_scratch,
+        );
         let mut meshes_built = 0;
-        for result in completed {
+        while let Some(result) = self.mesh_result_scratch.pop() {
             let position = result.position();
             let submitted_epoch = self.mesh_jobs_in_flight.remove(&position);
             let current_epoch = self.mesh_epochs.get(&position).copied();
@@ -642,11 +665,13 @@ impl TerrainRuntime {
 
         // Snapshot and submit a bounded number of jobs. The live World remains
         // owned by this thread; workers receive cloned immutable chunk inputs.
-        let mut pending = Vec::with_capacity(self.mesh_budget);
+        self.pending_mesh_scratch.clear();
         self.mesh_queue
-            .drain_budget_into(self.mesh_budget, &mut pending);
+            .drain_budget_into(self.mesh_budget, &mut self.pending_mesh_scratch);
         let mut mesh_jobs_submitted = 0;
-        for position in pending {
+        let pending_count = self.pending_mesh_scratch.len();
+        for index in 0..pending_count {
+            let position = self.pending_mesh_scratch[index];
             if self.mesh_jobs_in_flight.contains_key(&position) {
                 continue;
             }
@@ -660,12 +685,16 @@ impl TerrainRuntime {
                     mesh_jobs_submitted += 1;
                 }
                 Err(_input) => {
-                    // Never lose work when the worker queue is full or closed.
-                    self.mesh_queue.enqueue(position);
+                    // Return this item and every not-yet-visited item. A
+                    // saturated worker queue must never silently drop meshes.
+                    for pending_index in index..pending_count {
+                        self.mesh_queue.enqueue(self.pending_mesh_scratch[pending_index]);
+                    }
                     break;
                 }
             }
         }
+        self.pending_mesh_scratch.clear();
 
         let out_of_range_evictions = self.evict_out_of_range(center);
         let budget_evictions = self.trim_memory(center);
