@@ -66,9 +66,15 @@ impl MeshBuildQueue {
         result
     }
 
-    pub fn len(&self) -> usize { self.queued.len() }
-    pub fn is_empty(&self) -> bool { self.queued.is_empty() }
-    pub fn capacity(&self) -> usize { self.capacity }
+    pub fn len(&self) -> usize {
+        self.queued.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.queued.is_empty()
+    }
+    pub fn capacity(&self) -> usize {
+        self.capacity
+    }
 }
 
 /// Compact GPU-friendly vertex: 3 position bytes + 3 normalized color bytes.
@@ -347,8 +353,7 @@ pub fn build_chunk_mesh_greedy_with_neighbors(
                     let color = block_color(block);
                     let base = mesh.vertices.len() as u32;
                     for position in corners {
-                        mesh.vertices
-                            .push(PackedMeshVertex { position, color });
+                        mesh.vertices.push(PackedMeshVertex { position, color });
                     }
                     // Each face basis is ordered so U × V points outward.
                     mesh.indices
@@ -449,7 +454,6 @@ mod tests {
         assert_eq!(build_chunk_mesh(&chunk).face_count(), 16);
     }
 
-
     #[test]
     fn greedy_meshing_merges_flat_top_surface() {
         let mut chunk = Chunk::new(ChunkPosition::default());
@@ -518,7 +522,10 @@ mod tests {
         let isolated = build_chunk_mesh_greedy(&center);
         let joined = build_chunk_mesh_greedy_with_neighbors(
             &center,
-            ChunkNeighbors { east: Some(&east), ..ChunkNeighbors::default() },
+            ChunkNeighbors {
+                east: Some(&east),
+                ..ChunkNeighbors::default()
+            },
         );
         assert_eq!(isolated.face_count(), 6);
         assert_eq!(joined.face_count(), 5);
@@ -528,10 +535,7 @@ mod tests {
     fn missing_neighbor_keeps_chunk_boundary_face_visible() {
         let mut center = Chunk::new(ChunkPosition::default());
         assert!(center.set(0, 4, 5, Block::STONE));
-        let mesh = build_chunk_mesh_greedy_with_neighbors(
-            &center,
-            ChunkNeighbors::default(),
-        );
+        let mesh = build_chunk_mesh_greedy_with_neighbors(&center, ChunkNeighbors::default());
         assert_eq!(mesh.face_count(), 6);
     }
 
