@@ -9,6 +9,7 @@ pub use rustoria_renderer as renderer;
 pub use rustoria_world as world;
 
 pub mod frame_metrics;
+mod generation_worker_pool;
 pub mod mesh_jobs;
 pub mod mesh_worker_pool;
 pub mod terrain_runtime;
