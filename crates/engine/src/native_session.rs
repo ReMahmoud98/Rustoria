@@ -9,8 +9,9 @@ use std::collections::{HashMap, VecDeque};
 use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig};
 
 use crate::{
-    FrameMetrics, FrameTimeWindow, FrameBudgetController, FrameWorkBudget, PerformanceSettings, TerrainEditError,
-    TerrainMemoryStats, TerrainRuntime, TerrainTickReport, MAX_PACKED_MESH_BYTES_PER_CHUNK,
+    FrameMetrics, FrameTimeWindow, FrameBudgetController, FrameWorkBudget, PerformanceSettings,
+    TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
+    MAX_PACKED_MESH_BYTES_PER_CHUNK,
 };
 
 /// Native preview GPU budget, kept in sync with the Android GLES renderer.
@@ -315,7 +316,10 @@ mod tests {
             let position = ChunkPosition { x, z: 0 };
             session.runtime.meshes.insert(
                 position,
-                crate::renderer::ChunkMesh { vertices: Vec::new(), indices: Vec::new() },
+                crate::renderer::ChunkMesh {
+                    vertices: Vec::new(),
+                    indices: Vec::new(),
+                },
             );
             session.runtime.mesh_revisions.insert(position, 1);
         }
@@ -352,7 +356,12 @@ mod tests {
         session.runtime.mesh_revisions.insert(far, 1);
         session.uploaded_mesh_revisions.insert(far, 1);
         for index in 0..MAX_PENDING_GPU_REMOVALS {
-            session.pending_gpu_removals.push_back(ChunkPosition { x: 1_000 + index as i32, z: 0 });
+            session
+                .pending_gpu_removals
+                .push_back(ChunkPosition {
+                    x: 1_000 + index as i32,
+                    z: 0,
+                });
         }
 
         session.tick(ChunkPosition::default());
@@ -367,9 +376,18 @@ mod tests {
         let position = ChunkPosition { x: 3, z: -2 };
         let mesh = crate::renderer::ChunkMesh {
             vertices: vec![
-                crate::renderer::PackedMeshVertex { position: [0, 0, 0], color: [1, 2, 3] },
-                crate::renderer::PackedMeshVertex { position: [1, 0, 0], color: [1, 2, 3] },
-                crate::renderer::PackedMeshVertex { position: [0, 1, 0], color: [1, 2, 3] },
+                crate::renderer::PackedMeshVertex {
+                    position: [0, 0, 0],
+                    color: [1, 2, 3],
+                },
+                crate::renderer::PackedMeshVertex {
+                    position: [1, 0, 0],
+                    color: [1, 2, 3],
+                },
+                crate::renderer::PackedMeshVertex {
+                    position: [0, 1, 0],
+                    color: [1, 2, 3],
+                },
             ],
             indices: vec![0, 1, 2],
         };
@@ -395,9 +413,18 @@ mod tests {
         let position = ChunkPosition { x: -3, z: 2 };
         let mesh = crate::renderer::ChunkMesh {
             vertices: vec![
-                crate::renderer::PackedMeshVertex { position: [0, 0, 0], color: [4, 5, 6] },
-                crate::renderer::PackedMeshVertex { position: [1, 0, 0], color: [4, 5, 6] },
-                crate::renderer::PackedMeshVertex { position: [0, 1, 0], color: [4, 5, 6] },
+                crate::renderer::PackedMeshVertex {
+                    position: [0, 0, 0],
+                    color: [4, 5, 6],
+                },
+                crate::renderer::PackedMeshVertex {
+                    position: [1, 0, 0],
+                    color: [4, 5, 6],
+                },
+                crate::renderer::PackedMeshVertex {
+                    position: [0, 1, 0],
+                    color: [4, 5, 6],
+                },
             ],
             indices: vec![0, 1, 2],
         };
