@@ -109,15 +109,24 @@ impl World {
         (removed, impact)
     }
 
-    fn loaded_horizontal_neighbors(
-        &self,
-        position: ChunkPosition,
-    ) -> [Option<ChunkPosition>; 4] {
+    fn loaded_horizontal_neighbors(&self, position: ChunkPosition) -> [Option<ChunkPosition>; 4] {
         let candidates = [
-            position.x.checked_sub(1).map(|x| ChunkPosition { x, z: position.z }),
-            position.x.checked_add(1).map(|x| ChunkPosition { x, z: position.z }),
-            position.z.checked_sub(1).map(|z| ChunkPosition { x: position.x, z }),
-            position.z.checked_add(1).map(|z| ChunkPosition { x: position.x, z }),
+            position
+                .x
+                .checked_sub(1)
+                .map(|x| ChunkPosition { x, z: position.z }),
+            position
+                .x
+                .checked_add(1)
+                .map(|x| ChunkPosition { x, z: position.z }),
+            position
+                .z
+                .checked_sub(1)
+                .map(|z| ChunkPosition { x: position.x, z }),
+            position
+                .z
+                .checked_add(1)
+                .map(|z| ChunkPosition { x: position.x, z }),
         ];
         let mut loaded = [None; 4];
         for (slot, candidate) in loaded.iter_mut().zip(candidates) {
