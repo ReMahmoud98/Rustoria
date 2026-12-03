@@ -5,10 +5,12 @@
 //! ARMv7 toolchain and device capabilities are validated.
 
 pub use frame_metrics::{FrameMetrics, FrameTimeWindow};
+pub use frame_budget::{FrameBudgetController, FrameWorkBudget};
 pub use rustoria_renderer as renderer;
 pub use rustoria_world as world;
 
 pub mod frame_metrics;
+pub mod frame_budget;
 mod generation_worker_pool;
 pub mod mesh_jobs;
 pub mod mesh_worker_pool;
