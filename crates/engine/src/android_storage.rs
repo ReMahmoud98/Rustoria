@@ -231,9 +231,15 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
         &mut self,
         operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
     ) -> Result<R, Self::Error> {
-        self.env
+        if let Err(error) = self
+            .env
             .call_method(&self.storage, "beginWorldTransaction", "()V", &[])
-            .map_err(|error| error.to_string())?;
+        {
+            if self.env.exception_check().unwrap_or(false) {
+                let _ = self.env.exception_clear();
+            }
+            return Err(error.to_string());
+        }
 
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(self)));
         // A failed Java storage call may leave a pending exception. Clear it
@@ -247,6 +253,9 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
             .call_method(&self.storage, "endWorldTransaction", "()V", &[])
             .map(|_| ())
             .map_err(|error| error.to_string());
+        if unlock_result.is_err() && self.env.exception_check().unwrap_or(false) {
+            let _ = self.env.exception_clear();
+        }
 
         match result {
             Ok(Ok(value)) => {
