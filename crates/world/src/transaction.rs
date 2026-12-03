@@ -459,6 +459,46 @@ mod tests {
     }
 
     #[test]
+    fn full_snapshot_writer_rejects_chunk_count_above_resident_limit() {
+        let position = ChunkPosition::default();
+        let snapshot = WorldSnapshot {
+            metadata: metadata().to_bytes().to_vec(),
+            chunks: vec![(position, Vec::new()); MAX_SNAPSHOT_CHUNKS + 1],
+        };
+        let mut storage = MemoryGenerationStorage::default();
+        assert!(matches!(
+            commit_snapshot(&mut storage, 1, &snapshot),
+            Err(SnapshotCommitError::TooManyChunks {
+                found,
+                maximum
+            }) if found == MAX_SNAPSHOT_CHUNKS + 1 && maximum == MAX_SNAPSHOT_CHUNKS
+        ));
+        assert!(storage.metadata.is_empty());
+    }
+
+    #[test]
+    fn full_snapshot_loader_rejects_large_manifest_before_allocating_chunks() {
+        let entries = (0..=MAX_SNAPSHOT_CHUNKS)
+            .map(|index| {
+                ManifestChunkEntry::from_bytes(
+                    ChunkPosition { x: index as i32, z: 0 },
+                    b"unused",
+                )
+            })
+            .collect();
+        let manifest = WorldManifest::new(1, &metadata().to_bytes(), entries).unwrap();
+        let mut storage = MemoryGenerationStorage::default();
+        storage.manifests.push(manifest.to_bytes());
+        assert!(matches!(
+            load_committed_snapshot(&mut storage),
+            Err(SnapshotLoadError::TooManyChunks {
+                found,
+                maximum
+            }) if found == MAX_SNAPSHOT_CHUNKS + 1 && maximum == MAX_SNAPSHOT_CHUNKS
+        ));
+    }
+
+    #[test]
     fn rejects_generation_outside_android_signed_long_range() {
         let mut storage = MemoryGenerationStorage::default();
         assert_eq!(
