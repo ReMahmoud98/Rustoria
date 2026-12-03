@@ -93,8 +93,8 @@ public final class WorldDocumentStorageInstrumentedTest {
         assertTrue(interruptedNames.contains("world.rstw.tmp"));
         assertFalse(interruptedNames.contains("world.rstw"));
 
-        TestDocumentsProvider.setFailInstall(false);
-        TestDocumentsProvider.setFailRollback(false);
+        TestDocumentsProvider.setFailInstall(context, false);
+        TestDocumentsProvider.setFailRollback(context, false);
         assertArrayEquals(previous, storage.readMetadata());
 
         Set<String> recoveredNames = listWorldDocumentNames();
@@ -115,7 +115,7 @@ public final class WorldDocumentStorageInstrumentedTest {
             assertTrue(expected.getMessage().contains("Permission")
                     || expected.getMessage().contains("permission"));
         } finally {
-            TestDocumentsProvider.setDenyAccess(false);
+            TestDocumentsProvider.setDenyAccess(context, false);
         }
 
         assertArrayEquals(saved, storage.readMetadata());
