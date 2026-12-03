@@ -202,6 +202,12 @@ impl TerrainRuntime {
                         )
                 });
             let Some(position) = candidate else {
+                let current_distance = self.streaming.config().effective_view_distance();
+                if current_distance > 2 {
+                    self.streaming.set_view_distance(current_distance - 1);
+                    self.streaming.refresh(center);
+                    continue;
+                }
                 break;
             };
             if !self.streaming.begin_eviction(position) {
@@ -434,7 +440,9 @@ mod tests {
 
     #[test]
     fn memory_pressure_evicts_farthest_clean_chunks_but_keeps_center() {
-        let mut runtime = TerrainRuntime::new(12, compact_config(), 8);
+        let mut config = compact_config();
+        config.view_distance_chunks = 4;
+        let mut runtime = TerrainRuntime::new(12, config, 8);
         runtime.apply_performance_settings(PerformanceSettings {
             memory_budget_bytes: 4 * 1024 * 1024,
             ..PerformanceSettings::default()
