@@ -45,7 +45,8 @@ pub use save_queue::{
 };
 pub use streaming::{
     plan_chunk_requests, plan_chunk_requests_into, ChunkPriority, ChunkRequest, StreamingConfig,
-    MAX_STREAM_RADIUS, MAX_VIEW_DISTANCE, MIN_VIEW_DISTANCE,
+    MAX_GENERATION_JOBS, MAX_LOADED_CHUNKS, MAX_STREAM_RADIUS, MAX_VIEW_DISTANCE,
+    MIN_VIEW_DISTANCE,
 };
 pub use transaction::{
     commit_snapshot, load_committed_snapshot, load_snapshot_for_manifest, GenerationWorldStorage, SnapshotBuildError,
