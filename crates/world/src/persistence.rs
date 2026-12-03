@@ -65,6 +65,12 @@ pub fn save_world<S: WorldStorage>(
     world: &mut World,
     metadata: WorldMetadata,
 ) -> Result<usize, WorldPersistenceError<S::Error>> {
+    if world.chunk_count() > MAX_LOADED_CHUNKS {
+        return Err(WorldPersistenceError::TooManyChunks {
+            found: world.chunk_count(),
+            maximum: MAX_LOADED_CHUNKS,
+        });
+    }
     save_metadata(storage, metadata)?;
     let positions = world.chunk_positions();
     for position in &positions {
@@ -78,6 +84,12 @@ pub fn save_dirty_chunks<S: WorldStorage>(
     storage: &mut S,
     world: &mut World,
 ) -> Result<usize, WorldPersistenceError<S::Error>> {
+    if world.chunk_count() > MAX_LOADED_CHUNKS {
+        return Err(WorldPersistenceError::TooManyChunks {
+            found: world.chunk_count(),
+            maximum: MAX_LOADED_CHUNKS,
+        });
+    }
     let positions: Vec<_> = world
         .chunk_positions()
         .into_iter()
