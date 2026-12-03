@@ -147,6 +147,16 @@ public final class MainActivity extends Activity {
         chooseParams.topMargin = dp(14);
         storageCard.addView(chooseFolder, chooseParams);
 
+        Button testStorage = new Button(this);
+        testStorage.setText("Test Rust ↔ Android storage");
+        testStorage.setAllCaps(false);
+        testStorage.setTextColor(TEXT);
+        testStorage.setBackground(round(PANEL_ALT, 12));
+        testStorage.setOnClickListener(view -> runStorageBridgeTest());
+        LinearLayout.LayoutParams testParams = new LinearLayout.LayoutParams(-1, dp(48));
+        testParams.topMargin = dp(10);
+        storageCard.addView(testStorage, testParams);
+
         TextView worldsHeading = text("YOUR GAME", 11, MUTED, true);
         LinearLayout.LayoutParams worldsParams = new LinearLayout.LayoutParams(-1, -2);
         worldsParams.topMargin = dp(30);
@@ -231,6 +241,41 @@ public final class MainActivity extends Activity {
             if (storageStatus != null) storageStatus.setText(
                     "Storage setup failed: " + error.getMessage()
                             + " Your existing files were not deleted.");
+        }
+    }
+
+
+    private void runStorageBridgeTest() {
+        SharedPreferences prefs = getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE);
+        String saved = prefs.getString(STORAGE_TREE_URI, null);
+        if (saved == null) {
+            storageStatus.setText("Choose the shared Internal storage folder before running the bridge test.");
+            return;
+        }
+        try {
+            Uri tree = Uri.parse(saved);
+            boolean permissionFound = false;
+            for (android.content.UriPermission permission : getContentResolver().getPersistedUriPermissions()) {
+                if (tree.equals(permission.getUri())
+                        && permission.isReadPermission() && permission.isWritePermission()) {
+                    permissionFound = true;
+                    break;
+                }
+            }
+            if (!permissionFound) {
+                throw new SecurityException("Shared-storage permission is missing. Select the folder again.");
+            }
+            WorldDocumentStorage storage =
+                    new WorldDocumentStorage(this, tree, "jni_storage_check");
+            int result = verifyNativeStorageBridge(storage);
+            if (result == 0) {
+                storageStatus.setText("Rust ↔ Android SAF round-trip passed. Test data is isolated in Worlds/jni_storage_check.");
+            } else {
+                storageStatus.setText("Native storage round-trip failed (code " + result
+                        + "). Check folder-provider rename support and permissions.");
+            }
+        } catch (Exception | LinkageError error) {
+            storageStatus.setText("Storage bridge test failed: " + error.getMessage());
         }
     }
 
