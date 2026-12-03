@@ -277,6 +277,15 @@ mod tests {
     }
 
     #[test]
+    fn gpu_resident_limit_preserves_one_full_replacement_slot() {
+        assert_eq!(
+            (MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK,
+            24 * 1024 * 1024
+        );
+        assert_eq!(MAX_GPU_MESH_BYTES, 24 * 1024 * 1024);
+    }
+
+    #[test]
     fn mesh_upload_set_is_bounded_to_nearest_gpu_resident_chunks() {
         let mut session = NativeTerrainSession::new(20);
         for x in -24..=24 {
