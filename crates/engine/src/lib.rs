@@ -388,10 +388,11 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMemorySta
     let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
     let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
     let stats = session.memory_stats();
-    let values: [jint; 6] = [
+    let values: [jint; 7] = [
         stats.chunk_payload_bytes.min(i32::MAX as usize) as jint,
         stats.mesh_payload_bytes.min(i32::MAX as usize) as jint,
         stats.particle_payload_bytes.min(i32::MAX as usize) as jint,
+        stats.worker_payload_bytes.min(i32::MAX as usize) as jint,
         stats.total_payload_bytes.min(i32::MAX as usize) as jint,
         stats.loaded_chunks.min(i32::MAX as usize) as jint,
         stats.meshes.min(i32::MAX as usize) as jint,
