@@ -9,7 +9,7 @@ use std::collections::{HashMap, VecDeque};
 use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig};
 
 use crate::{
-    FrameBudgetController, FrameWorkBudget, PerformanceSettings, TerrainEditError,
+    FrameMetrics, FrameTimeWindow, FrameBudgetController, FrameWorkBudget, PerformanceSettings, TerrainEditError,
     TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
 };
 
@@ -25,6 +25,7 @@ pub struct NativeTerrainSession {
     pending_gpu_removals: VecDeque<ChunkPosition>,
     upload_scratch: Vec<u8>,
     frame_budget: FrameBudgetController,
+    frame_metrics: FrameTimeWindow,
 }
 
 impl NativeTerrainSession {
@@ -48,6 +49,7 @@ impl NativeTerrainSession {
             pending_gpu_removals: VecDeque::with_capacity(config.max_loaded_chunks),
             upload_scratch: Vec::new(),
             frame_budget: FrameBudgetController::default(),
+            frame_metrics: FrameTimeWindow::default(),
         }
     }
 
@@ -81,6 +83,9 @@ impl NativeTerrainSession {
         frame_interval_ns: u64,
         target_frame_ns: u64,
     ) -> usize {
+        if (4_000_000..=250_000_000).contains(&frame_interval_ns) {
+            self.frame_metrics.record(frame_interval_ns as f32 / 1_000_000.0);
+        }
         let budget: FrameWorkBudget = self.frame_budget.update(
             frame_interval_ns,
             target_frame_ns,
@@ -179,6 +184,11 @@ impl NativeTerrainSession {
     pub fn release_mesh_upload(&mut self, position: ChunkPosition) -> bool {
         self.pending_mesh_uploads.remove(&position);
         self.uploaded_mesh_revisions.remove(&position).is_some()
+    }
+
+    /// Rolling display-frame interval metrics; these are pacing estimates, not GPU timings.
+    pub fn frame_metrics(&self) -> FrameMetrics {
+        self.frame_metrics.metrics()
     }
 
     pub fn memory_stats(&self) -> TerrainMemoryStats {
