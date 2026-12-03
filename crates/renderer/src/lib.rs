@@ -391,6 +391,65 @@ mod tests {
         assert_eq!(mesh.face_count(), 10);
     }
 
+    fn triangle_normal(a: [u8; 3], b: [u8; 3], c: [u8; 3]) -> [i32; 3] {
+        let ab = [
+            b[0] as i32 - a[0] as i32,
+            b[1] as i32 - a[1] as i32,
+            b[2] as i32 - a[2] as i32,
+        ];
+        let ac = [
+            c[0] as i32 - a[0] as i32,
+            c[1] as i32 - a[1] as i32,
+            c[2] as i32 - a[2] as i32,
+        ];
+        [
+            ab[1] * ac[2] - ab[2] * ac[1],
+            ab[2] * ac[0] - ab[0] * ac[2],
+            ab[0] * ac[1] - ab[1] * ac[0],
+        ]
+    }
+
+    #[test]
+    fn greedy_single_block_has_six_outward_faces() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert!(chunk.set(4, 5, 6, Block::STONE));
+        let mesh = build_chunk_mesh_greedy(&chunk);
+        assert_eq!(mesh.face_count(), 6);
+
+        let center = [9i32, 11, 13];
+        for indices in mesh.indices.chunks_exact(6) {
+            let a = mesh.vertices[indices[0] as usize].position;
+            let b = mesh.vertices[indices[1] as usize].position;
+            let c = mesh.vertices[indices[2] as usize].position;
+            let normal = triangle_normal(a, b, c);
+            let face_center_twice = [
+                a[0] as i32 + b[0] as i32 + c[0] as i32,
+                a[1] as i32 + b[1] as i32 + c[1] as i32,
+                a[2] as i32 + b[2] as i32 + c[2] as i32,
+            ];
+            let outward = (0..3)
+                .map(|axis| normal[axis] * (face_center_twice[axis] - center[axis] * 3))
+                .sum::<i32>();
+            assert!(outward > 0, "greedy face winding must point outward");
+        }
+    }
+
+    #[test]
+    fn greedy_solid_cuboid_collapses_to_six_quads() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for y in 2..6 {
+            for z in 3..9 {
+                for x in 4..10 {
+                    assert!(chunk.set(x, y, z, Block::STONE));
+                }
+            }
+        }
+        let mesh = build_chunk_mesh_greedy(&chunk);
+        assert_eq!(mesh.face_count(), 6);
+        assert_eq!(mesh.vertex_count(), 24);
+        assert_eq!(mesh.index_count(), 36);
+    }
+
     #[test]
     fn packed_vertices_use_six_bytes() {
         assert_eq!(std::mem::size_of::<PackedMeshVertex>(), 6);
