@@ -7,9 +7,8 @@
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
 use rustoria_world::{
-    commit_snapshot, load_committed_snapshot, load_world, save_world, Block, Chunk,
-    ChunkPosition, GenerationWorldStorage, TerrainConfig, World, WorldFile, WorldManifest,
-    WorldMetadata, WorldSnapshot, WorldStorage,
+    load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage,
+    TerrainConfig, World, WorldFile, WorldMetadata, WorldSession, WorldStorage,
 };
 
 struct JniWorldStorage<'env, 'local> {
@@ -230,36 +229,41 @@ pub(crate) fn verify_generation_snapshot_round_trip<'local>(
     storage: JObject<'local>,
 ) -> Result<(), String> {
     let mut backend = JniGenerationWorldStorage::new(env, storage);
-    let next_generation = match backend.read_committed_manifest()? {
-        Some(bytes) => WorldManifest::from_bytes(&bytes)
-            .map_err(|error| format!("invalid existing world manifest: {error:?}"))?
-            .generation()
-            .checked_add(1)
-            .ok_or_else(|| "world generation counter is exhausted".to_owned())?,
-        None => 1,
+    let metadata = WorldMetadata::new(0x5255_5354_4F52_4941, TerrainConfig::default())
+        .map_err(|error| format!("invalid session test metadata: {error:?}"))?;
+    let mut session = match backend.read_committed_manifest()? {
+        Some(_) => WorldSession::load(&mut backend)
+            .map_err(|error| format!("could not reopen committed world session: {error:?}"))?,
+        None => WorldSession::create(metadata),
     };
+    if session.metadata() != metadata {
+        return Err("existing session metadata differs from the diagnostic world".to_owned());
+    }
 
     let position = ChunkPosition { x: -3, z: 6 };
-    let mut chunk = Chunk::new(position);
-    assert!(chunk.set(4, 9, 2, Block::DIRT));
-    let mut world = World::new();
-    world.insert_chunk(chunk);
-    let metadata = WorldMetadata::new(0x5255_5354_4F52_4941, TerrainConfig::default())
-        .map_err(|error| format!("invalid generation test metadata: {error:?}"))?;
-    let snapshot = WorldSnapshot::from_world(&metadata, &world)
-        .map_err(|error| format!("could not create generation snapshot: {error:?}"))?;
-
-    commit_snapshot(&mut backend, next_generation, &snapshot)
-        .map_err(|error| format!("generation commit failed: {error:?}"))?;
-    let (loaded_metadata, loaded_chunks) = load_committed_snapshot(&mut backend)
-        .map_err(|error| format!("generation load failed: {error:?}"))?;
-    if loaded_metadata != metadata {
-        return Err("generation metadata changed during JNI/SAF round trip".to_owned());
+    let block_x = position.x * 16 + 4;
+    let block_z = position.z * 16 + 2;
+    if session.world().get_chunk(position).is_none() {
+        session.insert_chunk(Chunk::new(position))
+            .map_err(|error| format!("could not insert diagnostic chunk: {error:?}"))?;
     }
-    let loaded_chunk = loaded_chunks.iter().find(|chunk| chunk.position() == position)
-        .ok_or_else(|| "committed generation is missing its expected chunk".to_owned())?;
-    if loaded_chunk.get(4, 9, 2) != Some(Block::DIRT) {
-        return Err("generation chunk changed during JNI/SAF round trip".to_owned());
+    let expected_block = if session.world().get_block(block_x, 9, block_z) == Some(Block::DIRT) {
+        Block::STONE
+    } else {
+        Block::DIRT
+    };
+    session.edit_block(block_x, 9, block_z, expected_block)
+        .map_err(|error| format!("diagnostic world edit failed: {error:?}"))?;
+
+    session.close(&mut backend)
+        .map_err(|error| format!("world session close/save failed: {error:?}"))?;
+    let reopened = WorldSession::load(&mut backend)
+        .map_err(|error| format!("world session reopen failed: {error:?}"))?;
+    if reopened.metadata() != metadata {
+        return Err("world session metadata changed after close/reopen".to_owned());
+    }
+    if reopened.world().get_block(block_x, 9, block_z) != Some(expected_block) {
+        return Err("world session block changed after close/reopen".to_owned());
     }
     Ok(())
 }
