@@ -120,6 +120,8 @@ pub struct TerrainRuntime {
     mesh_result_scratch: Vec<MeshBuildResult>,
     pending_mesh_scratch: Vec<ChunkPosition>,
     chunk_position_scratch: Vec<ChunkPosition>,
+    full_mesh_rescan_positions: Vec<ChunkPosition>,
+    full_mesh_rescan_cursor: usize,
     mesh_epochs: HashMap<ChunkPosition, u64>,
     next_mesh_epoch: u64,
     meshes: HashMap<ChunkPosition, ChunkMesh>,
@@ -160,6 +162,8 @@ impl TerrainRuntime {
             mesh_result_scratch: Vec::with_capacity(MOBILE_MESH_WORKERS),
             pending_mesh_scratch: Vec::with_capacity(mesh_capacity),
             chunk_position_scratch: Vec::with_capacity(config.max_loaded_chunks),
+            full_mesh_rescan_positions: Vec::with_capacity(config.max_loaded_chunks),
+            full_mesh_rescan_cursor: 0,
             mesh_epochs: HashMap::with_capacity(config.max_loaded_chunks),
             next_mesh_epoch: 0,
             meshes: HashMap::with_capacity(config.max_loaded_chunks),
@@ -458,6 +462,32 @@ impl TerrainRuntime {
     /// This runs independently of memory pressure: otherwise clean resident
     /// chunks from old player locations could occupy the tracked-chunk budget
     /// forever and prevent new terrain from being requested.
+    fn start_full_mesh_rescan_if_needed(&mut self) {
+        if !self.mesh_queue.begin_full_rescan() {
+            return;
+        }
+        self.full_mesh_rescan_positions.clear();
+        self.world
+            .chunk_positions_into(&mut self.full_mesh_rescan_positions);
+        self.full_mesh_rescan_positions
+            .sort_unstable_by_key(|position| (position.x, position.z));
+        self.full_mesh_rescan_cursor = 0;
+    }
+
+    fn fill_mesh_queue_from_full_rescan(&mut self) {
+        while self.full_mesh_rescan_cursor < self.full_mesh_rescan_positions.len()
+            && !self.mesh_queue.is_full()
+        {
+            let position = self.full_mesh_rescan_positions[self.full_mesh_rescan_cursor];
+            self.mesh_queue.enqueue(position);
+            self.full_mesh_rescan_cursor += 1;
+        }
+        if self.full_mesh_rescan_cursor >= self.full_mesh_rescan_positions.len() {
+            self.full_mesh_rescan_positions.clear();
+            self.full_mesh_rescan_cursor = 0;
+        }
+    }
+
     fn evict_out_of_range(&mut self, center: ChunkPosition) -> usize {
         let config = self.streaming.config();
         let radius = config
@@ -684,6 +714,12 @@ impl TerrainRuntime {
             }
         }
 
+        // Queue overflow requests an authoritative rebuild of every loaded
+        // chunk. Refill in bounded batches so even worlds larger than the queue
+        // capacity cannot permanently lose a mesh update.
+        self.start_full_mesh_rescan_if_needed();
+        self.fill_mesh_queue_from_full_rescan();
+
         // Snapshot and submit a bounded number of jobs. The live World remains
         // owned by this thread; workers receive cloned immutable chunk inputs.
         self.pending_mesh_scratch.clear();
@@ -720,6 +756,8 @@ impl TerrainRuntime {
         let out_of_range_evictions = self.evict_out_of_range(center);
         let budget_evictions = self.trim_memory(center);
         let evicted_chunks = out_of_range_evictions.saturating_add(budget_evictions);
+        self.start_full_mesh_rescan_if_needed();
+        self.fill_mesh_queue_from_full_rescan();
         let memory = self.memory_stats();
         TerrainTickReport {
             requested_chunks,
@@ -1208,6 +1246,31 @@ mod tests {
             with_queued_jobs < baseline + 6 * 8 * 1024 * 1024,
             "queued jobs must not be charged as active mesh results"
         );
+    }
+
+    #[test]
+    fn mesh_queue_overflow_rescans_loaded_chunks_in_bounded_batches() {
+        let mut runtime = TerrainRuntime::new(31, compact_config(), 8);
+        runtime.mesh_queue = MeshBuildQueue::new(2);
+        let expected: Vec<_> = (0..5)
+            .map(|x| ChunkPosition { x, z: 0 })
+            .collect();
+        for position in expected.iter().copied() {
+            runtime.world.insert_chunk(rustoria_world::Chunk::new(position));
+        }
+
+        assert!(runtime.mesh_queue.enqueue(ChunkPosition { x: 90, z: 0 }));
+        assert!(runtime.mesh_queue.enqueue(ChunkPosition { x: 91, z: 0 }));
+        assert!(!runtime.mesh_queue.enqueue(ChunkPosition { x: 92, z: 0 }));
+        runtime.start_full_mesh_rescan_if_needed();
+
+        let mut seen = Vec::new();
+        while !runtime.full_mesh_rescan_positions.is_empty() || !runtime.mesh_queue.is_empty() {
+            runtime.fill_mesh_queue_from_full_rescan();
+            seen.extend(runtime.mesh_queue.take_budget(2));
+        }
+        seen.sort_unstable_by_key(|position| (position.x, position.z));
+        assert_eq!(seen, expected);
     }
 
     #[test]
