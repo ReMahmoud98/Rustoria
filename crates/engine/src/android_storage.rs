@@ -226,6 +226,37 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
             &[JValue::Object(array.as_ref())],
         ).map(|_| ()).map_err(|error| error.to_string())
     }
+
+    fn with_transaction<R>(
+        &mut self,
+        operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
+    ) -> Result<R, Self::Error> {
+        self.env
+            .call_method(&self.storage, "beginWorldTransaction", "()V", &[])
+            .map_err(|error| error.to_string())?;
+
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(self)));
+        let unlock_result = self
+            .env
+            .call_method(&self.storage, "endWorldTransaction", "()V", &[])
+            .map(|_| ())
+            .map_err(|error| error.to_string());
+
+        match result {
+            Ok(Ok(value)) => {
+                unlock_result?;
+                Ok(value)
+            }
+            Ok(Err(error)) => {
+                let _ = unlock_result;
+                Err(error)
+            }
+            Err(payload) => {
+                let _ = unlock_result;
+                std::panic::resume_unwind(payload)
+            }
+        }
+    }
 }
 
 /// Exercises the generation commit point and verified load through the real SAF adapter.
