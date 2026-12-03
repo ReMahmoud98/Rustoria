@@ -395,6 +395,13 @@ impl TerrainRuntime {
                         let (_, impact) = self.world.insert_chunk_with_impact(chunk);
                         self.mesh_queue.enqueue_topology_impact(impact);
                         generated_chunks += 1;
+                    } else if self.streaming.lifecycle(position)
+                        == Some(ChunkLifecycle::CancelPending)
+                    {
+                        // A worker can finish just as cancellation arrives. The
+                        // result is obsolete, but its slot must still be released.
+                        self.streaming.finish_cancelled_job(&job);
+                        cancelled_chunks += 1;
                     }
                 }
                 Err(TerrainGenerationError::Cancelled) => {
@@ -499,6 +506,29 @@ mod tests {
         assert_eq!(second.generated_chunks, 2);
         assert_eq!(second.meshes_built, 1);
         assert_eq!(runtime.mesh_count(), 2);
+    }
+
+    #[test]
+    fn cancelled_generation_result_is_discarded_and_releases_worker_slot() {
+        let mut runtime = TerrainRuntime::new(43, compact_config(), 0);
+        let original_center = ChunkPosition::default();
+        runtime.streaming.refresh(original_center);
+        let job = runtime.streaming.take_generation_jobs(1).remove(0);
+        let obsolete_position = job.request.position;
+
+        runtime.streaming.refresh(ChunkPosition { x: 100, z: 100 });
+        assert_eq!(
+            runtime.streaming.lifecycle(obsolete_position),
+            Some(ChunkLifecycle::CancelPending)
+        );
+
+        // Model a worker returning a valid chunk after cancellation was requested.
+        let chunk = runtime.generator.generate_chunk(obsolete_position).unwrap();
+        assert!(!runtime.streaming.complete_generation(&job));
+        assert!(runtime.streaming.finish_cancelled_job(&job));
+        assert!(runtime.world().get_chunk(obsolete_position).is_none());
+        assert_eq!(runtime.streaming.generating_count(), 0);
+        drop(chunk);
     }
 
     #[test]
