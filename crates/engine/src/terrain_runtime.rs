@@ -15,7 +15,6 @@ use rustoria_world::{
     TerrainGenerator, World,
 };
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 /// User-facing performance controls connected to actual engine work.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PerformanceSettings {
@@ -36,6 +35,7 @@ impl Default for PerformanceSettings {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainTickReport {
     pub requested_chunks: usize,
