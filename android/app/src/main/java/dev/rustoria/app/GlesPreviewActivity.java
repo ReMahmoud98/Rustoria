@@ -527,18 +527,24 @@ public final class GlesPreviewActivity extends Activity {
                         oldestKey = entry.getKey();
                     }
                 }
-                if (oldest == null) return false;
-                // Keep the Java map, byte count, and Rust residency untouched
-                // unless GLES confirms that this VBO was actually deleted.
+                if (oldest == null || retiredBufferCount >= MAX_RETIRED_GPU_BUFFERS) {
+                    return false;
+                }
+                // Rust must first relinquish the uploaded revision. If JNI
+                // cannot confirm that transition, keep the live VBO untouched.
+                if (!terrain.releaseMeshUpload(oldest.x, oldest.z)) return false;
                 if (!clearGlErrors()) return false;
                 glBufferScratch[0] = oldest.buffer;
                 GLES20.glDeleteBuffers(1, glBufferScratch, 0);
-                if (GLES20.glGetError() != GLES20.GL_NO_ERROR) return false;
+                if (GLES20.glGetError() != GLES20.GL_NO_ERROR) {
+                    // Rust can now re-offer this mesh, but the failed GL handle
+                    // remains charged until a later deletion retry succeeds.
+                    chunks.remove(oldestKey);
+                    addRetiredBuffer(oldest.buffer, oldest.bytes);
+                    return false;
+                }
                 chunks.remove(oldestKey);
                 gpuMeshBytes = Math.max(0, gpuMeshBytes - oldest.bytes);
-                // Let Rust offer this still-resident CPU mesh again if it is
-                // needed after the camera moves back into range.
-                terrain.releaseMeshUpload(oldest.x, oldest.z);
             }
             return true;
         }
