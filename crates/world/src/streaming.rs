@@ -8,6 +8,8 @@ use crate::ChunkPosition;
 pub const MIN_VIEW_DISTANCE: u32 = 2;
 pub const MAX_VIEW_DISTANCE: u32 = 16;
 pub const MAX_STREAM_RADIUS: u32 = 64;
+pub const MAX_LOADED_CHUNKS: usize = 1_024;
+pub const MAX_GENERATION_JOBS: usize = 4;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct StreamingConfig {
@@ -42,6 +44,18 @@ impl StreamingConfig {
         self.view_distance_chunks
             .clamp(MIN_VIEW_DISTANCE, MAX_VIEW_DISTANCE)
     }
+
+    /// Returns a bounded configuration safe for manager/runtime reservations.
+    /// Zero chunk/job budgets remain valid as an explicit disabled setting.
+    pub fn normalized(mut self) -> Self {
+        self.view_distance_chunks = self.effective_view_distance();
+        self.preload_margin_chunks = self
+            .preload_margin_chunks
+            .min(MAX_STREAM_RADIUS.saturating_sub(self.view_distance_chunks));
+        self.max_loaded_chunks = self.max_loaded_chunks.min(MAX_LOADED_CHUNKS);
+        self.max_generation_jobs = self.max_generation_jobs.min(MAX_GENERATION_JOBS);
+        self
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -73,6 +87,7 @@ pub fn plan_chunk_requests_into(
     requests: &mut Vec<ChunkRequest>,
 ) {
     requests.clear();
+    let config = config.normalized();
     if config.max_loaded_chunks == 0 {
         return;
     }
@@ -122,6 +137,25 @@ pub fn plan_chunk_requests_into(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn streaming_config_normalizes_all_allocation_and_radius_limits() {
+        let config = StreamingConfig {
+            view_distance_chunks: u32::MAX,
+            preload_margin_chunks: u32::MAX,
+            max_loaded_chunks: usize::MAX,
+            max_generation_jobs: usize::MAX,
+        }
+        .normalized();
+
+        assert_eq!(config.view_distance_chunks, MAX_VIEW_DISTANCE);
+        assert_eq!(
+            config.preload_margin_chunks,
+            MAX_STREAM_RADIUS - MAX_VIEW_DISTANCE
+        );
+        assert_eq!(config.max_loaded_chunks, MAX_LOADED_CHUNKS);
+        assert_eq!(config.max_generation_jobs, MAX_GENERATION_JOBS);
+    }
 
     #[test]
     fn reusable_planner_matches_owned_result_without_reallocating() {
