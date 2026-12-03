@@ -349,6 +349,7 @@ mod tests {
             render_distance_chunks: 99,
             generation_budget_per_tick: 99,
             mesh_budget_per_tick: 99,
+            memory_budget_bytes: 1,
             particles: ParticleSettings {
                 max_particles: 12,
                 spawn_budget_per_tick: 3,
@@ -358,6 +359,7 @@ mod tests {
         assert_eq!(applied.render_distance_chunks, 16);
         assert_eq!(applied.generation_budget_per_tick, 4);
         assert_eq!(applied.mesh_budget_per_tick, 8);
+        assert_eq!(applied.memory_budget_bytes, 4 * 1024 * 1024);
         assert_eq!(runtime.particles().capacity(), 12);
         let report = runtime.tick(ChunkPosition::default());
         assert!(report.generated_chunks <= 4);
@@ -378,6 +380,42 @@ mod tests {
         let report = runtime.tick_particles(0.016);
         assert_eq!(report.updated, 1);
         assert_eq!(runtime.particles().len(), 1);
+    }
+
+
+    #[test]
+    fn memory_stats_account_for_chunk_mesh_and_particle_payloads() {
+        let mut runtime = TerrainRuntime::new(11, compact_config(), 8);
+        let particle = Particle {
+            position: [0.0, 0.0, 0.0],
+            velocity: [0.0, 0.0, 0.0],
+            age_seconds: 0.0,
+            lifetime_seconds: 2.0,
+            size: 0.2,
+        };
+        runtime.spawn_particle(particle);
+        runtime.tick(ChunkPosition::default());
+        let stats = runtime.memory_stats();
+        assert!(stats.chunk_payload_bytes > 0);
+        assert!(stats.mesh_payload_bytes > 0);
+        assert!(stats.particle_payload_bytes > 0);
+        assert_eq!(stats.total_payload_bytes, stats.chunk_payload_bytes + stats.mesh_payload_bytes + stats.particle_payload_bytes);
+    }
+
+    #[test]
+    fn memory_pressure_evicts_farthest_clean_chunks_but_keeps_center() {
+        let mut runtime = TerrainRuntime::new(12, compact_config(), 8);
+        runtime.apply_performance_settings(PerformanceSettings {
+            memory_budget_bytes: 4 * 1024 * 1024,
+            ..PerformanceSettings::default()
+        });
+        for _ in 0..12 {
+            runtime.tick(ChunkPosition::default());
+        }
+        let report = runtime.tick(ChunkPosition::default());
+        assert!(runtime.world().get_chunk(ChunkPosition::default()).is_some());
+        assert!(report.evicted_chunks > 0 || !report.memory_budget_exceeded);
+        assert!(runtime.memory_stats().loaded_chunks <= 13);
     }
 
     #[test]
