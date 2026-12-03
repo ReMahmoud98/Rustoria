@@ -38,7 +38,6 @@ public final class WorldDocumentStorageInstrumentedTest {
         // to address that provider; instrumentation calls execute with the target app
         // identity, so the tree URI grant below models the system picker result.
         context = InstrumentationRegistry.getInstrumentation().getContext();
-        TestDocumentsProvider.reset(context);
         treeUri = DocumentsContract.buildTreeDocumentUri(
                 TestDocumentsProvider.AUTHORITY, TestDocumentsProvider.ROOT_ID);
         // Simulate the temporary read/write grant returned by ACTION_OPEN_DOCUMENT_TREE.
@@ -50,6 +49,8 @@ public final class WorldDocumentStorageInstrumentedTest {
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
                         | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                         | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        // Reset only after granting access: provider.call() is protected as well.
+        TestDocumentsProvider.reset(context);
         storage = new WorldDocumentStorage(context, treeUri, "instrumented_world");
     }
 
