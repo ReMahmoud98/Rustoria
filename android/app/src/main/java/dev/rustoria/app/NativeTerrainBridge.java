@@ -115,7 +115,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int nativeNextMeshUploadInto(long handle, int[] positionOut, java.nio.ByteBuffer output);
     private static native boolean nativeAcknowledgeMeshUpload(long handle, int x, int z);
     private static native boolean nativeReleaseMeshUpload(long handle, int x, int z);
-    private static native boolean nativeNextGpuRemoval(long handle, int[] positionOut);
+    private static native int nativeNextGpuRemoval(long handle, int[] positionOut);
     private static native boolean nativeAcknowledgeGpuRemoval(long handle, int x, int z);
     private static native int[] nativeMemoryStats(long handle);
     private static native int[] nativeFrameMetrics(long handle);
