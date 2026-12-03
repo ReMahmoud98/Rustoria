@@ -14,14 +14,24 @@ pub const ENGINE_NAME: &str = "Rustoria";
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Stable C ABI smoke-test symbol for the first Android native-library build.
-///
-/// The value is deliberately just an identity marker: it proves that the
-/// shared library exports a callable Rust-owned symbol, not that an Android
-/// activity, JNI bridge, or game runtime exists yet.
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "C" fn rustoria_android_smoke_value() -> u32 {
     0x5253_5452
+}
+
+/// JNI entry point called by the minimal Android shell.
+///
+/// Keep this function dependency-free: the two opaque pointers are the JNI
+/// environment and activity instance supplied by the VM. The function only
+/// returns the engine marker and does not retain either pointer.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeSmoke(
+    _env: *mut core::ffi::c_void,
+    _activity: *mut core::ffi::c_void,
+) -> i32 {
+    rustoria_android_smoke_value() as i32
 }
 
 #[cfg(test)]
