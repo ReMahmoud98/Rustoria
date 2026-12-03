@@ -3,7 +3,9 @@
 //! Mesh vertices use byte-sized chunk-local coordinates and RGB channels.
 //! Four vertices plus six u32 indices describe each visible quad.
 
-use rustoria_world::{Block, Chunk, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
+use std::collections::{HashSet, VecDeque};
+
+use rustoria_world::{Block, Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FrameSize {
@@ -21,6 +23,52 @@ pub trait Renderer {
     type Error;
     fn resize(&mut self, size: FrameSize) -> Result<(), Self::Error>;
     fn render_frame(&mut self) -> Result<(), Self::Error>;
+}
+
+/// Deduplicated, bounded mesh rebuild queue. The caller drains only a small
+/// number of entries per frame to avoid large CPU spikes during block edits.
+#[derive(Clone, Debug)]
+pub struct MeshBuildQueue {
+    capacity: usize,
+    queued: VecDeque<ChunkPosition>,
+    membership: HashSet<ChunkPosition>,
+}
+
+impl MeshBuildQueue {
+    pub fn new(capacity: usize) -> Self {
+        Self {
+            capacity,
+            queued: VecDeque::with_capacity(capacity),
+            membership: HashSet::with_capacity(capacity),
+        }
+    }
+
+    /// Returns false when the position is already queued or the queue is full.
+    pub fn enqueue(&mut self, position: ChunkPosition) -> bool {
+        if self.membership.contains(&position) || self.queued.len() >= self.capacity {
+            return false;
+        }
+        self.membership.insert(position);
+        self.queued.push_back(position);
+        true
+    }
+
+    /// Removes at most the requested number of positions for this frame.
+    pub fn take_budget(&mut self, budget: usize) -> Vec<ChunkPosition> {
+        let count = budget.min(self.queued.len());
+        let mut result = Vec::with_capacity(count);
+        for _ in 0..count {
+            if let Some(position) = self.queued.pop_front() {
+                self.membership.remove(&position);
+                result.push(position);
+            }
+        }
+        result
+    }
+
+    pub fn len(&self) -> usize { self.queued.len() }
+    pub fn is_empty(&self) -> bool { self.queued.is_empty() }
+    pub fn capacity(&self) -> usize { self.capacity }
 }
 
 /// Compact GPU-friendly vertex: 3 position bytes + 3 normalized color bytes.
@@ -334,6 +382,31 @@ fn block_color(block: Block) -> [u8; 3] {
 mod tests {
     use super::*;
     use rustoria_world::ChunkPosition;
+
+    #[test]
+    fn mesh_queue_deduplicates_positions_and_obeys_capacity() {
+        let mut queue = MeshBuildQueue::new(2);
+        let a = ChunkPosition { x: 0, z: 0 };
+        let b = ChunkPosition { x: 1, z: 0 };
+        let c = ChunkPosition { x: 2, z: 0 };
+        assert!(queue.enqueue(a));
+        assert!(!queue.enqueue(a));
+        assert!(queue.enqueue(b));
+        assert!(!queue.enqueue(c));
+        assert_eq!(queue.len(), 2);
+        assert_eq!(queue.take_budget(1), vec![a]);
+        assert!(queue.enqueue(c));
+        assert_eq!(queue.take_budget(10), vec![b, c]);
+        assert!(queue.is_empty());
+    }
+
+    #[test]
+    fn zero_mesh_budget_does_not_drain_work() {
+        let mut queue = MeshBuildQueue::new(4);
+        assert!(queue.enqueue(ChunkPosition::default()));
+        assert!(queue.take_budget(0).is_empty());
+        assert_eq!(queue.len(), 1);
+    }
 
     #[test]
     fn empty_chunk_has_no_mesh_data() {
