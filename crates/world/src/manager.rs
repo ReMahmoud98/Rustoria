@@ -67,6 +67,7 @@ pub struct ChunkStreamingManager {
 
 impl ChunkStreamingManager {
     pub fn new(config: StreamingConfig) -> Self {
+        let config = config.normalized();
         Self {
             config,
             tracked: HashMap::with_capacity(config.max_loaded_chunks),
