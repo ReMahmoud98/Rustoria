@@ -121,43 +121,43 @@ mod tests {
     #[test]
     fn rejects_truncated_and_extended_records() {
         let bytes = Chunk::new(ChunkPosition::default()).to_bytes();
-        assert_eq!(
+        assert!(matches!(
             Chunk::from_bytes(&bytes[..bytes.len() - 1]),
             Err(ChunkCodecError::InvalidLength)
-        );
+        ));
         let mut extended = bytes;
         extended.push(0);
-        assert_eq!(
+        assert!(matches!(
             Chunk::from_bytes(&extended),
             Err(ChunkCodecError::InvalidLength)
-        );
+        ));
     }
 
     #[test]
     fn rejects_invalid_magic_and_unknown_version() {
         let mut bytes = Chunk::new(ChunkPosition::default()).to_bytes();
         bytes[0] = b'X';
-        assert_eq!(
+        assert!(matches!(
             Chunk::from_bytes(&bytes),
             Err(ChunkCodecError::InvalidMagic)
-        );
+        ));
 
         let mut bytes = Chunk::new(ChunkPosition::default()).to_bytes();
         bytes[4] = 99;
-        assert_eq!(
+        assert!(matches!(
             Chunk::from_bytes(&bytes),
             Err(ChunkCodecError::UnsupportedVersion)
-        );
+        ));
     }
 
     #[test]
     fn rejects_incorrect_block_count() {
         let mut bytes = Chunk::new(ChunkPosition::default()).to_bytes();
         bytes[14..18].copy_from_slice(&1_u32.to_le_bytes());
-        assert_eq!(
+        assert!(matches!(
             Chunk::from_bytes(&bytes),
             Err(ChunkCodecError::InvalidBlockCount)
-        );
+        ));
     }
 
     #[test]
