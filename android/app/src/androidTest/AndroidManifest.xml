@@ -4,7 +4,6 @@
             android:name="dev.rustoria.app.TestDocumentsProvider"
             android:authorities="dev.rustoria.app.test.documents"
             android:exported="true"
-            android:permission="android.permission.MANAGE_DOCUMENTS"
             android:grantUriPermissions="true" />
     </application>
 </manifest>
