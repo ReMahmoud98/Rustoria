@@ -4,7 +4,10 @@
 //! Android backends should map these logical files through the user's SAF folder
 //! grant; this module never constructs Android or filesystem paths.
 
-use crate::{Chunk, ChunkCodecError, ChunkPosition, World, WorldMetadata, WorldMetadataError};
+use crate::{
+    Chunk, ChunkCodecError, ChunkPosition, World, WorldMetadata, WorldMetadataError,
+    MAX_LOADED_CHUNKS,
+};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum WorldFile {
@@ -40,6 +43,10 @@ pub enum WorldPersistenceError<E> {
     },
     DuplicateChunkPosition {
         position: ChunkPosition,
+    },
+    TooManyChunks {
+        found: usize,
+        maximum: usize,
     },
 }
 
@@ -153,9 +160,15 @@ pub fn load_world<S: WorldStorage>(
     let mut positions = storage
         .list_chunks()
         .map_err(WorldPersistenceError::Storage)?;
+    if positions.len() > MAX_LOADED_CHUNKS {
+        return Err(WorldPersistenceError::TooManyChunks {
+            found: positions.len(),
+            maximum: MAX_LOADED_CHUNKS,
+        });
+    }
     positions.sort_unstable_by_key(|position| (position.x, position.z));
 
-    let mut world = World::new();
+    let mut world = World::with_capacity(positions.len());
     let mut previous = None;
     for position in positions {
         if previous == Some(position) {
@@ -331,6 +344,37 @@ mod tests {
             load_world(&mut storage),
             Err(WorldPersistenceError::DuplicateChunkPosition { position: found })
                 if found == position
+        ));
+    }
+
+    #[test]
+    fn rejects_chunk_listing_over_the_runtime_resident_limit() {
+        struct OversizedListingStorage;
+
+        impl WorldStorage for OversizedListingStorage {
+            type Error = &'static str;
+
+            fn read(&mut self, _file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
+                Ok(None)
+            }
+
+            fn write_atomic(&mut self, _file: WorldFile, _bytes: &[u8]) -> Result<(), Self::Error> {
+                Ok(())
+            }
+
+            fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error> {
+                Ok((0..=MAX_LOADED_CHUNKS)
+                    .map(|x| ChunkPosition { x: x as i32, z: 0 })
+                    .collect())
+            }
+        }
+
+        assert!(matches!(
+            load_world(&mut OversizedListingStorage),
+            Err(WorldPersistenceError::TooManyChunks {
+                found,
+                maximum: MAX_LOADED_CHUNKS
+            }) if found == MAX_LOADED_CHUNKS + 1
         ));
     }
 
