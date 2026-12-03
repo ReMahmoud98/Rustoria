@@ -70,3 +70,8 @@ Added the Java SAF names `g<generation>_world.rstw`, `g<generation>_chunk_<x>_<z
 Added `WorldSession` with create/load/edit/insert/remove/save/close semantics over `GenerationWorldStorage`. A session tracks both chunk revisions and structural changes (including clean chunk insertion/removal), commits complete snapshots, acknowledges revisions only after manifest publication, and remains open/retryable when save or close fails. Loading reconstructs the in-memory world only from the committed manifest's verified generation. The Android JNI storage diagnostic now exercises create-or-reopen → edit → close/save → reopen → verify against the SAF adapter.
 
 The session is synchronous and is not yet owned by an Android gameplay Activity or worker scheduler. Autosave, background/foreground lifecycle integration, player state, and bounded save queues remain outstanding. These changes have not been built or tested.
+
+
+## ARMv7 eager-load memory guard
+
+The disk manifest remains capable of describing up to 65,536 chunk entries, but the current full-snapshot writer/loader and `WorldSession` are now capped at 512 resident chunks. Oversized committed manifests are rejected before allocating chunk payloads. This is a conservative stopgap for the 32-bit target; the next scalable step is windowed loading tied to chunk streaming, not increasing the cap.
