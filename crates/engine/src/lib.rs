@@ -34,7 +34,11 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeStorageRoundTrip
         Ok(Ok(())) => 0,
         Ok(Err(_)) => {
             let _ = env.exception_check().and_then(|pending| {
-                if pending { env.exception_clear() } else { Ok(()) }
+                if pending {
+                    env.exception_clear()
+                } else {
+                    Ok(())
+                }
             });
             -1
         }
