@@ -114,6 +114,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Chunk streaming refresh reuses its request vector and desired-position set; the public sorted coordinate API retains its behavior while runtime eviction uses an unsorted reusable snapshot.
 - Mesh impact enqueue no longer constructs temporary vectors. Mesh submission now requeues the current and all remaining pending positions if the worker queue saturates, closing a previously identified work-loss path.
 - Frame-budget hysteresis now clears stale stable/overload streaks whenever memory pressure forces conservative scheduling, so a previous stable run cannot immediately restore full work after a pressure event. Regression coverage is added but unexecuted.
+- MeshBuildQueue now raises a full-rescan flag instead of silently losing work when its bounded capacity is reached. Runtime snapshots loaded chunk coordinates and refills the queue in bounded batches, including when the loaded-world snapshot exceeds queue capacity; an unexecuted regression test covers multi-batch recovery.
 - Added an unexecuted planner regression test confirming reusable-buffer output matches the owned-return API and retains capacity.
 - This is source-level allocation/workflow hardening only; no frame-time or allocation measurements have been taken.
 
