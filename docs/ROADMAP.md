@@ -350,3 +350,16 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - Acknowledgements for missing or superseded revisions are rejected, preventing a stale upload from being treated as current.
 - Added `next_gpu_removal` notifications for chunks whose previously uploaded GPU buffers became obsolete after streaming eviction. The Android GLES owner must drain these notifications and delete the corresponding buffers on the GL context thread.
 - The JNI/Java bridge and actual GPU upload/delete calls are still not connected.
+
+
+## Native Android terrain bridge
+
+- [x] Add a serialized Java owner for an opaque Rust terrain-session handle.
+- [x] Expose bounded tick reports, packed mesh transfer, explicit post-upload acknowledgement, GPU-removal notifications, and CPU payload statistics through JNI.
+- [x] Reuse a Rust-owned packed-mesh scratch buffer across JNI upload calls.
+- [x] Enforce a single Java engine-owner thread for session operations; GLES upload/deletion remains the caller's responsibility on the GL context thread.
+- [ ] Connect the bridge to the actual world renderer and GLES buffer lifecycle.
+- [ ] Add explicit native block-edit and world-session lifecycle integration.
+- [ ] Validate JNI symbols, ARMv7 build, and real-device GL upload/deletion behavior after implementation is complete.
+
+The bridge API exists but is not yet called by the production renderer. No build or tests were run for this implementation batch.
