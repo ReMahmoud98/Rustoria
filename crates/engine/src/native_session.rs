@@ -151,6 +151,14 @@ impl NativeTerrainSession {
         self.pending_gpu_removals.pop_front()
     }
 
+    /// Releases renderer residency when the GLES owner evicts a buffer to
+    /// satisfy its independent GPU-memory budget. The CPU mesh remains ready
+    /// and will be offered for upload again on the next tick.
+    pub fn release_mesh_upload(&mut self, position: ChunkPosition) -> bool {
+        self.pending_mesh_uploads.remove(&position);
+        self.uploaded_mesh_revisions.remove(&position).is_some()
+    }
+
     pub fn memory_stats(&self) -> TerrainMemoryStats {
         self.runtime.memory_stats()
     }
