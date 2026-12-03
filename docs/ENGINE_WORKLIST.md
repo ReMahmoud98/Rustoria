@@ -113,6 +113,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Added an unexecuted manager regression case confirming shutdown cancellation reaches every active generation token.
 - Greedy CPU meshing now supports cooperative shutdown checks between face slices. MeshWorkerPool signals shutdown before closing channels, so active jobs abort at the next slice and queued jobs do not begin; the renderer and engine cancellation regression tests are source-only and unexecuted.
 - Mesh memory estimation distinguishes snapshot storage for every in-flight job from result storage for at most twice the fixed worker count (bounded result channel plus worker-held outputs). An unexecuted regression test checks that queued jobs do not multiply the full result reserve.
+- StreamingConfig now normalizes view radius, preload margin, resident-chunk count (hard cap 1,024), and generation concurrency (hard cap 4) before planner, manager, or runtime allocations. Zero budgets remain supported as explicit disabled settings; an unexecuted boundary test covers maximum integer inputs.
 - Mesh snapshot revisions and epoch checks remain in place; the complete cancellation/eviction race audit and worker shutdown timing still require focused tests.
 
 ## Current checkpoint
