@@ -236,6 +236,12 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
             .map_err(|error| error.to_string())?;
 
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(self)));
+        // A failed Java storage call may leave a pending exception. Clear it
+        // before invoking the unlock method so the process-wide lock is never
+        // stranded by JNI's pending-exception rules.
+        if self.env.exception_check().unwrap_or(false) {
+            let _ = self.env.exception_clear();
+        }
         let unlock_result = self
             .env
             .call_method(&self.storage, "endWorldTransaction", "()V", &[])
