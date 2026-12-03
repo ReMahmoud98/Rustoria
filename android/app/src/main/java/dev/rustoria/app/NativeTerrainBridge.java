@@ -35,13 +35,6 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeNextMeshUploadInto(requireHandle(), positionOut, output);
     }
 
-    /** Returns packed XYZ/RGB mesh bytes, or null; positionOut receives chunk X/Z. */
-    public synchronized byte[] nextMeshUpload(int[] positionOut) {
-        requireOwnerThread();
-        checkPosition(positionOut);
-        return nativeNextMeshUpload(requireHandle(), positionOut);
-    }
-
     /** Call only after the GLES upload has succeeded. */
     public synchronized boolean acknowledgeMeshUpload(int chunkX, int chunkZ) {
         requireOwnerThread();
@@ -118,7 +111,6 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native void nativeDestroy(long handle);
     private static native int nativeTick(long handle, int centerX, int centerZ,
             long frameIntervalNanos, long targetFrameNanos);
-    private static native byte[] nativeNextMeshUpload(long handle, int[] positionOut);
     private static native int nativeNextMeshUploadInto(long handle, int[] positionOut, java.nio.ByteBuffer output);
     private static native boolean nativeAcknowledgeMeshUpload(long handle, int x, int z);
     private static native boolean nativeReleaseMeshUpload(long handle, int x, int z);
