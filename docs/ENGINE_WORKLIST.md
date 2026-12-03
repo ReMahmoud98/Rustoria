@@ -95,6 +95,8 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Phase C implementation notes (validation pending)
 
+- ChunkStreamingManager now reuses its request vector, desired-position set, tracked map, and generation queue; World exposes an unsorted reusable chunk-coordinate copy for hot-path eviction scans while preserving the sorted public API.
+- Out-of-range and memory-pressure eviction scans no longer allocate candidate vectors, and mesh impact propagation no longer allocates temporary vectors.
 - Runtime tick now reuses preallocated buffers for generation completions/jobs, mesh completions, pending mesh positions, and chunk-coordinate scans. Worker-pool drain APIs accept caller-owned vectors.
 - Chunk streaming refresh reuses its request vector and desired-position set; the public sorted coordinate API retains its behavior while runtime eviction uses an unsorted reusable snapshot.
 - Mesh impact enqueue no longer constructs temporary vectors. Mesh submission now requeues the current and all remaining pending positions if the worker queue saturates, closing a previously identified work-loss path.
