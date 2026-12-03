@@ -255,7 +255,8 @@ public final class GlesPreviewActivity extends Activity {
             // budgets from observed frame pacing and CPU-memory pressure.
             if (now - lastTickNanos >= 33_000_000L) {
                 lastTickNanos = now;
-                int uploadBudget = terrain.tick(0, 0, frameIntervalNanos);
+                int uploadBudget = terrain.tick(0, 0, frameIntervalNanos,
+                        latestVsyncIntervalNanos);
                 // Process old-world deletions before uploads: a coordinate may
                 // already have been regenerated and uploaded in this same tick.
                 drainGpuRemovals(96);
