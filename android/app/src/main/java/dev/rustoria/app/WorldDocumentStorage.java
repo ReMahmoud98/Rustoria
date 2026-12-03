@@ -31,6 +31,10 @@ import java.util.regex.Pattern;
  * falling back to app-private storage.
  */
 final class WorldDocumentStorage {
+    // Shared across instances so two sessions cannot stage the same generation
+    // concurrently for the same SAF tree (or interleave manifest publication).
+    private static final java.util.concurrent.locks.ReentrantLock WORLD_TRANSACTION_LOCK =
+            new java.util.concurrent.locks.ReentrantLock();
     private static final String DIR_MIME = DocumentsContract.Document.MIME_TYPE_DIR;
     private static final String FILE_MIME = "application/octet-stream";
     private static final int WORLD_METADATA_BYTES = 19;
@@ -165,6 +169,19 @@ final class WorldDocumentStorage {
             throw new IOException("A committed world manifest cannot be empty.");
         }
         writeAtomic("world.manifest", bytes);
+    }
+
+    /** Begins one process-wide snapshot writer transaction. */
+    void beginWorldTransaction() {
+        WORLD_TRANSACTION_LOCK.lock();
+    }
+
+    /** Ends the snapshot writer transaction on the same JNI-calling thread. */
+    void endWorldTransaction() {
+        if (!WORLD_TRANSACTION_LOCK.isHeldByCurrentThread()) {
+            throw new IllegalStateException("World transaction lock is not held by this thread.");
+        }
+        WORLD_TRANSACTION_LOCK.unlock();
     }
 
     synchronized byte[] readFile(String name) throws IOException {
