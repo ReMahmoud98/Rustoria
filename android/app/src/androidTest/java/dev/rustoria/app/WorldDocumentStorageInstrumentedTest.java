@@ -59,7 +59,9 @@ public final class WorldDocumentStorageInstrumentedTest {
         if (treeUri != null) {
             context.revokeUriPermission(
                     treeUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
         }
         TestDocumentsProvider.setDenyAccess(context, false);
         TestDocumentsProvider.setFailInstall(context, false);
