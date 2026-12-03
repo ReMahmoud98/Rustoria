@@ -118,10 +118,12 @@ Verification evidence:
 - [x] Replace duplicated six-vertex faces with indexed quads (4 vertices + 6 indices per face).
 - [x] Pack chunk-local vertex positions and RGB colors into six bytes per vertex.
 - [x] Add greedy meshing to merge adjacent coplanar faces of the same block type.
-- [ ] Add greedy-mesh winding/normal regression tests for all six face directions.
+- [x] Add greedy-mesh outward-winding regression test covering all six face directions.
+- [x] Add greedy mesher support for loaded west/east/north/south neighbor chunks and suppress shared boundary faces.
+- [ ] Add world-to-renderer mesh invalidation queue and rebuild integration.
 - [ ] Benchmark simple versus greedy meshing on representative terrain chunks.
 - [ ] Connect world block-edit invalidation hints to a chunk mesh build queue.
-- [ ] Suppress duplicate faces across loaded neighboring chunk boundaries.
+- [x] Provide neighbor-aware greedy meshing that suppresses shared faces across loaded horizontal chunk boundaries.
 - [ ] Limit mesh work per frame and upload meshes incrementally.
 - [ ] Batch compatible materials.
 - [ ] Add frustum culling.
@@ -160,7 +162,7 @@ Verification evidence:
 - [ ] Add world format migration strategy.
 - [ ] Benchmark chunk compression.
 
-Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Java SAF adapter is callable from Rust through a JNI `WorldStorage` implementation. The home screen now exposes an isolated `Worlds/jni_storage_check` diagnostic action that exercises Rust save/load through SAF. Rust tests, Clippy, ARMv7 cross-build, JNI export verification, APK packaging, and APK checks passed in runs 47076778747 and 47076817898. The isolated storage diagnostic passed on the user's physical ARMv7 phone. The separate GLES2 preview now draws a touch-rotatable colored cube; it still needs a physical-device run and is not yet connected to the Rust engine or voxel chunks. The Rust renderer crate now has both indexed visible-face meshing and a greedy mesher that merges adjacent coplanar faces of the same block type. The greedy implementation has tests for flat-surface merging, block-type boundaries, and index bounds. Packed vertices remain six bytes each. GPU upload, cross-chunk face suppression, orientation regression tests, and device benchmarks remain pending. It is not connected to gameplay world creation/autosave, so end-to-end player world saving/loading is not implemented.
+Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Java SAF adapter is callable from Rust through a JNI `WorldStorage` implementation. The home screen now exposes an isolated `Worlds/jni_storage_check` diagnostic action that exercises Rust save/load through SAF. Rust tests, Clippy, ARMv7 cross-build, JNI export verification, APK packaging, and APK checks passed in runs 47076778747 and 47076817898. The isolated storage diagnostic passed on the user's physical ARMv7 phone. The separate GLES2 preview now draws a touch-rotatable colored cube; it still needs a physical-device run and is not yet connected to the Rust engine or voxel chunks. The Rust renderer crate now has both indexed visible-face meshing and a greedy mesher that merges adjacent coplanar faces of the same block type. The greedy implementation has tests for flat-surface merging, block-type boundaries, and index bounds. Packed vertices remain six bytes each. GPU upload, world-driven mesh invalidation/rebuild integration, representative benchmarks, and physical-device profiling remain pending. It is not connected to gameplay world creation/autosave, so end-to-end player world saving/loading is not implemented.
 
 ## J. Modding foundation (after playable core, controls, settings, and stability)
 
