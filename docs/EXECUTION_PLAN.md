@@ -11,3 +11,38 @@
 `TerrainRuntime::save_dirty_chunks` now invokes the existing revision-aware world persistence routine and reconciles each successfully saved chunk from `Dirty` to `Resident`. If a later file write fails, earlier successful writes remain acknowledged while the failed and unsaved chunks remain dirty. The call is synchronous and must run on a storage worker, not the render thread.
 
 This is still an engine integration seam, not gameplay autosave: no live gameplay loop owns this runtime yet, JNI/SAF is not called by this method automatically, world metadata/player state are not included, and a real create-save-close-reopen test remains required on Android.
+
+
+## Master execution order and acceptance gates
+
+The canonical task board is `docs/ROADMAP.md`. The ordered sequence below is mandatory; do not start dependent gameplay features before their persistence/runtime foundations are accepted.
+
+1. **SAF reliability:** provider behavior, stale temp/backup recovery, permission revocation, and fault injection.
+2. **World recovery format:** manifest/generation ID, journal or equivalent crash recovery, migration and backup policy.
+3. **Owned world session:** create/load/tick/edit/save/close/dispose with explicit ownership and stale-handle protection.
+4. **SAF/JNI integration:** connect real world-session persistence, not the isolated diagnostic round-trip.
+5. **Save scheduling:** bounded single-writer worker, revision-aware acknowledgements, autosave and lifecycle handling.
+6. **World catalogue:** create, list, resume, open, close, recover and reopen worlds.
+7. **Runtime workers:** bounded generation/meshing workers, cancellation, revision validation, completion queues.
+8. **Gameplay renderer:** session-driven chunk rendering, incremental GPU upload and lifecycle-safe GLES resources.
+9. **Player interaction:** camera, movement, collision, raycast and block edits.
+10. **Functional settings:** only expose options connected to real behavior and verified persistence.
+11. **Target-device validation:** sustained ARMv7 gameplay, storage fault tests, repeatable frame-time/memory benchmarks.
+12. **Content packs/audio/release:** only after the playable core and save-integrity gates pass.
+
+## Current verified baseline
+
+- CI run `47104316487` passed Rust formatting, workspace check, Clippy, all Rust tests, ARMv7 native compilation, JNI/ELF verification, debug APK assembly and signature verification.
+- This CI run is a smoke-build result; it does not prove gameplay, GPU rendering, SAF gameplay persistence, or target-device performance.
+- The SAF diagnostic has previously passed on the user's ARMv7 phone, but it is isolated under `Worlds/jni_storage_check` and is not the live world lifecycle.
+- The next engineering milestone is SAF fault-injection coverage and a world-session design review before introducing JNI session handles.
+
+## Implementation rules
+
+- Keep the master roadmap in sync with code changes.
+- Never mark a milestone complete based on compilation alone.
+- Test partial failure and recovery paths for every persistence feature.
+- Do not run file I/O, terrain generation, or mesh construction on the render/UI thread.
+- Keep ARMv7 memory and transfer sizes bounded.
+- Preserve existing user data; never silently migrate or delete it.
+- Do not build or publish a release APK until the release acceptance gate is met.
