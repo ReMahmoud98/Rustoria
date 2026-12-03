@@ -3,10 +3,10 @@
 ## Required user-visible location
 
 Worlds, backups, exported mods, and user-managed game files must live in the
-device's **shared internal storage**, outside the app-private data directories
-and outside `Android/data`.
+device's **shared internal storage**, outside app-private data directories and
+outside `Android/data`.
 
-The intended default folder name is:
+The intended layout is:
 
 ```text
 Internal storage/Rustoria/
@@ -15,39 +15,39 @@ Internal storage/Rustoria/
   Backups/
 ```
 
-On many Android devices, the shared-storage path is represented as
-`/storage/emulated/0/Rustoria/`. This is a logical target location, not a
-promise that the app can freely open that path on every Android release.
+## SAF implementation status
 
-## Android 10+ scoped-storage handling
+The Android prototype now includes a Storage Access Framework (SAF) folder
+picker. The user selects the shared Internal storage root; Rustoria requests
+persistable read/write permission and creates or reuses the `Rustoria`,
+`Worlds`, `Mods`, and `Backups` directories through
+`DocumentsContract`. The selected tree URI is stored in app preferences and
+the app checks that the permission still exists when its home screen opens.
 
-The Android layer must use the Storage Access Framework (SAF) directory
-selection flow where required, let the user select or create the `Rustoria`
-folder in shared internal storage, and persist the granted URI permission.
-Rustoria must then perform reads and writes through the selected document-tree
-URI rather than assuming unrestricted filesystem access.
+The bootstrap rejects non-primary storage providers and paths resolving into
+`Android/data`. It does not request broad all-files access and does not use
+raw filesystem paths.
 
-The app must not silently redirect worlds into `Android/data`, app-private
-`/data/user/0/... `, or another hidden app-specific directory when access is
-unavailable. If the folder permission is missing or revoked, show a clear
-reconnect/select-folder action and preserve existing world data.
+**Important boundary:** this milestone only establishes and remembers the
+user-approved folder structure. World/chunk bytes are not yet read or written
+through SAF, and the Rust `WorldStorage` trait is not yet bridged to Android.
+The UI explicitly reports this. Do not claim world saving works until the
+document read/write adapter, recovery behavior, and physical-device round-trip
+test are complete.
 
-## Separation of responsibilities
+## Permission loss and data safety
 
-The Rust world crate owns portable metadata and chunk byte codecs only. It
-must not hardcode Android paths or depend on Android storage APIs. The Android
-integration layer will own SAF permission handling and expose a storage
-interface to the game. Desktop and test environments may provide their own
-storage adapters without changing the world format.
+If the persisted URI grant is revoked, Rustoria asks the user to select the
+folder again. It must not delete or relocate existing files and must never
+silently fall back to `Android/data`, app-private `/data/user/0`, or another
+hidden directory.
 
-## Current implementation status
+## Next implementation steps
 
-The Rust world crate now has a backend-neutral `WorldStorage` contract,
-revision-aware save/load orchestration, and a desktop/test filesystem adapter.
-The desktop adapter is deliberately excluded from Android builds.
-
-The Android SAF adapter is still not implemented. The remaining Android work
-includes the shared-folder picker, persisted URI grants, mapping logical world
-files through document-tree operations, provider-compatible atomic replacement,
-and real device verification. The Rust save orchestration is ready to consume
-that adapter, but this does not yet mean the Android app writes world data.
+1. Implement provider-aware document lookup, stream reads/writes, and chunk
+   listing under the selected `Worlds/<world-id>/` folder.
+2. Define a crash-safe replacement strategy compatible with SAF providers.
+3. Bridge the Android adapter to the Rust `WorldStorage` contract without
+   introducing Android APIs into the portable Rust world crate.
+4. Test create/save/close/reopen/load on a real ARMv7 Android device and
+   verify the files are visible in the shared Internal storage folder.
