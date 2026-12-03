@@ -423,6 +423,7 @@ impl TerrainRuntime {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rustoria_world::WorldFile;
 
     fn compact_config() -> StreamingConfig {
         StreamingConfig {
