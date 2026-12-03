@@ -12,9 +12,10 @@ import java.util.Locale;
 /**
  * SAF-only bootstrap for Rustoria's user-visible shared-storage directory.
  *
- * The user selects the shared internal-storage root. Rustoria then creates
- * Rustoria/{Worlds,Mods,Backups} beneath that root. No filesystem paths,
- * Android/data, or app-private save directories are used.
+ * The user may select either the shared internal-storage root or the
+ * already-created Rustoria directory itself. In both cases the resulting
+ * layout is Internal storage/Rustoria/{Worlds,Mods,Backups}. No filesystem
+ * paths, Android/data, or app-private save directories are used.
  */
 final class StorageAccess {
     private static final String MIME_DIRECTORY = DocumentsContract.Document.MIME_TYPE_DIR;
@@ -26,12 +27,20 @@ final class StorageAccess {
         String treeId = DocumentsContract.getTreeDocumentId(treeUri);
         String normalized = treeId.toLowerCase(Locale.ROOT);
 
-        if (!"primary:".equals(normalized)) {
-            throw new IOException("Please select the device's shared Internal storage, not an SD card or another provider.");
+        final Uri rustoria;
+        if ("primary:".equals(normalized)) {
+            // User selected the shared internal-storage root.
+            Uri rootDocument = DocumentsContract.buildDocumentUriUsingTree(
+                    treeUri, treeId);
+            rustoria = findOrCreateDirectory(
+                    context.getContentResolver(), treeUri, rootDocument, ROOT_NAME);
+        } else if ("primary:rustoria".equals(normalized)) {
+            // User selected the Rustoria directory that may have been created
+            // by an earlier attempt. Do not create Rustoria/Rustoria.
+            rustoria = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeId);
+        } else {
+            throw new IOException("Select either Internal storage or the Rustoria folder inside it. Do not select an SD card or another folder.");
         }
-        Uri rootDocument = DocumentsContract.buildDocumentUriUsingTree(
-                treeUri, treeId);
-        Uri rustoria = findOrCreateDirectory(context.getContentResolver(), treeUri, rootDocument, ROOT_NAME);
 
         findOrCreateDirectory(context.getContentResolver(), treeUri, rustoria, "Worlds");
         findOrCreateDirectory(context.getContentResolver(), treeUri, rustoria, "Mods");
