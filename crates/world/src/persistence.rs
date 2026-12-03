@@ -30,6 +30,18 @@ pub trait WorldStorage {
     fn read(&mut self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error>;
     fn write_atomic(&mut self, file: WorldFile, bytes: &[u8]) -> Result<(), Self::Error>;
     fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error>;
+
+    /// Serializes multi-file legacy save/load operations for shared backends.
+    /// The default is sufficient for storage already exclusively borrowed.
+    fn with_transaction<R>(
+        &mut self,
+        operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
+    ) -> Result<R, Self::Error>
+    where
+        Self: Sized,
+    {
+        operation(self)
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -65,6 +77,14 @@ pub fn save_world<S: WorldStorage>(
     world: &mut World,
     metadata: WorldMetadata,
 ) -> Result<usize, WorldPersistenceError<S::Error>> {
+    storage.with_transaction(|storage| save_world_inner(storage, world, metadata))
+}
+
+fn save_world_inner<S: WorldStorage>(
+    storage: &mut S,
+    world: &mut World,
+    metadata: WorldMetadata,
+) -> Result<usize, WorldPersistenceError<S::Error>> {
     if world.chunk_count() > MAX_LOADED_CHUNKS {
         return Err(WorldPersistenceError::TooManyChunks {
             found: world.chunk_count(),
@@ -81,6 +101,13 @@ pub fn save_world<S: WorldStorage>(
 
 /// Save only chunks whose in-memory revisions are dirty.
 pub fn save_dirty_chunks<S: WorldStorage>(
+    storage: &mut S,
+    world: &mut World,
+) -> Result<usize, WorldPersistenceError<S::Error>> {
+    storage.with_transaction(|storage| save_dirty_chunks_inner(storage, world))
+}
+
+fn save_dirty_chunks_inner<S: WorldStorage>(
     storage: &mut S,
     world: &mut World,
 ) -> Result<usize, WorldPersistenceError<S::Error>> {
@@ -170,6 +197,12 @@ pub fn load_chunk<S: WorldStorage>(
 
 /// Load every chunk reported by the backend, rejecting duplicate coordinates.
 pub fn load_world<S: WorldStorage>(
+    storage: &mut S,
+) -> Result<(WorldMetadata, World), WorldPersistenceError<S::Error>> {
+    storage.with_transaction(load_world_inner)
+}
+
+fn load_world_inner<S: WorldStorage>(
     storage: &mut S,
 ) -> Result<(WorldMetadata, World), WorldPersistenceError<S::Error>> {
     let metadata = load_metadata(storage)?;
