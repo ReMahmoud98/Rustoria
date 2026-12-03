@@ -18,12 +18,12 @@ pub enum WorldFile {
 /// A storage adapter bound to one world directory.
 ///
 /// `write_atomic` must never expose a partially written destination. On an
-/// error, the previous complete file must remain in place or recoverable; a
-/// backend may already have installed the complete new file if a post-rename
-/// durability check fails. Callers must not acknowledge dirty state on error
-/// and should retry/verify. Android SAF adapters should use a temporary
-/// document plus a safe replacement/recovery strategy rather than overwrite
-/// the only good copy.
+/// error, the destination must be a complete old or complete new file; if a
+/// provider moved the old file aside, that version must remain recoverable.
+/// A post-rename durability error may occur after the complete new file was
+/// installed. Callers must not acknowledge dirty state on error and should
+/// retry/verify. Android SAF adapters should use a temporary document plus a
+/// safe replacement/recovery strategy rather than overwrite the only good copy.
 pub trait WorldStorage {
     type Error;
 
