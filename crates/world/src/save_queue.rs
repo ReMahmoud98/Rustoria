@@ -114,7 +114,7 @@ impl WorldSaveQueue {
             return Ok(SaveRequestOutcome::CoalescedPending { ticket: job.ticket });
         }
 
-        if self.pending.len() + if self.in_flight.is_some() { 1 } else { 0 } >= self.capacity {
+        if self.pending.len() + (if self.in_flight.is_some() { 1 } else { 0 }) >= self.capacity {
             return Err(SaveQueueError::Full);
         }
 
