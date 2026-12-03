@@ -564,4 +564,21 @@ mod tests {
                 if expected == position && found == ChunkPosition { x: 1, z: 0 }
         ));
     }
+    #[test]
+    fn pinned_manifest_load_is_not_redirected_by_a_later_commit() {
+        let mut storage = MemoryGenerationStorage::default();
+        commit_snapshot(&mut storage, 1, &snapshot(Block::STONE)).unwrap();
+        let first_manifest = WorldManifest::from_bytes(
+            storage.manifests.last().unwrap(),
+        ).unwrap();
+
+        commit_snapshot(&mut storage, 2, &snapshot(Block::DIRT)).unwrap();
+
+        let (loaded_metadata, chunks) =
+            load_snapshot_for_manifest(&mut storage, &first_manifest).unwrap();
+        assert_eq!(loaded_metadata, metadata());
+        assert_eq!(chunks.len(), 1);
+        assert_eq!(chunks[0].get(1, 2, 3), Some(Block::STONE));
+    }
+
 }
