@@ -11,7 +11,7 @@ use rustoria_world::{Chunk, ChunkPosition, World};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct ChunkRevision {
-    position: ChunkPosition,
+    position: Option<ChunkPosition>,
     revision: Option<u64>,
 }
 
@@ -49,7 +49,7 @@ impl MeshBuildInput {
         let south = south_position.and_then(|p| world.get_chunk(p).cloned());
 
         let revisions = [
-            ChunkRevision { position, revision: Some(center.revision()) },
+            ChunkRevision { position: Some(position), revision: Some(center.revision()) },
             revision_for(world, west_position),
             revision_for(world, east_position),
             revision_for(world, north_position),
@@ -87,7 +87,7 @@ impl MeshBuildResult {
     /// Call immediately before committing the mesh on the world-owning thread.
     pub fn is_current(&self, world: &World) -> bool {
         self.revisions.iter().all(|stamp| {
-            world.get_chunk(stamp.position).map(Chunk::revision) == stamp.revision
+            stamp.position.and_then(|position| world.get_chunk(position)).map(Chunk::revision) == stamp.revision
         })
     }
 
@@ -97,10 +97,9 @@ impl MeshBuildResult {
 }
 
 fn revision_for(world: &World, position: Option<ChunkPosition>) -> ChunkRevision {
-    let position = position.unwrap_or_default();
     ChunkRevision {
         position,
-        revision: world.get_chunk(position).map(Chunk::revision),
+        revision: position.and_then(|position| world.get_chunk(position)).map(Chunk::revision),
     }
 }
 
