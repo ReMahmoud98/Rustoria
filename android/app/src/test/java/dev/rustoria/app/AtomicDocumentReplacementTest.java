@@ -1,0 +1,146 @@
+package dev.rustoria.app;
+
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.fail;
+
+import java.io.IOException;
+import java.util.HashMap;
+import java.util.Map;
+
+import org.junit.Test;
+
+public final class AtomicDocumentReplacementTest {
+    private static final String TARGET = "world.rstw";
+    private static final byte[] OLD_DATA = new byte[] {1, 2, 3};
+    private static final byte[] NEW_DATA = new byte[] {4, 5, 6};
+
+    private static final class Document {
+        final String name;
+        final byte[] bytes;
+
+        Document(String name, byte[] bytes) {
+            this.name = name;
+            this.bytes = bytes.clone();
+        }
+    }
+
+    private static final class FakeOperations
+            implements AtomicDocumentReplacement.Operations<Document> {
+        final Map<String, Document> documents = new HashMap<>();
+        boolean failInstall;
+        boolean failRollback;
+        boolean failStage;
+
+        @Override
+        public Document find(String name) {
+            return documents.get(name);
+        }
+
+        @Override
+        public Document createAndWrite(String name, byte[] bytes) throws IOException {
+            if (failStage) throw new IOException("injected stage failure");
+            Document document = new Document(name, bytes);
+            documents.put(name, document);
+            return document;
+        }
+
+        @Override
+        public Document rename(Document document, String newName) throws IOException {
+            if (TARGET.equals(newName) && document.name.endsWith(".tmp") && failInstall) {
+                throw new IOException("injected install failure");
+            }
+            if (TARGET.equals(newName) && document.name.endsWith(".bak") && failRollback) {
+                throw new IOException("injected rollback failure");
+            }
+            documents.remove(document.name);
+            Document renamed = new Document(newName, document.bytes);
+            documents.put(newName, renamed);
+            return renamed;
+        }
+
+        @Override
+        public void delete(Document document) {
+            documents.remove(document.name);
+        }
+
+        @Override
+        public void deleteQuietly(Document document) {
+            if (document != null) documents.remove(document.name);
+        }
+    }
+
+    @Test
+    public void failedInstallRollsBackToPreviousCompleteFile() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
+        ops.failInstall = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected install failure");
+        } catch (IOException expected) {
+            assertEquals("injected install failure", expected.getMessage());
+        }
+
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
+        assertNull(ops.documents.get(TARGET + ".bak"));
+        assertNull(ops.documents.get(TARGET + ".tmp"));
+    }
+
+    @Test
+    public void failedRollbackKeepsBackupRecoverable() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
+        ops.failInstall = true;
+        ops.failRollback = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected install and rollback failure");
+        } catch (IOException expected) {
+            assertNotNull(expected.getCause());
+        }
+
+        assertNotNull(ops.documents.get(TARGET + ".bak"));
+        assertNotNull(ops.documents.get(TARGET + ".tmp"));
+        ops.documents.remove(TARGET + ".tmp");
+        ops.failInstall = false;
+        ops.failRollback = false;
+        new AtomicDocumentReplacement<>(ops).recover(TARGET);
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
+        assertFalse(ops.documents.containsKey(TARGET + ".bak"));
+    }
+
+    @Test
+    public void stagingFailureLeavesOriginalUntouched() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
+        ops.failStage = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected staging failure");
+        } catch (IOException expected) {
+            assertEquals("injected stage failure", expected.getMessage());
+        }
+
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
+    }
+
+    @Test
+    public void recoveryRestoresBackupAndIsIdempotent() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET + ".bak", new Document(TARGET + ".bak", OLD_DATA));
+        AtomicDocumentReplacement<Document> replacement = new AtomicDocumentReplacement<>(ops);
+
+        replacement.recover(TARGET);
+        replacement.recover(TARGET);
+
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
+        assertFalse(ops.documents.containsKey(TARGET + ".bak"));
+    }
+}
