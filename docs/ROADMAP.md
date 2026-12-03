@@ -316,3 +316,13 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - Generation and meshing are now both off the tick's CPU path. World mutation, mesh-result validation, and mesh installation remain on the owner thread.
 - Tests were added/updated for async completion, cancellation, and lifecycle handling. They have not been run. No build or CI was started.
 - Remaining: measure and include worker-owned chunk snapshots/results in memory accounting, harden worker panic reporting, connect mesh output to incremental GPU upload, and validate sustained ARMv7 performance on-device.
+
+
+### Rust-first rendering and ARMv7 payload reduction
+- Replaced the preview's six-float-per-vertex JNI payload with a packed six-byte vertex (unsigned normalized XYZ + RGB) generated in Rust.
+- GLES2 now consumes the packed byte layout directly with normalized `GL_UNSIGNED_BYTE` attributes; Java no longer expands each vertex into a direct float buffer.
+- The transfer/storage footprint for this vertex format is one quarter of the former six-float representation (6 bytes rather than 24 bytes per vertex), before considering allocator overhead.
+- Added a strict 1.5 MB preview payload cap and Rust-side checks for packed coordinate ranges and deterministic output.
+- Configured the Rust release profile for optimized Android hot paths and lower runtime/debug footprint: opt-level 3, thin LTO, one codegen unit, panic abort, symbol stripping, and no incremental release artifacts.
+- This change covers the existing GLES preview path; the production chunk renderer still needs a native session/GPU upload interface before it can use the same zero-expansion path.
+- No tests or builds were run as part of this change. Actual frame-time and memory impact still require device measurement.
