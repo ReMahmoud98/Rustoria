@@ -29,10 +29,11 @@ impl MeshWorkerPool {
         let worker_count = worker_count.clamp(1, MAX_MESH_WORKERS);
         let queue_capacity = queue_capacity.clamp(1, MAX_QUEUED_MESH_JOBS);
         let (task_sender, task_receiver) = mpsc::sync_channel::<MeshBuildInput>(queue_capacity);
-        // At most one result per active worker can be produced while the
-        // bounded input queue is full. This keeps completed CPU meshes bounded.
+        // Keep completed meshes bounded to one buffered result per worker.
+        // Backpressure then stops workers from draining the bounded input
+        // queue faster than the world-owning thread can commit their results.
         let (result_sender, result_receiver) =
-            mpsc::sync_channel::<MeshBuildResult>(worker_count + queue_capacity);
+            mpsc::sync_channel::<MeshBuildResult>(worker_count);
         let task_receiver = Arc::new(Mutex::new(task_receiver));
         let shutdown = Arc::new(AtomicBool::new(false));
         let mut workers = Vec::with_capacity(worker_count);
