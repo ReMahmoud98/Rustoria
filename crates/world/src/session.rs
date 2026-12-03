@@ -354,7 +354,7 @@ mod tests {
 
         let mut reopened = WorldSession::load(&mut storage).unwrap();
         assert!(reopened.world().get_chunk(added).is_some());
-        assert_eq!(reopened.remove_chunk(added).unwrap().is_some(), true);
+        assert!(reopened.remove_chunk(added).unwrap().is_some());
         assert_eq!(reopened.save(&mut storage), Ok(3));
 
         let final_session = WorldSession::load(&mut storage).unwrap();
