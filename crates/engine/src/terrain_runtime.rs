@@ -64,12 +64,18 @@ pub struct TerrainTickReport {
     pub memory_budget_exceeded: bool,
 }
 
+/// Approximate CPU payload accounting, not process RSS/PSS.
+///
+/// Chunk, mesh, and particle fields use backing-vector capacities. Worker
+/// payloads are conservative bounded estimates. HashMap/VecDeque metadata,
+/// thread stacks, allocator fragmentation, session upload scratch, and GPU
+/// driver allocations are excluded and must be measured separately.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TerrainMemoryStats {
     pub chunk_payload_bytes: usize,
     pub mesh_payload_bytes: usize,
     pub particle_payload_bytes: usize,
-    /// Conservative estimate for generation jobs and owned mesh snapshots/results.
+    /// Conservative estimate for worker-owned inputs and bounded mesh results.
     pub worker_payload_bytes: usize,
     pub total_payload_bytes: usize,
     pub loaded_chunks: usize,
