@@ -4,7 +4,7 @@
 //! Rust. Android should pass camera/player chunk coordinates and consume
 //! bounded packed-mesh uploads; it must not mirror world or meshing state.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig};
 
@@ -21,6 +21,7 @@ pub struct NativeTerrainSession {
     mesh_positions: Vec<ChunkPosition>,
     upload_cursor: usize,
     uploaded_mesh_revisions: HashMap<ChunkPosition, u64>,
+    pending_gpu_removals: VecDeque<ChunkPosition>,
 }
 
 impl NativeTerrainSession {
@@ -40,6 +41,7 @@ impl NativeTerrainSession {
             mesh_positions: Vec::with_capacity(config.max_loaded_chunks),
             upload_cursor: 0,
             uploaded_mesh_revisions: HashMap::with_capacity(config.max_loaded_chunks),
+            pending_gpu_removals: VecDeque::with_capacity(config.max_loaded_chunks),
         }
     }
 
@@ -47,6 +49,16 @@ impl NativeTerrainSession {
     pub fn tick(&mut self, center: ChunkPosition) -> TerrainTickReport {
         let report = self.runtime.tick(center);
         self.runtime.mesh_positions_into(&mut self.mesh_positions);
+        // A chunk can leave the streaming window after its GPU buffer was
+        // uploaded. Tell the GLES owner to delete that buffer before forgetting
+        // the uploaded revision locally.
+        for &position in self.uploaded_mesh_revisions.keys() {
+            if self.runtime.mesh_revision(position).is_none()
+                && !self.pending_gpu_removals.contains(&position)
+            {
+                self.pending_gpu_removals.push_back(position);
+            }
+        }
         self.uploaded_mesh_revisions
             .retain(|position, _| self.runtime.mesh_revision(*position).is_some());
         self.upload_cursor = 0;
@@ -87,6 +99,12 @@ impl NativeTerrainSession {
         }
         output.clear();
         None
+    }
+
+    /// Returns a chunk whose previously-uploaded GPU buffer must be deleted.
+    /// Drain these notifications on the GLES context thread.
+    pub fn next_gpu_removal(&mut self) -> Option<ChunkPosition> {
+        self.pending_gpu_removals.pop_front()
     }
 
     pub fn memory_stats(&self) -> TerrainMemoryStats {
