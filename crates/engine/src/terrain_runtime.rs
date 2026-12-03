@@ -94,6 +94,8 @@ impl From<BlockEditError> for TerrainEditError {
 
 const MOBILE_MESH_WORKERS: usize = 2;
 const MOBILE_MESH_QUEUE_CAPACITY: usize = 8;
+/// Maximum expanded XYZ/RGB mesh payload transferred for one chunk.
+pub const MAX_PACKED_MESH_BYTES_PER_CHUNK: usize = 1_500_000;
 
 /// Owns the first end-to-end CPU terrain pipeline.
 ///
@@ -243,7 +245,6 @@ impl TerrainRuntime {
         position: ChunkPosition,
         output: &mut Vec<u8>,
     ) -> bool {
-        const MAX_PACKED_BYTES_PER_CHUNK: usize = 1_500_000;
         output.clear();
         let Some(mesh) = self.meshes.get(&position) else {
             return false;
@@ -251,7 +252,7 @@ impl TerrainRuntime {
         let Some(required) = mesh.indices.len().checked_mul(6) else {
             return false;
         };
-        if required == 0 || required > MAX_PACKED_BYTES_PER_CHUNK {
+        if required == 0 || required > MAX_PACKED_MESH_BYTES_PER_CHUNK {
             return false;
         }
         if output.capacity() < required {
