@@ -724,6 +724,15 @@ impl TerrainRuntime {
     }
 }
 
+/// Requests cooperative cancellation before worker pools are dropped and joined.
+/// This keeps pause/close from waiting for generation jobs that no longer have
+/// a consumer on the Android side.
+impl Drop for TerrainRuntime {
+    fn drop(&mut self) {
+        self.streaming.cancel_all_generation_jobs();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
