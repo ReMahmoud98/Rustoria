@@ -225,7 +225,7 @@ public final class GlesPreviewActivity extends Activity {
                 terrain.tick(0, 0);
                 // Process old-world deletions before uploads: a coordinate may
                 // already have been regenerated and uploaded in this same tick.
-                drainGpuRemovals(8);
+                drainGpuRemovals(96);
                 drainMeshUploads(2);
             }
 
