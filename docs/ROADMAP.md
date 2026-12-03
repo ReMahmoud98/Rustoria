@@ -378,3 +378,12 @@ The bridge API exists but is not yet called by the production renderer. No build
 - [ ] Validate context-loss, lifecycle, memory ceilings, and ARMv7 device behavior after the implementation batch is complete.
 
 This is a streamed renderer preview, not yet the complete playable world renderer. No build, tests, or CI were run.
+
+
+### GLES renderer memory and eviction safeguards
+
+- The Android preview processes native GPU-removal notifications before uploading new meshes, preventing a stale removal for a recycled chunk coordinate from deleting its newly uploaded VBO.
+- GPU mesh payload residency is capped at 24 MiB in the preview renderer. Least-recently-used VBOs are deleted on the GLES context thread; the corresponding Rust residency acknowledgement is released so the CPU mesh can be uploaded again when needed.
+- GL error draining is bounded to avoid an unbounded loop on a faulty driver.
+- This cap covers tracked mesh payload bytes, not driver-side allocation overhead or total process/GPU memory.
+- No build, tests, CI, or device measurements have been run for this change.
