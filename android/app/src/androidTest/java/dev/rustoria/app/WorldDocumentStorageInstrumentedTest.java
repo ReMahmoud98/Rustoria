@@ -57,13 +57,7 @@ public final class WorldDocumentStorageInstrumentedTest {
     @After
     public void tearDown() {
         if (context == null) return;
-        if (treeUri != null) {
-            context.revokeUriPermission(
-                    treeUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                            | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
-        }
+        // Reset provider controls while the target process still holds the tree grant.
         TestDocumentsProvider.setDenyAccess(context, false);
         TestDocumentsProvider.setFailInstall(context, false);
         TestDocumentsProvider.setFailRollback(context, false);
@@ -72,6 +66,13 @@ public final class WorldDocumentStorageInstrumentedTest {
         TestDocumentsProvider.setFailure(context, "test-fail-backup-move", false);
         TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
         TestDocumentsProvider.setFailure(context, "test-null-install", false);
+        if (treeUri != null) {
+            context.revokeUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                            | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        }
     }
 
     @Test
