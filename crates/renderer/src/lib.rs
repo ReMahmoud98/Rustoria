@@ -307,7 +307,8 @@ pub fn build_chunk_mesh_greedy_with_neighbors(
     chunk: &Chunk,
     neighbors: ChunkNeighbors<'_>,
 ) -> ChunkMesh {
-    build_chunk_mesh_greedy_inner(chunk, neighbors, None).unwrap_or_default()
+    build_chunk_mesh_greedy_inner(chunk, neighbors, None)
+        .expect("non-cancellable greedy meshing cannot be cancelled")
 }
 
 /// Builds a greedy mesh while checking a worker-shutdown signal between face
