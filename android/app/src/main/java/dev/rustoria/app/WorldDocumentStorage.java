@@ -21,10 +21,12 @@ import java.util.regex.Pattern;
  *
  * Layout:
  * Internal storage/Rustoria/Worlds/<worldId>/
- *   world.rstw
- *   chunk_<x>_<z>.rstc
+ *   world.rstw / chunk_<x>_<z>.rstc (legacy compatibility)
+ *   g<generation>_world.rstw / g<generation>_chunk_<x>_<z>.rstc
+ *   world.manifest (committed generation pointer)
  *
- * Writes stage and sync a temporary document before swapping it into place.
+ * Generation files are immutable by convention and are retained until a
+ * separately validated garbage-collection policy exists. Writes stage and sync a temporary document before swapping it into place.
  * Providers that cannot rename documents fail safely rather than silently
  * falling back to app-private storage.
  */
