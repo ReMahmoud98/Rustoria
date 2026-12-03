@@ -70,13 +70,28 @@ jobs:
           readelf -h "$LIB" | grep -q 'Machine:.*ARM'
           readelf -Ws "$LIB" | grep -q 'rustoria_android_smoke_value'
           readelf -Ws "$LIB" | grep -q 'Java_dev_rustoria_app_MainActivity_nativeSmoke'
-          file "$LIB"
-          readelf -h "$LIB"
           X86_LIB="target/x86_64-linux-android/release/librustoria_engine.so"
           test -s "$X86_LIB"
           readelf -h "$X86_LIB" | grep -q 'Class:.*ELF64'
           readelf -h "$X86_LIB" | grep -q 'Machine:.*X86-64'
-          readelf -Ws "$X86_LIB" | grep -q 'Java_dev_rustoria_app_MainActivity_nativeSmoke'
+
+          JNI_SYMBOLS=(
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeTick
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUploadInto
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeMeshUpload
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseMeshUpload
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRemoval
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeGpuRemoval
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeRecordFrameInterval
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeFrameMetrics
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeMemoryStats
+          )
+          for symbol in "${JNI_SYMBOLS[@]}"; do
+            readelf -Ws "$LIB" | grep -q "$symbol"
+            readelf -Ws "$X86_LIB" | grep -q "$symbol"
+          done
 
       - name: Stage native libraries for APK packaging
         run: |
