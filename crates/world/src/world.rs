@@ -61,6 +61,13 @@ impl World {
         Self::default()
     }
 
+    /// Creates a world with reserved chunk-map capacity for a bounded runtime.
+    pub fn with_capacity(max_chunks: usize) -> Self {
+        Self {
+            chunks: HashMap::with_capacity(max_chunks),
+        }
+    }
+
     /// Insert or replace a chunk, using the position stored in that chunk.
     pub fn insert_chunk(&mut self, chunk: Chunk) -> Option<Chunk> {
         self.insert_chunk_with_impact(chunk).0
