@@ -124,7 +124,10 @@ impl WorldStorage for JniWorldStorage<'_, '_> {
 
 /// Runs the real Rust save/load orchestration through the Java SAF adapter.
 /// The diagnostic world is isolated under the supplied adapter's world ID.
-pub(crate) fn verify_storage_round_trip(env: &mut JNIEnv, storage: JObject) -> Result<(), String> {
+pub(crate) fn verify_storage_round_trip<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+) -> Result<(), String> {
     let mut backend = JniWorldStorage::new(env, storage);
     let position = ChunkPosition { x: -2, z: 3 };
     let mut chunk = Chunk::new(position);
