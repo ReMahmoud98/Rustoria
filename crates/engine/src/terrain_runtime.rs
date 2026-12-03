@@ -666,7 +666,10 @@ mod tests {
         };
         assert!(runtime.save_dirty_chunks(&mut storage).is_err());
         assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
-        assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Dirty));
+        assert_eq!(
+            runtime.streaming_lifecycle(center),
+            Some(ChunkLifecycle::Dirty)
+        );
     }
 
     #[test]
