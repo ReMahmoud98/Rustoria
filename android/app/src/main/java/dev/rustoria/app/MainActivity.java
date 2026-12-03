@@ -31,6 +31,11 @@ public final class MainActivity extends Activity {
     private static final String STORAGE_TREE_URI = "tree_uri";
 
     private static native int nativeSmoke();
+    private static native int nativeStorageRoundTrip(WorldDocumentStorage storage);
+
+    static int verifyNativeStorageBridge(WorldDocumentStorage storage) {
+        return nativeStorageRoundTrip(storage);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
