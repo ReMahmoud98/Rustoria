@@ -29,20 +29,15 @@ counts as implementation.
 | Desktop filesystem adapter | Done (baseline) | Atomic temp-file replacement and filesystem tests |
 | Android shared-storage integration | Not started | SAF picker, persisted URI grants, SAF adapter, device test |
 | Whole-world crash recovery | Not started | Multi-file journal/manifest and recovery tests |
-| ARMv7 Android build | In progress | Engine `cdylib`, NDK cross-build and ELF checks added to CI; APK and phone test pending |
+| ARMv7 Android native library | Cross-build verified | CI run `47062240911`: ELF32 ARM EABI5 shared object, API 24; APK and phone test pending |
 | Renderer and playable game | Not started | No selected backend, first frame, or gameplay loop yet |
-
-Latest baseline CI before this milestone: run `47060953186` passed. The new
-Android ARMv7 job must pass on the current code before this milestone can be
-called cross-build verified. A green cross-build still does not prove APK
-loading or physical-device compatibility.
 
 ## Ordered phases and acceptance gates
 
 | Order | Phase | Tasks | Exit criteria | Status |
 | ---: | --- | --- | --- | --- |
 | 0 | Build foundation | Pin toolchain; document Rust MSRV; dependency/license audit; contribution rules; versioning policy | Reproducible CI, license inventory, documented build commands | In progress |
-| 1 | ARMv7 feasibility | Install/configure Android NDK target; build minimal `armv7-linux-androideabi` library; verify ELF ABI and APK packaging | Installable 32-bit test APK loads the native library on a real ARMv7 device | In progress |
+| 1 | ARMv7 feasibility | Build minimal `armv7-linux-androideabi` library; verify ELF ABI; package in APK and load on device | Installable 32-bit test APK loads the native library on a real ARMv7 device | In progress |
 | 2 | Android storage | SAF folder picker; create/select `Rustoria/Worlds`; persist URI grant; implement Android `WorldStorage`; handle revoked permissions | Real device creates, saves, closes, and reloads a world in shared internal storage; no `Android/data` fallback | Not started |
 | 3 | Persistence safety | World manifest/journal; recover interrupted saves; player state format; autosave scheduler; format migrations | Fault-injection tests recover the last complete world after interrupted writes; player state round-trips | In progress |
 | 4 | Renderer proof | Compare GLES 2/3; test shader/compiler support; select backend only after ARMv7 smoke test; clear screen and triangle | Stable first frame on target phone; pause/resume and context recreation tested | Not started |
@@ -54,20 +49,32 @@ loading or physical-device compatibility.
 | 10 | UI, audio, accessibility | Main menu; world list/create; settings; touch controls; audio; Arabic/English; RTL | Complete navigable interface tested on target display and touch input | Not started |
 | 11 | Quality and release | ARMv7 profiling; long-session/thermal tests; crash diagnostics; APK size/startup; compatibility matrix; release signing | Release checklist passes on physical target device and known limitations are published | Not started |
 
+## Verified ARMv7 cross-build
+
+Commit `7e4c885` passed workflow run
+[47062240911](https://github.com/ReMahmoud98/Rustoria/actions/runs/47062240911).
+Both the desktop checks and the Android ARMv7 job succeeded. The Android job
+built `librustoria_engine.so`, verified ELF32 / ARM / EABI5, Android API 24,
+and the exported `rustoria_android_smoke_value` symbol, then uploaded the
+artifact `rustoria-engine-android-armeabi-v7a`.
+
+This is not yet an Android application or APK. The next gate is a minimal app
+shell that packages the library at `lib/armeabi-v7a/`, loads it, and calls the
+smoke symbol on the actual target phone. Do not claim device support before
+that test succeeds.
+
 ## Detailed next actions
 
-1. Inspect the new CI run and fix any host or Android cross-build failures before
-   proceeding.
-2. Add the smallest Android application shell needed to package the library under
+1. Add the smallest Android application shell needed to package the library under
    `lib/armeabi-v7a/`, then verify installation and native symbol loading on the
    target phone.
-3. Implement the SAF folder picker, persisted URI grant, and Android
+2. Implement the SAF folder picker, persisted URI grant, and Android
    `WorldStorage` adapter using the already-tested logical file contract.
-4. Add a world manifest/journal and fault-injection recovery tests before claiming
+3. Add a world manifest/journal and fault-injection recovery tests before claiming
    whole-world crash safety.
-5. Add player-state serialization when the player model exists, then add autosave
+4. Add player-state serialization when the player model exists, then add autosave
    scheduling after save/load/recovery semantics are stable.
-6. Begin renderer backend selection only after the ARMv7 native-library and
+5. Begin renderer backend selection only after the ARMv7 native-library and
    Android lifecycle gates pass.
 
 ## Change-control rules
