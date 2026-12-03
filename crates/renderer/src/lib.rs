@@ -55,11 +55,7 @@ impl MeshBuildQueue {
 
     /// Appends at most the requested number of positions into a reusable buffer.
     /// Reusing the caller's buffer avoids a fresh allocation on every frame.
-    pub fn drain_budget_into(
-        &mut self,
-        budget: usize,
-        output: &mut Vec<ChunkPosition>,
-    ) -> usize {
+    pub fn drain_budget_into(&mut self, budget: usize, output: &mut Vec<ChunkPosition>) -> usize {
         output.clear();
         let count = budget.min(self.queued.len());
         for _ in 0..count {
