@@ -8,7 +8,7 @@ use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
 use rustoria_world::{
     load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage,
-    TerrainConfig, World, WorldFile, WorldMetadata, WorldSession, WorldStorage,
+    TerrainConfig, World, WorldFile, WorldMetadata, WorldSession, WorldStorage, MAX_LOADED_CHUNKS,
 };
 
 struct JniWorldStorage<'env, 'local> {
@@ -91,6 +91,11 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
             .map_err(|error| error.to_string())?;
         if length % 2 != 0 {
             return Err("Java storage returned an incomplete chunk coordinate pair".to_owned());
+        }
+        if length as usize / 2 > MAX_LOADED_CHUNKS {
+            return Err(format!(
+                "Java storage returned more than {MAX_LOADED_CHUNKS} legacy chunks"
+            ));
         }
         let mut coordinates = vec![0_i32; length as usize];
         self.env
