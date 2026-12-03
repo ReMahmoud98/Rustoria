@@ -7,6 +7,7 @@ package dev.rustoria.app;
  */
 public final class NativeTerrainBridge implements AutoCloseable {
     private long handle;
+    private Thread ownerThread;
 
     static {
         System.loadLibrary("rustoria_engine");
@@ -19,34 +20,48 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     /** Returns eight bounded terrain tick counters. */
     public synchronized int[] tick(int centerChunkX, int centerChunkZ) {
+        requireOwnerThread();
         return nativeTick(requireHandle(), centerChunkX, centerChunkZ);
     }
 
     /** Returns packed XYZ/RGB mesh bytes, or null; positionOut receives chunk X/Z. */
     public synchronized byte[] nextMeshUpload(int[] positionOut) {
+        requireOwnerThread();
         checkPosition(positionOut);
         return nativeNextMeshUpload(requireHandle(), positionOut);
     }
 
     /** Call only after the GLES upload has succeeded. */
     public synchronized boolean acknowledgeMeshUpload(int chunkX, int chunkZ) {
+        requireOwnerThread();
         return nativeAcknowledgeMeshUpload(requireHandle(), chunkX, chunkZ);
     }
 
     /** Returns one pending GPU-buffer removal notification. */
     public synchronized boolean nextGpuRemoval(int[] positionOut) {
+        requireOwnerThread();
         checkPosition(positionOut);
         return nativeNextGpuRemoval(requireHandle(), positionOut);
     }
 
     /** [chunk bytes, mesh bytes, particle bytes, total bytes, loaded chunks, meshes]. */
     public synchronized int[] memoryStats() {
+        requireOwnerThread();
         return nativeMemoryStats(requireHandle());
     }
 
     private static void checkPosition(int[] positionOut) {
         if (positionOut == null || positionOut.length < 2)
             throw new IllegalArgumentException("positionOut must contain chunk X and Z");
+    }
+
+    private void requireOwnerThread() {
+        Thread current = Thread.currentThread();
+        if (ownerThread == null) {
+            ownerThread = current;
+        } else if (ownerThread != current) {
+            throw new IllegalStateException("Terrain session calls must stay on its first engine thread");
+        }
     }
 
     private long requireHandle() {
