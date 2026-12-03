@@ -82,6 +82,7 @@ pub enum SnapshotBuildError {
 #[derive(Debug, PartialEq)]
 pub enum SnapshotCommitError<E> {
     Storage(E),
+    InvalidMetadata(WorldMetadataError),
     InvalidChunk(ChunkCodecError),
     ChunkPositionMismatch { expected: ChunkPosition, found: ChunkPosition },
     DuplicateChunk { position: ChunkPosition },
@@ -123,6 +124,9 @@ pub fn commit_snapshot<S: GenerationWorldStorage>(
             maximum: MAX_MANIFEST_CHUNKS,
         });
     }
+    // Reject invalid metadata before creating any generation-scoped files.
+    WorldMetadata::from_bytes(&snapshot.metadata)
+        .map_err(SnapshotCommitError::InvalidMetadata)?;
 
     let previous = storage
         .read_committed_manifest()
@@ -380,6 +384,22 @@ mod tests {
                 requested: 4
             })
         ));
+    }
+
+    #[test]
+    fn rejects_invalid_metadata_before_staging_any_files() {
+        let mut storage = MemoryGenerationStorage::default();
+        let invalid = WorldSnapshot {
+            metadata: b"not world metadata".to_vec(),
+            chunks: Vec::new(),
+        };
+        assert!(matches!(
+            commit_snapshot(&mut storage, 1, &invalid),
+            Err(SnapshotCommitError::InvalidMetadata(_))
+        ));
+        assert!(storage.metadata.is_empty());
+        assert!(storage.chunks.is_empty());
+        assert!(storage.manifests.is_empty());
     }
 
     #[test]
