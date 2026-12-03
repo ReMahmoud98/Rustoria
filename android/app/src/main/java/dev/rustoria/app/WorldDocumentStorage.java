@@ -78,17 +78,13 @@ final class WorldDocumentStorage {
         List<int[]> result = new ArrayList<>();
         Uri children = childrenUri(worldDirectory);
         String[] projection = {
-                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-                DocumentsContract.Document.COLUMN_MIME_TYPE
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME
         };
         try (Cursor cursor = resolver.query(children, projection, null, null, null)) {
             if (cursor == null) throw new IOException("Storage provider returned no world listing.");
             int nameColumn = cursor.getColumnIndexOrThrow(
                     DocumentsContract.Document.COLUMN_DISPLAY_NAME);
-            int mimeColumn = cursor.getColumnIndexOrThrow(
-                    DocumentsContract.Document.COLUMN_MIME_TYPE);
             while (cursor.moveToNext()) {
-                if (!FILE_MIME.equals(cursor.getString(mimeColumn))) continue;
                 Matcher matcher = CHUNK_NAME.matcher(cursor.getString(nameColumn));
                 if (matcher.matches()) {
                     try {
@@ -219,8 +215,9 @@ final class WorldDocumentStorage {
             int mimeColumn = cursor.getColumnIndexOrThrow(
                     DocumentsContract.Document.COLUMN_MIME_TYPE);
             while (cursor.moveToNext()) {
+                boolean isDirectory = DIR_MIME.equals(cursor.getString(mimeColumn));
                 if (name.equals(cursor.getString(nameColumn))
-                        && (directory == DIR_MIME.equals(cursor.getString(mimeColumn)))) {
+                        && directory == isDirectory) {
                     return DocumentsContract.buildDocumentUriUsingTree(
                             treeUri, cursor.getString(idColumn));
                 }
@@ -239,8 +236,9 @@ final class WorldDocumentStorage {
     private Uri renameDocument(Uri document, String newName) throws IOException {
         try {
             return DocumentsContract.renameDocument(resolver, document, newName);
-        } catch (SecurityException error) {
-            throw new IOException("Permission denied while finalizing " + newName + ".", error);
+        } catch (SecurityException | UnsupportedOperationException | IllegalArgumentException error) {
+            throw new IOException("Storage provider cannot safely rename the save file to "
+                    + newName + ".", error);
         }
     }
 
