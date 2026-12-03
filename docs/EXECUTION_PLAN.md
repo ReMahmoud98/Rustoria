@@ -204,7 +204,7 @@ This does not yet make the renderer a complete playable world: the preview still
 - [x] Replace the fixed 33 ms preview frame pump with display-vsync callbacks.
 - [x] Keep terrain streaming independently bounded while allowing redraws between terrain updates.
 - [x] Add a Rust frame-budget controller with hysteresis for generation, CPU meshing, and mesh-upload work.
-- [x] Feed observed GL-thread frame intervals and tracked CPU-payload memory pressure into the Rust scheduler.
+- [x] Feed elapsed-vsync intervals, the current display refresh interval, and tracked CPU-payload memory pressure into the Rust scheduler.
 - [x] Reduce background work on repeated slow-frame intervals or CPU-payload memory pressure; ramp up only after sustained stability.
 - [ ] Add GPU-time telemetry where supported; current frame intervals are pacing signals, not GPU execution measurements.
 - [ ] Account for worker-owned snapshots, temporary JNI buffers, allocator overhead, and GPU-driver allocations in the complete memory budget.
