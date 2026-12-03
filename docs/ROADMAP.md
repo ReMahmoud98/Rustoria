@@ -7,7 +7,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [x] Create the Rust workspace.
 - [x] Separate engine, world, and renderer crates.
 - [x] Add initial CI workflow.
-- [ ] Confirm CI is green for the latest world-metadata changes on main (metadata code commit `37d2e17`; CI pending).
+- [x] Confirm CI is green for world-metadata code commit `39dcfef` (run 47058153358: fmt, check, Clippy, and tests passed; 48 world tests).
 - [x] Add cargo fmt check.
 - [x] Add Clippy check for all targets.
 - [ ] Add dependency and license audit policy.
@@ -92,11 +92,11 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 
 ## F. Terrain generation
 
-- [ ] Define deterministic world seed format (versioned in-memory metadata record implemented; awaiting CI).
+- [x] Define deterministic world seed format in versioned metadata.
 - [x] Implement seeded integer value-noise primitives.
 - [ ] Generate a flat test world.
 - [x] Generate basic rolling hills and valleys.
-- [ ] Generate surface layers and underground strata (grass/dirt/stone baseline implemented; awaiting CI for metadata branch).
+- [x] Generate baseline surface layers and underground strata (grass/dirt/stone).
 - [ ] Add caves after baseline terrain performance is measured.
 - [ ] Add biome distribution.
 - [ ] Make generation deterministic across reloads.
@@ -133,7 +133,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 ## I. Persistence and world lifecycle
 
 - [ ] Define world folder layout.
-- [ ] Define versioned world metadata (19-byte encode/decode contract implemented; awaiting CI; disk persistence remains planned).
+- [x] Define versioned world metadata (19-byte encode/decode contract; disk persistence remains planned).
 - [ ] Save seed, settings, and player state.
 - [ ] Save chunk data incrementally.
 - [ ] Add crash-safe write strategy.
@@ -190,7 +190,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 
 ## Current terrain-generation boundary
 
-The first dependency-free integer value-noise generator creates deterministic rolling surface terrain from a caller-supplied seed. It currently produces grass, dirt, stone, and air only. Its initial implementation passed CI run `47056860862`; cancellation-token polling passed in run `47057198641` (41 world tests). The cancellable entry point checks before work, between Z rows, and before return; it does not replace a real worker pool. A versioned 19-byte metadata encode/decode contract now captures the seed and terrain settings, but it does not write files and is awaiting CI. Caves and biomes are absent, and ARMv7 performance has not been measured. See `docs/TERRAIN_GENERATION.md` and `docs/WORLD_METADATA.md`.
+The first dependency-free integer value-noise generator creates deterministic rolling surface terrain from a caller-supplied seed. It currently produces grass, dirt, stone, and air only. Its initial implementation passed CI run `47056860862`; cancellation-token polling passed in run `47057198641` (41 world tests). The cancellable entry point checks before work, between Z rows, and before return; it does not replace a real worker pool. The versioned 19-byte metadata encode/decode contract captures the seed and terrain settings and passed CI run `47058153358` (48 world tests); it does not write files. Caves and biomes are absent, and ARMv7 performance has not been measured. See `docs/TERRAIN_GENERATION.md` and `docs/WORLD_METADATA.md`.
 
 ## Current world-storage boundary
 
