@@ -265,17 +265,33 @@ mod tests {
     #[test]
     fn extreme_chunk_coordinates_return_an_error() {
         let generator = TerrainGenerator::new(1);
-        assert_eq!(
-            generator.generate_chunk(ChunkPosition {
-                x: i32::MAX,
-                z: 0,
-            }),
+        let position = ChunkPosition {
+            x: i32::MAX,
+            z: 0,
+        };
+        assert!(matches!(
+            generator.generate_chunk(position),
             Err(TerrainGenerationError::ChunkCoordinateOverflow {
-                position: ChunkPosition {
-                    x: i32::MAX,
-                    z: 0,
-                },
-            })
-        );
+                position: actual,
+            }) if actual == position
+        ));
     }
+    #[test]
+    fn negative_chunk_uses_absolute_world_coordinates() {
+        let generator = TerrainGenerator::new(1234);
+        let position = ChunkPosition { x: -2, z: -3 };
+        let chunk = generator.generate_chunk(position).unwrap();
+        let origin_x = position.x * CHUNK_WIDTH as i32;
+        let origin_z = position.z * CHUNK_DEPTH as i32;
+
+        for local_z in 0..CHUNK_DEPTH {
+            for local_x in 0..CHUNK_WIDTH {
+                let world_x = origin_x + local_x as i32;
+                let world_z = origin_z + local_z as i32;
+                let surface = usize::from(generator.height_at(world_x, world_z));
+                assert_eq!(chunk.get(local_x, surface, local_z), Some(Block::GRASS));
+            }
+        }
+    }
+
 }
