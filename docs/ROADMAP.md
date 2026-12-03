@@ -334,3 +334,12 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - The API clears stale output on missing/invalid meshes, checks index access, enforces a 1.5 MB per-chunk output cap, and reuses caller capacity between uploads.
 - This is an engine-side production-renderer bridge only. It does not yet create a native session, call JNI, upload GPU buffers, or prove frame-time improvements.
 - Added regression tests for reusable-buffer clearing and deterministic upload ordering. Tests and builds remain intentionally unrun.
+
+
+### Rust-owned terrain session and incremental mesh revisions
+- Added the `NativeTerrainSession` facade as the owner-thread entry point for a world session. It owns `TerrainRuntime` inside Rust and exposes bounded ticks, block edits, memory stats, and packed mesh extraction without mirroring world state in Java.
+- Added monotonically advancing per-chunk mesh content revisions. A GPU-side owner can retain each chunk buffer and replace it only when the corresponding revision changes.
+- The session keeps a reusable sorted position buffer and records the last uploaded revision per chunk. `next_mesh_upload` skips unchanged meshes, returns only changed packed XYZ/RGB streams, and clears the caller buffer when no upload is pending.
+- The default session uses a conservative 96-chunk tracked limit, view distance 4, one preload ring, two generation jobs per tick, and two mesh jobs per tick. These are initial guardrails, not measured optimal settings.
+- Added a regression check for empty upload behavior and retained buffer capacity. Tests and Android builds remain intentionally unrun.
+- Remaining: add JNI handle lifecycle and Java bridge, consume changed mesh uploads on the GLES context thread, release GPU buffers on chunk eviction, and validate memory/frame pacing on real ARMv7 hardware.
