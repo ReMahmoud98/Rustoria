@@ -424,20 +424,18 @@ impl TerrainRuntime {
     }
 
     fn enqueue_edit_impact(&mut self, impact: BlockEditImpact) -> usize {
-        let mut positions = Vec::with_capacity(3);
-        if let Some(position) = impact.changed_chunk {
-            positions.push(position);
-        }
-        positions.extend(impact.neighbor_chunks_to_remesh.into_iter().flatten());
+        let positions = impact
+            .changed_chunk
+            .into_iter()
+            .chain(impact.neighbor_chunks_to_remesh.into_iter().flatten());
         self.enqueue_mesh_positions(positions)
     }
 
     fn enqueue_topology_impact(&mut self, impact: ChunkTopologyImpact) -> usize {
-        let mut positions = Vec::with_capacity(5);
-        if let Some(position) = impact.chunk_to_build {
-            positions.push(position);
-        }
-        positions.extend(impact.neighbors_to_remesh.into_iter().flatten());
+        let positions = impact
+            .chunk_to_build
+            .into_iter()
+            .chain(impact.neighbors_to_remesh.into_iter().flatten());
         self.enqueue_mesh_positions(positions)
     }
 
