@@ -27,6 +27,7 @@ pub struct WorldSession {
     metadata: WorldMetadata,
     world: World,
     committed_generation: u64,
+    snapshot_dirty: bool,
     closed: bool,
 }
 
@@ -37,6 +38,7 @@ impl WorldSession {
             metadata,
             world: World::new(),
             committed_generation: 0,
+            snapshot_dirty: true,
             closed: false,
         }
     }
@@ -64,6 +66,7 @@ impl WorldSession {
             metadata,
             world,
             committed_generation: manifest.generation(),
+            snapshot_dirty: false,
             closed: false,
         })
     }
@@ -93,7 +96,22 @@ impl WorldSession {
             return Err(WorldSessionError::Closed);
         }
         self.world.insert_chunk(chunk);
+        self.snapshot_dirty = true;
         Ok(())
+    }
+
+    pub fn remove_chunk(
+        &mut self,
+        position: ChunkPosition,
+    ) -> Result<Option<Chunk>, WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        let removed = self.world.remove_chunk(position);
+        if removed.is_some() {
+            self.snapshot_dirty = true;
+        }
+        Ok(removed)
     }
 
     pub fn edit_block(
@@ -106,9 +124,13 @@ impl WorldSession {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
-        self.world
+        let outcome = self.world
             .set_block(x, y, z, block)
-            .map_err(WorldSessionError::WorldEdit)
+            .map_err(WorldSessionError::WorldEdit)?;
+        if matches!(outcome, BlockEditOutcome::Changed { .. }) {
+            self.snapshot_dirty = true;
+        }
+        Ok(outcome)
     }
 
     /// Commits a complete immutable generation and acknowledges chunks only after
@@ -120,7 +142,10 @@ impl WorldSession {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
-        if self.committed_generation > 0 && self.world.dirty_chunk_count() == 0 {
+        if self.committed_generation > 0
+            && !self.snapshot_dirty
+            && self.world.dirty_chunk_count() == 0
+        {
             return Ok(self.committed_generation);
         }
         let generation = self
@@ -154,6 +179,7 @@ impl WorldSession {
             }
         }
         self.committed_generation = generation;
+        self.snapshot_dirty = false;
         Ok(generation)
     }
 
