@@ -454,7 +454,6 @@ mod tests {
         assert_eq!(runtime.particles().len(), 1);
     }
 
-
     #[test]
     fn block_edits_mark_chunks_dirty_and_require_save_acknowledgement() {
         let mut runtime = TerrainRuntime::new(13, compact_config(), 8);
@@ -499,6 +498,33 @@ mod tests {
         let mut runtime = TerrainRuntime::new(15, compact_config(), 8);
         assert!(runtime.set_block(0, 1, 0, Block::STONE).is_err());
         assert_eq!(runtime.world().chunk_count(), 0);
+    }
+
+
+    #[test]
+    fn memory_pressure_never_evicts_a_dirty_chunk_outside_view_radius() {
+        let mut runtime = TerrainRuntime::new(16, compact_config(), 8);
+        let remote_center = ChunkPosition { x: 6, z: 0 };
+        runtime.tick(remote_center);
+        assert!(runtime.world().get_chunk(remote_center).is_some());
+
+        let world_x = remote_center.x * 16 + 1;
+        runtime.set_block(world_x, 2, 1, Block::STONE).unwrap();
+        runtime.apply_performance_settings(PerformanceSettings {
+            memory_budget_bytes: 64 * 1024,
+            ..PerformanceSettings::default()
+        });
+
+        for _ in 0..4 {
+            runtime.tick(ChunkPosition::default());
+        }
+
+        assert!(runtime.world().get_chunk(remote_center).is_some());
+        assert_eq!(runtime.world().chunk_is_dirty(remote_center), Some(true));
+        assert_eq!(
+            runtime.streaming_lifecycle(remote_center),
+            Some(ChunkLifecycle::Dirty)
+        );
     }
 
     #[test]
