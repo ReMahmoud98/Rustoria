@@ -6,14 +6,16 @@ The long-term design aims to recreate selected gameplay systems associated with 
 
 ## Current status
 
-**Prototype 0.1 — workspace foundation.** The repository currently contains small, dependency-light Rust crates for the engine facade, voxel-world primitives, and a renderer abstraction. This is not yet a playable game or an Android APK.
+**Prototype 0.1 — world-core and persistence foundations.** The repository contains dependency-light Rust crates for the engine facade, voxel-world primitives, versioned world/chunk codecs, save/load orchestration, and a desktop/test filesystem adapter. Android SAF storage and ARMv7 packaging are not implemented yet. This is not a playable game or an Android APK.
 
 ## Workspace
 
 - `crates/engine` — top-level runtime facade.
 - `crates/world` — block and chunk data primitives.
 - `crates/renderer` — renderer-facing types and backend boundary.
-- `docs/ROADMAP.md` — staged development plan.
+- `docs/ROADMAP.md` — detailed project task board.
+- `docs/EXECUTION_PLAN.md` — ordered phases, dependencies, and acceptance gates.
+- `docs/PERSISTENCE.md` — save/load API and storage adapter guarantees.
 - `docs/ANDROID_ARMV7.md` — Android target notes and validation checklist.
 
 ## Build and test
@@ -25,7 +27,7 @@ cargo test --workspace
 cargo check --workspace
 ```
 
-Android cross-compilation is not configured as a finished pipeline yet. See the Android notes before attempting an APK build.
+Android cross-compilation is not configured as a finished pipeline yet. The desktop filesystem adapter is excluded from Android builds; Android must use the SAF-backed storage adapter under the user's selected shared internal-storage folder. See `docs/ANDROID_STORAGE.md` and the Android notes before attempting an APK build.
 
 ## Principles
 
