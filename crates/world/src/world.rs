@@ -118,7 +118,14 @@ impl World {
         let changed = chunk.set_world(x, y, z, block);
         debug_assert!(changed, "validated world coordinates must fit the chunk");
         let revision = chunk.revision();
-        let impact = self.mesh_invalidation_for(position, x, z);
+        let impact = if previous.is_air() != block.is_air() {
+            self.mesh_invalidation_for(position, x, z)
+        } else {
+            BlockEditImpact {
+                changed_chunk: Some(position),
+                neighbor_chunks_to_remesh: [None, None],
+            }
+        };
         Ok(BlockEditResult {
             outcome: BlockEditOutcome::Changed {
                 previous,
@@ -370,6 +377,22 @@ mod tests {
                 neighbor_chunks_to_remesh: [None, None],
             }
         );
+    }
+
+    #[test]
+    fn opaque_material_change_does_not_invalidate_neighbor_mesh() {
+        let mut world = World::new();
+        let center = ChunkPosition::default();
+        let east = ChunkPosition { x: 1, z: 0 };
+        world.insert_chunk(Chunk::new(center));
+        world.insert_chunk(Chunk::new(east));
+
+        assert!(world.set_block(15, 2, 5, Block::STONE).is_ok());
+        let result = world
+            .set_block_with_impact(15, 2, 5, Block::DIRT)
+            .unwrap();
+        assert_eq!(result.impact.changed_chunk, Some(center));
+        assert_eq!(result.impact.neighbor_chunks_to_remesh, [None, None]);
     }
 
 }
