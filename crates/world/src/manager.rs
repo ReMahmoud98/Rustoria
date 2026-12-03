@@ -440,6 +440,21 @@ mod tests {
     }
 
     #[test]
+    fn generation_jobs_into_reuses_caller_capacity() {
+        let mut manager = ChunkStreamingManager::new(config());
+        manager.refresh(ChunkPosition::default());
+        let mut jobs = Vec::with_capacity(2);
+
+        assert_eq!(manager.take_generation_jobs_into(2, &mut jobs), 2);
+        let capacity = jobs.capacity();
+        assert_eq!(jobs.len(), 2);
+
+        assert_eq!(manager.take_generation_jobs_into(2, &mut jobs), 0);
+        assert!(jobs.is_empty());
+        assert_eq!(jobs.capacity(), capacity);
+    }
+
+    #[test]
     fn repeated_dispatch_does_not_exceed_concurrency_limit() {
         let mut manager = ChunkStreamingManager::new(config());
         manager.refresh(ChunkPosition::default());
