@@ -125,6 +125,54 @@ impl WorldStorage for JniWorldStorage<'_, '_> {
     fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error> {
         self.list_chunk_positions()
     }
+
+    fn with_transaction<R>(
+        &mut self,
+        operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
+    ) -> Result<R, Self::Error> {
+        if let Err(error) = self
+            .env
+            .call_method(&self.storage, "beginWorldTransaction", "()V", &[])
+        {
+            if self.env.exception_check().unwrap_or(false) {
+                let _ = self.env.exception_clear();
+            }
+            return Err(error.to_string());
+        }
+
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| operation(self)));
+        if self.env.exception_check().unwrap_or(false) {
+            let _ = self.env.exception_clear();
+        }
+        let unlock_result = self
+            .env
+            .call_method(&self.storage, "endWorldTransaction", "()V", &[])
+            .map(|_| ())
+            .map_err(|error| error.to_string());
+        if unlock_result.is_err() && self.env.exception_check().unwrap_or(false) {
+            let _ = self.env.exception_clear();
+        }
+
+        match result {
+            Ok(Ok(value)) => {
+                unlock_result?;
+                Ok(value)
+            }
+            Ok(Err(error)) => {
+                let _ = unlock_result;
+                Err(error)
+            }
+            Err(payload) => {
+                let _ = unlock_result;
+                let message = payload
+                    .downcast_ref::<&str>()
+                    .copied()
+                    .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+                    .unwrap_or("unknown panic");
+                Err(format!("world storage transaction panicked: {message}"))
+            }
+        }
+    }
 }
 
 /// Generation-scoped adapter for the Rust snapshot commit protocol.
