@@ -178,6 +178,14 @@ impl TerrainRuntime {
                 .chunk_positions()
                 .into_iter()
                 .filter(|position| *position != center)
+                // Keep chunks inside the active view radius to avoid eviction/reload churn.
+                .filter(|position| {
+                    let dx = position.x.abs_diff(center.x) as u64;
+                    let dz = position.z.abs_diff(center.z) as u64;
+                    let radius = u64::from(self.streaming.config().effective_view_distance());
+                    dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz))
+                        > radius.saturating_mul(radius)
+                })
                 .filter(|position| self.world.chunk_is_dirty(*position) == Some(false))
                 .filter(|position| {
                     matches!(
