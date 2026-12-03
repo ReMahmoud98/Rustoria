@@ -34,6 +34,10 @@ public final class AtomicDocumentReplacementTest {
         boolean failInstall;
         boolean failRollback;
         boolean failStage;
+        boolean failMoveCurrent;
+        boolean failTempDelete;
+        boolean failBackupDelete;
+        boolean returnNullInstall;
 
         @Override
         public Document find(String name) {
@@ -50,6 +54,12 @@ public final class AtomicDocumentReplacementTest {
 
         @Override
         public Document rename(Document document, String newName) throws IOException {
+            if (TARGET.equals(newName) && document.name.equals(TARGET) && failMoveCurrent) {
+                throw new IOException("injected original-to-backup failure");
+            }
+            if (TARGET.equals(newName) && document.name.endsWith(".tmp") && returnNullInstall) {
+                return null;
+            }
             if (TARGET.equals(newName) && document.name.endsWith(".tmp") && failInstall) {
                 throw new IOException("injected install failure");
             }
@@ -63,7 +73,13 @@ public final class AtomicDocumentReplacementTest {
         }
 
         @Override
-        public void delete(Document document) {
+        public void delete(Document document) throws IOException {
+            if (document.name.endsWith(".tmp") && failTempDelete) {
+                throw new IOException("injected stale-temp cleanup failure");
+            }
+            if (document.name.endsWith(".bak") && failBackupDelete) {
+                throw new IOException("injected stale-backup cleanup failure");
+            }
             documents.remove(document.name);
         }
 
@@ -143,4 +159,75 @@ public final class AtomicDocumentReplacementTest {
         assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
         assertFalse(ops.documents.containsKey(TARGET + ".bak"));
     }
+    @Test
+    public void failureToMoveOriginalKeepsOriginalAndCleansStage() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
+        ops.failMoveCurrent = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected original-to-backup failure");
+        } catch (IOException expected) {
+            assertEquals("injected original-to-backup failure", expected.getMessage());
+        }
+
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
+        assertFalse(ops.documents.containsKey(TARGET + ".tmp"));
+    }
+
+    @Test
+    public void staleTemporaryCleanupFailureDoesNotTouchOriginal() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
+        ops.documents.put(TARGET + ".tmp", new Document(TARGET + ".tmp", new byte[] {9}));
+        ops.failTempDelete = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected stale-temp cleanup failure");
+        } catch (IOException expected) {
+            assertEquals("injected stale-temp cleanup failure", expected.getMessage());
+        }
+
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
+        assertNotNull(ops.documents.get(TARGET + ".tmp"));
+    }
+
+    @Test
+    public void staleBackupCleanupFailureDoesNotMoveOriginal() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
+        ops.documents.put(TARGET + ".bak", new Document(TARGET + ".bak", new byte[] {8}));
+        ops.failBackupDelete = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected stale-backup cleanup failure");
+        } catch (IOException expected) {
+            assertEquals("injected stale-backup cleanup failure", expected.getMessage());
+        }
+
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
+        assertArrayEquals(new byte[] {8}, ops.documents.get(TARGET + ".bak").bytes);
+    }
+
+    @Test
+    public void nullInstallResultRollsBackOriginal() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
+        ops.returnNullInstall = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected null install result to fail");
+        } catch (IOException expected) {
+            assertEquals("Storage provider could not finalize the new save.", expected.getMessage());
+        }
+
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
+        assertFalse(ops.documents.containsKey(TARGET + ".bak"));
+        assertFalse(ops.documents.containsKey(TARGET + ".tmp"));
+    }
+
 }
