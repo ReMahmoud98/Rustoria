@@ -41,6 +41,7 @@ pub struct MeshBuildQueue {
     capacity: usize,
     queued: VecDeque<ChunkPosition>,
     membership: HashSet<ChunkPosition>,
+    full_rescan_required: bool,
 }
 
 impl MeshBuildQueue {
@@ -50,16 +51,41 @@ impl MeshBuildQueue {
             capacity,
             queued: VecDeque::with_capacity(capacity),
             membership: HashSet::with_capacity(capacity),
+            full_rescan_required: false,
         }
     }
 
     /// Returns false when the position is already queued or the queue is full.
     pub fn enqueue(&mut self, position: ChunkPosition) -> bool {
-        if self.membership.contains(&position) || self.queued.len() >= self.capacity {
+        if self.membership.contains(&position) {
+            return false;
+        }
+        if self.queued.len() >= self.capacity {
+            self.full_rescan_required = true;
             return false;
         }
         self.membership.insert(position);
         self.queued.push_back(position);
+        true
+    }
+
+    pub fn is_full(&self) -> bool {
+        self.queued.len() >= self.capacity
+    }
+
+    pub const fn full_rescan_required(&self) -> bool {
+        self.full_rescan_required
+    }
+
+    /// Drops the partial queue and signals the runtime to rebuild it from the
+    /// authoritative loaded-world snapshot.
+    pub fn begin_full_rescan(&mut self) -> bool {
+        if !self.full_rescan_required {
+            return false;
+        }
+        self.queued.clear();
+        self.membership.clear();
+        self.full_rescan_required = false;
         true
     }
 
@@ -493,6 +519,22 @@ mod tests {
         assert!(queue.enqueue(c));
         assert_eq!(queue.take_budget(10), vec![b, c]);
         assert!(queue.is_empty());
+    }
+
+    #[test]
+    fn queue_overflow_requests_authoritative_full_rescan() {
+        let mut queue = MeshBuildQueue::new(1);
+        let first = ChunkPosition { x: 1, z: 0 };
+        let overflow = ChunkPosition { x: 2, z: 0 };
+
+        assert!(queue.enqueue(first));
+        assert!(!queue.enqueue(overflow));
+        assert!(queue.full_rescan_required());
+
+        assert!(queue.begin_full_rescan());
+        assert_eq!(queue.len(), 0);
+        assert!(!queue.full_rescan_required());
+        assert!(queue.enqueue(overflow));
     }
 
     #[test]
