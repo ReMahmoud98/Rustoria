@@ -32,9 +32,14 @@ public final class MainActivity extends Activity {
 
     private static native int nativeSmoke();
     private static native int nativeStorageRoundTrip(WorldDocumentStorage storage);
+    private static native int nativeGenerationStorageRoundTrip(WorldDocumentStorage storage);
 
     static int verifyNativeStorageBridge(WorldDocumentStorage storage) {
         return nativeStorageRoundTrip(storage);
+    }
+
+    static int verifyNativeGenerationStorageBridge(WorldDocumentStorage storage) {
+        return nativeGenerationStorageRoundTrip(storage);
     }
 
     @Override
@@ -279,11 +284,17 @@ public final class MainActivity extends Activity {
             WorldDocumentStorage storage =
                     new WorldDocumentStorage(this, tree, "jni_storage_check");
             int result = verifyNativeStorageBridge(storage);
-            if (result == 0) {
-                storageStatus.setText("Rust ↔ Android SAF round-trip passed. Test data is isolated in Worlds/jni_storage_check.");
-            } else {
-                storageStatus.setText("Native storage round-trip failed (code " + result
+            if (result != 0) {
+                storageStatus.setText("Legacy Rust ↔ Android SAF round-trip failed (code " + result
                         + "). Check folder-provider rename support and permissions.");
+                return;
+            }
+            int generationResult = verifyNativeGenerationStorageBridge(storage);
+            if (generationResult == 0) {
+                storageStatus.setText("Rust ↔ Android SAF checks passed: legacy file round-trip and generation-based snapshot commit/load. Test data is isolated in Worlds/jni_storage_check.");
+            } else {
+                storageStatus.setText("Legacy storage passed, but generation snapshot round-trip failed (code "
+                        + generationResult + "). Existing committed files were not intentionally removed.");
             }
         } catch (Exception | LinkageError error) {
             storageStatus.setText("Storage bridge test failed: " + error.getMessage());
