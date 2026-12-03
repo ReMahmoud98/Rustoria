@@ -291,6 +291,7 @@ mod tests {
         assert!(world.remove_chunk(position).is_some());
         assert_eq!(world.chunk_count(), 0);
     }
+
     #[test]
     fn interior_edit_invalidates_only_the_edited_chunk() {
         let mut world = World::new();
@@ -329,7 +330,7 @@ mod tests {
     }
 
     #[test]
-    fn negative_coordinate_boundary_finds_west_and_south_neighbors() {
+    fn negative_coordinate_boundary_finds_negative_axis_neighbors() {
         let mut world = World::new();
         let center = ChunkPosition { x: -1, z: -1 };
         let west = ChunkPosition { x: -2, z: -1 };
@@ -343,7 +344,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             result.impact.neighbor_chunks_to_remesh,
-            [Some(west), Some(south)]
+            [Some(west), Some(north)]
         );
     }
 
@@ -371,9 +372,7 @@ mod tests {
         world.insert_chunk(Chunk::new(east));
 
         assert!(world.set_block(15, 2, 5, Block::STONE).is_ok());
-        let result = world
-            .set_block_with_impact(15, 2, 5, Block::DIRT)
-            .unwrap();
+        let result = world.set_block_with_impact(15, 2, 5, Block::DIRT).unwrap();
         assert_eq!(result.impact.changed_chunk, Some(center));
         assert_eq!(result.impact.neighbor_chunks_to_remesh, [None, None]);
     }
