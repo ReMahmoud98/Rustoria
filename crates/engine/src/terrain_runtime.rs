@@ -369,6 +369,10 @@ impl TerrainRuntime {
     /// Reports CPU payload capacities plus conservative worker-snapshot estimates; allocator/map overhead and GPU copies are excluded.
     pub fn memory_stats(&self) -> TerrainMemoryStats {
         const ESTIMATED_CHUNK_BYTES: usize = 32 * 1024;
+        // A worker can hold a greedy-mesh result in addition to its five
+        // cloned chunk snapshots. Reserve a conservative result allowance
+        // close to the maximum packed upload size plus vertex/index overhead.
+        const ESTIMATED_MESH_RESULT_BYTES: usize = 2 * 1024 * 1024;
         let chunk_payload_bytes = self.world.allocated_block_bytes();
         let mesh_payload_bytes = self.meshes.values().fold(0usize, |total, mesh| {
             total.saturating_add(mesh.allocated_bytes())
@@ -382,9 +386,11 @@ impl TerrainRuntime {
             .len()
             .saturating_mul(ESTIMATED_CHUNK_BYTES)
             .saturating_add(
-                self.mesh_jobs_in_flight
-                    .len()
-                    .saturating_mul(ESTIMATED_CHUNK_BYTES.saturating_mul(5)),
+                self.mesh_jobs_in_flight.len().saturating_mul(
+                    ESTIMATED_CHUNK_BYTES
+                        .saturating_mul(5)
+                        .saturating_add(ESTIMATED_MESH_RESULT_BYTES),
+                ),
             );
         TerrainMemoryStats {
             chunk_payload_bytes,
@@ -1136,6 +1142,18 @@ mod tests {
             stats.total_payload_bytes,
             stats.chunk_payload_bytes + stats.mesh_payload_bytes + stats.particle_payload_bytes
         );
+    }
+
+    #[test]
+    fn memory_stats_include_conservative_in_flight_mesh_result_allowance() {
+        let mut runtime = TerrainRuntime::new(23, compact_config(), 8);
+        let baseline = runtime.memory_stats().worker_payload_bytes;
+        runtime
+            .mesh_jobs_in_flight
+            .insert(ChunkPosition::default(), 1);
+        let with_mesh_job = runtime.memory_stats().worker_payload_bytes;
+
+        assert!(with_mesh_job >= baseline + 2 * 1024 * 1024);
     }
 
     #[test]
