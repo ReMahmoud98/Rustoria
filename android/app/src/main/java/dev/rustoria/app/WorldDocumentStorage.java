@@ -29,6 +29,8 @@ import java.util.regex.Pattern;
 final class WorldDocumentStorage {
     private static final String DIR_MIME = DocumentsContract.Document.MIME_TYPE_DIR;
     private static final String FILE_MIME = "application/octet-stream";
+    // Defensive ceiling: a corrupt or hostile document must not exhaust the phone's heap.
+    private static final int MAX_WORLD_FILE_BYTES = 16 * 1024 * 1024;
     private static final Pattern CHUNK_NAME =
             Pattern.compile("chunk_(-?\\d+)_(-?\\d+)\\.rstc");
 
@@ -139,6 +141,9 @@ final class WorldDocumentStorage {
             byte[] buffer = new byte[8192];
             int count;
             while ((count = input.read(buffer)) != -1) {
+                if (output.size() > MAX_WORLD_FILE_BYTES - count) {
+                    throw new IOException("World file exceeds the 16 MiB safety limit: " + name);
+                }
                 output.write(buffer, 0, count);
             }
             return output.toByteArray();
@@ -165,6 +170,9 @@ final class WorldDocumentStorage {
 
     private void writeAtomic(String name, byte[] bytes) throws IOException {
         if (bytes == null) throw new IOException("Cannot write null file data.");
+        if (bytes.length > MAX_WORLD_FILE_BYTES) {
+            throw new IOException("World file exceeds the 16 MiB safety limit: " + name);
+        }
         recoverBackup(name);
         String temporaryName = name + ".tmp";
         String backupName = name + ".bak";
