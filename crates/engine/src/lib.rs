@@ -13,6 +13,17 @@ pub const ENGINE_NAME: &str = "Rustoria";
 /// Current workspace prototype version.
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Stable C ABI smoke-test symbol for the first Android native-library build.
+///
+/// The value is deliberately just an identity marker: it proves that the
+/// shared library exports a callable Rust-owned symbol, not that an Android
+/// activity, JNI bridge, or game runtime exists yet.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "C" fn rustoria_android_smoke_value() -> u32 {
+    0x5253_5452
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
