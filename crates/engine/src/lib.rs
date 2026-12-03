@@ -4,9 +4,9 @@
 //! Android lifecycle and a concrete GPU backend will be added after the
 //! ARMv7 toolchain and device capabilities are validated.
 
+pub use frame_metrics::{FrameMetrics, FrameTimeWindow};
 pub use rustoria_renderer as renderer;
 pub use rustoria_world as world;
-pub use frame_metrics::{FrameMetrics, FrameTimeWindow};
 
 pub mod frame_metrics;
 pub mod terrain_runtime;
