@@ -257,6 +257,7 @@ mod tests {
             }) if actual == position
         ));
     }
+
     #[test]
     fn negative_chunk_uses_absolute_world_coordinates() {
         let generator = TerrainGenerator::new(1234);
