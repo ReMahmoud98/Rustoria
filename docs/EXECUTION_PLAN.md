@@ -1,5 +1,5 @@
 
 
-## Latest CPU memory-budget implementation
+## Engine edit/save safety seam
 
-`TerrainRuntime` now exposes `TerrainMemoryStats` and a configurable payload budget. Accounting includes chunk block-vector capacity, CPU mesh vertex/index capacity, and particle vector capacity; it explicitly excludes allocator/container overhead and GPU copies. When over budget, the runtime evicts the farthest clean non-center chunk in `Ready`/`Resident` state, removes its CPU mesh, and schedules loaded neighbors for remeshing. Dirty chunks are protected. This is a safe prototype policy, not yet integrated with persistent gameplay saves or the Android settings UI. Verify save-before-evict integration before enabling it in the live game.
+`TerrainRuntime::set_block` now connects block edits to mesh invalidation and the streaming lifecycle. A changed chunk becomes `Dirty`, preventing memory-pressure eviction. The caller can acknowledge a specific revision through `mark_chunk_saved(position, revision)` only after the corresponding snapshot has been durably written. If a newer edit happened after that snapshot, the chunk remains dirty. This is an engine contract only: SAF persistence and the gameplay autosave scheduler still need to call it.
