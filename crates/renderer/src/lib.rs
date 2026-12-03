@@ -5,7 +5,9 @@
 
 use std::collections::{HashSet, VecDeque};
 
-use rustoria_world::{Block, Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
+use rustoria_world::{
+    Block, BlockEditImpact, Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct FrameSize {
@@ -65,6 +67,23 @@ impl MeshBuildQueue {
             }
         }
         count
+    }
+
+    /// Queues the edited chunk and any loaded horizontal neighbors whose
+    /// boundary faces may have changed. Duplicate requests remain coalesced.
+    pub fn enqueue_edit_impact(&mut self, impact: BlockEditImpact) -> usize {
+        let mut added = 0;
+        if let Some(position) = impact.changed_chunk {
+            if self.enqueue(position) {
+                added += 1;
+            }
+        }
+        for position in impact.neighbor_chunks_to_remesh.into_iter().flatten() {
+            if self.enqueue(position) {
+                added += 1;
+            }
+        }
+        added
     }
 
     /// Convenience API for callers that do not keep a reusable output buffer.
@@ -427,6 +446,35 @@ mod tests {
         assert_eq!(output, vec![a]);
         assert_eq!(output.capacity(), 8);
         assert_eq!(queue.len(), 1);
+    }
+
+    #[test]
+    fn edit_impact_queues_changed_chunk_and_loaded_neighbors() {
+        let center = ChunkPosition { x: 3, z: -2 };
+        let east = ChunkPosition { x: 4, z: -2 };
+        let north = ChunkPosition { x: 3, z: -3 };
+        let impact = BlockEditImpact {
+            changed_chunk: Some(center),
+            neighbor_chunks_to_remesh: [Some(east), Some(north)],
+        };
+        let mut queue = MeshBuildQueue::new(3);
+        assert_eq!(queue.enqueue_edit_impact(impact), 3);
+        assert_eq!(queue.enqueue_edit_impact(impact), 0);
+        assert_eq!(queue.take_budget(3), vec![center, east, north]);
+    }
+
+    #[test]
+    fn edit_impact_respects_mesh_queue_capacity() {
+        let impact = BlockEditImpact {
+            changed_chunk: Some(ChunkPosition { x: 0, z: 0 }),
+            neighbor_chunks_to_remesh: [
+                Some(ChunkPosition { x: 1, z: 0 }),
+                Some(ChunkPosition { x: 0, z: 1 }),
+            ],
+        };
+        let mut queue = MeshBuildQueue::new(2);
+        assert_eq!(queue.enqueue_edit_impact(impact), 2);
+        assert_eq!(queue.len(), 2);
     }
 
     #[test]
