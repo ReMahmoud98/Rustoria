@@ -321,6 +321,8 @@ mod tests {
         fail_chunk_write_after: Option<usize>,
         corrupt_chunk_readback: bool,
         fail_manifest_commit: bool,
+        transaction_active: bool,
+        transactions_started: usize,
     }
 
     impl GenerationWorldStorage for MemoryGenerationStorage {
@@ -331,6 +333,7 @@ mod tests {
         }
 
         fn write_generation_metadata(&mut self, generation: u64, bytes: &[u8]) -> Result<(), Self::Error> {
+            assert!(self.transaction_active, "snapshot writes must run inside a transaction");
             self.metadata.insert(generation, bytes.to_vec());
             Ok(())
         }
@@ -340,6 +343,7 @@ mod tests {
         }
 
         fn write_generation_chunk(&mut self, generation: u64, position: ChunkPosition, bytes: &[u8]) -> Result<(), Self::Error> {
+            assert!(self.transaction_active, "snapshot writes must run inside a transaction");
             if let Some(remaining) = self.fail_chunk_write_after.as_mut() {
                 if *remaining == 0 {
                     return Err("interrupted staged chunk write");
@@ -363,6 +367,7 @@ mod tests {
         }
 
         fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
+            assert!(self.transaction_active, "manifest publication must run inside a transaction");
             if self.fail_manifest_commit {
                 return Err("manifest commit failed");
             }
@@ -373,6 +378,20 @@ mod tests {
                 *self.manifests.last_mut().unwrap() = bytes.to_vec();
             }
             Ok(())
+        }
+
+        fn with_transaction<R>(
+            &mut self,
+            operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
+        ) -> Result<R, Self::Error> {
+            if self.transaction_active {
+                return Err("nested snapshot transaction");
+            }
+            self.transaction_active = true;
+            self.transactions_started += 1;
+            let result = operation(self);
+            self.transaction_active = false;
+            result
         }
     }
 
@@ -395,6 +414,8 @@ mod tests {
         let expected = snapshot(Block::STONE);
         let manifest = commit_snapshot(&mut storage, 1, &expected).unwrap();
         assert_eq!(manifest.generation(), 1);
+        assert_eq!(storage.transactions_started, 1);
+        assert!(!storage.transaction_active);
         let (loaded_metadata, chunks) = load_committed_snapshot(&mut storage).unwrap();
         assert_eq!(loaded_metadata, metadata());
         assert_eq!(chunks.len(), 1);
