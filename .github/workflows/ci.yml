@@ -22,3 +22,48 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Run tests
         run: cargo test --workspace
+
+  android-armv7:
+    name: Android ARMv7 native library
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust Android target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-linux-androideabi
+
+      - name: Install Android NDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ndk;27.2.12479018
+
+      - name: Configure ARMv7 NDK linker
+        shell: bash
+        run: |
+          LINKER="${ANDROID_HOME}/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi24-clang"
+          test -x "$LINKER"
+          echo "CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER=$LINKER" >> "$GITHUB_ENV"
+
+      - name: Build Rustoria engine for ARMv7 Android
+        run: cargo build -p rustoria-engine --target armv7-linux-androideabi --release
+
+      - name: Verify shared-library ABI and exported smoke symbol
+        shell: bash
+        run: |
+          LIB="target/armv7-linux-androideabi/release/librustoria_engine.so"
+          test -s "$LIB"
+          readelf -h "$LIB" | grep -q 'Class:.*ELF32'
+          readelf -h "$LIB" | grep -q 'Machine:.*ARM'
+          readelf -Ws "$LIB" | grep -q 'rustoria_android_smoke_value'
+          file "$LIB"
+          readelf -h "$LIB"
+
+      - name: Upload ARMv7 shared library
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustoria-engine-android-armeabi-v7a
+          path: target/armv7-linux-androideabi/release/librustoria_engine.so
+          if-no-files-found: error
+          retention-days: 14
