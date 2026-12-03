@@ -79,8 +79,20 @@ impl MeshWorkerPool {
     /// Results still require MeshBuildResult::is_current before world commit.
     pub fn drain_completed(&self, max_results: usize) -> Vec<MeshBuildResult> {
         let mut completed = Vec::with_capacity(max_results);
+        self.drain_completed_into(max_results, &mut completed);
+        completed
+    }
+
+    /// Drains completed results into caller-owned storage to avoid per-tick
+    /// allocations in the runtime hot path.
+    pub fn drain_completed_into(
+        &self,
+        max_results: usize,
+        completed: &mut Vec<MeshBuildResult>,
+    ) -> usize {
+        completed.clear();
         let Some(receiver) = self.result_receiver.as_ref() else {
-            return completed;
+            return 0;
         };
         for _ in 0..max_results {
             match receiver.try_recv() {
@@ -88,7 +100,7 @@ impl MeshWorkerPool {
                 Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
             }
         }
-        completed
+        completed.len()
     }
 
     pub const fn worker_count(&self) -> usize {
