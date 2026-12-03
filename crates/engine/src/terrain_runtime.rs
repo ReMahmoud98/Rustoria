@@ -1140,7 +1140,10 @@ mod tests {
         assert!(stats.particle_payload_bytes > 0);
         assert_eq!(
             stats.total_payload_bytes,
-            stats.chunk_payload_bytes + stats.mesh_payload_bytes + stats.particle_payload_bytes
+            stats.chunk_payload_bytes
+                + stats.mesh_payload_bytes
+                + stats.particle_payload_bytes
+                + stats.worker_payload_bytes
         );
     }
 
