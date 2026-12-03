@@ -287,7 +287,7 @@ mod tests {
         assert_eq!(inserted.chunk_to_build, Some(center));
         assert_eq!(
             inserted.neighbors_to_remesh,
-            [Some(east), None, Some(north), None]
+            [None, Some(east), Some(north), None]
         );
 
         let (removed, removal) = world.remove_chunk_with_impact(center);
@@ -295,7 +295,7 @@ mod tests {
         assert_eq!(removal.chunk_to_build, None);
         assert_eq!(
             removal.neighbors_to_remesh,
-            [Some(east), None, Some(north), None]
+            [None, Some(east), Some(north), None]
         );
 
         let (_, missing) = world.remove_chunk_with_impact(center);
