@@ -117,6 +117,17 @@ mod tests {
     }
 
     #[test]
+    fn recalculates_worst_when_one_of_duplicate_maxima_expires() {
+        let mut window = FrameTimeWindow::new(2);
+        window.record(40.0);
+        window.record(40.0);
+        window.record(12.0);
+        assert_eq!(window.metrics().worst_frame_ms, 40.0);
+        window.record(8.0);
+        assert_eq!(window.metrics().worst_frame_ms, 12.0);
+    }
+
+    #[test]
     fn rejects_invalid_frame_durations() {
         let mut window = FrameTimeWindow::new(4);
         assert!(!window.record(0.0));
