@@ -132,13 +132,12 @@ mod tests {
         });
         manager.refresh(ChunkPosition::default());
         let job = manager.take_generation_jobs(1).remove(0);
+        manager.refresh(ChunkPosition { x: 100, z: 100 });
         let pool = GenerationWorkerPool::new(TerrainGenerator::new(8));
-        let cancellation = job.cancellation.clone();
-        cancellation.cancel_for_test();
         assert!(pool.try_submit(job).is_ok());
         for _ in 0..10_000 {
             if let Some(result) = pool.drain_completed(1).into_iter().next() {
-                assert_eq!(result.result, Err(TerrainGenerationError::Cancelled));
+                assert!(matches!(result.result, Err(TerrainGenerationError::Cancelled)));
                 return;
             }
             thread::yield_now();
