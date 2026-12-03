@@ -128,7 +128,7 @@ public final class GlesPreviewActivity extends Activity {
         private final java.util.HashMap<Long, GpuChunk> chunks = new java.util.HashMap<>();
         // Failed deletes remain accounted until GLES confirms their retirement.
         private final java.util.ArrayList<RetiredGpuBuffer> retiredBuffers =
-                new java.util.ArrayList<>();
+                new java.util.ArrayList<>(MAX_RETIRED_GPU_BUFFERS);
         private int gpuMeshBytes;
         private long frameNumber;
         private final float[] projection = new float[16];
@@ -404,18 +404,36 @@ public final class GlesPreviewActivity extends Activity {
                     continue;
                 }
 
-                // Rust may reject an acknowledgement if the CPU mesh revision
-                // changed while this payload was being prepared. Keep the old
-                // VBO intact and discard the stale staged replacement.
-                if (!terrain.acknowledgeMeshUpload(positionScratch[0], positionScratch[1])) {
+                // Prepare Java bookkeeping before acknowledging the Rust
+                // revision. Allocation failure must not strand an acknowledged
+                // mesh without a tracked VBO.
+                final GpuChunk uploaded;
+                final RetiredGpuBuffer retired;
+                try {
+                    uploaded = new GpuChunk(positionScratch[0], positionScratch[1],
+                            replacementBuffer, packedLength / 6, packedLength, frameNumber);
+                    retired = existing == null ? null
+                            : new RetiredGpuBuffer(existing.buffer, previousBytes);
+                    chunks.put(key, uploaded);
+                } catch (OutOfMemoryError allocationFailure) {
+                    if (existing == null) chunks.remove(key);
+                    else chunks.put(key, existing);
                     glBufferScratch[0] = replacementBuffer;
                     GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                     continue;
                 }
 
-                GpuChunk uploaded = new GpuChunk(positionScratch[0], positionScratch[1],
-                        replacementBuffer, packedLength / 6, packedLength, frameNumber);
-                chunks.put(key, uploaded);
+                // Rust may reject an acknowledgement if the CPU mesh revision
+                // changed while this payload was being prepared. Restore the
+                // previous map entry and discard the staged replacement.
+                if (!terrain.acknowledgeMeshUpload(positionScratch[0], positionScratch[1])) {
+                    if (existing == null) chunks.remove(key);
+                    else chunks.put(key, existing);
+                    glBufferScratch[0] = replacementBuffer;
+                    GLES20.glDeleteBuffers(1, glBufferScratch, 0);
+                    continue;
+                }
+
                 gpuMeshBytes += packedLength;
                 // Delete the old VBO only after Rust and GLES both accepted
                 // the replacement. If deletion fails, retain its handle and
@@ -426,8 +444,8 @@ public final class GlesPreviewActivity extends Activity {
                     if (GLES20.glGetError() == GLES20.GL_NO_ERROR) {
                         gpuMeshBytes = Math.max(0, gpuMeshBytes - previousBytes);
                     } else {
-                        retiredBuffers.add(new RetiredGpuBuffer(
-                                existing.buffer, previousBytes));
+                        // The retired record was allocated before acknowledgement.
+                        retiredBuffers.add(retired);
                     }
                 }
             }
