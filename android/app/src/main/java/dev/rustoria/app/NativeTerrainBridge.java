@@ -26,6 +26,15 @@ public final class NativeTerrainBridge implements AutoCloseable {
                 frameIntervalNanos, targetFrameNanos);
     }
 
+    /** Copies packed XYZ/RGB bytes into a reusable direct buffer; returns byte count or zero. */
+    public synchronized int nextMeshUploadInto(int[] positionOut, java.nio.ByteBuffer output) {
+        requireOwnerThread();
+        checkPosition(positionOut);
+        if (output == null || !output.isDirect() || output.capacity() < 1_500_000)
+            throw new IllegalArgumentException("output must be a direct buffer of at least 1,500,000 bytes");
+        return nativeNextMeshUploadInto(requireHandle(), positionOut, output);
+    }
+
     /** Returns packed XYZ/RGB mesh bytes, or null; positionOut receives chunk X/Z. */
     public synchronized byte[] nextMeshUpload(int[] positionOut) {
         requireOwnerThread();
@@ -103,6 +112,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int nativeTick(long handle, int centerX, int centerZ,
             long frameIntervalNanos, long targetFrameNanos);
     private static native byte[] nativeNextMeshUpload(long handle, int[] positionOut);
+    private static native int nativeNextMeshUploadInto(long handle, int[] positionOut, java.nio.ByteBuffer output);
     private static native boolean nativeAcknowledgeMeshUpload(long handle, int x, int z);
     private static native boolean nativeReleaseMeshUpload(long handle, int x, int z);
     private static native boolean nativeNextGpuRemoval(long handle, int[] positionOut);
