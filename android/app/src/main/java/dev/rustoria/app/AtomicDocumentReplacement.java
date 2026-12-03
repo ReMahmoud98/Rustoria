@@ -1,0 +1,110 @@
+package dev.rustoria.app;
+
+import java.io.IOException;
+
+/**
+ * Provider-independent transaction coordinator for replacing one SAF document.
+ *
+ * The operations adapter owns document lookup, durable staging and provider-specific
+ * rename/delete calls. This class owns ordering and rollback guarantees.
+ */
+final class AtomicDocumentReplacement<T> {
+    interface Operations<T> {
+        T find(String name) throws IOException;
+        T createAndWrite(String name, byte[] bytes) throws IOException;
+        T rename(T document, String newName) throws IOException;
+        void delete(T document) throws IOException;
+        void deleteQuietly(T document);
+    }
+
+    private final Operations<T> operations;
+
+    AtomicDocumentReplacement(Operations<T> operations) {
+        this.operations = operations;
+    }
+
+    void recover(String name) throws IOException {
+        if (operations.find(name) != null) return;
+        T backup = operations.find(name + ".bak");
+        if (backup == null) return;
+        if (operations.rename(backup, name) == null) {
+            throw new IOException("The previous save is recoverable as " + name
+                    + ".bak, but the provider could not restore it.");
+        }
+    }
+
+    void replace(String name, byte[] bytes) throws IOException {
+        if (bytes == null) throw new IOException("Cannot write null file data.");
+        recover(name);
+
+        String temporaryName = name + ".tmp";
+        String backupName = name + ".bak";
+        T temporary = operations.find(temporaryName);
+        if (temporary != null) operations.delete(temporary);
+
+        temporary = operations.createAndWrite(temporaryName, bytes);
+        if (temporary == null) throw new IOException("Could not create temporary save file.");
+
+        T current;
+        T backup;
+        try {
+            current = operations.find(name);
+            backup = operations.find(backupName);
+            if (backup != null) operations.delete(backup);
+        } catch (IOException error) {
+            operations.deleteQuietly(temporary);
+            throw error;
+        }
+
+        boolean oldMoved = false;
+        if (current != null) {
+            try {
+                T moved = operations.rename(current, backupName);
+                if (moved == null) {
+                    operations.deleteQuietly(temporary);
+                    throw new IOException("Storage provider cannot safely stage the previous save.");
+                }
+                backup = moved;
+                oldMoved = true;
+            } catch (IOException error) {
+                operations.deleteQuietly(temporary);
+                throw error;
+            }
+        }
+
+        T installed;
+        try {
+            installed = operations.rename(temporary, name);
+        } catch (IOException installError) {
+            rollback(name, backupName, backup, oldMoved, installError);
+            operations.deleteQuietly(temporary);
+            throw installError;
+        }
+        if (installed == null) {
+            IOException installError =
+                    new IOException("Storage provider could not finalize the new save.");
+            rollback(name, backupName, backup, oldMoved, installError);
+            operations.deleteQuietly(temporary);
+            throw installError;
+        }
+
+        if (oldMoved) operations.deleteQuietly(backup);
+    }
+
+    private void rollback(
+            String name, String backupName, T backup,
+            boolean oldMoved, IOException installError) throws IOException {
+        if (!oldMoved) return;
+        try {
+            T restored = operations.rename(backup, name);
+            if (restored == null) {
+                throw new IOException("The previous save remains recoverable as "
+                        + backupName + ".");
+            }
+        } catch (IOException rollbackError) {
+            installError.addSuppressed(rollbackError);
+            throw new IOException("Save replacement failed. The previous file remains at "
+                    + backupName + " if the provider did not complete rollback.", installError);
+        }
+    }
+}
