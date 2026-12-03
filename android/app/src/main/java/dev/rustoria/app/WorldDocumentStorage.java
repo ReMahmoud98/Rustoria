@@ -31,8 +31,8 @@ import java.util.regex.Pattern;
  * falling back to app-private storage.
  */
 final class WorldDocumentStorage {
-    // Shared across instances so two sessions cannot stage the same generation
-    // concurrently for the same SAF tree (or interleave manifest publication).
+    // Shared across instances to serialize SAF reads/replacements; the native
+    // begin/end hooks hold it across an entire snapshot stage/verify/commit.
     private static final java.util.concurrent.locks.ReentrantLock WORLD_TRANSACTION_LOCK =
             new java.util.concurrent.locks.ReentrantLock();
     private static final String DIR_MIME = DocumentsContract.Document.MIME_TYPE_DIR;
