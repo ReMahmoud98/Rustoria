@@ -21,13 +21,13 @@ pub use chunk_codec::{
 pub use manager::{
     ChunkLifecycle, ChunkStreamingManager, GenerationCancellationToken, GenerationJob, TrackedChunk,
 };
-pub use persistence::{
-    load_chunk, load_metadata, load_world, save_chunk, save_dirty_chunks, save_metadata, save_world,
-    WorldFile, WorldPersistenceError, WorldStorage,
-};
 pub use metadata::{
     WorldMetadata, WorldMetadataError, TERRAIN_ALGORITHM_VERSION, WORLD_FORMAT_VERSION,
     WORLD_METADATA_SIZE,
+};
+pub use persistence::{
+    load_chunk, load_metadata, load_world, save_chunk, save_dirty_chunks, save_metadata,
+    save_world, WorldFile, WorldPersistenceError, WorldStorage,
 };
 pub use streaming::{plan_chunk_requests, ChunkPriority, ChunkRequest, StreamingConfig};
 pub use terrain::{TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator};
