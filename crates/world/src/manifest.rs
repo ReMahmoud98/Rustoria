@@ -12,6 +12,7 @@ pub const WORLD_MANIFEST_HEADER_SIZE: usize = 28;
 pub const WORLD_MANIFEST_ENTRY_SIZE: usize = 16;
 pub const WORLD_MANIFEST_TRAILER_SIZE: usize = 8;
 pub const MAX_MANIFEST_CHUNKS: usize = 65_536;
+pub const MAX_WORLD_GENERATION: u64 = i64::MAX as u64;
 
 const MAGIC: [u8; 4] = *b"RSTM";
 
@@ -52,6 +53,9 @@ impl WorldManifest {
     ) -> Result<Self, WorldManifestError> {
         if generation == 0 {
             return Err(WorldManifestError::InvalidGeneration);
+        }
+        if generation > MAX_WORLD_GENERATION {
+            return Err(WorldManifestError::GenerationOutOfRange { found: generation });
         }
         if chunks.len() > MAX_MANIFEST_CHUNKS {
             return Err(WorldManifestError::TooManyChunks {
@@ -167,6 +171,9 @@ impl WorldManifest {
         if generation == 0 {
             return Err(WorldManifestError::InvalidGeneration);
         }
+        if generation > MAX_WORLD_GENERATION {
+            return Err(WorldManifestError::GenerationOutOfRange { found: generation });
+        }
         let metadata_digest = read_u64(bytes, 16);
         let count = read_u32(bytes, 24) as usize;
         if count > MAX_MANIFEST_CHUNKS {
@@ -232,6 +239,7 @@ pub enum WorldManifestError {
     UnsupportedVersion { found: u16 },
     UnsupportedFlags { found: u16 },
     InvalidGeneration,
+    GenerationOutOfRange { found: u64 },
     TooManyChunks { found: usize, maximum: usize },
     DuplicateChunk { position: ChunkPosition },
     UnsortedChunks,
@@ -399,6 +407,26 @@ mod tests {
                 found: MAX_MANIFEST_CHUNKS + 1,
                 maximum: MAX_MANIFEST_CHUNKS,
             })
+        );
+    }
+
+    #[test]
+    fn rejects_generation_ids_outside_signed_android_storage_range() {
+        let generation = MAX_WORLD_GENERATION + 1;
+        let metadata = b"metadata";
+        assert_eq!(
+            WorldManifest::new(generation, metadata, Vec::new()),
+            Err(WorldManifestError::GenerationOutOfRange { found: generation })
+        );
+
+        let mut bytes = WorldManifest::new(1, metadata, Vec::new()).unwrap().to_bytes();
+        bytes[8..16].copy_from_slice(&generation.to_le_bytes());
+        let trailer = bytes.len() - WORLD_MANIFEST_TRAILER_SIZE;
+        let digest = digest64(&bytes[..trailer]);
+        bytes[trailer..].copy_from_slice(&digest.to_le_bytes());
+        assert_eq!(
+            WorldManifest::from_bytes(&bytes),
+            Err(WorldManifestError::GenerationOutOfRange { found: generation })
         );
     }
 
