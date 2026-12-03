@@ -7,8 +7,9 @@
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
 use rustoria_world::{
-    load_world, save_world, Block, Chunk, ChunkPosition, TerrainConfig, World, WorldFile,
-    WorldMetadata, WorldStorage,
+    commit_snapshot, load_committed_snapshot, load_world, save_world, Block, Chunk,
+    ChunkPosition, GenerationWorldStorage, TerrainConfig, World, WorldFile, WorldManifest,
+    WorldMetadata, WorldSnapshot, WorldStorage,
 };
 
 struct JniWorldStorage<'env, 'local> {
@@ -120,6 +121,149 @@ impl WorldStorage for JniWorldStorage<'_, '_> {
     fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error> {
         self.list_chunk_positions()
     }
+}
+
+/// Generation-scoped adapter for the Rust snapshot commit protocol.
+struct JniGenerationWorldStorage<'env, 'local> {
+    env: &'env mut JNIEnv<'local>,
+    storage: JObject<'local>,
+}
+
+impl<'env, 'local> JniGenerationWorldStorage<'env, 'local> {
+    fn new(env: &'env mut JNIEnv<'local>, storage: JObject<'local>) -> Self {
+        Self { env, storage }
+    }
+
+    fn read_bytes(&mut self, method: &str, signature: &str, args: &[JValue]) -> Result<Option<Vec<u8>>, String> {
+        let value = self.env.call_method(&self.storage, method, signature, args)
+            .map_err(|error| error.to_string())?;
+        let object = value.l().map_err(|error| error.to_string())?;
+        if object.is_null() {
+            return Ok(None);
+        }
+        self.env.convert_byte_array(JByteArray::from(object))
+            .map(Some)
+            .map_err(|error| error.to_string())
+    }
+
+    fn write_bytes(&mut self, method: &str, signature: &str, args: &[JValue]) -> Result<(), String> {
+        self.env.call_method(&self.storage, method, signature, args)
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
+    fn java_bytes(&mut self, bytes: &[u8]) -> Result<JByteArray<'local>, String> {
+        self.env.byte_array_from_slice(bytes).map_err(|error| error.to_string())
+    }
+}
+
+impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
+    type Error = String;
+
+    fn read_committed_manifest(&mut self) -> Result<Option<Vec<u8>>, Self::Error> {
+        self.read_bytes("readCommittedManifest", "()[B", &[])
+    }
+
+    fn write_generation_metadata(&mut self, generation: u64, bytes: &[u8]) -> Result<(), Self::Error> {
+        let array = self.java_bytes(bytes)?;
+        self.write_bytes(
+            "writeGenerationMetadata",
+            "(J[B)V",
+            &[JValue::Long(generation as i64), JValue::Object(array.as_ref())],
+        )
+    }
+
+    fn read_generation_metadata(&mut self, generation: u64) -> Result<Option<Vec<u8>>, Self::Error> {
+        self.read_bytes(
+            "readGenerationMetadata",
+            "(J)[B",
+            &[JValue::Long(generation as i64)],
+        )
+    }
+
+    fn write_generation_chunk(
+        &mut self,
+        generation: u64,
+        position: ChunkPosition,
+        bytes: &[u8],
+    ) -> Result<(), Self::Error> {
+        let array = self.java_bytes(bytes)?;
+        self.write_bytes(
+            "writeGenerationChunk",
+            "(JII[B)V",
+            &[
+                JValue::Long(generation as i64),
+                JValue::Int(position.x),
+                JValue::Int(position.z),
+                JValue::Object(array.as_ref()),
+            ],
+        )
+    }
+
+    fn read_generation_chunk(
+        &mut self,
+        generation: u64,
+        position: ChunkPosition,
+    ) -> Result<Option<Vec<u8>>, Self::Error> {
+        self.read_bytes(
+            "readGenerationChunk",
+            "(JII)[B",
+            &[
+                JValue::Long(generation as i64),
+                JValue::Int(position.x),
+                JValue::Int(position.z),
+            ],
+        )
+    }
+
+    fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
+        let array = self.java_bytes(bytes)?;
+        self.write_bytes(
+            "commitManifest",
+            "([B)V",
+            &[JValue::Object(array.as_ref())],
+        )
+    }
+}
+
+/// Exercises the generation commit point and verified load through the real SAF adapter.
+pub(crate) fn verify_generation_snapshot_round_trip<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+) -> Result<(), String> {
+    let mut backend = JniGenerationWorldStorage::new(env, storage);
+    let next_generation = match backend.read_committed_manifest()? {
+        Some(bytes) => WorldManifest::from_bytes(&bytes)
+            .map_err(|error| format!("invalid existing world manifest: {error:?}"))?
+            .generation()
+            .checked_add(1)
+            .ok_or_else(|| "world generation counter is exhausted".to_owned())?,
+        None => 1,
+    };
+
+    let position = ChunkPosition { x: -3, z: 6 };
+    let mut chunk = Chunk::new(position);
+    assert!(chunk.set(4, 9, 2, Block::DIRT));
+    let mut world = World::new();
+    world.insert_chunk(chunk);
+    let metadata = WorldMetadata::new(0x5255_5354_4F52_4941, TerrainConfig::default())
+        .map_err(|error| format!("invalid generation test metadata: {error:?}"))?;
+    let snapshot = WorldSnapshot::from_world(&metadata, &world)
+        .map_err(|error| format!("could not create generation snapshot: {error:?}"))?;
+
+    commit_snapshot(&mut backend, next_generation, &snapshot)
+        .map_err(|error| format!("generation commit failed: {error:?}"))?;
+    let (loaded_metadata, loaded_chunks) = load_committed_snapshot(&mut backend)
+        .map_err(|error| format!("generation load failed: {error:?}"))?;
+    if loaded_metadata != metadata {
+        return Err("generation metadata changed during JNI/SAF round trip".to_owned());
+    }
+    let loaded_chunk = loaded_chunks.iter().find(|chunk| chunk.position() == position)
+        .ok_or_else(|| "committed generation is missing its expected chunk".to_owned())?;
+    if loaded_chunk.get(4, 9, 2) != Some(Block::DIRT) {
+        return Err("generation chunk changed during JNI/SAF round trip".to_owned());
+    }
+    Ok(())
 }
 
 /// Runs the real Rust save/load orchestration through the Java SAF adapter.
