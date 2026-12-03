@@ -138,7 +138,7 @@ public final class GlesPreviewActivity extends Activity {
         private final float[] viewModel = new float[16];
         private final float[] mvp = new float[16];
         // One bounded reusable transfer buffer avoids a new JNI byte[] and a second copy per mesh.
-        private static final int MAX_PACKED_MESH_BYTES = 1_500_000;
+        private static final int MAX_PACKED_MESH_BYTES = NativeTerrainBridge.MAX_PACKED_MESH_BYTES_PER_CHUNK;
         private ByteBuffer uploadBuffer;
         private final int[] positionScratch = new int[2];
         private final int[] glBufferScratch = new int[1];
