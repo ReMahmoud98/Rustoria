@@ -57,6 +57,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Track individual dirty block positions.
 - [x] Add tested per-chunk allocated block-payload byte reporting.
 - [x] Track chunk revisions for save invalidation.
+- [x] Add versioned binary chunk encode/decode with strict validation (disk I/O remains planned).
 - [ ] Connect revision changes to a real mesh invalidation queue (world edit API returns loaded-neighbor invalidation hints; no mesh queue exists yet).
 - [x] Add loaded horizontal neighbor lookup for block-edit invalidation.
 - [x] Add safe world-level block edit API.
@@ -132,7 +133,7 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 
 ## I. Persistence and world lifecycle
 
-- [ ] Define world folder layout.
+- [x] Define user-visible shared internal-storage folder policy (SAF integration remains planned).
 - [x] Define versioned world metadata (19-byte encode/decode contract; disk persistence remains planned).
 - [ ] Save seed, settings, and player state.
 - [ ] Save chunk data incrementally.
@@ -190,11 +191,11 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 
 ## Current terrain-generation boundary
 
-The first dependency-free integer value-noise generator creates deterministic rolling surface terrain from a caller-supplied seed. It currently produces grass, dirt, stone, and air only. Its initial implementation passed CI run `47056860862`; cancellation-token polling passed in run `47057198641` (41 world tests). The cancellable entry point checks before work, between Z rows, and before return; it does not replace a real worker pool. The versioned 19-byte metadata encode/decode contract captures the seed and terrain settings and passed CI run `47058153358` (48 world tests); it does not write files. Caves and biomes are absent, and ARMv7 performance has not been measured. See `docs/TERRAIN_GENERATION.md` and `docs/WORLD_METADATA.md`.
+The first dependency-free integer value-noise generator creates deterministic rolling surface terrain from a caller-supplied seed. It currently produces grass, dirt, stone, and air only. Its initial implementation passed CI run `47056860862`; cancellation-token polling passed in run `47057198641` (41 world tests). The cancellable entry point checks before work, between Z rows, and before return; it does not replace a real worker pool. The versioned 19-byte metadata encode/decode contract captures the seed and terrain settings and passed CI run `47058153358` (48 world tests); it does not write files. A versioned chunk-record codec is now implemented with validation tests; it also remains in-memory only until a storage adapter is added. Caves and biomes are absent, and ARMv7 performance has not been measured. See `docs/TERRAIN_GENERATION.md` and `docs/WORLD_METADATA.md`.
 
 ## Current world-storage boundary
 
-`World` owns only explicitly inserted chunks in an in-memory map. World-coordinate reads and edits route to the correct loaded chunk, including negative coordinates and chunk boundaries. Edits report missing chunks and invalid vertical coordinates instead of generating chunks implicitly. Per-chunk revisions and saved-snapshot acknowledgements support dirty tracking. Boundary edits return visibility-aware neighbor mesh invalidation hints, but no mesh builder or renderer queue consumes them yet. There is no disk serialization, asynchronous save, or eviction integration.
+`World` owns only explicitly inserted chunks in an in-memory map. World-coordinate reads and edits route to the correct loaded chunk, including negative coordinates and chunk boundaries. Edits report missing chunks and invalid vertical coordinates instead of generating chunks implicitly. Per-chunk revisions and saved-snapshot acknowledgements support dirty tracking. Boundary edits return visibility-aware neighbor mesh invalidation hints, but no mesh builder or renderer queue consumes them yet. Chunk records now have a versioned 18-byte-header binary codec (32,786 bytes per uncompressed chunk), but there is still no disk file I/O, asynchronous save, or eviction integration.
 
 ## Current streaming-manager boundary
 
@@ -206,3 +207,7 @@ The first manager tracks request/generation/residency/dirty/eviction metadata, d
 4. Every mod-facing feature must respect memory, CPU, and content-size budgets.
 5. Never mark an item complete merely because it is documented.
 6. Keep Rustoria independent from Starling and NovaCraft; reuse third-party code only after license review.
+
+## Android storage requirement
+
+World saves and user-managed files are intended for the visible shared internal-storage folder `Internal storage/Rustoria/`, never `Android/data` or app-private `/data/user/0`. Android 10+ integration must use SAF directory access and persist the user's URI grant where required. This is documented in `docs/ANDROID_STORAGE.md`; no SAF or device file I/O exists yet.
