@@ -16,14 +16,14 @@ A checkbox is marked complete only after code exists and the relevant checks pas
 - [x] Upload the ARMv7 debug APK as a GitHub Actions artifact.
 - [x] Replace the JNI-only text screen with a branded Rustoria prototype status screen.
 - [x] Add a vector launcher icon and user-facing app label.
-- [ ] Rebuild and verify the updated APK in CI.
+- [x] Rebuild and verify the updated APK in CI (workflow run 47073267494; static package checks passed).
 - [ ] Install and launch the updated APK on a physical ARMv7 phone.
 - [ ] Confirm the JNI smoke marker appears at runtime.
 - [ ] Test pause/resume, shutdown, touch, and back navigation on the phone.
 
 Verification evidence:
-- Native cross-build: [CI run 47062240911](https://github.com/ReMahmoud98/Rustoria/actions/runs/47062240911).
-- Previous APK package verification: [CI run 47063637273](https://github.com/ReMahmoud98/Rustoria/actions/runs/47063637273).
+- Latest branded ARMv7 APK and Rust checks: [CI run 47073267494](https://github.com/ReMahmoud98/Rustoria/actions/runs/47073267494) — both jobs passed.
+- Earlier native cross-build: [CI run 47062240911](https://github.com/ReMahmoud98/Rustoria/actions/runs/47062240911).
 - The APK remains a diagnostic shell, not a playable game. It has no renderer, world creation, gameplay, or Android storage integration.
 
 ## A. Build foundation and project hygiene
@@ -140,14 +140,14 @@ Verification evidence:
 - [x] Save world seed and terrain settings through the persistence API.
 - [x] Save chunk data individually and save dirty chunks by revision.
 - [x] Add SAF shared-storage root picker, persist read/write URI permission, and prepare Rustoria/Worlds, Mods, and Backups folders.
-- [ ] Implement SAF document read/write adapter and bridge it to Rust WorldStorage.
+- [x] Implement initial SAF document read/write adapter for metadata/chunk files (Java adapter exists; CI compilation passed).\n- [ ] Bridge SAF adapter to Rust WorldStorage and verify end-to-end read/write on device.
 - [ ] Add whole-world journal/manifest transaction and crash recovery.
 - [ ] Save player state and add autosave scheduling.
 - [ ] Ensure dirty chunks are saved before eviction.
 - [ ] Add world format migration strategy.
 - [ ] Benchmark chunk compression.
 
-Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Android app does not save worlds yet. The current SAF milestone only prepares and remembers the folder structure; it does not yet read or write world data.
+Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Java SAF document adapter can read/write per-world metadata and chunk documents, but it is not yet called by Rust persistence. End-to-end world saving/loading is not implemented.
 
 ## J. Modding foundation (after playable core, controls, settings, and stability)
 
