@@ -248,14 +248,15 @@ impl World {
     pub fn chunk_positions(&self) -> Vec<ChunkPosition> {
         let mut positions = Vec::with_capacity(self.chunks.len());
         self.chunk_positions_into(&mut positions);
+        positions.sort_unstable_by_key(|position| (position.x, position.z));
         positions
     }
 
-    /// Copies loaded coordinates into reusable caller-owned storage.
+    /// Copies loaded coordinates into reusable caller-owned storage without
+    /// sorting. Hot-path callers should not pay for an ordering they do not use.
     pub fn chunk_positions_into(&self, positions: &mut Vec<ChunkPosition>) {
         positions.clear();
         positions.extend(self.chunks.keys().copied());
-        positions.sort_unstable_by_key(|position| (position.x, position.z));
     }
 
     pub fn chunk_count(&self) -> usize {
