@@ -47,7 +47,9 @@ public final class WorldDocumentStorageInstrumentedTest {
         context.grantUriPermission(
                 targetContext.getPackageName(),
                 treeUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+                Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
         storage = new WorldDocumentStorage(context, treeUri, "instrumented_world");
     }
 
