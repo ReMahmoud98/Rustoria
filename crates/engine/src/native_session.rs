@@ -4,6 +4,8 @@
 //! Rust. Android should pass camera/player chunk coordinates and consume
 //! bounded packed-mesh uploads; it must not mirror world or meshing state.
 
+use std::collections::HashMap;
+
 use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig};
 
 use crate::{
@@ -18,6 +20,7 @@ pub struct NativeTerrainSession {
     runtime: TerrainRuntime,
     mesh_positions: Vec<ChunkPosition>,
     upload_cursor: usize,
+    uploaded_mesh_revisions: HashMap<ChunkPosition, u64>,
 }
 
 impl NativeTerrainSession {
@@ -36,6 +39,7 @@ impl NativeTerrainSession {
             runtime,
             mesh_positions: Vec::with_capacity(config.max_loaded_chunks),
             upload_cursor: 0,
+            uploaded_mesh_revisions: HashMap::with_capacity(config.max_loaded_chunks),
         }
     }
 
@@ -43,6 +47,8 @@ impl NativeTerrainSession {
     pub fn tick(&mut self, center: ChunkPosition) -> TerrainTickReport {
         let report = self.runtime.tick(center);
         self.runtime.mesh_positions_into(&mut self.mesh_positions);
+        self.uploaded_mesh_revisions
+            .retain(|position, _| self.runtime.mesh_revision(*position).is_some());
         self.upload_cursor = 0;
         report
     }
@@ -61,13 +67,21 @@ impl NativeTerrainSession {
     /// Returns the next currently-ready chunk mesh as packed XYZ/RGB bytes.
     ///
     /// The caller supplies a reusable vector and uploads the bytes to GLES on
-    /// its context thread. Each ready mesh is visited at most once per tick.
-    /// The returned position identifies the GPU chunk buffer to replace.
+    /// its context thread. Only meshes whose content revision changed are
+    /// returned, so unchanged GPU buffers are not recopied every frame. The
+    /// returned position identifies the GPU chunk buffer to replace.
     pub fn next_mesh_upload(&mut self, output: &mut Vec<u8>) -> Option<ChunkPosition> {
         while self.upload_cursor < self.mesh_positions.len() {
             let position = self.mesh_positions[self.upload_cursor];
             self.upload_cursor += 1;
+            let Some(revision) = self.runtime.mesh_revision(position) else {
+                continue;
+            };
+            if self.uploaded_mesh_revisions.get(&position).copied() == Some(revision) {
+                continue;
+            }
             if self.runtime.copy_mesh_vertices_packed(position, output) {
+                self.uploaded_mesh_revisions.insert(position, revision);
                 return Some(position);
             }
         }
