@@ -10,6 +10,10 @@ The long-term design aims to recreate selected gameplay systems associated with 
 
 This is **not a playable game**: there is no renderer, first 3D frame, world creation/list, player, gameplay loop, or Android save integration yet. The planned mod system is for original Rustoria content packs, not direct Forge compatibility. The current home screen is a progress/status shell, not a finished game menu. Android shared-storage access must use SAF; world data must stay in the user's selected shared internal-storage folder under `Rustoria/`, never `Android/data` or app-private storage.
 
+## Product priorities
+
+The immediate goal is a genuinely playable Android game: create/enter/reopen a world, render 3D terrain, move and interact with touch controls, and save progress in shared internal storage. Then deliver functional settings for graphics, performance, controls, and HUD/interface, followed by measured ARMv7 stability work. The mod system is secondary until the playable core is working. Settings must not be displayed as functional until they are connected to real engine behavior.
+
 ## Workspace
 
 - `crates/engine` — top-level runtime facade.
