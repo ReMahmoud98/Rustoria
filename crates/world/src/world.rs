@@ -255,6 +255,11 @@ impl World {
         self.chunks.len()
     }
 
+    /// Returns whether a loaded chunk has unsaved edits.
+    pub fn chunk_is_dirty(&self, position: ChunkPosition) -> Option<bool> {
+        self.chunks.get(&position).map(Chunk::is_dirty)
+    }
+
     /// Sum of reserved block-vector payloads; excludes HashMap, allocator,
     /// chunk structs, and future mesh/GPU memory.
     pub fn allocated_block_bytes(&self) -> usize {
