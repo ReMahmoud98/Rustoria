@@ -372,12 +372,12 @@ public final class GlesPreviewActivity extends Activity {
                 if (retiredBufferCount >= MAX_RETIRED_GPU_BUFFERS) {
                     // Do not replace another live VBO until failed deletions
                     // have drained; otherwise retired handles could grow forever.
-                    continue;
+                    break;
                 }
                 // Reserve the complete replacement payload while the previous
                 // VBO remains valid. This keeps failed updates transactional.
-                if (!ensureGpuCapacity(packedLength, key)) continue;
-                if (!clearGlErrors()) continue;
+                if (!ensureGpuCapacity(packedLength, key)) break;
+                if (!clearGlErrors()) break;
 
                 glBufferScratch[0] = 0;
                 GLES20.glGenBuffers(1, glBufferScratch, 0);
