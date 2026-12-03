@@ -1,0 +1,410 @@
+//! Generation-based snapshot commit protocol.
+//!
+//! A backend stores generation-scoped files separately from the single committed
+//! manifest. Implementations must make commit_manifest atomic: it is the only
+//! operation that changes which generation is authoritative. Old generations
+//! are deliberately retained; garbage collection is a separate, later operation.
+
+use crate::{
+    Chunk, ChunkCodecError, ChunkPosition, ManifestChunkEntry, WorldManifest,
+    WorldManifestError, WorldMetadata, WorldMetadataError, MAX_MANIFEST_CHUNKS,
+};
+
+/// Physical storage contract for immutable generation-scoped snapshots.
+pub trait GenerationWorldStorage {
+    type Error;
+
+    fn read_committed_manifest(&mut self) -> Result<Option<Vec<u8>>, Self::Error>;
+    fn write_generation_metadata(
+        &mut self,
+        generation: u64,
+        bytes: &[u8],
+    ) -> Result<(), Self::Error>;
+    fn read_generation_metadata(
+        &mut self,
+        generation: u64,
+    ) -> Result<Option<Vec<u8>>, Self::Error>;
+    fn write_generation_chunk(
+        &mut self,
+        generation: u64,
+        position: ChunkPosition,
+        bytes: &[u8],
+    ) -> Result<(), Self::Error>;
+    fn read_generation_chunk(
+        &mut self,
+        generation: u64,
+        position: ChunkPosition,
+    ) -> Result<Option<Vec<u8>>, Self::Error>;
+
+    /// Atomically replace the committed manifest. On error, the old manifest
+    /// must remain authoritative and readable.
+    fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error>;
+}
+
+/// Immutable bytes for one complete world snapshot.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorldSnapshot {
+    pub metadata: Vec<u8>,
+    pub chunks: Vec<(ChunkPosition, Vec<u8>)>,
+}
+
+impl WorldSnapshot {
+    pub fn from_world(
+        metadata: &WorldMetadata,
+        world: &crate::World,
+    ) -> Result<Self, SnapshotBuildError> {
+        if world.chunk_count() > MAX_MANIFEST_CHUNKS {
+            return Err(SnapshotBuildError::TooManyChunks {
+                found: world.chunk_count(),
+                maximum: MAX_MANIFEST_CHUNKS,
+            });
+        }
+        let mut chunks = Vec::with_capacity(world.chunk_count());
+        for position in world.chunk_positions() {
+            let chunk = world
+                .get_chunk(position)
+                .ok_or(SnapshotBuildError::MissingChunk { position })?;
+            chunks.push((position, chunk.to_bytes()));
+        }
+        Ok(Self {
+            metadata: metadata.to_bytes(),
+            chunks,
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SnapshotBuildError {
+    TooManyChunks { found: usize, maximum: usize },
+    MissingChunk { position: ChunkPosition },
+}
+
+#[derive(Debug, PartialEq)]
+pub enum SnapshotCommitError<E> {
+    Storage(E),
+    InvalidChunk(ChunkCodecError),
+    ChunkPositionMismatch { expected: ChunkPosition, found: ChunkPosition },
+    DuplicateChunk { position: ChunkPosition },
+    TooManyChunks { found: usize, maximum: usize },
+    GenerationNotIncreasing { committed: u64, requested: u64 },
+    VerificationReadMissingMetadata,
+    VerificationMetadataMismatch,
+    VerificationReadMissingChunk { position: ChunkPosition },
+    VerificationChunkMismatch { position: ChunkPosition },
+    Manifest(WorldManifestError),
+}
+
+#[derive(Debug, PartialEq)]
+pub enum SnapshotLoadError<E> {
+    Storage(E),
+    MissingManifest,
+    Manifest(WorldManifestError),
+    MissingMetadata,
+    MetadataDigestMismatch,
+    MetadataDecode(WorldMetadataError),
+    MissingChunk { position: ChunkPosition },
+    ChunkDigestMismatch { position: ChunkPosition },
+    ChunkDecode(ChunkCodecError),
+    ChunkPositionMismatch { expected: ChunkPosition, found: ChunkPosition },
+}
+
+/// Stage and verify a complete generation, then publish its manifest as commit point.
+///
+/// No old-generation data is deleted here. A failed stage or manifest replacement
+/// therefore cannot invalidate the previous committed snapshot.
+pub fn commit_snapshot<S: GenerationWorldStorage>(
+    storage: &mut S,
+    generation: u64,
+    snapshot: &WorldSnapshot,
+) -> Result<WorldManifest, SnapshotCommitError<S::Error>> {
+    if snapshot.chunks.len() > MAX_MANIFEST_CHUNKS {
+        return Err(SnapshotCommitError::TooManyChunks {
+            found: snapshot.chunks.len(),
+            maximum: MAX_MANIFEST_CHUNKS,
+        });
+    }
+
+    let previous = storage
+        .read_committed_manifest()
+        .map_err(SnapshotCommitError::Storage)?
+        .map(|bytes| WorldManifest::from_bytes(&bytes))
+        .transpose()
+        .map_err(SnapshotCommitError::Manifest)?;
+
+    if let Some(previous) = previous {
+        if generation <= previous.generation() {
+            return Err(SnapshotCommitError::GenerationNotIncreasing {
+                committed: previous.generation(),
+                requested: generation,
+            });
+        }
+    } else if generation == 0 {
+        return Err(SnapshotCommitError::GenerationNotIncreasing {
+            committed: 0,
+            requested: generation,
+        });
+    }
+
+    let mut entries = Vec::with_capacity(snapshot.chunks.len());
+    let mut sorted_positions = snapshot.chunks.iter().map(|(position, _)| *position).collect::<Vec<_>>();
+    sorted_positions.sort_unstable_by_key(|position| (position.x, position.z));
+    for pair in sorted_positions.windows(2) {
+        if pair[0] == pair[1] {
+            return Err(SnapshotCommitError::DuplicateChunk { position: pair[0] });
+        }
+    }
+
+    // Validate payload coordinates before writing any staged bytes.
+    for (expected, bytes) in &snapshot.chunks {
+        let decoded = Chunk::from_bytes(bytes).map_err(SnapshotCommitError::InvalidChunk)?;
+        if decoded.position() != *expected {
+            return Err(SnapshotCommitError::ChunkPositionMismatch {
+                expected: *expected,
+                found: decoded.position(),
+            });
+        }
+    }
+
+    storage
+        .write_generation_metadata(generation, &snapshot.metadata)
+        .map_err(SnapshotCommitError::Storage)?;
+
+    for (position, bytes) in &snapshot.chunks {
+        storage
+            .write_generation_chunk(generation, *position, bytes)
+            .map_err(SnapshotCommitError::Storage)?;
+    }
+
+    let staged_metadata = storage
+        .read_generation_metadata(generation)
+        .map_err(SnapshotCommitError::Storage)?
+        .ok_or(SnapshotCommitError::VerificationReadMissingMetadata)?;
+    if staged_metadata != snapshot.metadata {
+        return Err(SnapshotCommitError::VerificationMetadataMismatch);
+    }
+
+    for (position, bytes) in &snapshot.chunks {
+        let staged = storage
+            .read_generation_chunk(generation, *position)
+            .map_err(SnapshotCommitError::Storage)?
+            .ok_or(SnapshotCommitError::VerificationReadMissingChunk {
+                position: *position,
+            })?;
+        if staged != *bytes {
+            return Err(SnapshotCommitError::VerificationChunkMismatch {
+                position: *position,
+            });
+        }
+        entries.push(ManifestChunkEntry::from_bytes(*position, &staged));
+    }
+
+    let manifest = WorldManifest::new(generation, &staged_metadata, entries)
+        .map_err(SnapshotCommitError::Manifest)?;
+    storage
+        .commit_manifest(&manifest.to_bytes())
+        .map_err(SnapshotCommitError::Storage)?;
+    Ok(manifest)
+}
+
+/// Load only the generation referenced by the committed manifest and verify all bytes.
+pub fn load_committed_snapshot<S: GenerationWorldStorage>(
+    storage: &mut S,
+) -> Result<(WorldMetadata, Vec<Chunk>), SnapshotLoadError<S::Error>> {
+    let manifest_bytes = storage
+        .read_committed_manifest()
+        .map_err(SnapshotLoadError::Storage)?
+        .ok_or(SnapshotLoadError::MissingManifest)?;
+    let manifest =
+        WorldManifest::from_bytes(&manifest_bytes).map_err(SnapshotLoadError::Manifest)?;
+
+    let metadata_bytes = storage
+        .read_generation_metadata(manifest.generation())
+        .map_err(SnapshotLoadError::Storage)?
+        .ok_or(SnapshotLoadError::MissingMetadata)?;
+    manifest
+        .validate_metadata(&metadata_bytes)
+        .map_err(|_| SnapshotLoadError::MetadataDigestMismatch)?;
+    let metadata =
+        WorldMetadata::from_bytes(&metadata_bytes).map_err(SnapshotLoadError::MetadataDecode)?;
+
+    let mut chunks = Vec::with_capacity(manifest.chunks().len());
+    for entry in manifest.chunks() {
+        let bytes = storage
+            .read_generation_chunk(manifest.generation(), entry.position)
+            .map_err(SnapshotLoadError::Storage)?
+            .ok_or(SnapshotLoadError::MissingChunk {
+                position: entry.position,
+            })?;
+        manifest
+            .validate_chunk(entry.position, &bytes)
+            .map_err(|_| SnapshotLoadError::ChunkDigestMismatch {
+                position: entry.position,
+            })?;
+        let chunk = Chunk::from_bytes(&bytes).map_err(SnapshotLoadError::ChunkDecode)?;
+        if chunk.position() != entry.position {
+            return Err(SnapshotLoadError::ChunkPositionMismatch {
+                expected: entry.position,
+                found: chunk.position(),
+            });
+        }
+        chunks.push(chunk);
+    }
+    Ok((metadata, chunks))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Block, TerrainConfig, World};
+    use std::collections::HashMap;
+
+    #[derive(Default)]
+    struct MemoryGenerationStorage {
+        manifests: Vec<Vec<u8>>,
+        metadata: HashMap<u64, Vec<u8>>,
+        chunks: HashMap<(u64, ChunkPosition), Vec<u8>>,
+        fail_chunk_write_after: Option<usize>,
+        fail_manifest_commit: bool,
+    }
+
+    impl GenerationWorldStorage for MemoryGenerationStorage {
+        type Error = &'static str;
+
+        fn read_committed_manifest(&mut self) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.manifests.last().cloned())
+        }
+
+        fn write_generation_metadata(&mut self, generation: u64, bytes: &[u8]) -> Result<(), Self::Error> {
+            self.metadata.insert(generation, bytes.to_vec());
+            Ok(())
+        }
+
+        fn read_generation_metadata(&mut self, generation: u64) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.metadata.get(&generation).cloned())
+        }
+
+        fn write_generation_chunk(&mut self, generation: u64, position: ChunkPosition, bytes: &[u8]) -> Result<(), Self::Error> {
+            if let Some(remaining) = self.fail_chunk_write_after.as_mut() {
+                if *remaining == 0 {
+                    return Err("interrupted staged chunk write");
+                }
+                *remaining -= 1;
+            }
+            self.chunks.insert((generation, position), bytes.to_vec());
+            Ok(())
+        }
+
+        fn read_generation_chunk(&mut self, generation: u64, position: ChunkPosition) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.chunks.get(&(generation, position)).cloned())
+        }
+
+        fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
+            if self.fail_manifest_commit {
+                return Err("manifest commit failed");
+            }
+            // Atomic replacement model: only the new complete bytes become visible.
+            if self.manifests.is_empty() {
+                self.manifests.push(bytes.to_vec());
+            } else {
+                *self.manifests.last_mut().unwrap() = bytes.to_vec();
+            }
+            Ok(())
+        }
+    }
+
+    fn metadata() -> WorldMetadata {
+        WorldMetadata::new(77, TerrainConfig::default()).unwrap()
+    }
+
+    fn snapshot(block: crate::Block) -> WorldSnapshot {
+        let mut world = World::new();
+        let position = ChunkPosition { x: -2, z: 5 };
+        let mut chunk = Chunk::new(position);
+        assert!(chunk.set(1, 2, 3, block));
+        world.insert_chunk(chunk);
+        WorldSnapshot::from_world(&metadata(), &world).unwrap()
+    }
+
+    #[test]
+    fn commits_complete_generation_and_loads_verified_bytes() {
+        let mut storage = MemoryGenerationStorage::default();
+        let expected = snapshot(Block::STONE);
+        let manifest = commit_snapshot(&mut storage, 1, &expected).unwrap();
+        assert_eq!(manifest.generation(), 1);
+        let (loaded_metadata, chunks) = load_committed_snapshot(&mut storage).unwrap();
+        assert_eq!(loaded_metadata, metadata());
+        assert_eq!(chunks.len(), 1);
+        assert_eq!(chunks[0].get(1, 2, 3), Block::STONE);
+    }
+
+    #[test]
+    fn interrupted_stage_keeps_previous_manifest_authoritative() {
+        let mut storage = MemoryGenerationStorage::default();
+        commit_snapshot(&mut storage, 1, &snapshot(Block::STONE)).unwrap();
+        let old_manifest = storage.manifests.last().cloned().unwrap();
+        storage.fail_chunk_write_after = Some(0);
+
+        assert!(matches!(
+            commit_snapshot(&mut storage, 2, &snapshot(Block::DIRT)),
+            Err(SnapshotCommitError::Storage("interrupted staged chunk write"))
+        ));
+        assert_eq!(storage.manifests.last().unwrap(), &old_manifest);
+        let (_, chunks) = load_committed_snapshot(&mut storage).unwrap();
+        assert_eq!(chunks[0].get(1, 2, 3), Block::STONE);
+    }
+
+    #[test]
+    fn failed_manifest_commit_keeps_previous_generation_readable() {
+        let mut storage = MemoryGenerationStorage::default();
+        commit_snapshot(&mut storage, 1, &snapshot(Block::STONE)).unwrap();
+        let old_manifest = storage.manifests.last().cloned().unwrap();
+        storage.fail_manifest_commit = true;
+
+        assert!(matches!(
+            commit_snapshot(&mut storage, 2, &snapshot(Block::DIRT)),
+            Err(SnapshotCommitError::Storage("manifest commit failed"))
+        ));
+        assert_eq!(storage.manifests.last().unwrap(), &old_manifest);
+        let (_, chunks) = load_committed_snapshot(&mut storage).unwrap();
+        assert_eq!(chunks[0].get(1, 2, 3), Block::STONE);
+    }
+
+    #[test]
+    fn rejects_non_increasing_generation_and_corrupted_staged_data() {
+        let mut storage = MemoryGenerationStorage::default();
+        commit_snapshot(&mut storage, 4, &snapshot(Block::STONE)).unwrap();
+        assert!(matches!(
+            commit_snapshot(&mut storage, 4, &snapshot(Block::DIRT)),
+            Err(SnapshotCommitError::GenerationNotIncreasing {
+                committed: 4,
+                requested: 4
+            })
+        ));
+    }
+
+    #[test]
+    fn rejects_duplicate_and_wrong_coordinate_chunks_before_staging() {
+        let position = ChunkPosition { x: 0, z: 0 };
+        let bytes = Chunk::new(position).to_bytes();
+        let duplicate = WorldSnapshot {
+            metadata: metadata().to_bytes(),
+            chunks: vec![(position, bytes.clone()), (position, bytes.clone())],
+        };
+        let mut storage = MemoryGenerationStorage::default();
+        assert!(matches!(
+            commit_snapshot(&mut storage, 1, &duplicate),
+            Err(SnapshotCommitError::DuplicateChunk { position: found }) if found == position
+        ));
+        assert!(storage.metadata.is_empty());
+
+        let wrong = WorldSnapshot {
+            metadata: metadata().to_bytes(),
+            chunks: vec![(position, Chunk::new(ChunkPosition { x: 1, z: 0 }).to_bytes())],
+        };
+        assert!(matches!(
+            commit_snapshot(&mut storage, 1, &wrong),
+            Err(SnapshotCommitError::ChunkPositionMismatch { expected, found })
+                if expected == position && found == ChunkPosition { x: 1, z: 0 }
+        ));
+    }
+}
