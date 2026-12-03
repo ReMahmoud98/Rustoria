@@ -52,6 +52,12 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeNextGpuRemoval(requireHandle(), positionOut);
     }
 
+    /** [samples, average microseconds, worst microseconds, estimated FPS × 1000]. */
+    public synchronized int[] frameMetrics() {
+        requireOwnerThread();
+        return nativeFrameMetrics(requireHandle());
+    }
+
     /** [chunk, mesh, particle, worker-estimate, total bytes, loaded chunks, meshes]. */
     public synchronized int[] memoryStats() {
         requireOwnerThread();
@@ -95,4 +101,5 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native boolean nativeReleaseMeshUpload(long handle, int x, int z);
     private static native boolean nativeNextGpuRemoval(long handle, int[] positionOut);
     private static native int[] nativeMemoryStats(long handle);
+    private static native int[] nativeFrameMetrics(long handle);
 }
