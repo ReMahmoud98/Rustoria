@@ -19,6 +19,7 @@ import javax.microedition.khronos.opengles.GL10;
 
 /** OpenGL ES 2.0 device probe rendering a touch-rotatable colored cube. */
 public final class GlesPreviewActivity extends Activity {
+    private static native float[] nativePreviewMesh();
     private GLSurfaceView surface;
     private CubeRenderer renderer;
     private float lastX;
@@ -29,7 +30,22 @@ public final class GlesPreviewActivity extends Activity {
         super.onCreate(state);
         surface = new GLSurfaceView(this);
         surface.setEGLContextClientVersion(2);
-        renderer = new CubeRenderer();
+        float[] meshData;
+        try {
+            System.loadLibrary("rustoria_engine");
+            meshData = nativePreviewMesh();
+            if (meshData == null || meshData.length == 0 || meshData.length % 18 != 0) {
+                throw new IllegalStateException("Rust returned an invalid preview mesh");
+            }
+        } catch (LinkageError | RuntimeException error) {
+            TextView unavailable = new TextView(this);
+            unavailable.setText("Rust mesh preview unavailable: " + error.getMessage());
+            unavailable.setTextColor(0xFFEFF5FA);
+            unavailable.setGravity(Gravity.CENTER);
+            setContentView(unavailable);
+            return;
+        }
+        renderer = new CubeRenderer(meshData);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
@@ -55,7 +71,7 @@ public final class GlesPreviewActivity extends Activity {
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
 
         TextView label = new TextView(this);
-        label.setText("RUSTORIA · OPENGL ES 2.0\nTouch and drag to rotate the cube");
+        label.setText("RUSTORIA · RUST GREEDY MESH → GLES2\nTouch and drag to rotate the voxel terrain");
         label.setTextColor(0xFFEFF5FA);
         label.setTextSize(14);
         label.setGravity(Gravity.CENTER);
@@ -90,28 +106,6 @@ public final class GlesPreviewActivity extends Activity {
                 "varying vec3 vColor;\n" +
                 "void main(){ gl_FragColor=vec4(vColor,1.0); }";
 
-        // Six faces, two triangles per face. Each vertex stores XYZ + RGB.
-        private static final float[] CUBE = {
-            // Front
-            -1,-1, 1, 0.20f,0.75f,0.64f,  1,-1, 1, 0.20f,0.75f,0.64f,  1, 1, 1, 0.20f,0.75f,0.64f,
-            -1,-1, 1, 0.20f,0.75f,0.64f,  1, 1, 1, 0.20f,0.75f,0.64f, -1, 1, 1, 0.20f,0.75f,0.64f,
-            // Back
-            1,-1,-1, 0.15f,0.48f,0.56f, -1,-1,-1, 0.15f,0.48f,0.56f, -1, 1,-1, 0.15f,0.48f,0.56f,
-            1,-1,-1, 0.15f,0.48f,0.56f, -1, 1,-1, 0.15f,0.48f,0.56f, 1, 1,-1, 0.15f,0.48f,0.56f,
-            // Left
-            -1,-1,-1, 0.25f,0.55f,0.42f, -1,-1, 1, 0.25f,0.55f,0.42f, -1, 1, 1, 0.25f,0.55f,0.42f,
-            -1,-1,-1, 0.25f,0.55f,0.42f, -1, 1, 1, 0.25f,0.55f,0.42f, -1, 1,-1, 0.25f,0.55f,0.42f,
-            // Right
-            1,-1, 1, 0.62f,0.72f,0.30f, 1,-1,-1, 0.62f,0.72f,0.30f, 1, 1,-1, 0.62f,0.72f,0.30f,
-            1,-1, 1, 0.62f,0.72f,0.30f, 1, 1,-1, 0.62f,0.72f,0.30f, 1, 1, 1, 0.62f,0.72f,0.30f,
-            // Top
-            -1, 1, 1, 0.35f,0.68f,0.90f, 1, 1, 1, 0.35f,0.68f,0.90f, 1, 1,-1, 0.35f,0.68f,0.90f,
-            -1, 1, 1, 0.35f,0.68f,0.90f, 1, 1,-1, 0.35f,0.68f,0.90f, -1, 1,-1, 0.35f,0.68f,0.90f,
-            // Bottom
-            -1,-1,-1, 0.58f,0.38f,0.24f, 1,-1,-1, 0.58f,0.38f,0.24f, 1,-1, 1, 0.58f,0.38f,0.24f,
-            -1,-1,-1, 0.58f,0.38f,0.24f, 1,-1, 1, 0.58f,0.38f,0.24f, -1,-1, 1, 0.58f,0.38f,0.24f
-        };
-
         private final FloatBuffer vertices;
         private final float[] projection = new float[16];
         private final float[] view = new float[16];
@@ -125,10 +119,10 @@ public final class GlesPreviewActivity extends Activity {
         private volatile float angleX = 24f;
         private volatile float angleY = -32f;
 
-        CubeRenderer() {
-            vertices = ByteBuffer.allocateDirect(CUBE.length * 4)
+        CubeRenderer(float[] meshData) {
+            vertices = ByteBuffer.allocateDirect(meshData.length * 4)
                     .order(ByteOrder.nativeOrder()).asFloatBuffer();
-            vertices.put(CUBE).position(0);
+            vertices.put(meshData).position(0);
         }
 
         void rotate(float dx, float dy) {
@@ -191,7 +185,7 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glEnableVertexAttribArray(colorLocation);
             GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_FLOAT,
                     false, 6 * 4, vertices);
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, CUBE.length / 6);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertices.limit() / 6);
             GLES20.glDisableVertexAttribArray(positionLocation);
             GLES20.glDisableVertexAttribArray(colorLocation);
         }
