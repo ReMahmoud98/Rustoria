@@ -122,8 +122,6 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     private Set<String> listWorldDocumentNames() throws Exception {
-        Uri worlds = DocumentsContract.buildDocumentUriUsingTree(
-                treeUri, "doc-2");
         // Resolve the world directory by walking the provider's visible tree.
         Uri rootChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, TestDocumentsProvider.ROOT_ID);
@@ -131,8 +129,11 @@ public final class WorldDocumentStorageInstrumentedTest {
         Uri worldsChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, DocumentsContract.getDocumentId(rustoria));
         Uri worldsDirectory = findChild(worldsChildren, "Worlds");
+        Uri worldDirectoryChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri, DocumentsContract.getDocumentId(worldsDirectory));
+        Uri worldDirectory = findChild(worldDirectoryChildren, "instrumented_world");
         Uri worldChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
-                treeUri, DocumentsContract.getDocumentId(findChild(worldsDirectory, "instrumented_world")));
+                treeUri, DocumentsContract.getDocumentId(worldDirectory));
 
         Set<String> names = new HashSet<>();
         try (Cursor cursor = context.getContentResolver().query(
