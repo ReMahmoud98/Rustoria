@@ -86,6 +86,22 @@ impl MeshBuildQueue {
         added
     }
 
+    /// Queues initial mesh work and loaded neighbors affected by chunk topology changes.
+    pub fn enqueue_topology_impact(&mut self, impact: ChunkTopologyImpact) -> usize {
+        let mut added = 0;
+        if let Some(position) = impact.chunk_to_build {
+            if self.enqueue(position) {
+                added += 1;
+            }
+        }
+        for position in impact.neighbors_to_remesh.into_iter().flatten() {
+            if self.enqueue(position) {
+                added += 1;
+            }
+        }
+        added
+    }
+
     /// Convenience API for callers that do not keep a reusable output buffer.
     pub fn take_budget(&mut self, budget: usize) -> Vec<ChunkPosition> {
         let mut result = Vec::with_capacity(budget.min(self.queued.len()));
@@ -475,6 +491,21 @@ mod tests {
         let mut queue = MeshBuildQueue::new(2);
         assert_eq!(queue.enqueue_edit_impact(impact), 2);
         assert_eq!(queue.len(), 2);
+    }
+
+    #[test]
+    fn topology_changes_schedule_new_chunk_and_affected_neighbors() {
+        let center = ChunkPosition { x: 0, z: 0 };
+        let east = ChunkPosition { x: 1, z: 0 };
+        let north = ChunkPosition { x: 0, z: -1 };
+        let impact = rustoria_world::ChunkTopologyImpact {
+            chunk_to_build: Some(center),
+            neighbors_to_remesh: [Some(east), None, Some(north), None],
+        };
+        let mut queue = MeshBuildQueue::new(3);
+        assert_eq!(queue.enqueue_topology_impact(impact), 3);
+        assert_eq!(queue.enqueue_topology_impact(impact), 0);
+        assert_eq!(queue.take_budget(3), vec![center, east, north]);
     }
 
     #[test]

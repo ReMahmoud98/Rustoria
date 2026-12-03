@@ -41,6 +41,15 @@ pub struct BlockEditResult {
     pub impact: BlockEditImpact,
 }
 
+/// Mesh work caused by a chunk entering or leaving the loaded world.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ChunkTopologyImpact {
+    /// The newly inserted chunk needs its initial mesh. None on removal.
+    pub chunk_to_build: Option<ChunkPosition>,
+    /// Loaded horizontal neighbors whose shared boundary visibility changed.
+    pub neighbors_to_remesh: [Option<ChunkPosition>; 4],
+}
+
 /// Owns loaded chunks. It does not perform generation, saving, or eviction.
 #[derive(Debug, Default)]
 pub struct World {
@@ -54,7 +63,21 @@ impl World {
 
     /// Insert or replace a chunk, using the position stored in that chunk.
     pub fn insert_chunk(&mut self, chunk: Chunk) -> Option<Chunk> {
-        self.chunks.insert(chunk.position(), chunk)
+        self.insert_chunk_with_impact(chunk).0
+    }
+
+    /// Insert a chunk and report its initial mesh plus loaded neighbors to remesh.
+    pub fn insert_chunk_with_impact(
+        &mut self,
+        chunk: Chunk,
+    ) -> (Option<Chunk>, ChunkTopologyImpact) {
+        let position = chunk.position();
+        let previous = self.chunks.insert(position, chunk);
+        let impact = ChunkTopologyImpact {
+            chunk_to_build: Some(position),
+            neighbors_to_remesh: self.loaded_horizontal_neighbors(position),
+        };
+        (previous, impact)
     }
 
     pub fn get_chunk(&self, position: ChunkPosition) -> Option<&Chunk> {
@@ -66,7 +89,41 @@ impl World {
     }
 
     pub fn remove_chunk(&mut self, position: ChunkPosition) -> Option<Chunk> {
-        self.chunks.remove(&position)
+        self.remove_chunk_with_impact(position).0
+    }
+
+    /// Remove a chunk and report loaded neighbors that now expose boundary faces.
+    pub fn remove_chunk_with_impact(
+        &mut self,
+        position: ChunkPosition,
+    ) -> (Option<Chunk>, ChunkTopologyImpact) {
+        let removed = self.chunks.remove(&position);
+        let impact = if removed.is_some() {
+            ChunkTopologyImpact {
+                chunk_to_build: None,
+                neighbors_to_remesh: self.loaded_horizontal_neighbors(position),
+            }
+        } else {
+            ChunkTopologyImpact::default()
+        };
+        (removed, impact)
+    }
+
+    fn loaded_horizontal_neighbors(
+        &self,
+        position: ChunkPosition,
+    ) -> [Option<ChunkPosition>; 4] {
+        let candidates = [
+            position.x.checked_sub(1).map(|x| ChunkPosition { x, z: position.z }),
+            position.x.checked_add(1).map(|x| ChunkPosition { x, z: position.z }),
+            position.z.checked_sub(1).map(|z| ChunkPosition { x: position.x, z }),
+            position.z.checked_add(1).map(|z| ChunkPosition { x: position.x, z }),
+        ];
+        let mut loaded = [None; 4];
+        for (slot, candidate) in loaded.iter_mut().zip(candidates) {
+            *slot = candidate.filter(|neighbor| self.chunks.contains_key(neighbor));
+        }
+        loaded
     }
 
     /// Read a block by world coordinates. Returns None if its chunk is not loaded
@@ -207,6 +264,34 @@ impl World {
 mod tests {
     use super::*;
     use crate::CHUNK_WIDTH;
+
+    #[test]
+    fn chunk_insert_and_remove_report_neighbor_mesh_work() {
+        let mut world = World::new();
+        let center = ChunkPosition { x: 0, z: 0 };
+        let east = ChunkPosition { x: 1, z: 0 };
+        let north = ChunkPosition { x: 0, z: -1 };
+        world.insert_chunk(Chunk::new(east));
+        world.insert_chunk(Chunk::new(north));
+
+        let (_, inserted) = world.insert_chunk_with_impact(Chunk::new(center));
+        assert_eq!(inserted.chunk_to_build, Some(center));
+        assert_eq!(
+            inserted.neighbors_to_remesh,
+            [Some(east), None, Some(north), None]
+        );
+
+        let (removed, removal) = world.remove_chunk_with_impact(center);
+        assert!(removed.is_some());
+        assert_eq!(removal.chunk_to_build, None);
+        assert_eq!(
+            removal.neighbors_to_remesh,
+            [Some(east), None, Some(north), None]
+        );
+
+        let (_, missing) = world.remove_chunk_with_impact(center);
+        assert_eq!(missing, ChunkTopologyImpact::default());
+    }
 
     #[test]
     fn reads_and_edits_blocks_across_loaded_chunks() {

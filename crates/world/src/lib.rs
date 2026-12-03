@@ -31,4 +31,4 @@ pub use persistence::{
 };
 pub use streaming::{plan_chunk_requests, ChunkPriority, ChunkRequest, StreamingConfig};
 pub use terrain::{TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator};
-pub use world::{BlockEditError, BlockEditImpact, BlockEditOutcome, BlockEditResult, World};
+pub use world::{BlockEditError, BlockEditImpact, BlockEditOutcome, BlockEditResult, ChunkTopologyImpact, World};
