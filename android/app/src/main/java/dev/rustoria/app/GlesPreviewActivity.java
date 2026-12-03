@@ -377,9 +377,9 @@ public final class GlesPreviewActivity extends Activity {
                 int previousBytes = existing == null ? 0 : existing.bytes;
                 if (packedLength > MAX_PACKED_MESH_BYTES) continue;
                 if (existing == null && chunks.size() >= MAX_GPU_RESIDENT_CHUNKS) break;
-                if (retiredBufferCount >= MAX_RETIRED_GPU_BUFFERS) {
-                    // Do not replace another live VBO until failed deletions
-                    // have drained; otherwise retired handles could grow forever.
+                if (retiredBufferCount > 0) {
+                    // Do not allocate more GPU storage while any failed delete
+                    // is outstanding. This bounds memory and prevents LRU churn.
                     break;
                 }
                 // Reserve the complete replacement payload while the previous
