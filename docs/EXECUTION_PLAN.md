@@ -32,9 +32,10 @@ counts as implementation.
 | ARMv7 Android build | Not started | NDK target and packaged 32-bit library proof |
 | Renderer and playable game | Not started | No selected backend, first frame, or gameplay loop yet |
 
-Latest completed persistence verification before the current follow-up change:
-CI run `47060523714` passed with 63 world tests. Any later code commit must
-receive its own green CI run before being marked verified.
+Latest persistence code verification: commit `3a7fcb2`, CI run `47060651632`,
+passed formatting, workspace checks, Clippy, and tests (63 world tests). The
+subsequent commits only update planning and README documentation. Any later
+code commit must receive its own green CI run before being marked verified.
 
 ## Ordered phases and acceptance gates
 
