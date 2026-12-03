@@ -150,14 +150,17 @@ impl WorldSaveQueue {
         if self.in_flight != Some(job) {
             return Err(SaveQueueError::StaleCompletion);
         }
-        self.in_flight = None;
+        // Check ticket availability before releasing the active slot. On exhaustion,
+        // the caller can still inspect/recover the same in-flight job without losing
+        // the requested follow-up.
+        if self.active_follow_up.is_some() && self.next_ticket.checked_add(1).is_none() {
+            return Err(SaveQueueError::TicketExhausted);
+        }
 
+        self.in_flight = None;
         let follow_up_queued = if let Some((world, reason)) = self.active_follow_up.take() {
             let ticket = self.next_ticket;
-            self.next_ticket = self
-                .next_ticket
-                .checked_add(1)
-                .ok_or(SaveQueueError::TicketExhausted)?;
+            self.next_ticket += 1;
             self.pending.push_back(SaveJob { world, ticket, reason });
             true
         } else {
@@ -245,6 +248,19 @@ mod tests {
         assert!(!outcome.succeeded);
         assert!(!outcome.follow_up_queued);
         assert!(queue.is_idle());
+    }
+
+    #[test]
+    fn ticket_exhaustion_does_not_drop_active_job_or_follow_up() {
+        let mut queue = WorldSaveQueue::new(1);
+        queue.request(WorldSaveKey(5), SaveReason::Autosave).unwrap();
+        let active = queue.take_next().unwrap();
+        queue.request(WorldSaveKey(5), SaveReason::Close).unwrap();
+        queue.next_ticket = u64::MAX;
+
+        assert_eq!(queue.finish(active, true), Err(SaveQueueError::TicketExhausted));
+        assert_eq!(queue.in_flight(), Some(active));
+        assert_eq!(queue.active_follow_up, Some((WorldSaveKey(5), SaveReason::Close)));
     }
 
     #[test]
