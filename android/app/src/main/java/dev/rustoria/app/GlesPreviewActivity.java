@@ -309,8 +309,11 @@ public final class GlesPreviewActivity extends Activity {
                 // Process old-world deletions before uploads: a coordinate may
                 // already have been regenerated and uploaded in this same tick.
                 drainRetiredGpuBuffers(96);
-                drainGpuRemovals(96);
-                drainMeshUploads(uploadBudget);
+                // Never upload a regenerated coordinate while an older
+                // deletion notification for that coordinate is still pending.
+                if (drainGpuRemovals(96)) {
+                    drainMeshUploads(uploadBudget);
+                }
             }
 
             Matrix.setLookAtM(view, 0, 0f, 0.55f, 4.8f, 0f, -0.15f, 0f, 0f, 1f, 0f);
@@ -471,27 +474,31 @@ public final class GlesPreviewActivity extends Activity {
             }
         }
 
-        private void drainGpuRemovals(int maximum) {
-            for (int i = 0; i < maximum; i++) {
-                if (!terrain.nextGpuRemoval(positionScratch)) break;
+        private boolean drainGpuRemovals(int maximum) {
+            int processed = 0;
+            for (; processed < maximum; processed++) {
+                if (!terrain.nextGpuRemoval(positionScratch)) return true;
                 long key = chunkKey(positionScratch[0], positionScratch[1]);
                 GpuChunk pending = chunks.get(key);
                 if (pending != null) {
                     // Do not drop the Rust notification or Java accounting if
                     // GLES rejects deletion; retry it on a later render tick.
-                    if (!clearGlErrors()) break;
+                    if (!clearGlErrors()) return false;
                     glBufferScratch[0] = pending.buffer;
                     GLES20.glDeleteBuffers(1, glBufferScratch, 0);
-                    if (GLES20.glGetError() != GLES20.GL_NO_ERROR) break;
+                    if (GLES20.glGetError() != GLES20.GL_NO_ERROR) return false;
                     chunks.remove(key);
                     gpuMeshBytes = Math.max(0, gpuMeshBytes - pending.bytes);
                 }
                 // A missing Java entry means this VBO was already evicted and
                 // deleted by the LRU path, so the notification is now obsolete.
                 if (!terrain.acknowledgeGpuRemoval(positionScratch[0], positionScratch[1])) {
-                    break;
+                    return false;
                 }
             }
+            // Conservatively defer uploads for one frame when the work budget
+            // was exhausted; the next call confirms whether the queue is empty.
+            return processed < maximum;
         }
 
         private boolean ensureGpuCapacity(int additionalBytes, long protectedKey) {
