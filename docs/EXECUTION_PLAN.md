@@ -127,3 +127,13 @@ A follow-up hardening pass also handles the case where cancellation races with a
 - `meshes_built` now counts validated results installed this tick; `mesh_jobs_submitted` reports accepted background jobs.
 - Regression tests were updated for asynchronous completion and stale-result validation. They have not been run. No build or CI was started.
 - Remaining: move terrain generation to an equally bounded worker handoff, account for worker-snapshot/result memory in the runtime budget, and connect validated CPU meshes to incremental GPU upload.
+
+
+### Bounded terrain generation worker integration
+- Added a fixed two-worker terrain generator with a two-job bounded input queue and bounded completion channel.
+- The worker receives the streaming manager's `GenerationJob` and cooperative cancellation token, generates an owned chunk, and returns the original job with its result.
+- `TerrainRuntime::tick` now drains completion results, validates the exact generation token through the manager, discards late cancelled chunks, and inserts accepted chunks only on the world-owning thread.
+- In-flight accounting includes active and queued jobs; the runtime never asks the manager for more jobs than the executor can retain. Submission is non-blocking, and unexpected saturation releases the manager slot so a still-desired chunk can be requested again on the next refresh.
+- Generation and meshing are now both off the tick's CPU path. World mutation, mesh-result validation, and mesh installation remain on the owner thread.
+- Tests were added/updated for async completion, cancellation, and lifecycle handling. They have not been run. No build or CI was started.
+- Remaining: measure and include worker-owned chunk snapshots/results in memory accounting, harden worker panic reporting, connect mesh output to incremental GPU upload, and validate sustained ARMv7 performance on-device.
