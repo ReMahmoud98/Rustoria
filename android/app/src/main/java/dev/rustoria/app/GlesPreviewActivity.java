@@ -344,7 +344,14 @@ public final class GlesPreviewActivity extends Activity {
                 glBufferScratch[0] = 0;
                 GLES20.glGenBuffers(1, glBufferScratch, 0);
                 int replacementBuffer = glBufferScratch[0];
-                if (replacementBuffer == 0) continue;
+                int generateError = GLES20.glGetError();
+                if (generateError != GLES20.GL_NO_ERROR || replacementBuffer == 0) {
+                    if (replacementBuffer != 0) {
+                        glBufferScratch[0] = replacementBuffer;
+                        GLES20.glDeleteBuffers(1, glBufferScratch, 0);
+                    }
+                    continue;
+                }
 
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, replacementBuffer);
                 int bindError = GLES20.glGetError();
@@ -421,10 +428,14 @@ public final class GlesPreviewActivity extends Activity {
                     }
                 }
                 if (oldest == null) return false;
-                chunks.remove(oldestKey);
-                gpuMeshBytes = Math.max(0, gpuMeshBytes - oldest.bytes);
+                // Keep the Java map, byte count, and Rust residency untouched
+                // unless GLES confirms that this VBO was actually deleted.
+                if (!clearGlErrors()) return false;
                 glBufferScratch[0] = oldest.buffer;
                 GLES20.glDeleteBuffers(1, glBufferScratch, 0);
+                if (GLES20.glGetError() != GLES20.GL_NO_ERROR) return false;
+                chunks.remove(oldestKey);
+                gpuMeshBytes = Math.max(0, gpuMeshBytes - oldest.bytes);
                 // Let Rust offer this still-resident CPU mesh again if it is
                 // needed after the camera moves back into range.
                 terrain.releaseMeshUpload(oldest.x, oldest.z);
