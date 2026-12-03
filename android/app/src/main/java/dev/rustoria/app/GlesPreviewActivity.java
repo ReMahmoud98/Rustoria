@@ -242,8 +242,12 @@ public final class GlesPreviewActivity extends Activity {
             long currentVsyncSequence = vsyncSequence;
             long elapsedVsyncs = currentVsyncSequence - consumedVsyncSequence;
             if (elapsedVsyncs > 0L) {
-                frameIntervalNanos = Math.min(250_000_000L,
-                        latestVsyncIntervalNanos * elapsedVsyncs);
+                // Saturate before multiplying so a long pause or a delayed
+                // callback cannot overflow the signed nanosecond counter.
+                long maximumIntervals = 250_000_000L / latestVsyncIntervalNanos;
+                frameIntervalNanos = elapsedVsyncs >= maximumIntervals
+                        ? 250_000_000L
+                        : latestVsyncIntervalNanos * elapsedVsyncs;
                 consumedVsyncSequence = currentVsyncSequence;
             } else if (lastFrameNanos != 0L) {
                 // Fallback for the initial frame before Choreographer has
