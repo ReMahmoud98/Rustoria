@@ -4,9 +4,7 @@
 //! Android backends should map these logical files through the user's SAF folder
 //! grant; this module never constructs Android or filesystem paths.
 
-use crate::{
-    Chunk, ChunkCodecError, ChunkPosition, World, WorldMetadata, WorldMetadataError,
-};
+use crate::{Chunk, ChunkCodecError, ChunkPosition, World, WorldMetadata, WorldMetadataError};
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum WorldFile {
@@ -31,14 +29,18 @@ pub trait WorldStorage {
 pub enum WorldPersistenceError<E> {
     Storage(E),
     MissingMetadata,
-    MissingChunk { position: ChunkPosition },
+    MissingChunk {
+        position: ChunkPosition,
+    },
     MetadataDecode(WorldMetadataError),
     ChunkDecode(ChunkCodecError),
     ChunkPositionMismatch {
         expected: ChunkPosition,
         found: ChunkPosition,
     },
-    DuplicateChunkPosition { position: ChunkPosition },
+    DuplicateChunkPosition {
+        position: ChunkPosition,
+    },
 }
 
 /// Save metadata and every currently loaded chunk.
@@ -310,7 +312,9 @@ mod tests {
                 .write_atomic(WorldFile::Chunk(position), &Chunk::new(position).to_bytes())
                 .unwrap();
         }
-        storage.write_atomic(WorldFile::Metadata, &metadata().to_bytes()).unwrap();
+        storage
+            .write_atomic(WorldFile::Metadata, &metadata().to_bytes())
+            .unwrap();
 
         let (_, world) = load_world(&storage).unwrap();
         assert_eq!(
