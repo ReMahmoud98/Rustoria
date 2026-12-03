@@ -13,9 +13,6 @@ use crate::{
     TerrainMemoryStats, TerrainRuntime, TerrainTickReport, MAX_PACKED_MESH_BYTES_PER_CHUNK,
 };
 
-/// One native world session. All methods require exclusive mutable access,
-/// which makes the owning-thread rule explicit and avoids cross-thread world
-/// mutation from Java or GLES callbacks.
 /// Native preview GPU budget, kept in sync with the Android GLES renderer.
 pub const MAX_GPU_MESH_BYTES: usize = 24 * 1024 * 1024;
 /// Keep one maximum-sized replacement slot free under the fixed GPU budget.
@@ -23,6 +20,9 @@ pub const MAX_GPU_RESIDENT_CHUNKS: usize =
     MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_BYTES_PER_CHUNK - 1;
 const MAX_PENDING_GPU_REMOVALS: usize = MAX_GPU_RESIDENT_CHUNKS;
 
+/// One native world session. All methods require exclusive mutable access,
+/// which makes the owning-thread rule explicit and avoids cross-thread world
+/// mutation from Java or GLES callbacks.
 pub struct NativeTerrainSession {
     runtime: TerrainRuntime,
     mesh_positions: Vec<ChunkPosition>,
