@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import android.content.Context;
+import android.content.Intent;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
@@ -40,11 +41,21 @@ public final class WorldDocumentStorageInstrumentedTest {
         TestDocumentsProvider.reset(context);
         treeUri = DocumentsContract.buildTreeDocumentUri(
                 TestDocumentsProvider.AUTHORITY, TestDocumentsProvider.ROOT_ID);
+        // Simulate the temporary read/write grant returned by ACTION_OPEN_DOCUMENT_TREE.
+        // The instrumentation runs against the target app UID, so grant the tree to it.
+        Context targetContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        context.grantUriPermission(
+                targetContext.getPackageName(),
+                treeUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         storage = new WorldDocumentStorage(context, treeUri, "instrumented_world");
     }
 
     @After
     public void tearDown() {
+        context.revokeUriPermission(
+                treeUri,
+                Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         TestDocumentsProvider.setDenyAccess(context, false);
         TestDocumentsProvider.setFailInstall(context, false);
         TestDocumentsProvider.setFailRollback(context, false);
