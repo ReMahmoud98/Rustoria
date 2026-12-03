@@ -21,6 +21,7 @@ pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOB
 pub use native_session::NativeTerrainSession;
 pub use terrain_runtime::{
     PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
+    MAX_PACKED_MESH_BYTES_PER_CHUNK,
 };
 
 #[cfg(any(target_os = "android", test))]
@@ -324,7 +325,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshU
     if env.get_array_length(&position_out).unwrap_or(0) < 2 { return 0; }
     let output_buffer = JByteBuffer::from(output_buffer);
     let Ok(output_capacity) = env.get_direct_buffer_capacity(&output_buffer) else { return 0; };
-    if output_capacity < 1_500_000 { return 0; }
+    if output_capacity < MAX_PACKED_MESH_BYTES_PER_CHUNK as i32 { return 0; }
     let Ok(output_address) = env.get_direct_buffer_address(&output_buffer) else { return 0; };
     if output_address.is_null() { return 0; }
     let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
