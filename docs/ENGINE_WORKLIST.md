@@ -84,7 +84,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - The renderer also suppresses re-upload of an LRU-evicted coordinate for the remainder of the current upload drain, preventing the same sorted upload batch from immediately undoing its own eviction. The mesh is eligible again on the next tick.
 - GPU uploads are now restricted to the 15 nearest chunk meshes around the current center. This is derived from the 24 MiB GPU budget and the 1.5 MB per-chunk maximum, leaving one full replacement slot. The session queues deletion for chunks that leave this selected set, while retaining their CPU meshes for later camera movement; this prevents the old all-chunks/LRU reupload churn.
 - A pending GPU-removal notification now blocks new mesh uploads until the deletion queue is fully drained. This prevents a delayed deletion for an old chunk incarnation from deleting a newly uploaded VBO at the same coordinates.
-- The Rust GPU-removal queue is capped at the session's 96-chunk bound. When saturated, mesh-upload allowance is set to zero until GLES drains notifications, preventing unbounded stale residency bookkeeping.
+- The Rust GPU-removal queue is capped at the 15-chunk GPU-resident set. When saturated, mesh-upload allowance is set to zero until GLES drains notifications, preventing unbounded stale residency bookkeeping.
 - Added an unexecuted regression case for GPU-removal queue saturation and upload backpressure. All validation remains pending because builds/tests/CI are still intentionally paused.
 
 - GPU-removal delivery is now transactional across JNI: Rust peeks the queued coordinate, Java receives it, and Rust removes the queue entry only after the JNI array copy succeeds. A failed copy leaves the notification available for retry.
@@ -107,7 +107,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - ChunkStreamingManager now reuses its request vector, desired-position set, tracked map, and generation queue; World exposes an unsorted reusable chunk-coordinate copy for hot-path eviction scans while preserving the sorted public API.
 - Out-of-range and memory-pressure eviction scans no longer allocate candidate vectors, and mesh impact propagation no longer allocates temporary vectors.
 - Runtime startup now reserves the bounded world-chunk and mesh maps up front, avoiding repeated map growth while the resident set fills.
-- The Android GPU chunk map now reserves 128 entries up front for the session's 96-chunk resident ceiling, avoiding HashMap growth during ordinary upload bursts.
+- The Android GPU chunk map and same-frame eviction set reserve 32 entries for the 15-chunk GPU-resident ceiling, avoiding HashMap/HashSet growth during ordinary upload bursts.
 - The first direct-buffer allocation now fails closed on native-memory exhaustion: upload stops without acknowledging the Rust mesh, leaving it eligible for a later retry.
 - Runtime tick now reuses preallocated buffers for generation completions/jobs, mesh completions, pending mesh positions, and chunk-coordinate scans. Worker-pool drain APIs accept caller-owned vectors.
 - Chunk streaming refresh reuses its request vector and desired-position set; the public sorted coordinate API retains its behavior while runtime eviction uses an unsorted reusable snapshot.
