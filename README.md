@@ -6,7 +6,9 @@ The long-term design aims to recreate selected gameplay systems associated with 
 
 ## Current status
 
-**Prototype 0.1 — world-core and persistence foundations.** The repository contains dependency-light Rust crates for the engine facade, voxel-world primitives, versioned world/chunk codecs, save/load orchestration, and a desktop/test filesystem adapter. Android SAF storage and ARMv7 packaging are not implemented yet. This is not a playable game or an Android APK.
+**Prototype 0.1 — engine foundations and Android shell.** The repository contains Rust crates for voxel-world primitives, versioned world/chunk codecs, save/load orchestration, and a desktop/test filesystem adapter. The Android ARMv7 diagnostic APK now has a Rustoria-branded landing screen and launcher icon, and attempts a JNI smoke check at startup.
+
+This is **not a playable game**: there is no renderer, first 3D frame, world creation/list, player, gameplay loop, or Android save integration yet. The current home screen is a progress/status shell, not a finished game menu. Android shared-storage access must use SAF; world data must stay in the user's selected shared internal-storage folder under `Rustoria/`, never `Android/data` or app-private storage.
 
 ## Workspace
 
@@ -27,7 +29,7 @@ cargo test --workspace
 cargo check --workspace
 ```
 
-Android cross-compilation is not configured as a finished pipeline yet. The desktop filesystem adapter is excluded from Android builds; Android must use the SAF-backed storage adapter under the user's selected shared internal-storage folder. See `docs/ANDROID_STORAGE.md` and the Android notes before attempting an APK build.
+The Android debug APK is built by the GitHub Actions workflow. A successful CI package check does not prove the app works on a physical phone; ARMv7 installation, JNI loading, and lifecycle behavior still require device testing. Android world storage is not implemented yet. See `docs/ANDROID_STORAGE.md` and `docs/ANDROID_ARMV7.md`.
 
 ## Principles
 
