@@ -65,12 +65,12 @@ impl ChunkMesh {
 /// until a world-aware neighboring-chunk mesher is connected.
 pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
     const FACES: [([[u8; 3]; 4], [i32; 3]); 6] = [
-        ([[0,0,1],[1,0,1],[1,1,1],[0,1,1]], [0,0,1]),
-        ([[1,0,0],[0,0,0],[0,1,0],[1,1,0]], [0,0,-1]),
-        ([[0,0,0],[0,0,1],[0,1,1],[0,1,0]], [-1,0,0]),
-        ([[1,0,1],[1,0,0],[1,1,0],[1,1,1]], [1,0,0]),
-        ([[0,1,1],[1,1,1],[1,1,0],[0,1,0]], [0,1,0]),
-        ([[0,0,0],[1,0,0],[1,0,1],[0,0,1]], [0,-1,0]),
+        ([[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], [0, 0, 1]),
+        ([[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], [0, 0, -1]),
+        ([[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], [-1, 0, 0]),
+        ([[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], [1, 0, 0]),
+        ([[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], [0, 1, 0]),
+        ([[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], [0, -1, 0]),
     ];
     const TRIANGLE: [u32; 6] = [0, 1, 2, 0, 2, 3];
 
@@ -93,11 +93,14 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
                     let nx = x as i32 + normal[0];
                     let ny = y as i32 + normal[1];
                     let nz = z as i32 + normal[2];
-                    let neighbor_is_air = nx < 0 || ny < 0 || nz < 0
+                    let neighbor_is_air = nx < 0
+                        || ny < 0
+                        || nz < 0
                         || nx >= CHUNK_WIDTH as i32
                         || ny >= CHUNK_HEIGHT as i32
                         || nz >= CHUNK_DEPTH as i32
-                        || chunk.get(nx as usize, ny as usize, nz as usize)
+                        || chunk
+                            .get(nx as usize, ny as usize, nz as usize)
                             .map_or(true, Block::is_air);
                     if !neighbor_is_air {
                         continue;
@@ -114,7 +117,8 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
                             color,
                         });
                     }
-                    mesh.indices.extend(TRIANGLE.iter().map(|index| base + index));
+                    mesh.indices
+                        .extend(TRIANGLE.iter().map(|index| base + index));
                 }
             }
         }
@@ -187,6 +191,9 @@ mod tests {
         let mut chunk = Chunk::new(ChunkPosition::default());
         assert!(chunk.set(0, 0, 0, Block::STONE));
         let mesh = build_chunk_mesh(&chunk);
-        assert!(mesh.indices.iter().all(|index| (*index as usize) < mesh.vertices.len()));
+        assert!(mesh
+            .indices
+            .iter()
+            .all(|index| (*index as usize) < mesh.vertices.len()));
     }
 }
