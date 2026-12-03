@@ -63,10 +63,10 @@ impl WorldStorage for FsWorldStorage {
         };
         let mut bytes = Vec::with_capacity(maximum);
         input.by_ref().take(maximum as u64 + 1).read_to_end(&mut bytes)?;
-        if bytes.len() > maximum {
+        if bytes.len() != maximum {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "world file exceeds its format-specific size limit",
+                "world file does not match its exact encoded size",
             ));
         }
         Ok(Some(bytes))
@@ -215,6 +215,21 @@ mod tests {
         let (_, reloaded) = load_world(&mut storage).unwrap();
         assert_eq!(reloaded.get_block(-29, 8, 84), Some(Block::DIRT));
 
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn filesystem_writer_rejects_invalid_size_without_replacing_good_file() {
+        let directory = temporary_world_directory();
+        let mut storage = FsWorldStorage::new(&directory);
+        let valid = crate::WorldMetadata::default_for_seed(9).to_bytes();
+        storage.write_atomic(WorldFile::Metadata, &valid).unwrap();
+
+        assert_eq!(
+            storage.write_atomic(WorldFile::Metadata, &[1, 2, 3]).unwrap_err().kind(),
+            io::ErrorKind::InvalidData
+        );
+        assert_eq!(storage.read(WorldFile::Metadata).unwrap(), Some(valid.to_vec()));
         fs::remove_dir_all(directory).unwrap();
     }
 
