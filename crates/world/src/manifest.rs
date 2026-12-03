@@ -384,6 +384,25 @@ mod tests {
     }
 
     #[test]
+    fn rejects_manifest_inventory_over_limit_before_allocating_entries() {
+        let mut bytes = WorldManifest::new(1, b"metadata", Vec::new())
+            .unwrap()
+            .to_bytes();
+        bytes[24..28].copy_from_slice(&((MAX_MANIFEST_CHUNKS as u32) + 1).to_le_bytes());
+        let trailer = bytes.len() - WORLD_MANIFEST_TRAILER_SIZE;
+        let digest = digest64(&bytes[..trailer]);
+        bytes[trailer..].copy_from_slice(&digest.to_le_bytes());
+
+        assert_eq!(
+            WorldManifest::from_bytes(&bytes),
+            Err(WorldManifestError::TooManyChunks {
+                found: MAX_MANIFEST_CHUNKS + 1,
+                maximum: MAX_MANIFEST_CHUNKS,
+            })
+        );
+    }
+
+    #[test]
     fn rejects_unknown_header_values_and_unsorted_entries() {
         let manifest = WorldManifest::new(
             2,
