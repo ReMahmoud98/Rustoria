@@ -280,10 +280,25 @@ final class WorldDocumentStorage {
     }
 
     private void writeAtomic(String name, byte[] bytes) throws IOException {
-        if (bytes != null && bytes.length > maximumFileBytes(name)) {
-            throw new IOException("World file exceeds its format-specific size limit: " + name);
+        if (bytes == null) throw new IOException("Cannot write null world file data.");
+        int minimum = minimumFileBytes(name);
+        int maximum = maximumFileBytes(name);
+        if (bytes.length < minimum || bytes.length > maximum) {
+            throw new IOException("World file does not match its format-specific size bounds: " + name);
         }
         replacement.replace(name, bytes);
+    }
+
+    private static int minimumFileBytes(String name) throws IOException {
+        if ("world.manifest".equals(name)) return 28 + 8;
+        if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
+            return WORLD_METADATA_BYTES;
+        }
+        if (CHUNK_NAME.matcher(name).matches()
+                || GENERATION_CHUNK_NAME.matcher(name).matches()) {
+            return CHUNK_FILE_BYTES;
+        }
+        throw new IOException("Unsupported world storage file name.");
     }
 
     private static int maximumFileBytes(String name) throws IOException {
