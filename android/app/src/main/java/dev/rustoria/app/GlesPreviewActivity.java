@@ -124,7 +124,11 @@ public final class GlesPreviewActivity extends Activity {
                 "void main(){ gl_FragColor=vec4(vColor,1.0); }";
 
         private static final int MAX_GPU_MESH_BYTES = 24 * 1024 * 1024;
+        private static final int MAX_RETIRED_GPU_BUFFERS = 96;
         private final java.util.HashMap<Long, GpuChunk> chunks = new java.util.HashMap<>();
+        // Failed deletes remain accounted until GLES confirms their retirement.
+        private final java.util.ArrayList<RetiredGpuBuffer> retiredBuffers =
+                new java.util.ArrayList<>();
         private int gpuMeshBytes;
         private long frameNumber;
         private final float[] projection = new float[16];
@@ -181,13 +185,18 @@ public final class GlesPreviewActivity extends Activity {
 
         /** Releases only objects owned by the currently active EGL context. */
         private void releaseGpuResources() {
-            if (!chunks.isEmpty()) {
-                int[] buffers = new int[chunks.size()];
+            int bufferCount = chunks.size() + retiredBuffers.size();
+            if (bufferCount > 0) {
+                int[] buffers = new int[bufferCount];
                 int index = 0;
                 for (GpuChunk chunk : chunks.values()) buffers[index++] = chunk.buffer;
+                for (RetiredGpuBuffer retired : retiredBuffers) {
+                    buffers[index++] = retired.buffer;
+                }
                 GLES20.glDeleteBuffers(buffers.length, buffers, 0);
-                chunks.clear();
             }
+            chunks.clear();
+            retiredBuffers.clear();
             gpuMeshBytes = 0;
             if (program != 0) {
                 GLES20.glDeleteProgram(program);
@@ -212,7 +221,9 @@ public final class GlesPreviewActivity extends Activity {
             maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
             consumedVsyncSequence = vsyncSequence;
             chunks.clear();
+            retiredBuffers.clear();
             gpuMeshBytes = 0;
+            program = 0;
             GLES20.glClearColor(0.04f, 0.06f, 0.10f, 1f);
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
 
@@ -297,6 +308,7 @@ public final class GlesPreviewActivity extends Activity {
                 maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
                 // Process old-world deletions before uploads: a coordinate may
                 // already have been regenerated and uploaded in this same tick.
+                drainRetiredGpuBuffers(96);
                 drainGpuRemovals(96);
                 drainMeshUploads(uploadBudget);
             }
@@ -353,6 +365,11 @@ public final class GlesPreviewActivity extends Activity {
                 GpuChunk existing = chunks.get(key);
                 int previousBytes = existing == null ? 0 : existing.bytes;
                 if (packedLength > MAX_PACKED_MESH_BYTES) continue;
+                if (existing != null && retiredBuffers.size() >= MAX_RETIRED_GPU_BUFFERS) {
+                    // Do not replace another live VBO until failed deletions
+                    // have drained; otherwise retired handles could grow forever.
+                    continue;
+                }
                 // Reserve the complete replacement payload while the previous
                 // VBO remains valid. This keeps failed updates transactional.
                 if (!ensureGpuCapacity(packedLength, key)) continue;
@@ -399,13 +416,19 @@ public final class GlesPreviewActivity extends Activity {
                 GpuChunk uploaded = new GpuChunk(positionScratch[0], positionScratch[1],
                         replacementBuffer, packedLength / 6, packedLength, frameNumber);
                 chunks.put(key, uploaded);
-                gpuMeshBytes -= previousBytes;
                 gpuMeshBytes += packedLength;
                 // Delete the old VBO only after Rust and GLES both accepted
-                // the replacement; the previous buffer stays valid on failure.
+                // the replacement. If deletion fails, retain its handle and
+                // payload charge until a later GL-thread retry succeeds.
                 if (existing != null) {
                     glBufferScratch[0] = existing.buffer;
                     GLES20.glDeleteBuffers(1, glBufferScratch, 0);
+                    if (GLES20.glGetError() == GLES20.GL_NO_ERROR) {
+                        gpuMeshBytes = Math.max(0, gpuMeshBytes - previousBytes);
+                    } else {
+                        retiredBuffers.add(new RetiredGpuBuffer(
+                                existing.buffer, previousBytes));
+                    }
                 }
             }
         }
@@ -416,6 +439,18 @@ public final class GlesPreviewActivity extends Activity {
                 if (GLES20.glGetError() == GLES20.GL_NO_ERROR) return true;
             }
             return false;
+        }
+
+        private void drainRetiredGpuBuffers(int maximum) {
+            for (int i = retiredBuffers.size() - 1; i >= 0 && maximum > 0; i--, maximum--) {
+                if (!clearGlErrors()) break;
+                RetiredGpuBuffer retired = retiredBuffers.get(i);
+                glBufferScratch[0] = retired.buffer;
+                GLES20.glDeleteBuffers(1, glBufferScratch, 0);
+                if (GLES20.glGetError() != GLES20.GL_NO_ERROR) continue;
+                retiredBuffers.remove(i);
+                gpuMeshBytes = Math.max(0, gpuMeshBytes - retired.bytes);
+            }
         }
 
         private void drainGpuRemovals(int maximum) {
@@ -471,6 +506,16 @@ public final class GlesPreviewActivity extends Activity {
 
         private static long chunkKey(int x, int z) {
             return (((long) x) << 32) ^ (z & 0xFFFF_FFFFL);
+        }
+
+        private static final class RetiredGpuBuffer {
+            final int buffer;
+            final int bytes;
+
+            RetiredGpuBuffer(int buffer, int bytes) {
+                this.buffer = buffer;
+                this.bytes = bytes;
+            }
         }
 
         private static final class GpuChunk {
