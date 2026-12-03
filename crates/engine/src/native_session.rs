@@ -258,6 +258,59 @@ mod tests {
     }
 
     #[test]
+    fn unacknowledged_mesh_upload_is_offered_again_after_next_tick() {
+        let mut session = NativeTerrainSession::new(21);
+        let position = ChunkPosition { x: 3, z: -2 };
+        let mesh = crate::renderer::ChunkMesh {
+            vertices: vec![
+                crate::renderer::PackedMeshVertex { position: [0, 0, 0], color: [1, 2, 3] },
+                crate::renderer::PackedMeshVertex { position: [1, 0, 0], color: [1, 2, 3] },
+                crate::renderer::PackedMeshVertex { position: [0, 1, 0], color: [1, 2, 3] },
+            ],
+            indices: vec![0, 1, 2],
+        };
+        session.runtime.meshes.insert(position, mesh);
+        session.runtime.mesh_revisions.insert(position, 4);
+        session.mesh_positions.push(position);
+
+        assert_eq!(
+            session.with_next_mesh_upload(|uploaded, bytes| (uploaded, bytes.len())),
+            Some((position, 18))
+        );
+        // Simulate GLES upload failure: deliberately do not acknowledge.
+        session.tick(ChunkPosition::default());
+        assert_eq!(
+            session.with_next_mesh_upload(|uploaded, bytes| (uploaded, bytes.len())),
+            Some((position, 18))
+        );
+    }
+
+    #[test]
+    fn acknowledged_mesh_upload_is_not_repeated_without_a_revision_change() {
+        let mut session = NativeTerrainSession::new(22);
+        let position = ChunkPosition { x: -3, z: 2 };
+        let mesh = crate::renderer::ChunkMesh {
+            vertices: vec![
+                crate::renderer::PackedMeshVertex { position: [0, 0, 0], color: [4, 5, 6] },
+                crate::renderer::PackedMeshVertex { position: [1, 0, 0], color: [4, 5, 6] },
+                crate::renderer::PackedMeshVertex { position: [0, 1, 0], color: [4, 5, 6] },
+            ],
+            indices: vec![0, 1, 2],
+        };
+        session.runtime.meshes.insert(position, mesh);
+        session.runtime.mesh_revisions.insert(position, 9);
+        session.mesh_positions.push(position);
+
+        assert_eq!(
+            session.with_next_mesh_upload(|uploaded, bytes| (uploaded, bytes.len())),
+            Some((position, 18))
+        );
+        assert!(session.acknowledge_mesh_upload(position));
+        session.tick(ChunkPosition::default());
+        assert_eq!(session.with_next_mesh_upload(|uploaded, _| uploaded), None);
+    }
+
+    #[test]
     fn gpu_removal_is_retained_until_explicit_acknowledgement() {
         let mut session = NativeTerrainSession::new(11);
         let position = ChunkPosition { x: 4, z: -3 };
