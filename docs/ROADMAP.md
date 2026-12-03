@@ -57,8 +57,8 @@ This is the project-wide execution backlog. A checkbox is marked complete only a
 - [ ] Track individual dirty block positions.
 - [x] Add tested per-chunk allocated block-payload byte reporting.
 - [ ] Track chunk revisions for save invalidation (implemented; awaiting CI).
-- [ ] Connect revision changes to mesh invalidation.
-- [ ] Add neighbor lookup across chunk boundaries.
+- [ ] Connect revision changes to mesh invalidation (world edit API now returns loaded-neighbor invalidation hints; awaiting CI).
+- [ ] Add neighbor lookup across chunk boundaries (horizontal edge-neighbor detection implemented in edit impact; awaiting CI).
 - [ ] Add safe block edit API (world-level API implemented; awaiting CI).
 - [ ] Add block metadata/state representation.
 - [ ] Add biome and dimension identifiers.
