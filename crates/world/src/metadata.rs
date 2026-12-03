@@ -121,7 +121,10 @@ mod tests {
     fn default_metadata_round_trips() {
         let metadata = WorldMetadata::default_for_seed(42);
         assert_eq!(metadata.terrain_config, TerrainConfig::default());
-        assert_eq!(WorldMetadata::from_bytes(&metadata.to_bytes()), Ok(metadata));
+        assert_eq!(
+            WorldMetadata::from_bytes(&metadata.to_bytes()),
+            Ok(metadata)
+        );
     }
 
     #[test]
