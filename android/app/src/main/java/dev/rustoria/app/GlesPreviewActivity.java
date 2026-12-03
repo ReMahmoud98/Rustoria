@@ -131,8 +131,7 @@ public final class GlesPreviewActivity extends Activity {
         private final float[] mvp = new float[16];
         // One bounded reusable transfer buffer avoids a new JNI byte[] and a second copy per mesh.
         private static final int MAX_PACKED_MESH_BYTES = 1_500_000;
-        private final ByteBuffer uploadBuffer = ByteBuffer.allocateDirect(MAX_PACKED_MESH_BYTES)
-                .order(ByteOrder.nativeOrder());
+        private ByteBuffer uploadBuffer;
         private final int[] positionScratch = new int[2];
         private final int[] glBufferScratch = new int[1];
         private NativeTerrainBridge terrain;
@@ -309,6 +308,12 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         private void drainMeshUploads(int maximum) {
+            if (maximum <= 0) return;
+            // Allocate the bounded transfer buffer only when the first mesh is ready.
+            if (uploadBuffer == null) {
+                uploadBuffer = ByteBuffer.allocateDirect(MAX_PACKED_MESH_BYTES)
+                        .order(ByteOrder.nativeOrder());
+            }
             for (int i = 0; i < maximum; i++) {
                 uploadBuffer.clear();
                 int packedLength = terrain.nextMeshUploadInto(positionScratch, uploadBuffer);
