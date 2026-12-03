@@ -54,7 +54,7 @@ public final class AtomicDocumentReplacementTest {
 
         @Override
         public Document rename(Document document, String newName) throws IOException {
-            if (TARGET.equals(newName) && document.name.equals(TARGET) && failMoveCurrent) {
+            if ((TARGET + ".bak").equals(newName) && document.name.equals(TARGET) && failMoveCurrent) {
                 throw new IOException("injected original-to-backup failure");
             }
             if (TARGET.equals(newName) && document.name.endsWith(".tmp") && returnNullInstall) {
