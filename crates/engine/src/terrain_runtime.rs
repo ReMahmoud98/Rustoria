@@ -462,7 +462,7 @@ mod tests {
         }
         let center = ChunkPosition::default();
         assert!(runtime.world().get_chunk(center).is_some());
-        let edit = runtime.set_block(1, 2, 1, Block::STONE).unwrap();
+        let edit = runtime.set_block(1, 63, 1, Block::STONE).unwrap();
         assert!(matches!(
             edit.outcome,
             rustoria_world::BlockEditOutcome::Changed { .. }
@@ -514,7 +514,7 @@ mod tests {
         assert!(runtime.world().get_chunk(remote_center).is_some());
 
         let world_x = remote_center.x * 16 + 1;
-        runtime.set_block(world_x, 2, 1, Block::STONE).unwrap();
+        runtime.set_block(world_x, 63, 1, Block::STONE).unwrap();
         runtime.apply_performance_settings(PerformanceSettings {
             memory_budget_bytes: 64 * 1024,
             ..PerformanceSettings::default()
