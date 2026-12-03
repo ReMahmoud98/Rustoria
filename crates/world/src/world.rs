@@ -178,6 +178,13 @@ impl World {
         }
     }
 
+    /// Returns loaded chunk coordinates in stable lexicographic order.
+    pub fn chunk_positions(&self) -> Vec<ChunkPosition> {
+        let mut positions: Vec<_> = self.chunks.keys().copied().collect();
+        positions.sort_unstable_by_key(|position| (position.x, position.z));
+        positions
+    }
+
     pub fn chunk_count(&self) -> usize {
         self.chunks.len()
     }
