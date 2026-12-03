@@ -4,7 +4,7 @@ The ordered phase sequence, exit criteria, and current milestone snapshot are ma
 
 A checkbox is marked complete only after code exists and the relevant checks pass. Android and ARMv7 runtime tasks require a physical target-device test before completion.
 
-## Current milestone: branded Android shell and ARMv7 smoke test
+## Current milestone: SAF/JNI bridge validation and first playable-world path
 
 - [x] Add Rust Android target armv7-linux-androideabi to CI.
 - [x] Build the Rust engine as an ARMv7 Android shared library.
@@ -141,7 +141,7 @@ Verification evidence:
 - [x] Save chunk data individually and save dirty chunks by revision.
 - [x] Add SAF shared-storage root picker, persist read/write URI permission, and prepare Rustoria/Worlds, Mods, and Backups folders.
 - [x] Implement initial SAF document read/write adapter for metadata/chunk files.
-- [ ] Validate JNI-backed Rust `WorldStorage` adapter and native save/load diagnostic in CI (latest run pending).
+- [x] Validate JNI-backed Rust `WorldStorage` adapter, JNI exports, and native save/load diagnostic build in CI (runs 47076778747 and 47076817898 passed).
 - [ ] Run the isolated SAF/JNI diagnostic on a physical ARMv7 device and verify provider rename/rollback behavior.\n- [ ] Invoke the bridge from the real world lifecycle and verify end-to-end read/write on device.
 - [ ] Add whole-world journal/manifest transaction and crash recovery.
 - [ ] Save player state and add autosave scheduling.
@@ -149,7 +149,7 @@ Verification evidence:
 - [ ] Add world format migration strategy.
 - [ ] Benchmark chunk compression.
 
-Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Java SAF adapter is callable from Rust through a JNI `WorldStorage` implementation. The home screen now exposes an isolated `Worlds/jni_storage_check` diagnostic action that exercises Rust save/load through SAF. CI for the latest Java rollback hardening is pending; the diagnostic still needs a physical-device run. It is not connected to gameplay world creation/autosave, so end-to-end player world saving/loading is not implemented.
+Storage constraint: world files must be saved in the user's selected shared internal-storage folder under Rustoria/. Never silently use Android/data or app-private /data/user/0. SAF and persisted URI permissions are required. The Java SAF adapter is callable from Rust through a JNI `WorldStorage` implementation. The home screen now exposes an isolated `Worlds/jni_storage_check` diagnostic action that exercises Rust save/load through SAF. Rust tests, Clippy, ARMv7 cross-build, JNI export verification, APK packaging, and APK checks passed in runs 47076778747 and 47076817898. The diagnostic still needs a physical-device run. It is not connected to gameplay world creation/autosave, so end-to-end player world saving/loading is not implemented.
 
 ## J. Modding foundation (after playable core, controls, settings, and stability)
 
