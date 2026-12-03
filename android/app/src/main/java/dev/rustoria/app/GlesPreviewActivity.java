@@ -120,10 +120,11 @@ public final class GlesPreviewActivity extends Activity {
         private volatile float angleX = 24f;
         private volatile float angleY = -32f;
 
-        TerrainRenderer(float[] meshData) {
+        TerrainRenderer(byte[] meshData) {
             vertices = ByteBuffer.allocateDirect(meshData.length)
                     .order(ByteOrder.nativeOrder());
-            vertices.put(meshData).position(0);
+            vertices.put(meshData);
+            vertices.position(0);
             vertexCount = meshData.length / 6;
         }
 
