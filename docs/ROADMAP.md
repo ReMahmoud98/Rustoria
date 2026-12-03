@@ -1,12 +1,10 @@
 
 
-## Latest CPU memory-budget implementation
+## Engine edit/save safety seam
 
-- [x] Account for reserved chunk block payloads, CPU mesh payloads, and particle storage capacity.
-- [x] Apply a configurable memory payload budget (64 KiB–512 MiB).
-- [x] Under pressure, evict the farthest clean non-center chunks first and enqueue neighboring mesh rebuilds.
-- [x] Keep dirty chunks protected from eviction until persistence confirms they are saved.
-- [ ] Include allocator/container overhead and actual GPU allocations in memory telemetry.
-- [ ] Connect budget controls to persisted Android settings and verify SAF save-before-evict behavior in gameplay.
+- [x] Route block edits through `TerrainRuntime::set_block` so the changed chunk and loaded boundary neighbors are queued for remeshing.
+- [x] Mark edited chunks dirty in the streaming lifecycle so memory eviction refuses them.
+- [x] Accept a saved-revision acknowledgement only after the storage caller reports a successful durable write; newer edits remain dirty.
+- [ ] Connect this acknowledgement to the SAF persistence adapter and implement the gameplay autosave queue before enabling eviction in a playable world.
 
-Memory figures are payload-capacity estimates, not total process RSS. The current terrain prototype has no live gameplay persistence loop, so dirty chunks are deliberately not evicted.
+The engine API does not write files itself. Callers must only acknowledge the exact revision that was successfully persisted.
