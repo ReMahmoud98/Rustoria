@@ -10,6 +10,10 @@ use crate::{
     WorldManifestError, WorldMetadata, WorldMetadataError, MAX_MANIFEST_CHUNKS,
 };
 
+/// Conservative in-memory limit for the current full-snapshot/session loader.
+/// The on-disk manifest may describe more chunks for future windowed streaming.
+pub const MAX_SNAPSHOT_CHUNKS: usize = 512;
+
 /// Physical storage contract for immutable generation-scoped snapshots.
 pub trait GenerationWorldStorage {
     type Error;
@@ -53,10 +57,10 @@ impl WorldSnapshot {
         metadata: &WorldMetadata,
         world: &crate::World,
     ) -> Result<Self, SnapshotBuildError> {
-        if world.chunk_count() > MAX_MANIFEST_CHUNKS {
+        if world.chunk_count() > MAX_SNAPSHOT_CHUNKS {
             return Err(SnapshotBuildError::TooManyChunks {
                 found: world.chunk_count(),
-                maximum: MAX_MANIFEST_CHUNKS,
+                maximum: MAX_SNAPSHOT_CHUNKS,
             });
         }
         let mut chunks = Vec::with_capacity(world.chunk_count());
@@ -101,6 +105,7 @@ pub enum SnapshotLoadError<E> {
     Storage(E),
     MissingManifest,
     Manifest(WorldManifestError),
+    TooManyChunks { found: usize, maximum: usize },
     MissingMetadata,
     MetadataDigestMismatch,
     MetadataDecode(WorldMetadataError),
@@ -119,10 +124,10 @@ pub fn commit_snapshot<S: GenerationWorldStorage>(
     generation: u64,
     snapshot: &WorldSnapshot,
 ) -> Result<WorldManifest, SnapshotCommitError<S::Error>> {
-    if snapshot.chunks.len() > MAX_MANIFEST_CHUNKS {
+    if snapshot.chunks.len() > MAX_SNAPSHOT_CHUNKS {
         return Err(SnapshotCommitError::TooManyChunks {
             found: snapshot.chunks.len(),
-            maximum: MAX_MANIFEST_CHUNKS,
+            maximum: MAX_SNAPSHOT_CHUNKS,
         });
     }
     // Reject invalid metadata before creating any generation-scoped files.
@@ -226,6 +231,12 @@ pub fn load_committed_snapshot<S: GenerationWorldStorage>(
         .ok_or(SnapshotLoadError::MissingManifest)?;
     let manifest =
         WorldManifest::from_bytes(&manifest_bytes).map_err(SnapshotLoadError::Manifest)?;
+    if manifest.chunks().len() > MAX_SNAPSHOT_CHUNKS {
+        return Err(SnapshotLoadError::TooManyChunks {
+            found: manifest.chunks().len(),
+            maximum: MAX_SNAPSHOT_CHUNKS,
+        });
+    }
 
     let metadata_bytes = storage
         .read_generation_metadata(manifest.generation())
