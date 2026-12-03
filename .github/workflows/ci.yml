@@ -43,10 +43,7 @@ jobs:
       - name: Install Android SDK and NDK
         uses: android-actions/setup-android@v3
         with:
-          packages: |
-            ndk;27.2.12479018
-            platforms;android-35
-            build-tools;35.0.0
+          packages: "ndk;27.2.12479018 platforms;android-35 build-tools;35.0.0"
 
       - name: Configure ARMv7 NDK linker
         shell: bash
