@@ -125,46 +125,46 @@ final class WorldDocumentStorage {
         });
     }
 
-    synchronized byte[] readMetadata() throws IOException {
+    byte[] readMetadata() throws IOException {
         return readNamed("world.rstw");
     }
 
-    synchronized byte[] readChunk(int x, int z) throws IOException {
+    byte[] readChunk(int x, int z) throws IOException {
         return readNamed(chunkName(x, z));
     }
 
-    synchronized void writeMetadata(byte[] bytes) throws IOException {
+    void writeMetadata(byte[] bytes) throws IOException {
         writeAtomic("world.rstw", bytes);
     }
 
-    synchronized void writeChunk(int x, int z, byte[] bytes) throws IOException {
+    void writeChunk(int x, int z, byte[] bytes) throws IOException {
         writeAtomic(chunkName(x, z), bytes);
     }
 
     // Immutable generation-scoped files used by the Rust snapshot transaction API.
     // The committed manifest remains the sole authority for selecting a generation.
-    synchronized byte[] readGenerationMetadata(long generation) throws IOException {
+    byte[] readGenerationMetadata(long generation) throws IOException {
         return readNamed(generationMetadataName(generation));
     }
 
-    synchronized void writeGenerationMetadata(long generation, byte[] bytes) throws IOException {
+    void writeGenerationMetadata(long generation, byte[] bytes) throws IOException {
         writeAtomic(generationMetadataName(generation), bytes);
     }
 
-    synchronized byte[] readGenerationChunk(long generation, int x, int z) throws IOException {
+    byte[] readGenerationChunk(long generation, int x, int z) throws IOException {
         return readNamed(generationChunkName(generation, x, z));
     }
 
-    synchronized void writeGenerationChunk(long generation, int x, int z, byte[] bytes)
+    void writeGenerationChunk(long generation, int x, int z, byte[] bytes)
             throws IOException {
         writeAtomic(generationChunkName(generation, x, z), bytes);
     }
 
-    synchronized byte[] readCommittedManifest() throws IOException {
+    byte[] readCommittedManifest() throws IOException {
         return readNamed("world.manifest");
     }
 
-    synchronized void commitManifest(byte[] bytes) throws IOException {
+    void commitManifest(byte[] bytes) throws IOException {
         if (bytes == null || bytes.length == 0) {
             throw new IOException("A committed world manifest cannot be empty.");
         }
@@ -184,17 +184,17 @@ final class WorldDocumentStorage {
         WORLD_TRANSACTION_LOCK.unlock();
     }
 
-    synchronized byte[] readFile(String name) throws IOException {
+    byte[] readFile(String name) throws IOException {
         validateLogicalName(name);
         return readNamed(name);
     }
 
-    synchronized void writeFile(String name, byte[] bytes) throws IOException {
+    void writeFile(String name, byte[] bytes) throws IOException {
         validateLogicalName(name);
         writeAtomic(name, bytes);
     }
 
-    synchronized int[] listChunkCoordinates() throws IOException {
+    int[] listChunkCoordinates() throws IOException {
         List<int[]> chunks = listChunks();
         int[] coordinates = new int[chunks.size() * 2];
         for (int i = 0; i < chunks.size(); i++) {
@@ -228,7 +228,7 @@ final class WorldDocumentStorage {
         }
     }
 
-    synchronized List<int[]> listChunks() throws IOException {
+    List<int[]> listChunks() throws IOException {
         WORLD_TRANSACTION_LOCK.lock();
         try {
             List<int[]> result = new ArrayList<>();
