@@ -406,19 +406,19 @@ mod tests {
         let mut metadata_storage = MemoryGenerationStorage::default();
         commit_snapshot(&mut metadata_storage, 1, &snapshot(Block::STONE)).unwrap();
         metadata_storage.metadata.get_mut(&1).unwrap()[0] ^= 1;
-        assert_eq!(
+        assert!(matches!(
             load_committed_snapshot(&mut metadata_storage),
             Err(SnapshotLoadError::MetadataDigestMismatch)
-        );
+        ));
 
         let mut chunk_storage = MemoryGenerationStorage::default();
         commit_snapshot(&mut chunk_storage, 1, &snapshot(Block::STONE)).unwrap();
         let position = ChunkPosition { x: -2, z: 5 };
         chunk_storage.chunks.get_mut(&(1, position)).unwrap()[0] ^= 1;
-        assert_eq!(
+        assert!(matches!(
             load_committed_snapshot(&mut chunk_storage),
-            Err(SnapshotLoadError::ChunkDigestMismatch { position })
-        );
+            Err(SnapshotLoadError::ChunkDigestMismatch { position: found }) if found == position
+        ));
     }
 
     #[test]
@@ -426,12 +426,12 @@ mod tests {
         let mut storage = MemoryGenerationStorage::default();
         commit_snapshot(&mut storage, 1, &snapshot(Block::STONE)).unwrap();
         storage.chunks.remove(&(1, ChunkPosition { x: -2, z: 5 }));
-        assert_eq!(
+        assert!(matches!(
             load_committed_snapshot(&mut storage),
             Err(SnapshotLoadError::MissingChunk {
                 position: ChunkPosition { x: -2, z: 5 }
             })
-        );
+        ));
     }
 
     #[test]
