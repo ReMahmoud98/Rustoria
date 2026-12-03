@@ -672,6 +672,23 @@ mod tests {
     }
 
     #[test]
+    fn mesh_epoch_rejects_a_result_from_before_chunk_reinsertion() {
+        let mut runtime = TerrainRuntime::new(41, compact_config(), 1);
+        let position = ChunkPosition::default();
+        let submitted_epoch = runtime.bump_mesh_epoch(position);
+        runtime.mesh_jobs_in_flight.insert(position, submitted_epoch);
+
+        // Model unload/reinsert: content revisions may restart at the same
+        // number, but topology invalidation must still advance the epoch.
+        runtime.bump_mesh_epoch(position);
+        let completed_epoch = runtime.mesh_jobs_in_flight.remove(&position).unwrap();
+        assert_ne!(
+            completed_epoch,
+            runtime.mesh_epochs.get(&position).copied().unwrap()
+        );
+    }
+
+    #[test]
     fn tick_schedules_bounded_generation_and_mesh_work_asynchronously() {
         let mut runtime = TerrainRuntime::new(42, compact_config(), 1);
         let center = ChunkPosition::default();
