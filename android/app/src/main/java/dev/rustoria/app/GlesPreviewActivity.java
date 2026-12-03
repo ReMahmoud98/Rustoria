@@ -217,23 +217,34 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
 
             int vertex = compile(GLES20.GL_VERTEX_SHADER, VERTEX);
-            int fragment = compile(GLES20.GL_FRAGMENT_SHADER, FRAGMENT);
-            program = GLES20.glCreateProgram();
-            GLES20.glAttachShader(program, vertex);
-            GLES20.glAttachShader(program, fragment);
-            GLES20.glBindAttribLocation(program, 0, "aPosition");
-            GLES20.glBindAttribLocation(program, 1, "aColor");
-            GLES20.glLinkProgram(program);
-            int[] status = new int[1];
-            GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, status, 0);
-            if (status[0] == 0) {
-                String log = GLES20.glGetProgramInfoLog(program);
-                GLES20.glDeleteProgram(program);
-                program = 0;
-                throw new IllegalStateException("GLES2 shader link failed: " + log);
+            int fragment = 0;
+            try {
+                fragment = compile(GLES20.GL_FRAGMENT_SHADER, FRAGMENT);
+                program = GLES20.glCreateProgram();
+                if (program == 0) {
+                    throw new IllegalStateException("GLES2 could not allocate shader program");
+                }
+                GLES20.glAttachShader(program, vertex);
+                GLES20.glAttachShader(program, fragment);
+                GLES20.glBindAttribLocation(program, 0, "aPosition");
+                GLES20.glBindAttribLocation(program, 1, "aColor");
+                GLES20.glLinkProgram(program);
+                int[] status = new int[1];
+                GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, status, 0);
+                if (status[0] == 0) {
+                    String log = GLES20.glGetProgramInfoLog(program);
+                    throw new IllegalStateException("GLES2 shader link failed: " + log);
+                }
+            } catch (RuntimeException failure) {
+                if (program != 0) {
+                    GLES20.glDeleteProgram(program);
+                    program = 0;
+                }
+                throw failure;
+            } finally {
+                GLES20.glDeleteShader(vertex);
+                if (fragment != 0) GLES20.glDeleteShader(fragment);
             }
-            GLES20.glDeleteShader(vertex);
-            GLES20.glDeleteShader(fragment);
             positionLocation = GLES20.glGetAttribLocation(program, "aPosition");
             colorLocation = GLES20.glGetAttribLocation(program, "aColor");
             matrixLocation = GLES20.glGetUniformLocation(program, "uMvp");
@@ -477,6 +488,9 @@ public final class GlesPreviewActivity extends Activity {
 
         private static int compile(int type, String source) {
             int shader = GLES20.glCreateShader(type);
+            if (shader == 0) {
+                throw new IllegalStateException("GLES2 could not allocate shader");
+            }
             GLES20.glShaderSource(shader, source);
             GLES20.glCompileShader(shader);
             int[] status = new int[1];
