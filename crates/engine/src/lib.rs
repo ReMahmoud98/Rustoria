@@ -260,3 +260,130 @@ mod tests {
         assert!(!ENGINE_VERSION.is_empty());
     }
 }
+
+#[cfg(target_os = "android")]
+use std::sync::Mutex;
+#[cfg(target_os = "android")]
+use crate::native_session::NativeTerrainSession;
+#[cfg(target_os = "android")]
+use rustoria_world::ChunkPosition;
+
+#[cfg(target_os = "android")]
+fn native_session_ptr(handle: jni::sys::jlong) -> Option<*mut Mutex<NativeTerrainSession>> {
+    if handle == 0 { None } else { Some(handle as *mut Mutex<NativeTerrainSession>) }
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate(
+    _env: JNIEnv, _class: JClass, seed: jni::sys::jlong,
+) -> jni::sys::jlong {
+    std::panic::catch_unwind(|| {
+        Box::into_raw(Box::new(Mutex::new(NativeTerrainSession::new(seed as u64)))) as jni::sys::jlong
+    }).unwrap_or(0)
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+) {
+    if let Some(pointer) = native_session_ptr(handle) {
+        // Java serializes close with every operation and calls it exactly once.
+        unsafe { drop(Box::from_raw(pointer)); }
+    }
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
+    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong, center_x: jint, center_z: jint,
+) -> jni::sys::jintArray {
+    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let report = session.tick(ChunkPosition { x: center_x, z: center_z });
+    let values: [jint; 8] = [
+        report.requested_chunks.min(i32::MAX as usize) as jint,
+        report.generated_chunks.min(i32::MAX as usize) as jint,
+        report.generation_jobs_submitted.min(i32::MAX as usize) as jint,
+        report.meshes_built.min(i32::MAX as usize) as jint,
+        report.mesh_jobs_submitted.min(i32::MAX as usize) as jint,
+        report.loaded_chunks.min(i32::MAX as usize) as jint,
+        report.evicted_chunks.min(i32::MAX as usize) as jint,
+        report.memory_bytes.min(i32::MAX as usize) as jint,
+    ];
+    let Ok(array) = env.new_int_array(values.len() as jint) else { return std::ptr::null_mut(); };
+    if env.set_int_array_region(&array, 0, &values).is_err() { return std::ptr::null_mut(); }
+    array.into_raw()
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUpload(
+    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+    position_out: jni::sys::jintArray,
+) -> jbyteArray {
+    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
+    if position_out.is_null() || env.get_array_length(&position_out).unwrap_or(0) < 2 {
+        return std::ptr::null_mut();
+    }
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let mut packed = Vec::<u8>::new();
+    let Some(position) = session.next_mesh_upload(&mut packed) else { return std::ptr::null_mut(); };
+    let coordinates = [position.x, position.z];
+    if env.set_int_array_region(&position_out, 0, &coordinates).is_err() {
+        return std::ptr::null_mut();
+    }
+    if packed.is_empty() || packed.len() > i32::MAX as usize { return std::ptr::null_mut(); }
+    let Ok(array) = env.new_byte_array(packed.len() as jint) else { return std::ptr::null_mut(); };
+    // u8 and i8 have identical layout; JNI copies the bytes before packed is dropped.
+    let signed = unsafe { std::slice::from_raw_parts(packed.as_ptr() as *const i8, packed.len()) };
+    if env.set_byte_array_region(&array, 0, signed).is_err() { return std::ptr::null_mut(); }
+    array.into_raw()
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeMeshUpload(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, x: jint, z: jint,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.acknowledge_mesh_upload(ChunkPosition { x, z }) as jni::sys::jboolean
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRemoval(
+    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+    position_out: jni::sys::jintArray,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    if position_out.is_null() || env.get_array_length(&position_out).unwrap_or(0) < 2 { return 0; }
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let Some(position) = session.next_gpu_removal() else { return 0; };
+    let coordinates = [position.x, position.z];
+    if env.set_int_array_region(&position_out, 0, &coordinates).is_err() { return 0; }
+    1
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMemoryStats(
+    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+) -> jni::sys::jintArray {
+    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
+    let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let stats = session.memory_stats();
+    let values: [jint; 6] = [
+        stats.chunk_payload_bytes.min(i32::MAX as usize) as jint,
+        stats.mesh_payload_bytes.min(i32::MAX as usize) as jint,
+        stats.particle_payload_bytes.min(i32::MAX as usize) as jint,
+        stats.total_payload_bytes.min(i32::MAX as usize) as jint,
+        stats.loaded_chunks.min(i32::MAX as usize) as jint,
+        stats.meshes.min(i32::MAX as usize) as jint,
+    ];
+    let Ok(array) = env.new_int_array(values.len() as jint) else { return std::ptr::null_mut(); };
+    if env.set_int_array_region(&array, 0, &values).is_err() { return std::ptr::null_mut(); }
+    array.into_raw()
+}
