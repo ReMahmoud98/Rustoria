@@ -43,6 +43,20 @@ pub trait GenerationWorldStorage {
     /// Atomically replace the committed manifest. On error, the old manifest
     /// must remain authoritative and readable.
     fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error>;
+
+    /// Serializes a complete stage/verify/manifest transaction for this world.
+    /// Backends shared by multiple session objects should override this hook
+    /// with a world-scoped writer lock. The default is suitable for exclusive
+    /// in-memory/test storage already borrowed mutably by one caller.
+    fn with_transaction<R>(
+        &mut self,
+        operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
+    ) -> Result<R, Self::Error>
+    where
+        Self: Sized,
+    {
+        operation(self)
+    }
 }
 
 /// Immutable bytes for one complete world snapshot.
@@ -120,6 +134,14 @@ pub enum SnapshotLoadError<E> {
 /// No old-generation data is deleted here. A failed stage or manifest replacement
 /// therefore cannot invalidate the previous committed snapshot.
 pub fn commit_snapshot<S: GenerationWorldStorage>(
+    storage: &mut S,
+    generation: u64,
+    snapshot: &WorldSnapshot,
+) -> Result<WorldManifest, SnapshotCommitError<S::Error>> {
+    storage.with_transaction(|storage| commit_snapshot_inner(storage, generation, snapshot))
+}
+
+fn commit_snapshot_inner<S: GenerationWorldStorage>(
     storage: &mut S,
     generation: u64,
     snapshot: &WorldSnapshot,
