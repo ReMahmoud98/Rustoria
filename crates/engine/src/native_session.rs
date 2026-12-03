@@ -215,6 +215,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn records_valid_rendered_frame_intervals_and_ignores_invalid_ones() {
+        let mut session = NativeTerrainSession::new(9);
+        assert!(session.record_frame_interval_ns(16_666_667));
+        assert!(session.record_frame_interval_ns(20_000_000));
+        assert!(!session.record_frame_interval_ns(0));
+        let metrics = session.frame_metrics();
+        assert_eq!(metrics.samples, 2);
+        assert!((metrics.average_frame_ms - 18.333334).abs() < 0.01);
+        assert_eq!(metrics.worst_frame_ms, 20.0);
+    }
+
+    #[test]
     fn session_starts_with_bounded_mobile_defaults() {
         let mut session = NativeTerrainSession::new(7);
         let report = session.tick(ChunkPosition::default());
