@@ -160,7 +160,7 @@ impl WorldStorage for JniWorldStorage<'_, '_> {
                     // An unlock failure is a storage/ownership failure even if
                     // the operation also failed. Never hide it as a domain error:
                     // the process-wide Java lock may otherwise remain held.
-                    drop(operation_result);
+                    let _ = operation_result;
                     Err(error)
                 },
             },
@@ -357,7 +357,7 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
                     // An unlock failure is a storage/ownership failure even if
                     // the operation also failed. Never hide it as a domain error:
                     // the process-wide Java lock may otherwise remain held.
-                    drop(operation_result);
+                    let _ = operation_result;
                     Err(error)
                 },
             },
