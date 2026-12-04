@@ -19,10 +19,10 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 | 00 | Checkpoint and source-of-truth review | Confirm branch, HEAD, changed files, and active blockers | Complete for this pass |
 | 01 | Rust formatting and compile repair | `cargo fmt --check` and host workspace checks pass | Host checks passed |
 | 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | JNI unlock-failure fix passed host/Android JVM/native CI; SAF device tests pending |
-| 03 | JNI and native ownership | Signatures, duplicate imports, lifetimes, and failure propagation reviewed | ARMv7/x86_64 compile and JNI export checks passed; device lifecycle pending |
-| 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Source audit underway; GLES device tests pending |
-| 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Priority-order fix passed host CI; source audit underway; stress/failure tests pending |
-| 06 | ARMv7 compatibility | ARMv7 native compile, JNI exports, and ABI checks pass | Native ABI CI passed; device validation pending |
+| 03 | JNI and native ownership | Signatures, duplicate imports, lifetimes, and failure propagation reviewed | Direct-buffer JNI path and unlock handling passed ARMv7/x86_64 compile/export CI; device lifecycle pending |
+| 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Direct-buffer packing tests passed CI; source audit underway; GLES device tests pending |
+| 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Priority-order and backpressure fixes passed host CI; source audit underway; stress/failure tests pending |
+| 06 | ARMv7 compatibility | ARMv7 native compile, JNI exports, and ABI checks pass | ARMv7/x86_64 native build and ELF/JNI checks passed in `47306293751`; device validation pending |
 | 07 | Performance measurement | Repeatable target-device memory and frame-time measurements recorded | Not started |
 | 08 | Final validation | Focused tests, CI, SAF/GLES checks, and documentation reconciled | Not started |
 | 09 | Build readiness | Written readiness report; APK build only after explicit approval | Not started |
@@ -112,6 +112,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - These are source-level changes only. They do not close the remaining lifecycle, failure-injection, or on-device validation items.
 
 ## Phase B implementation notes (validation pending)
+- Direct-buffer mesh packing, native session retry/acknowledgement tests, and the 96-entry CPU mesh-position scratch reservation passed host validation. CI run `47306293751` passed formatting, workspace check, Clippy, all Rust tests, Android JVM unit tests, ARMv7/x86_64 native builds, and ELF/JNI export checks; the APK job was skipped as intended.
 - The JNI mesh-upload path now writes packed XYZ/RGB bytes directly into the Java-owned direct ByteBuffer slice while the native session mutex protects the source mesh. This removes the 1.5 MB Rust staging Vec and the second full-payload copy; a regression test verifies index order, exact byte count, untouched tail bytes, and too-small output rejection. The session's chunk-position scratch now reserves the full 96-chunk CPU mesh set up front, avoiding a first-growth allocation on the GL thread. CI validation is pending.
 
 - Source review confirmed the GLES renderer uses the reusable direct-buffer path; the unused Java byte-array wrapper and matching JNI entry point were removed to eliminate an accidental allocating transfer path.
@@ -203,4 +204,6 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [x] Streaming, particle, mesh-queue, save-queue, snapshot, manifest, filesystem, JNI, and SAF input/allocation limits have explicit bounds; SAF snapshot writes are serialized across storage instances.
 - [ ] Phases A–E remain source-audit/integration work until their focused tests and Android SAF/GLES failure scenarios are executed.
 - [ ] Phase F profiling on target ARMv7 hardware has not started.
-- [x] CI run `47302496924` passed host formatting/check/Clippy/workspace tests, Android JVM unit tests, ARMv7/x86_64 native compilation, and ELF/JNI export checks. APK packaging remained skipped. No real DocumentsProvider integration, GLES instrumentation, target-device profiling, FPS/RAM measurement, or thermal test has been performed.
+- [x] CI run `47302496924` passed the host, Android JVM, ARMv7/x86_64 native compile, and ELF/JNI export checks; APK packaging remained skipped.
+- [x] CI run `47306293751` also passed formatting, workspace check, Clippy, all Rust tests, Android JVM unit tests, ARMv7/x86_64 native builds, and ELF/JNI export verification after direct-buffer packing changes. APK packaging remained skipped.
+- [ ] No real DocumentsProvider integration, GLES instrumentation, target-device profiling, FPS/RAM measurement, or thermal test has been performed.
