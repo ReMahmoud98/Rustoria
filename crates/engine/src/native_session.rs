@@ -33,7 +33,6 @@ pub struct NativeTerrainSession {
     uploaded_mesh_revisions: HashMap<ChunkPosition, u64>,
     pending_mesh_uploads: HashMap<ChunkPosition, u64>,
     pending_gpu_removals: VecDeque<ChunkPosition>,
-    upload_scratch: Vec<u8>,
     frame_budget: FrameBudgetController,
     frame_metrics: FrameTimeWindow,
 }
@@ -52,12 +51,13 @@ impl NativeTerrainSession {
         runtime.apply_performance_settings(settings);
         Self {
             runtime,
-            mesh_positions: Vec::with_capacity(MAX_GPU_RESIDENT_CHUNKS),
+            // The CPU mesh set can cover every loaded chunk, not only GPU residents.
+            // Reserve its full bounded size so tick() never grows this vector on the GL thread.
+            mesh_positions: Vec::with_capacity(config.max_loaded_chunks),
             upload_cursor: 0,
             uploaded_mesh_revisions: HashMap::with_capacity(MAX_GPU_RESIDENT_CHUNKS),
             pending_mesh_uploads: HashMap::with_capacity(MAX_GPU_RESIDENT_CHUNKS),
             pending_gpu_removals: VecDeque::with_capacity(MAX_PENDING_GPU_REMOVALS),
-            upload_scratch: Vec::new(),
             frame_budget: FrameBudgetController::default(),
             frame_metrics: FrameTimeWindow::default(),
         }
@@ -167,12 +167,13 @@ impl NativeTerrainSession {
         None
     }
 
-    /// Passes the next packed mesh through a callback while reusing session-owned
-    /// scratch capacity. This avoids allocating a temporary Rust Vec per JNI upload.
-    pub fn with_next_mesh_upload<R>(
+    /// Writes the next ready mesh directly into caller-owned storage.
+    /// The Android JNI adapter supplies its reusable direct ByteBuffer slice,
+    /// avoiding a second full-size Rust staging allocation and memory copy.
+    pub fn next_mesh_upload_into(
         &mut self,
-        consume: impl FnOnce(ChunkPosition, &[u8]) -> R,
-    ) -> Option<R> {
+        output: &mut [u8],
+    ) -> Option<(ChunkPosition, usize)> {
         while self.upload_cursor < self.mesh_positions.len() {
             let position = self.mesh_positions[self.upload_cursor];
             self.upload_cursor += 1;
@@ -182,15 +183,14 @@ impl NativeTerrainSession {
             if self.uploaded_mesh_revisions.get(&position).copied() == Some(revision) {
                 continue;
             }
-            if self
+            if let Some(byte_count) = self
                 .runtime
-                .copy_mesh_vertices_packed(position, &mut self.upload_scratch)
+                .copy_mesh_vertices_packed_into(position, output)
             {
                 self.pending_mesh_uploads.insert(position, revision);
-                return Some(consume(position, &self.upload_scratch));
+                return Some((position, byte_count));
             }
         }
-        self.upload_scratch.clear();
         None
     }
 
@@ -287,6 +287,12 @@ mod tests {
     fn gpu_resident_limit_preserves_one_full_replacement_slot() {
         assert_eq!(MAX_GPU_RESIDENT_CHUNKS, 15);
         assert_eq!(MAX_GPU_MESH_BYTES, 24 * 1024 * 1024);
+    }
+
+    #[test]
+    fn mesh_position_scratch_reserves_the_full_cpu_resident_set() {
+        let session = NativeTerrainSession::new(20);
+        assert!(session.mesh_positions.capacity() >= 96);
     }
 
     #[test]
@@ -407,14 +413,15 @@ mod tests {
         session.runtime.mesh_revisions.insert(position, 4);
         session.mesh_positions.push(position);
 
+        let mut output = [0u8; 18];
         assert_eq!(
-            session.with_next_mesh_upload(|uploaded, bytes| (uploaded, bytes.len())),
+            session.next_mesh_upload_into(&mut output),
             Some((position, 18))
         );
         // Simulate GLES upload failure: deliberately do not acknowledge.
         session.tick(ChunkPosition::default());
         assert_eq!(
-            session.with_next_mesh_upload(|uploaded, bytes| (uploaded, bytes.len())),
+            session.next_mesh_upload_into(&mut output),
             Some((position, 18))
         );
     }
@@ -444,13 +451,14 @@ mod tests {
         session.runtime.mesh_revisions.insert(position, 9);
         session.mesh_positions.push(position);
 
+        let mut output = [0u8; 18];
         assert_eq!(
-            session.with_next_mesh_upload(|uploaded, bytes| (uploaded, bytes.len())),
+            session.next_mesh_upload_into(&mut output),
             Some((position, 18))
         );
         assert!(session.acknowledge_mesh_upload(position));
         session.tick(ChunkPosition::default());
-        assert_eq!(session.with_next_mesh_upload(|uploaded, _| uploaded), None);
+        assert_eq!(session.next_mesh_upload_into(&mut output), None);
     }
 
     #[test]
