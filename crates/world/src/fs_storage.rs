@@ -79,10 +79,10 @@ impl WorldStorage for FsWorldStorage {
             WorldFile::Metadata => WORLD_METADATA_SIZE,
             WorldFile::Chunk(_) => CHUNK_ENCODED_SIZE,
         };
-        if bytes.len() > maximum {
+        if bytes.len() != maximum {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "world file exceeds its format-specific size limit",
+                "world file does not match its exact encoded size",
             ));
         }
         let destination = self.path_for(file);
