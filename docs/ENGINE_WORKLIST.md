@@ -85,7 +85,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [ ] Record exact commands, toolchain versions, commit SHA, and pass/fail results.
 
 ## Phase A implementation notes (validation pending)
-- Lifecycle audit found the display-paced `Choreographer` loop continued requesting renders even when native-library loading had failed and no renderer existed. The frame callback now exits when the renderer is unavailable, and `onResume()` starts the pump only when both the surface and renderer are initialized. CI validation is pending.
+- Lifecycle audit found the display-paced `Choreographer` loop continued requesting renders even when native-library loading had failed and no renderer existed. The frame callback now exits when the renderer is unavailable, and `onResume()` starts the pump only when both the surface and renderer are initialized. CI run `47307719698` passed host Rust formatting/check/Clippy/tests, Android JVM unit tests, ARMv7/x86_64 native builds, and ELF/JNI export checks; APK packaging was skipped.
 
 - The GLES upload path now stages every new or replacement VBO in a separate buffer.
 - The previous VBO remains registered and drawable until the replacement upload and GL error checks succeed; a failed attempt deletes only the staged buffer and does not acknowledge the Rust mesh.
