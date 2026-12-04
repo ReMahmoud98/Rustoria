@@ -12,6 +12,6 @@
         </provider>
         <activity
             android:name="dev.rustoria.app.TestStoragePickerActivity"
-            android:exported="false" />
+            android:exported="true" />
     </application>
 </manifest>
