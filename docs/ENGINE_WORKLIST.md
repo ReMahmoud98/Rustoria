@@ -270,3 +270,9 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Re-reviewed the bounded mesh queue/full-rescan behavior, revision and epoch checks, worker input ownership, result backpressure, cancellation checks, worker shutdown, GPU upload acknowledgement ordering, VBO replacement/retirement accounting, and frame-budget feedback. No additional confirmed GPU/worker ownership defect was found in this source pass.
 - Known design boundary: the 1,500,000-byte packed mesh transfer cap intentionally rejects pathological high-face-count meshes that exceed the shared CPU/JNI/GPU budget; there is no sub-chunk fallback yet. The memory figures remain estimates, not process RSS or driver measurements.
 - ARMv7 throughput, real frame pacing, allocation pressure, GLES driver behavior, and thermal impact still require measurements on the target device. Host/native CI success does not establish device performance.
+## On-device profiling preparation (2026-12-04)
+
+- Added a once-per-second diagnostic overlay to the GLES preview using the existing native frame and memory statistics APIs. It reports rolling average/worst frame interval, estimated FPS, tracked CPU payload, worker payload estimate, loaded chunks, and CPU mesh count.
+- The overlay explicitly labels memory as a tracked payload estimate and excludes runtime scratch, the Java direct transfer buffer, and GPU/driver memory; it must not be interpreted as process RSS/PSS or total device RAM.
+- CI run `47325837881` passed Rust tests, Android JVM unit tests, SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks with the profiling overlay. APK packaging remained skipped.
+- This prepares diagnostics for later device profiling but does not provide actual ARMv7 FPS, latency, memory, thermal, or power measurements. Those measurements remain pending a built test artifact and execution on the target device.
