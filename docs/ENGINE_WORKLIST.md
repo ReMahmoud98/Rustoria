@@ -254,3 +254,11 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Reviewed Java thread-affinity/synchronized lifecycle, opaque native-session ownership, JNI array bounds, direct-buffer capacity checks, pending-exception clearing around SAF transaction unlock, and worker-owned data boundaries. No further confirmed ownership defect was established in this source pass.
 - CI runs `47323082466`, `47323275819`, `47323321039`, and `47323599975` passed their applicable Rust, Android JVM/instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks. APK packaging remained skipped.
 - Follow-up remains required for a provider that simulates copy/delete rename interruption, process death while staging/installing, real device SAF grant revocation, and on-device JNI/GLES lifecycle. Source inspection and compile gates do not replace those tests.
+## SAF row validation and frame-pacing feedback hardening (2026-12-04)
+
+- SAF document lookup and bootstrap now reject matching provider rows whose document ID is null or empty, returning a clear IOException before attempting to build a document URI.
+- Added test-provider fault injection for missing document IDs and regression coverage for both StorageAccess bootstrap and WorldDocumentStorage lookup.
+- Frame pacing now preserves a long Choreographer timestamp gap when UI callbacks are coalesced, instead of treating a single resumed callback as only one normal refresh interval. The display target cadence remains separately tracked so a temporary stall does not redefine the display refresh rate.
+- Extracted the bounded interval estimator into a pure Java helper and added JVM tests for normal cadence, coalesced UI-thread stalls, GL-thread delays, saturation, and invalid target intervals.
+- CI runs `47324133086`, `47324152495`, `47324177851`, and `47324199934` passed their applicable Rust, Android JVM/instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks. CI runs `47324507431`, `47324522560`, and `47324543788` also passed after the frame-pacing and malformed-document-ID changes; APK packaging remained skipped.
+- The source-level SAF instrumentation tests still have not been executed on a device or emulator. Real OEM provider rename behavior, process-death recovery, and target-device frame pacing remain unverified.
