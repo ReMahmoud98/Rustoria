@@ -237,3 +237,11 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - CI run `47321313758` passed Rust tests, Android JVM tests plus SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks; APK job was skipped.
 - CI run `47321917399` passed the same gates after the malformed-listing and truncated-read changes. APK job was skipped.
 - These are compile- and source-validated changes; the instrumentation tests have not been executed on an emulator or physical device. Real DocumentsProvider rename/sync durability, process-death recovery, and OEM-provider behavior remain open.
+## SAF ambiguous recovery-pair hardening (2026-12-04)
+
+- Reviewed `AtomicDocumentReplacement` recovery and replacement ordering, including the case where both `<name>` and `<name>.bak` are present after an interrupted or provider-mediated rename.
+- The previous implementation treated any existing target as authoritative and deleted the backup before installing the next staged file. That could destroy the only intact prior copy if a DocumentsProvider exposed a partial target after a non-atomic rename/copy operation.
+- Replacement now fails closed when both target and backup exist: it does not create a new temporary document, delete either existing document, or overwrite either copy. Backup-only recovery remains supported.
+- Added JVM and SAF instrumentation regression coverage for preserving both documents and refusing a subsequent write. A separate provider cleanup-failure case confirms the published target remains readable while its backup is retained.
+- The test provider currently models rename as an atomic metadata rename; it does not reproduce OEM copy/delete rename behavior, partial-copy interruption, or process death. Therefore this is conservative data-preservation hardening, not proof of provider-level crash consistency.
+- Current CI for the new regression changes is running; APK packaging remains skipped. Device/emulator instrumentation and real DocumentsProvider durability checks remain outstanding.
