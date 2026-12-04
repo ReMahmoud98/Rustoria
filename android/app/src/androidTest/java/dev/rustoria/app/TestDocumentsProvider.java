@@ -39,6 +39,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     private static volatile boolean failWrite;
     private static volatile boolean failBackupMove;
     private static volatile boolean partialBackupMove;
+    private static volatile boolean copyBackupRecovery;
     private static volatile boolean failBackupDelete;
     private static volatile boolean nullInstall;
     private static volatile boolean nullChunkDisplayName;
@@ -82,6 +83,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         failWrite = false;
         failBackupMove = false;
         partialBackupMove = false;
+        copyBackupRecovery = false;
         failBackupDelete = false;
         nullInstall = false;
         nullChunkDisplayName = false;
@@ -173,6 +175,10 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         }
         if ("test-partial-backup-move".equals(method)) {
             partialBackupMove = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-copy-backup-recovery".equals(method)) {
+            copyBackupRecovery = extras != null && extras.getBoolean("value");
             return Bundle.EMPTY;
         }
         if ("test-fail-backup-delete".equals(method)) {
@@ -320,6 +326,25 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         checkAccess();
         synchronized (NODES) {
             Node node = requireNode(documentId);
+            if (copyBackupRecovery && "world.rstw".equals(displayName)
+                    && node.name.endsWith(".bak")) {
+                Node parent = requireNode(node.parentId);
+                String id = "doc-" + NEXT_ID.getAndIncrement();
+                File copy = new File(parent.file, id + ".bin");
+                try (java.io.FileInputStream input = new java.io.FileInputStream(node.file);
+                     java.io.FileOutputStream output = new java.io.FileOutputStream(copy)) {
+                    byte[] buffer = new byte[8192];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                } catch (IOException error) {
+                    throw new FileNotFoundException("Could not inject backup recovery copy: "
+                            + error.getMessage());
+                }
+                Node recovered = new Node(id, node.parentId, displayName, node.mimeType, copy);
+                NODES.put(id, recovered);
+                parent.children.add(id);
+                return id;
+            }
             if (partialBackupMove && displayName.endsWith(".bak")
                     && "world.rstw".equals(node.name)) {
                 Node parent = requireNode(node.parentId);
