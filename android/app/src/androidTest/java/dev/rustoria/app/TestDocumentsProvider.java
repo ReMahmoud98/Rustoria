@@ -269,7 +269,8 @@ public final class TestDocumentsProvider extends DocumentsProvider {
             if (ROOT_MIME.equals(node.mimeType)) {
                 throw new FileNotFoundException("Cannot open a directory.");
             }
-            if ("r".equals(mode) && truncateMetadataOnRead && "world.rstw".equals(node.name)) {
+            if ("r".equals(mode) && truncateMetadataOnRead
+                    && ("world.rstw".equals(node.name) || "world.rstw.bak".equals(node.name))) {
                 try (java.io.FileOutputStream output = new java.io.FileOutputStream(node.file, false)) {
                     output.write(new byte[] {1, 2, 3});
                 } catch (IOException error) {
