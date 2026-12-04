@@ -9,6 +9,8 @@ import static org.junit.Assert.fail;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
@@ -22,6 +24,7 @@ import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
 import java.io.IOException;
+import java.io.StringWriter;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -43,6 +46,7 @@ public final class WorldDocumentStorageInstrumentedTest {
     @BeforeClass
     public static void acquireTreeGrantThroughSystemPicker() throws Exception {
         context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTestProviderIsInstalledAndDiscoverable();
         treeUri = selectTreeThroughMainActivity();
         assertNotNull("DocumentsUI did not return a tree URI", treeUri);
         assertTrue("System picker did not persist read/write access", hasPersistedReadWriteGrant());
@@ -82,6 +86,45 @@ public final class WorldDocumentStorageInstrumentedTest {
         return false;
     }
 
+    private static void assertTestProviderIsInstalledAndDiscoverable() {
+        PackageManager packageManager = context.getPackageManager();
+        ProviderInfo provider = packageManager.resolveContentProvider(
+                TestDocumentsProvider.AUTHORITY, PackageManager.GET_META_DATA);
+        if (provider == null) {
+            throw new AssertionError("The test DocumentsProvider is not registered in the installed "
+                    + "androidTest APK (authority=" + TestDocumentsProvider.AUTHORITY + ")");
+        }
+        if (!provider.exported
+                || !"android.permission.MANAGE_DOCUMENTS".equals(provider.permission)) {
+            throw new AssertionError("The test DocumentsProvider manifest is invalid: exported="
+                    + provider.exported + ", permission=" + provider.permission);
+        }
+        Intent providerIntent = new Intent(DocumentsContract.PROVIDER_INTERFACE);
+        boolean discoverable = false;
+        for (android.content.pm.ResolveInfo info
+                : packageManager.queryIntentContentProviders(providerIntent, 0)) {
+            if (info.providerInfo != null
+                    && TestDocumentsProvider.AUTHORITY.equals(info.providerInfo.authority)) {
+                discoverable = true;
+                break;
+            }
+        }
+        if (!discoverable) {
+            throw new AssertionError("The test DocumentsProvider is installed but is missing the "
+                    + DocumentsContract.PROVIDER_INTERFACE + " discovery intent filter");
+        }
+    }
+
+    private static String currentWindowHierarchy(UiDevice device) {
+        StringWriter writer = new StringWriter();
+        try {
+            device.dumpWindowHierarchy(writer);
+        } catch (IOException error) {
+            writer.append("Unable to dump picker hierarchy: ").append(error.toString());
+        }
+        return writer.toString();
+    }
+
     private static Uri selectTreeThroughMainActivity() throws Exception {
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
@@ -92,17 +135,31 @@ public final class WorldDocumentStorageInstrumentedTest {
             }
             chooseFolder.click();
 
-            // Always navigate to the named test root explicitly. DocumentsUI may
-            // show a usable "Use this folder" action for its default root; accepting
-            // that action without selecting our provider would make the test flaky.
+            // DocumentsUI labels the roots navigation control differently across
+            // platform releases. Try the known accessibility descriptions, then
+            // verify the actual root row before proceeding.
             UiObject2 showRoots = device.wait(
-                    Until.findObject(By.descContains("Show roots")), 5_000L);
+                    Until.findObject(By.descContains("Show roots")), 3_000L);
+            if (showRoots == null) {
+                showRoots = device.wait(
+                        Until.findObject(By.descContains("Show navigation drawer")), 2_000L);
+            }
+            if (showRoots == null) {
+                showRoots = device.wait(
+                        Until.findObject(By.descContains("Open navigation drawer")), 2_000L);
+            }
             if (showRoots != null) showRoots.click();
 
             UiObject2 root = device.wait(
                     Until.findObject(By.text("Test internal storage")), PICKER_TIMEOUT_MS);
             if (root == null) {
-                throw new AssertionError("DocumentsUI did not list the SAF test provider root");
+                root = device.wait(
+                        Until.findObject(By.textContains("Test internal storage")), 2_000L);
+            }
+            if (root == null) {
+                throw new AssertionError("DocumentsUI did not list the SAF test provider root. "
+                        + "Provider registration was verified; current picker hierarchy:\n"
+                        + currentWindowHierarchy(device));
             }
             root.click();
 
