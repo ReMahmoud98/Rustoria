@@ -731,7 +731,7 @@ impl TerrainRuntime {
                     self.mesh_jobs_in_flight.insert(position, epoch);
                     mesh_jobs_submitted += 1;
                 }
-                Err(_input) => {
+                Err(_error) => {
                     // Return this item and every not-yet-visited item. A
                     // saturated worker queue must never silently drop meshes.
                     for pending_index in index..pending_count {
