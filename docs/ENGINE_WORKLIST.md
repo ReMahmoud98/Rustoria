@@ -18,7 +18,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 | --- | --- | --- | --- |
 | 00 | Checkpoint and source-of-truth review | Confirm branch, HEAD, changed files, and active blockers | Complete for this pass |
 | 01 | Rust formatting and compile repair | `cargo fmt --check` and host workspace checks pass | Host checks passed |
-| 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | Rust unit tests passed; SAF device tests pending |
+| 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | Unlock-failure propagation fixed; CI pending; SAF device tests pending |
 | 03 | JNI and native ownership | Signatures, duplicate imports, lifetimes, and failure propagation reviewed | ARMv7/x86_64 compile and JNI export checks passed; device lifecycle pending |
 | 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Source audit underway; GLES device tests pending |
 | 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Priority-order defect fixed; source audit underway; stress/failure tests pending |
@@ -154,6 +154,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Phase E implementation notes (validation pending)
 - JNI transaction review found both Android storage adapters returned the inner domain error when `endWorldTransaction()` failed as well, hiding the more serious lock-release failure. Both adapters now prioritize and propagate the unlock/storage error so a possibly stranded process-wide lock is never reported as an ordinary domain failure. The prior domain error is discarded in this dual-failure case; CI validation is pending.
+- The first CI pass after that JNI change caught only two rustfmt brace-layout differences in the mirrored transaction branches; both were corrected according to the formatter output. The follow-up workflow is `47305447561`; its final result is still pending.
 - The ARMv7 smoke run exposed a `WorldSnapshot` metadata type mismatch (`[u8; 19]` versus `Vec<u8>`); `WorldSnapshot::from_world` now converts the fixed-size metadata bytes with `to_vec()`.
 - The storage transaction hook was redesigned to keep backend/lock failures separate from domain-operation failures: it returns `Result<Result<R, E>, StorageError>`. Legacy persistence and snapshot callers now map the outer storage error while preserving their typed inner errors; both Android JNI adapters and the in-memory transaction test backend were updated to the new contract.
 - The subsequent ARMv7 compile exposed duplicate Android-only imports in `crates/engine/src/lib.rs` and three stale generation-queue constant names in `terrain_runtime.rs`; both source issues have been corrected.
