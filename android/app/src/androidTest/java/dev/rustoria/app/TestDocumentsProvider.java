@@ -41,6 +41,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     private static volatile boolean failBackupDelete;
     private static volatile boolean nullInstall;
     private static volatile boolean nullChunkDisplayName;
+    private static volatile boolean truncateMetadataOnRead;
 
     private static final class Node {
         final String id;
@@ -81,6 +82,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         failBackupDelete = false;
         nullInstall = false;
         nullChunkDisplayName = false;
+        truncateMetadataOnRead = false;
         File rootDir = new File(context.getCacheDir(), "documents-provider");
         deleteRecursively(rootDir);
         rootDir.mkdirs();
@@ -103,6 +105,12 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         Bundle extras = new Bundle();
         extras.putBoolean("value", value);
         callControl(context, "test-fail-rollback", extras);
+    }
+
+    static void setTruncateMetadataOnRead(Context context, boolean value) {
+        Bundle extras = new Bundle();
+        extras.putBoolean("value", value);
+        callControl(context, "test-truncate-metadata-read", extras);
     }
 
     static void setNullChunkDisplayName(Context context, boolean value) {
@@ -163,6 +171,10 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         }
         if ("test-null-chunk-name".equals(method)) {
             nullChunkDisplayName = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-truncate-metadata-read".equals(method)) {
+            truncateMetadataOnRead = extras != null && extras.getBoolean("value");
             return Bundle.EMPTY;
         }
         return super.call(method, arg, extras);
@@ -232,6 +244,13 @@ public final class TestDocumentsProvider extends DocumentsProvider {
             Node node = requireNode(documentId);
             if (ROOT_MIME.equals(node.mimeType)) {
                 throw new FileNotFoundException("Cannot open a directory.");
+            }
+            if ("r".equals(mode) && truncateMetadataOnRead && "world.rstw".equals(node.name)) {
+                try (java.io.FileOutputStream output = new java.io.FileOutputStream(node.file, false)) {
+                    output.write(new byte[] {1, 2, 3});
+                } catch (IOException error) {
+                    throw new FileNotFoundException("Could not inject truncated metadata: " + error.getMessage());
+                }
             }
             if (!"r".equals(mode) && failWrite && node.name.endsWith(".tmp")) {
                 throw new FileNotFoundException("Injected temporary-document write failure.");
