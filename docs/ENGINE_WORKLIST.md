@@ -390,8 +390,16 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - CI run 47332859633 passed Rust tests (including the zero-capacity regression), Android JVM tests, SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks. APK packaging remained skipped.
 - Actual rapid camera/world-change stress, worker shutdown under device load, thermal behavior, and long-duration queue pressure remain device-level gates.
 
+## Frame-time diagnostic percentiles (2026-12-04)
+
+- Extended the bounded rolling frame window with nearest-rank p50 and p95 in addition to average, worst interval, and estimated FPS.
+- Percentile calculation uses a fixed 240-element stack buffer and sorting of the current bounded window; it does not allocate a new heap buffer during telemetry reads.
+- Expanded the JNI frame metrics array and GLES overlay to report average/p50/p95/worst frame intervals. These remain display-frame pacing measurements, not GPU timer measurements.
+- CI run 47333393555 passed Rust tests, Android JVM tests, SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks. APK packaging remained skipped.
+- No ARMv7 runtime performance figures are claimed: target-device frame-time, PSS/RSS, thermal, battery, chunk generation, and world-load measurements remain pending.
+
 ### Current gate status
-- Source/CI baseline: PASS at PR head a0f21747028822f01ff31e784677da8f7bab559a in CI run 47332859633 (Rust, Android JVM, SAF instrumentation-source compilation, ARMv7/x86_64 ABI/JNI checks).
+- Source/CI baseline: PASS at PR head cf3b2290f603a630c2e43c9a3d28c8bc2060aa64 in CI run 47333393555 (Rust, Android JVM, SAF instrumentation-source compilation, ARMv7/x86_64 ABI/JNI checks).
 - SAF source-level recovery/size-bound regression coverage: PASS in CI; SAF instrumentation execution and process-death recovery: NOT RUN — requires Android device/emulator.
 - Android permission lifecycle instrumentation, JNI/GLES lifecycle, and concurrent teardown on device: NOT RUN — requires Android device.
 - ARMv7 performance/thermal measurements: NOT RUN — requires the target device and a diagnostic build.
