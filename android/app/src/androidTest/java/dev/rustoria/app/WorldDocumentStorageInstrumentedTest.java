@@ -13,77 +13,116 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.Until;
 
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
 
 import org.junit.After;
+import org.junit.AfterClass;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Exercises WorldDocumentStorage through a real Android ContentResolver and DocumentsProvider. */
 @RunWith(AndroidJUnit4.class)
 public final class WorldDocumentStorageInstrumentedTest {
-    private Context context;
-    private Uri treeUri;
+    private static Context context;
+    private static Uri treeUri;
     private WorldDocumentStorage storage;
-    private boolean treeGrantIssued;
+    private static final long PICKER_TIMEOUT_MS = 20_000L;
+
+    @BeforeClass
+    public static void acquireTreeGrantThroughSystemPicker() throws Exception {
+        context = InstrumentationRegistry.getInstrumentation().getContext();
+        treeUri = selectTreeThroughSystemPicker();
+        assertNotNull("DocumentsUI did not return a tree URI", treeUri);
+        assertTrue("System picker did not persist read/write access", hasPersistedReadWriteGrant());
+    }
 
     @Before
     public void setUp() throws Exception {
-        // The provider is packaged in the instrumentation APK, while the runner may
-        // execute ContentResolver calls under the target application's UID. Grant the
-        // tree to both package identities so the test models the picker grant regardless
-        // of which package identity Android associates with the instrumentation process.
-        context = InstrumentationRegistry.getInstrumentation().getContext();
-        Context targetContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        treeUri = DocumentsContract.buildTreeDocumentUri(
-                TestDocumentsProvider.AUTHORITY, TestDocumentsProvider.ROOT_ID);
-        int treeGrantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
-        context.grantUriPermission(context.getPackageName(), treeUri, treeGrantFlags);
-        if (!context.getPackageName().equals(targetContext.getPackageName())) {
-            context.grantUriPermission(targetContext.getPackageName(), treeUri, treeGrantFlags);
-        }
-        treeGrantIssued = true;
-        // Reset only after granting access: provider.call() is protected as well.
+        // Use the instrumentation package that received the system-issued picker grant.
         TestDocumentsProvider.reset(context);
         storage = new WorldDocumentStorage(context, treeUri, "instrumented_world");
     }
 
     @After
     public void tearDown() {
-        if (context == null || !treeGrantIssued) return;
-        // Reset provider controls while the target process still holds the tree grant.
+        if (context != null && treeUri != null) TestDocumentsProvider.reset(context);
+    }
+
+    @AfterClass
+    public static void releaseTreeGrant() {
+        if (context == null || treeUri == null) return;
         try {
-            TestDocumentsProvider.setDenyAccess(context, false);
-            TestDocumentsProvider.setFailure(context, "test-read-only", false);
-            TestDocumentsProvider.setFailInstall(context, false);
-            TestDocumentsProvider.setFailRollback(context, false);
-            TestDocumentsProvider.setFailure(context, "test-fail-create", false);
-            TestDocumentsProvider.setFailure(context, "test-fail-write", false);
-            TestDocumentsProvider.setFailure(context, "test-fail-sync", false);
-            TestDocumentsProvider.setFailure(context, "test-fail-backup-move", false);
-            TestDocumentsProvider.setFailure(context, "test-partial-backup-move", false);
-            TestDocumentsProvider.setFailure(context, "test-copy-backup-recovery", false);
-            TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
-            TestDocumentsProvider.setFailure(context, "test-null-install", false);
-            TestDocumentsProvider.setNullChunkDisplayName(context, false);
-            TestDocumentsProvider.setNullDocumentId(context, false);
-            TestDocumentsProvider.setTruncateMetadataOnRead(context, false);
-        } finally {
-            if (treeUri != null) {
-                int treeGrantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
-                context.revokeUriPermission(treeUri, treeGrantFlags);
+            context.getContentResolver().releasePersistableUriPermission(
+                    treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (RuntimeException ignored) {
+            // The revocation test may already have released the persisted grant.
+        }
+    }
+
+    private static boolean hasPersistedReadWriteGrant() {
+        if (context == null || treeUri == null) return false;
+        for (android.content.UriPermission permission
+                : context.getContentResolver().getPersistedUriPermissions()) {
+            if (treeUri.equals(permission.getUri())
+                    && permission.isReadPermission() && permission.isWritePermission()) return true;
+        }
+        return false;
+    }
+
+    private static Uri selectTreeThroughSystemPicker() throws Exception {
+        TestStoragePickerActivity.resetResult();
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        try (ActivityScenario<TestStoragePickerActivity> ignored =
+                     ActivityScenario.launch(TestStoragePickerActivity.class)) {
+            UiObject2 useFolder = device.wait(
+                    Until.findObject(By.text("Use this folder")), PICKER_TIMEOUT_MS);
+            if (useFolder == null) {
+                UiObject2 root = device.wait(
+                        Until.findObject(By.text("Test internal storage")), 5_000L);
+                if (root == null) {
+                    UiObject2 showRoots = device.wait(
+                            Until.findObject(By.descContains("Show roots")), 2_000L);
+                    if (showRoots != null) showRoots.click();
+                    root = device.wait(
+                            Until.findObject(By.text("Test internal storage")), 5_000L);
+                }
+                if (root != null) root.click();
+                useFolder = device.wait(
+                        Until.findObject(By.text("Use this folder")), PICKER_TIMEOUT_MS);
             }
-            treeGrantIssued = false;
+            if (useFolder == null) {
+                throw new AssertionError("DocumentsUI did not expose the test provider's Use this folder action");
+            }
+            useFolder.click();
+
+            UiObject2 allow = device.wait(
+                    Until.findObject(By.textContains("Allow")), 5_000L);
+            if (allow == null) {
+                allow = device.wait(Until.findObject(By.text("ALLOW")), 2_000L);
+            }
+            if (allow != null) allow.click();
+
+            if (!TestStoragePickerActivity.awaitResult(PICKER_TIMEOUT_MS)) {
+                throw new AssertionError("DocumentsUI did not return a folder selection");
+            }
+            if (TestStoragePickerActivity.selectionError != null) {
+                throw new AssertionError("Could not persist the system picker grant",
+                        TestStoragePickerActivity.selectionError);
+            }
+            return TestStoragePickerActivity.selectedTreeUri;
         }
     }
 
@@ -497,21 +536,21 @@ public final class WorldDocumentStorageInstrumentedTest {
     public void revokedTreeGrantFailsSafelyAndWorksAfterReselection() throws Exception {
         byte[] saved = metadataBytes(171);
         storage.writeMetadata(saved);
-        int grantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
-        Context targetContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-
-        context.revokeUriPermission(treeUri, grantFlags);
+        int persistedFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        context.getContentResolver().releasePersistableUriPermission(treeUri, persistedFlags);
         try {
             storage.readMetadata();
-            fail("Expected revoked tree permission to block storage access");
+            fail("Expected released tree permission to block storage access");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().toLowerCase().contains("permission"));
         } finally {
-            context.grantUriPermission(targetContext.getPackageName(), treeUri, grantFlags);
+            // Re-select through DocumentsUI so Android, not the test process, issues the grant.
+            treeUri = selectTreeThroughSystemPicker();
+            storage = new WorldDocumentStorage(context, treeUri, "instrumented_world");
         }
 
+        assertTrue("Re-selection did not restore the persisted tree grant", hasPersistedReadWriteGrant());
         assertArrayEquals(saved, storage.readMetadata());
     }
 
