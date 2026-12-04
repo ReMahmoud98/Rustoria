@@ -153,6 +153,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - The storage transaction hook was redesigned to keep backend/lock failures separate from domain-operation failures: it returns `Result<Result<R, E>, StorageError>`. Legacy persistence and snapshot callers now map the outer storage error while preserving their typed inner errors; both Android JNI adapters and the in-memory transaction test backend were updated to the new contract.
 - The subsequent ARMv7 compile exposed duplicate Android-only imports in `crates/engine/src/lib.rs` and three stale generation-queue constant names in `terrain_runtime.rs`; both source issues have been corrected.
 - Formatting changes were applied to all rustfmt diff hunks reported by workflow run 47298548043 across 15 Rust files. This is not yet verified by a later `cargo fmt --check` run.
+- Workflow run 47299346417 confirmed that `cargo fmt --check` now passes. The workspace check then found an ambiguous `File::by_ref()` because `File` implements both `Read` and `Write`; the bounded filesystem read now calls `std::io::Read::by_ref(&mut input)` explicitly. The follow-up run for commit `daa02e0` is queued; its result is not yet known.
 - These corrections are source-only and remain unvalidated. Re-run the authorized validation sequence before marking Phase E or any other phase complete.
 
 
