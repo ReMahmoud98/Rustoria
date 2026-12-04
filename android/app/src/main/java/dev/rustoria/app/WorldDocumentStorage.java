@@ -396,7 +396,11 @@ final class WorldDocumentStorage {
                     DocumentsContract.Document.COLUMN_MIME_TYPE);
             Uri match = null;
             while (cursor.moveToNext()) {
-                if (!name.equals(cursor.getString(nameColumn))) continue;
+                String displayName = cursor.getString(nameColumn);
+                if (displayName == null) {
+                    throw new IOException("Storage provider returned an entry without a display name.");
+                }
+                if (!name.equals(displayName)) continue;
                 boolean isDirectory = DIR_MIME.equals(cursor.getString(mimeColumn));
                 if (directory != isDirectory) {
                     throw new IOException("A storage item named " + name
