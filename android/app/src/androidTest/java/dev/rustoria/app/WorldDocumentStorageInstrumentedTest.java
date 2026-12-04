@@ -116,6 +116,12 @@ public final class WorldDocumentStorageInstrumentedTest {
         storage.writeMetadata(metadataBytes(27));
         TestDocumentsProvider.setNullDocumentId(context, true);
         try {
+            StorageAccess.prepareRoot(context, treeUri);
+            fail("Expected malformed bootstrap document ID to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("without a valid document ID"));
+        }
+        try {
             storage.readMetadata();
             fail("Expected malformed provider document ID to be rejected");
         } catch (IOException expected) {
