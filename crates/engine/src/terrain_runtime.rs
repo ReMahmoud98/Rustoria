@@ -273,6 +273,32 @@ impl TerrainRuntime {
         output.len() == required
     }
 
+    /// Packs a mesh directly into caller-owned storage without an intermediate Vec.
+    /// Returns the number of bytes written, or None if the mesh is missing, invalid,
+    /// empty, or larger than the shared transfer limit/output slice.
+    pub fn copy_mesh_vertices_packed_into(
+        &self,
+        position: ChunkPosition,
+        output: &mut [u8],
+    ) -> Option<usize> {
+        let mesh = self.meshes.get(&position)?;
+        let required = mesh.indices.len().checked_mul(6)?;
+        if required == 0
+            || required > MAX_PACKED_MESH_BYTES_PER_CHUNK
+            || required > output.len()
+        {
+            return None;
+        }
+
+        for (vertex_index, &index) in mesh.indices.iter().enumerate() {
+            let vertex = mesh.vertices.get(index as usize)?;
+            let offset = vertex_index * 6;
+            output[offset..offset + 3].copy_from_slice(&vertex.position);
+            output[offset + 3..offset + 6].copy_from_slice(&vertex.color);
+        }
+        Some(required)
+    }
+
     /// Appends ready mesh positions to a caller-owned reusable vector.
     /// Sorting makes upload order stable despite the backing HashMap.
     pub fn mesh_positions_into(&self, output: &mut Vec<ChunkPosition>) {
@@ -867,6 +893,64 @@ mod tests {
         output.extend_from_slice(&[1, 2, 3]);
         assert!(!runtime.copy_mesh_vertices_packed(position, &mut output));
         assert!(output.is_empty());
+    }
+
+    #[test]
+    fn packed_mesh_upload_writes_directly_into_caller_slice_in_index_order() {
+        let mut runtime = TerrainRuntime::new(41, compact_config(), 1);
+        let position = ChunkPosition::default();
+        runtime.meshes.insert(
+            position,
+            ChunkMesh {
+                vertices: vec![
+                    rustoria_renderer::PackedMeshVertex {
+                        position: [1, 2, 3],
+                        color: [4, 5, 6],
+                    },
+                    rustoria_renderer::PackedMeshVertex {
+                        position: [7, 8, 9],
+                        color: [10, 11, 12],
+                    },
+                    rustoria_renderer::PackedMeshVertex {
+                        position: [13, 14, 15],
+                        color: [16, 17, 18],
+                    },
+                ],
+                indices: vec![2, 0, 1],
+            },
+        );
+
+        let mut output = [0xAA; 24];
+        assert_eq!(
+            runtime.copy_mesh_vertices_packed_into(position, &mut output),
+            Some(18)
+        );
+        assert_eq!(
+            &output[..18],
+            &[13, 14, 15, 16, 17, 18, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        );
+        assert_eq!(&output[18..], &[0xAA; 6]);
+    }
+
+    #[test]
+    fn packed_mesh_upload_rejects_too_small_direct_output_slice() {
+        let mut runtime = TerrainRuntime::new(41, compact_config(), 1);
+        let position = ChunkPosition::default();
+        runtime.meshes.insert(
+            position,
+            ChunkMesh {
+                vertices: vec![rustoria_renderer::PackedMeshVertex {
+                    position: [1, 2, 3],
+                    color: [4, 5, 6],
+                }; 3],
+                indices: vec![0, 1, 2],
+            },
+        );
+        let mut output = [0u8; 17];
+        assert_eq!(
+            runtime.copy_mesh_vertices_packed_into(position, &mut output),
+            None
+        );
     }
 
     #[test]
