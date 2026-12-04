@@ -85,7 +85,7 @@ impl WorldSnapshot {
             chunks.push((position, chunk.to_bytes()));
         }
         Ok(Self {
-            metadata: metadata.to_bytes(),
+            metadata: metadata.to_bytes().to_vec(),
             chunks,
         })
     }
