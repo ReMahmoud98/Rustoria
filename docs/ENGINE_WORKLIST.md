@@ -43,7 +43,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 ## Phase B — JNI and memory-transfer boundary
 
 - [ ] Audit JNI signatures, imports, null checks, direct-buffer capacity checks, and pointer lifetimes.
-- [ ] Verify Rust scratch memory remains locked and valid for the entire synchronous direct-buffer copy.
+- [ ] Verify the Java direct-buffer address remains valid for the synchronous native write while the session lock protects the source mesh.
 - [ ] Verify Java direct buffers are allocated lazily and reused, with no accidental per-frame heap allocation.
 - [x] Search all application source call sites for the legacy byte-array mesh API; only its own Java/JNI declarations existed, so both unused allocating entry points were removed.
 - [ ] Verify JNI failures leave meshes eligible for a later retry and never acknowledge an incomplete upload.
@@ -112,9 +112,10 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - These are source-level changes only. They do not close the remaining lifecycle, failure-injection, or on-device validation items.
 
 ## Phase B implementation notes (validation pending)
+- The JNI mesh-upload path now writes packed XYZ/RGB bytes directly into the Java-owned direct ByteBuffer slice while the native session mutex protects the source mesh. This removes the 1.5 MB Rust staging Vec and the second full-payload copy; a regression test verifies index order, exact byte count, untouched tail bytes, and too-small output rejection. The session's chunk-position scratch now reserves the full 96-chunk CPU mesh set up front, avoiding a first-growth allocation on the GL thread. CI validation is pending.
 
 - Source review confirmed the GLES renderer uses the reusable direct-buffer path; the unused Java byte-array wrapper and matching JNI entry point were removed to eliminate an accidental allocating transfer path.
-- The direct-buffer JNI path checks Java array length, direct-buffer capacity, and non-null address, then copies synchronously while the native session mutex protects the Rust scratch slice. The Java side lazily allocates and reuses its 1.5 MB direct buffer.
+- The direct-buffer JNI path checks Java array length, direct-buffer capacity, and non-null address. The native session lock protects the source mesh while Rust packs directly into Java's lazily allocated, reusable 1.5 MB direct buffer; the intermediate Rust upload Vec and its full-size copy have been removed.
 - Rust now defines one exported 1,500,000-byte per-chunk packed-mesh limit used by both runtime packing and the JNI direct-buffer capacity check; Java allocates the same fixed capacity. An unexecuted regression case covers rejection above that shared cap.
 - Native session close now enforces the same owner-thread rule as other bridge operations.
 - Added unexecuted NativeTerrainSession regression cases proving a mesh upload is offered again after an unacknowledged (failed) GLES attempt, while an acknowledged unchanged revision is not retransmitted.
@@ -149,7 +150,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Mesh memory estimation distinguishes snapshot storage for every in-flight job from result storage for at most twice the fixed worker count (bounded result channel plus worker-held outputs). An unexecuted regression test checks that queued jobs do not multiply the full result reserve.
 - StreamingConfig now normalizes view radius, preload margin, resident-chunk count (hard cap 1,024), and generation concurrency (hard cap 4) before planner, manager, or runtime allocations. Zero budgets remain supported as explicit disabled settings; an unexecuted boundary test covers maximum integer inputs.
 - ParticleSystem and MeshBuildQueue now clamp caller-supplied capacities before their initial allocations (16,384 particles and 8,192 queued mesh positions maximum). Runtime mesh-result scratch capacity was reduced to match the newly bounded result channel.
-- Memory reporting is explicitly documented as CPU payload estimation rather than RSS/PSS: it uses vector capacities and bounded worker estimates, while excluding runtime/session scratch, map/deque metadata, allocator fragmentation, thread stacks, and GPU-driver allocations. Those exclusions remain part of the device profiling checklist.
+- Memory reporting is explicitly documented as CPU payload estimation rather than RSS/PSS: it uses vector capacities and bounded worker estimates, while excluding runtime scratch, map/deque metadata, allocator fragmentation, thread stacks, Java-owned direct-buffer memory, and GPU-driver allocations. Those exclusions remain part of the device profiling checklist.
 - Mesh snapshot revisions and epoch checks remain in place; the complete cancellation/eviction race audit and worker shutdown timing still require focused tests.
 
 ## Phase E implementation notes (validation pending)
@@ -196,7 +197,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Current checkpoint
 
-- [x] Reusable bounded direct-buffer mesh transfer is present; Rust scratch bytes are copied synchronously under the session lock and the 1,500,000-byte limit is shared across Rust, JNI, and Java.
+- [x] Reusable bounded direct-buffer mesh transfer is present; Rust packs directly into the Java-owned direct buffer under the session lock with no intermediate full-size Rust upload buffer, and the 1,500,000-byte limit is shared across Rust, JNI, and Java.
 - [x] GPU preview residency is limited to the 15 nearest chunks under a 24 MiB VBO budget, with one full replacement slot, transactional deletion, and bounded retired-handle retries.
 - [x] Worker shutdown is cooperative for generation and greedy-mesh work; worker results are backpressured, and mesh-queue overflow triggers a batched authoritative rescan instead of dropping work.
 - [x] Streaming, particle, mesh-queue, save-queue, snapshot, manifest, filesystem, JNI, and SAF input/allocation limits have explicit bounds; SAF snapshot writes are serialized across storage instances.
