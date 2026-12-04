@@ -447,6 +447,28 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void revokedTreeGrantFailsSafelyAndWorksAfterReselection() throws Exception {
+        byte[] saved = metadataBytes(171);
+        storage.writeMetadata(saved);
+        int grantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
+        Context targetContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
+
+        context.revokeUriPermission(treeUri, grantFlags);
+        try {
+            storage.readMetadata();
+            fail("Expected revoked tree permission to block storage access");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().toLowerCase().contains("permission"));
+        } finally {
+            context.grantUriPermission(targetContext.getPackageName(), treeUri, grantFlags);
+        }
+
+        assertArrayEquals(saved, storage.readMetadata());
+    }
+
+    @Test
     public void backupWithoutTargetIsRecoveredThroughDocumentsContract() throws Exception {
         byte[] saved = metadataBytes(51);
         storage.writeMetadata(saved);
