@@ -359,9 +359,24 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - CI run 47330332152 passed Rust tests, Android JVM tests, SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks. Android instrumentation execution and APK packaging remained skipped.
 - Validation is limited to format-specific size bounds; it is not a checksum or full semantic validation of a save file. Real OEM DocumentsProvider behavior and process-death recovery remain unverified.
 
+## SAF permission lifecycle and failure-path coverage (2026-12-04)
+
+- Reviewed persisted tree grants, selection cancellation, missing/revoked access, read/write mode checks, provider exceptions, and folder reselection.
+- Updated folder replacement so the new tree is prepared and its preference is synchronously committed before the previous tree grant is released. If setup fails, only permission modes newly added by that selection are released; previously held modes and the previous configured folder are preserved.
+- Added SAF instrumentation-source cases for revoking and reselecting a tree grant, read-only provider behavior, and a file-descriptor sync failure. These sources compile in CI but have not been run on an Android device.
+- CI run 47331774833 passed Rust tests, Android JVM tests, SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks at PR head 103645438d23cfc739f30d35b2e41e8225b2ff2f. APK packaging remained skipped.
+- Provider disappearance, actual OEM grant revocation/reselection, low-storage behavior, and process-death recovery still require device/provider execution.
+
+## JNI and native ownership source audit (2026-12-04)
+
+- Re-read NativeTerrainBridge, native session ownership, JNI direct-buffer transfer, GPU-removal delivery/acknowledgement, and both SAF transaction adapters.
+- Confirmed Java validates writable direct-buffer state/capacity before the synchronous native call; Rust bounds the native slice to the shared 1,500,000-byte cap, and the Java buffer remains strongly referenced for the duration of that call.
+- Confirmed JNI session access is serialized by the Java owner-thread/synchronized bridge and Rust mutex; GPU-removal notifications are only consumed after Java confirms GLES deletion.
+- No additional confirmed source-level ownership defect was established in this pass. Native teardown, GLES context lifecycle, and concurrent device stress remain unverified on hardware.
+
 ### Current gate status
-- Source/CI baseline: PASS at PR head 211ac8bfdb1d52b05eecd76abb8285b6c83b60eb in CI run 47330332152 (Rust, Android JVM, SAF instrumentation-source compilation, ARMv7/x86_64 ABI/JNI checks).
-- SAF source-level recovery/size-bound regression coverage: PASS in CI; real-provider instrumentation and process-death recovery: NOT RUN — requires Android device/emulator.
-- JNI/GLES lifecycle on device: NOT RUN — requires Android device.
+- Source/CI baseline: PASS at PR head 103645438d23cfc739f30d35b2e41e8225b2ff2f in CI run 47331774833 (Rust, Android JVM, SAF instrumentation-source compilation, ARMv7/x86_64 ABI/JNI checks).
+- SAF source-level recovery/size-bound regression coverage: PASS in CI; SAF instrumentation execution and process-death recovery: NOT RUN — requires Android device/emulator.
+- Android permission lifecycle instrumentation, JNI/GLES lifecycle, and concurrent teardown on device: NOT RUN — requires Android device.
 - ARMv7 performance/thermal measurements: NOT RUN — requires the target device and a diagnostic build.
 - APK build and PR merge: INTENTIONALLY NOT STARTED.
