@@ -33,14 +33,14 @@ pub trait WorldStorage {
 
     /// Serializes multi-file legacy save/load operations for shared backends.
     /// The default is sufficient for storage already exclusively borrowed.
-    fn with_transaction<R>(
+    fn with_transaction<R, E>(
         &mut self,
-        operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
-    ) -> Result<R, Self::Error>
+        operation: impl FnOnce(&mut Self) -> Result<R, E>,
+    ) -> Result<Result<R, E>, Self::Error>
     where
         Self: Sized,
     {
-        operation(self)
+        Ok(operation(self))
     }
 }
 
@@ -77,7 +77,9 @@ pub fn save_world<S: WorldStorage>(
     world: &mut World,
     metadata: WorldMetadata,
 ) -> Result<usize, WorldPersistenceError<S::Error>> {
-    storage.with_transaction(|storage| save_world_inner(storage, world, metadata))
+    storage
+        .with_transaction(|storage| save_world_inner(storage, world, metadata))
+        .map_err(WorldPersistenceError::Storage)?
 }
 
 fn save_world_inner<S: WorldStorage>(
@@ -104,7 +106,9 @@ pub fn save_dirty_chunks<S: WorldStorage>(
     storage: &mut S,
     world: &mut World,
 ) -> Result<usize, WorldPersistenceError<S::Error>> {
-    storage.with_transaction(|storage| save_dirty_chunks_inner(storage, world))
+    storage
+        .with_transaction(|storage| save_dirty_chunks_inner(storage, world))
+        .map_err(WorldPersistenceError::Storage)?
 }
 
 fn save_dirty_chunks_inner<S: WorldStorage>(
@@ -199,7 +203,9 @@ pub fn load_chunk<S: WorldStorage>(
 pub fn load_world<S: WorldStorage>(
     storage: &mut S,
 ) -> Result<(WorldMetadata, World), WorldPersistenceError<S::Error>> {
-    storage.with_transaction(|storage| load_world_inner(storage))
+    storage
+        .with_transaction(|storage| load_world_inner(storage))
+        .map_err(WorldPersistenceError::Storage)?
 }
 
 fn load_world_inner<S: WorldStorage>(
