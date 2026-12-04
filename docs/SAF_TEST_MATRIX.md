@@ -10,7 +10,7 @@ Target baseline: Android 14 on the Samsung Galaxy M13 4G (ARMv7). CI currently u
 
 | Area | Scenario | Expected result | Current state |
 |---|---|---|---|
-| URI access | Instrumentation grants read/write tree URI to target package | DocumentsProvider operations are reachable only with the grant | Test setup updated in 2dc07b2, hardened in 896d8c3, and extended to descendant URIs in 06012dc, moved ahead of provider control calls in 0d20464, routed control calls through the granted tree URI in 2a767d4, and reordered teardown before grant revocation in a43d8bf, and guarded teardown with an explicit grant-lifecycle flag in 8d190f3; not yet verified |
+| URI access | Obtain a real tree grant through ACTION_OPEN_DOCUMENT_TREE, then access the provider as the requesting app | DocumentsProvider operations succeed only after the system picker grants access; persisted grant can be released/revoked safely | Current direct grant setup is invalid as a picker simulation; system-picker instrumentation still required |
 | Bootstrap | Root listing and create Rustoria/Worlds | Existing folders reused; no nested Rustoria/Rustoria | Implemented |
 | Metadata | Write/read/replace world.rstw | Exact bytes round-trip | Implemented |
 | Chunks | Write/read/list negative coordinates | Coordinates and bytes remain exact | Implemented |
@@ -48,3 +48,12 @@ For every run, record Android version, device/provider, selected tree scope, gra
 ## CI blocker being addressed
 
 Run 47123426863 built both Android ABIs and assembled the debug and instrumentation APKs, but SAF instrumentation failed because the target process lacked a URI grant for the test tree. Commit 2dc07b2 explicitly grants read/write access to the target package in setup and revokes it in teardown. No subsequent run has verified this change yet.
+
+
+## Test-harness permission correction (2026-12-04)
+
+The current test provider is a real `DocumentsProvider` protected by `android.permission.MANAGE_DOCUMENTS`. Android's framework enforces that both provider read and write permissions equal `MANAGE_DOCUMENTS` in `DocumentsProvider.attachInfo`; this permission is system-only. The current instrumentation setup attempts to synthesize a tree grant directly from the test process with `Context.grantUriPermission`, rather than obtaining the grant from the system DocumentsUI picker. The test provider also has `queryRoots()` implemented but its test manifest does not register the `android.content.action.DOCUMENTS_PROVIDER` intent filter, so DocumentsUI cannot discover it as a selectable root.
+
+Do not weaken the production SAF permission model or remove `MANAGE_DOCUMENTS` from the test provider. Replace the synthetic grant setup with a test-only picker flow: register the provider as a DocumentsProvider root, launch `ACTION_OPEN_DOCUMENT_TREE` with the test root as the initial URI, select/confirm the folder through DocumentsUI, persist the returned read/write grant in the requesting test package, and run storage operations using that same package context. The existing grant/revoke test must use the real persisted-grant lifecycle instead of manually calling `grantUriPermission` from the test process.
+
+This is a source-level diagnosis only. No emulator instrumentation or APK packaging was run during this checkpoint; the picker flow remains unverified until the separately authorized diagnostic workflow is run.
