@@ -547,7 +547,7 @@ public final class WorldDocumentStorageInstrumentedTest {
             assertTrue(expected.getMessage().toLowerCase().contains("permission"));
         } finally {
             // Re-select through DocumentsUI so Android, not the test process, issues the grant.
-            treeUri = selectTreeThroughSystemPicker();
+            treeUri = selectTreeThroughMainActivity();
             storage = new WorldDocumentStorage(context, treeUri, "instrumented_world");
         }
 
