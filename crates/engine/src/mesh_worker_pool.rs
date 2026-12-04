@@ -3,8 +3,8 @@
 //! Workers only consume owned MeshBuildInput values and return CPU meshes.
 //! They never access World, renderer/GPU state, JNI, or Android storage.
 
-use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 
@@ -32,8 +32,7 @@ impl MeshWorkerPool {
         // Keep completed meshes bounded to one buffered result per worker.
         // Backpressure then stops workers from draining the bounded input
         // queue faster than the world-owning thread can commit their results.
-        let (result_sender, result_receiver) =
-            mpsc::sync_channel::<MeshBuildResult>(worker_count);
+        let (result_sender, result_receiver) = mpsc::sync_channel::<MeshBuildResult>(worker_count);
         let task_receiver = Arc::new(Mutex::new(task_receiver));
         let shutdown = Arc::new(AtomicBool::new(false));
         let mut workers = Vec::with_capacity(worker_count);
@@ -90,9 +89,7 @@ impl MeshWorkerPool {
     /// Collects at most max_results completed meshes without waiting.
     /// Results still require MeshBuildResult::is_current before world commit.
     pub fn drain_completed(&self, max_results: usize) -> Vec<MeshBuildResult> {
-        let mut completed = Vec::with_capacity(
-            max_results.min(self.worker_count),
-        );
+        let mut completed = Vec::with_capacity(max_results.min(self.worker_count));
         self.drain_completed_into(max_results, &mut completed);
         completed
     }
