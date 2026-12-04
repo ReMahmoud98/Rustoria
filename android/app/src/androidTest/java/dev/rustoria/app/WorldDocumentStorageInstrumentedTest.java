@@ -149,6 +149,47 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void replacementDoesNotOverwriteTruncatedExistingTarget() throws Exception {
+        storage.writeMetadata(metadataBytes(33));
+        TestDocumentsProvider.setTruncateMetadataOnRead(context, true);
+        try {
+            storage.writeMetadata(metadataBytes(36));
+            fail("Expected truncated existing target to block replacement");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("truncated"));
+        } finally {
+            TestDocumentsProvider.setTruncateMetadataOnRead(context, false);
+        }
+
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertFalse(names.contains("world.rstw.tmp"));
+        assertFalse(names.contains("world.rstw.bak"));
+    }
+
+    @Test
+    public void recoveryDoesNotPromoteTruncatedBackup() throws Exception {
+        storage.writeMetadata(metadataBytes(39));
+        Uri target = findWorldChild("world.rstw");
+        assertNotNull(DocumentsContract.renameDocument(
+                context.getContentResolver(), target, "world.rstw.bak"));
+
+        TestDocumentsProvider.setTruncateMetadataOnRead(context, true);
+        try {
+            storage.readMetadata();
+            fail("Expected truncated backup to be rejected before recovery");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("truncated"));
+        } finally {
+            TestDocumentsProvider.setTruncateMetadataOnRead(context, false);
+        }
+
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw.bak"));
+        assertFalse(names.contains("world.rstw"));
+    }
+
+    @Test
     public void chunkListingRejectsProviderRowsWithoutDisplayNames() throws Exception {
         storage.writeChunk(3, -7, chunkBytes(17));
         TestDocumentsProvider.setNullChunkDisplayName(context, true);
