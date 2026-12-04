@@ -39,22 +39,20 @@ final class AtomicDocumentReplacement<T> {
 
         String temporaryName = name + ".tmp";
         String backupName = name + ".bak";
+        T current = operations.find(name);
+        T backup = operations.find(backupName);
+        // A target and backup together are ambiguous: SAF providers may implement
+        // rename as copy/delete, so the target could be a partially copied document.
+        // Never discard the only known previous copy merely because the target exists.
+        if (current != null && backup != null) {
+            throw new IOException("Both the save file and its recovery backup exist; "
+                    + "refusing to replace either until the pair can be verified safely.");
+        }
         T temporary = operations.find(temporaryName);
         if (temporary != null) operations.delete(temporary);
 
         temporary = operations.createAndWrite(temporaryName, bytes);
         if (temporary == null) throw new IOException("Could not create temporary save file.");
-
-        T current;
-        T backup;
-        try {
-            current = operations.find(name);
-            backup = operations.find(backupName);
-            if (backup != null) operations.delete(backup);
-        } catch (IOException error) {
-            operations.deleteQuietly(temporary);
-            throw error;
-        }
 
         boolean oldMoved = false;
         if (current != null) {
