@@ -69,6 +69,7 @@ public final class WorldDocumentStorageInstrumentedTest {
             TestDocumentsProvider.setFailure(context, "test-fail-backup-move", false);
             TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
             TestDocumentsProvider.setFailure(context, "test-null-install", false);
+            TestDocumentsProvider.setNullChunkDisplayName(context, false);
         } finally {
             if (treeUri != null) {
                 context.revokeUriPermission(
@@ -106,6 +107,20 @@ public final class WorldDocumentStorageInstrumentedTest {
         assertTrue(names.contains("chunk_-12_34.rstc"));
         assertFalse(names.contains("world.rstw.tmp"));
         assertFalse(names.contains("world.rstw.bak"));
+    }
+
+    @Test
+    public void chunkListingRejectsProviderRowsWithoutDisplayNames() throws Exception {
+        storage.writeChunk(3, -7, chunkBytes(17));
+        TestDocumentsProvider.setNullChunkDisplayName(context, true);
+        try {
+            storage.listChunkCoordinates();
+            fail("Expected malformed provider row to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("without a display name"));
+        } finally {
+            TestDocumentsProvider.setNullChunkDisplayName(context, false);
+        }
     }
 
     @Test
