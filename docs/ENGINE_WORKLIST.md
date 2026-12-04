@@ -16,18 +16,18 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 | Order | Work package | Exit gate | Status |
 | --- | --- | --- | --- |
-| 00 | Checkpoint and source-of-truth review | Confirm branch, HEAD, changed files, and active blockers | Complete for this pass |
-| 01 | Rust formatting and compile repair | `cargo fmt --check` and host workspace checks pass | Host checks passed |
-| 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | JNI unlock-failure fix passed host/Android JVM/native CI; SAF device tests pending |
-| 03 | JNI and native ownership | Signatures, duplicate imports, lifetimes, and failure propagation reviewed | Direct-buffer JNI path and unlock handling passed ARMv7/x86_64 compile/export CI; device lifecycle pending |
-| 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Direct-buffer packing tests passed CI; source audit underway; GLES device tests pending |
-| 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Priority-order and backpressure fixes passed host CI; source audit underway; stress/failure tests pending |
-| 06 | ARMv7 compatibility | ARMv7 native compile, JNI exports, and ABI checks pass | ARMv7/x86_64 native build and ELF/JNI checks passed in `47306293751`; device validation pending |
-| 07 | Performance measurement | Repeatable target-device memory and frame-time measurements recorded | Not started |
-| 08 | Final validation | Focused tests, CI, SAF/GLES checks, and documentation reconciled | Not started |
-| 09 | Build readiness | Written readiness report; APK build only after explicit approval | Not started |
+| 00 | Checkpoint and source-of-truth review | Confirm branch, HEAD, changed files, and active blockers | Complete at `9dd9f034813aebba34fc357cd4ab98b78f65eb71` |
+| 01 | Rust formatting and compile repair | `cargo fmt --check` and host workspace checks pass | PASS — CI `47339300017` |
+| 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | Source/JVM fault coverage PASS; SAF emulator/device execution pending |
+| 03 | JNI and native ownership | Signatures, imports, lifetimes, and failure propagation reviewed | Source audit and all active JNI export checks PASS on ARMv7/x86_64 in CI `47339300017`; device stress pending |
+| 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Source audit PASS; real GLES driver/context-loss tests pending |
+| 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Source audit and host regression tests PASS; device stress pending |
+| 06 | ARMv7 compatibility | ARMv7 native compile, JNI exports, and ABI checks pass | ARMv7/x86_64 compile, ELF, and JNI checks PASS in CI `47339300017`; physical-device runtime pending |
+| 07 | Performance measurement | Repeatable target-device memory and frame-time measurements recorded | BLOCKED until diagnostic APK is installed on target device |
+| 08 | Final validation | Focused tests, CI, SAF/GLES checks, and documentation reconciled | CI PASS; manual emulator integration job and target-device validation pending |
+| 09 | Build readiness | Written readiness report; diagnostic/release gates separated | Diagnostic APK workflow READY but NOT TRIGGERED; release APK blocked by device/performance gates |
 
-**Gate rule:** a source edit is not a completed phase. Move a row to complete only after its exit gate has an observed result recorded with the commit SHA and workflow/test reference. Do not start an APK build before phases 01–08 are clear and build authorization is explicit.
+**Gate rule:** source/CI gates 01–05 must pass before the diagnostic APK is started. The diagnostic APK is then required to close hardware-only SAF/JNI/GLES/worker/performance gates 02–07. A release/final APK is not ready until phases 01–08 pass and the user separately authorizes that build. Never mark a device-only gate complete from source inspection or compilation alone.
 
 ## Phase A — renderer and GPU resource correctness
 
@@ -399,11 +399,15 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - No ARMv7 runtime performance figures are claimed: target-device frame-time, PSS/RSS, thermal, battery, chunk generation, and world-load measurements remain pending.
 
 ### Current gate status
-- Source/CI baseline: PASS at PR head `a3006cec8d6a61a8ca56a5597ba35c2558cebf82` in CI run `47337648226`. Rust formatting/check/Clippy/tests, Android JVM tests, SAF instrumentation-source compilation, ARMv7/x86_64 native builds, and ELF/JNI export checks all passed. APK packaging was skipped as intended.
-- SAF source-level recovery/size-bound regression coverage: PASS in CI; SAF instrumentation execution and process-death recovery: NOT RUN — requires Android device/emulator.
-- Android permission lifecycle instrumentation, JNI/GLES lifecycle, and concurrent teardown on device: NOT RUN — requires Android device.
-- ARMv7 performance/thermal measurements: NOT RUN — requires the target device and a diagnostic build.
-- APK build and PR merge: INTENTIONALLY NOT STARTED.
+- Latest PR head: `9dd9f034813aebba34fc357cd4ab98b78f65eb71` on `fix/saf-instrumentation-format-bounds`; PR #1 remains open, Draft, and unmerged.
+- CI run `47339300017` passed: Rust formatting/check/Clippy/tests; Android JVM unit tests and SAF instrumentation-source compilation; ARMv7 and x86_64 native builds; ELF/JNI export verification. The APK job was skipped because this was a pull-request event.
+- JNI export coverage was expanded in this commit to check all three active `MainActivity` native methods (`nativeSmoke`, `nativeStorageRoundTrip`, `nativeGenerationStorageRoundTrip`) against Java declarations and both ARMv7/x86_64 libraries, in addition to the `NativeTerrainBridge` methods.
+- SAF transaction/recovery source and JVM fault-injection coverage: PASS in CI. SAF instrumentation has not yet run on the Android emulator or a physical device.
+- JNI/GLES/worker lifecycle source audits: PASS at source level; repeated teardown, real GLES driver/context-loss, queue saturation under device load, and physical-device concurrency tests remain pending.
+- ARMv7 native compilation and ELF/JNI ABI checks: PASS. Target-device startup, rendering, frame-time, memory/PSS, thermal, and battery measurements: NOT RUN.
+- A manual-only `workflow_dispatch` job named `Android ARMv7 smoke APK` already exists. It builds ARMv7 and x86_64 libraries, stages them into `jniLibs`, runs JVM tests, assembles debug and instrumentation APKs, runs SAF instrumentation on an API 35 x86_64 emulator, verifies package ID/ABIs/debug signature, and uploads the APK artifacts for 14 days.
+- That manual job has NOT been triggered. No APK has been packaged, no emulator instrumentation has run, and no physical-device test has been performed. Trigger only after the user explicitly says to start the diagnostic build.
+- Diagnostic APK is the next validation instrument, not a release claim. Rustoria remains a prototype shell/engine preview, not a finished playable game.
 
 
 ## Session checkpoint — SAF transaction and permission source audit (2026-12-04)
@@ -436,3 +440,14 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - Continued JNI review across the exported NativeTerrainBridge methods: every ordinary session operation validates a nonzero handle, takes the session mutex, and is serialized by synchronized Java methods plus the first-owner-thread check. The direct-buffer API validates writable/direct/capacity/position/limit in Java and capacity/address/array length in JNI; upload acknowledgement remains separate from payload transfer and occurs only after GLES success.
 - Continued worker review: mesh task and result channels are bounded, queue-full submission is nonblocking, workers do not own World/GLES/JNI state, and shutdown closes channels/signals cancellation before joining. Generation and mesh result application remains world-owner-thread work with revision/epoch validation. No new confirmed source-level lifetime, queue, or stale-result defect was found in this pass.
 - Current PR head is now `a3006cec8d6a61a8ca56a5597ba35c2558cebf82`, open and Draft. Device-only gates remain open: real SAF provider behavior and process-death recovery, grant revocation/reselection on Android, low-storage/provider disappearance, repeated JNI init/close and concurrent teardown, GLES driver/context-loss/pause-resume stress, worker saturation under device load, and ARMv7 performance/thermal measurements. No APK was built and no merge was performed.
+
+
+## Session checkpoint — diagnostic APK readiness preparation (2026-12-04)
+
+- Re-read the current PR head, changed-file list, engineering worklist, Android Gradle configuration, manifest, native library packaging paths, and the complete manual APK workflow before changing CI.
+- Confirmed the manual-only `workflow_dispatch` job already performs the intended diagnostic pipeline: ARMv7 and x86_64 Rust shared-library builds; JNI/ELF checks; staging into Android `jniLibs`; Android JVM tests; debug and instrumentation APK assembly; SAF instrumentation on an API 35 x86_64 emulator; APK package/ABI/debug-signature verification; and artifact upload with 14-day retention.
+- Found a coverage gap in CI preflight: `NativeTerrainBridge` JNI exports were checked on both ABIs, but the three active `MainActivity` JNI exports were not all verified on both ABIs. Expanded both the regular native-check job and the manual APK preflight to verify `nativeSmoke`, `nativeStorageRoundTrip`, and `nativeGenerationStorageRoundTrip` against Java declarations and both native libraries.
+- CI run `47339300017` passed on this commit: Rust format/check/Clippy/tests, Android JVM tests plus SAF instrumentation-source compilation, ARMv7/x86_64 native builds, and ELF/JNI checks. The APK job was skipped as expected for a pull-request event.
+- Current PR head: `9dd9f034813aebba34fc357cd4ab98b78f65eb71`. No APK build or emulator instrumentation was started. PR #1 remains Draft and unmerged.
+- Remaining work that cannot be truthfully completed without the diagnostic APK/target hardware: SAF emulator and physical-provider execution, physical-device JNI/GLES/worker lifecycle stress, process-death/provider-disappearance/low-storage checks on a real provider, and ARMv7 performance/thermal measurements.
+- The first diagnostic APK build is therefore prepared, with source/CI preflight green. Await explicit user authorization before triggering the manual workflow; keep release readiness blocked until the diagnostic results are reviewed.
