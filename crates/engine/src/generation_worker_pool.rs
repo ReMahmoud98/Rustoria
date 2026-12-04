@@ -44,11 +44,12 @@ impl GenerationWorkerPool {
                 let Ok(job) = task else {
                     return;
                 };
-                let result = generator.generate_chunk_cancellable(
-                    job.request.position,
-                    &job.cancellation,
-                );
-                if results.send(GenerationWorkerResult { job, result }).is_err() {
+                let result =
+                    generator.generate_chunk_cancellable(job.request.position, &job.cancellation);
+                if results
+                    .send(GenerationWorkerResult { job, result })
+                    .is_err()
+                {
                     return;
                 }
             }));
@@ -62,10 +63,7 @@ impl GenerationWorkerPool {
         }
     }
 
-    pub(crate) fn try_submit(
-        &self,
-        job: GenerationJob,
-    ) -> Result<(), GenerationJob> {
+    pub(crate) fn try_submit(&self, job: GenerationJob) -> Result<(), GenerationJob> {
         let Some(sender) = self.task_sender.as_ref() else {
             return Err(job);
         };
@@ -75,10 +73,7 @@ impl GenerationWorkerPool {
         }
     }
 
-    pub(crate) fn drain_completed(
-        &self,
-        max_results: usize,
-    ) -> Vec<GenerationWorkerResult> {
+    pub(crate) fn drain_completed(&self, max_results: usize) -> Vec<GenerationWorkerResult> {
         let mut completed = Vec::with_capacity(
             max_results.min(MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS),
         );
@@ -162,7 +157,10 @@ mod tests {
         assert!(pool.try_submit(job).is_ok());
         for _ in 0..10_000 {
             if let Some(result) = pool.drain_completed(1).into_iter().next() {
-                assert!(matches!(result.result, Err(TerrainGenerationError::Cancelled)));
+                assert!(matches!(
+                    result.result,
+                    Err(TerrainGenerationError::Cancelled)
+                ));
                 assert!(manager.finish_cancelled_job(&result.job));
                 return;
             }
