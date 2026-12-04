@@ -287,3 +287,72 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - CI run `47327247603` passed the final worklist checkpoint with Rust tests, Android JVM unit tests, SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks. APK packaging remained skipped.
 - CI run `47327453135` passed the final documentation checkpoint with Rust tests, Android JVM unit tests, SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks. APK packaging remained skipped.
 - This deterministic provider simulation improves failure-path coverage but is not a substitute for running against real OEM DocumentsProviders or killing the process during an actual provider copy operation.
+
+## Ordered completion plan and release gates (2026-12-04)
+
+Execution rule: work strictly from top to bottom. Do not start APK packaging, merge the PR, or mark the project release-ready until every source/CI gate is green and every device-dependent gate is either executed with recorded evidence or explicitly documented as blocked by unavailable hardware. Never replace a failed check with an assumption.
+
+### 0. Baseline and change control
+- [x] Confirm the working branch and PR head; keep PR #1 open as Draft and unmerged.
+- [x] Confirm the latest CI baseline: Rust tests, Android JVM tests, SAF instrumentation-source compilation, ARMv7/x86_64 native ABI/JNI checks pass; APK packaging is skipped.
+- [ ] At the start of each work session, re-read the current PR head, worklist, changed files, and latest CI; do not assume the previous session's SHA is still current.
+
+### 1. SAF persistence and recovery correctness
+- [ ] Re-audit `AtomicDocumentReplacement` state transitions: target only, temp only, backup only, target+backup, temp+target, and temp+backup combinations.
+- [ ] Verify recovery never treats mere target existence as proof of valid content and never destroys the only known-good copy.
+- [ ] Add/adjust deterministic JVM and instrumentation tests for truncated target, truncated backup, partial provider copy, rename returning false, rename throwing, delete failure, sync failure, and recovery retry.
+- [ ] Verify temporary cleanup is best-effort and cannot mask the primary failure or delete recovery evidence.
+- [ ] Verify provider rows, document IDs, MIME types, sizes, and read bounds are validated consistently.
+- [ ] Run JVM tests and compile SAF instrumentation sources; inspect every failure and rerun after fixes.
+- [ ] Run instrumentation on at least one Android device/emulator using a real SAF provider; record provider identity, Android version, test results, and limitations.
+- [ ] Exercise process-death/restart recovery and document provider-specific rename/copy semantics. If unavailable, keep this gate explicitly BLOCKED rather than passed.
+
+### 2. Android permissions and storage lifecycle
+- [ ] Audit persisted URI grants, read/write permission checks, revoked grants, provider disappearance, and re-selection flows.
+- [ ] Audit concurrent access and document replacement while listing/reading/writing; verify no stale document IDs are trusted.
+- [ ] Test low-storage, read-only provider, unavailable volume, and provider timeout/error paths.
+- [ ] Verify error messages preserve actionable causes without exposing sensitive paths or silently falling back to unsafe storage.
+
+### 3. JNI boundary and memory ownership
+- [ ] Trace every Java-to-native entry point and native-to-Java callback; verify nullability, integer overflow, array/direct-buffer bounds, alignment, and lifetime.
+- [ ] Verify direct-buffer ownership and that no pointer survives beyond the owning Java/native allocation.
+- [ ] Audit global/local JNI references, exception propagation, thread attachment/detachment, and shutdown ordering.
+- [ ] Run native unit tests, sanitizers where supported, ABI builds, ELF checks, and JNI export checks for ARMv7 and x86_64.
+- [ ] Add regression tests for malformed sizes, repeated init/shutdown, cancellation, and concurrent session teardown.
+
+### 4. GPU, GLES, mesh upload, and renderer lifecycle
+- [ ] Trace renderer creation, context loss/recreation, surface resize, pause/resume, and destruction.
+- [ ] Verify GL calls occur on the correct context/thread and stale GL handles are never reused after context loss.
+- [ ] Audit mesh upload limits, partial uploads, buffer replacement/retirement, and CPU/GPU accounting; retain safe failure behavior for over-limit meshes.
+- [ ] Test shader/program failure, allocation failure, upload failure, and renderer recovery paths.
+- [ ] Validate behavior on a real GLES device; source review and host CI alone do not close this gate.
+
+### 5. Workers, streaming, and frame scheduling
+- [ ] Audit worker queue bounds, backpressure, cancellation, stale revision/epoch rejection, and shutdown while work is in flight.
+- [ ] Verify every accepted job reaches exactly one terminal outcome and every owned buffer/result is released exactly once.
+- [ ] Stress rapid world changes, camera movement, repeated pause/resume, queue saturation, and worker shutdown.
+- [ ] Verify frame-budget adaptation cannot starve chunk loading or cause unbounded backlog.
+- [ ] Record reproducible stress-test inputs, duration, queue high-water marks, dropped/stale work, and failures.
+
+### 6. ARMv7 device performance and stability
+- [ ] Build a diagnostic test artifact only after source/CI gates 1–5 are closed; keep release packaging disabled until then.
+- [ ] On the target ARMv7 device, capture baseline and candidate frame-time distributions (average, p50, p95, worst), FPS, chunk load/generation latency, and startup time.
+- [ ] Measure process memory (PSS/RSS where available), tracked native/worker payload, allocation pressure, and GPU memory caveats separately.
+- [ ] Measure thermal/battery behavior over a repeatable sustained workload; do not infer it from host benchmarks.
+- [ ] Repeat each workload enough times to distinguish regressions from run-to-run noise; preserve logs and device/build metadata.
+- [ ] Fix regressions and rerun the same workload; no performance claim without recorded measurements.
+
+### 7. Final verification and release readiness
+- [ ] Re-run the complete Rust, Android JVM, SAF instrumentation compile, ARMv7/x86_64 native, ELF, and JNI CI gates on the final commit.
+- [ ] Review the full diff for accidental scope changes, unsafe fallback behavior, missing tests, stale documentation, and debug-only code leakage.
+- [ ] Confirm user data compatibility and upgrade behavior; verify no migration or update path deletes existing worlds/data.
+- [ ] Update this worklist and PR description with exact commit SHA, CI run IDs, device evidence, unresolved risks, and blocked items.
+- [ ] Only after all required gates pass, ask for/perform the separately authorized APK build; verify APK ABI/package/signature and installation/update behavior.
+- [ ] Keep PR #1 Draft and unmerged until the user explicitly authorizes the merge.
+
+### Current gate status
+- Source/CI baseline: PASS at the last verified PR head (`6396b2f5d8cbb4e1e5e5b74243b270c8feb644a4`).
+- Real-provider SAF instrumentation and process-death recovery: NOT RUN — requires Android device/emulator.
+- JNI/GLES lifecycle on device: NOT RUN — requires Android device.
+- ARMv7 performance/thermal measurements: NOT RUN — requires the target device and a diagnostic build.
+- APK build and PR merge: INTENTIONALLY NOT STARTED.
