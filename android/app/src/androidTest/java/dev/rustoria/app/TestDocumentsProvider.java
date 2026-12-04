@@ -27,7 +27,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class TestDocumentsProvider extends DocumentsProvider {
     static final String AUTHORITY = "dev.rustoria.app.test.documents";
-    static final String ROOT_ID = "primary:";
+    static final String ROOT_ID = "rustoria-test-root";
 
     private static final String ROOT_MIME = DocumentsContract.Document.MIME_TYPE_DIR;
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
