@@ -12,9 +12,8 @@ use rustoria_renderer::{
 };
 use rustoria_world::{
     Block, BlockEditError, BlockEditImpact, BlockEditResult, ChunkLifecycle, ChunkPosition,
-    ChunkStreamingManager, ChunkTopologyImpact, GenerationJob,
-    StreamingConfig, TerrainGenerationError, TerrainGenerator, World, WorldPersistenceError,
-    WorldStorage,
+    ChunkStreamingManager, ChunkTopologyImpact, GenerationJob, StreamingConfig,
+    TerrainGenerationError, TerrainGenerator, World, WorldPersistenceError, WorldStorage,
 };
 
 use crate::{
@@ -249,11 +248,7 @@ impl TerrainRuntime {
     /// The caller owns and reuses `output` across frames. This avoids a new
     /// allocation for every upload and keeps GPU/JNI work outside the engine.
     /// Returns false when the mesh is not ready or exceeds the per-chunk cap.
-    pub fn copy_mesh_vertices_packed(
-        &self,
-        position: ChunkPosition,
-        output: &mut Vec<u8>,
-    ) -> bool {
+    pub fn copy_mesh_vertices_packed(&self, position: ChunkPosition, output: &mut Vec<u8>) -> bool {
         output.clear();
         let Some(mesh) = self.meshes.get(&position) else {
             return false;
@@ -395,11 +390,9 @@ impl TerrainRuntime {
         // worker may also hold one result blocked on publication. Reserve for
         // both bounded groups, not for every queued input job.
         let mesh_jobs = self.mesh_jobs_in_flight.len();
-        let mesh_snapshot_bytes = mesh_jobs
-            .saturating_mul(ESTIMATED_CHUNK_BYTES.saturating_mul(5));
+        let mesh_snapshot_bytes = mesh_jobs.saturating_mul(ESTIMATED_CHUNK_BYTES.saturating_mul(5));
         let active_mesh_results = mesh_jobs.min(MOBILE_MESH_WORKERS.saturating_mul(2));
-        let mesh_result_bytes =
-            active_mesh_results.saturating_mul(ESTIMATED_MESH_RESULT_BYTES);
+        let mesh_result_bytes = active_mesh_results.saturating_mul(ESTIMATED_MESH_RESULT_BYTES);
         let worker_payload_bytes = self
             .generation_jobs_in_flight
             .len()
@@ -498,15 +491,15 @@ impl TerrainRuntime {
             .min(rustoria_world::MAX_STREAM_RADIUS) as u64;
         let radius_squared = radius.saturating_mul(radius);
 
-        self.world.chunk_positions_into(&mut self.chunk_position_scratch);
+        self.world
+            .chunk_positions_into(&mut self.chunk_position_scratch);
         let candidate_count = self.chunk_position_scratch.len();
         let mut evicted = 0;
         for index in 0..candidate_count {
             let position = self.chunk_position_scratch[index];
             let dx = u64::from(position.x.abs_diff(center.x));
             let dz = u64::from(position.z.abs_diff(center.z));
-            if dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz))
-                <= radius_squared
+            if dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz)) <= radius_squared
                 || self.world.chunk_is_dirty(position) != Some(false)
                 || !matches!(
                     self.streaming.lifecycle(position),
@@ -538,7 +531,8 @@ impl TerrainRuntime {
     fn trim_memory(&mut self, center: ChunkPosition) -> usize {
         let mut evicted = 0;
         while self.memory_stats().total_payload_bytes > self.memory_budget_bytes {
-            self.world.chunk_positions_into(&mut self.chunk_position_scratch);
+            self.world
+                .chunk_positions_into(&mut self.chunk_position_scratch);
             let radius = u64::from(self.streaming.config().effective_view_distance());
             let radius_squared = radius.saturating_mul(radius);
             let mut candidate: Option<(ChunkPosition, u64)> = None;
@@ -556,9 +550,7 @@ impl TerrainRuntime {
                 }
                 let dx = u64::from(position.x.abs_diff(center.x));
                 let dz = u64::from(position.z.abs_diff(center.z));
-                let distance_squared = dx
-                    .saturating_mul(dx)
-                    .saturating_add(dz.saturating_mul(dz));
+                let distance_squared = dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz));
                 // Keep chunks inside the active view radius to avoid eviction/reload churn.
                 if distance_squared <= radius_squared {
                     continue;
@@ -657,15 +649,12 @@ impl TerrainRuntime {
         // The pool has two workers and two queued slots. Count both active and
         // queued submissions so the manager never hands out more work than the
         // executor can retain without blocking or losing cancellation ownership.
-        let generation_capacity =
-            MAX_GENERATION_WORKERS + MAX_GENERATION_QUEUED_JOBS;
+        let generation_capacity = MAX_GENERATION_WORKERS + MAX_GENERATION_QUEUED_JOBS;
         let available_generation_slots =
             generation_capacity.saturating_sub(self.generation_jobs_in_flight.len());
         let generation_limit = self.generation_budget.min(available_generation_slots);
-        self.streaming.take_generation_jobs_into(
-            generation_limit,
-            &mut self.generation_job_scratch,
-        );
+        self.streaming
+            .take_generation_jobs_into(generation_limit, &mut self.generation_job_scratch);
         while let Some(job) = self.generation_job_scratch.pop() {
             let position = job.request.position;
             match self.generation_workers.try_submit(job) {
@@ -689,10 +678,8 @@ impl TerrainRuntime {
 
         // Commit only completed results whose target and neighbor revisions still
         // match the live world. A stale result is discarded and queued again.
-        self.mesh_workers.drain_completed_into(
-            self.mesh_budget,
-            &mut self.mesh_result_scratch,
-        );
+        self.mesh_workers
+            .drain_completed_into(self.mesh_budget, &mut self.mesh_result_scratch);
         let mut meshes_built = 0;
         while let Some(result) = self.mesh_result_scratch.pop() {
             let position = result.position();
@@ -704,7 +691,8 @@ impl TerrainRuntime {
             {
                 self.meshes.insert(position, result.into_mesh());
                 self.next_mesh_revision = self.next_mesh_revision.wrapping_add(1).max(1);
-                self.mesh_revisions.insert(position, self.next_mesh_revision);
+                self.mesh_revisions
+                    .insert(position, self.next_mesh_revision);
                 self.streaming.mark_resident(position);
                 meshes_built += 1;
             } else if self.world.get_chunk(position).is_some() {
@@ -747,7 +735,8 @@ impl TerrainRuntime {
                     // Return this item and every not-yet-visited item. A
                     // saturated worker queue must never silently drop meshes.
                     for pending_index in index..pending_count {
-                        self.mesh_queue.enqueue(self.pending_mesh_scratch[pending_index]);
+                        self.mesh_queue
+                            .enqueue(self.pending_mesh_scratch[pending_index]);
                     }
                     break;
                 }
@@ -841,11 +830,7 @@ mod tests {
         );
     }
 
-    fn tick_until_mesh_count(
-        runtime: &mut TerrainRuntime,
-        center: ChunkPosition,
-        target: usize,
-    ) {
+    fn tick_until_mesh_count(runtime: &mut TerrainRuntime, center: ChunkPosition, target: usize) {
         for _ in 0..10_000 {
             if runtime.mesh_count() >= target {
                 return;
@@ -909,7 +894,9 @@ mod tests {
         let mut runtime = TerrainRuntime::new(41, compact_config(), 1);
         let position = ChunkPosition::default();
         let submitted_epoch = runtime.bump_mesh_epoch(position);
-        runtime.mesh_jobs_in_flight.insert(position, submitted_epoch);
+        runtime
+            .mesh_jobs_in_flight
+            .insert(position, submitted_epoch);
 
         // Model unload/reinsert: content revisions may restart at the same
         // number, but topology invalidation must still advance the epoch.
@@ -950,7 +937,9 @@ mod tests {
         );
 
         // Model a worker returning a valid chunk after cancellation was requested.
-        let chunk = TerrainGenerator::new(43).generate_chunk(obsolete_position).unwrap();
+        let chunk = TerrainGenerator::new(43)
+            .generate_chunk(obsolete_position)
+            .unwrap();
         assert!(!runtime.streaming.complete_generation(&job));
         assert!(runtime.streaming.finish_cancelled_job(&job));
         assert!(runtime.world().get_chunk(obsolete_position).is_none());
@@ -1237,10 +1226,9 @@ mod tests {
         );
 
         for index in 1..6 {
-            runtime.mesh_jobs_in_flight.insert(
-                ChunkPosition { x: index, z: 0 },
-                1,
-            );
+            runtime
+                .mesh_jobs_in_flight
+                .insert(ChunkPosition { x: index, z: 0 }, 1);
         }
         let with_queued_jobs = runtime.memory_stats().worker_payload_bytes;
         let expected_result_reserve = MOBILE_MESH_WORKERS * 2 * 8 * 1024 * 1024;
@@ -1258,11 +1246,11 @@ mod tests {
     fn mesh_queue_overflow_rescans_loaded_chunks_in_bounded_batches() {
         let mut runtime = TerrainRuntime::new(31, compact_config(), 8);
         runtime.mesh_queue = MeshBuildQueue::new(2);
-        let expected: Vec<_> = (0..5)
-            .map(|x| ChunkPosition { x, z: 0 })
-            .collect();
+        let expected: Vec<_> = (0..5).map(|x| ChunkPosition { x, z: 0 }).collect();
         for position in expected.iter().copied() {
-            runtime.world.insert_chunk(rustoria_world::Chunk::new(position));
+            runtime
+                .world
+                .insert_chunk(rustoria_world::Chunk::new(position));
         }
 
         assert!(runtime.mesh_queue.enqueue(ChunkPosition { x: 90, z: 0 }));
@@ -1354,6 +1342,4 @@ mod tests {
             Some(ChunkLifecycle::Dirty)
         );
     }
-
-
 }
