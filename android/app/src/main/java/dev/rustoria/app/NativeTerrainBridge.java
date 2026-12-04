@@ -31,8 +31,11 @@ public final class NativeTerrainBridge implements AutoCloseable {
     public synchronized int nextMeshUploadInto(int[] positionOut, java.nio.ByteBuffer output) {
         requireOwnerThread();
         checkPosition(positionOut);
-        if (output == null || !output.isDirect() || output.capacity() < MAX_PACKED_MESH_BYTES_PER_CHUNK)
-            throw new IllegalArgumentException("output must be a direct buffer of at least " + MAX_PACKED_MESH_BYTES_PER_CHUNK + " bytes");
+        if (output == null || !output.isDirect() || output.isReadOnly()
+                || output.capacity() < MAX_PACKED_MESH_BYTES_PER_CHUNK) {
+            throw new IllegalArgumentException("output must be a writable direct buffer of at least "
+                    + MAX_PACKED_MESH_BYTES_PER_CHUNK + " bytes");
+        }
         return nativeNextMeshUploadInto(requireHandle(), positionOut, output);
     }
 
