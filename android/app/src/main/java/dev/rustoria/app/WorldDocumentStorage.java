@@ -287,6 +287,7 @@ final class WorldDocumentStorage {
             if (file == null) return null;
             try (java.io.InputStream input = resolver.openInputStream(file)) {
                 if (input == null) throw new FileNotFoundException("Could not open " + name);
+                int minimum = minimumFileBytes(name);
                 int maximum = maximumFileBytes(name);
                 java.io.ByteArrayOutputStream output =
                         new java.io.ByteArrayOutputStream(Math.min(maximum, 8192));
@@ -297,6 +298,9 @@ final class WorldDocumentStorage {
                         throw new IOException("World file exceeds its format-specific size limit: " + name);
                     }
                     output.write(buffer, 0, count);
+                }
+                if (output.size() < minimum) {
+                    throw new IOException("World file is truncated below its format-specific minimum: " + name);
                 }
                 return output.toByteArray();
             } catch (SecurityException error) {
