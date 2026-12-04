@@ -7,8 +7,8 @@
 use std::sync::atomic::AtomicBool;
 
 use rustoria_renderer::{
-    build_chunk_mesh_greedy_with_neighbors,
-    build_chunk_mesh_greedy_with_neighbors_cancellable, ChunkMesh, ChunkNeighbors,
+    build_chunk_mesh_greedy_with_neighbors, build_chunk_mesh_greedy_with_neighbors_cancellable,
+    ChunkMesh, ChunkNeighbors,
 };
 use rustoria_world::{Chunk, ChunkPosition, World};
 
@@ -41,10 +41,22 @@ impl MeshBuildInput {
     /// Returns None when the target chunk is no longer loaded.
     pub fn capture(world: &World, position: ChunkPosition) -> Option<Self> {
         let center = world.get_chunk(position)?.clone();
-        let west_position = position.x.checked_sub(1).map(|x| ChunkPosition { x, z: position.z });
-        let east_position = position.x.checked_add(1).map(|x| ChunkPosition { x, z: position.z });
-        let north_position = position.z.checked_sub(1).map(|z| ChunkPosition { x: position.x, z });
-        let south_position = position.z.checked_add(1).map(|z| ChunkPosition { x: position.x, z });
+        let west_position = position
+            .x
+            .checked_sub(1)
+            .map(|x| ChunkPosition { x, z: position.z });
+        let east_position = position
+            .x
+            .checked_add(1)
+            .map(|x| ChunkPosition { x, z: position.z });
+        let north_position = position
+            .z
+            .checked_sub(1)
+            .map(|z| ChunkPosition { x: position.x, z });
+        let south_position = position
+            .z
+            .checked_add(1)
+            .map(|z| ChunkPosition { x: position.x, z });
 
         let west = west_position.and_then(|p| world.get_chunk(p).cloned());
         let east = east_position.and_then(|p| world.get_chunk(p).cloned());
@@ -52,14 +64,25 @@ impl MeshBuildInput {
         let south = south_position.and_then(|p| world.get_chunk(p).cloned());
 
         let revisions = [
-            ChunkRevision { position: Some(position), revision: Some(center.revision()) },
+            ChunkRevision {
+                position: Some(position),
+                revision: Some(center.revision()),
+            },
             revision_for(world, west_position),
             revision_for(world, east_position),
             revision_for(world, north_position),
             revision_for(world, south_position),
         ];
 
-        Some(Self { position, center, west, east, north, south, revisions })
+        Some(Self {
+            position,
+            center,
+            west,
+            east,
+            north,
+            south,
+            revisions,
+        })
     }
 
     /// Performs CPU-only greedy meshing. Safe to run away from the world owner.
@@ -110,7 +133,11 @@ impl MeshBuildResult {
     /// Call immediately before committing the mesh on the world-owning thread.
     pub fn is_current(&self, world: &World) -> bool {
         self.revisions.iter().all(|stamp| {
-            stamp.position.and_then(|position| world.get_chunk(position)).map(Chunk::revision) == stamp.revision
+            stamp
+                .position
+                .and_then(|position| world.get_chunk(position))
+                .map(Chunk::revision)
+                == stamp.revision
         })
     }
 
@@ -122,7 +149,9 @@ impl MeshBuildResult {
 fn revision_for(world: &World, position: Option<ChunkPosition>) -> ChunkRevision {
     ChunkRevision {
         position,
-        revision: position.and_then(|position| world.get_chunk(position)).map(Chunk::revision),
+        revision: position
+            .and_then(|position| world.get_chunk(position))
+            .map(Chunk::revision),
     }
 }
 
