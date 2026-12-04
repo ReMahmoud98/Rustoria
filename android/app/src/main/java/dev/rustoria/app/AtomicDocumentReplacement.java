@@ -58,8 +58,12 @@ final class AtomicDocumentReplacement<T> {
         try {
             current = operations.find(name);
             backup = operations.find(backupName);
-            if (backup != null) {
+            if (current != null && backup != null) {
                 throw ambiguousRecoveryPair();
+            }
+            if (backup != null) {
+                throw new IOException("A recovery backup appeared while staging; "
+                        + "refusing to overwrite it.");
             }
         } catch (IOException error) {
             operations.deleteQuietly(temporary);
