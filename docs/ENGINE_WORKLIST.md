@@ -218,3 +218,11 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Rechecked direct-buffer upload retry behavior, acknowledgement ordering, GPU removal acknowledgement, replacement-buffer accounting, and retired-buffer backpressure. No additional source defect was established, so no speculative renderer changes were made.
 - Remaining validation gap: the current automated push CI has no EGL/GLES instrumentation job. The manual Android job packages APKs and runs the SAF instrumentation suite; it is intentionally not dispatched during this source-repair phase. Context-loss/wake-resume, shader/link failure handling, real device GLES behavior, and target ARMv7 frame/memory/thermal measurements remain unverified.
 - CI run `47308069601` for current `main` commit `53373d32a7988cb0071b0524553cf29efd8456f1` passed formatting, workspace check, Clippy, all Rust tests, Android JVM tests, ARMv7 and x86_64 native builds, and ELF/JNI export checks. The Android APK job was skipped; no APK was built.
+
+
+## SAF instrumentation fixture correction (2026-12-04)
+
+- Corrected the `WorldDocumentStorageInstrumentedTest` payload fixtures to obey the production storage bounds: metadata is 19 bytes, chunk records are 32,786 bytes, and the minimum manifest fixture is 36 bytes.
+- Production validation limits were not relaxed.
+- PR CI run `47319267838` passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM unit tests, ARMv7 and x86_64 native builds, and ELF/JNI export verification.
+- APK packaging and Android instrumentation were skipped; this change is not yet certified by the DocumentsProvider instrumentation suite or a real device/provider.
