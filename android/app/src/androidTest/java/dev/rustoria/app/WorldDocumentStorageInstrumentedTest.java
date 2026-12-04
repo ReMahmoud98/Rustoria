@@ -92,20 +92,24 @@ public final class WorldDocumentStorageInstrumentedTest {
             }
             chooseFolder.click();
 
+            // Always navigate to the named test root explicitly. DocumentsUI may
+            // show a usable "Use this folder" action for its default root; accepting
+            // that action without selecting our provider would make the test flaky.
+            UiObject2 showRoots = device.wait(
+                    Until.findObject(By.descContains("Show roots")), 5_000L);
+            if (showRoots != null) showRoots.click();
+
+            UiObject2 root = device.wait(
+                    Until.findObject(By.text("Test internal storage")), PICKER_TIMEOUT_MS);
+            if (root == null) {
+                throw new AssertionError("DocumentsUI did not list the SAF test provider root");
+            }
+            root.click();
+
             UiObject2 useFolder = device.wait(
                     Until.findObject(By.text("Use this folder")), PICKER_TIMEOUT_MS);
             if (useFolder == null) {
-                UiObject2 showRoots = device.wait(
-                        Until.findObject(By.descContains("Show roots")), 5_000L);
-                if (showRoots != null) showRoots.click();
-                UiObject2 root = device.wait(
-                        Until.findObject(By.text("Test internal storage")), PICKER_TIMEOUT_MS);
-                if (root != null) root.click();
-                useFolder = device.wait(
-                        Until.findObject(By.text("Use this folder")), PICKER_TIMEOUT_MS);
-            }
-            if (useFolder == null) {
-                throw new AssertionError("DocumentsUI did not expose the test provider's Use this folder action");
+                throw new AssertionError("DocumentsUI did not expose Use this folder after selecting the SAF test root");
             }
             useFolder.click();
 
