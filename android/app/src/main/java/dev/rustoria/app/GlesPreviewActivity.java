@@ -13,6 +13,7 @@ import android.widget.TextView;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.Locale;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
@@ -21,6 +22,7 @@ import javax.microedition.khronos.opengles.GL10;
 public final class GlesPreviewActivity extends Activity {
     private GLSurfaceView surface;
     private TerrainRenderer renderer;
+    private TextView telemetry;
     private boolean framePumpActive;
     private float lastX;
     private float lastY;
@@ -51,7 +53,7 @@ public final class GlesPreviewActivity extends Activity {
             setContentView(unavailable);
             return;
         }
-        renderer = new TerrainRenderer();
+        renderer = new TerrainRenderer(this::publishTelemetry);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
@@ -85,7 +87,22 @@ public final class GlesPreviewActivity extends Activity {
         FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(
                 -1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         root.addView(label, labelParams);
+
+        telemetry = new TextView(this);
+        telemetry.setText("Waiting for terrain telemetry…");
+        telemetry.setTextColor(0xFFE0E8F0);
+        telemetry.setTextSize(12);
+        telemetry.setPadding(16, 10, 16, 10);
+        FrameLayout.LayoutParams telemetryParams = new FrameLayout.LayoutParams(
+                -1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        root.addView(telemetry, telemetryParams);
         setContentView(root);
+    }
+
+    private void publishTelemetry(String value) {
+        runOnUiThread(() -> {
+            if (telemetry != null) telemetry.setText(value);
+        });
     }
 
     @Override
@@ -168,6 +185,12 @@ public final class GlesPreviewActivity extends Activity {
         // when Choreographer coalesces callbacks after a stall.
         private volatile long latestObservedVsyncGapNanos = 16_666_667L;
         private long consumedVsyncSequence;
+        private long lastTelemetryNanos;
+        private final java.util.function.Consumer<String> telemetrySink;
+
+        TerrainRenderer(java.util.function.Consumer<String> telemetrySink) {
+            this.telemetrySink = telemetrySink;
+        }
 
         void onVsync(long frameTimeNanos) {
             if (lastVsyncFrameTimeNanos != 0L) {
@@ -329,6 +352,10 @@ public final class GlesPreviewActivity extends Activity {
                 if (drainGpuRemovals(96)) {
                     drainMeshUploads(uploadBudget);
                 }
+                if (now - lastTelemetryNanos >= 1_000_000_000L) {
+                    lastTelemetryNanos = now;
+                    publishRuntimeTelemetry();
+                }
             }
 
             Matrix.setLookAtM(view, 0, 0f, 0.55f, 4.8f, 0f, -0.15f, 0f, 0f, 1f, 0f);
@@ -357,6 +384,24 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glDisableVertexAttribArray(positionLocation);
             GLES20.glDisableVertexAttribArray(colorLocation);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        }
+
+        private void publishRuntimeTelemetry() {
+            int[] frame = terrain.frameMetrics();
+            int[] memory = terrain.memoryStats();
+            if (frame.length < 4 || memory.length < 7) return;
+            String value = String.format(Locale.US,
+                    "Frame avg %.2f ms · worst %.2f ms · est. %.1f FPS\\n"
+                            + "CPU payload ~%.1f MiB · worker estimate %.1f MiB\\n"
+                            + "Loaded chunks %d · CPU meshes %d · excludes GPU/driver memory",
+                    frame[1] / 1000.0,
+                    frame[2] / 1000.0,
+                    frame[3] / 1000.0,
+                    memory[4] / (1024.0 * 1024.0),
+                    memory[3] / (1024.0 * 1024.0),
+                    memory[5],
+                    memory[6]);
+            telemetrySink.accept(value);
         }
 
         private void drainMeshUploads(int maximum) {
