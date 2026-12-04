@@ -10,8 +10,5 @@
                 <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
             </intent-filter>
         </provider>
-        <activity
-            android:name="dev.rustoria.app.TestStoragePickerActivity"
-            android:exported="true" />
     </application>
 </manifest>
