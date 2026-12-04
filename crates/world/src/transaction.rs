@@ -6,8 +6,8 @@
 //! are deliberately retained; garbage collection is a separate, later operation.
 
 use crate::{
-    Chunk, ChunkCodecError, ChunkPosition, ManifestChunkEntry, WorldManifest,
-    WorldManifestError, WorldMetadata, WorldMetadataError, MAX_WORLD_GENERATION,
+    Chunk, ChunkCodecError, ChunkPosition, ManifestChunkEntry, WorldManifest, WorldManifestError,
+    WorldMetadata, WorldMetadataError, MAX_WORLD_GENERATION,
 };
 
 /// Conservative in-memory limit for the current full-snapshot/session loader.
@@ -24,10 +24,8 @@ pub trait GenerationWorldStorage {
         generation: u64,
         bytes: &[u8],
     ) -> Result<(), Self::Error>;
-    fn read_generation_metadata(
-        &mut self,
-        generation: u64,
-    ) -> Result<Option<Vec<u8>>, Self::Error>;
+    fn read_generation_metadata(&mut self, generation: u64)
+        -> Result<Option<Vec<u8>>, Self::Error>;
     fn write_generation_chunk(
         &mut self,
         generation: u64,
@@ -102,15 +100,32 @@ pub enum SnapshotCommitError<E> {
     Storage(E),
     InvalidMetadata(WorldMetadataError),
     InvalidChunk(ChunkCodecError),
-    ChunkPositionMismatch { expected: ChunkPosition, found: ChunkPosition },
-    DuplicateChunk { position: ChunkPosition },
-    TooManyChunks { found: usize, maximum: usize },
-    GenerationNotIncreasing { committed: u64, requested: u64 },
-    GenerationOutOfRange { requested: u64 },
+    ChunkPositionMismatch {
+        expected: ChunkPosition,
+        found: ChunkPosition,
+    },
+    DuplicateChunk {
+        position: ChunkPosition,
+    },
+    TooManyChunks {
+        found: usize,
+        maximum: usize,
+    },
+    GenerationNotIncreasing {
+        committed: u64,
+        requested: u64,
+    },
+    GenerationOutOfRange {
+        requested: u64,
+    },
     VerificationReadMissingMetadata,
     VerificationMetadataMismatch,
-    VerificationReadMissingChunk { position: ChunkPosition },
-    VerificationChunkMismatch { position: ChunkPosition },
+    VerificationReadMissingChunk {
+        position: ChunkPosition,
+    },
+    VerificationChunkMismatch {
+        position: ChunkPosition,
+    },
     Manifest(WorldManifestError),
 }
 
@@ -119,14 +134,24 @@ pub enum SnapshotLoadError<E> {
     Storage(E),
     MissingManifest,
     Manifest(WorldManifestError),
-    TooManyChunks { found: usize, maximum: usize },
+    TooManyChunks {
+        found: usize,
+        maximum: usize,
+    },
     MissingMetadata,
     MetadataDigestMismatch,
     MetadataDecode(WorldMetadataError),
-    MissingChunk { position: ChunkPosition },
-    ChunkDigestMismatch { position: ChunkPosition },
+    MissingChunk {
+        position: ChunkPosition,
+    },
+    ChunkDigestMismatch {
+        position: ChunkPosition,
+    },
     ChunkDecode(ChunkCodecError),
-    ChunkPositionMismatch { expected: ChunkPosition, found: ChunkPosition },
+    ChunkPositionMismatch {
+        expected: ChunkPosition,
+        found: ChunkPosition,
+    },
 }
 
 /// Stage and verify a complete generation, then publish its manifest as commit point.
@@ -155,8 +180,7 @@ fn commit_snapshot_inner<S: GenerationWorldStorage>(
         });
     }
     // Reject invalid metadata before creating any generation-scoped files.
-    WorldMetadata::from_bytes(&snapshot.metadata)
-        .map_err(SnapshotCommitError::InvalidMetadata)?;
+    WorldMetadata::from_bytes(&snapshot.metadata).map_err(SnapshotCommitError::InvalidMetadata)?;
 
     let previous = storage
         .read_committed_manifest()
@@ -185,7 +209,11 @@ fn commit_snapshot_inner<S: GenerationWorldStorage>(
     }
 
     let mut entries = Vec::with_capacity(snapshot.chunks.len());
-    let mut sorted_positions = snapshot.chunks.iter().map(|(position, _)| *position).collect::<Vec<_>>();
+    let mut sorted_positions = snapshot
+        .chunks
+        .iter()
+        .map(|(position, _)| *position)
+        .collect::<Vec<_>>();
     sorted_positions.sort_unstable_by_key(|position| (position.x, position.z));
     for pair in sorted_positions.windows(2) {
         if pair[0] == pair[1] {
@@ -334,18 +362,36 @@ mod tests {
             Ok(self.manifests.last().cloned())
         }
 
-        fn write_generation_metadata(&mut self, generation: u64, bytes: &[u8]) -> Result<(), Self::Error> {
-            assert!(self.transaction_active, "snapshot writes must run inside a transaction");
+        fn write_generation_metadata(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            assert!(
+                self.transaction_active,
+                "snapshot writes must run inside a transaction"
+            );
             self.metadata.insert(generation, bytes.to_vec());
             Ok(())
         }
 
-        fn read_generation_metadata(&mut self, generation: u64) -> Result<Option<Vec<u8>>, Self::Error> {
+        fn read_generation_metadata(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
             Ok(self.metadata.get(&generation).cloned())
         }
 
-        fn write_generation_chunk(&mut self, generation: u64, position: ChunkPosition, bytes: &[u8]) -> Result<(), Self::Error> {
-            assert!(self.transaction_active, "snapshot writes must run inside a transaction");
+        fn write_generation_chunk(
+            &mut self,
+            generation: u64,
+            position: ChunkPosition,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            assert!(
+                self.transaction_active,
+                "snapshot writes must run inside a transaction"
+            );
             if let Some(remaining) = self.fail_chunk_write_after.as_mut() {
                 if *remaining == 0 {
                     return Err("interrupted staged chunk write");
@@ -356,7 +402,11 @@ mod tests {
             Ok(())
         }
 
-        fn read_generation_chunk(&mut self, generation: u64, position: ChunkPosition) -> Result<Option<Vec<u8>>, Self::Error> {
+        fn read_generation_chunk(
+            &mut self,
+            generation: u64,
+            position: ChunkPosition,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
             let mut bytes = self.chunks.get(&(generation, position)).cloned();
             if self.corrupt_chunk_readback {
                 if let Some(bytes) = bytes.as_mut() {
@@ -369,7 +419,10 @@ mod tests {
         }
 
         fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
-            assert!(self.transaction_active, "manifest publication must run inside a transaction");
+            assert!(
+                self.transaction_active,
+                "manifest publication must run inside a transaction"
+            );
             if self.fail_manifest_commit {
                 return Err("manifest commit failed");
             }
@@ -433,7 +486,9 @@ mod tests {
 
         assert!(matches!(
             commit_snapshot(&mut storage, 2, &snapshot(Block::DIRT)),
-            Err(SnapshotCommitError::Storage("interrupted staged chunk write"))
+            Err(SnapshotCommitError::Storage(
+                "interrupted staged chunk write"
+            ))
         ));
         assert_eq!(storage.manifests.last().unwrap(), &old_manifest);
         let (_, chunks) = load_committed_snapshot(&mut storage).unwrap();
@@ -538,7 +593,10 @@ mod tests {
         let entries = (0..=MAX_SNAPSHOT_CHUNKS)
             .map(|index| {
                 ManifestChunkEntry::from_bytes(
-                    ChunkPosition { x: index as i32, z: 0 },
+                    ChunkPosition {
+                        x: index as i32,
+                        z: 0,
+                    },
                     b"unused",
                 )
             })
@@ -601,7 +659,10 @@ mod tests {
 
         let wrong = WorldSnapshot {
             metadata: metadata().to_bytes(),
-            chunks: vec![(position, Chunk::new(ChunkPosition { x: 1, z: 0 }).to_bytes())],
+            chunks: vec![(
+                position,
+                Chunk::new(ChunkPosition { x: 1, z: 0 }).to_bytes(),
+            )],
         };
         assert!(matches!(
             commit_snapshot(&mut storage, 1, &wrong),
@@ -613,9 +674,7 @@ mod tests {
     fn pinned_manifest_load_is_not_redirected_by_a_later_commit() {
         let mut storage = MemoryGenerationStorage::default();
         commit_snapshot(&mut storage, 1, &snapshot(Block::STONE)).unwrap();
-        let first_manifest = WorldManifest::from_bytes(
-            storage.manifests.last().unwrap(),
-        ).unwrap();
+        let first_manifest = WorldManifest::from_bytes(storage.manifests.last().unwrap()).unwrap();
 
         commit_snapshot(&mut storage, 2, &snapshot(Block::DIRT)).unwrap();
 
@@ -625,5 +684,4 @@ mod tests {
         assert_eq!(chunks.len(), 1);
         assert_eq!(chunks[0].get(1, 2, 3), Some(Block::STONE));
     }
-
 }
