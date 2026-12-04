@@ -134,8 +134,8 @@ final class AtomicDocumentReplacement<T> {
                 operations.delete(backup);
             } catch (IOException cleanupError) {
                 throw new IOException("The new save was installed, but the provider could not "
-                        + "confirm removal of the previous backup. Reads will refuse to choose "
-                        + "between the target and backup until storage is checked.", cleanupError);
+                        + "confirm cleanup of the previous backup. Verify the storage folder "
+                        + "before retrying.", cleanupError);
             }
         }
     }
