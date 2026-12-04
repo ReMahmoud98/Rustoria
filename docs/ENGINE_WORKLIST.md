@@ -132,6 +132,9 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Mesh snapshot revisions and epoch checks remain in place; the complete cancellation/eviction race audit and worker shutdown timing still require focused tests.
 
 ## Phase E implementation notes (validation pending)
+- The latest recorded ARMv7 smoke run exposed a `WorldSnapshot` metadata type mismatch (`[u8; 19]` versus `Vec<u8>`); `WorldSnapshot::from_world` now converts the fixed-size metadata bytes with `to_vec()`. This source correction is unvalidated and must be confirmed by the next authorized validation pass.
+- The same recorded CI run failed `cargo fmt --check` across 13 Rust source files; formatting cleanup remains open and must be completed before Rust checks can pass.
+
 
 - Legacy full-world loading now rejects storage listings above the 1,024-chunk runtime resident bound before allocating the World map.
 - Legacy full-world and dirty-chunk save entry points now reject worlds above the same 1,024-chunk limit before writing metadata or chunk files, preventing creation of saves that the bounded loader would later refuse. Filesystem and SAF adapters enforce the same listing bound; the JNI adapter checks coordinate-array length before allocating its Rust vector.
