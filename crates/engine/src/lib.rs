@@ -301,6 +301,8 @@ use crate::native_session::NativeTerrainSession;
 use rustoria_world::ChunkPosition;
 #[cfg(target_os = "android")]
 use std::sync::Mutex;
+#[cfg(target_os = "android")]
+use std::sync::Mutex;
 
 #[cfg(target_os = "android")]
 fn native_session_ptr(handle: jni::sys::jlong) -> Option<*mut Mutex<NativeTerrainSession>> {
