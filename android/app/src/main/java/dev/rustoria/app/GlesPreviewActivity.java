@@ -164,11 +164,17 @@ public final class GlesPreviewActivity extends Activity {
         private long lastVsyncFrameTimeNanos;
         private volatile long vsyncSequence;
         private volatile long latestVsyncIntervalNanos = 16_666_667L;
+        // Preserve long UI-thread callback gaps so missed frames are not hidden
+        // when Choreographer coalesces callbacks after a stall.
+        private volatile long latestObservedVsyncGapNanos = 16_666_667L;
         private long consumedVsyncSequence;
 
         void onVsync(long frameTimeNanos) {
             if (lastVsyncFrameTimeNanos != 0L) {
                 long interval = frameTimeNanos - lastVsyncFrameTimeNanos;
+                if (interval >= 4_000_000L) {
+                    latestObservedVsyncGapNanos = Math.min(interval, 250_000_000L);
+                }
                 if (interval >= 4_000_000L && interval <= 100_000_000L) {
                     latestVsyncIntervalNanos = interval;
                 }
@@ -290,9 +296,14 @@ public final class GlesPreviewActivity extends Activity {
                 // Saturate before multiplying so a long pause or a delayed
                 // callback cannot overflow the signed nanosecond counter.
                 long maximumIntervals = 250_000_000L / latestVsyncIntervalNanos;
-                frameIntervalNanos = elapsedVsyncs >= maximumIntervals
+                long elapsedVsyncInterval = elapsedVsyncs >= maximumIntervals
                         ? 250_000_000L
                         : latestVsyncIntervalNanos * elapsedVsyncs;
+                // Usually elapsedVsyncs accounts for frames delayed on the GL
+                // thread. The observed timestamp gap also catches a coalesced
+                // Choreographer callback after the UI thread itself was stalled.
+                frameIntervalNanos = Math.max(
+                        elapsedVsyncInterval, latestObservedVsyncGapNanos);
                 consumedVsyncSequence = currentVsyncSequence;
             } else if (lastFrameNanos != 0L) {
                 // Fallback for the initial frame before Choreographer has
