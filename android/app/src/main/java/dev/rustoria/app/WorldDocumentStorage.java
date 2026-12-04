@@ -242,7 +242,11 @@ final class WorldDocumentStorage {
                 int nameColumn = cursor.getColumnIndexOrThrow(
                         DocumentsContract.Document.COLUMN_DISPLAY_NAME);
                 while (cursor.moveToNext()) {
-                    Matcher matcher = CHUNK_NAME.matcher(cursor.getString(nameColumn));
+                    String displayName = cursor.getString(nameColumn);
+                    if (displayName == null) {
+                        throw new IOException("Storage provider returned a chunk entry without a display name.");
+                    }
+                    Matcher matcher = CHUNK_NAME.matcher(displayName);
                     if (matcher.matches()) {
                         final int x;
                         final int z;
@@ -251,7 +255,7 @@ final class WorldDocumentStorage {
                             z = Integer.parseInt(matcher.group(2));
                         } catch (NumberFormatException error) {
                             throw new IOException("Chunk filename contains coordinates outside the supported range: "
-                                    + cursor.getString(nameColumn), error);
+                                    + displayName, error);
                         }
                         long key = ((long) x << 32) ^ (z & 0xffff_ffffL);
                         if (!seenCoordinates.add(key)) {
