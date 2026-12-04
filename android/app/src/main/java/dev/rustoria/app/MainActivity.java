@@ -246,7 +246,7 @@ public final class MainActivity extends Activity {
         int grantedFlags = data.getFlags() & requiredFlags;
         SharedPreferences prefs = getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE);
         String previousTree = prefs.getString(STORAGE_TREE_URI, null);
-        boolean alreadyPersisted = hasPersistedGrant(treeUri);
+        int previouslyPersistedFlags = getPersistedGrantFlags(treeUri);
         boolean persistedNewGrant = false;
         try {
             if (grantedFlags != requiredFlags) {
@@ -272,9 +272,10 @@ public final class MainActivity extends Activity {
             }
             refreshStorageStatus();
         } catch (Exception error) {
-            if (persistedNewGrant && !alreadyPersisted) {
+            int newlyAddedFlags = grantedFlags & ~previouslyPersistedFlags;
+            if (persistedNewGrant && newlyAddedFlags != 0) {
                 try {
-                    getContentResolver().releasePersistableUriPermission(treeUri, grantedFlags);
+                    getContentResolver().releasePersistableUriPermission(treeUri, newlyAddedFlags);
                 } catch (RuntimeException ignored) {
                     // Keep the original setup failure as the actionable error.
                 }
@@ -285,12 +286,19 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private boolean hasPersistedGrant(Uri treeUri) {
+    private int getPersistedGrantFlags(Uri treeUri) {
+        int flags = 0;
         for (android.content.UriPermission permission
                 : getContentResolver().getPersistedUriPermissions()) {
-            if (treeUri.equals(permission.getUri())) return true;
+            if (!treeUri.equals(permission.getUri())) continue;
+            if (permission.isReadPermission()) {
+                flags |= Intent.FLAG_GRANT_READ_URI_PERMISSION;
+            }
+            if (permission.isWritePermission()) {
+                flags |= Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+            }
         }
-        return false;
+        return flags;
     }
 
     private boolean hasPersistedReadWriteGrant(Uri treeUri) {
