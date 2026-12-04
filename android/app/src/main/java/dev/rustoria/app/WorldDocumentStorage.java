@@ -81,6 +81,11 @@ final class WorldDocumentStorage {
             }
 
             @Override
+            public void validate(Uri document, String name) throws IOException {
+                readDocumentBytes(document, name);
+            }
+
+            @Override
             public Uri createAndWrite(String name, byte[] bytes) throws IOException {
                 Uri document = DocumentsContract.createDocument(
                         resolver, worldDirectory, FILE_MIME, name);
@@ -285,30 +290,33 @@ final class WorldDocumentStorage {
             recoverBackup(name);
             Uri file = findFile(name);
             if (file == null) return null;
-            try (java.io.InputStream input = resolver.openInputStream(file)) {
-                if (input == null) throw new FileNotFoundException("Could not open " + name);
-                int minimum = minimumFileBytes(name);
-                int maximum = maximumFileBytes(name);
-                java.io.ByteArrayOutputStream output =
-                        new java.io.ByteArrayOutputStream(Math.min(maximum, 8192));
-                byte[] buffer = new byte[8192];
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    if (count > maximum - output.size()) {
-                        throw new IOException("World file exceeds its format-specific size limit: " + name);
-                    }
-                    output.write(buffer, 0, count);
-                }
-                if (output.size() < minimum) {
-                    throw new IOException("World file is truncated below its format-specific minimum: " + name);
-                }
-                return output.toByteArray();
-            } catch (SecurityException error) {
-                throw new IOException("Permission to read " + name + " was revoked.", error);
-            }
-        
+            return readDocumentBytes(file, name);
         } finally {
             WORLD_TRANSACTION_LOCK.unlock();
+        }
+    }
+
+    private byte[] readDocumentBytes(Uri file, String name) throws IOException {
+        try (java.io.InputStream input = resolver.openInputStream(file)) {
+            if (input == null) throw new FileNotFoundException("Could not open " + name);
+            int minimum = minimumFileBytes(name);
+            int maximum = maximumFileBytes(name);
+            java.io.ByteArrayOutputStream output =
+                    new java.io.ByteArrayOutputStream(Math.min(maximum, 8192));
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (count > maximum - output.size()) {
+                    throw new IOException("World file exceeds its format-specific size limit: " + name);
+                }
+                output.write(buffer, 0, count);
+            }
+            if (output.size() < minimum) {
+                throw new IOException("World file is truncated below its format-specific minimum: " + name);
+            }
+            return output.toByteArray();
+        } catch (SecurityException error) {
+            throw new IOException("Permission to read " + name + " was revoked.", error);
         }
     }
 
