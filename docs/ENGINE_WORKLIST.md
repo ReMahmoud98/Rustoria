@@ -283,4 +283,5 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Extended the test DocumentsProvider with a fault mode that creates a truncated `.bak` copy and then fails the original-to-backup rename before deleting the original document.
 - Added an instrumentation regression that confirms the complete original remains readable, the partial backup is retained, the staged temporary file is cleaned, and a subsequent write refuses to discard either side of the ambiguous pair.
 - CI run `47326837451` passed Rust tests, Android JVM unit tests, SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks with the partial-copy provider simulation. APK packaging remained skipped.
+- CI run `47327039416` passed the final partial-copy regression documentation checkpoint with Rust tests, Android JVM unit tests, SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks. APK packaging remained skipped.
 - This deterministic provider simulation improves failure-path coverage but is not a substitute for running against real OEM DocumentsProviders or killing the process during an actual provider copy operation.
