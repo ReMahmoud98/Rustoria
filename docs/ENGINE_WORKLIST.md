@@ -153,6 +153,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Mesh snapshot revisions and epoch checks remain in place; the complete cancellation/eviction race audit and worker shutdown timing still require focused tests.
 
 ## Phase E implementation notes (validation pending)
+- JNI transaction review found both Android storage adapters returned the inner domain error when `endWorldTransaction()` failed as well, hiding the more serious lock-release failure. Both adapters now prioritize and propagate the unlock/storage error so a possibly stranded process-wide lock is never reported as an ordinary domain failure. The prior domain error is discarded in this dual-failure case; CI validation is pending.
 - The ARMv7 smoke run exposed a `WorldSnapshot` metadata type mismatch (`[u8; 19]` versus `Vec<u8>`); `WorldSnapshot::from_world` now converts the fixed-size metadata bytes with `to_vec()`.
 - The storage transaction hook was redesigned to keep backend/lock failures separate from domain-operation failures: it returns `Result<Result<R, E>, StorageError>`. Legacy persistence and snapshot callers now map the outer storage error while preserving their typed inner errors; both Android JNI adapters and the in-memory transaction test backend were updated to the new contract.
 - The subsequent ARMv7 compile exposed duplicate Android-only imports in `crates/engine/src/lib.rs` and three stale generation-queue constant names in `terrain_runtime.rs`; both source issues have been corrected.
