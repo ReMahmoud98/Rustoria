@@ -39,6 +39,7 @@ public final class AtomicDocumentReplacementTest {
         boolean failBackupDelete;
         boolean returnNullInstall;
         boolean createBackupDuringStage;
+        boolean copyBackupOnRecovery;
 
         @Override
         public Document find(String name) {
@@ -70,6 +71,12 @@ public final class AtomicDocumentReplacementTest {
             }
             if (TARGET.equals(newName) && document.name.endsWith(".bak") && failRollback) {
                 throw new IOException("injected rollback failure");
+            }
+            if (TARGET.equals(newName) && document.name.endsWith(".bak")
+                    && copyBackupOnRecovery) {
+                Document copied = new Document(newName, document.bytes);
+                documents.put(newName, copied);
+                return copied;
             }
             documents.remove(document.name);
             Document renamed = new Document(newName, document.bytes);
@@ -183,6 +190,25 @@ public final class AtomicDocumentReplacementTest {
 
         assertArrayEquals(targetBytes, ops.documents.get(TARGET).bytes);
         assertArrayEquals(backupBytes, ops.documents.get(TARGET + ".bak").bytes);
+    }
+
+    @Test
+    public void recoveryRejectsProviderCopyThatLeavesBackupBehind() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET + ".bak", new Document(TARGET + ".bak", OLD_DATA));
+        ops.copyBackupOnRecovery = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).recover(TARGET);
+            fail("Expected copy-style recovery leaving backup to be rejected");
+        } catch (IOException expected) {
+            assertEquals("Both the save file and its recovery backup exist; "
+                    + "refusing to replace either until the pair can be verified safely.",
+                    expected.getMessage());
+        }
+
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET + ".bak").bytes);
     }
 
     @Test
