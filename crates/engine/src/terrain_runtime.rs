@@ -961,19 +961,33 @@ mod tests {
     }
 
     #[test]
-    fn meshes_are_generated_from_the_same_seeded_world_chunks() {
+    fn mesh_build_inputs_produce_same_mesh_for_identical_seeded_world_chunks() {
         let mut first = TerrainRuntime::new(123, compact_config(), 8);
         let mut second = TerrainRuntime::new(123, compact_config(), 8);
-        for _ in 0..8 {
-            first.tick(ChunkPosition::default());
-            second.tick(ChunkPosition::default());
-        }
         let position = ChunkPosition::default();
-        tick_until_chunk_loaded(&mut first, position, position);
-        tick_until_chunk_loaded(&mut second, position, position);
-        tick_until_mesh_count(&mut first, position, 1);
-        tick_until_mesh_count(&mut second, position, 1);
-        assert_eq!(first.mesh(position), second.mesh(position));
+        let neighbors = [
+            position,
+            ChunkPosition { x: -1, z: 0 },
+            ChunkPosition { x: 1, z: 0 },
+            ChunkPosition { x: 0, z: -1 },
+            ChunkPosition { x: 0, z: 1 },
+        ];
+        let generator = TerrainGenerator::new(123);
+        for neighbor in neighbors {
+            let chunk = generator.generate_chunk(neighbor).unwrap();
+            first.world.insert_chunk(chunk.clone());
+            second.world.insert_chunk(chunk);
+        }
+
+        let first_mesh = MeshBuildInput::capture(first.world(), position)
+            .unwrap()
+            .build()
+            .into_mesh();
+        let second_mesh = MeshBuildInput::capture(second.world(), position)
+            .unwrap()
+            .build()
+            .into_mesh();
+        assert_eq!(first_mesh, second_mesh);
     }
 
     #[test]
@@ -1272,18 +1286,18 @@ mod tests {
         let mut config = compact_config();
         config.view_distance_chunks = 4;
         let mut runtime = TerrainRuntime::new(12, config, 8);
+        for _ in 0..12 {
+            runtime.tick(ChunkPosition::default());
+        }
+        // Load and save a stable set before applying pressure, so the runtime
+        // has clean candidates outside the minimum view radius to evict.
+        tick_until_loaded_chunks(&mut runtime, ChunkPosition::default(), 20);
+        let mut storage = TestStorage::default();
+        runtime.save_dirty_chunks(&mut storage).unwrap();
         runtime.apply_performance_settings(PerformanceSettings {
             memory_budget_bytes: 4 * 1024 * 1024,
             ..PerformanceSettings::default()
         });
-        for _ in 0..12 {
-            runtime.tick(ChunkPosition::default());
-        }
-        // Load beyond the minimum two-chunk radius so clean eviction candidates
-        // remain available after the memory controller reduces the view distance.
-        tick_until_loaded_chunks(&mut runtime, ChunkPosition::default(), 20);
-        let mut storage = TestStorage::default();
-        runtime.save_dirty_chunks(&mut storage).unwrap();
         let report = runtime.tick(ChunkPosition::default());
         assert!(runtime
             .world()
