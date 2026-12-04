@@ -296,6 +296,29 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void ambiguousTargetAndBackupArePreservedOnSubsequentWrite() throws Exception {
+        byte[] previous = metadataBytes(121);
+        byte[] committed = metadataBytes(124);
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", true);
+        storage.writeMetadata(committed);
+        TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
+
+        try {
+            storage.writeMetadata(metadataBytes(127));
+            fail("Expected ambiguous target/backup pair to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("Both the save file and its recovery backup exist"));
+        }
+
+        assertArrayEquals(committed, storage.readMetadata());
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertTrue(names.contains("world.rstw.bak"));
+        assertFalse(names.contains("world.rstw.tmp"));
+    }
+
+    @Test
     public void providerAccessDenialReturnsAnIoErrorWithoutDeletingData() throws Exception {
         byte[] saved = metadataBytes(41);
         storage.writeMetadata(saved);
