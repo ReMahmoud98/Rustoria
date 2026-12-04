@@ -10,7 +10,7 @@ Target baseline: Android 14 on the Samsung Galaxy M13 4G (ARMv7). CI currently u
 
 | Area | Scenario | Expected result | Current state |
 |---|---|---|---|
-| URI access | Obtain a real tree grant through ACTION_OPEN_DOCUMENT_TREE, then access the provider as the requesting app | DocumentsProvider operations succeed only after the system picker grants access; persisted grant can be released/revoked safely | Current direct grant setup is invalid as a picker simulation; system-picker instrumentation still required |
+| URI access | Obtain a real tree grant through ACTION_OPEN_DOCUMENT_TREE, explicitly select the test provider root, then access it as the requesting app | DocumentsProvider operations succeed only after the system picker grants access; persisted grant can be released/revoked safely | Picker-driven harness implemented; source compiles, runtime execution pending |
 | Bootstrap | Root listing and create Rustoria/Worlds | Existing folders reused; no nested Rustoria/Rustoria | Implemented |
 | Metadata | Write/read/replace world.rstw | Exact bytes round-trip | Implemented |
 | Chunks | Write/read/list negative coordinates | Coordinates and bytes remain exact | Implemented |
@@ -18,7 +18,7 @@ Target baseline: Android 14 on the Samsung Galaxy M13 4G (ARMv7). CI currently u
 | Rollback | Install and rollback failure | Backup remains discoverable; next read attempts recovery | Implemented in test provider |
 | Cleanup | Stale temp and backup cleanup failure | Target remains readable; backup is not treated as committed data | Implemented |
 | Permission handling | Provider internally denies access | Adapter returns IOException and does not delete saved bytes | Injected denial only |
-| Real permission revocation | Revoke the persisted URI grant from Android | Adapter reports actionable permission failure; existing files remain untouched | Not implemented |
+| Real permission revocation | Release the persisted URI grant, verify access fails safely, then reselect through DocumentsUI | Adapter reports actionable permission failure; existing files remain untouched and re-selection restores access | Instrumentation case implemented; runtime execution pending |
 | Provider identity | Rename changes document ID | Adapter follows returned URI or re-queries by name | Requires provider-matrix test |
 | Resource bounds | Oversized file and over-limit chunk listing | Read/list fails before unbounded allocation | Limits implemented; provider-backed cases pending |
 | Malformed listing | Duplicate names, duplicate coordinates, malformed/overflow coordinates | Fail closed; do not select an arbitrary item | Some checks implemented; instrumentation cases pending |
@@ -45,15 +45,13 @@ Run only after the automated URI-grant fix is verified.
 
 For every run, record Android version, device/provider, selected tree scope, grant flags, operation, expected/actual result, and whether original bytes remained recoverable. Do not label the matrix passed from a smoke APK or from the in-memory test provider alone.
 
-## CI blocker being addressed
+## Previous CI blocker and current harness
 
-Run 47123426863 built both Android ABIs and assembled the debug and instrumentation APKs, but SAF instrumentation failed because the target process lacked a URI grant for the test tree. Commit 2dc07b2 explicitly grants read/write access to the target package in setup and revokes it in teardown. No subsequent run has verified this change yet.
+Run 47123426863 exposed a URI-grant failure because the test harness did not obtain its tree permission through the system picker. That synthetic-grant approach has been removed. The androidTest-only provider now advertises the `DOCUMENTS_PROVIDER` action while retaining `MANAGE_DOCUMENTS`; the test launches Rustoria's real folder-selection flow, explicitly selects `Test internal storage`, and verifies that the saved tree URI authority belongs to the test provider. The latest source revision compiles in CI, but the picker interaction and persisted-grant behavior have not yet been executed on an emulator.
 
 
 ## Test-harness permission correction (2026-12-04)
 
-The current test provider is a real `DocumentsProvider` protected by `android.permission.MANAGE_DOCUMENTS`. Android's framework enforces that both provider read and write permissions equal `MANAGE_DOCUMENTS` in `DocumentsProvider.attachInfo`; this permission is system-only. The current instrumentation setup attempts to synthesize a tree grant directly from the test process with `Context.grantUriPermission`, rather than obtaining the grant from the system DocumentsUI picker. The test provider also has `queryRoots()` implemented but its test manifest does not register the `android.content.action.DOCUMENTS_PROVIDER` intent filter, so DocumentsUI cannot discover it as a selectable root.
+The current test provider is a real `DocumentsProvider` protected by `android.permission.MANAGE_DOCUMENTS`. Android's framework enforces that both provider read and write permissions equal `MANAGE_DOCUMENTS` in `DocumentsProvider.attachInfo`; this permission is system-only. The former instrumentation setup synthesized a tree grant directly with `Context.grantUriPermission`, and the test provider lacked the `android.content.action.DOCUMENTS_PROVIDER` intent filter. Both issues have been corrected in the current source: the test manifest advertises the provider root, and the test drives Rustoria's actual `ACTION_OPEN_DOCUMENT_TREE` picker flow. It explicitly opens the roots list, selects `Test internal storage`, confirms `Use this folder`, and verifies the saved URI authority before continuing. The provider remains protected by `MANAGE_DOCUMENTS`; production SAF permissions were not weakened.
 
-Do not weaken the production SAF permission model or remove `MANAGE_DOCUMENTS` from the test provider. Replace the synthetic grant setup with a test-only picker flow: register the provider as a DocumentsProvider root, launch `ACTION_OPEN_DOCUMENT_TREE` with the test root as the initial URI, select/confirm the folder through DocumentsUI, persist the returned read/write grant in the requesting test package, and run storage operations using that same package context. The existing grant/revoke test must use the real persisted-grant lifecycle instead of manually calling `grantUriPermission` from the test process.
-
-This is a source-level diagnosis only. No emulator instrumentation or APK packaging was run during this checkpoint; the picker flow remains unverified until the separately authorized diagnostic workflow is run.
+The harness uses the target app context that receives Rustoria's picker grant. Its revocation/reselection case releases the persisted grant and repeats the same UI flow. CI has passed Android JVM tests and compilation of the instrumentation Java sources on the current source head. This is still compile-only evidence: no emulator instrumentation or APK packaging has run in this checkpoint.
