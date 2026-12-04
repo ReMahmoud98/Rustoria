@@ -68,6 +68,7 @@ public final class WorldDocumentStorageInstrumentedTest {
             TestDocumentsProvider.setFailure(context, "test-fail-write", false);
             TestDocumentsProvider.setFailure(context, "test-fail-backup-move", false);
             TestDocumentsProvider.setFailure(context, "test-partial-backup-move", false);
+            TestDocumentsProvider.setFailure(context, "test-copy-backup-recovery", false);
             TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
             TestDocumentsProvider.setFailure(context, "test-null-install", false);
             TestDocumentsProvider.setNullChunkDisplayName(context, false);
@@ -421,6 +422,22 @@ public final class WorldDocumentStorageInstrumentedTest {
 
         // Recovery must remain safe when repeated.
         assertArrayEquals(saved, storage.readMetadata());
+    }
+
+    @Test
+    public void backupRecoveryRejectsCopyProviderThatLeavesBackupBehind() throws Exception {
+        byte[] saved = metadataBytes(151);
+        storage.writeMetadata(saved);
+        Uri target = findWorldChild("world.rstw");
+        assertNotNull(DocumentsContract.renameDocument(
+                context.getContentResolver(), target, "world.rstw.bak"));
+        TestDocumentsProvider.setFailure(context, "test-copy-backup-recovery", true);
+
+        assertAmbiguousRecoveryPairRejected();
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertTrue(names.contains("world.rstw.bak"));
+        TestDocumentsProvider.setFailure(context, "test-copy-backup-recovery", false);
     }
 
     @Test
