@@ -241,25 +241,58 @@ public final class MainActivity extends Activity {
             return;
         }
 
-        int requiredFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+        final int requiredFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
                 | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
         int grantedFlags = data.getFlags() & requiredFlags;
+        SharedPreferences prefs = getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE);
+        String previousTree = prefs.getString(STORAGE_TREE_URI, null);
+        boolean alreadyPersisted = hasPersistedReadWriteGrant(treeUri);
+        boolean persistedNewGrant = false;
         try {
             if (grantedFlags != requiredFlags) {
                 throw new SecurityException("Android did not grant both read and write folder permissions.");
             }
             getContentResolver().takePersistableUriPermission(treeUri, grantedFlags);
+            persistedNewGrant = true;
             StorageAccess.prepareRoot(this, treeUri);
-            getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE)
-                    .edit().putString(STORAGE_TREE_URI, treeUri.toString()).apply();
+            prefs.edit().putString(STORAGE_TREE_URI, treeUri.toString()).apply();
+
+            // Once the replacement folder is fully usable, release the old
+            // persisted grant. A failed new selection must not discard the
+            // previously working storage location.
+            if (previousTree != null && !previousTree.equals(treeUri.toString())) {
+                try {
+                    getContentResolver().releasePersistableUriPermission(
+                            Uri.parse(previousTree), requiredFlags);
+                } catch (RuntimeException ignored) {
+                    // The old grant may already have been revoked independently.
+                }
+            }
             refreshStorageStatus();
         } catch (Exception error) {
+            if (persistedNewGrant && !alreadyPersisted) {
+                try {
+                    getContentResolver().releasePersistableUriPermission(treeUri, grantedFlags);
+                } catch (RuntimeException ignored) {
+                    // Keep the original setup failure as the actionable error.
+                }
+            }
             if (storageStatus != null) storageStatus.setText(
                     "Storage setup failed: " + error.getMessage()
                             + " Your existing files were not deleted.");
         }
     }
 
+    private boolean hasPersistedReadWriteGrant(Uri treeUri) {
+        for (android.content.UriPermission permission
+                : getContentResolver().getPersistedUriPermissions()) {
+            if (treeUri.equals(permission.getUri())
+                    && permission.isReadPermission() && permission.isWritePermission()) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private void runStorageBridgeTest() {
         SharedPreferences prefs = getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE);
@@ -270,15 +303,7 @@ public final class MainActivity extends Activity {
         }
         try {
             Uri tree = Uri.parse(saved);
-            boolean permissionFound = false;
-            for (android.content.UriPermission permission : getContentResolver().getPersistedUriPermissions()) {
-                if (tree.equals(permission.getUri())
-                        && permission.isReadPermission() && permission.isWritePermission()) {
-                    permissionFound = true;
-                    break;
-                }
-            }
-            if (!permissionFound) {
+            if (!hasPersistedReadWriteGrant(tree)) {
                 throw new SecurityException("Shared-storage permission is missing. Select the folder again.");
             }
             WorldDocumentStorage storage =
@@ -310,14 +335,7 @@ public final class MainActivity extends Activity {
             return;
         }
         Uri uri = Uri.parse(saved);
-        boolean permissionFound = false;
-        for (android.content.UriPermission permission : getContentResolver().getPersistedUriPermissions()) {
-            if (uri.equals(permission.getUri()) && permission.isReadPermission() && permission.isWritePermission()) {
-                permissionFound = true;
-                break;
-            }
-        }
-        if (!permissionFound) {
+        if (!hasPersistedReadWriteGrant(uri)) {
             storageStatus.setText("Folder permission is missing or was revoked. Select the storage folder again. Existing files are preserved.");
             return;
         }
