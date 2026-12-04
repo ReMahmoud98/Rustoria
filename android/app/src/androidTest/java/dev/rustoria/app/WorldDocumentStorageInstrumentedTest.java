@@ -123,7 +123,12 @@ public final class WorldDocumentStorageInstrumentedTest {
             String savedUri = context.getSharedPreferences("rustoria_storage", Context.MODE_PRIVATE)
                     .getString("tree_uri", null);
             if (savedUri == null) throw new AssertionError("Rustoria did not save the selected tree URI");
-            return Uri.parse(savedUri);
+            Uri selectedTree = Uri.parse(savedUri);
+            if (!TestDocumentsProvider.AUTHORITY.equals(selectedTree.getAuthority())) {
+                throw new AssertionError("The picker selected a different provider instead of the SAF test root: "
+                        + selectedTree.getAuthority());
+            }
+            return selectedTree;
         }
     }
 
