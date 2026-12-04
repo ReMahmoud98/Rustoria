@@ -89,9 +89,9 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - The GLES upload path now stages every new or replacement VBO in a separate buffer.
 - The previous VBO remains registered and drawable until the replacement upload and GL error checks succeed; a failed attempt deletes only the staged buffer and does not acknowledge the Rust mesh.
 - Capacity planning reserves the full replacement payload while the old VBO is still live, so the tracked payload cap also covers the temporary replacement peak.
-- This is a source-level implementation change only. Phase A checklist items remain open until focused regression coverage and lifecycle validation are completed; no build, test, CI, or device run has been performed.
+- These are source-level renderer changes. The Rust regression tests and all host checks passed in CI run `47306293751`; Phase A remains open for GLES failure-injection and pause/resume/context-loss validation on a real Android device.
 
-- Added focused Rust regression cases for retained GPU-removal notifications, idempotent renderer residency release, and stale mesh acknowledgements. They are committed but intentionally not executed because test/build authorization remains withheld.
+- Added focused Rust regression cases for retained GPU-removal notifications, idempotent renderer residency release, and stale mesh acknowledgements. They passed the host workspace test suite in CI run `47306293751`; real GLES deletion behavior remains device-only.
 - Shader allocation/link failures now clean up every shader/program object created in that attempt; failed shader allocation is detected before issuing compile calls.
 - `NativeTerrainBridge.close()` now enforces the same first-owner-thread rule as the other session operations, preventing a session from being destroyed from an arbitrary caller thread.
 - GPU-removal notifications now remain queued until Java confirms GLES deletion on the active context thread; a failed GL deletion leaves both the event and Java byte accounting available for retry.
@@ -103,7 +103,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - GPU uploads are now restricted to the 15 nearest chunk meshes around the current center. This is derived from the 24 MiB GPU budget and the 1.5 MB per-chunk maximum, leaving one full replacement slot. The session queues deletion for chunks that leave this selected set, while retaining their CPU meshes for later camera movement; this prevents the old all-chunks/LRU reupload churn.
 - A pending GPU-removal notification now blocks new mesh uploads until the deletion queue is fully drained. This prevents a delayed deletion for an old chunk incarnation from deleting a newly uploaded VBO at the same coordinates.
 - The Rust GPU-removal queue is capped at the 15-chunk GPU-resident set. When saturated, mesh-upload allowance is set to zero until GLES drains notifications, preventing unbounded stale residency bookkeeping.
-- Added an unexecuted regression case for GPU-removal queue saturation and upload backpressure. All validation remains pending because builds/tests/CI are still intentionally paused.
+- Added a regression case for GPU-removal queue saturation and upload backpressure; it passed in host CI run `47306293751`.
 
 - GPU-removal delivery is now transactional across JNI: Rust peeks the queued coordinate, Java receives it, and Rust removes the queue entry only after the JNI array copy succeeds. A failed copy leaves the notification available for retry.
 - The GPU-removal JNI poll now distinguishes empty (0), delivered (1), and delivery failure (-1). Java blocks uploads on delivery failure instead of mistaking it for an empty queue, preserving deletion-before-reupload ordering.
@@ -117,14 +117,14 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 - Source review confirmed the GLES renderer uses the reusable direct-buffer path; the unused Java byte-array wrapper and matching JNI entry point were removed to eliminate an accidental allocating transfer path.
 - The direct-buffer JNI path checks Java array length, direct-buffer capacity, and non-null address. The native session lock protects the source mesh while Rust packs directly into Java's lazily allocated, reusable 1.5 MB direct buffer; the intermediate Rust upload Vec and its full-size copy have been removed.
-- Rust now defines one exported 1,500,000-byte per-chunk packed-mesh limit used by both runtime packing and the JNI direct-buffer capacity check; Java allocates the same fixed capacity. An unexecuted regression case covers rejection above that shared cap.
+- Rust defines one exported 1,500,000-byte per-chunk packed-mesh limit used by runtime packing and the JNI direct-buffer capacity check; Java allocates the same fixed capacity. The size-limit regression test passed in host CI run `47306293751`.
 - Native session close now enforces the same owner-thread rule as other bridge operations.
-- Added unexecuted NativeTerrainSession regression cases proving a mesh upload is offered again after an unacknowledged (failed) GLES attempt, while an acknowledged unchanged revision is not retransmitted.
-- No build, test, CI, or device validation has been run; JNI ABI compatibility and ARMv7 behavior remain unverified.
+- Added NativeTerrainSession regression cases proving an unacknowledged upload is offered again and an acknowledged unchanged revision is not retransmitted; both passed in host CI run `47306293751`.
+- CI run `47306293751` passed host tests, Android JVM tests, ARMv7/x86_64 native compilation, and JNI export verification. APK assembly and on-device JNI/GLES behavior remain untested.
 
 ## Phase C implementation notes (validation pending)
 
-- Generation dispatch now also fills caller-owned job storage; a focused unexecuted test verifies the buffer is cleared and reused without losing capacity.
+- Generation dispatch fills caller-owned job storage; the buffer-clear/reuse regression test passed in host CI run `47306293751`.
 - ChunkStreamingManager now reuses its request vector, desired-position set, tracked map, and generation queue; World exposes an unsorted reusable chunk-coordinate copy for hot-path eviction scans while preserving the sorted public API.
 - Out-of-range and memory-pressure eviction scans no longer allocate candidate vectors, and mesh impact propagation no longer allocates temporary vectors.
 - Runtime startup now reserves the bounded world-chunk and mesh maps up front, avoiding repeated map growth while the resident set fills.
@@ -133,9 +133,9 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Runtime tick now reuses preallocated buffers for generation completions/jobs, mesh completions, pending mesh positions, and chunk-coordinate scans. Worker-pool drain APIs accept caller-owned vectors.
 - Chunk streaming refresh reuses its request vector and desired-position set; the public sorted coordinate API retains its behavior while runtime eviction uses an unsorted reusable snapshot.
 - Mesh impact enqueue no longer constructs temporary vectors. Mesh submission now requeues the current and all remaining pending positions if the worker queue saturates, closing a previously identified work-loss path.
-- Frame-budget hysteresis now clears stale stable/overload streaks whenever memory pressure forces conservative scheduling, so a previous stable run cannot immediately restore full work after a pressure event. Regression coverage is added but unexecuted.
-- MeshBuildQueue now raises a full-rescan flag instead of silently losing work when its bounded capacity is reached. Runtime snapshots loaded chunk coordinates and refills the queue in bounded batches, including when the loaded-world snapshot exceeds queue capacity; an unexecuted regression test covers multi-batch recovery.
-- Added an unexecuted planner regression test confirming reusable-buffer output matches the owned-return API and retains capacity.
+- Frame-budget hysteresis clears stale stable/overload streaks whenever memory pressure forces conservative scheduling. The regression test passed in host CI run `47306293751`.
+- MeshBuildQueue raises a full-rescan flag instead of silently losing work when its bounded capacity is reached. Runtime refills from a loaded-world snapshot in bounded batches; the multi-batch recovery regression test passed in host CI run `47306293751`.
+- Added a planner regression test confirming reusable-buffer output matches the owned-return API and retains capacity; it passed in host CI run `47306293751`.
 - This is source-level allocation/workflow hardening only; no frame-time or allocation measurements have been taken.
 
 ## Phase D implementation notes (validation pending)
@@ -146,10 +146,10 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 - In-flight mesh memory pressure includes five cloned chunk snapshots for every queued/active job, plus a conservative worst-case CPU mesh-result allowance for the bounded result channel and one result held by each worker. The result channel itself is now limited to one buffered mesh per worker, applying backpressure instead of allowing completed meshes to accumulate across the full input queue.
 - Runtime shutdown now signals every active generation cancellation token before the worker pool is dropped and joined. Generation workers check cancellation at row boundaries, so pause/close does not needlessly finish obsolete chunk generation.
-- Added an unexecuted manager regression case confirming shutdown cancellation reaches every active generation token.
-- Greedy CPU meshing now supports cooperative shutdown checks between face slices. MeshWorkerPool signals shutdown before closing channels, so active jobs abort at the next slice and queued jobs do not begin; the renderer and engine cancellation regression tests are source-only and unexecuted.
-- Mesh memory estimation distinguishes snapshot storage for every in-flight job from result storage for at most twice the fixed worker count (bounded result channel plus worker-held outputs). An unexecuted regression test checks that queued jobs do not multiply the full result reserve.
-- StreamingConfig now normalizes view radius, preload margin, resident-chunk count (hard cap 1,024), and generation concurrency (hard cap 4) before planner, manager, or runtime allocations. Zero budgets remain supported as explicit disabled settings; an unexecuted boundary test covers maximum integer inputs.
+- Added a manager regression case confirming shutdown cancellation reaches every active generation token; it passed in host CI run `47306293751`.
+- Greedy CPU meshing supports cooperative shutdown checks between face slices. MeshWorkerPool signals shutdown before closing channels; the renderer and engine cancellation regression tests passed in host CI run `47306293751`.
+- Mesh memory estimation distinguishes snapshot storage for every in-flight job from result storage for at most twice the fixed worker count. The queued-job accounting regression test passed in host CI run `47306293751`.
+- StreamingConfig normalizes view radius, preload margin, resident-chunk count (hard cap 1,024), and generation concurrency (hard cap 4) before allocations. The maximum-integer boundary test passed in host CI run `47306293751`.
 - ParticleSystem and MeshBuildQueue now clamp caller-supplied capacities before their initial allocations (16,384 particles and 8,192 queued mesh positions maximum). Runtime mesh-result scratch capacity was reduced to match the newly bounded result channel.
 - Memory reporting is explicitly documented as CPU payload estimation rather than RSS/PSS: it uses vector capacities and bounded worker estimates, while excluding runtime scratch, map/deque metadata, allocator fragmentation, thread stacks, Java-owned direct-buffer memory, and GPU-driver allocations. Those exclusions remain part of the device profiling checklist.
 - Mesh snapshot revisions and epoch checks remain in place; the complete cancellation/eviction race audit and worker shutdown timing still require focused tests.
@@ -173,7 +173,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - CI run `47301942062` passed the host Rust job, Android JVM unit tests, and the new Android native-only job. The latest source compiled for `armv7-linux-androideabi` and `x86_64-linux-android`; ELF class/machine checks and all declared JNI export checks passed. The Android APK smoke job was skipped, so no APK was assembled.
 - Renderer source review found that `packedLength` was checked against the maximum only after passing it to `ByteBuffer.limit()`. The upper bound is now checked before changing the buffer limit, preventing an invalid native length from throwing on the GL thread. CI run `47302496924` passed host Rust checks/tests, Android JVM unit tests, ARMv7/x86_64 native builds, and ELF/JNI export verification; APK packaging remained skipped.
 - A subsequent test compile exposed sibling-module tests reaching into private `TerrainRuntime.meshes` and `mesh_revisions`; these fields are now `pub(super)` so access remains limited to the engine module tree. This is an encapsulation adjustment for existing native-session tests, not a public API expansion.
-- These corrections are source-only and remain unvalidated. Re-run the authorized validation sequence before marking Phase E or any other phase complete.
+- These corrections are source-level and CI-validated: run `47306293751` passed host Rust checks/tests, Android JVM unit tests, ARMv7/x86_64 native builds, and ELF/JNI export checks. Phase E remains open for real DocumentsProvider rename/sync, permission-revocation, and process-death recovery validation.
 
 
 - Legacy full-world loading now rejects storage listings above the 1,024-chunk runtime resident bound before allocating the World map.
@@ -181,13 +181,13 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Filesystem reads are bounded to the exact format-specific maximum for metadata/chunk records and use a max-plus-one read to detect oversized files. Filesystem writes reject non-exact encoded sizes before replacing a good document.
 - SAF reads/writes now use format-specific bounds: 19-byte metadata, fixed-size chunk records, and a bounded manifest up to the format's 65,536-entry ceiling. Invalid/truncated writes are rejected before the backup/rename transaction begins.
 - Snapshot sessions reject insertion beyond the 512-chunk full-snapshot limit before growing their in-memory world; save also checks this bound before allocating revision snapshots. Snapshot loading reserves the verified World map capacity.
-- WorldSaveQueue now supports cancellation of pending requests and coalesced follow-ups for a world, while deliberately never cancelling an active writer; callers must retain its storage/session until the matching ticket finishes. Added unexecuted cancellation tests.
+- WorldSaveQueue supports cancellation of pending requests and coalesced follow-ups while never cancelling an active writer; callers must retain storage/session until the matching ticket finishes. Cancellation tests passed in host CI run `47306293751`.
 - `GenerationWorldStorage` and legacy `WorldStorage` now expose complete-operation wrappers. The Android SAF adapter holds a shared process-wide lock across snapshot stage/verify/manifest publication and across legacy multi-file save/load operations; individual reads, listings, directory creation, and atomic replacements also take that lock, preventing concurrent storage instances from interleaving or observing half-replaced files.
 - The legacy `save_world` path remains per-file atomic rather than whole-world atomic even though its multi-file sequence is serialized; all-or-nothing snapshots must use `WorldSession`/`GenerationWorldStorage` and its committed manifest.
 - The save queue remains a portable scheduling primitive only; no Android background writer/autosave lifecycle is wired to it yet. SAF provider fault injection, process-death recovery, and device-level durability checks remain open.
 - Manifest generation IDs are now limited to the signed 64-bit range used by Android document APIs, with validation on both encode and decode. Save-queue capacity is clamped to 64 and preallocated within that bound.
 - The legacy filesystem write contract now documents post-rename durability ambiguity accurately: an error never exposes partial bytes, the previous version remains or is recoverable, and dirty state is not acknowledged until success.
-- Android `AtomicDocumentReplacementTest` already contains injected failures for staging, install, rollback, stale temporary/backup cleanup, and recovery; added an explicit successful replacement case. These JUnit tests are also unexecuted.
+- Android `AtomicDocumentReplacementTest` covers staging, install, rollback, stale temporary/backup cleanup, recovery, and successful replacement. The JUnit suite passed in CI run `47306293751`; actual provider semantics remain unverified.
 - Added source-only boundary/failure regression cases for oversized listings/files, malformed writes, snapshot chunk limits, manifest generation range, and save-queue capacity. Phase E remains open pending execution and Android SAF fault-injection/device verification.
 
 ## Phase F source preparation notes (not validated)
