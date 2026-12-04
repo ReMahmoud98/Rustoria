@@ -396,9 +396,8 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshU
     }
     // The Java direct buffer remains alive for this synchronous JNI call.
     // Limit the Rust slice to the shared cap even if the supplied buffer is larger.
-    let output = unsafe {
-        std::slice::from_raw_parts_mut(output_address, MAX_PACKED_MESH_BYTES_PER_CHUNK)
-    };
+    let output =
+        unsafe { std::slice::from_raw_parts_mut(output_address, MAX_PACKED_MESH_BYTES_PER_CHUNK) };
     let Ok(mut session) = (unsafe { &*pointer }).lock() else {
         return 0;
     };
