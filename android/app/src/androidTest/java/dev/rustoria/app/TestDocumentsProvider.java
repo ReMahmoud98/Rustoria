@@ -38,6 +38,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     private static volatile boolean failCreate;
     private static volatile boolean failWrite;
     private static volatile boolean failBackupMove;
+    private static volatile boolean partialBackupMove;
     private static volatile boolean failBackupDelete;
     private static volatile boolean nullInstall;
     private static volatile boolean nullChunkDisplayName;
@@ -80,6 +81,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         failCreate = false;
         failWrite = false;
         failBackupMove = false;
+        partialBackupMove = false;
         failBackupDelete = false;
         nullInstall = false;
         nullChunkDisplayName = false;
@@ -167,6 +169,10 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         }
         if ("test-fail-backup-move".equals(method)) {
             failBackupMove = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-partial-backup-move".equals(method)) {
+            partialBackupMove = extras != null && extras.getBoolean("value");
             return Bundle.EMPTY;
         }
         if ("test-fail-backup-delete".equals(method)) {
@@ -314,6 +320,25 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         checkAccess();
         synchronized (NODES) {
             Node node = requireNode(documentId);
+            if (partialBackupMove && displayName.endsWith(".bak")
+                    && "world.rstw".equals(node.name)) {
+                Node parent = requireNode(node.parentId);
+                String id = "doc-" + NEXT_ID.getAndIncrement();
+                File copy = new File(parent.file, id + ".bin");
+                try (java.io.FileInputStream input = new java.io.FileInputStream(node.file);
+                     java.io.FileOutputStream output = new java.io.FileOutputStream(copy)) {
+                    byte[] prefix = new byte[3];
+                    int count = input.read(prefix);
+                    if (count > 0) output.write(prefix, 0, count);
+                } catch (IOException error) {
+                    throw new FileNotFoundException("Could not inject partial backup copy: "
+                            + error.getMessage());
+                }
+                Node backup = new Node(id, node.parentId, displayName, node.mimeType, copy);
+                NODES.put(id, backup);
+                parent.children.add(id);
+                throw new FileNotFoundException("Injected partial copy-before-delete backup rename.");
+            }
             if (failBackupMove && displayName.endsWith(".bak") && "world.rstw".equals(node.name)) {
                 throw new FileNotFoundException("Injected original-to-backup rename failure.");
             }
