@@ -532,7 +532,10 @@ mod tests {
         assert_eq!(new_job.request.position, old_job.request.position);
         assert!(!manager.complete_generation(&old_job));
         assert!(!manager.fail_generation_job(&old_job));
-        assert_eq!(manager.lifecycle(position), Some(ChunkLifecycle::Generating));
+        assert_eq!(
+            manager.lifecycle(position),
+            Some(ChunkLifecycle::Generating)
+        );
         assert!(manager.complete_generation(&new_job));
         assert_eq!(manager.lifecycle(position), Some(ChunkLifecycle::Ready));
     }
