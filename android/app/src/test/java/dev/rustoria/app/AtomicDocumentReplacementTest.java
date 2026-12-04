@@ -354,8 +354,8 @@ public final class AtomicDocumentReplacementTest {
             fail("Expected backup cleanup failure to be reported");
         } catch (IOException expected) {
             assertEquals("The new save was installed, but the provider could not "
-                    + "confirm removal of the previous backup. Reads will refuse to choose "
-                    + "between the target and backup until storage is checked.",
+                    + "confirm cleanup of the previous backup. Verify the storage folder "
+                    + "before retrying.",
                     expected.getMessage());
             assertNotNull(expected.getCause());
         }
