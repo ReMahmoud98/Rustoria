@@ -38,6 +38,18 @@ final class AtomicDocumentReplacement<T> {
             throw new IOException("The previous save is recoverable as " + name
                     + ".bak, but the provider could not restore it.");
         }
+        // Some providers implement rename as copy/delete. Confirm that the
+        // backup actually disappeared before allowing the caller to read the
+        // restored target; a successful return alone is not sufficient.
+        T restored = operations.find(name);
+        T remainingBackup = operations.find(name + ".bak");
+        if (restored != null && remainingBackup != null) {
+            throw ambiguousRecoveryPair();
+        }
+        if (restored == null) {
+            throw new IOException("The previous save remains recoverable as " + name
+                    + ".bak, but the provider did not publish the restored file.");
+        }
     }
 
     void replace(String name, byte[] bytes) throws IOException {
