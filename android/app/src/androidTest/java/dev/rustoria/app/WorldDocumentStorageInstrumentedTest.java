@@ -67,6 +67,7 @@ public final class WorldDocumentStorageInstrumentedTest {
             TestDocumentsProvider.setFailure(context, "test-fail-create", false);
             TestDocumentsProvider.setFailure(context, "test-fail-write", false);
             TestDocumentsProvider.setFailure(context, "test-fail-backup-move", false);
+            TestDocumentsProvider.setFailure(context, "test-partial-backup-move", false);
             TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
             TestDocumentsProvider.setFailure(context, "test-null-install", false);
             TestDocumentsProvider.setNullChunkDisplayName(context, false);
@@ -262,6 +263,37 @@ public final class WorldDocumentStorageInstrumentedTest {
         } catch (IOException expected) {
             assertArrayEquals(previous, storage.readMetadata());
         }
+    }
+
+    @Test
+    public void partialCopyBeforeBackupRenameFailurePreservesOriginalAndBackup()
+            throws Exception {
+        byte[] previous = metadataBytes(131);
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-partial-backup-move", true);
+        try {
+            storage.writeMetadata(metadataBytes(134));
+            fail("Expected injected partial backup-copy failure");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("rename")
+                    || expected.getMessage().contains("copy"));
+        } finally {
+            TestDocumentsProvider.setFailure(context, "test-partial-backup-move", false);
+        }
+
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertTrue(names.contains("world.rstw.bak"));
+        assertFalse(names.contains("world.rstw.tmp"));
+        assertArrayEquals(previous, storage.readMetadata());
+
+        try {
+            storage.writeMetadata(metadataBytes(137));
+            fail("Expected ambiguous target/backup pair to be preserved");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("Both the save file and its recovery backup exist"));
+        }
+        assertArrayEquals(previous, storage.readMetadata());
     }
 
     @Test
