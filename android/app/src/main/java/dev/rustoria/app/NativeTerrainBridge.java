@@ -27,7 +27,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
                 frameIntervalNanos, targetFrameNanos);
     }
 
-    /** Copies packed XYZ/RGB bytes into a reusable direct buffer; returns byte count or zero. */
+    /** Copies packed XYZ/RGB bytes into a cleared, writable direct buffer; returns byte count or zero. */
     public synchronized int nextMeshUploadInto(int[] positionOut, java.nio.ByteBuffer output) {
         requireOwnerThread();
         checkPosition(positionOut);
