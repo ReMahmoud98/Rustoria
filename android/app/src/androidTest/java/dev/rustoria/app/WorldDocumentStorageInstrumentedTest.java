@@ -70,6 +70,7 @@ public final class WorldDocumentStorageInstrumentedTest {
             TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
             TestDocumentsProvider.setFailure(context, "test-null-install", false);
             TestDocumentsProvider.setNullChunkDisplayName(context, false);
+            TestDocumentsProvider.setNullDocumentId(context, false);
             TestDocumentsProvider.setTruncateMetadataOnRead(context, false);
         } finally {
             if (treeUri != null) {
@@ -108,6 +109,21 @@ public final class WorldDocumentStorageInstrumentedTest {
         assertTrue(names.contains("chunk_-12_34.rstc"));
         assertFalse(names.contains("world.rstw.tmp"));
         assertFalse(names.contains("world.rstw.bak"));
+    }
+
+    @Test
+    public void metadataLookupRejectsProviderRowsWithoutDocumentIds() throws Exception {
+        storage.writeMetadata(metadataBytes(27));
+        TestDocumentsProvider.setNullDocumentId(context, true);
+        try {
+            storage.readMetadata();
+            fail("Expected malformed provider document ID to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("without a valid document ID"));
+        } finally {
+            TestDocumentsProvider.setNullDocumentId(context, false);
+        }
+        assertArrayEquals(metadataBytes(27), storage.readMetadata());
     }
 
     @Test
