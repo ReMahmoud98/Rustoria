@@ -126,10 +126,10 @@ impl WorldStorage for JniWorldStorage<'_, '_> {
         self.list_chunk_positions()
     }
 
-    fn with_transaction<R>(
+    fn with_transaction<R, E>(
         &mut self,
-        operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
-    ) -> Result<R, Self::Error> {
+        operation: impl FnOnce(&mut Self) -> Result<R, E>,
+    ) -> Result<Result<R, E>, Self::Error> {
         if let Err(error) = self
             .env
             .call_method(&self.storage, "beginWorldTransaction", "()V", &[])
@@ -154,14 +154,13 @@ impl WorldStorage for JniWorldStorage<'_, '_> {
         }
 
         match result {
-            Ok(Ok(value)) => {
-                unlock_result?;
-                Ok(value)
-            }
-            Ok(Err(error)) => {
-                let _ = unlock_result;
-                Err(error)
-            }
+            Ok(operation_result) => match unlock_result {
+                Ok(()) => Ok(operation_result),
+                Err(error) => match operation_result {
+                    Ok(_) => Err(error),
+                    Err(operation_error) => Ok(Err(operation_error)),
+                },
+            },
             Err(payload) => {
                 let _ = unlock_result;
                 let message = payload
@@ -275,10 +274,10 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
         ).map(|_| ()).map_err(|error| error.to_string())
     }
 
-    fn with_transaction<R>(
+    fn with_transaction<R, E>(
         &mut self,
-        operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
-    ) -> Result<R, Self::Error> {
+        operation: impl FnOnce(&mut Self) -> Result<R, E>,
+    ) -> Result<Result<R, E>, Self::Error> {
         if let Err(error) = self
             .env
             .call_method(&self.storage, "beginWorldTransaction", "()V", &[])
@@ -306,14 +305,13 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
         }
 
         match result {
-            Ok(Ok(value)) => {
-                unlock_result?;
-                Ok(value)
-            }
-            Ok(Err(error)) => {
-                let _ = unlock_result;
-                Err(error)
-            }
+            Ok(operation_result) => match unlock_result {
+                Ok(()) => Ok(operation_result),
+                Err(error) => match operation_result {
+                    Ok(_) => Err(error),
+                    Err(operation_error) => Ok(Err(operation_error)),
+                },
+            },
             Err(payload) => {
                 let _ = unlock_result;
                 let message = payload
