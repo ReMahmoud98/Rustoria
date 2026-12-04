@@ -295,15 +295,11 @@ public final class GlesPreviewActivity extends Activity {
             if (elapsedVsyncs > 0L) {
                 // Saturate before multiplying so a long pause or a delayed
                 // callback cannot overflow the signed nanosecond counter.
-                long maximumIntervals = 250_000_000L / latestVsyncIntervalNanos;
-                long elapsedVsyncInterval = elapsedVsyncs >= maximumIntervals
-                        ? 250_000_000L
-                        : latestVsyncIntervalNanos * elapsedVsyncs;
-                // Usually elapsedVsyncs accounts for frames delayed on the GL
-                // thread. The observed timestamp gap also catches a coalesced
+                // The observed timestamp gap also catches a coalesced
                 // Choreographer callback after the UI thread itself was stalled.
-                frameIntervalNanos = Math.max(
-                        elapsedVsyncInterval, latestObservedVsyncGapNanos);
+                frameIntervalNanos = FramePacing.estimateFrameInterval(
+                        elapsedVsyncs, latestVsyncIntervalNanos,
+                        latestObservedVsyncGapNanos);
                 consumedVsyncSequence = currentVsyncSequence;
             } else if (lastFrameNanos != 0L) {
                 // Fallback for the initial frame before Choreographer has
