@@ -74,7 +74,9 @@ impl Chunk {
 
     /// Bytes reserved by the block vector, excluding allocator and struct overhead.
     pub fn allocated_block_bytes(&self) -> usize {
-        self.blocks.capacity().saturating_mul(std::mem::size_of::<Block>())
+        self.blocks
+            .capacity()
+            .saturating_mul(std::mem::size_of::<Block>())
     }
 
     /// Current content revision, incremented only when a block value changes.
