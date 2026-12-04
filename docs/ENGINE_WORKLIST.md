@@ -399,7 +399,7 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - No ARMv7 runtime performance figures are claimed: target-device frame-time, PSS/RSS, thermal, battery, chunk generation, and world-load measurements remain pending.
 
 ### Current gate status
-- Source/CI baseline: PASS at PR head cf3b2290f603a630c2e43c9a3d28c8bc2060aa64 in CI run 47333393555 (Rust, Android JVM, SAF instrumentation-source compilation, ARMv7/x86_64 ABI/JNI checks).
+- Source/CI baseline: PASS at PR head 77122428c6c1e068f7a8ff277f7faa172f113f71 in CI run 47333682379 (Rust/Clippy, Android JVM, SAF instrumentation-source compilation, ARMv7/x86_64 ABI/JNI checks).
 - SAF source-level recovery/size-bound regression coverage: PASS in CI; SAF instrumentation execution and process-death recovery: NOT RUN — requires Android device/emulator.
 - Android permission lifecycle instrumentation, JNI/GLES lifecycle, and concurrent teardown on device: NOT RUN — requires Android device.
 - ARMv7 performance/thermal measurements: NOT RUN — requires the target device and a diagnostic build.
