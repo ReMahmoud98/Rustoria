@@ -255,7 +255,9 @@ public final class MainActivity extends Activity {
             getContentResolver().takePersistableUriPermission(treeUri, grantedFlags);
             persistedNewGrant = true;
             StorageAccess.prepareRoot(this, treeUri);
-            prefs.edit().putString(STORAGE_TREE_URI, treeUri.toString()).apply();
+            if (!prefs.edit().putString(STORAGE_TREE_URI, treeUri.toString()).commit()) {
+                throw new IllegalStateException("Could not save the selected storage folder preference.");
+            }
 
             // Once the replacement folder is fully usable, release the old
             // persisted grant. A failed new selection must not discard the
