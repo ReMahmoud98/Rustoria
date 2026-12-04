@@ -369,7 +369,11 @@ public final class GlesPreviewActivity extends Activity {
             for (int i = 0; i < maximum; i++) {
                 uploadBuffer.clear();
                 int packedLength = terrain.nextMeshUploadInto(positionScratch, uploadBuffer);
-                if (packedLength <= 0 || packedLength % 6 != 0) break;
+                if (packedLength <= 0
+                        || packedLength > MAX_PACKED_MESH_BYTES
+                        || packedLength % 6 != 0) {
+                    break;
+                }
                 uploadBuffer.position(0);
                 uploadBuffer.limit(packedLength);
 
@@ -379,7 +383,6 @@ public final class GlesPreviewActivity extends Activity {
                 if (evictedThisFrame.contains(key)) continue;
                 GpuChunk existing = chunks.get(key);
                 int previousBytes = existing == null ? 0 : existing.bytes;
-                if (packedLength > MAX_PACKED_MESH_BYTES) continue;
                 if (existing == null && chunks.size() >= MAX_GPU_RESIDENT_CHUNKS) break;
                 if (retiredBufferCount > 0) {
                     // Do not allocate more GPU storage while any failed delete
