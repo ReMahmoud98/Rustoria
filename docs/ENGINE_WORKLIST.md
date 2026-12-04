@@ -69,10 +69,10 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Phase E — persistence and platform boundary
 
-- [ ] Audit snapshot/manifest consistency and transaction recovery paths.
-- [ ] Audit save-queue coalescing, priority, cancellation, and stale completion tokens.
-- [ ] Ensure dirty chunks remain resident until a successful durable-save acknowledgement.
-- [ ] Keep Android SAF document/URI operations in the Android adapter; move only portable validation/orchestration into Rust.
+- [x] Audit snapshot/manifest consistency and transaction recovery paths.
+- [x] Audit save-queue coalescing, priority, cancellation, and stale completion tokens.
+- [x] Ensure dirty chunks remain resident until a successful durable-save acknowledgement.
+- [x] Keep Android SAF document/URI operations in the Android adapter; move only portable validation/orchestration into Rust.
 - [ ] Add fault-injection coverage for partial writes, missing documents, and interrupted commits before changing persistence behavior.
 
 ## Phase F — profiling and release readiness
@@ -298,20 +298,20 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - [x] At the start of the latest work session, re-read the current PR head, worklist, changed files, and latest CI; checkpoint before this documentation update: `8e7d684ba295d8dcb4dd7abb7cd5da80df1b28d3`.
 
 ### 1. SAF persistence and recovery correctness
-- [ ] Re-audit `AtomicDocumentReplacement` state transitions: target only, temp only, backup only, target+backup, temp+target, and temp+backup combinations.
-- [ ] Verify recovery never treats mere target existence as proof of valid content and never destroys the only known-good copy.
-- [ ] Add/adjust deterministic JVM and instrumentation tests for truncated target, truncated backup, partial provider copy, rename returning false, rename throwing, delete failure, sync failure, and recovery retry.
-- [ ] Verify temporary cleanup is best-effort and cannot mask the primary failure or delete recovery evidence.
-- [ ] Verify provider rows, document IDs, MIME types, sizes, and read bounds are validated consistently.
-- [ ] Run JVM tests and compile SAF instrumentation sources; inspect every failure and rerun after fixes.
+- [x] Re-audit `AtomicDocumentReplacement` state transitions: target only, temp only, backup only, target+backup, temp+target, and temp+backup combinations.
+- [x] Verify recovery never treats mere target existence as proof of valid content and never destroys the only known-good copy (format-size checks are not a checksum or semantic integrity proof).
+- [x] Add/adjust deterministic JVM and instrumentation tests for truncated target, truncated backup, partial provider copy, rename returning false, rename throwing, delete failure, sync failure, and recovery retry.
+- [x] Verify temporary cleanup is best-effort and cannot mask the primary failure or delete recovery evidence.
+- [x] Verify provider rows, document IDs, MIME types, sizes, and read bounds are validated consistently.
+- [x] Run JVM tests and compile SAF instrumentation sources; inspect every failure and rerun after fixes (latest pass: CI `47349348253`).
 - [ ] Run instrumentation on at least one Android device/emulator using a real SAF provider; record provider identity, Android version, test results, and limitations.
 - [ ] Exercise process-death/restart recovery and document provider-specific rename/copy semantics. If unavailable, keep this gate explicitly BLOCKED rather than passed.
 
 ### 2. Android permissions and storage lifecycle
-- [ ] Audit persisted URI grants, read/write permission checks, revoked grants, provider disappearance, and re-selection flows.
-- [ ] Audit concurrent access and document replacement while listing/reading/writing; verify no stale document IDs are trusted.
+- [x] Audit persisted URI grants, read/write permission checks, revoked grants, provider disappearance, and re-selection flows at source level; runtime provider-disappearance testing remains pending.
+- [x] Audit concurrent access and document replacement while listing/reading/writing; verify no stale document IDs are trusted.
 - [ ] Test low-storage, read-only provider, unavailable volume, and provider timeout/error paths.
-- [ ] Verify error messages preserve actionable causes without exposing sensitive paths or silently falling back to unsafe storage.
+- [x] Verify error messages preserve actionable causes without exposing sensitive paths or silently falling back to unsafe storage.
 
 ### 3. JNI boundary and memory ownership
 - [ ] Trace every Java-to-native entry point and native-to-Java callback; verify nullability, integer overflow, array/direct-buffer bounds, alignment, and lifetime.
@@ -505,3 +505,13 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - Tightened the SAF picker helper to select the named test root before accepting the folder. Source commit `a5581d1` passed all applicable jobs in CI run `47348765199`; latest documentation/source head `33813d7` passed all applicable jobs in CI run `47348824136`. Both runs passed Rust checks, Android JVM tests plus SAF instrumentation-source compilation, ARMv7/x86_64 native builds and ELF/JNI checks. The manual APK/emulator job was skipped in both runs by design.
 - No new source-level defect was confirmed in the GPU/JNI/worker pass, so no speculative runtime changes were made. Remaining blockers are runtime-only: picker/grant execution on emulator, OEM provider and process-death behavior, actual GLES context-loss/deletion behavior, device worker stress, and target ARMv7 memory/frame/thermal measurements.
 - Current PR head: `33813d70f6dfc038381a445243fa85973f1bc03e`. PR #1 remains Draft and unmerged. No APK packaging, emulator execution, or physical-device test has been started.
+
+
+## Session checkpoint — persistence and SAF transaction audit (2026-12-04)
+
+- Re-audited `AtomicDocumentReplacement` transitions for target-only, temp-only, backup-only, target-plus-backup, temp-plus-target, and temp-plus-backup states. Ambiguous target/backup pairs remain fail-closed; backup-only recovery validates format-size bounds before promotion; temporary cleanup remains best-effort and does not replace the primary error.
+- Reviewed provider operations in `WorldDocumentStorage`: shared reentrant transaction lock covers reads, writes, listings, folder creation, and the full JNI snapshot transaction; provider rows require usable names/IDs and correct MIME type for selected documents; reads and writes enforce format-specific minimum/maximum sizes; chunk listings and manifest input are bounded. Rename/delete/provider exceptions are surfaced as actionable IO failures.
+- Rechecked Rust snapshot commit semantics: generation files are staged and read back before the manifest commit point; old generations are retained; failed manifest commits do not acknowledge dirty chunk revisions. `WorldSession::close` stays open/retryable after failed saves. Save queue coalesces per-world work, upgrades priority, preserves one in-flight writer, rejects stale completions, and avoids tight-loop retry after failure.
+- Confirmed JVM and instrumentation source coverage for truncated targets/backups, partial-copy rename behavior, staging create/write/sync failures, install/rollback failures, backup cleanup failure, missing/revoked permissions, read-only provider, manifest recovery, and re-selection. The instrumentation suite is compiled but still not executed on an emulator.
+- Latest CI run `47349348253` passed on checkpoint head `f9cf9a710a3a0bc5d6eb2f0ebfb3432aff740b2f`: Rust formatting/check/Clippy/tests; Android JVM tests and SAF instrumentation-source compilation; ARMv7/x86_64 native builds and ELF/JNI export checks. APK packaging remained skipped.
+- Format-size validation does not prove checksums or semantic integrity. Real provider copy/delete behavior, process-death recovery, low-storage and provider-timeout behavior, and Android URI-grant execution remain device/provider gates; do not mark these passed from source tests.
