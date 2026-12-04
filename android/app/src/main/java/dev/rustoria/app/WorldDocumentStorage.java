@@ -401,6 +401,11 @@ final class WorldDocumentStorage {
                     throw new IOException("Storage provider returned an entry without a display name.");
                 }
                 if (!name.equals(displayName)) continue;
+                String documentId = cursor.getString(idColumn);
+                if (documentId == null || documentId.isEmpty()) {
+                    throw new IOException("Storage provider returned " + name
+                            + " without a valid document ID.");
+                }
                 boolean isDirectory = DIR_MIME.equals(cursor.getString(mimeColumn));
                 if (directory != isDirectory) {
                     throw new IOException("A storage item named " + name
@@ -410,8 +415,7 @@ final class WorldDocumentStorage {
                     throw new IOException("Storage provider returned duplicate items named "
                             + name + "; refusing an ambiguous world file.");
                 }
-                match = DocumentsContract.buildDocumentUriUsingTree(
-                        treeUri, cursor.getString(idColumn));
+                match = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId);
             }
             return match;
         } catch (SecurityException error) {
