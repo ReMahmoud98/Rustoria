@@ -4,10 +4,10 @@
 //! and worker queues remain responsibilities of a later application layer.
 
 use crate::{
-    commit_snapshot, load_snapshot_for_manifest, Block, BlockEditError, BlockEditOutcome,
-    Chunk, ChunkPosition, GenerationWorldStorage, SnapshotBuildError, SnapshotCommitError,
+    commit_snapshot, load_snapshot_for_manifest, Block, BlockEditError, BlockEditOutcome, Chunk,
+    ChunkPosition, GenerationWorldStorage, SnapshotBuildError, SnapshotCommitError,
     SnapshotLoadError, World, WorldManifest, WorldManifestError, WorldMetadata, WorldSnapshot,
-    MAX_WORLD_GENERATION, MAX_SNAPSHOT_CHUNKS,
+    MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
 };
 
 #[derive(Debug, PartialEq)]
@@ -50,14 +50,12 @@ impl WorldSession {
     ) -> Result<Self, WorldSessionError<S::Error>> {
         let manifest_bytes = storage
             .read_committed_manifest()
-            .map_err(|error| {
-                WorldSessionError::SnapshotLoad(SnapshotLoadError::Storage(error))
-            })?
+            .map_err(|error| WorldSessionError::SnapshotLoad(SnapshotLoadError::Storage(error)))?
             .ok_or(WorldSessionError::MissingCommittedManifest)?;
-        let manifest = WorldManifest::from_bytes(&manifest_bytes)
-            .map_err(WorldSessionError::Manifest)?;
-        let (metadata, chunks) =
-            load_snapshot_for_manifest(storage, &manifest).map_err(WorldSessionError::SnapshotLoad)?;
+        let manifest =
+            WorldManifest::from_bytes(&manifest_bytes).map_err(WorldSessionError::Manifest)?;
+        let (metadata, chunks) = load_snapshot_for_manifest(storage, &manifest)
+            .map_err(WorldSessionError::SnapshotLoad)?;
 
         let mut world = World::with_capacity(chunks.len());
         for chunk in chunks {
@@ -140,7 +138,8 @@ impl WorldSession {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
-        let outcome = self.world
+        let outcome = self
+            .world
             .set_block(x, y, z, block)
             .map_err(WorldSessionError::WorldEdit)?;
         if matches!(outcome, BlockEditOutcome::Changed { .. }) {
@@ -305,7 +304,10 @@ mod tests {
                 .insert_chunk(Chunk::new(ChunkPosition { x: x as i32, z: 0 }))
                 .unwrap();
         }
-        let extra = ChunkPosition { x: MAX_SNAPSHOT_CHUNKS as i32, z: 0 };
+        let extra = ChunkPosition {
+            x: MAX_SNAPSHOT_CHUNKS as i32,
+            z: 0,
+        };
         assert!(matches!(
             session.insert_chunk(Chunk::new(extra)),
             Err(WorldSessionError::SnapshotBuild(
@@ -373,10 +375,7 @@ mod tests {
             session.edit_block(-1, 3, 33, Block::DIRT),
             Err(WorldSessionError::Closed)
         );
-        assert_eq!(
-            session.save(&mut storage),
-            Err(WorldSessionError::Closed)
-        );
+        assert_eq!(session.save(&mut storage), Err(WorldSessionError::Closed));
     }
 
     #[test]
