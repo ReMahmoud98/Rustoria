@@ -165,13 +165,17 @@ impl WorldStorage for JniWorldStorage<'_, '_> {
                 }
             },
             Err(payload) => {
-                let _ = unlock_result;
                 let message = payload
                     .downcast_ref::<&str>()
                     .copied()
                     .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
                     .unwrap_or("unknown panic");
-                Err(format!("world storage transaction panicked: {message}"))
+                match unlock_result {
+                    Ok(()) => Err(format!("world storage transaction panicked: {message}")),
+                    Err(unlock_error) => Err(format!(
+                        "world storage transaction panicked: {message}; transaction unlock failed: {unlock_error}"
+                    )),
+                }
             }
         }
     }
@@ -362,13 +366,17 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
                 }
             },
             Err(payload) => {
-                let _ = unlock_result;
                 let message = payload
                     .downcast_ref::<&str>()
                     .copied()
                     .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
                     .unwrap_or("unknown panic");
-                Err(format!("snapshot transaction panicked: {message}"))
+                match unlock_result {
+                    Ok(()) => Err(format!("snapshot transaction panicked: {message}")),
+                    Err(unlock_error) => Err(format!(
+                        "snapshot transaction panicked: {message}; transaction unlock failed: {unlock_error}"
+                    )),
+                }
             }
         }
     }
