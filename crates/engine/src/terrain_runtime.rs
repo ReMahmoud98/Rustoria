@@ -1279,7 +1279,9 @@ mod tests {
         for _ in 0..12 {
             runtime.tick(ChunkPosition::default());
         }
-        tick_until_loaded_chunks(&mut runtime, ChunkPosition::default(), 8);
+        // Load beyond the minimum two-chunk radius so clean eviction candidates
+        // remain available after the memory controller reduces the view distance.
+        tick_until_loaded_chunks(&mut runtime, ChunkPosition::default(), 20);
         let mut storage = TestStorage::default();
         runtime.save_dirty_chunks(&mut storage).unwrap();
         let report = runtime.tick(ChunkPosition::default());
