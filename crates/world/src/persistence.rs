@@ -427,8 +427,11 @@ mod tests {
         impl WorldStorage for OversizedListingStorage {
             type Error = &'static str;
 
-            fn read(&mut self, _file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
-                Ok(None)
+            fn read(&mut self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
+                match file {
+                    WorldFile::Metadata => Ok(Some(metadata().to_bytes().to_vec())),
+                    WorldFile::Chunk(_) => Ok(None),
+                }
             }
 
             fn write_atomic(&mut self, _file: WorldFile, _bytes: &[u8]) -> Result<(), Self::Error> {
