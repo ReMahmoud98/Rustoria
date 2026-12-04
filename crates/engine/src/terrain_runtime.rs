@@ -140,7 +140,7 @@ impl TerrainRuntime {
         Self {
             generation_workers: GenerationWorkerPool::new(TerrainGenerator::new(seed)),
             generation_jobs_in_flight: HashSet::with_capacity(
-                MAX_GENERATION_WORKERS + MAX_GENERATION_QUEUED_JOBS,
+                MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS,
             ),
             streaming: ChunkStreamingManager::new(config),
             world: World::with_capacity(config.max_loaded_chunks),
@@ -600,7 +600,7 @@ impl TerrainRuntime {
         // Process worker completions before scheduling more work so manager
         // slots are released promptly, including cancelled and failed jobs.
         self.generation_workers.drain_completed_into(
-            MAX_GENERATION_WORKERS + MAX_GENERATION_QUEUED_JOBS,
+            MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS,
             &mut self.generation_result_scratch,
         );
         let mut generated_chunks = 0;
@@ -649,7 +649,7 @@ impl TerrainRuntime {
         // The pool has two workers and two queued slots. Count both active and
         // queued submissions so the manager never hands out more work than the
         // executor can retain without blocking or losing cancellation ownership.
-        let generation_capacity = MAX_GENERATION_WORKERS + MAX_GENERATION_QUEUED_JOBS;
+        let generation_capacity = MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS;
         let available_generation_slots =
             generation_capacity.saturating_sub(self.generation_jobs_in_flight.len());
         let generation_limit = self.generation_budget.min(available_generation_slots);
