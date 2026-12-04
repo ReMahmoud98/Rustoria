@@ -419,7 +419,9 @@ mod tests {
             Err(WorldManifestError::GenerationOutOfRange { found: generation })
         );
 
-        let mut bytes = WorldManifest::new(1, metadata, Vec::new()).unwrap().to_bytes();
+        let mut bytes = WorldManifest::new(1, metadata, Vec::new())
+            .unwrap()
+            .to_bytes();
         bytes[8..16].copy_from_slice(&generation.to_le_bytes());
         let trailer = bytes.len() - WORLD_MANIFEST_TRAILER_SIZE;
         let digest = digest64(&bytes[..trailer]);
