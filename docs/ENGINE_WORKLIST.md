@@ -226,3 +226,14 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Production validation limits were not relaxed.
 - PR CI run `47319267838` passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM unit tests, ARMv7 and x86_64 native builds, and ELF/JNI export verification.
 - APK packaging and Android instrumentation were skipped; this change is not yet certified by the DocumentsProvider instrumentation suite or a real device/provider.
+
+
+## SAF read/list hardening and instrumentation compile gate (2026-12-04)
+
+- Added an explicit CI compile task for `:android:app:compileDebugAndroidTestJavaWithJavac` alongside the Android JVM unit tests. This validates instrumentation Java source compilation without assembling APKs or starting an emulator.
+- SAF chunk listing now rejects a provider row with a null display name using a clear `IOException`, rather than allowing a null matcher input to escape as a `NullPointerException`.
+- SAF reads now enforce the format-specific minimum as well as the existing maximum, so truncated metadata, chunk, and manifest documents are rejected at the storage boundary.
+- Added test-provider fault injection and instrumentation regression cases for null chunk display names and truncated metadata reads.
+- CI run `47321313758` passed Rust tests, Android JVM tests plus SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks; APK job was skipped.
+- CI run `47321917399` passed the same gates after the malformed-listing and truncated-read changes. APK job was skipped.
+- These are compile- and source-validated changes; the instrumentation tests have not been executed on an emulator or physical device. Real DocumentsProvider rename/sync durability, process-death recovery, and OEM-provider behavior remain open.
