@@ -65,7 +65,11 @@ final class StorageAccess {
 
             Uri match = null;
             while (cursor.moveToNext()) {
-                if (!name.equals(cursor.getString(nameColumn))) continue;
+                String displayName = cursor.getString(nameColumn);
+                if (displayName == null) {
+                    throw new IOException("Storage provider returned an entry without a display name.");
+                }
+                if (!name.equals(displayName)) continue;
                 if (!MIME_DIRECTORY.equals(cursor.getString(mimeColumn))) {
                     throw new IOException("A storage item named " + name
                             + " exists but is not a folder.");
