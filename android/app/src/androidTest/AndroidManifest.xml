@@ -5,7 +5,8 @@
             android:authorities="dev.rustoria.app.test.documents"
             android:exported="true"
             android:permission="android.permission.MANAGE_DOCUMENTS"
-            android:grantUriPermissions="true">
+            android:grantUriPermissions="true"
+            android:enabled="true">
             <intent-filter>
                 <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
             </intent-filter>
