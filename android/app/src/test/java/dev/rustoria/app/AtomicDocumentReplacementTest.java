@@ -38,6 +38,7 @@ public final class AtomicDocumentReplacementTest {
         boolean failTempDelete;
         boolean failBackupDelete;
         boolean returnNullInstall;
+        boolean createBackupDuringStage;
 
         @Override
         public Document find(String name) {
@@ -49,6 +50,10 @@ public final class AtomicDocumentReplacementTest {
             if (failStage) throw new IOException("injected stage failure");
             Document document = new Document(name, bytes);
             documents.put(name, document);
+            if (createBackupDuringStage) {
+                documents.put(TARGET + ".bak",
+                        new Document(TARGET + ".bak", new byte[] {7, 7, 7}));
+            }
             return document;
         }
 
@@ -225,6 +230,27 @@ public final class AtomicDocumentReplacementTest {
 
         assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
         assertArrayEquals(new byte[] {8}, ops.documents.get(TARGET + ".bak").bytes);
+        assertFalse(ops.documents.containsKey(TARGET + ".tmp"));
+    }
+
+    @Test
+    public void backupAppearingDuringStagingIsPreservedAndAbortsReplacement()
+            throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
+        ops.createBackupDuringStage = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected recovery backup appearing during staging to abort");
+        } catch (IOException expected) {
+            assertEquals("Both the save file and its recovery backup exist; "
+                    + "refusing to replace either until the pair can be verified safely.",
+                    expected.getMessage());
+        }
+
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
+        assertArrayEquals(new byte[] {7, 7, 7}, ops.documents.get(TARGET + ".bak").bytes);
         assertFalse(ops.documents.containsKey(TARGET + ".tmp"));
     }
 
