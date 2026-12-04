@@ -155,15 +155,28 @@ public final class WorldDocumentStorageInstrumentedTest {
             if (showRoots != null) showRoots.click();
 
             UiObject2 root = device.wait(
-                    Until.findObject(By.text("Test internal storage")), PICKER_TIMEOUT_MS);
+                    Until.findObject(By.text("Test internal storage")), 3_000L);
             if (root == null) {
                 root = device.wait(
-                        Until.findObject(By.textContains("Test internal storage")), 2_000L);
+                        Until.findObject(By.textContains("Test internal storage")), 1_000L);
+            }
+            if (root == null && showRoots == null) {
+                // Some DocumentsUI builds omit the roots button from the accessibility
+                // tree. Open DrawerLayout with its standard left-edge gesture instead.
+                int width = device.getDisplayWidth();
+                int height = device.getDisplayHeight();
+                device.swipe(2, height / 2, Math.max(2, width * 3 / 4), height / 2, 30);
+                root = device.wait(
+                        Until.findObject(By.text("Test internal storage")), 8_000L);
+                if (root == null) {
+                    root = device.wait(
+                            Until.findObject(By.textContains("Test internal storage")), 2_000L);
+                }
             }
             if (root == null) {
-                throw new AssertionError("DocumentsUI did not list the SAF test provider root. "
-                        + "Provider registration was verified; current picker hierarchy:\n"
-                        + currentWindowHierarchy(device));
+                throw new AssertionError("DocumentsUI did not list the SAF test provider root after "
+                        + "opening the roots drawer. Provider registration was verified; current "
+                        + "picker hierarchy:\\n" + currentWindowHierarchy(device));
             }
             root.click();
 
