@@ -80,8 +80,10 @@ impl MeshWorkerPool {
         }
     }
 
-    /// Attempts to enqueue without blocking the caller. On saturation, returns
-    /// ownership of the input so the caller can retain/requeue it safely.
+    /// Attempts to enqueue without blocking the caller. On saturation the input
+    /// is dropped; callers must retain the chunk position and recapture a fresh
+    /// immutable snapshot when they retry, rather than assuming input ownership
+    /// is returned by this compact error type.
     pub fn try_submit(&self, input: MeshBuildInput) -> Result<(), MeshSubmitError> {
         let Some(sender) = self.task_sender.as_ref() else {
             return Err(MeshSubmitError::Disconnected);
