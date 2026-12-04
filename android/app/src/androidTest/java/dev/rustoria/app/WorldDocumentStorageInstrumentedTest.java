@@ -23,8 +23,8 @@ import androidx.test.uiautomator.UiDevice;
 import androidx.test.uiautomator.UiObject2;
 import androidx.test.uiautomator.Until;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.StringWriter;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -95,9 +95,11 @@ public final class WorldDocumentStorageInstrumentedTest {
                     + "androidTest APK (authority=" + TestDocumentsProvider.AUTHORITY + ")");
         }
         if (!provider.exported
-                || !"android.permission.MANAGE_DOCUMENTS".equals(provider.permission)) {
+                || !"android.permission.MANAGE_DOCUMENTS".equals(provider.readPermission)
+                || !"android.permission.MANAGE_DOCUMENTS".equals(provider.writePermission)) {
             throw new AssertionError("The test DocumentsProvider manifest is invalid: exported="
-                    + provider.exported + ", permission=" + provider.permission);
+                    + provider.exported + ", readPermission=" + provider.readPermission
+                    + ", writePermission=" + provider.writePermission);
         }
         Intent providerIntent = new Intent(DocumentsContract.PROVIDER_INTERFACE);
         boolean discoverable = false;
@@ -116,13 +118,14 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     private static String currentWindowHierarchy(UiDevice device) {
-        StringWriter writer = new StringWriter();
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
         try {
-            device.dumpWindowHierarchy(writer);
+            device.dumpWindowHierarchy(output);
         } catch (IOException error) {
-            writer.append("Unable to dump picker hierarchy: ").append(error.toString());
+            output.write(("Unable to dump picker hierarchy: " + error).getBytes(
+                    java.nio.charset.StandardCharsets.UTF_8));
         }
-        return writer.toString();
+        return new String(output.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
     }
 
     private static Uri selectTreeThroughMainActivity() throws Exception {
