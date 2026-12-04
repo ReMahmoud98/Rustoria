@@ -12,6 +12,23 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [ ] Do not start Gradle/Cargo builds, tests, or CI until explicitly authorized.
 - [ ] Never report a build, test, device result, FPS gain, or memory measurement that was not actually observed.
 
+## Execution order and gates
+
+| Order | Work package | Exit gate | Status |
+| --- | --- | --- | --- |
+| 00 | Checkpoint and source-of-truth review | Confirm branch, HEAD, changed files, and active blockers | In progress |
+| 01 | Rust formatting and compile repair | `cargo fmt --check` and all target compilation checks pass | Formatting applied; recheck pending |
+| 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | In progress |
+| 03 | JNI and native ownership | Signatures, duplicate imports, lifetimes, and failure propagation reviewed | Recheck pending |
+| 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Source audit pending |
+| 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Source audit pending |
+| 06 | ARMv7 compatibility | ARMv7 native compile, JNI exports, and ABI checks pass | Blocked on validation |
+| 07 | Performance measurement | Repeatable target-device memory and frame-time measurements recorded | Not started |
+| 08 | Final validation | Focused tests, CI, SAF/GLES checks, and documentation reconciled | Not started |
+| 09 | Build readiness | Written readiness report; APK build only after explicit approval | Not started |
+
+**Gate rule:** a source edit is not a completed phase. Move a row to complete only after its exit gate has an observed result recorded with the commit SHA and workflow/test reference. Do not start an APK build before phases 01–08 are clear and build authorization is explicit.
+
 ## Phase A — renderer and GPU resource correctness
 
 - [ ] Audit every GLES allocation, upload, replacement, eviction, and deletion path.
@@ -132,8 +149,11 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Mesh snapshot revisions and epoch checks remain in place; the complete cancellation/eviction race audit and worker shutdown timing still require focused tests.
 
 ## Phase E implementation notes (validation pending)
-- The latest recorded ARMv7 smoke run exposed a `WorldSnapshot` metadata type mismatch (`[u8; 19]` versus `Vec<u8>`); `WorldSnapshot::from_world` now converts the fixed-size metadata bytes with `to_vec()`. This source correction is unvalidated and must be confirmed by the next authorized validation pass.
-- The same recorded CI run failed `cargo fmt --check` across 13 Rust source files; formatting cleanup remains open and must be completed before Rust checks can pass.
+- The ARMv7 smoke run exposed a `WorldSnapshot` metadata type mismatch (`[u8; 19]` versus `Vec<u8>`); `WorldSnapshot::from_world` now converts the fixed-size metadata bytes with `to_vec()`.
+- The storage transaction hook was redesigned to keep backend/lock failures separate from domain-operation failures: it returns `Result<Result<R, E>, StorageError>`. Legacy persistence and snapshot callers now map the outer storage error while preserving their typed inner errors; both Android JNI adapters and the in-memory transaction test backend were updated to the new contract.
+- The subsequent ARMv7 compile exposed duplicate Android-only imports in `crates/engine/src/lib.rs` and three stale generation-queue constant names in `terrain_runtime.rs`; both source issues have been corrected.
+- Formatting changes were applied to all rustfmt diff hunks reported by workflow run 47298548043 across 15 Rust files. This is not yet verified by a later `cargo fmt --check` run.
+- These corrections are source-only and remain unvalidated. Re-run the authorized validation sequence before marking Phase E or any other phase complete.
 
 
 - Legacy full-world loading now rejects storage listings above the 1,024-chunk runtime resident bound before allocating the World map.
