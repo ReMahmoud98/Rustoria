@@ -46,7 +46,7 @@ pub struct MeshBuildQueue {
 
 impl MeshBuildQueue {
     pub fn new(capacity: usize) -> Self {
-        let capacity = capacity.min(MAX_MESH_QUEUE_CAPACITY);
+        let capacity = capacity.clamp(1, MAX_MESH_QUEUE_CAPACITY);
         Self {
             capacity,
             queued: VecDeque::with_capacity(capacity),
@@ -502,6 +502,15 @@ mod tests {
         let queue = MeshBuildQueue::new(usize::MAX);
         assert_eq!(queue.capacity(), MAX_MESH_QUEUE_CAPACITY);
         assert_eq!(queue.len(), 0);
+    }
+
+    #[test]
+    fn mesh_queue_clamps_zero_capacity_to_a_usable_minimum() {
+        let mut queue = MeshBuildQueue::new(0);
+        assert_eq!(queue.capacity(), 1);
+        assert!(queue.enqueue(ChunkPosition::default()));
+        assert!(!queue.enqueue(ChunkPosition { x: 1, z: 0 }));
+        assert!(queue.full_rescan_required());
     }
 
     #[test]
