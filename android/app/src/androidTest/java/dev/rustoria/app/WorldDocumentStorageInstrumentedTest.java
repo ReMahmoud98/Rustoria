@@ -168,11 +168,6 @@ public final class WorldDocumentStorageInstrumentedTest {
                         + "after opening the navigation drawer with an edge swipe. Current "
                         + "picker hierarchy:\\n" + currentWindowHierarchy(device));
             }
-            if (root == null) {
-                throw new AssertionError("DocumentsUI did not list the SAF test provider root. "
-                        + "Provider registration was verified; current picker hierarchy:\\n"
-                        + currentWindowHierarchy(device));
-            }
             root.click();
 
             UiObject2 useFolder = device.wait(
@@ -200,6 +195,13 @@ public final class WorldDocumentStorageInstrumentedTest {
             if (!TestDocumentsProvider.AUTHORITY.equals(selectedTree.getAuthority())) {
                 throw new AssertionError("The picker selected a different provider instead of the SAF test root: "
                         + selectedTree.getAuthority());
+            }
+            // DocumentsUI persists the selected root's document ID as the tree ID,
+            // and production accepts only "primary:" or "primary:rustoria".
+            String selectedDocumentId = DocumentsContract.getTreeDocumentId(selectedTree);
+            if (!TestDocumentsProvider.ROOT_DOCUMENT_ID.equals(selectedDocumentId)) {
+                throw new AssertionError("The picker returned tree document ID "
+                        + selectedDocumentId + " instead of the fixture root document ID");
             }
             return selectedTree;
         }
@@ -695,7 +697,7 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     private Uri findWorldDirectory() throws Exception {
         Uri rootChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
-                treeUri, TestDocumentsProvider.ROOT_ID);
+                treeUri, DocumentsContract.getTreeDocumentId(treeUri));
         Uri rustoria = findChild(rootChildren, "Rustoria");
         Uri worldsChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, DocumentsContract.getDocumentId(rustoria));
@@ -707,7 +709,7 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     private Set<String> listWorldDocumentNames() throws Exception {
         Uri rootChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
-                treeUri, TestDocumentsProvider.ROOT_ID);
+                treeUri, DocumentsContract.getTreeDocumentId(treeUri));
         Uri rustoria = findChild(rootChildren, "Rustoria");
         Uri worldsChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, DocumentsContract.getDocumentId(rustoria));

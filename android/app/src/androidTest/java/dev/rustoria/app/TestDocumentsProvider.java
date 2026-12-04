@@ -27,7 +27,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class TestDocumentsProvider extends DocumentsProvider {
     static final String AUTHORITY = "dev.rustoria.app.test.documents";
+    // Unique root ID so DocumentsUI can distinguish this fixture from the
+    // device's real internal-storage root.
     static final String ROOT_ID = "rustoria-test-root";
+    // Rustoria's SAF policy only accepts the platform internal-storage tree
+    // ("primary:") or its Rustoria folder, so the fixture must expose that
+    // document ID for the selected tree.
+    static final String ROOT_DOCUMENT_ID = "primary:";
 
     private static final String ROOT_MIME = DocumentsContract.Document.MIME_TYPE_DIR;
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
@@ -101,7 +107,8 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         File rootDir = new File(context.getCacheDir(), "documents-provider");
         deleteRecursively(rootDir);
         rootDir.mkdirs();
-        NODES.put(ROOT_ID, new Node(ROOT_ID, null, "Internal storage", ROOT_MIME, rootDir));
+        NODES.put(ROOT_DOCUMENT_ID,
+                new Node(ROOT_DOCUMENT_ID, null, "Internal storage", ROOT_MIME, rootDir));
     }
 
     static void setDenyAccess(Context context, boolean value) {
@@ -147,7 +154,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     }
 
     private static void callControl(Context context, String method, Bundle extras) {
-        Uri treeUri = DocumentsContract.buildTreeDocumentUri(AUTHORITY, ROOT_ID);
+        Uri treeUri = DocumentsContract.buildTreeDocumentUri(AUTHORITY, ROOT_DOCUMENT_ID);
         Bundle result = context.getContentResolver().call(treeUri, method, null, extras);
         if (result == null) throw new IllegalStateException("Test DocumentsProvider control call failed: " + method);
     }
@@ -243,7 +250,9 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         MatrixCursor.RowBuilder row = cursor.newRow();
         for (String column : columns) {
             if (DocumentsContract.Root.COLUMN_ROOT_ID.equals(column)) row.add(ROOT_ID);
-            else if (DocumentsContract.Root.COLUMN_DOCUMENT_ID.equals(column)) row.add(ROOT_ID);
+            else if (DocumentsContract.Root.COLUMN_DOCUMENT_ID.equals(column)) {
+                row.add(ROOT_DOCUMENT_ID);
+            }
             else if (DocumentsContract.Root.COLUMN_TITLE.equals(column)) row.add("Test internal storage");
             else if (DocumentsContract.Root.COLUMN_FLAGS.equals(column)) row.add(
                     DocumentsContract.Root.FLAG_SUPPORTS_CREATE
@@ -360,7 +369,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         checkAccess();
         synchronized (NODES) {
             Node node = requireNode(documentId);
-            if (copyBackupRecovery && "world.rstw".equals(displayName)
+            if (copyBackupRecovery && !displayName.endsWith(".bak")
                     && node.name.endsWith(".bak")) {
                 Node parent = requireNode(node.parentId);
                 String id = "doc-" + NEXT_ID.getAndIncrement();
@@ -380,7 +389,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
                 return id;
             }
             if (partialBackupMove && displayName.endsWith(".bak")
-                    && "world.rstw".equals(node.name)) {
+                    && !node.name.endsWith(".bak")) {
                 Node parent = requireNode(node.parentId);
                 String id = "doc-" + NEXT_ID.getAndIncrement();
                 File copy = new File(parent.file, id + ".bin");
@@ -398,16 +407,17 @@ public final class TestDocumentsProvider extends DocumentsProvider {
                 parent.children.add(id);
                 throw new FileNotFoundException("Injected partial copy-before-delete backup rename.");
             }
-            if (failBackupMove && displayName.endsWith(".bak") && "world.rstw".equals(node.name)) {
+            if (failBackupMove && displayName.endsWith(".bak")
+                    && !node.name.endsWith(".bak")) {
                 throw new FileNotFoundException("Injected original-to-backup rename failure.");
             }
-            if (nullInstall && displayName.equals("world.rstw") && node.name.endsWith(".tmp")) {
+            if (nullInstall && !displayName.endsWith(".tmp") && node.name.endsWith(".tmp")) {
                 return null;
             }
-            if (failInstall && displayName.equals("world.rstw") && node.name.endsWith(".tmp")) {
+            if (failInstall && !displayName.endsWith(".tmp") && node.name.endsWith(".tmp")) {
                 throw new FileNotFoundException("Injected staged-document install failure.");
             }
-            if (failRollback && displayName.equals("world.rstw") && node.name.endsWith(".bak")) {
+            if (failRollback && !displayName.endsWith(".bak") && node.name.endsWith(".bak")) {
                 throw new FileNotFoundException("Injected backup rollback failure.");
             }
             Node parent = requireNode(node.parentId);

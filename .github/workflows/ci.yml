@@ -273,6 +273,9 @@ jobs:
           unzip -l "$APK" | grep 'lib/armeabi-v7a/librustoria_engine.so'
 
       - name: Upload ARMv7 smoke-test APK
+        # Keep the built APK downloadable even when the SAF instrumentation run fails,
+        # so the packaged game can still be installed and tried by hand.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rustoria-armv7-and-x86_64-smoke-apk
