@@ -246,7 +246,8 @@ public final class TestDocumentsProvider extends DocumentsProvider {
             else if (DocumentsContract.Root.COLUMN_DOCUMENT_ID.equals(column)) row.add(ROOT_ID);
             else if (DocumentsContract.Root.COLUMN_TITLE.equals(column)) row.add("Test internal storage");
             else if (DocumentsContract.Root.COLUMN_FLAGS.equals(column)) row.add(
-                    DocumentsContract.Root.FLAG_SUPPORTS_CREATE);
+                    DocumentsContract.Root.FLAG_SUPPORTS_CREATE
+                            | DocumentsContract.Root.FLAG_LOCAL_ONLY);
             else if (DocumentsContract.Root.COLUMN_MIME_TYPES.equals(column)) row.add("*/*");
             else row.add(null);
         }
