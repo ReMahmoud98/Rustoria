@@ -126,6 +126,8 @@ public final class GlesPreviewActivity extends Activity {
                 "varying vec3 vColor;\n" +
                 "void main(){ gl_FragColor=vec4(vColor,1.0); }";
 
+        private static final int MAX_PACKED_MESH_BYTES =
+                NativeTerrainBridge.MAX_PACKED_MESH_BYTES_PER_CHUNK;
         private static final int MAX_GPU_MESH_BYTES = 24 * 1024 * 1024;
         private static final int MAX_GPU_RESIDENT_CHUNKS =
                 MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_BYTES - 1;
@@ -144,7 +146,6 @@ public final class GlesPreviewActivity extends Activity {
         private final float[] viewModel = new float[16];
         private final float[] mvp = new float[16];
         // One bounded reusable transfer buffer avoids a new JNI byte[] and a second copy per mesh.
-        private static final int MAX_PACKED_MESH_BYTES = NativeTerrainBridge.MAX_PACKED_MESH_BYTES_PER_CHUNK;
         private ByteBuffer uploadBuffer;
         private final int[] positionScratch = new int[2];
         private final int[] glBufferScratch = new int[1];
