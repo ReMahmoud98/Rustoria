@@ -162,7 +162,7 @@ impl WorldStorage for JniWorldStorage<'_, '_> {
                     // the process-wide Java lock may otherwise remain held.
                     let _ = operation_result;
                     Err(error)
-                },
+                }
             },
             Err(payload) => {
                 let _ = unlock_result;
@@ -359,7 +359,7 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
                     // the process-wide Java lock may otherwise remain held.
                     let _ = operation_result;
                     Err(error)
-                },
+                }
             },
             Err(payload) => {
                 let _ = unlock_result;
