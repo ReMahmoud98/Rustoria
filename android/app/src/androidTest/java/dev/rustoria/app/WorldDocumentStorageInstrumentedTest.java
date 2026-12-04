@@ -139,44 +139,42 @@ public final class WorldDocumentStorageInstrumentedTest {
             }
             chooseFolder.click();
 
-            // DocumentsUI labels the roots navigation control differently across
-            // platform releases. Try the known accessibility descriptions, then
-            // verify the actual root row before proceeding.
-            UiObject2 showRoots = device.wait(
-                    Until.findObject(By.descContains("Show roots")), 3_000L);
-            if (showRoots == null) {
-                showRoots = device.wait(
-                        Until.findObject(By.descContains("Show navigation drawer")), 2_000L);
-            }
-            if (showRoots == null) {
-                showRoots = device.wait(
-                        Until.findObject(By.descContains("Open navigation drawer")), 2_000L);
-            }
-            if (showRoots != null) showRoots.click();
-
-            UiObject2 root = device.wait(
-                    Until.findObject(By.text("Test internal storage")), 3_000L);
-            if (root == null) {
-                root = device.wait(
-                        Until.findObject(By.textContains("Test internal storage")), 1_000L);
-            }
-            if (root == null && showRoots == null) {
-                // Some DocumentsUI builds omit the roots button from the accessibility
-                // tree. Open DrawerLayout with its standard left-edge gesture instead.
-                int width = device.getDisplayWidth();
-                int height = device.getDisplayHeight();
-                device.swipe(2, height / 2, Math.max(2, width * 3 / 4), height / 2, 30);
-                root = device.wait(
-                        Until.findObject(By.text("Test internal storage")), 8_000L);
-                if (root == null) {
-                    root = device.wait(
-                            Until.findObject(By.textContains("Test internal storage")), 2_000L);
+            // Use DocumentsUI's roots-list container to distinguish the drawer
+            // from the currently selected storage directory. On builds where the
+            // drawer is initially hidden, click the toolbar hamburger directly.
+            UiObject2 rootsList = device.wait(
+                    Until.findObject(By.res("com.android.documentsui:id/roots_list")), 2_000L);
+            if (rootsList == null) {
+                UiObject2 toolbar = device.findObject(
+                        By.res("com.android.documentsui:id/toolbar"));
+                UiObject2 hamburger = toolbar == null
+                        ? null : toolbar.findObject(By.clazz("android.widget.ImageButton"));
+                if (hamburger == null) {
+                    throw new AssertionError("DocumentsUI roots drawer is hidden and its toolbar "
+                            + "hamburger was not found. Current picker hierarchy:\\n"
+                            + currentWindowHierarchy(device));
                 }
+                hamburger.click();
+                rootsList = device.wait(
+                        Until.findObject(By.res("com.android.documentsui:id/roots_list")),
+                        PICKER_TIMEOUT_MS);
+            }
+
+            if (rootsList == null) {
+                throw new AssertionError("DocumentsUI did not expose its roots list after opening "
+                        + "the navigation drawer. Current picker hierarchy:\\n"
+                        + currentWindowHierarchy(device));
+            }
+
+            UiObject2 root = rootsList.findObject(By.text("Test internal storage"));
+            if (root == null) {
+                root = device.wait(
+                        Until.findObject(By.text("Test internal storage")), PICKER_TIMEOUT_MS);
             }
             if (root == null) {
-                throw new AssertionError("DocumentsUI did not list the SAF test provider root after "
-                        + "opening the roots drawer. Provider registration was verified; current "
-                        + "picker hierarchy:\\n" + currentWindowHierarchy(device));
+                throw new AssertionError("DocumentsUI did not list the SAF test provider root. "
+                        + "Provider registration was verified; current picker hierarchy:\\n"
+                        + currentWindowHierarchy(device));
             }
             root.click();
 
