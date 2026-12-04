@@ -41,6 +41,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     private static volatile boolean failBackupDelete;
     private static volatile boolean nullInstall;
     private static volatile boolean nullChunkDisplayName;
+    private static volatile boolean nullDocumentId;
     private static volatile boolean truncateMetadataOnRead;
 
     private static final class Node {
@@ -82,6 +83,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         failBackupDelete = false;
         nullInstall = false;
         nullChunkDisplayName = false;
+        nullDocumentId = false;
         truncateMetadataOnRead = false;
         File rootDir = new File(context.getCacheDir(), "documents-provider");
         deleteRecursively(rootDir);
@@ -117,6 +119,12 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         Bundle extras = new Bundle();
         extras.putBoolean("value", value);
         callControl(context, "test-null-chunk-name", extras);
+    }
+
+    static void setNullDocumentId(Context context, boolean value) {
+        Bundle extras = new Bundle();
+        extras.putBoolean("value", value);
+        callControl(context, "test-null-document-id", extras);
     }
 
     static void setFailure(Context context, String method, boolean value) {
@@ -171,6 +179,10 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         }
         if ("test-null-chunk-name".equals(method)) {
             nullChunkDisplayName = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-null-document-id".equals(method)) {
+            nullDocumentId = extras != null && extras.getBoolean("value");
             return Bundle.EMPTY;
         }
         if ("test-truncate-metadata-read".equals(method)) {
@@ -377,7 +389,9 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     private static void addDocumentRow(MatrixCursor cursor, String[] columns, Node node) {
         MatrixCursor.RowBuilder row = cursor.newRow();
         for (String column : columns) {
-            if (DocumentsContract.Document.COLUMN_DOCUMENT_ID.equals(column)) row.add(node.id);
+            if (DocumentsContract.Document.COLUMN_DOCUMENT_ID.equals(column)) {
+                row.add(nullDocumentId ? null : node.id);
+            }
             else if (DocumentsContract.Document.COLUMN_DISPLAY_NAME.equals(column)) {
                 row.add(nullChunkDisplayName && node.name.startsWith("chunk_") ? null : node.name);
             }
