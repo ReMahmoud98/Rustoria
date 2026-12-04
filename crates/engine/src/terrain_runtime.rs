@@ -67,9 +67,9 @@ pub struct TerrainTickReport {
 ///
 /// Chunk, mesh, and particle fields use backing-vector capacities. Worker
 /// payloads are conservative bounded estimates. Runtime scratch vectors,
-/// HashMap/VecDeque metadata, thread stacks, allocator fragmentation, session
-/// upload scratch, and GPU driver allocations are excluded and must be measured
-/// separately.
+/// HashMap/VecDeque metadata, thread stacks, allocator fragmentation, Java-owned
+/// direct-buffer memory, and GPU driver allocations are excluded and must be
+/// measured separately.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct TerrainMemoryStats {
     pub chunk_payload_bytes: usize,
