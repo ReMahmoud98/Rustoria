@@ -129,8 +129,8 @@ jobs:
           done
 
   android-armv7:
-    # APK packaging is opt-in; push/PR checks must not create APKs before release readiness.
-    if: github.event_name == 'workflow_dispatch'
+    # Diagnostic APK and SAF emulator validation are enabled for this explicitly authorized PR test.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     name: Android ARMv7 smoke APK
     runs-on: ubuntu-latest
     steps:
