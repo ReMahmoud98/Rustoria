@@ -62,6 +62,7 @@ public final class WorldDocumentStorageInstrumentedTest {
         // Reset provider controls while the target process still holds the tree grant.
         try {
             TestDocumentsProvider.setDenyAccess(context, false);
+            TestDocumentsProvider.setFailure(context, "test-read-only", false);
             TestDocumentsProvider.setFailInstall(context, false);
             TestDocumentsProvider.setFailRollback(context, false);
             TestDocumentsProvider.setFailure(context, "test-fail-create", false);
@@ -279,6 +280,26 @@ public final class WorldDocumentStorageInstrumentedTest {
         Set<String> recoveredNames = listWorldDocumentNames();
         assertTrue(recoveredNames.contains("world.rstw"));
         assertFalse(recoveredNames.contains("world.rstw.bak"));
+    }
+
+    @Test
+    public void readOnlyProviderPreservesExistingSave() throws Exception {
+        byte[] previous = metadataBytes(181);
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-read-only", true);
+        try {
+            storage.writeMetadata(metadataBytes(184));
+            fail("Expected read-only provider to reject replacement");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("read-only")
+                    || expected.getMessage().contains("Could not create"));
+        } finally {
+            TestDocumentsProvider.setFailure(context, "test-read-only", false);
+        }
+        assertArrayEquals(previous, storage.readMetadata());
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertFalse(names.contains("world.rstw.tmp"));
     }
 
     @Test
