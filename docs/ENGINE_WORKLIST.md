@@ -154,6 +154,8 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - The subsequent ARMv7 compile exposed duplicate Android-only imports in `crates/engine/src/lib.rs` and three stale generation-queue constant names in `terrain_runtime.rs`; both source issues have been corrected.
 - Formatting changes were applied to all rustfmt diff hunks reported by workflow run 47298548043 across 15 Rust files. This is not yet verified by a later `cargo fmt --check` run.
 - Workflow run 47299346417 confirmed that `cargo fmt --check` now passes. The workspace check then found an ambiguous `File::by_ref()` because `File` implements both `Read` and `Write`; the bounded filesystem read now calls `std::io::Read::by_ref(&mut input)` explicitly. The follow-up run for commit `daa02e0` is queued; its result is not yet known.
+- The next workspace test pass exposed one stale in-memory `WorldStorage::with_transaction` test override, two chunk assertions missing `Some(...)`, and two snapshot fixtures still using fixed arrays instead of owned vectors; these test-only mismatches have been corrected.
+- A subsequent test compile exposed sibling-module tests reaching into private `TerrainRuntime.meshes` and `mesh_revisions`; these fields are now `pub(super)` so access remains limited to the engine module tree. This is an encapsulation adjustment for existing native-session tests, not a public API expansion.
 - These corrections are source-only and remain unvalidated. Re-run the authorized validation sequence before marking Phase E or any other phase complete.
 
 
