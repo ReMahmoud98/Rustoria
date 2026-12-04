@@ -19,7 +19,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 | 00 | Checkpoint and source-of-truth review | Confirm branch, HEAD, changed files, and active blockers | Complete for this pass |
 | 01 | Rust formatting and compile repair | `cargo fmt --check` and host workspace checks pass | Host checks passed |
 | 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | Rust unit tests passed; SAF device tests pending |
-| 03 | JNI and native ownership | Signatures, duplicate imports, lifetimes, and failure propagation reviewed | Recheck pending |
+| 03 | JNI and native ownership | Signatures, duplicate imports, lifetimes, and failure propagation reviewed | Host/JVM compile passed; ARMv7 recheck pending |
 | 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Source audit pending |
 | 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Source audit pending |
 | 06 | ARMv7 compatibility | ARMv7 native compile, JNI exports, and ABI checks pass | Blocked on validation |
@@ -161,6 +161,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - The Android ARMv7 smoke/APK job in `.github/workflows/ci.yml` is now gated to `workflow_dispatch`; push and pull-request CI skip APK packaging. In the latest run the Android job was skipped, and earlier automatic smoke runs stopped before APK assembly/upload.
 - Source review of `WorldDocumentStorage` confirms a process-wide reentrant lock across storage instances, transaction-wide locking through JNI begin/end hooks, a 1,024-entry legacy chunk-list cap with duplicate-coordinate rejection, and format-specific bounded reads/writes. `AtomicDocumentReplacement` stages and syncs a temporary document, preserves the previous document as `.bak` during install, attempts rollback, and has fault-injection tests for staging, rename, install, cleanup, null results, and recovery.
 - SAF provider behavior is still not certified: the fake-operation tests do not prove that real providers implement rename and descriptor sync with the required durability semantics. Process-death recovery, permission revocation, and actual DocumentsProvider integration tests remain open; keep Phase E incomplete until the manual Android validation is authorized and passes.
+- The Android Java compile error in `GlesPreviewActivity` was an illegal forward reference: the packed-mesh limit was declared below the GPU-resident-cap initializer. The limit is now declared first. CI run `47301665805` passed both host Rust checks and `:android:app:testDebugUnitTest`; the APK smoke job was skipped as intended.
 - A subsequent test compile exposed sibling-module tests reaching into private `TerrainRuntime.meshes` and `mesh_revisions`; these fields are now `pub(super)` so access remains limited to the engine module tree. This is an encapsulation adjustment for existing native-session tests, not a public API expansion.
 - These corrections are source-only and remain unvalidated. Re-run the authorized validation sequence before marking Phase E or any other phase complete.
 
