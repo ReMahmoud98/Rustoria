@@ -207,21 +207,25 @@ public final class AtomicDocumentReplacementTest {
     }
 
     @Test
-    public void staleBackupCleanupFailureDoesNotMoveOriginal() throws Exception {
+    public void ambiguousTargetAndBackupArePreservedWithoutStartingReplacement()
+            throws Exception {
         FakeOperations ops = new FakeOperations();
         ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
-        ops.documents.put(TARGET + ".bak", new Document(TARGET + ".bak", new byte[] {8}));
-        ops.failBackupDelete = true;
+        ops.documents.put(TARGET + ".bak",
+                new Document(TARGET + ".bak", new byte[] {8}));
 
         try {
             new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
-            fail("Expected stale-backup cleanup failure");
+            fail("Expected ambiguous target/backup pair to be rejected");
         } catch (IOException expected) {
-            assertEquals("injected stale-backup cleanup failure", expected.getMessage());
+            assertEquals("Both the save file and its recovery backup exist; "
+                    + "refusing to replace either until the pair can be verified safely.",
+                    expected.getMessage());
         }
 
         assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
         assertArrayEquals(new byte[] {8}, ops.documents.get(TARGET + ".bak").bytes);
+        assertFalse(ops.documents.containsKey(TARGET + ".tmp"));
     }
 
     @Test
