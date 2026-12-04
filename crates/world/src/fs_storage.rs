@@ -62,7 +62,10 @@ impl WorldStorage for FsWorldStorage {
             Err(error) => return Err(error),
         };
         let mut bytes = Vec::with_capacity(maximum);
-        input.by_ref().take(maximum as u64 + 1).read_to_end(&mut bytes)?;
+        input
+            .by_ref()
+            .take(maximum as u64 + 1)
+            .read_to_end(&mut bytes)?;
         if bytes.len() != maximum {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
@@ -226,10 +229,16 @@ mod tests {
         storage.write_atomic(WorldFile::Metadata, &valid).unwrap();
 
         assert_eq!(
-            storage.write_atomic(WorldFile::Metadata, &[1, 2, 3]).unwrap_err().kind(),
+            storage
+                .write_atomic(WorldFile::Metadata, &[1, 2, 3])
+                .unwrap_err()
+                .kind(),
             io::ErrorKind::InvalidData
         );
-        assert_eq!(storage.read(WorldFile::Metadata).unwrap(), Some(valid.to_vec()));
+        assert_eq!(
+            storage.read(WorldFile::Metadata).unwrap(),
+            Some(valid.to_vec())
+        );
         fs::remove_dir_all(directory).unwrap();
     }
 
@@ -237,7 +246,11 @@ mod tests {
     fn filesystem_reader_rejects_oversized_world_files_before_unbounded_read() {
         let directory = temporary_world_directory();
         fs::create_dir_all(&directory).unwrap();
-        fs::write(directory.join("world.rstw"), vec![0_u8; WORLD_METADATA_SIZE + 1]).unwrap();
+        fs::write(
+            directory.join("world.rstw"),
+            vec![0_u8; WORLD_METADATA_SIZE + 1],
+        )
+        .unwrap();
         let mut storage = FsWorldStorage::new(&directory);
 
         assert_eq!(
