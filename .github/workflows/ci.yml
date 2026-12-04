@@ -115,6 +115,19 @@ jobs:
             grep -q "$method(" "$BRIDGE"
           done
 
+          MAIN_ACTIVITY_JNI_SYMBOLS=(
+            Java_dev_rustoria_app_MainActivity_nativeSmoke
+            Java_dev_rustoria_app_MainActivity_nativeStorageRoundTrip
+            Java_dev_rustoria_app_MainActivity_nativeGenerationStorageRoundTrip
+          )
+          MAIN_ACTIVITY="android/app/src/main/java/dev/rustoria/app/MainActivity.java"
+          for symbol in "${MAIN_ACTIVITY_JNI_SYMBOLS[@]}"; do
+            readelf -Ws "$LIB" | grep -q "$symbol"
+            readelf -Ws "$X86_LIB" | grep -q "$symbol"
+            method="${symbol##*_}"
+            grep -q "$method(" "$MAIN_ACTIVITY"
+          done
+
   android-armv7:
     # APK packaging is opt-in; push/PR checks must not create APKs before release readiness.
     if: github.event_name == 'workflow_dispatch'
@@ -163,7 +176,6 @@ jobs:
           readelf -h "$LIB" | grep -q 'Class:.*ELF32'
           readelf -h "$LIB" | grep -q 'Machine:.*ARM'
           readelf -Ws "$LIB" | grep -q 'rustoria_android_smoke_value'
-          readelf -Ws "$LIB" | grep -q 'Java_dev_rustoria_app_MainActivity_nativeSmoke'
           X86_LIB="target/x86_64-linux-android/release/librustoria_engine.so"
           test -s "$X86_LIB"
           readelf -h "$X86_LIB" | grep -q 'Class:.*ELF64'
@@ -188,6 +200,19 @@ jobs:
             readelf -Ws "$X86_LIB" | grep -q "$symbol"
             method="${symbol##*_}"
             grep -q "$method(" "$BRIDGE"
+          done
+
+          MAIN_ACTIVITY_JNI_SYMBOLS=(
+            Java_dev_rustoria_app_MainActivity_nativeSmoke
+            Java_dev_rustoria_app_MainActivity_nativeStorageRoundTrip
+            Java_dev_rustoria_app_MainActivity_nativeGenerationStorageRoundTrip
+          )
+          MAIN_ACTIVITY="android/app/src/main/java/dev/rustoria/app/MainActivity.java"
+          for symbol in "${MAIN_ACTIVITY_JNI_SYMBOLS[@]}"; do
+            readelf -Ws "$LIB" | grep -q "$symbol"
+            readelf -Ws "$X86_LIB" | grep -q "$symbol"
+            method="${symbol##*_}"
+            grep -q "$method(" "$MAIN_ACTIVITY"
           done
 
       - name: Stage native libraries for APK packaging
