@@ -156,9 +156,12 @@ impl WorldStorage for JniWorldStorage<'_, '_> {
         match result {
             Ok(operation_result) => match unlock_result {
                 Ok(()) => Ok(operation_result),
-                Err(error) => match operation_result {
-                    Ok(_) => Err(error),
-                    Err(operation_error) => Ok(Err(operation_error)),
+                Err(error) => {
+                    // An unlock failure is a storage/ownership failure even if
+                    // the operation also failed. Never hide it as a domain error:
+                    // the process-wide Java lock may otherwise remain held.
+                    drop(operation_result);
+                    Err(error)
                 },
             },
             Err(payload) => {
@@ -350,9 +353,12 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
         match result {
             Ok(operation_result) => match unlock_result {
                 Ok(()) => Ok(operation_result),
-                Err(error) => match operation_result {
-                    Ok(_) => Err(error),
-                    Err(operation_error) => Ok(Err(operation_error)),
+                Err(error) => {
+                    // An unlock failure is a storage/ownership failure even if
+                    // the operation also failed. Never hide it as a domain error:
+                    // the process-wide Java lock may otherwise remain held.
+                    drop(operation_result);
+                    Err(error)
                 },
             },
             Err(payload) => {
