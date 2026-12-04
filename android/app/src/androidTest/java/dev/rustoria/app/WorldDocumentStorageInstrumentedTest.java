@@ -285,7 +285,7 @@ public final class WorldDocumentStorageInstrumentedTest {
         assertTrue(names.contains("world.rstw"));
         assertTrue(names.contains("world.rstw.bak"));
         assertFalse(names.contains("world.rstw.tmp"));
-        assertArrayEquals(previous, storage.readMetadata());
+        assertAmbiguousRecoveryPairRejected();
 
         try {
             storage.writeMetadata(metadataBytes(137));
@@ -293,7 +293,17 @@ public final class WorldDocumentStorageInstrumentedTest {
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("Both the save file and its recovery backup exist"));
         }
-        assertArrayEquals(previous, storage.readMetadata());
+        assertAmbiguousRecoveryPairRejected();
+    }
+
+    private void assertAmbiguousRecoveryPairRejected() throws Exception {
+        try {
+            storage.readMetadata();
+            fail("Expected reads to reject an ambiguous target/backup pair");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains(
+                    "Both the save file and its recovery backup exist"));
+        }
     }
 
     @Test
@@ -335,7 +345,8 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
-    public void backupCleanupFailureKeepsNewTargetReadable() throws Exception {
+    public void backupCleanupFailureMakesTargetAndBackupUnreadableUntilVerified()
+            throws Exception {
         byte[] previous = metadataBytes(101);
         byte[] replacement = metadataBytes(104);
         storage.writeMetadata(previous);
@@ -343,7 +354,9 @@ public final class WorldDocumentStorageInstrumentedTest {
 
         storage.writeMetadata(replacement);
 
-        assertArrayEquals(replacement, storage.readMetadata());
+        // A completed write with failed backup cleanup leaves two provider
+        // documents. Reads fail closed because rename may be copy/delete.
+        assertAmbiguousRecoveryPairRejected();
         Set<String> names = listWorldDocumentNames();
         assertTrue(names.contains("world.rstw"));
         assertTrue(names.contains("world.rstw.bak"));
