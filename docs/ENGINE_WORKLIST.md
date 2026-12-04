@@ -381,8 +381,17 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - Confirmed GPU-removal notifications are acknowledged only after the GL-thread deletion succeeds, and the renderer clears stale GL handles when a new EGL context is created.
 - No additional confirmed source-level lifecycle or ownership defect was established in this pass. Actual GLES driver failures, context loss, pause/resume stress, and device-side memory accounting remain unverified.
 
+## Worker scheduling and backpressure source audit (2026-12-04)
+
+- Re-read generation and mesh worker pools, cancellation tokens, result-channel backpressure, mesh revision/epoch validation, queue saturation recovery, full-rescan behavior, and save-queue single-writer semantics.
+- Confirmed runtime mesh submission requeues the current and remaining positions when the worker queue is full; stale worker results are rejected by both submitted epoch and target/neighbor revisions.
+- Confirmed generation jobs retain their slot while cancellation is pending and release it only when the worker result is acknowledged. Runtime teardown signals active generation cancellation before joining workers; mesh workers use a shared shutdown flag and bounded face-slice cancellation.
+- Found and fixed a zero-capacity edge case in MeshBuildQueue: capacity zero made full-rescan refill permanently unable to progress. Queue capacity now clamps to at least one, with a regression test.
+- CI run 47332859633 passed Rust tests (including the zero-capacity regression), Android JVM tests, SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks. APK packaging remained skipped.
+- Actual rapid camera/world-change stress, worker shutdown under device load, thermal behavior, and long-duration queue pressure remain device-level gates.
+
 ### Current gate status
-- Source/CI baseline: PASS at PR head 103645438d23cfc739f30d35b2e41e8225b2ff2f in CI run 47331774833 (Rust, Android JVM, SAF instrumentation-source compilation, ARMv7/x86_64 ABI/JNI checks).
+- Source/CI baseline: PASS at PR head a0f21747028822f01ff31e784677da8f7bab559a in CI run 47332859633 (Rust, Android JVM, SAF instrumentation-source compilation, ARMv7/x86_64 ABI/JNI checks).
 - SAF source-level recovery/size-bound regression coverage: PASS in CI; SAF instrumentation execution and process-death recovery: NOT RUN — requires Android device/emulator.
 - Android permission lifecycle instrumentation, JNI/GLES lifecycle, and concurrent teardown on device: NOT RUN — requires Android device.
 - ARMv7 performance/thermal measurements: NOT RUN — requires the target device and a diagnostic build.
