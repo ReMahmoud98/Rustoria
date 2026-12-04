@@ -391,8 +391,8 @@ public final class GlesPreviewActivity extends Activity {
             int[] memory = terrain.memoryStats();
             if (frame.length < 4 || memory.length < 7) return;
             String value = String.format(Locale.US,
-                    "Frame avg %.2f ms · worst %.2f ms · est. %.1f FPS\\n"
-                            + "CPU payload ~%.1f MiB · worker estimate %.1f MiB\\n"
+                    "Frame avg %.2f ms · worst %.2f ms · est. %.1f FPS\n"
+                            + "CPU payload ~%.1f MiB · worker estimate %.1f MiB\n"
                             + "Loaded chunks %d · CPU meshes %d · excludes GPU/driver memory",
                     frame[1] / 1000.0,
                     frame[2] / 1000.0,
