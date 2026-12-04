@@ -655,7 +655,9 @@ impl TerrainRuntime {
         let generation_limit = self.generation_budget.min(available_generation_slots);
         self.streaming
             .take_generation_jobs_into(generation_limit, &mut self.generation_job_scratch);
-        while let Some(job) = self.generation_job_scratch.pop() {
+        // Preserve the manager's nearest-first request order when dispatching.
+        // Popping from the end here would reverse the priority of each batch.
+        for job in self.generation_job_scratch.drain(..) {
             let position = job.request.position;
             match self.generation_workers.try_submit(job) {
                 Ok(()) => {
