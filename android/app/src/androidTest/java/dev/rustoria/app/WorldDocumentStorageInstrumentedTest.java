@@ -42,8 +42,8 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @BeforeClass
     public static void acquireTreeGrantThroughSystemPicker() throws Exception {
-        context = InstrumentationRegistry.getInstrumentation().getContext();
-        treeUri = selectTreeThroughSystemPicker();
+        context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        treeUri = selectTreeThroughMainActivity();
         assertNotNull("DocumentsUI did not return a tree URI", treeUri);
         assertTrue("System picker did not persist read/write access", hasPersistedReadWriteGrant());
     }
@@ -82,24 +82,24 @@ public final class WorldDocumentStorageInstrumentedTest {
         return false;
     }
 
-    private static Uri selectTreeThroughSystemPicker() throws Exception {
-        TestStoragePickerActivity.resetResult();
+    private static Uri selectTreeThroughMainActivity() throws Exception {
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
-        Intent helperActivity = new Intent(context, TestStoragePickerActivity.class);
-        try (ActivityScenario<TestStoragePickerActivity> ignored =
-                     ActivityScenario.launch(helperActivity)) {
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            UiObject2 chooseFolder = device.wait(
+                    Until.findObject(By.text("Choose storage folder")), PICKER_TIMEOUT_MS);
+            if (chooseFolder == null) {
+                throw new AssertionError("Rustoria did not show its storage-folder action");
+            }
+            chooseFolder.click();
+
             UiObject2 useFolder = device.wait(
                     Until.findObject(By.text("Use this folder")), PICKER_TIMEOUT_MS);
             if (useFolder == null) {
+                UiObject2 showRoots = device.wait(
+                        Until.findObject(By.descContains("Show roots")), 5_000L);
+                if (showRoots != null) showRoots.click();
                 UiObject2 root = device.wait(
-                        Until.findObject(By.text("Test internal storage")), 5_000L);
-                if (root == null) {
-                    UiObject2 showRoots = device.wait(
-                            Until.findObject(By.descContains("Show roots")), 2_000L);
-                    if (showRoots != null) showRoots.click();
-                    root = device.wait(
-                            Until.findObject(By.text("Test internal storage")), 5_000L);
-                }
+                        Until.findObject(By.text("Test internal storage")), PICKER_TIMEOUT_MS);
                 if (root != null) root.click();
                 useFolder = device.wait(
                         Until.findObject(By.text("Use this folder")), PICKER_TIMEOUT_MS);
@@ -111,19 +111,19 @@ public final class WorldDocumentStorageInstrumentedTest {
 
             UiObject2 allow = device.wait(
                     Until.findObject(By.textContains("Allow")), 5_000L);
-            if (allow == null) {
-                allow = device.wait(Until.findObject(By.text("ALLOW")), 2_000L);
-            }
+            if (allow == null) allow = device.wait(Until.findObject(By.text("ALLOW")), 2_000L);
             if (allow != null) allow.click();
 
-            if (!TestStoragePickerActivity.awaitResult(PICKER_TIMEOUT_MS)) {
-                throw new AssertionError("DocumentsUI did not return a folder selection");
+            UiObject2 connected = device.wait(
+                    Until.findObject(By.textContains("Connected: shared Internal storage")),
+                    PICKER_TIMEOUT_MS);
+            if (connected == null) {
+                throw new AssertionError("Rustoria did not finish persisting the selected storage folder");
             }
-            if (TestStoragePickerActivity.selectionError != null) {
-                throw new AssertionError("Could not persist the system picker grant",
-                        TestStoragePickerActivity.selectionError);
-            }
-            return TestStoragePickerActivity.selectedTreeUri;
+            String savedUri = context.getSharedPreferences("rustoria_storage", Context.MODE_PRIVATE)
+                    .getString("tree_uri", null);
+            if (savedUri == null) throw new AssertionError("Rustoria did not save the selected tree URI");
+            return Uri.parse(savedUri);
         }
     }
 
