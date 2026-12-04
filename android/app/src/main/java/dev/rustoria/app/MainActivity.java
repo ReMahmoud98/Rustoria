@@ -246,7 +246,7 @@ public final class MainActivity extends Activity {
         int grantedFlags = data.getFlags() & requiredFlags;
         SharedPreferences prefs = getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE);
         String previousTree = prefs.getString(STORAGE_TREE_URI, null);
-        boolean alreadyPersisted = hasPersistedReadWriteGrant(treeUri);
+        boolean alreadyPersisted = hasPersistedGrant(treeUri);
         boolean persistedNewGrant = false;
         try {
             if (grantedFlags != requiredFlags) {
@@ -281,6 +281,14 @@ public final class MainActivity extends Activity {
                     "Storage setup failed: " + error.getMessage()
                             + " Your existing files were not deleted.");
         }
+    }
+
+    private boolean hasPersistedGrant(Uri treeUri) {
+        for (android.content.UriPermission permission
+                : getContentResolver().getPersistedUriPermissions()) {
+            if (treeUri.equals(permission.getUri())) return true;
+        }
+        return false;
     }
 
     private boolean hasPersistedReadWriteGrant(Uri treeUri) {
