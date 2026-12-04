@@ -26,7 +26,7 @@ public final class GlesPreviewActivity extends Activity {
     private float lastY;
     private final Choreographer.FrameCallback framePump = new Choreographer.FrameCallback() {
         @Override public void doFrame(long frameTimeNanos) {
-            if (!framePumpActive || surface == null) return;
+            if (!framePumpActive || surface == null || renderer == null) return;
             if (renderer != null) renderer.onVsync(frameTimeNanos);
             surface.requestRender();
             if (framePumpActive) Choreographer.getInstance().postFrameCallback(this);
@@ -91,7 +91,7 @@ public final class GlesPreviewActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (surface != null) {
+        if (surface != null && renderer != null) {
             surface.onResume();
             framePumpActive = true;
             Choreographer.getInstance().removeFrameCallback(framePump);
