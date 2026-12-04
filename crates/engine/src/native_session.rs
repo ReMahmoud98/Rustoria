@@ -170,10 +170,7 @@ impl NativeTerrainSession {
     /// Writes the next ready mesh directly into caller-owned storage.
     /// The Android JNI adapter supplies its reusable direct ByteBuffer slice,
     /// avoiding a second full-size Rust staging allocation and memory copy.
-    pub fn next_mesh_upload_into(
-        &mut self,
-        output: &mut [u8],
-    ) -> Option<(ChunkPosition, usize)> {
+    pub fn next_mesh_upload_into(&mut self, output: &mut [u8]) -> Option<(ChunkPosition, usize)> {
         while self.upload_cursor < self.mesh_positions.len() {
             let position = self.mesh_positions[self.upload_cursor];
             self.upload_cursor += 1;
