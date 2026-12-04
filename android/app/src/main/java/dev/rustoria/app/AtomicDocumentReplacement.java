@@ -11,6 +11,7 @@ import java.io.IOException;
 final class AtomicDocumentReplacement<T> {
     interface Operations<T> {
         T find(String name) throws IOException;
+        void validate(T document, String name) throws IOException;
         T createAndWrite(String name, byte[] bytes) throws IOException;
         T rename(T document, String newName) throws IOException;
         void delete(T document) throws IOException;
@@ -34,6 +35,10 @@ final class AtomicDocumentReplacement<T> {
             throw ambiguousRecoveryPair();
         }
         if (current != null || backup == null) return;
+        // Validate the only available recovery copy before changing its name.
+        // A truncated backup must remain available for manual recovery rather
+        // than being promoted to the primary document.
+        operations.validate(backup, name);
         if (operations.rename(backup, name) == null) {
             throw new IOException("The previous save is recoverable as " + name
                     + ".bak, but the provider could not restore it.");
@@ -66,6 +71,9 @@ final class AtomicDocumentReplacement<T> {
         if (current != null && backup != null) {
             throw ambiguousRecoveryPair();
         }
+        // Never overwrite an existing target whose contents fail the format
+        // bounds check. Validation happens before staging or moving anything.
+        if (current != null) operations.validate(current, name);
         T temporary = operations.find(temporaryName);
         if (temporary != null) operations.delete(temporary);
 
