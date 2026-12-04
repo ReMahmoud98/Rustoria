@@ -415,10 +415,15 @@ public final class WorldDocumentStorageInstrumentedTest {
         storage.writeMetadata(previous);
         TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", true);
 
-        storage.writeMetadata(replacement);
+        try {
+            storage.writeMetadata(replacement);
+            fail("Expected failed backup cleanup to be reported after installation");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("could not confirm removal"));
+        }
 
-        // A completed write with failed backup cleanup leaves two provider
-        // documents. Reads fail closed because rename may be copy/delete.
+        // The new target was installed, but the previous backup remains;
+        // reads fail closed because provider rename may be copy/delete.
         assertAmbiguousRecoveryPairRejected();
         Set<String> names = listWorldDocumentNames();
         assertTrue(names.contains("world.rstw"));
