@@ -451,3 +451,12 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - Current PR head: `9dd9f034813aebba34fc357cd4ab98b78f65eb71`. No APK build or emulator instrumentation was started. PR #1 remains Draft and unmerged.
 - Remaining work that cannot be truthfully completed without the diagnostic APK/target hardware: SAF emulator and physical-provider execution, physical-device JNI/GLES/worker lifecycle stress, process-death/provider-disappearance/low-storage checks on a real provider, and ARMv7 performance/thermal measurements.
 - The first diagnostic APK build is therefore prepared, with source/CI preflight green. Await explicit user authorization before triggering the manual workflow; keep release readiness blocked until the diagnostic results are reviewed.
+
+
+## Session checkpoint — SAF instrumentation grant diagnosis (2026-12-04)
+
+- Retrieved the full log for failed Android smoke run `47342535009` (job `145073795582`). The emulator reported `SecurityException: UID 10148 does not have permission` for the test DocumentsProvider tree URI; all 24 instrumentation tests were blocked at provider access, so this run did not validate the SAF storage behaviors themselves.
+- Important scope note: that workflow checked out merge commit `17d7bf8e2b10696d5442a38f1538c2bc04aee934`, whose PR side was the earlier `dc4891dc` grant change. It did not include the later change that grants the tree URI to both instrumentation and target package identities.
+- The current PR head includes the dual-package grant change, but no workflow run associated with that head was returned during this checkpoint. Therefore the new grant change remains unverified; do not treat the old failure as proof that the newer change fails, or as proof that it succeeds.
+- Reviewed the current test APK manifest and test setup. The provider is declared only in `src/androidTest/AndroidManifest.xml`, exported with `grantUriPermissions=true` and protected by `MANAGE_DOCUMENTS`; the test setup currently grants read/write/prefix access to the instrumentation package and, when distinct, the target package before calling provider controls.
+- No production SAF permission policy was weakened and no speculative source change was made. Next step: obtain a CI run on the current PR head and inspect its instrumentation result before making another permission change. APK packaging remains unauthorized; PR #1 remains Draft and unmerged.
