@@ -460,3 +460,10 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - The current PR head includes the dual-package grant change, but no workflow run associated with that head was returned during this checkpoint. Therefore the new grant change remains unverified; do not treat the old failure as proof that the newer change fails, or as proof that it succeeds.
 - Reviewed the current test APK manifest and test setup. The provider is declared only in `src/androidTest/AndroidManifest.xml`, exported with `grantUriPermissions=true` and protected by `MANAGE_DOCUMENTS`; the test setup currently grants read/write/prefix access to the instrumentation package and, when distinct, the target package before calling provider controls.
 - No production SAF permission policy was weakened and no speculative source change was made. Next step: obtain a CI run on the current PR head and inspect its instrumentation result before making another permission change. APK packaging remains unauthorized; PR #1 remains Draft and unmerged.
+
+
+## CI guardrail correction — diagnostic APK authorization (2026-12-04)
+
+- Re-read `.github/workflows/ci.yml` and found its Android smoke job condition included both `workflow_dispatch` and `pull_request`. This contradicted the documented manual-only authorization gate and caused PR updates to assemble debug APKs and start emulator instrumentation automatically.
+- Corrected the job condition to `github.event_name == 'workflow_dispatch'` only. Ordinary PR CI remains limited to Rust checks, Android JVM tests/SAF source compilation, and ARMv7/x86_64 native ABI/JNI checks; diagnostic APK packaging/emulator execution now requires an explicit manual dispatch.
+- An already-running PR workflow from the previous head may finish under its original workflow definition; this change prevents subsequent PR runs from starting that APK job. No manual workflow dispatch was initiated.
