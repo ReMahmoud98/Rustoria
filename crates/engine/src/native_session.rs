@@ -20,9 +20,8 @@ pub const MAX_GPU_MESH_BYTES: usize = 24 * 1024 * 1024;
 pub const MAX_GPU_RESIDENT_CHUNKS: usize = MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_BYTES_PER_CHUNK - 1;
 const MAX_PENDING_GPU_REMOVALS: usize = MAX_GPU_RESIDENT_CHUNKS;
 
-const _: () = assert!(
-    (MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK <= MAX_GPU_MESH_BYTES
-);
+const _: () =
+    assert!((MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK <= MAX_GPU_MESH_BYTES);
 
 /// One native world session. All methods require exclusive mutable access,
 /// which makes the owning-thread rule explicit and avoids cross-thread world
