@@ -16,54 +16,54 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 | Order | Work package | Exit gate | Status |
 | --- | --- | --- | --- |
-| 00 | Checkpoint and source-of-truth review | Confirm branch, HEAD, changed files, and active blockers | Complete at `9dd9f034813aebba34fc357cd4ab98b78f65eb71` |
-| 01 | Rust formatting and compile repair | `cargo fmt --check` and host workspace checks pass | PASS — CI `47339300017` |
-| 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | Source/JVM fault coverage PASS; SAF emulator/device execution pending |
-| 03 | JNI and native ownership | Signatures, imports, lifetimes, and failure propagation reviewed | Source audit and all active JNI export checks PASS on ARMv7/x86_64 in CI `47339300017`; device stress pending |
+| 00 | Checkpoint and source-of-truth review | Confirm branch, HEAD, changed files, and active blockers | Complete at `33813d70f6dfc038381a445243fa85973f1bc03e` |
+| 01 | Rust formatting and compile repair | `cargo fmt --check` and host workspace checks pass | PASS — CI `47348824136` |
+| 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | Source/JVM fault coverage PASS; picker instrumentation compiles in CI `47348765199`; emulator/device execution pending |
+| 03 | JNI and native ownership | Signatures, imports, lifetimes, and failure propagation reviewed | Source audit and all active JNI export checks PASS on ARMv7/x86_64 in CI `47348765199`; device stress pending |
 | 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Source audit PASS; real GLES driver/context-loss tests pending |
 | 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Source audit and host regression tests PASS; device stress pending |
-| 06 | ARMv7 compatibility | ARMv7 native compile, JNI exports, and ABI checks pass | ARMv7/x86_64 compile, ELF, and JNI checks PASS in CI `47339300017`; physical-device runtime pending |
+| 06 | ARMv7 compatibility | ARMv7 native compile, JNI exports, and ABI checks pass | ARMv7/x86_64 compile, ELF, and JNI checks PASS in CI `47348765199`; physical-device runtime pending |
 | 07 | Performance measurement | Repeatable target-device memory and frame-time measurements recorded | BLOCKED until diagnostic APK is installed on target device |
-| 08 | Final validation | Focused tests, CI, SAF/GLES checks, and documentation reconciled | CI PASS; manual emulator integration job and target-device validation pending |
+| 08 | Final validation | Focused tests, CI, SAF/GLES checks, and documentation reconciled | CI PASS in `47348765199` and `47348824136`; manual emulator integration job and target-device validation pending |
 | 09 | Build readiness | Written readiness report; diagnostic/release gates separated | Diagnostic APK workflow READY but NOT TRIGGERED; release APK blocked by device/performance gates |
 
 **Gate rule:** source/CI gates 01–05 must pass before the diagnostic APK is started. The diagnostic APK is then required to close hardware-only SAF/JNI/GLES/worker/performance gates 02–07. A release/final APK is not ready until phases 01–08 pass and the user separately authorizes that build. Never mark a device-only gate complete from source inspection or compilation alone.
 
 ## Phase A — renderer and GPU resource correctness
 
-- [ ] Audit every GLES allocation, upload, replacement, eviction, and deletion path.
-- [ ] Verify failed `glGenBuffers` / `glBufferData` calls cannot leak handles or corrupt byte accounting.
-- [ ] Verify replacing an existing VBO preserves a valid retry path after upload failure.
-- [ ] Verify GPU-cap eviction and Rust residency notifications cannot lose a CPU mesh or double-count bytes.
-- [ ] Verify deferred GPU removals are drained only on the active GLES context thread.
-- [ ] Verify pause/resume, EGL context recreation, and renderer shutdown invalidate or release resources safely.
+- [x] Audit every GLES allocation, upload, replacement, eviction, and deletion path.
+- [x] Verify failed `glGenBuffers` / `glBufferData` calls cannot leak handles or corrupt byte accounting.
+- [x] Verify replacing an existing VBO preserves a valid retry path after upload failure.
+- [x] Verify GPU-cap eviction and Rust residency notifications cannot lose a CPU mesh or double-count bytes.
+- [x] Verify deferred GPU removals are drained only on the active GLES context thread.
+- [x] Verify pause/resume, EGL context recreation, and renderer shutdown invalidate or release resources safely (source audit; runtime remains pending).
 - [x] Add focused regression coverage for upload acknowledgement, retry, stale revisions, and residency release; Rust regression tests passed in CI run `47306293751`.
-- [ ] Reconcile the documented GPU cap with actual tracked VBO payload and clearly document excluded driver allocations.
+- [x] Reconcile the documented GPU cap with actual tracked VBO payload and clearly document excluded driver allocations.
 
 ## Phase B — JNI and memory-transfer boundary
 
-- [ ] Audit JNI signatures, imports, null checks, direct-buffer capacity checks, and pointer lifetimes.
-- [ ] Verify the Java direct-buffer address remains valid for the synchronous native write while the session lock protects the source mesh.
-- [ ] Verify Java direct buffers are allocated lazily and reused, with no accidental per-frame heap allocation.
+- [x] Audit JNI signatures, imports, null checks, direct-buffer capacity checks, and pointer lifetimes.
+- [x] Verify the Java direct-buffer address remains valid for the synchronous native write while the session lock protects the source mesh.
+- [x] Verify Java direct buffers are allocated lazily and reused, with no accidental per-frame heap allocation.
 - [x] Search all application source call sites for the legacy byte-array mesh API; only its own Java/JNI declarations existed, so both unused allocating entry points were removed.
-- [ ] Verify JNI failures leave meshes eligible for a later retry and never acknowledge an incomplete upload.
+- [x] Verify JNI failures leave meshes eligible for a later retry and never acknowledge an incomplete upload.
 - [x] Keep per-chunk payload limits consistent across Rust, JNI, Java, and documentation; the shared 1,500,000-byte cap passed CI.
 
 ## Phase C — frame pacing and render-thread workload
 
-- [ ] Separate bounded simulation ticks, mesh upload work, and draw work.
-- [ ] Audit worst-case loops and map scans executed on the GLES thread.
-- [ ] Keep upload/removal budgets bounded and adapt them conservatively to frame pacing and memory pressure.
-- [ ] Avoid blocking waits, storage access, generation, or mesh building on the GLES thread.
-- [ ] Validate frame interval metrics, rolling-window edge cases, and units before exposing diagnostics.
-- [ ] Distinguish display cadence estimates from actual GPU execution timing.
+- [x] Separate bounded simulation ticks, mesh upload work, and draw work.
+- [x] Audit worst-case loops and map scans executed on the GLES thread.
+- [x] Keep upload/removal budgets bounded and adapt them conservatively to frame pacing and memory pressure.
+- [x] Avoid blocking waits, storage access, generation, or mesh building on the GLES thread.
+- [x] Validate frame interval metrics, rolling-window edge cases, and units before exposing diagnostics.
+- [x] Distinguish display cadence estimates from actual GPU execution timing.
 
 ## Phase D — Rust world/runtime correctness
 
-- [ ] Audit generation cancellation, stale completion rejection, queue saturation, and worker shutdown.
-- [ ] Audit mesh snapshot revisions, topology invalidation, duplicate suppression, and stale-result rejection.
-- [ ] Audit chunk eviction against streaming radius, memory pressure, and dirty-save protection.
-- [ ] Audit all memory accounting for capacity versus length, overflow, worker payloads, and omitted allocator overhead.
+- [x] Audit generation cancellation, stale completion rejection, queue saturation, and worker shutdown.
+- [x] Audit mesh snapshot revisions, topology invalidation, duplicate suppression, and stale-result rejection.
+- [x] Audit chunk eviction against streaming radius, memory pressure, and dirty-save protection.
+- [x] Audit all memory accounting for capacity versus length, overflow, worker payloads, and omitted allocator overhead (payload estimates only; allocator/map overhead is explicitly excluded).
 - [x] Add deterministic tests for boundary coordinates, cancellation races, queue saturation, and eviction invariants; host workspace tests passed in CI run `47306293751`.
 - [ ] Keep all resource limits configurable only through validated and clamped settings.
 
@@ -494,3 +494,14 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - Tightened the helper to open the DocumentsUI roots list, explicitly select `Test internal storage`, and only then confirm `Use this folder`. Missing root or confirmation controls now fail with a specific assertion. The URI authority assertion remains as a second independent guard.
 - Updated `docs/SAF_TEST_MATRIX.md` to remove stale claims that direct grants are still in use and to distinguish implemented/compiled picker and revocation tests from runtime-verified behavior.
 - This source change is awaiting its own CI result. No APK was packaged, no emulator was started, and no merge was performed. The real picker/grant path, OEM DocumentsProvider behavior, process-death recovery, low-storage handling, JNI/GLES lifecycle stress, and ARMv7 performance/thermal measurements remain unverified.
+
+
+## Session checkpoint — GPU/JNI/worker audit and CI confirmation (2026-12-04)
+
+- Reviewed the full GLES upload/replace/evict/deferred-delete paths, including failed buffer allocation/upload/deletion, staged replacement rollback, fixed retirement-table bounds, payload-byte accounting, and context-bound cleanup. No new confirmed source defect was found. The 24 MiB cap applies to tracked VBO payload, with a full replacement slot reserved; driver allocation overhead is not measured.
+- Reviewed JNI session ownership and the direct-buffer boundary: Java serializes operations/close on one owner thread; native calls validate handles, array lengths, direct-buffer address/capacity, and packed payload bounds; Rust holds the session mutex during the synchronous write; Java acknowledges only after successful GLES upload. Runtime teardown races still require device stress.
+- Reviewed frame pacing and GLES-thread workload: terrain ticks are throttled separately from display-paced draws; upload/removal work is budgeted; visible GPU chunks and deletion notifications are bounded; CPU generation/meshing and storage are kept off the GLES thread. Telemetry is explicitly display-interval estimation, not GPU timer data.
+- Reviewed generation and mesh worker lifecycle: fixed worker/queue capacities, nonblocking submission, cooperative generation cancellation, shutdown joins, immutable mesh snapshots, target/neighbor revision validation, epoch checks, and dirty-chunk eviction protection. Memory telemetry uses saturating arithmetic and conservative worker payload estimates while excluding allocator/map and driver overhead.
+- Tightened the SAF picker helper to select the named test root before accepting the folder. Source commit `a5581d1` passed all applicable jobs in CI run `47348765199`; latest documentation/source head `33813d7` passed all applicable jobs in CI run `47348824136`. Both runs passed Rust checks, Android JVM tests plus SAF instrumentation-source compilation, ARMv7/x86_64 native builds and ELF/JNI checks. The manual APK/emulator job was skipped in both runs by design.
+- No new source-level defect was confirmed in the GPU/JNI/worker pass, so no speculative runtime changes were made. Remaining blockers are runtime-only: picker/grant execution on emulator, OEM provider and process-death behavior, actual GLES context-loss/deletion behavior, device worker stress, and target ARMv7 memory/frame/thermal measurements.
+- Current PR head: `33813d70f6dfc038381a445243fa85973f1bc03e`. PR #1 remains Draft and unmerged. No APK packaging, emulator execution, or physical-device test has been started.
