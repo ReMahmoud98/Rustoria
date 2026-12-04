@@ -62,8 +62,7 @@ impl WorldStorage for FsWorldStorage {
             Err(error) => return Err(error),
         };
         let mut bytes = Vec::with_capacity(maximum);
-        input
-            .by_ref()
+        std::io::Read::by_ref(&mut input)
             .take(maximum as u64 + 1)
             .read_to_end(&mut bytes)?;
         if bytes.len() != maximum {
