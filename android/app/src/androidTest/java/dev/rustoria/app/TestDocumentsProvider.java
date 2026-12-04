@@ -40,6 +40,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     private static volatile boolean failBackupMove;
     private static volatile boolean failBackupDelete;
     private static volatile boolean nullInstall;
+    private static volatile boolean nullChunkDisplayName;
 
     private static final class Node {
         final String id;
@@ -79,6 +80,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         failBackupMove = false;
         failBackupDelete = false;
         nullInstall = false;
+        nullChunkDisplayName = false;
         File rootDir = new File(context.getCacheDir(), "documents-provider");
         deleteRecursively(rootDir);
         rootDir.mkdirs();
@@ -101,6 +103,12 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         Bundle extras = new Bundle();
         extras.putBoolean("value", value);
         callControl(context, "test-fail-rollback", extras);
+    }
+
+    static void setNullChunkDisplayName(Context context, boolean value) {
+        Bundle extras = new Bundle();
+        extras.putBoolean("value", value);
+        callControl(context, "test-null-chunk-name", extras);
     }
 
     static void setFailure(Context context, String method, boolean value) {
@@ -151,6 +159,10 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         }
         if ("test-null-install".equals(method)) {
             nullInstall = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-null-chunk-name".equals(method)) {
+            nullChunkDisplayName = extras != null && extras.getBoolean("value");
             return Bundle.EMPTY;
         }
         return super.call(method, arg, extras);
@@ -347,7 +359,9 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         MatrixCursor.RowBuilder row = cursor.newRow();
         for (String column : columns) {
             if (DocumentsContract.Document.COLUMN_DOCUMENT_ID.equals(column)) row.add(node.id);
-            else if (DocumentsContract.Document.COLUMN_DISPLAY_NAME.equals(column)) row.add(node.name);
+            else if (DocumentsContract.Document.COLUMN_DISPLAY_NAME.equals(column)) {
+                row.add(nullChunkDisplayName && node.name.startsWith("chunk_") ? null : node.name);
+            }
             else if (DocumentsContract.Document.COLUMN_MIME_TYPE.equals(column)) row.add(node.mimeType);
             else if (DocumentsContract.Document.COLUMN_FLAGS.equals(column)) row.add(0);
             else if (DocumentsContract.Document.COLUMN_SIZE.equals(column)) {
