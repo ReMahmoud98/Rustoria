@@ -35,17 +35,15 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Before
     public void setUp() throws Exception {
-        // The test provider is declared by the instrumentation APK. Use its context
-        // to address that provider; instrumentation calls execute with the target app
-        // identity, so the tree URI grant below models the system picker result.
+        // Use the instrumentation context for both the storage adapter and provider
+        // control calls. URI permissions must be granted to the package that actually
+        // performs those ContentResolver operations, not the target APK package.
         context = InstrumentationRegistry.getInstrumentation().getContext();
         treeUri = DocumentsContract.buildTreeDocumentUri(
                 TestDocumentsProvider.AUTHORITY, TestDocumentsProvider.ROOT_ID);
         // Simulate the temporary read/write grant returned by ACTION_OPEN_DOCUMENT_TREE.
-        // The instrumentation runs against the target app UID, so grant the tree to it.
-        Context targetContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         context.grantUriPermission(
-                targetContext.getPackageName(),
+                context.getPackageName(),
                 treeUri,
                 Intent.FLAG_GRANT_READ_URI_PERMISSION
                         | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
