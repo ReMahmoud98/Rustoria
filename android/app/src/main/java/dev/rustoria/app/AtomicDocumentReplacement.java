@@ -45,14 +45,26 @@ final class AtomicDocumentReplacement<T> {
         // rename as copy/delete, so the target could be a partially copied document.
         // Never discard the only known previous copy merely because the target exists.
         if (current != null && backup != null) {
-            throw new IOException("Both the save file and its recovery backup exist; "
-                    + "refusing to replace either until the pair can be verified safely.");
+            throw ambiguousRecoveryPair();
         }
         T temporary = operations.find(temporaryName);
         if (temporary != null) operations.delete(temporary);
 
         temporary = operations.createAndWrite(temporaryName, bytes);
         if (temporary == null) throw new IOException("Could not create temporary save file.");
+
+        // Re-query after staging as another app/provider actor may have changed
+        // the directory while the temporary document was being written.
+        try {
+            current = operations.find(name);
+            backup = operations.find(backupName);
+            if (backup != null) {
+                throw ambiguousRecoveryPair();
+            }
+        } catch (IOException error) {
+            operations.deleteQuietly(temporary);
+            throw error;
+        }
 
         boolean oldMoved = false;
         if (current != null) {
@@ -87,6 +99,11 @@ final class AtomicDocumentReplacement<T> {
         }
 
         if (oldMoved) operations.deleteQuietly(backup);
+    }
+
+    private static IOException ambiguousRecoveryPair() {
+        return new IOException("Both the save file and its recovery backup exist; "
+                + "refusing to replace either until the pair can be verified safely.");
     }
 
     private void rollback(
