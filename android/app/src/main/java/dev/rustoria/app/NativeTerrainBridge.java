@@ -32,9 +32,11 @@ public final class NativeTerrainBridge implements AutoCloseable {
         requireOwnerThread();
         checkPosition(positionOut);
         if (output == null || !output.isDirect() || output.isReadOnly()
+                || output.position() != 0
+                || output.limit() < MAX_PACKED_MESH_BYTES_PER_CHUNK
                 || output.capacity() < MAX_PACKED_MESH_BYTES_PER_CHUNK) {
-            throw new IllegalArgumentException("output must be a writable direct buffer of at least "
-                    + MAX_PACKED_MESH_BYTES_PER_CHUNK + " bytes");
+            throw new IllegalArgumentException("output must be cleared, writable, and direct with at least "
+                    + MAX_PACKED_MESH_BYTES_PER_CHUNK + " bytes remaining");
         }
         return nativeNextMeshUploadInto(requireHandle(), positionOut, output);
     }
