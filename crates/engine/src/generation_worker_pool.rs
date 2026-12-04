@@ -73,6 +73,7 @@ impl GenerationWorkerPool {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn drain_completed(&self, max_results: usize) -> Vec<GenerationWorkerResult> {
         let mut completed = Vec::with_capacity(
             max_results.min(MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS),
