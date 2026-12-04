@@ -344,6 +344,27 @@ public final class MainActivity extends Activity {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshRevokedStorageGrantWarning();
+    }
+
+    /**
+     * Detect a grant revoked while the activity was in the background without
+     * replacing a more useful storage-picker/setup error shown by onActivityResult.
+     */
+    private void refreshRevokedStorageGrantWarning() {
+        if (storageStatus == null) return;
+        SharedPreferences prefs = getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE);
+        String saved = prefs.getString(STORAGE_TREE_URI, null);
+        if (saved == null) return;
+        Uri treeUri = Uri.parse(saved);
+        if (!hasPersistedReadWriteGrant(treeUri)) {
+            storageStatus.setText("Folder permission is missing or was revoked. Select the storage folder again. Existing files are preserved.");
+        }
+    }
+
     private void refreshStorageStatus() {
         if (storageStatus == null) return;
         SharedPreferences prefs = getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE);
