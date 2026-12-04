@@ -394,31 +394,31 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshU
     if output_address.is_null() {
         return 0;
     }
+    // The Java direct buffer remains alive for this synchronous JNI call.
+    // Limit the Rust slice to the shared cap even if the supplied buffer is larger.
+    let output = unsafe {
+        std::slice::from_raw_parts_mut(output_address, MAX_PACKED_MESH_BYTES_PER_CHUNK)
+    };
     let Ok(mut session) = (unsafe { &*pointer }).lock() else {
         return 0;
     };
-    session
-        .with_next_mesh_upload(|position, packed| {
-            if packed.is_empty()
-                || packed.len() > output_capacity
-                || packed.len() > i32::MAX as usize
-            {
-                return 0;
-            }
-            let coordinates = [position.x, position.z];
-            if env
-                .set_int_array_region(&position_out, 0, &coordinates)
-                .is_err()
-            {
-                return 0;
-            }
-            // Java owns this direct buffer; the session lock keeps packed stable through the copy.
-            unsafe {
-                std::ptr::copy_nonoverlapping(packed.as_ptr(), output_address, packed.len());
-            }
-            packed.len() as jint
-        })
-        .unwrap_or(0)
+    let Some((position, packed_len)) = session.next_mesh_upload_into(output) else {
+        return 0;
+    };
+    if packed_len == 0
+        || packed_len > MAX_PACKED_MESH_BYTES_PER_CHUNK
+        || packed_len > i32::MAX as usize
+    {
+        return 0;
+    }
+    let coordinates = [position.x, position.z];
+    if env
+        .set_int_array_region(&position_out, 0, &coordinates)
+        .is_err()
+    {
+        return 0;
+    }
+    packed_len as jint
 }
 
 #[cfg(target_os = "android")]
