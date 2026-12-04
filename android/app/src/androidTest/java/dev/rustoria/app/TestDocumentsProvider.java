@@ -33,6 +33,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
     private static final Map<String, Node> NODES = new HashMap<>();
     private static volatile boolean denyAccess;
+    private static volatile boolean readOnly;
     private static volatile boolean failInstall;
     private static volatile boolean failRollback;
     private static volatile boolean failCreate;
@@ -77,6 +78,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         NODES.clear();
         NEXT_ID.set(1);
         denyAccess = false;
+        readOnly = false;
         failInstall = false;
         failRollback = false;
         failCreate = false;
@@ -151,6 +153,10 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         }
         if ("test-deny-access".equals(method)) {
             denyAccess = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-read-only".equals(method)) {
+            readOnly = extras != null && extras.getBoolean("value");
             return Bundle.EMPTY;
         }
         if ("test-fail-install".equals(method)) {
@@ -295,6 +301,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
             throws FileNotFoundException {
         checkAccess();
         synchronized (NODES) {
+            if (readOnly) throw new FileNotFoundException("Injected read-only storage provider.");
             Node parent = requireNode(parentDocumentId);
             if (!ROOT_MIME.equals(parent.mimeType)) {
                 throw new FileNotFoundException("Parent is not a directory.");
