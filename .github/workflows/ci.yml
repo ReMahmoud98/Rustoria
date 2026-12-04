@@ -129,8 +129,8 @@ jobs:
           done
 
   android-armv7:
-    # Diagnostic APK and SAF emulator validation are enabled for this explicitly authorized PR test.
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
+    # Diagnostic APK packaging and emulator instrumentation require an explicit manual dispatch.
+    if: github.event_name == 'workflow_dispatch'
     name: Android ARMv7 smoke APK
     runs-on: ubuntu-latest
     steps:
