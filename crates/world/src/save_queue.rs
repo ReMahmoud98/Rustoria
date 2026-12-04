@@ -127,7 +127,11 @@ impl WorldSaveQueue {
             .next_ticket
             .checked_add(1)
             .ok_or(SaveQueueError::TicketExhausted)?;
-        self.pending.push_back(SaveJob { world, ticket, reason });
+        self.pending.push_back(SaveJob {
+            world,
+            ticket,
+            reason,
+        });
         Ok(SaveRequestOutcome::Queued { ticket })
     }
 
@@ -183,7 +187,11 @@ impl WorldSaveQueue {
         let follow_up_queued = if let Some((world, reason)) = self.active_follow_up.take() {
             let ticket = self.next_ticket;
             self.next_ticket += 1;
-            self.pending.push_back(SaveJob { world, ticket, reason });
+            self.pending.push_back(SaveJob {
+                world,
+                ticket,
+                reason,
+            });
             true
         } else {
             false
@@ -210,7 +218,9 @@ mod tests {
     #[test]
     fn queue_never_dispatches_two_writers_at_once() {
         let mut queue = WorldSaveQueue::new(3);
-        queue.request(WorldSaveKey(1), SaveReason::Autosave).unwrap();
+        queue
+            .request(WorldSaveKey(1), SaveReason::Autosave)
+            .unwrap();
         queue.request(WorldSaveKey(2), SaveReason::Pause).unwrap();
 
         let first = queue.take_next().unwrap();
@@ -224,11 +234,16 @@ mod tests {
     #[test]
     fn duplicate_pending_requests_coalesce_and_upgrade_priority() {
         let mut queue = WorldSaveQueue::new(2);
-        let first = queue.request(WorldSaveKey(7), SaveReason::Autosave).unwrap();
+        let first = queue
+            .request(WorldSaveKey(7), SaveReason::Autosave)
+            .unwrap();
         let second = queue.request(WorldSaveKey(7), SaveReason::Close).unwrap();
 
         assert!(matches!(first, SaveRequestOutcome::Queued { .. }));
-        assert!(matches!(second, SaveRequestOutcome::CoalescedPending { .. }));
+        assert!(matches!(
+            second,
+            SaveRequestOutcome::CoalescedPending { .. }
+        ));
         assert_eq!(queue.pending_count(), 1);
         assert_eq!(queue.take_next().unwrap().reason, SaveReason::Close);
     }
@@ -236,7 +251,9 @@ mod tests {
     #[test]
     fn requests_during_active_save_create_one_coalesced_follow_up() {
         let mut queue = WorldSaveQueue::new(1);
-        queue.request(WorldSaveKey(4), SaveReason::Autosave).unwrap();
+        queue
+            .request(WorldSaveKey(4), SaveReason::Autosave)
+            .unwrap();
         let active = queue.take_next().unwrap();
 
         assert!(matches!(
@@ -255,7 +272,9 @@ mod tests {
     #[test]
     fn queue_rejects_new_worlds_at_capacity_without_dropping_existing_work() {
         let mut queue = WorldSaveQueue::new(2);
-        queue.request(WorldSaveKey(1), SaveReason::Autosave).unwrap();
+        queue
+            .request(WorldSaveKey(1), SaveReason::Autosave)
+            .unwrap();
         let active = queue.take_next().unwrap();
         queue.request(WorldSaveKey(2), SaveReason::Pause).unwrap();
 
@@ -271,7 +290,9 @@ mod tests {
     fn cancellation_removes_pending_world_without_affecting_active_writer() {
         let mut queue = WorldSaveQueue::new(3);
         queue.request(WorldSaveKey(1), SaveReason::Close).unwrap();
-        queue.request(WorldSaveKey(2), SaveReason::Autosave).unwrap();
+        queue
+            .request(WorldSaveKey(2), SaveReason::Autosave)
+            .unwrap();
         let active = queue.take_next().unwrap();
 
         assert_eq!(active.world, WorldSaveKey(1));
@@ -284,7 +305,9 @@ mod tests {
     #[test]
     fn cancellation_during_active_save_removes_only_its_follow_up() {
         let mut queue = WorldSaveQueue::new(2);
-        queue.request(WorldSaveKey(8), SaveReason::Autosave).unwrap();
+        queue
+            .request(WorldSaveKey(8), SaveReason::Autosave)
+            .unwrap();
         let active = queue.take_next().unwrap();
         queue.request(WorldSaveKey(8), SaveReason::Close).unwrap();
 
@@ -309,26 +332,45 @@ mod tests {
     #[test]
     fn ticket_exhaustion_does_not_drop_active_job_or_follow_up() {
         let mut queue = WorldSaveQueue::new(1);
-        queue.request(WorldSaveKey(5), SaveReason::Autosave).unwrap();
+        queue
+            .request(WorldSaveKey(5), SaveReason::Autosave)
+            .unwrap();
         let active = queue.take_next().unwrap();
         queue.request(WorldSaveKey(5), SaveReason::Close).unwrap();
         queue.next_ticket = u64::MAX;
 
-        assert_eq!(queue.finish(active, true), Err(SaveQueueError::TicketExhausted));
+        assert_eq!(
+            queue.finish(active, true),
+            Err(SaveQueueError::TicketExhausted)
+        );
         assert_eq!(queue.in_flight(), Some(active));
-        assert_eq!(queue.active_follow_up, Some((WorldSaveKey(5), SaveReason::Close)));
+        assert_eq!(
+            queue.active_follow_up,
+            Some((WorldSaveKey(5), SaveReason::Close))
+        );
     }
 
     #[test]
     fn stale_or_duplicate_completion_cannot_release_another_job() {
         let mut queue = WorldSaveQueue::new(2);
-        queue.request(WorldSaveKey(1), SaveReason::Autosave).unwrap();
+        queue
+            .request(WorldSaveKey(1), SaveReason::Autosave)
+            .unwrap();
         let job = queue.take_next().unwrap();
-        let forged = SaveJob { ticket: job.ticket + 1, ..job };
+        let forged = SaveJob {
+            ticket: job.ticket + 1,
+            ..job
+        };
 
-        assert_eq!(queue.finish(forged, true), Err(SaveQueueError::StaleCompletion));
+        assert_eq!(
+            queue.finish(forged, true),
+            Err(SaveQueueError::StaleCompletion)
+        );
         assert_eq!(queue.in_flight(), Some(job));
         queue.finish(job, true).unwrap();
-        assert_eq!(queue.finish(job, true), Err(SaveQueueError::StaleCompletion));
+        assert_eq!(
+            queue.finish(job, true),
+            Err(SaveQueueError::StaleCompletion)
+        );
     }
 }
