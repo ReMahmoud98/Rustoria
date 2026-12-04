@@ -295,7 +295,6 @@ mod tests {
     }
 }
 
-
 #[cfg(target_os = "android")]
 fn native_session_ptr(handle: jni::sys::jlong) -> Option<*mut Mutex<NativeTerrainSession>> {
     if handle == 0 {
