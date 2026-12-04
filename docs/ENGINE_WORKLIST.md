@@ -20,7 +20,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 | 01 | Rust formatting and compile repair | `cargo fmt --check` and host workspace checks pass | Host checks passed |
 | 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | Rust unit tests passed; SAF device tests pending |
 | 03 | JNI and native ownership | Signatures, duplicate imports, lifetimes, and failure propagation reviewed | ARMv7/x86_64 compile and JNI export checks passed; device lifecycle pending |
-| 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Source audit pending |
+| 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Source audit underway; GLES device tests pending |
 | 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Source audit pending |
 | 06 | ARMv7 compatibility | ARMv7 native compile, JNI exports, and ABI checks pass | Native ABI CI passed; device validation pending |
 | 07 | Performance measurement | Repeatable target-device memory and frame-time measurements recorded | Not started |
@@ -163,6 +163,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - SAF provider behavior is still not certified: the fake-operation tests do not prove that real providers implement rename and descriptor sync with the required durability semantics. Process-death recovery, permission revocation, and actual DocumentsProvider integration tests remain open; keep Phase E incomplete until the manual Android validation is authorized and passes.
 - The Android Java compile error in `GlesPreviewActivity` was an illegal forward reference: the packed-mesh limit was declared below the GPU-resident-cap initializer. The limit is now declared first. CI run `47301665805` passed both host Rust checks and `:android:app:testDebugUnitTest`; the APK smoke job was skipped as intended.
 - CI run `47301942062` passed the host Rust job, Android JVM unit tests, and the new Android native-only job. The latest source compiled for `armv7-linux-androideabi` and `x86_64-linux-android`; ELF class/machine checks and all declared JNI export checks passed. The Android APK smoke job was skipped, so no APK was assembled.
+- Renderer source review found that `packedLength` was checked against the maximum only after passing it to `ByteBuffer.limit()`. The upper bound is now checked before changing the buffer limit, preventing an invalid native length from throwing on the GL thread. CI run `47302496924` passed host Rust checks/tests, Android JVM unit tests, ARMv7/x86_64 native builds, and ELF/JNI export verification; APK packaging remained skipped.
 - A subsequent test compile exposed sibling-module tests reaching into private `TerrainRuntime.meshes` and `mesh_revisions`; these fields are now `pub(super)` so access remains limited to the engine module tree. This is an encapsulation adjustment for existing native-session tests, not a public API expansion.
 - These corrections are source-only and remain unvalidated. Re-run the authorized validation sequence before marking Phase E or any other phase complete.
 
@@ -195,4 +196,4 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [x] Streaming, particle, mesh-queue, save-queue, snapshot, manifest, filesystem, JNI, and SAF input/allocation limits have explicit bounds; SAF snapshot writes are serialized across storage instances.
 - [ ] Phases A–E remain source-audit/integration work until their focused tests and Android SAF/GLES failure scenarios are executed.
 - [ ] Phase F profiling on target ARMv7 hardware has not started.
-- [x] CI run `47301942062` passed host formatting/check/Clippy/workspace tests, Android JVM unit tests, and ARMv7/x86_64 native compile plus ELF/JNI export checks. APK packaging remained skipped. No real DocumentsProvider integration, GLES instrumentation, target-device profiling, FPS/RAM measurement, or thermal test has been performed.
+- [x] CI run `47302496924` passed host formatting/check/Clippy/workspace tests, Android JVM unit tests, ARMv7/x86_64 native compilation, and ELF/JNI export checks. APK packaging remained skipped. No real DocumentsProvider integration, GLES instrumentation, target-device profiling, FPS/RAM measurement, or thermal test has been performed.
