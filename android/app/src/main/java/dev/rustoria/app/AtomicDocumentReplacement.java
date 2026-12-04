@@ -24,9 +24,16 @@ final class AtomicDocumentReplacement<T> {
     }
 
     void recover(String name) throws IOException {
-        if (operations.find(name) != null) return;
+        T current = operations.find(name);
         T backup = operations.find(name + ".bak");
-        if (backup == null) return;
+        // A target may be a partial copy left by a provider whose rename is
+        // implemented as copy/delete. Do not read it or overwrite either side
+        // until a separate validation/recovery procedure can identify the
+        // complete document.
+        if (current != null && backup != null) {
+            throw ambiguousRecoveryPair();
+        }
+        if (current != null || backup == null) return;
         if (operations.rename(backup, name) == null) {
             throw new IOException("The previous save is recoverable as " + name
                     + ".bak, but the provider could not restore it.");
