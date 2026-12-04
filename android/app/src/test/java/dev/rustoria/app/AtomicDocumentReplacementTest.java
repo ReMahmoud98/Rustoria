@@ -344,6 +344,27 @@ public final class AtomicDocumentReplacementTest {
     }
 
     @Test
+    public void backupCleanupFailureReportsCommittedButAmbiguousSave() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
+        ops.failBackupDelete = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected backup cleanup failure to be reported");
+        } catch (IOException expected) {
+            assertEquals("The new save was installed, but the provider could not "
+                    + "confirm removal of the previous backup. Reads will refuse to choose "
+                    + "between the target and backup until storage is checked.",
+                    expected.getMessage());
+            assertNotNull(expected.getCause());
+        }
+
+        assertArrayEquals(NEW_DATA, ops.documents.get(TARGET).bytes);
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET + ".bak").bytes);
+    }
+
+    @Test
     public void nullInstallResultRollsBackOriginal() throws Exception {
         FakeOperations ops = new FakeOperations();
         ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
