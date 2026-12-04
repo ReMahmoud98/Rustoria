@@ -295,7 +295,7 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 ### 0. Baseline and change control
 - [x] Confirm the working branch and PR head; keep PR #1 open as Draft and unmerged.
 - [x] Confirm the latest CI baseline: Rust tests, Android JVM tests, SAF instrumentation-source compilation, ARMv7/x86_64 native ABI/JNI checks pass; APK packaging is skipped.
-- [ ] At the start of each work session, re-read the current PR head, worklist, changed files, and latest CI; do not assume the previous session's SHA is still current.
+- [x] At the start of this work session, re-read the current PR head, worklist, changed files, and latest CI; current checkpoint: `093defdab34771424a96f8f9ad6d54f14e1753a9`.
 
 ### 1. SAF persistence and recovery correctness
 - [ ] Re-audit `AtomicDocumentReplacement` state transitions: target only, temp only, backup only, target+backup, temp+target, and temp+backup combinations.
@@ -399,8 +399,20 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - No ARMv7 runtime performance figures are claimed: target-device frame-time, PSS/RSS, thermal, battery, chunk generation, and world-load measurements remain pending.
 
 ### Current gate status
-- Source/CI baseline: PASS at PR head 77122428c6c1e068f7a8ff277f7faa172f113f71 in CI run 47333682379 (Rust/Clippy, Android JVM, SAF instrumentation-source compilation, ARMv7/x86_64 ABI/JNI checks).
+- Source/CI baseline: PASS at PR head `093defdab34771424a96f8f9ad6d54f14e1753a9` in CI run `47333895616` (Rust formatting/check/Clippy/tests, Android JVM tests, SAF instrumentation-source compilation, ARMv7/x86_64 native builds, ELF/JNI export checks). APK packaging was skipped as intended.
 - SAF source-level recovery/size-bound regression coverage: PASS in CI; SAF instrumentation execution and process-death recovery: NOT RUN — requires Android device/emulator.
 - Android permission lifecycle instrumentation, JNI/GLES lifecycle, and concurrent teardown on device: NOT RUN — requires Android device.
 - ARMv7 performance/thermal measurements: NOT RUN — requires the target device and a diagnostic build.
 - APK build and PR merge: INTENTIONALLY NOT STARTED.
+
+
+## Session checkpoint — SAF transaction and permission source audit (2026-12-04)
+
+- Re-read the current PR head, all 16 changed-file paths, the full ordered worklist, and the latest CI jobs before continuing.
+- Re-audited `AtomicDocumentReplacement` and its JVM regressions across normal replacement, failed staging/install/rollback, target-plus-backup ambiguity, truncated target/backup, backup-only recovery, copy-style recovery, backup appearance during staging, stale-temp cleanup failure, and backup cleanup failure.
+- Re-audited `WorldDocumentStorage` provider lookup and read bounds: duplicate matching rows, null/empty document IDs, null display names, wrong MIME type, bounded streaming reads, and format-specific minimum/maximum byte limits fail closed. Existing saves and ambiguous recovery evidence are not silently overwritten.
+- Re-audited SAF grant selection in `MainActivity`: both read/write flags are required; the new grant and directory setup are completed before the stored URI changes; the old grant is released only after the new selection is committed; failed setup releases only newly added grant modes. Missing/revoked grants are reported without deleting existing files.
+- No new confirmed source-level data-loss defect was established in this pass, so no speculative code change was made.
+- Latest observed CI run `47333895616` passed all four applicable jobs: Rust checks, ARMv7/x86_64 native ABI + ELF/JNI checks, Android JVM tests plus SAF instrumentation-source compilation. The APK job was skipped.
+- This remains source/host validation only. The SAF instrumentation suite has not been executed against a physical Android device or OEM DocumentsProvider; provider-specific rename semantics, actual process-death recovery, low-storage behavior, and revoked-grant lifecycle remain open device/provider gates.
+- Phase 1 is therefore still open. Continue with Android storage lifecycle edge cases, then JNI/GLES/workers; do not build an APK until source/CI gates are closed and explicit build authorization is received.
