@@ -35,19 +35,21 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Before
     public void setUp() throws Exception {
-        // Use the instrumentation context for both the storage adapter and provider
-        // control calls. URI permissions must be granted to the package that actually
-        // performs those ContentResolver operations, not the target APK package.
+        // The provider is packaged in the instrumentation APK, while the runner may
+        // execute ContentResolver calls under the target application's UID. Grant the
+        // tree to both package identities so the test models the picker grant regardless
+        // of which package identity Android associates with the instrumentation process.
         context = InstrumentationRegistry.getInstrumentation().getContext();
+        Context targetContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
         treeUri = DocumentsContract.buildTreeDocumentUri(
                 TestDocumentsProvider.AUTHORITY, TestDocumentsProvider.ROOT_ID);
-        // Simulate the temporary read/write grant returned by ACTION_OPEN_DOCUMENT_TREE.
-        context.grantUriPermission(
-                context.getPackageName(),
-                treeUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+        int treeGrantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
+        context.grantUriPermission(context.getPackageName(), treeUri, treeGrantFlags);
+        if (!context.getPackageName().equals(targetContext.getPackageName())) {
+            context.grantUriPermission(targetContext.getPackageName(), treeUri, treeGrantFlags);
+        }
         treeGrantIssued = true;
         // Reset only after granting access: provider.call() is protected as well.
         TestDocumentsProvider.reset(context);
@@ -76,11 +78,10 @@ public final class WorldDocumentStorageInstrumentedTest {
             TestDocumentsProvider.setTruncateMetadataOnRead(context, false);
         } finally {
             if (treeUri != null) {
-                context.revokeUriPermission(
-                        treeUri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+                int treeGrantFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION;
+                context.revokeUriPermission(treeUri, treeGrantFlags);
             }
             treeGrantIssued = false;
         }
