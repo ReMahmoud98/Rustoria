@@ -4,13 +4,13 @@
 //! Android lifecycle and a concrete GPU backend will be added after the
 //! ARMv7 toolchain and device capabilities are validated.
 
-pub use frame_metrics::{FrameMetrics, FrameTimeWindow};
 pub use frame_budget::{FrameBudgetController, FrameWorkBudget};
+pub use frame_metrics::{FrameMetrics, FrameTimeWindow};
 pub use rustoria_renderer as renderer;
 pub use rustoria_world as world;
 
-pub mod frame_metrics;
 pub mod frame_budget;
+pub mod frame_metrics;
 mod generation_worker_pool;
 pub mod mesh_jobs;
 pub mod mesh_worker_pool;
@@ -80,7 +80,9 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeStorageRoundTrip
 /// Runs a generation-scoped snapshot commit/load round trip through Java SAF.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeGenerationStorageRoundTrip<'local>(
+pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeGenerationStorageRoundTrip<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     storage: JObject<'local>,
@@ -92,13 +94,21 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeGenerationStorag
         Ok(Ok(())) => 0,
         Ok(Err(_)) => {
             let _ = env.exception_check().and_then(|pending| {
-                if pending { env.exception_clear() } else { Ok(()) }
+                if pending {
+                    env.exception_clear()
+                } else {
+                    Ok(())
+                }
             });
             -1
         }
         Err(_) => {
             let _ = env.exception_check().and_then(|pending| {
-                if pending { env.exception_clear() } else { Ok(()) }
+                if pending {
+                    env.exception_clear()
+                } else {
+                    Ok(())
+                }
             });
             -2
         }
@@ -131,13 +141,34 @@ fn preview_terrain_packed_vertices(seed: u64, center_x: i32, center_z: i32) -> V
 
     let mut vertices = Vec::new();
     for index in 0..chunks.len() {
-        let west = if index % 3 > 0 { Some(&chunks[index - 1]) } else { None };
-        let east = if index % 3 < 2 { Some(&chunks[index + 1]) } else { None };
-        let north = if index / 3 > 0 { Some(&chunks[index - 3]) } else { None };
-        let south = if index / 3 < 2 { Some(&chunks[index + 3]) } else { None };
+        let west = if index % 3 > 0 {
+            Some(&chunks[index - 1])
+        } else {
+            None
+        };
+        let east = if index % 3 < 2 {
+            Some(&chunks[index + 1])
+        } else {
+            None
+        };
+        let north = if index / 3 > 0 {
+            Some(&chunks[index - 3])
+        } else {
+            None
+        };
+        let south = if index / 3 < 2 {
+            Some(&chunks[index + 3])
+        } else {
+            None
+        };
         let mesh = build_chunk_mesh_greedy_with_neighbors(
             &chunks[index],
-            ChunkNeighbors { west, east, north, south },
+            ChunkNeighbors {
+                west,
+                east,
+                north,
+                south,
+            },
         );
         let chunk_x = ((index % 3) as u8).saturating_mul(16);
         let chunk_z = ((index / 3) as u8).saturating_mul(16);
@@ -265,49 +296,72 @@ mod tests {
 }
 
 #[cfg(target_os = "android")]
-use std::sync::Mutex;
-#[cfg(target_os = "android")]
 use crate::native_session::NativeTerrainSession;
 #[cfg(target_os = "android")]
 use rustoria_world::ChunkPosition;
+#[cfg(target_os = "android")]
+use std::sync::Mutex;
 
 #[cfg(target_os = "android")]
 fn native_session_ptr(handle: jni::sys::jlong) -> Option<*mut Mutex<NativeTerrainSession>> {
-    if handle == 0 { None } else { Some(handle as *mut Mutex<NativeTerrainSession>) }
+    if handle == 0 {
+        None
+    } else {
+        Some(handle as *mut Mutex<NativeTerrainSession>)
+    }
 }
 
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate(
-    _env: JNIEnv, _class: JClass, seed: jni::sys::jlong,
+    _env: JNIEnv,
+    _class: JClass,
+    seed: jni::sys::jlong,
 ) -> jni::sys::jlong {
     std::panic::catch_unwind(|| {
-        Box::into_raw(Box::new(Mutex::new(NativeTerrainSession::new(seed as u64)))) as jni::sys::jlong
-    }).unwrap_or(0)
+        Box::into_raw(Box::new(Mutex::new(NativeTerrainSession::new(seed as u64))))
+            as jni::sys::jlong
+    })
+    .unwrap_or(0)
 }
 
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy(
-    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
 ) {
     if let Some(pointer) = native_session_ptr(handle) {
         // Java serializes close with every operation and calls it exactly once.
-        unsafe { drop(Box::from_raw(pointer)); }
+        unsafe {
+            drop(Box::from_raw(pointer));
+        }
     }
 }
 
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
-    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
-    center_x: jint, center_z: jint, frame_interval_ns: jni::sys::jlong,
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    center_x: jint,
+    center_z: jint,
+    frame_interval_ns: jni::sys::jlong,
     target_frame_ns: jni::sys::jlong,
 ) -> jint {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
     session.tick_with_frame_interval(
-        ChunkPosition { x: center_x, z: center_z },
+        ChunkPosition {
+            x: center_x,
+            z: center_z,
+        },
         frame_interval_ns.max(0) as u64,
         target_frame_ns.max(0) as u64,
     ) as jint
@@ -316,117 +370,218 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUploadInto(
-    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
-    position_out: jintArray, output_buffer: JObject,
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    position_out: jintArray,
+    output_buffer: JObject,
 ) -> jint {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    if position_out.is_null() || output_buffer.is_null() { return 0; }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    if position_out.is_null() || output_buffer.is_null() {
+        return 0;
+    }
     let position_out = unsafe { JIntArray::from_raw(position_out) };
-    if env.get_array_length(&position_out).unwrap_or(0) < 2 { return 0; }
+    if env.get_array_length(&position_out).unwrap_or(0) < 2 {
+        return 0;
+    }
     let output_buffer = JByteBuffer::from(output_buffer);
-    let Ok(output_capacity) = env.get_direct_buffer_capacity(&output_buffer) else { return 0; };
-    if output_capacity < MAX_PACKED_MESH_BYTES_PER_CHUNK { return 0; }
-    let Ok(output_address) = env.get_direct_buffer_address(&output_buffer) else { return 0; };
-    if output_address.is_null() { return 0; }
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
-    session.with_next_mesh_upload(|position, packed| {
-        if packed.is_empty() || packed.len() > output_capacity || packed.len() > i32::MAX as usize {
-            return 0;
-        }
-        let coordinates = [position.x, position.z];
-        if env.set_int_array_region(&position_out, 0, &coordinates).is_err() { return 0; }
-        // Java owns this direct buffer; the session lock keeps packed stable through the copy.
-        unsafe { std::ptr::copy_nonoverlapping(packed.as_ptr(), output_address, packed.len()); }
-        packed.len() as jint
-    }).unwrap_or(0)
+    let Ok(output_capacity) = env.get_direct_buffer_capacity(&output_buffer) else {
+        return 0;
+    };
+    if output_capacity < MAX_PACKED_MESH_BYTES_PER_CHUNK {
+        return 0;
+    }
+    let Ok(output_address) = env.get_direct_buffer_address(&output_buffer) else {
+        return 0;
+    };
+    if output_address.is_null() {
+        return 0;
+    }
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session
+        .with_next_mesh_upload(|position, packed| {
+            if packed.is_empty()
+                || packed.len() > output_capacity
+                || packed.len() > i32::MAX as usize
+            {
+                return 0;
+            }
+            let coordinates = [position.x, position.z];
+            if env
+                .set_int_array_region(&position_out, 0, &coordinates)
+                .is_err()
+            {
+                return 0;
+            }
+            // Java owns this direct buffer; the session lock keeps packed stable through the copy.
+            unsafe {
+                std::ptr::copy_nonoverlapping(packed.as_ptr(), output_address, packed.len());
+            }
+            packed.len() as jint
+        })
+        .unwrap_or(0)
 }
 
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeMeshUpload(
-    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, x: jint, z: jint,
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    x: jint,
+    z: jint,
 ) -> jni::sys::jboolean {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
     session.acknowledge_mesh_upload(ChunkPosition { x, z }) as jni::sys::jboolean
 }
 
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseMeshUpload(
-    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, x: jint, z: jint,
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    x: jint,
+    z: jint,
 ) -> jni::sys::jboolean {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
     session.release_mesh_upload(ChunkPosition { x, z }) as jni::sys::jboolean
 }
 
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRemoval(
-    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
     position_out: jni::sys::jintArray,
 ) -> jint {
-    let Some(pointer) = native_session_ptr(handle) else { return -1; };
-    if position_out.is_null() { return -1; }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return -1;
+    };
+    if position_out.is_null() {
+        return -1;
+    }
     let position_out = unsafe { JIntArray::from_raw(position_out) };
-    if env.get_array_length(&position_out).unwrap_or(0) < 2 { return -1; }
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return -1; };
-    let Some(position) = session.peek_gpu_removal() else { return 0; };
+    if env.get_array_length(&position_out).unwrap_or(0) < 2 {
+        return -1;
+    }
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return -1;
+    };
+    let Some(position) = session.peek_gpu_removal() else {
+        return 0;
+    };
     let coordinates = [position.x, position.z];
     // Delivery is not deletion: Java acknowledges only after GLES confirms
     // the corresponding buffer deletion on the active context thread.
-    if env.set_int_array_region(&position_out, 0, &coordinates).is_err() { return -1; }
+    if env
+        .set_int_array_region(&position_out, 0, &coordinates)
+        .is_err()
+    {
+        return -1;
+    }
     1
 }
 
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeGpuRemoval(
-    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, x: jint, z: jint,
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    x: jint,
+    z: jint,
 ) -> jni::sys::jboolean {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
     session.acknowledge_gpu_removal(ChunkPosition { x, z }) as jni::sys::jboolean
 }
 
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeRecordFrameInterval(
-    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, interval_ns: jni::sys::jlong,
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    interval_ns: jni::sys::jlong,
 ) -> jni::sys::jboolean {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
     session.record_frame_interval_ns(interval_ns.max(0) as u64) as jni::sys::jboolean
 }
 
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeFrameMetrics(
-    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
 ) -> jni::sys::jintArray {
-    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
-    let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
     let metrics = session.frame_metrics();
     // Integer scaling avoids platform-dependent float formatting across JNI.
     let values: [jint; 4] = [
         metrics.samples.min(i32::MAX as usize) as jint,
-        (metrics.average_frame_ms * 1_000.0).round().clamp(0.0, i32::MAX as f32) as jint,
-        (metrics.worst_frame_ms * 1_000.0).round().clamp(0.0, i32::MAX as f32) as jint,
-        (metrics.estimated_fps * 1_000.0).round().clamp(0.0, i32::MAX as f32) as jint,
+        (metrics.average_frame_ms * 1_000.0)
+            .round()
+            .clamp(0.0, i32::MAX as f32) as jint,
+        (metrics.worst_frame_ms * 1_000.0)
+            .round()
+            .clamp(0.0, i32::MAX as f32) as jint,
+        (metrics.estimated_fps * 1_000.0)
+            .round()
+            .clamp(0.0, i32::MAX as f32) as jint,
     ];
-    let Ok(array) = env.new_int_array(values.len() as jint) else { return std::ptr::null_mut(); };
-    if env.set_int_array_region(&array, 0, &values).is_err() { return std::ptr::null_mut(); }
+    let Ok(array) = env.new_int_array(values.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&array, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
     array.into_raw()
 }
 
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMemoryStats(
-    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
 ) -> jni::sys::jintArray {
-    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
-    let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
     let stats = session.memory_stats();
     let values: [jint; 7] = [
         stats.chunk_payload_bytes.min(i32::MAX as usize) as jint,
@@ -437,7 +592,11 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMemorySta
         stats.loaded_chunks.min(i32::MAX as usize) as jint,
         stats.meshes.min(i32::MAX as usize) as jint,
     ];
-    let Ok(array) = env.new_int_array(values.len() as jint) else { return std::ptr::null_mut(); };
-    if env.set_int_array_region(&array, 0, &values).is_err() { return std::ptr::null_mut(); }
+    let Ok(array) = env.new_int_array(values.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&array, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
     array.into_raw()
 }
