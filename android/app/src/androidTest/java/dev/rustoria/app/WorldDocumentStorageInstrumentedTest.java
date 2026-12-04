@@ -67,6 +67,7 @@ public final class WorldDocumentStorageInstrumentedTest {
             TestDocumentsProvider.setFailRollback(context, false);
             TestDocumentsProvider.setFailure(context, "test-fail-create", false);
             TestDocumentsProvider.setFailure(context, "test-fail-write", false);
+            TestDocumentsProvider.setFailure(context, "test-fail-sync", false);
             TestDocumentsProvider.setFailure(context, "test-fail-backup-move", false);
             TestDocumentsProvider.setFailure(context, "test-partial-backup-move", false);
             TestDocumentsProvider.setFailure(context, "test-copy-backup-recovery", false);
@@ -326,6 +327,27 @@ public final class WorldDocumentStorageInstrumentedTest {
         } catch (IOException expected) {
             assertArrayEquals(previous, storage.readMetadata());
         }
+    }
+
+    @Test
+    public void stagingSyncFailurePreservesPreviousDocument() throws Exception {
+        byte[] previous = metadataBytes(191);
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-fail-sync", true);
+        try {
+            storage.writeMetadata(metadataBytes(194));
+            fail("Expected temporary-document sync failure");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().toLowerCase().contains("sync"));
+        } finally {
+            TestDocumentsProvider.setFailure(context, "test-fail-sync", false);
+        }
+
+        assertArrayEquals(previous, storage.readMetadata());
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertFalse(names.contains("world.rstw.tmp"));
+        assertFalse(names.contains("world.rstw.bak"));
     }
 
     @Test
