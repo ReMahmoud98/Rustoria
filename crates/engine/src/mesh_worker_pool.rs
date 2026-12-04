@@ -13,6 +13,12 @@ use crate::{MeshBuildInput, MeshBuildResult};
 pub const MAX_MESH_WORKERS: usize = 4;
 pub const MAX_QUEUED_MESH_JOBS: usize = 64;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MeshSubmitError {
+    QueueFull,
+    Disconnected,
+}
+
 pub struct MeshWorkerPool {
     task_sender: Option<SyncSender<MeshBuildInput>>,
     result_receiver: Option<Receiver<MeshBuildResult>>,
@@ -76,13 +82,14 @@ impl MeshWorkerPool {
 
     /// Attempts to enqueue without blocking the caller. On saturation, returns
     /// ownership of the input so the caller can retain/requeue it safely.
-    pub fn try_submit(&self, input: MeshBuildInput) -> Result<(), MeshBuildInput> {
+    pub fn try_submit(&self, input: MeshBuildInput) -> Result<(), MeshSubmitError> {
         let Some(sender) = self.task_sender.as_ref() else {
-            return Err(input);
+            return Err(MeshSubmitError::Disconnected);
         };
         match sender.try_send(input) {
             Ok(()) => Ok(()),
-            Err(TrySendError::Full(input) | TrySendError::Disconnected(input)) => Err(input),
+            Err(TrySendError::Full(_input)) => Err(MeshSubmitError::QueueFull),
+            Err(TrySendError::Disconnected(_input)) => Err(MeshSubmitError::Disconnected),
         }
     }
 
