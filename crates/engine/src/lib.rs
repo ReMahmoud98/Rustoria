@@ -38,6 +38,8 @@ use jni::objects::{JByteBuffer, JClass, JIntArray, JObject};
 use jni::sys::{jbyteArray, jint, jintArray};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
+#[cfg(target_os = "android")]
+use std::sync::Mutex;
 
 /// Runs a native save/load round trip through the Java SAF document adapter.
 /// This is a diagnostic integration entry point; it writes only to the
