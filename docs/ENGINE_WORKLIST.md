@@ -9,16 +9,16 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [ ] Keep Android/Java limited to platform lifecycle, SAF/permissions, JNI ownership, and GLES context-bound calls.
 - [ ] Preserve bounded queues, bounded worker counts, checked arithmetic, cancellation safety, and dirty-world save protection.
 - [ ] Avoid startup allocations that are not needed immediately; reuse buffers on hot paths.
-- [ ] Do not start Gradle/Cargo builds, tests, or CI until explicitly authorized.
+- [ ] Do not manually start Android APK packaging, Gradle device builds, or device tests until explicitly authorized. Push CI may run host formatting/check/Clippy/unit tests; the Android APK job is manual-only.
 - [ ] Never report a build, test, device result, FPS gain, or memory measurement that was not actually observed.
 
 ## Execution order and gates
 
 | Order | Work package | Exit gate | Status |
 | --- | --- | --- | --- |
-| 00 | Checkpoint and source-of-truth review | Confirm branch, HEAD, changed files, and active blockers | In progress |
-| 01 | Rust formatting and compile repair | `cargo fmt --check` and all target compilation checks pass | Formatting applied; recheck pending |
-| 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | In progress |
+| 00 | Checkpoint and source-of-truth review | Confirm branch, HEAD, changed files, and active blockers | Complete for this pass |
+| 01 | Rust formatting and compile repair | `cargo fmt --check` and host workspace checks pass | Host checks passed |
+| 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | Rust unit tests passed; SAF device tests pending |
 | 03 | JNI and native ownership | Signatures, duplicate imports, lifetimes, and failure propagation reviewed | Recheck pending |
 | 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Source audit pending |
 | 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Source audit pending |
@@ -155,6 +155,10 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - Formatting changes were applied to all rustfmt diff hunks reported by workflow run 47298548043 across 15 Rust files. This is not yet verified by a later `cargo fmt --check` run.
 - Workflow run 47299346417 confirmed that `cargo fmt --check` now passes. The workspace check then found an ambiguous `File::by_ref()` because `File` implements both `Read` and `Write`; the bounded filesystem read now calls `std::io::Read::by_ref(&mut input)` explicitly. The follow-up run for commit `daa02e0` is queued; its result is not yet known.
 - The next workspace test pass exposed one stale in-memory `WorldStorage::with_transaction` test override, two chunk assertions missing `Some(...)`, and two snapshot fixtures still using fixed arrays instead of owned vectors; these test-only mismatches have been corrected.
+- The next completed host CI run, `47300789963`, passed formatting, workspace checking, Clippy with warnings denied, and all workspace tests. Reported test groups: 62 engine tests, 27 renderer tests, and 113 world tests; all passed.
+- The two remaining persistence test failures were corrected: the oversized-listing fixture now supplies valid metadata so execution reaches the listing bound, and filesystem writes now require the exact encoded record size rather than merely rejecting oversized input.
+- Two asynchronous engine tests were made deterministic: the memory-pressure scenario loads and saves clean eviction candidates before lowering the budget, and the seeded-mesh comparison now builds from identical target-plus-neighbor chunk snapshots instead of comparing whichever asynchronous mesh happens to finish first.
+- The Android ARMv7 smoke/APK job in `.github/workflows/ci.yml` is now gated to `workflow_dispatch`; push and pull-request CI skip APK packaging. In the latest run the Android job was skipped, and earlier automatic smoke runs stopped before APK assembly/upload.
 - A subsequent test compile exposed sibling-module tests reaching into private `TerrainRuntime.meshes` and `mesh_revisions`; these fields are now `pub(super)` so access remains limited to the engine module tree. This is an encapsulation adjustment for existing native-session tests, not a public API expansion.
 - These corrections are source-only and remain unvalidated. Re-run the authorized validation sequence before marking Phase E or any other phase complete.
 
