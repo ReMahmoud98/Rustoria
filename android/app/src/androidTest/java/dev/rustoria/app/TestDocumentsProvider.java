@@ -38,6 +38,8 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     private static volatile boolean failRollback;
     private static volatile boolean failCreate;
     private static volatile boolean failWrite;
+    private static volatile boolean failSync;
+    private static ParcelFileDescriptor pendingPipeReadEnd;
     private static volatile boolean failBackupMove;
     private static volatile boolean partialBackupMove;
     private static volatile boolean copyBackupRecovery;
@@ -83,6 +85,11 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         failRollback = false;
         failCreate = false;
         failWrite = false;
+        failSync = false;
+        if (pendingPipeReadEnd != null) {
+            try { pendingPipeReadEnd.close(); } catch (IOException ignored) { }
+            pendingPipeReadEnd = null;
+        }
         failBackupMove = false;
         partialBackupMove = false;
         copyBackupRecovery = false;
@@ -173,6 +180,14 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         }
         if ("test-fail-write".equals(method)) {
             failWrite = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-fail-sync".equals(method)) {
+            failSync = extras != null && extras.getBoolean("value");
+            if (!failSync && pendingPipeReadEnd != null) {
+                try { pendingPipeReadEnd.close(); } catch (IOException ignored) { }
+                pendingPipeReadEnd = null;
+            }
             return Bundle.EMPTY;
         }
         if ("test-fail-backup-move".equals(method)) {
@@ -285,6 +300,16 @@ public final class TestDocumentsProvider extends DocumentsProvider {
             }
             if (!"r".equals(mode) && failWrite && node.name.endsWith(".tmp")) {
                 throw new FileNotFoundException("Injected temporary-document write failure.");
+            }
+            if (!"r".equals(mode) && failSync && node.name.endsWith(".tmp")) {
+                try {
+                    ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
+                    pendingPipeReadEnd = pipe[0];
+                    return pipe[1];
+                } catch (IOException error) {
+                    throw new FileNotFoundException("Could not create sync-failure pipe: "
+                            + error.getMessage());
+                }
             }
             int flags = "r".equals(mode)
                     ? ParcelFileDescriptor.MODE_READ_ONLY
