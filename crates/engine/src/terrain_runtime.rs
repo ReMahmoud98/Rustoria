@@ -283,10 +283,7 @@ impl TerrainRuntime {
     ) -> Option<usize> {
         let mesh = self.meshes.get(&position)?;
         let required = mesh.indices.len().checked_mul(6)?;
-        if required == 0
-            || required > MAX_PACKED_MESH_BYTES_PER_CHUNK
-            || required > output.len()
-        {
+        if required == 0 || required > MAX_PACKED_MESH_BYTES_PER_CHUNK || required > output.len() {
             return None;
         }
 
@@ -939,10 +936,13 @@ mod tests {
         runtime.meshes.insert(
             position,
             ChunkMesh {
-                vertices: vec![rustoria_renderer::PackedMeshVertex {
-                    position: [1, 2, 3],
-                    color: [4, 5, 6],
-                }; 3],
+                vertices: vec![
+                    rustoria_renderer::PackedMeshVertex {
+                        position: [1, 2, 3],
+                        color: [4, 5, 6],
+                    };
+                    3
+                ],
                 indices: vec![0, 1, 2],
             },
         );
