@@ -350,9 +350,18 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - [ ] Only after all required gates pass, ask for/perform the separately authorized APK build; verify APK ABI/package/signature and installation/update behavior.
 - [ ] Keep PR #1 Draft and unmerged until the user explicitly authorizes the merge.
 
+## SAF recovery read-path and format-bound validation (2026-12-04)
+
+- Fixed a confirmed read-path gap: recovery previously returned immediately when the target existed, even if a .bak also existed. Reads now fail closed for target-plus-backup pairs instead of trusting the target's mere presence.
+- Backup-only recovery now validates the backup against the file's format-specific size bounds before renaming it, then re-queries the provider to confirm the target exists and the backup disappeared. Copy-style rename that leaves both documents is rejected without deleting either.
+- Replacement now validates an existing target's format-specific size bounds before creating a temporary document or moving the target. A truncated target or backup remains in place and blocks replacement/recovery.
+- Added JVM regressions for ambiguous pairs, copy-style recovery, truncated targets, and truncated backups. Added SAF instrumentation cases for partial-copy recovery, copy-style restore, backup cleanup failure, truncated target replacement, and truncated backup recovery.
+- CI run 47330332152 passed Rust tests, Android JVM tests, SAF instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks. Android instrumentation execution and APK packaging remained skipped.
+- Validation is limited to format-specific size bounds; it is not a checksum or full semantic validation of a save file. Real OEM DocumentsProvider behavior and process-death recovery remain unverified.
+
 ### Current gate status
-- Source/CI baseline: PASS at the last verified PR head (`6396b2f5d8cbb4e1e5e5b74243b270c8feb644a4`).
-- Real-provider SAF instrumentation and process-death recovery: NOT RUN — requires Android device/emulator.
+- Source/CI baseline: PASS at PR head 211ac8bfdb1d52b05eecd76abb8285b6c83b60eb in CI run 47330332152 (Rust, Android JVM, SAF instrumentation-source compilation, ARMv7/x86_64 ABI/JNI checks).
+- SAF source-level recovery/size-bound regression coverage: PASS in CI; real-provider instrumentation and process-death recovery: NOT RUN — requires Android device/emulator.
 - JNI/GLES lifecycle on device: NOT RUN — requires Android device.
 - ARMv7 performance/thermal measurements: NOT RUN — requires the target device and a diagnostic build.
 - APK build and PR merge: INTENTIONALLY NOT STARTED.
