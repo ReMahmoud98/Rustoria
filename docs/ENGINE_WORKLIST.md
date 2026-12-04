@@ -37,7 +37,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [ ] Verify GPU-cap eviction and Rust residency notifications cannot lose a CPU mesh or double-count bytes.
 - [ ] Verify deferred GPU removals are drained only on the active GLES context thread.
 - [ ] Verify pause/resume, EGL context recreation, and renderer shutdown invalidate or release resources safely.
-- [ ] Add focused regression coverage for upload acknowledgement, retry, stale revisions, and residency release.
+- [x] Add focused regression coverage for upload acknowledgement, retry, stale revisions, and residency release; Rust regression tests passed in CI run `47306293751`.
 - [ ] Reconcile the documented GPU cap with actual tracked VBO payload and clearly document excluded driver allocations.
 
 ## Phase B — JNI and memory-transfer boundary
@@ -47,7 +47,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [ ] Verify Java direct buffers are allocated lazily and reused, with no accidental per-frame heap allocation.
 - [x] Search all application source call sites for the legacy byte-array mesh API; only its own Java/JNI declarations existed, so both unused allocating entry points were removed.
 - [ ] Verify JNI failures leave meshes eligible for a later retry and never acknowledge an incomplete upload.
-- [ ] Keep per-chunk payload limits consistent across Rust, JNI, Java, and documentation.
+- [x] Keep per-chunk payload limits consistent across Rust, JNI, Java, and documentation; the shared 1,500,000-byte cap passed CI.
 
 ## Phase C — frame pacing and render-thread workload
 
@@ -64,7 +64,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [ ] Audit mesh snapshot revisions, topology invalidation, duplicate suppression, and stale-result rejection.
 - [ ] Audit chunk eviction against streaming radius, memory pressure, and dirty-save protection.
 - [ ] Audit all memory accounting for capacity versus length, overflow, worker payloads, and omitted allocator overhead.
-- [ ] Add deterministic tests for boundary coordinates, cancellation races, queue saturation, and eviction invariants.
+- [x] Add deterministic tests for boundary coordinates, cancellation races, queue saturation, and eviction invariants; host workspace tests passed in CI run `47306293751`.
 - [ ] Keep all resource limits configurable only through validated and clamped settings.
 
 ## Phase E — persistence and platform boundary
