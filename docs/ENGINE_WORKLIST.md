@@ -374,6 +374,13 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - Confirmed JNI session access is serialized by the Java owner-thread/synchronized bridge and Rust mutex; GPU-removal notifications are only consumed after Java confirms GLES deletion.
 - No additional confirmed source-level ownership defect was established in this pass. Native teardown, GLES context lifecycle, and concurrent device stress remain unverified on hardware.
 
+## GPU and GLES renderer lifecycle source audit (2026-12-04)
+
+- Re-read the GLES renderer's surface creation/destruction, pause/resume, shader/program setup, frame scheduling, mesh upload, LRU eviction, retired-buffer retry, and GPU-removal acknowledgement paths.
+- Confirmed replacement uploads stage a separate VBO and retain the previous live buffer until the new upload and Rust acknowledgement succeed. Failed GL deletions retain their handles and payload charge for retry; uploads pause while retired deletions remain outstanding.
+- Confirmed GPU-removal notifications are acknowledged only after the GL-thread deletion succeeds, and the renderer clears stale GL handles when a new EGL context is created.
+- No additional confirmed source-level lifecycle or ownership defect was established in this pass. Actual GLES driver failures, context loss, pause/resume stress, and device-side memory accounting remain unverified.
+
 ### Current gate status
 - Source/CI baseline: PASS at PR head 103645438d23cfc739f30d35b2e41e8225b2ff2f in CI run 47331774833 (Rust, Android JVM, SAF instrumentation-source compilation, ARMv7/x86_64 ABI/JNI checks).
 - SAF source-level recovery/size-bound regression coverage: PASS in CI; SAF instrumentation execution and process-death recovery: NOT RUN — requires Android device/emulator.
