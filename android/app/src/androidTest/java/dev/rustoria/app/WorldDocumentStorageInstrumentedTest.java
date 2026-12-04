@@ -139,37 +139,34 @@ public final class WorldDocumentStorageInstrumentedTest {
             }
             chooseFolder.click();
 
-            // Use DocumentsUI's roots-list container to distinguish the drawer
-            // from the currently selected storage directory. On builds where the
-            // drawer is initially hidden, click the toolbar hamburger directly.
-            UiObject2 rootsList = device.wait(
-                    Until.findObject(By.res("com.android.documentsui:id/roots_list")), 2_000L);
-            if (rootsList == null) {
-                UiObject2 toolbar = device.findObject(
-                        By.res("com.android.documentsui:id/toolbar"));
-                UiObject2 hamburger = toolbar == null
-                        ? null : toolbar.findObject(By.clazz("android.widget.ImageButton"));
-                if (hamburger == null) {
-                    throw new AssertionError("DocumentsUI roots drawer is hidden and its toolbar "
-                            + "hamburger was not found. Current picker hierarchy:\\n"
-                            + currentWindowHierarchy(device));
-                }
-                hamburger.click();
-                rootsList = device.wait(
-                        Until.findObject(By.res("com.android.documentsui:id/roots_list")),
-                        PICKER_TIMEOUT_MS);
+            // DocumentsUI on the API 35 emulator hides the toolbar navigation
+            // affordance from UiAutomator. Open the DrawerLayout with an edge swipe;
+            // do not depend on a particular toolbar widget or accessibility label.
+            int displayWidth = device.getDisplayWidth();
+            int displayHeight = device.getDisplayHeight();
+            UiObject2 root = device.wait(
+                    Until.findObject(By.text("Test internal storage")), 1_000L);
+            if (root == null) {
+                device.swipe(1, displayHeight / 2,
+                        Math.max(2, displayWidth * 4 / 5), displayHeight / 2, 35);
+                root = device.wait(
+                        Until.findObject(By.text("Test internal storage")), 5_000L);
             }
-
-            if (rootsList == null) {
-                throw new AssertionError("DocumentsUI did not expose its roots list after opening "
-                        + "the navigation drawer. Current picker hierarchy:\\n"
-                        + currentWindowHierarchy(device));
+            if (root == null) {
+                // A few DocumentsUI revisions need a slightly longer edge gesture.
+                device.swipe(1, displayHeight / 2,
+                        Math.max(2, displayWidth * 4 / 5), displayHeight / 2, 25);
+                root = device.wait(
+                        Until.findObject(By.text("Test internal storage")), 5_000L);
             }
-
-            UiObject2 root = rootsList.findObject(By.text("Test internal storage"));
             if (root == null) {
                 root = device.wait(
-                        Until.findObject(By.text("Test internal storage")), PICKER_TIMEOUT_MS);
+                        Until.findObject(By.textContains("Test internal storage")), 2_000L);
+            }
+            if (root == null) {
+                throw new AssertionError("DocumentsUI did not list the SAF test provider root "
+                        + "after opening the navigation drawer with an edge swipe. Current "
+                        + "picker hierarchy:\\n" + currentWindowHierarchy(device));
             }
             if (root == null) {
                 throw new AssertionError("DocumentsUI did not list the SAF test provider root. "
