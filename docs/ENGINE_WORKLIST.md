@@ -21,7 +21,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 | 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | Rust unit tests passed; SAF device tests pending |
 | 03 | JNI and native ownership | Signatures, duplicate imports, lifetimes, and failure propagation reviewed | ARMv7/x86_64 compile and JNI export checks passed; device lifecycle pending |
 | 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Source audit underway; GLES device tests pending |
-| 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Source audit underway; host stress/failure tests pending |
+| 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Priority-order defect fixed; source audit underway; stress/failure tests pending |
 | 06 | ARMv7 compatibility | ARMv7 native compile, JNI exports, and ABI checks pass | Native ABI CI passed; device validation pending |
 | 07 | Performance measurement | Repeatable target-device memory and frame-time measurements recorded | Not started |
 | 08 | Final validation | Focused tests, CI, SAF/GLES checks, and documentation reconciled | Not started |
@@ -138,6 +138,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Phase D implementation notes (validation pending)
 - Mesh-worker submission semantics were rechecked: `try_submit` uses a compact error enum and drops a rejected immutable snapshot, while `TerrainRuntime` retains and requeues the affected chunk coordinates so the snapshot is recaptured on retry. Corrected the worker API documentation to describe this accurately; no mesh work is lost on queue saturation.
+- Runtime review found generation jobs were collected in nearest-first order by `ChunkStreamingManager` but dispatched with `Vec::pop()`, reversing each submitted batch. Dispatch now drains the reusable scratch vector from the front in original order, preserving near-chunk priority without a new allocation. Existing manager priority tests cover the source ordering; the runtime change is awaiting CI.
 - Worker review confirms the mesh result channel is bounded to one completed mesh per worker, workers only hold the receiver mutex while waiting for/taking a job, meshing runs outside that lock, and shutdown closes the result receiver/task sender after signaling cooperative cancellation. Generation shutdown first cancels streaming tokens before joining workers. Source audit is not a substitute for stress/failure-injection or device timing tests.
 
 
