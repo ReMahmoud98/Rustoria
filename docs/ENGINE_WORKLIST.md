@@ -295,7 +295,7 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 ### 0. Baseline and change control
 - [x] Confirm the working branch and PR head; keep PR #1 open as Draft and unmerged.
 - [x] Confirm the latest CI baseline: Rust tests, Android JVM tests, SAF instrumentation-source compilation, ARMv7/x86_64 native ABI/JNI checks pass; APK packaging is skipped.
-- [x] At the start of this work session, re-read the current PR head, worklist, changed files, and latest CI; current checkpoint: `093defdab34771424a96f8f9ad6d54f14e1753a9`.
+- [x] At the start of the latest work session, re-read the current PR head, worklist, changed files, and latest CI; checkpoint before this documentation update: `8e7d684ba295d8dcb4dd7abb7cd5da80df1b28d3`.
 
 ### 1. SAF persistence and recovery correctness
 - [ ] Re-audit `AtomicDocumentReplacement` state transitions: target only, temp only, backup only, target+backup, temp+target, and temp+backup combinations.
@@ -399,7 +399,7 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - No ARMv7 runtime performance figures are claimed: target-device frame-time, PSS/RSS, thermal, battery, chunk generation, and world-load measurements remain pending.
 
 ### Current gate status
-- Source/CI baseline: PASS at PR head `093defdab34771424a96f8f9ad6d54f14e1753a9` in CI run `47333895616` (Rust formatting/check/Clippy/tests, Android JVM tests, SAF instrumentation-source compilation, ARMv7/x86_64 native builds, ELF/JNI export checks). APK packaging was skipped as intended.
+- Source/CI baseline: PASS at PR head `8e7d684ba295d8dcb4dd7abb7cd5da80df1b28d3` in CI run `47335222068` after retrying a transient Maven Central HTTP 429 dependency-download failure. Rust formatting/check/Clippy/tests, Android JVM tests, SAF instrumentation-source compilation, ARMv7/x86_64 native builds, ELF/JNI export checks all passed. APK packaging was skipped as intended.
 - SAF source-level recovery/size-bound regression coverage: PASS in CI; SAF instrumentation execution and process-death recovery: NOT RUN — requires Android device/emulator.
 - Android permission lifecycle instrumentation, JNI/GLES lifecycle, and concurrent teardown on device: NOT RUN — requires Android device.
 - ARMv7 performance/thermal measurements: NOT RUN — requires the target device and a diagnostic build.
@@ -416,3 +416,13 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - Latest observed CI run `47333895616` passed all four applicable jobs: Rust checks, ARMv7/x86_64 native ABI + ELF/JNI checks, Android JVM tests plus SAF instrumentation-source compilation. The APK job was skipped.
 - This remains source/host validation only. The SAF instrumentation suite has not been executed against a physical Android device or OEM DocumentsProvider; provider-specific rename semantics, actual process-death recovery, low-storage behavior, and revoked-grant lifecycle remain open device/provider gates.
 - Phase 1 is therefore still open. Continue with Android storage lifecycle edge cases, then JNI/GLES/workers; do not build an APK until source/CI gates are closed and explicit build authorization is received.
+
+
+## Session checkpoint — storage lifecycle and JNI boundary audit (2026-12-04)
+
+- Confirmed CI run `47335222068` completed successfully on commit `8e7d684ba295d8dcb4dd7abb7cd5da80df1b28d3`. The first Android JVM/instrumentation compile attempt failed only because Maven Central returned HTTP 429 for uncached dependencies; retrying the failed job succeeded. Rust and ARMv7/x86_64 ABI/ELF/JNI jobs were green on the original attempt. APK packaging remained skipped.
+- Continued the SAF permission lifecycle source audit: persisted read/write grant checks, revoked-grant reporting, re-selection, and new-grant-before-old-grant-release ordering were reviewed. Existing instrumentation source covers simulated provider denial/reselection and read-only/sync failures, but not a real OEM provider or low-storage volume.
+- Re-checked process-wide SAF transaction locking: ordinary reads/writes/listing acquire the shared reentrant lock; Rust snapshot transactions hold it from begin through end on the same synchronous JNI-calling thread. The JNI adapters clear pending Java exceptions before calling the unlock method and report unlock failure instead of hiding a potentially stranded lock.
+- Re-audited the NativeTerrainBridge Java API and Rust JNI exports: direct-buffer capacity and output-array length checks, bounded mesh slice, synchronous buffer lifetime, session mutex serialization, frame/memory array lengths, JNI array conversion, and owner-thread close constraints. No new confirmed Java/native lifetime or bounds defect was established in this source pass.
+- JNI teardown and owner-thread behavior still require runtime stress on device; source inspection does not establish concurrent native-destroy safety outside the serialized Java API contract. No global JNI references or retained direct-buffer pointers were found in the reviewed bridge path.
+- Current status: SAF source-level review and JNI source audit advanced; Android real-provider/process-death tests, low-storage/provider disappearance, JNI repeated init/close and concurrent teardown, GLES driver/context-loss tests, worker stress, and ARMv7 performance/thermal measurements remain open or hardware-blocked. No APK was built and PR #1 remains Draft/unmerged.
