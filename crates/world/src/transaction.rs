@@ -492,7 +492,7 @@ mod tests {
         ));
         assert_eq!(storage.manifests.last().unwrap(), &old_manifest);
         let (_, chunks) = load_committed_snapshot(&mut storage).unwrap();
-        assert_eq!(chunks[0].get(1, 2, 3), Block::STONE);
+        assert_eq!(chunks[0].get(1, 2, 3), Some(Block::STONE));
     }
 
     #[test]
@@ -508,7 +508,7 @@ mod tests {
         ));
         assert_eq!(storage.manifests.last().unwrap(), &old_manifest);
         let (_, chunks) = load_committed_snapshot(&mut storage).unwrap();
-        assert_eq!(chunks[0].get(1, 2, 3), Block::STONE);
+        assert_eq!(chunks[0].get(1, 2, 3), Some(Block::STONE));
     }
 
     #[test]
@@ -647,7 +647,7 @@ mod tests {
         let position = ChunkPosition { x: 0, z: 0 };
         let bytes = Chunk::new(position).to_bytes();
         let duplicate = WorldSnapshot {
-            metadata: metadata().to_bytes(),
+            metadata: metadata().to_bytes().to_vec(),
             chunks: vec![(position, bytes.clone()), (position, bytes.clone())],
         };
         let mut storage = MemoryGenerationStorage::default();
@@ -658,7 +658,7 @@ mod tests {
         assert!(storage.metadata.is_empty());
 
         let wrong = WorldSnapshot {
-            metadata: metadata().to_bytes(),
+            metadata: metadata().to_bytes().to_vec(),
             chunks: vec![(
                 position,
                 Chunk::new(ChunkPosition { x: 1, z: 0 }).to_bytes(),
