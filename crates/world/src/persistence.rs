@@ -276,16 +276,16 @@ mod tests {
                 .collect())
         }
 
-        fn with_transaction<R>(
+        fn with_transaction<R, E>(
             &mut self,
-            operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
-        ) -> Result<R, Self::Error> {
+            operation: impl FnOnce(&mut Self) -> Result<R, E>,
+        ) -> Result<Result<R, E>, Self::Error> {
             assert!(!self.transaction_active);
             self.transaction_active = true;
             self.transactions_started += 1;
             let result = operation(self);
             self.transaction_active = false;
-            result
+            Ok(result)
         }
     }
 
