@@ -70,6 +70,7 @@ public final class WorldDocumentStorageInstrumentedTest {
             TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
             TestDocumentsProvider.setFailure(context, "test-null-install", false);
             TestDocumentsProvider.setNullChunkDisplayName(context, false);
+            TestDocumentsProvider.setTruncateMetadataOnRead(context, false);
         } finally {
             if (treeUri != null) {
                 context.revokeUriPermission(
@@ -107,6 +108,20 @@ public final class WorldDocumentStorageInstrumentedTest {
         assertTrue(names.contains("chunk_-12_34.rstc"));
         assertFalse(names.contains("world.rstw.tmp"));
         assertFalse(names.contains("world.rstw.bak"));
+    }
+
+    @Test
+    public void metadataReadRejectsTruncatedProviderDocument() throws Exception {
+        storage.writeMetadata(metadataBytes(29));
+        TestDocumentsProvider.setTruncateMetadataOnRead(context, true);
+        try {
+            storage.readMetadata();
+            fail("Expected truncated metadata document to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("truncated"));
+        } finally {
+            TestDocumentsProvider.setTruncateMetadataOnRead(context, false);
+        }
     }
 
     @Test
