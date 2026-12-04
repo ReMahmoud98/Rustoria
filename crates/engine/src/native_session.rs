@@ -9,7 +9,7 @@ use std::collections::{HashMap, VecDeque};
 use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig};
 
 use crate::{
-    FrameMetrics, FrameTimeWindow, FrameBudgetController, FrameWorkBudget, PerformanceSettings,
+    FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
     TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
     MAX_PACKED_MESH_BYTES_PER_CHUNK,
 };
@@ -17,8 +17,7 @@ use crate::{
 /// Native preview GPU budget, kept in sync with the Android GLES renderer.
 pub const MAX_GPU_MESH_BYTES: usize = 24 * 1024 * 1024;
 /// Keep one maximum-sized replacement slot free under the fixed GPU budget.
-pub const MAX_GPU_RESIDENT_CHUNKS: usize =
-    MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_BYTES_PER_CHUNK - 1;
+pub const MAX_GPU_RESIDENT_CHUNKS: usize = MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_BYTES_PER_CHUNK - 1;
 const MAX_PENDING_GPU_REMOVALS: usize = MAX_GPU_RESIDENT_CHUNKS;
 
 /// One native world session. All methods require exclusive mutable access,
@@ -180,7 +179,10 @@ impl NativeTerrainSession {
             if self.uploaded_mesh_revisions.get(&position).copied() == Some(revision) {
                 continue;
             }
-            if self.runtime.copy_mesh_vertices_packed(position, &mut self.upload_scratch) {
+            if self
+                .runtime
+                .copy_mesh_vertices_packed(position, &mut self.upload_scratch)
+            {
                 self.pending_mesh_uploads.insert(position, revision);
                 return Some(consume(position, &self.upload_scratch));
             }
@@ -240,7 +242,8 @@ impl NativeTerrainSession {
         if !(4_000_000..=250_000_000).contains(&frame_interval_ns) {
             return false;
         }
-        self.frame_metrics.record(frame_interval_ns as f32 / 1_000_000.0)
+        self.frame_metrics
+            .record(frame_interval_ns as f32 / 1_000_000.0)
     }
 
     /// Rolling display-frame interval metrics; these are pacing estimates, not GPU timings.
@@ -281,8 +284,7 @@ mod tests {
     fn gpu_resident_limit_preserves_one_full_replacement_slot() {
         assert_eq!(MAX_GPU_RESIDENT_CHUNKS, 15);
         assert!(
-            (MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK
-                <= MAX_GPU_MESH_BYTES
+            (MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK <= MAX_GPU_MESH_BYTES
         );
         assert_eq!(MAX_GPU_MESH_BYTES, 24 * 1024 * 1024);
     }
@@ -305,7 +307,10 @@ mod tests {
         session.tick(ChunkPosition::default());
 
         assert_eq!(session.mesh_positions.len(), MAX_GPU_RESIDENT_CHUNKS);
-        assert!(session.mesh_positions.iter().all(|position| position.x.abs() <= 7));
+        assert!(session
+            .mesh_positions
+            .iter()
+            .all(|position| position.x.abs() <= 7));
         assert!(session.mesh_positions.contains(&ChunkPosition::default()));
     }
 
@@ -326,7 +331,10 @@ mod tests {
         let far = ChunkPosition { x: 100, z: 0 };
         session.runtime.meshes.insert(
             far,
-            crate::renderer::ChunkMesh { vertices: Vec::new(), indices: Vec::new() },
+            crate::renderer::ChunkMesh {
+                vertices: Vec::new(),
+                indices: Vec::new(),
+            },
         );
         session.runtime.mesh_revisions.insert(far, 1);
         session.uploaded_mesh_revisions.insert(far, 1);
@@ -344,24 +352,28 @@ mod tests {
             let position = ChunkPosition { x, z: 0 };
             session.runtime.meshes.insert(
                 position,
-                crate::renderer::ChunkMesh { vertices: Vec::new(), indices: Vec::new() },
+                crate::renderer::ChunkMesh {
+                    vertices: Vec::new(),
+                    indices: Vec::new(),
+                },
             );
             session.runtime.mesh_revisions.insert(position, 1);
         }
         let far = ChunkPosition { x: 100, z: 0 };
         session.runtime.meshes.insert(
             far,
-            crate::renderer::ChunkMesh { vertices: Vec::new(), indices: Vec::new() },
+            crate::renderer::ChunkMesh {
+                vertices: Vec::new(),
+                indices: Vec::new(),
+            },
         );
         session.runtime.mesh_revisions.insert(far, 1);
         session.uploaded_mesh_revisions.insert(far, 1);
         for index in 0..MAX_PENDING_GPU_REMOVALS {
-            session
-                .pending_gpu_removals
-                .push_back(ChunkPosition {
-                    x: 1_000 + index as i32,
-                    z: 0,
-                });
+            session.pending_gpu_removals.push_back(ChunkPosition {
+                x: 1_000 + index as i32,
+                z: 0,
+            });
         }
 
         session.tick(ChunkPosition::default());
@@ -490,11 +502,8 @@ mod tests {
             });
         }
 
-        let upload_budget = session.tick_with_frame_interval(
-            ChunkPosition::default(),
-            16_666_667,
-            16_666_667,
-        );
+        let upload_budget =
+            session.tick_with_frame_interval(ChunkPosition::default(), 16_666_667, 16_666_667);
 
         assert_eq!(session.pending_gpu_removals.len(), MAX_PENDING_GPU_REMOVALS);
         assert_eq!(upload_budget, 0);
