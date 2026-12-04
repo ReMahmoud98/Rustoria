@@ -46,8 +46,8 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Run Android storage transaction unit tests
-        run: gradle --no-daemon :android:app:testDebugUnitTest
+      - name: Run Android storage transaction unit tests and compile SAF instrumentation
+        run: gradle --no-daemon :android:app:testDebugUnitTest :android:app:compileDebugAndroidTestJavaWithJavac
 
   android-native-check:
     name: Android ARMv7 and x86_64 native ABI checks (no APK)
