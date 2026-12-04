@@ -122,8 +122,9 @@ public final class WorldDocumentStorageInstrumentedTest {
         try {
             device.dumpWindowHierarchy(output);
         } catch (IOException error) {
-            output.write(("Unable to dump picker hierarchy: " + error).getBytes(
-                    java.nio.charset.StandardCharsets.UTF_8));
+            byte[] message = ("Unable to dump picker hierarchy: " + error).getBytes(
+                    java.nio.charset.StandardCharsets.UTF_8);
+            output.write(message, 0, message.length);
         }
         return new String(output.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
     }
