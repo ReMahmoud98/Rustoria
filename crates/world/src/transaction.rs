@@ -48,14 +48,14 @@ pub trait GenerationWorldStorage {
     /// Backends shared by multiple session objects should override this hook
     /// with a world-scoped writer lock. The default is suitable for exclusive
     /// in-memory/test storage already borrowed mutably by one caller.
-    fn with_transaction<R>(
+    fn with_transaction<R, E>(
         &mut self,
-        operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
-    ) -> Result<R, Self::Error>
+        operation: impl FnOnce(&mut Self) -> Result<R, E>,
+    ) -> Result<Result<R, E>, Self::Error>
     where
         Self: Sized,
     {
-        operation(self)
+        Ok(operation(self))
     }
 }
 
@@ -138,7 +138,9 @@ pub fn commit_snapshot<S: GenerationWorldStorage>(
     generation: u64,
     snapshot: &WorldSnapshot,
 ) -> Result<WorldManifest, SnapshotCommitError<S::Error>> {
-    storage.with_transaction(|storage| commit_snapshot_inner(storage, generation, snapshot))
+    storage
+        .with_transaction(|storage| commit_snapshot_inner(storage, generation, snapshot))
+        .map_err(SnapshotCommitError::Storage)?
 }
 
 fn commit_snapshot_inner<S: GenerationWorldStorage>(
@@ -380,10 +382,10 @@ mod tests {
             Ok(())
         }
 
-        fn with_transaction<R>(
+        fn with_transaction<R, E>(
             &mut self,
-            operation: impl FnOnce(&mut Self) -> Result<R, Self::Error>,
-        ) -> Result<R, Self::Error> {
+            operation: impl FnOnce(&mut Self) -> Result<R, E>,
+        ) -> Result<Result<R, E>, Self::Error> {
             if self.transaction_active {
                 return Err("nested snapshot transaction");
             }
@@ -391,7 +393,7 @@ mod tests {
             self.transactions_started += 1;
             let result = operation(self);
             self.transaction_active = false;
-            result
+            Ok(result)
         }
     }
 
