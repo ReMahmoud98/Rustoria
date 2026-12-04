@@ -208,3 +208,13 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [x] CI run `47302496924` passed the host, Android JVM, ARMv7/x86_64 native compile, and ELF/JNI export checks; APK packaging remained skipped.
 - [x] CI run `47306293751` also passed formatting, workspace check, Clippy, all Rust tests, Android JVM unit tests, ARMv7/x86_64 native builds, and ELF/JNI export verification after direct-buffer packing changes. APK packaging remained skipped.
 - [ ] No real DocumentsProvider integration, GLES instrumentation, target-device profiling, FPS/RAM measurement, or thermal test has been performed.
+
+
+## Phase F follow-up: EGL lifecycle source audit (2026-12-04)
+
+- Re-reviewed the complete `GlesPreviewActivity` lifecycle and renderer path, `NativeTerrainBridge`, JNI session creation/destruction, and `NativeTerrainSession` GPU residency/removal semantics.
+- Confirmed against the Android `GLSurfaceView` implementation that queued GL-thread events are drained before the paused-state EGL teardown. Therefore the current `queueEvent(renderer::pauseSession)` followed by `surface.onPause()` ordering releases the native session and GL-owned resources while the context is still current; no ordering change was warranted.
+- Confirmed that context recreation invokes `onSurfaceCreated` and invalidates old-context GL names; the renderer closes the prior native session, resets stale GPU handles/accounting without trying to delete names from the lost context, then creates a new session and shader program.
+- Rechecked direct-buffer upload retry behavior, acknowledgement ordering, GPU removal acknowledgement, replacement-buffer accounting, and retired-buffer backpressure. No additional source defect was established, so no speculative renderer changes were made.
+- Remaining validation gap: the current automated push CI has no EGL/GLES instrumentation job. The manual Android job packages APKs and runs the SAF instrumentation suite; it is intentionally not dispatched during this source-repair phase. Context-loss/wake-resume, shader/link failure handling, real device GLES behavior, and target ARMv7 frame/memory/thermal measurements remain unverified.
+- CI run `47308069601` for current `main` commit `53373d32a7988cb0071b0524553cf29efd8456f1` passed formatting, workspace check, Clippy, all Rust tests, Android JVM tests, ARMv7 and x86_64 native builds, and ELF/JNI export checks. The Android APK job was skipped; no APK was built.
