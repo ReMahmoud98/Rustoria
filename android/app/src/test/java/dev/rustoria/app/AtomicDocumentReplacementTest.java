@@ -165,6 +165,27 @@ public final class AtomicDocumentReplacementTest {
     }
 
     @Test
+    public void recoveryRejectsTargetAndBackupPairWithoutChangingEither() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        byte[] targetBytes = new byte[] {9, 9, 9};
+        byte[] backupBytes = OLD_DATA.clone();
+        ops.documents.put(TARGET, new Document(TARGET, targetBytes));
+        ops.documents.put(TARGET + ".bak", new Document(TARGET + ".bak", backupBytes));
+
+        try {
+            new AtomicDocumentReplacement<>(ops).recover(TARGET);
+            fail("Expected ambiguous target/backup recovery to be rejected");
+        } catch (IOException expected) {
+            assertEquals("Both the save file and its recovery backup exist; "
+                    + "refusing to replace either until the pair can be verified safely.",
+                    expected.getMessage());
+        }
+
+        assertArrayEquals(targetBytes, ops.documents.get(TARGET).bytes);
+        assertArrayEquals(backupBytes, ops.documents.get(TARGET + ".bak").bytes);
+    }
+
+    @Test
     public void recoveryRestoresBackupAndIsIdempotent() throws Exception {
         FakeOperations ops = new FakeOperations();
         ops.documents.put(TARGET + ".bak", new Document(TARGET + ".bak", OLD_DATA));
