@@ -113,7 +113,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Phase B implementation notes (validation pending)
 - Direct-buffer mesh packing, native session retry/acknowledgement tests, and the 96-entry CPU mesh-position scratch reservation passed host validation. CI run `47306293751` passed formatting, workspace check, Clippy, all Rust tests, Android JVM unit tests, ARMv7/x86_64 native builds, and ELF/JNI export checks; the APK job was skipped as intended.
-- The JNI mesh-upload path now writes packed XYZ/RGB bytes directly into the Java-owned direct ByteBuffer slice while the native session mutex protects the source mesh. This removes the 1.5 MB Rust staging Vec and the second full-payload copy; a regression test verifies index order, exact byte count, untouched tail bytes, and too-small output rejection. The session's chunk-position scratch now reserves the full 96-chunk CPU mesh set up front, avoiding a first-growth allocation on the GL thread. CI validation is pending.
+- The JNI mesh-upload path now writes packed XYZ/RGB bytes directly into the Java-owned direct ByteBuffer slice while the native session mutex protects the source mesh. This removes the 1.5 MB Rust staging Vec and the second full-payload copy; regression tests verify index order, exact byte count, untouched tail bytes, and too-small output rejection. The session's chunk-position scratch now reserves the full 96-chunk CPU mesh set up front, avoiding a first-growth allocation on the GL thread. These changes passed host, Android JVM, ARMv7/x86_64 native, and JNI export CI in run `47306293751`.
 
 - Source review confirmed the GLES renderer uses the reusable direct-buffer path; the unused Java byte-array wrapper and matching JNI entry point were removed to eliminate an accidental allocating transfer path.
 - The direct-buffer JNI path checks Java array length, direct-buffer capacity, and non-null address. The native session lock protects the source mesh while Rust packs directly into Java's lazily allocated, reusable 1.5 MB direct buffer; the intermediate Rust upload Vec and its full-size copy have been removed.
@@ -140,7 +140,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Phase D implementation notes (validation pending)
 - Mesh-worker submission semantics were rechecked: `try_submit` uses a compact error enum and drops a rejected immutable snapshot, while `TerrainRuntime` retains and requeues the affected chunk coordinates so the snapshot is recaptured on retry. Corrected the worker API documentation to describe this accurately; no mesh work is lost on queue saturation.
-- Runtime review found generation jobs were collected in nearest-first order by `ChunkStreamingManager` but dispatched with `Vec::pop()`, reversing each submitted batch. Dispatch now drains the reusable scratch vector from the front in original order, preserving near-chunk priority without a new allocation. Existing manager priority tests cover the source ordering; the runtime change is awaiting CI.
+- Runtime review found generation jobs were collected in nearest-first order by `ChunkStreamingManager` but dispatched with `Vec::pop()`, reversing each submitted batch. Dispatch now drains the reusable scratch vector from the front in original order, preserving near-chunk priority without a new allocation. The manager priority tests and runtime changes passed CI runs `47305157033` and `47306293751`.
 - Worker review confirms the mesh result channel is bounded to one completed mesh per worker, workers only hold the receiver mutex while waiting for/taking a job, meshing runs outside that lock, and shutdown closes the result receiver/task sender after signaling cooperative cancellation. Generation shutdown first cancels streaming tokens before joining workers. Source audit is not a substitute for stress/failure-injection or device timing tests.
 
 
@@ -152,10 +152,10 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - StreamingConfig normalizes view radius, preload margin, resident-chunk count (hard cap 1,024), and generation concurrency (hard cap 4) before allocations. The maximum-integer boundary test passed in host CI run `47306293751`.
 - ParticleSystem and MeshBuildQueue now clamp caller-supplied capacities before their initial allocations (16,384 particles and 8,192 queued mesh positions maximum). Runtime mesh-result scratch capacity was reduced to match the newly bounded result channel.
 - Memory reporting is explicitly documented as CPU payload estimation rather than RSS/PSS: it uses vector capacities and bounded worker estimates, while excluding runtime scratch, map/deque metadata, allocator fragmentation, thread stacks, Java-owned direct-buffer memory, and GPU-driver allocations. Those exclusions remain part of the device profiling checklist.
-- Mesh snapshot revisions and epoch checks remain in place; the complete cancellation/eviction race audit and worker shutdown timing still require focused tests.
+- Mesh snapshot revisions and epoch checks remain in place. Deterministic cancellation, stale-result, queue saturation, and eviction tests passed in host CI run `47306293751`; high-contention stress and Android worker-shutdown timing remain unverified.
 
 ## Phase E implementation notes (validation pending)
-- JNI transaction review found both Android storage adapters returned the inner domain error when `endWorldTransaction()` failed as well, hiding the more serious lock-release failure. Both adapters now prioritize and propagate the unlock/storage error so a possibly stranded process-wide lock is never reported as an ordinary domain failure. If the operation panics and unlock also fails, both failures are now included in the reported storage error. The prior domain error is discarded in the dual-error result case; CI validation is pending. The host, Android JVM, ARMv7/x86_64 compile, and JNI export checks passed in run `47305622434`.
+- JNI transaction review found both Android storage adapters returned the inner domain error when `endWorldTransaction()` failed as well, hiding the more serious lock-release failure. Both adapters now prioritize and propagate the unlock/storage error so a possibly stranded process-wide lock is never reported as an ordinary domain failure. If the operation panics and unlock also fails, both failures are now included in the reported storage error. The prior domain error is discarded in the dual-error result case. Host, Android JVM, ARMv7/x86_64 compile, and JNI export checks passed in run `47305622434`.
 - The first CI pass after the JNI change caught two rustfmt brace-layout differences in the mirrored transaction branches; both were corrected. Follow-up run `47305447561` passed formatting, workspace check, Clippy, all Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and ELF/JNI export checks. The panic-plus-unlock-failure reporting follow-up was then added and validated by run `47305622434`, which also passed all jobs; APK packaging remained skipped.
 - The ARMv7 smoke run exposed a `WorldSnapshot` metadata type mismatch (`[u8; 19]` versus `Vec<u8>`); `WorldSnapshot::from_world` now converts the fixed-size metadata bytes with `to_vec()`.
 - The storage transaction hook was redesigned to keep backend/lock failures separate from domain-operation failures: it returns `Result<Result<R, E>, StorageError>`. Legacy persistence and snapshot callers now map the outer storage error while preserving their typed inner errors; both Android JNI adapters and the in-memory transaction test backend were updated to the new contract.
@@ -192,9 +192,9 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Phase F source preparation notes (not validated)
 
-- CI's ARMv7 and x86_64 ELF inspection now checks every declared NativeTerrainBridge JNI export, not only the smoke-test symbol. The workflow still must be executed after source repair completion.
+- CI's ARMv7 and x86_64 ELF inspection checks every declared NativeTerrainBridge JNI export, not only the smoke-test symbol. The check passed in run `47306293751`; APK assembly and device validation remain separate gates.
 - The release profile remains thin-LTO/one-codegen-unit with aborting panics and stripped symbols; the ARMv7 linker target is API 24 and the Android app minSdk is 24.
-- No ABI build, APK assembly, emulator run, target-device profiling, FPS/memory measurement, or power/thermal test has been run.
+- ARMv7/x86_64 native ABI builds and JNI export checks passed in run `47306293751`. No APK assembly, emulator run, target-device profiling, FPS/memory measurement, or power/thermal test has been performed.
 
 ## Current checkpoint
 
@@ -202,7 +202,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [x] GPU preview residency is limited to the 15 nearest chunks under a 24 MiB VBO budget, with one full replacement slot, transactional deletion, and bounded retired-handle retries.
 - [x] Worker shutdown is cooperative for generation and greedy-mesh work; worker results are backpressured, and mesh-queue overflow triggers a batched authoritative rescan instead of dropping work.
 - [x] Streaming, particle, mesh-queue, save-queue, snapshot, manifest, filesystem, JNI, and SAF input/allocation limits have explicit bounds; SAF snapshot writes are serialized across storage instances.
-- [ ] Phases A–E remain source-audit/integration work until their focused tests and Android SAF/GLES failure scenarios are executed.
+- [ ] Phases A–E have passed the focused host/Android JVM/native CI gates where applicable; they remain open for real Android SAF/GLES failure scenarios and device lifecycle validation.
 - [ ] Phase F profiling on target ARMv7 hardware has not started.
 - [x] CI run `47302496924` passed the host, Android JVM, ARMv7/x86_64 native compile, and ELF/JNI export checks; APK packaging remained skipped.
 - [x] CI run `47306293751` also passed formatting, workspace check, Clippy, all Rust tests, Android JVM unit tests, ARMv7/x86_64 native builds, and ELF/JNI export verification after direct-buffer packing changes. APK packaging remained skipped.
