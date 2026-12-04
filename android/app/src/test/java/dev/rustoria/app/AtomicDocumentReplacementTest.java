@@ -47,6 +47,13 @@ public final class AtomicDocumentReplacementTest {
         }
 
         @Override
+        public void validate(Document document, String name) throws IOException {
+            if (document.bytes.length != 3) {
+                throw new IOException("injected invalid document contents");
+            }
+        }
+
+        @Override
         public Document createAndWrite(String name, byte[] bytes) throws IOException {
             if (failStage) throw new IOException("injected stage failure");
             Document document = new Document(name, bytes);
@@ -209,6 +216,41 @@ public final class AtomicDocumentReplacementTest {
 
         assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
         assertArrayEquals(OLD_DATA, ops.documents.get(TARGET + ".bak").bytes);
+    }
+
+    @Test
+    public void replacementRejectsTruncatedTargetBeforeStaging() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        byte[] truncated = new byte[] {1};
+        ops.documents.put(TARGET, new Document(TARGET, truncated));
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected invalid existing target to be rejected");
+        } catch (IOException expected) {
+            assertEquals("injected invalid document contents", expected.getMessage());
+        }
+
+        assertArrayEquals(truncated, ops.documents.get(TARGET).bytes);
+        assertFalse(ops.documents.containsKey(TARGET + ".tmp"));
+    }
+
+    @Test
+    public void recoveryRejectsTruncatedBackupWithoutRenamingIt() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        byte[] truncated = new byte[] {1};
+        ops.documents.put(TARGET + ".bak",
+                new Document(TARGET + ".bak", truncated));
+
+        try {
+            new AtomicDocumentReplacement<>(ops).recover(TARGET);
+            fail("Expected truncated backup to be rejected");
+        } catch (IOException expected) {
+            assertEquals("injected invalid document contents", expected.getMessage());
+        }
+
+        assertNull(ops.documents.get(TARGET));
+        assertArrayEquals(truncated, ops.documents.get(TARGET + ".bak").bytes);
     }
 
     @Test
