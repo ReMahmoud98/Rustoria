@@ -85,8 +85,9 @@ public final class WorldDocumentStorageInstrumentedTest {
     private static Uri selectTreeThroughSystemPicker() throws Exception {
         TestStoragePickerActivity.resetResult();
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        Intent helperActivity = new Intent(context, TestStoragePickerActivity.class);
         try (ActivityScenario<TestStoragePickerActivity> ignored =
-                     ActivityScenario.launch(TestStoragePickerActivity.class)) {
+                     ActivityScenario.launch(helperActivity)) {
             UiObject2 useFolder = device.wait(
                     Until.findObject(By.text("Use this folder")), PICKER_TIMEOUT_MS);
             if (useFolder == null) {
