@@ -1,5 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
+        <!-- Keep the SAF fixture in the debug target APK, not the separate test APK.
+             DocumentsUI discovers providers from installed app packages and grants the
+             selected tree back to the target application under test. -->
         <provider
             android:name="dev.rustoria.app.TestDocumentsProvider"
             android:authorities="dev.rustoria.app.test.documents"

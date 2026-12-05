@@ -104,6 +104,11 @@ public final class WorldDocumentStorageInstrumentedTest {
             throw new AssertionError("The test DocumentsProvider is not registered in the installed "
                     + "androidTest APK (authority=" + TestDocumentsProvider.AUTHORITY + ")");
         }
+        if (!context.getPackageName().equals(provider.packageName)) {
+            throw new AssertionError("The SAF fixture must be installed in the target app package; "
+                    + "provider package=" + provider.packageName
+                    + ", target package=" + context.getPackageName());
+        }
         if (!provider.exported
                 || !"android.permission.MANAGE_DOCUMENTS".equals(provider.readPermission)
                 || !"android.permission.MANAGE_DOCUMENTS".equals(provider.writePermission)) {
