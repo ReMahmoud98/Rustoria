@@ -258,70 +258,27 @@ jobs:
             set +e
             gradle --no-daemon :android:app:connectedDebugAndroidTest > connected-test.log 2>&1
             status=$?
-            echo "SAF_TEST_EXIT=$status" > connected-exit.txt
-            tail -n 60 connected-test.log
+            tail -n 40 connected-test.log
             exit $status
 
-      - name: Publish SAF instrumentation diagnostics
+      - name: Publish SAF instrumentation failure
         if: always()
         shell: bash
         run: |
-          LOG=connected-test.log
-          {
-            echo "### SAF instrumentation diagnostics"
-            echo ""
-            echo "- evidence of the emulator step: \`$(cat connected-exit.txt 2>/dev/null || echo 'no exit marker recorded')\`"
-            echo "- adb devices: \`$(adb devices 2>/dev/null | tr '\n' ' ')\`"
-            echo ""
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          if [ -f "$LOG" ]; then
-            {
-              echo "#### connected-test.log failure lines"
-              echo ""
-              echo '```'
-              grep -nE 'AssertionError|FAILED|INSTRUMENTATION|Exception|Tests on|Starting [0-9]+ tests' "$LOG" | head -n 60 || true
-              echo '```'
-              echo ""
-            } >> "$GITHUB_STEP_SUMMARY"
-          else
+          if [ ! -f connected-test.log ]; then
             echo "_connected-test.log was not created, so Gradle never ran on the emulator._" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
-
-          python3 - >> "$GITHUB_STEP_SUMMARY" <<'PY' || true
-          import glob, xml.etree.ElementTree as ET
-          print("#### Android test results")
-          print("")
-          found = False
-          for path in sorted(glob.glob("android/app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True)):
-              try:
-                  root = ET.parse(path).getroot()
-              except Exception as exc:
-                  print(f"- could not read {path}: {exc}")
-                  continue
-              for case in root.iter("testcase"):
-                  for failure in list(case.findall("failure")) + list(case.findall("error")):
-                      found = True
-                      message = (failure.text or failure.get("message") or "").strip()
-                      print(f"- **{case.get('classname')}.{case.get('name')}**")
-                      print("")
-                      print("  ```")
-                      for line in message.splitlines()[:60]:
-                          print("  " + line)
-                      print("  ```")
-                      print("")
-          if not found:
-              print("- No failing test cases were recorded; instrumentation did not report a device-side failure.")
-          PY
-
-          if [ -f "$LOG" ]; then
-            message=$(grep -m1 -A6 'AssertionError' "$LOG" | tr '\n' ' ' | cut -c1-900)
-            if [ -n "$message" ]; then
-              echo "::error title=SAF instrumentation failure::${message}"
-            else
-              echo "::error title=SAF instrumentation failure::connectedDebugAndroidTest failed; see the step summary for the captured output."
-            fi
-          fi
+          {
+            echo "### SAF instrumentation failure"
+            echo ""
+            echo '```'
+            grep -E 'FAILED|AssertionError|INSTRUMENTATION|Tests on' connected-test.log | head -n 20
+            tail -n 15 connected-test.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          message=$(grep -m1 -A4 -E 'AssertionError|FAILED' connected-test.log | tr '\n' ' ' | cut -c1-600)
+          echo "::error title=SAF instrumentation failure::${message:-connectedDebugAndroidTest failed; see the step summary.}"
 
       - name: Verify APK, packaged ELF, and debug signature
         if: always()
