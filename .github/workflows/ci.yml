@@ -46,8 +46,8 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Run Android storage transaction unit tests
-        run: gradle --no-daemon :android:app:testDebugUnitTest
+      - name: Run Android storage transaction unit tests and compile SAF instrumentation
+        run: gradle --no-daemon :android:app:testDebugUnitTest :android:app:compileDebugAndroidTestJavaWithJavac
 
   android-native-check:
     name: Android ARMv7 and x86_64 native ABI checks (no APK)
@@ -115,11 +115,27 @@ jobs:
             grep -q "$method(" "$BRIDGE"
           done
 
+          MAIN_ACTIVITY_JNI_SYMBOLS=(
+            Java_dev_rustoria_app_MainActivity_nativeSmoke
+            Java_dev_rustoria_app_MainActivity_nativeStorageRoundTrip
+            Java_dev_rustoria_app_MainActivity_nativeGenerationStorageRoundTrip
+          )
+          MAIN_ACTIVITY="android/app/src/main/java/dev/rustoria/app/MainActivity.java"
+          for symbol in "${MAIN_ACTIVITY_JNI_SYMBOLS[@]}"; do
+            readelf -Ws "$LIB" | grep -q "$symbol"
+            readelf -Ws "$X86_LIB" | grep -q "$symbol"
+            method="${symbol##*_}"
+            grep -q "$method(" "$MAIN_ACTIVITY"
+          done
+
   android-armv7:
-    # APK packaging is opt-in; push/PR checks must not create APKs before release readiness.
+    # Diagnostic APK packaging and emulator instrumentation require an explicit manual dispatch.
     if: github.event_name == 'workflow_dispatch'
     name: Android ARMv7 smoke APK
     runs-on: ubuntu-latest
+    # Native builds, two APK builds and a software-emulated (TCG) boot plus the SAF
+    # instrumentation run fit comfortably here; the default 360 minutes would only hide a hang.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -163,7 +179,6 @@ jobs:
           readelf -h "$LIB" | grep -q 'Class:.*ELF32'
           readelf -h "$LIB" | grep -q 'Machine:.*ARM'
           readelf -Ws "$LIB" | grep -q 'rustoria_android_smoke_value'
-          readelf -Ws "$LIB" | grep -q 'Java_dev_rustoria_app_MainActivity_nativeSmoke'
           X86_LIB="target/x86_64-linux-android/release/librustoria_engine.so"
           test -s "$X86_LIB"
           readelf -h "$X86_LIB" | grep -q 'Class:.*ELF64'
@@ -188,6 +203,19 @@ jobs:
             readelf -Ws "$X86_LIB" | grep -q "$symbol"
             method="${symbol##*_}"
             grep -q "$method(" "$BRIDGE"
+          done
+
+          MAIN_ACTIVITY_JNI_SYMBOLS=(
+            Java_dev_rustoria_app_MainActivity_nativeSmoke
+            Java_dev_rustoria_app_MainActivity_nativeStorageRoundTrip
+            Java_dev_rustoria_app_MainActivity_nativeGenerationStorageRoundTrip
+          )
+          MAIN_ACTIVITY="android/app/src/main/java/dev/rustoria/app/MainActivity.java"
+          for symbol in "${MAIN_ACTIVITY_JNI_SYMBOLS[@]}"; do
+            readelf -Ws "$LIB" | grep -q "$symbol"
+            readelf -Ws "$X86_LIB" | grep -q "$symbol"
+            method="${symbol##*_}"
+            grep -q "$method(" "$MAIN_ACTIVITY"
           done
 
       - name: Stage native libraries for APK packaging
@@ -227,9 +255,36 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: gradle --no-daemon :android:app:connectedDebugAndroidTest
+          # Keep the full Gradle output on disk so the diagnostics step can
+          # publish the real failure reason (step logs require authentication).
+          script: |
+            set +e
+            gradle --no-daemon :android:app:connectedDebugAndroidTest > connected-test.log 2>&1
+            status=$?
+            tail -n 40 connected-test.log
+            exit $status
+
+      - name: Publish SAF instrumentation failure
+        if: always()
+        shell: bash
+        run: |
+          if [ ! -f connected-test.log ]; then
+            echo "_connected-test.log was not created, so Gradle never ran on the emulator._" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "### SAF instrumentation failure"
+            echo ""
+            echo '```'
+            grep -E 'FAILED|AssertionError|INSTRUMENTATION|Tests on' connected-test.log | head -n 20
+            tail -n 15 connected-test.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          message=$(grep -m1 -A4 -E 'AssertionError|FAILED' connected-test.log | tr '\n' ' ' | cut -c1-600)
+          echo "::error title=SAF instrumentation failure::${message:-connectedDebugAndroidTest failed; see the step summary.}"
 
       - name: Verify APK, packaged ELF, and debug signature
+        if: always()
         shell: bash
         run: |
           APK="android/app/build/outputs/apk/debug/app-debug.apk"
@@ -248,6 +303,9 @@ jobs:
           unzip -l "$APK" | grep 'lib/armeabi-v7a/librustoria_engine.so'
 
       - name: Upload ARMv7 smoke-test APK
+        # Keep the built APK downloadable even when the SAF instrumentation run fails,
+        # so the packaged game can still be installed and tried by hand.
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: rustoria-armv7-and-x86_64-smoke-apk

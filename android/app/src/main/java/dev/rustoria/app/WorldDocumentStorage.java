@@ -81,6 +81,11 @@ final class WorldDocumentStorage {
             }
 
             @Override
+            public void validate(Uri document, String name) throws IOException {
+                readDocumentBytes(document, name);
+            }
+
+            @Override
             public Uri createAndWrite(String name, byte[] bytes) throws IOException {
                 Uri document = DocumentsContract.createDocument(
                         resolver, worldDirectory, FILE_MIME, name);
@@ -242,7 +247,11 @@ final class WorldDocumentStorage {
                 int nameColumn = cursor.getColumnIndexOrThrow(
                         DocumentsContract.Document.COLUMN_DISPLAY_NAME);
                 while (cursor.moveToNext()) {
-                    Matcher matcher = CHUNK_NAME.matcher(cursor.getString(nameColumn));
+                    String displayName = cursor.getString(nameColumn);
+                    if (displayName == null) {
+                        throw new IOException("Storage provider returned a chunk entry without a display name.");
+                    }
+                    Matcher matcher = CHUNK_NAME.matcher(displayName);
                     if (matcher.matches()) {
                         final int x;
                         final int z;
@@ -251,7 +260,7 @@ final class WorldDocumentStorage {
                             z = Integer.parseInt(matcher.group(2));
                         } catch (NumberFormatException error) {
                             throw new IOException("Chunk filename contains coordinates outside the supported range: "
-                                    + cursor.getString(nameColumn), error);
+                                    + displayName, error);
                         }
                         long key = ((long) x << 32) ^ (z & 0xffff_ffffL);
                         if (!seenCoordinates.add(key)) {
@@ -281,26 +290,33 @@ final class WorldDocumentStorage {
             recoverBackup(name);
             Uri file = findFile(name);
             if (file == null) return null;
-            try (java.io.InputStream input = resolver.openInputStream(file)) {
-                if (input == null) throw new FileNotFoundException("Could not open " + name);
-                int maximum = maximumFileBytes(name);
-                java.io.ByteArrayOutputStream output =
-                        new java.io.ByteArrayOutputStream(Math.min(maximum, 8192));
-                byte[] buffer = new byte[8192];
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    if (count > maximum - output.size()) {
-                        throw new IOException("World file exceeds its format-specific size limit: " + name);
-                    }
-                    output.write(buffer, 0, count);
-                }
-                return output.toByteArray();
-            } catch (SecurityException error) {
-                throw new IOException("Permission to read " + name + " was revoked.", error);
-            }
-        
+            return readDocumentBytes(file, name);
         } finally {
             WORLD_TRANSACTION_LOCK.unlock();
+        }
+    }
+
+    private byte[] readDocumentBytes(Uri file, String name) throws IOException {
+        try (java.io.InputStream input = resolver.openInputStream(file)) {
+            if (input == null) throw new FileNotFoundException("Could not open " + name);
+            int minimum = minimumFileBytes(name);
+            int maximum = maximumFileBytes(name);
+            java.io.ByteArrayOutputStream output =
+                    new java.io.ByteArrayOutputStream(Math.min(maximum, 8192));
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (count > maximum - output.size()) {
+                    throw new IOException("World file exceeds its format-specific size limit: " + name);
+                }
+                output.write(buffer, 0, count);
+            }
+            if (output.size() < minimum) {
+                throw new IOException("World file is truncated below its format-specific minimum: " + name);
+            }
+            return output.toByteArray();
+        } catch (SecurityException error) {
+            throw new IOException("Permission to read " + name + " was revoked.", error);
         }
     }
 
@@ -388,7 +404,16 @@ final class WorldDocumentStorage {
                     DocumentsContract.Document.COLUMN_MIME_TYPE);
             Uri match = null;
             while (cursor.moveToNext()) {
-                if (!name.equals(cursor.getString(nameColumn))) continue;
+                String displayName = cursor.getString(nameColumn);
+                if (displayName == null) {
+                    throw new IOException("Storage provider returned an entry without a display name.");
+                }
+                if (!name.equals(displayName)) continue;
+                String documentId = cursor.getString(idColumn);
+                if (documentId == null || documentId.isEmpty()) {
+                    throw new IOException("Storage provider returned " + name
+                            + " without a valid document ID.");
+                }
                 boolean isDirectory = DIR_MIME.equals(cursor.getString(mimeColumn));
                 if (directory != isDirectory) {
                     throw new IOException("A storage item named " + name
@@ -398,8 +423,7 @@ final class WorldDocumentStorage {
                     throw new IOException("Storage provider returned duplicate items named "
                             + name + "; refusing an ambiguous world file.");
                 }
-                match = DocumentsContract.buildDocumentUriUsingTree(
-                        treeUri, cursor.getString(idColumn));
+                match = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId);
             }
             return match;
         } catch (SecurityException error) {

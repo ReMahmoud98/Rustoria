@@ -27,12 +27,17 @@ public final class NativeTerrainBridge implements AutoCloseable {
                 frameIntervalNanos, targetFrameNanos);
     }
 
-    /** Copies packed XYZ/RGB bytes into a reusable direct buffer; returns byte count or zero. */
+    /** Copies packed XYZ/RGB bytes into a cleared, writable direct buffer; returns byte count or zero. */
     public synchronized int nextMeshUploadInto(int[] positionOut, java.nio.ByteBuffer output) {
         requireOwnerThread();
         checkPosition(positionOut);
-        if (output == null || !output.isDirect() || output.capacity() < MAX_PACKED_MESH_BYTES_PER_CHUNK)
-            throw new IllegalArgumentException("output must be a direct buffer of at least " + MAX_PACKED_MESH_BYTES_PER_CHUNK + " bytes");
+        if (output == null || !output.isDirect() || output.isReadOnly()
+                || output.position() != 0
+                || output.limit() < MAX_PACKED_MESH_BYTES_PER_CHUNK
+                || output.capacity() < MAX_PACKED_MESH_BYTES_PER_CHUNK) {
+            throw new IllegalArgumentException("output must be cleared, writable, and direct with at least "
+                    + MAX_PACKED_MESH_BYTES_PER_CHUNK + " bytes remaining");
+        }
         return nativeNextMeshUploadInto(requireHandle(), positionOut, output);
     }
 
@@ -67,7 +72,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeRecordFrameInterval(requireHandle(), intervalNanos);
     }
 
-    /** [samples, average microseconds, worst microseconds, estimated FPS × 1000]. */
+    /** [samples, average, p50, p95, worst microseconds, estimated FPS × 1000]. */
     public synchronized int[] frameMetrics() {
         requireOwnerThread();
         return nativeFrameMetrics(requireHandle());

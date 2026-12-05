@@ -65,7 +65,16 @@ final class StorageAccess {
 
             Uri match = null;
             while (cursor.moveToNext()) {
-                if (!name.equals(cursor.getString(nameColumn))) continue;
+                String displayName = cursor.getString(nameColumn);
+                if (displayName == null) {
+                    throw new IOException("Storage provider returned an entry without a display name.");
+                }
+                if (!name.equals(displayName)) continue;
+                String documentId = cursor.getString(idColumn);
+                if (documentId == null || documentId.isEmpty()) {
+                    throw new IOException("Storage provider returned " + name
+                            + " without a valid document ID.");
+                }
                 if (!MIME_DIRECTORY.equals(cursor.getString(mimeColumn))) {
                     throw new IOException("A storage item named " + name
                             + " exists but is not a folder.");
@@ -74,8 +83,7 @@ final class StorageAccess {
                     throw new IOException("Storage provider returned duplicate folders named "
                             + name + "; refusing an ambiguous storage layout.");
                 }
-                match = DocumentsContract.buildDocumentUriUsingTree(
-                        treeUri, cursor.getString(idColumn));
+                match = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId);
             }
             if (match != null) return match;
         } catch (SecurityException error) {

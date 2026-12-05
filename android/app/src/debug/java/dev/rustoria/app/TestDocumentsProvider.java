@@ -27,19 +27,33 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class TestDocumentsProvider extends DocumentsProvider {
     static final String AUTHORITY = "dev.rustoria.app.test.documents";
-    static final String ROOT_ID = "primary:";
+    // Unique root ID so DocumentsUI can distinguish this fixture from the
+    // device's real internal-storage root.
+    static final String ROOT_ID = "rustoria-test-root";
+    // Rustoria's SAF policy only accepts the platform internal-storage tree
+    // ("primary:") or its Rustoria folder, so the fixture must expose that
+    // document ID for the selected tree.
+    static final String ROOT_DOCUMENT_ID = "primary:";
 
     private static final String ROOT_MIME = DocumentsContract.Document.MIME_TYPE_DIR;
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
     private static final Map<String, Node> NODES = new HashMap<>();
     private static volatile boolean denyAccess;
+    private static volatile boolean readOnly;
     private static volatile boolean failInstall;
     private static volatile boolean failRollback;
     private static volatile boolean failCreate;
     private static volatile boolean failWrite;
+    private static volatile boolean failSync;
+    private static ParcelFileDescriptor pendingPipeReadEnd;
     private static volatile boolean failBackupMove;
+    private static volatile boolean partialBackupMove;
+    private static volatile boolean copyBackupRecovery;
     private static volatile boolean failBackupDelete;
     private static volatile boolean nullInstall;
+    private static volatile boolean nullChunkDisplayName;
+    private static volatile boolean nullDocumentId;
+    private static volatile boolean truncateMetadataOnRead;
 
     private static final class Node {
         final String id;
@@ -72,17 +86,29 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         NODES.clear();
         NEXT_ID.set(1);
         denyAccess = false;
+        readOnly = false;
         failInstall = false;
         failRollback = false;
         failCreate = false;
         failWrite = false;
+        failSync = false;
+        if (pendingPipeReadEnd != null) {
+            try { pendingPipeReadEnd.close(); } catch (IOException ignored) { }
+            pendingPipeReadEnd = null;
+        }
         failBackupMove = false;
+        partialBackupMove = false;
+        copyBackupRecovery = false;
         failBackupDelete = false;
         nullInstall = false;
+        nullChunkDisplayName = false;
+        nullDocumentId = false;
+        truncateMetadataOnRead = false;
         File rootDir = new File(context.getCacheDir(), "documents-provider");
         deleteRecursively(rootDir);
         rootDir.mkdirs();
-        NODES.put(ROOT_ID, new Node(ROOT_ID, null, "Internal storage", ROOT_MIME, rootDir));
+        NODES.put(ROOT_DOCUMENT_ID,
+                new Node(ROOT_DOCUMENT_ID, null, "Internal storage", ROOT_MIME, rootDir));
     }
 
     static void setDenyAccess(Context context, boolean value) {
@@ -103,6 +129,24 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         callControl(context, "test-fail-rollback", extras);
     }
 
+    static void setTruncateMetadataOnRead(Context context, boolean value) {
+        Bundle extras = new Bundle();
+        extras.putBoolean("value", value);
+        callControl(context, "test-truncate-metadata-read", extras);
+    }
+
+    static void setNullChunkDisplayName(Context context, boolean value) {
+        Bundle extras = new Bundle();
+        extras.putBoolean("value", value);
+        callControl(context, "test-null-chunk-name", extras);
+    }
+
+    static void setNullDocumentId(Context context, boolean value) {
+        Bundle extras = new Bundle();
+        extras.putBoolean("value", value);
+        callControl(context, "test-null-document-id", extras);
+    }
+
     static void setFailure(Context context, String method, boolean value) {
         Bundle extras = new Bundle();
         extras.putBoolean("value", value);
@@ -110,7 +154,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     }
 
     private static void callControl(Context context, String method, Bundle extras) {
-        Uri treeUri = DocumentsContract.buildTreeDocumentUri(AUTHORITY, ROOT_ID);
+        Uri treeUri = DocumentsContract.buildTreeDocumentUri(AUTHORITY, ROOT_DOCUMENT_ID);
         Bundle result = context.getContentResolver().call(treeUri, method, null, extras);
         if (result == null) throw new IllegalStateException("Test DocumentsProvider control call failed: " + method);
     }
@@ -123,6 +167,10 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         }
         if ("test-deny-access".equals(method)) {
             denyAccess = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-read-only".equals(method)) {
+            readOnly = extras != null && extras.getBoolean("value");
             return Bundle.EMPTY;
         }
         if ("test-fail-install".equals(method)) {
@@ -141,8 +189,24 @@ public final class TestDocumentsProvider extends DocumentsProvider {
             failWrite = extras != null && extras.getBoolean("value");
             return Bundle.EMPTY;
         }
+        if ("test-fail-sync".equals(method)) {
+            failSync = extras != null && extras.getBoolean("value");
+            if (!failSync && pendingPipeReadEnd != null) {
+                try { pendingPipeReadEnd.close(); } catch (IOException ignored) { }
+                pendingPipeReadEnd = null;
+            }
+            return Bundle.EMPTY;
+        }
         if ("test-fail-backup-move".equals(method)) {
             failBackupMove = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-partial-backup-move".equals(method)) {
+            partialBackupMove = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-copy-backup-recovery".equals(method)) {
+            copyBackupRecovery = extras != null && extras.getBoolean("value");
             return Bundle.EMPTY;
         }
         if ("test-fail-backup-delete".equals(method)) {
@@ -151,6 +215,18 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         }
         if ("test-null-install".equals(method)) {
             nullInstall = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-null-chunk-name".equals(method)) {
+            nullChunkDisplayName = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-null-document-id".equals(method)) {
+            nullDocumentId = extras != null && extras.getBoolean("value");
+            return Bundle.EMPTY;
+        }
+        if ("test-truncate-metadata-read".equals(method)) {
+            truncateMetadataOnRead = extras != null && extras.getBoolean("value");
             return Bundle.EMPTY;
         }
         return super.call(method, arg, extras);
@@ -174,10 +250,13 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         MatrixCursor.RowBuilder row = cursor.newRow();
         for (String column : columns) {
             if (DocumentsContract.Root.COLUMN_ROOT_ID.equals(column)) row.add(ROOT_ID);
-            else if (DocumentsContract.Root.COLUMN_DOCUMENT_ID.equals(column)) row.add(ROOT_ID);
+            else if (DocumentsContract.Root.COLUMN_DOCUMENT_ID.equals(column)) {
+                row.add(ROOT_DOCUMENT_ID);
+            }
             else if (DocumentsContract.Root.COLUMN_TITLE.equals(column)) row.add("Test internal storage");
             else if (DocumentsContract.Root.COLUMN_FLAGS.equals(column)) row.add(
-                    DocumentsContract.Root.FLAG_SUPPORTS_CREATE);
+                    DocumentsContract.Root.FLAG_SUPPORTS_CREATE
+                            | DocumentsContract.Root.FLAG_LOCAL_ONLY);
             else if (DocumentsContract.Root.COLUMN_MIME_TYPES.equals(column)) row.add("*/*");
             else row.add(null);
         }
@@ -221,8 +300,26 @@ public final class TestDocumentsProvider extends DocumentsProvider {
             if (ROOT_MIME.equals(node.mimeType)) {
                 throw new FileNotFoundException("Cannot open a directory.");
             }
+            if ("r".equals(mode) && truncateMetadataOnRead
+                    && ("world.rstw".equals(node.name) || "world.rstw.bak".equals(node.name))) {
+                try (java.io.FileOutputStream output = new java.io.FileOutputStream(node.file, false)) {
+                    output.write(new byte[] {1, 2, 3});
+                } catch (IOException error) {
+                    throw new FileNotFoundException("Could not inject truncated metadata: " + error.getMessage());
+                }
+            }
             if (!"r".equals(mode) && failWrite && node.name.endsWith(".tmp")) {
                 throw new FileNotFoundException("Injected temporary-document write failure.");
+            }
+            if (!"r".equals(mode) && failSync && node.name.endsWith(".tmp")) {
+                try {
+                    ParcelFileDescriptor[] pipe = ParcelFileDescriptor.createPipe();
+                    pendingPipeReadEnd = pipe[0];
+                    return pipe[1];
+                } catch (IOException error) {
+                    throw new FileNotFoundException("Could not create sync-failure pipe: "
+                            + error.getMessage());
+                }
             }
             int flags = "r".equals(mode)
                     ? ParcelFileDescriptor.MODE_READ_ONLY
@@ -239,6 +336,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
             throws FileNotFoundException {
         checkAccess();
         synchronized (NODES) {
+            if (readOnly) throw new FileNotFoundException("Injected read-only storage provider.");
             Node parent = requireNode(parentDocumentId);
             if (!ROOT_MIME.equals(parent.mimeType)) {
                 throw new FileNotFoundException("Parent is not a directory.");
@@ -271,16 +369,55 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         checkAccess();
         synchronized (NODES) {
             Node node = requireNode(documentId);
-            if (failBackupMove && displayName.endsWith(".bak") && "world.rstw".equals(node.name)) {
+            if (copyBackupRecovery && !displayName.endsWith(".bak")
+                    && node.name.endsWith(".bak")) {
+                Node parent = requireNode(node.parentId);
+                String id = "doc-" + NEXT_ID.getAndIncrement();
+                File copy = new File(parent.file, id + ".bin");
+                try (java.io.FileInputStream input = new java.io.FileInputStream(node.file);
+                     java.io.FileOutputStream output = new java.io.FileOutputStream(copy)) {
+                    byte[] buffer = new byte[8192];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                } catch (IOException error) {
+                    throw new FileNotFoundException("Could not inject backup recovery copy: "
+                            + error.getMessage());
+                }
+                Node recovered = new Node(id, node.parentId, displayName, node.mimeType, copy);
+                NODES.put(id, recovered);
+                parent.children.add(id);
+                return id;
+            }
+            if (partialBackupMove && displayName.endsWith(".bak")
+                    && !node.name.endsWith(".bak")) {
+                Node parent = requireNode(node.parentId);
+                String id = "doc-" + NEXT_ID.getAndIncrement();
+                File copy = new File(parent.file, id + ".bin");
+                try (java.io.FileInputStream input = new java.io.FileInputStream(node.file);
+                     java.io.FileOutputStream output = new java.io.FileOutputStream(copy)) {
+                    byte[] prefix = new byte[3];
+                    int count = input.read(prefix);
+                    if (count > 0) output.write(prefix, 0, count);
+                } catch (IOException error) {
+                    throw new FileNotFoundException("Could not inject partial backup copy: "
+                            + error.getMessage());
+                }
+                Node backup = new Node(id, node.parentId, displayName, node.mimeType, copy);
+                NODES.put(id, backup);
+                parent.children.add(id);
+                throw new FileNotFoundException("Injected partial copy-before-delete backup rename.");
+            }
+            if (failBackupMove && displayName.endsWith(".bak")
+                    && !node.name.endsWith(".bak")) {
                 throw new FileNotFoundException("Injected original-to-backup rename failure.");
             }
-            if (nullInstall && displayName.equals("world.rstw") && node.name.endsWith(".tmp")) {
+            if (nullInstall && !displayName.endsWith(".tmp") && node.name.endsWith(".tmp")) {
                 return null;
             }
-            if (failInstall && displayName.equals("world.rstw") && node.name.endsWith(".tmp")) {
+            if (failInstall && !displayName.endsWith(".tmp") && node.name.endsWith(".tmp")) {
                 throw new FileNotFoundException("Injected staged-document install failure.");
             }
-            if (failRollback && displayName.equals("world.rstw") && node.name.endsWith(".bak")) {
+            if (failRollback && !displayName.endsWith(".bak") && node.name.endsWith(".bak")) {
                 throw new FileNotFoundException("Injected backup rollback failure.");
             }
             Node parent = requireNode(node.parentId);
@@ -346,8 +483,12 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     private static void addDocumentRow(MatrixCursor cursor, String[] columns, Node node) {
         MatrixCursor.RowBuilder row = cursor.newRow();
         for (String column : columns) {
-            if (DocumentsContract.Document.COLUMN_DOCUMENT_ID.equals(column)) row.add(node.id);
-            else if (DocumentsContract.Document.COLUMN_DISPLAY_NAME.equals(column)) row.add(node.name);
+            if (DocumentsContract.Document.COLUMN_DOCUMENT_ID.equals(column)) {
+                row.add(nullDocumentId ? null : node.id);
+            }
+            else if (DocumentsContract.Document.COLUMN_DISPLAY_NAME.equals(column)) {
+                row.add(nullChunkDisplayName && node.name.startsWith("chunk_") ? null : node.name);
+            }
             else if (DocumentsContract.Document.COLUMN_MIME_TYPE.equals(column)) row.add(node.mimeType);
             else if (DocumentsContract.Document.COLUMN_FLAGS.equals(column)) row.add(0);
             else if (DocumentsContract.Document.COLUMN_SIZE.equals(column)) {
