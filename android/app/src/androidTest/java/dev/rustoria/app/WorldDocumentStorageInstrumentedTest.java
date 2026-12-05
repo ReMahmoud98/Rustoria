@@ -13,6 +13,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.provider.DocumentsContract;
 
 import androidx.test.core.app.ActivityScenario;
@@ -41,7 +42,16 @@ public final class WorldDocumentStorageInstrumentedTest {
     private static Context context;
     private static Uri treeUri;
     private WorldDocumentStorage storage;
-    private static final long PICKER_TIMEOUT_MS = 20_000L;
+
+    /**
+     * DocumentsUI cold start, the drawer animation and the SAF write can each take tens of
+     * seconds on an emulator running without hardware acceleration, so every individual step
+     * gets a generous budget while {@link #PICKER_TOTAL_BUDGET_MS} caps the whole interaction.
+     */
+    private static final long PICKER_STEP_TIMEOUT_MS = 60_000L;
+    private static final long PICKER_TOTAL_BUDGET_MS = 180_000L;
+    private static final long DRAWER_SWIPE_SETTLE_MS = 10_000L;
+    private static final String TEST_ROOT_LABEL = "Test internal storage";
 
     @BeforeClass
     public static void acquireTreeGrantThroughSystemPicker() throws Exception {
@@ -129,40 +139,63 @@ public final class WorldDocumentStorageInstrumentedTest {
         return new String(output.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
     }
 
+    /** Remaining time before the whole picker interaction must have finished. */
+    private static long remainingPickerBudget(long startedAt) {
+        long remaining = PICKER_TOTAL_BUDGET_MS - (SystemClock.uptimeMillis() - startedAt);
+        if (remaining <= 0) {
+            throw new AssertionError("The system picker interaction exceeded its "
+                    + PICKER_TOTAL_BUDGET_MS + " ms budget");
+        }
+        return remaining;
+    }
+
+    private static UiObject2 waitForUi(
+            UiDevice device,
+            androidx.test.uiautomator.BySelector selector,
+            long timeoutMs,
+            long startedAt) {
+        long timeout = Math.min(timeoutMs, remainingPickerBudget(startedAt));
+        return device.wait(Until.findObject(selector), timeout);
+    }
+
+    /**
+     * Reveals the SAF test root in DocumentsUI's navigation drawer. DocumentsUI on the API 35
+     * emulator hides the toolbar navigation affordance from UiAutomator, so the drawer is opened
+     * with an edge swipe; several gesture lengths and a generous settle time are tried because a
+     * slow emulator can drop the first swipe or still be inflating the drawer list.
+     */
+    private static UiObject2 revealTestRootInDrawer(UiDevice device, long startedAt) {
+        int displayWidth = device.getDisplayWidth();
+        int displayHeight = device.getDisplayHeight();
+        int midY = displayHeight / 2;
+        int targetX = Math.max(2, displayWidth * 4 / 5);
+        int[] swipeDurations = {35, 25, 60, 45};
+
+        UiObject2 root = waitForUi(device, By.text(TEST_ROOT_LABEL), 3_000L, startedAt);
+        for (int attempt = 0; attempt < swipeDurations.length && root == null; attempt++) {
+            device.swipe(1, midY, targetX, midY, swipeDurations[attempt]);
+            root = waitForUi(
+                    device, By.text(TEST_ROOT_LABEL), DRAWER_SWIPE_SETTLE_MS, startedAt);
+        }
+        if (root == null) {
+            root = waitForUi(
+                    device, By.textContains(TEST_ROOT_LABEL), DRAWER_SWIPE_SETTLE_MS, startedAt);
+        }
+        return root;
+    }
+
     private static Uri selectTreeThroughMainActivity() throws Exception {
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        long startedAt = SystemClock.uptimeMillis();
         try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
-            UiObject2 chooseFolder = device.wait(
-                    Until.findObject(By.text("Choose storage folder")), PICKER_TIMEOUT_MS);
+            UiObject2 chooseFolder = waitForUi(
+                    device, By.text("Choose storage folder"), PICKER_STEP_TIMEOUT_MS, startedAt);
             if (chooseFolder == null) {
                 throw new AssertionError("Rustoria did not show its storage-folder action");
             }
             chooseFolder.click();
 
-            // DocumentsUI on the API 35 emulator hides the toolbar navigation
-            // affordance from UiAutomator. Open the DrawerLayout with an edge swipe;
-            // do not depend on a particular toolbar widget or accessibility label.
-            int displayWidth = device.getDisplayWidth();
-            int displayHeight = device.getDisplayHeight();
-            UiObject2 root = device.wait(
-                    Until.findObject(By.text("Test internal storage")), 1_000L);
-            if (root == null) {
-                device.swipe(1, displayHeight / 2,
-                        Math.max(2, displayWidth * 4 / 5), displayHeight / 2, 35);
-                root = device.wait(
-                        Until.findObject(By.text("Test internal storage")), 5_000L);
-            }
-            if (root == null) {
-                // A few DocumentsUI revisions need a slightly longer edge gesture.
-                device.swipe(1, displayHeight / 2,
-                        Math.max(2, displayWidth * 4 / 5), displayHeight / 2, 25);
-                root = device.wait(
-                        Until.findObject(By.text("Test internal storage")), 5_000L);
-            }
-            if (root == null) {
-                root = device.wait(
-                        Until.findObject(By.textContains("Test internal storage")), 2_000L);
-            }
+            UiObject2 root = revealTestRootInDrawer(device, startedAt);
             if (root == null) {
                 throw new AssertionError("DocumentsUI did not list the SAF test provider root "
                         + "after opening the navigation drawer with an edge swipe. Current "
@@ -170,21 +203,23 @@ public final class WorldDocumentStorageInstrumentedTest {
             }
             root.click();
 
-            UiObject2 useFolder = device.wait(
-                    Until.findObject(By.text("Use this folder")), PICKER_TIMEOUT_MS);
+            UiObject2 useFolder = waitForUi(
+                    device, By.text("Use this folder"), PICKER_STEP_TIMEOUT_MS, startedAt);
             if (useFolder == null) {
                 throw new AssertionError("DocumentsUI did not expose Use this folder after selecting the SAF test root");
             }
             useFolder.click();
 
-            UiObject2 allow = device.wait(
-                    Until.findObject(By.textContains("Allow")), 5_000L);
-            if (allow == null) allow = device.wait(Until.findObject(By.text("ALLOW")), 2_000L);
+            UiObject2 allow = waitForUi(
+                    device, By.textContains("Allow"), 15_000L, startedAt);
+            if (allow == null) allow = waitForUi(device, By.text("ALLOW"), 5_000L, startedAt);
             if (allow != null) allow.click();
 
-            UiObject2 connected = device.wait(
-                    Until.findObject(By.textContains("Connected: shared Internal storage")),
-                    PICKER_TIMEOUT_MS);
+            UiObject2 connected = waitForUi(
+                    device,
+                    By.textContains("Connected: shared Internal storage"),
+                    PICKER_STEP_TIMEOUT_MS,
+                    startedAt);
             if (connected == null) {
                 throw new AssertionError("Rustoria did not finish persisting the selected storage folder");
             }
