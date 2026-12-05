@@ -133,6 +133,9 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     name: Android ARMv7 smoke APK
     runs-on: ubuntu-latest
+    # Native builds, two APK builds and a software-emulated (TCG) boot plus the SAF
+    # instrumentation run fit comfortably here; the default 360 minutes would only hide a hang.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 

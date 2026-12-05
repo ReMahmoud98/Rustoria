@@ -184,59 +184,114 @@ public final class WorldDocumentStorageInstrumentedTest {
         return root;
     }
 
+    /** Tracks which picker step is running so a failure can name the stage it reached. */
+    private static final class PickerStage {
+        private String name = "launching MainActivity";
+
+        void enter(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    private static AssertionError pickerFailure(
+            String message, PickerStage stage, UiDevice device) {
+        return new AssertionError(message + "\nPicker stage: " + stage
+                + "\nCurrent picker hierarchy:\n" + currentWindowHierarchy(device));
+    }
+
+    /**
+     * Finds the folder-access confirmation's positive button. DocumentsUI renders a Material
+     * dialog whose action label can also appear inside the dialog's body text, and clicking a
+     * plain text view is a silent no-op, so only clickable nodes are matched: first by label, then
+     * by the platform dialog button id.
+     */
+    private static UiObject2 waitForAllowButton(UiDevice device, long startedAt) {
+        UiObject2 allow = waitForUi(device, By.text("Allow").clickable(true), 15_000L, startedAt);
+        if (allow == null) {
+            allow = waitForUi(
+                    device, By.textContains("Allow").clickable(true), 10_000L, startedAt);
+        }
+        if (allow == null) {
+            allow = waitForUi(
+                    device, By.res("android:id/button1").clickable(true), 5_000L, startedAt);
+        }
+        return allow;
+    }
+
     private static Uri selectTreeThroughMainActivity() throws Exception {
         UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
         long startedAt = SystemClock.uptimeMillis();
+        PickerStage stage = new PickerStage();
         try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            stage.enter("waiting for the storage-folder action");
             UiObject2 chooseFolder = waitForUi(
                     device, By.text("Choose storage folder"), PICKER_STEP_TIMEOUT_MS, startedAt);
             if (chooseFolder == null) {
-                throw new AssertionError("Rustoria did not show its storage-folder action");
+                throw pickerFailure(
+                        "Rustoria did not show its storage-folder action", stage, device);
             }
             chooseFolder.click();
 
+            stage.enter("opening the DocumentsUI navigation drawer");
             UiObject2 root = revealTestRootInDrawer(device, startedAt);
             if (root == null) {
-                throw new AssertionError("DocumentsUI did not list the SAF test provider root "
-                        + "after opening the navigation drawer with an edge swipe. Current "
-                        + "picker hierarchy:\\n" + currentWindowHierarchy(device));
+                throw pickerFailure("DocumentsUI did not list the SAF test provider root after "
+                        + "opening the navigation drawer with an edge swipe", stage, device);
             }
+
+            stage.enter("selecting the SAF test provider root");
             root.click();
 
+            stage.enter("confirming Use this folder");
             UiObject2 useFolder = waitForUi(
                     device, By.text("Use this folder"), PICKER_STEP_TIMEOUT_MS, startedAt);
             if (useFolder == null) {
-                throw new AssertionError("DocumentsUI did not expose Use this folder after selecting the SAF test root");
+                throw pickerFailure("DocumentsUI did not expose Use this folder after selecting "
+                        + "the SAF test root", stage, device);
             }
             useFolder.click();
 
-            UiObject2 allow = waitForUi(
-                    device, By.textContains("Allow"), 15_000L, startedAt);
-            if (allow == null) allow = waitForUi(device, By.text("ALLOW"), 5_000L, startedAt);
+            stage.enter("confirming the folder-access dialog");
+            UiObject2 allow = waitForAllowButton(device, startedAt);
             if (allow != null) allow.click();
 
+            stage.enter("waiting for Rustoria to persist the selection");
             UiObject2 connected = waitForUi(
                     device,
                     By.textContains("Connected: shared Internal storage"),
                     PICKER_STEP_TIMEOUT_MS,
                     startedAt);
             if (connected == null) {
-                throw new AssertionError("Rustoria did not finish persisting the selected storage folder");
+                throw pickerFailure(
+                        "Rustoria did not finish persisting the selected storage folder",
+                        stage,
+                        device);
             }
+
+            stage.enter("verifying the saved tree URI");
             String savedUri = context.getSharedPreferences("rustoria_storage", Context.MODE_PRIVATE)
                     .getString("tree_uri", null);
-            if (savedUri == null) throw new AssertionError("Rustoria did not save the selected tree URI");
+            if (savedUri == null) {
+                throw pickerFailure("Rustoria did not save the selected tree URI", stage, device);
+            }
             Uri selectedTree = Uri.parse(savedUri);
             if (!TestDocumentsProvider.AUTHORITY.equals(selectedTree.getAuthority())) {
-                throw new AssertionError("The picker selected a different provider instead of the SAF test root: "
-                        + selectedTree.getAuthority());
+                throw pickerFailure("The picker selected a different provider instead of the "
+                        + "SAF test root: " + selectedTree.getAuthority(), stage, device);
             }
             // DocumentsUI persists the selected root's document ID as the tree ID,
             // and production accepts only "primary:" or "primary:rustoria".
+            stage.enter("verifying the tree document ID");
             String selectedDocumentId = DocumentsContract.getTreeDocumentId(selectedTree);
             if (!TestDocumentsProvider.ROOT_DOCUMENT_ID.equals(selectedDocumentId)) {
-                throw new AssertionError("The picker returned tree document ID "
-                        + selectedDocumentId + " instead of the fixture root document ID");
+                throw pickerFailure("The picker returned tree document ID "
+                        + selectedDocumentId + " instead of the fixture root document ID",
+                        stage, device);
             }
             return selectedTree;
         }
