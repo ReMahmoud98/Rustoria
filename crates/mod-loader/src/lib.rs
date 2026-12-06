@@ -1,0 +1,130 @@
+//! Deterministic mod registry and lifecycle coordinator.
+//!
+//! The first milestone validates package metadata and dependency ordering.
+//! WASM execution, game hooks, permissions, and Android sandbox limits are
+//! intentionally not claimed until their runtime is selected and tested.
+
+#![forbid(unsafe_code)]
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use rustoria_mod_api::{ModApiVersion, ModError, ModPhase, RustoriaMod};
+use rustoria_mod_manifest::{ManifestError, ModManifest};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LoaderError {
+    InvalidManifest(ManifestError),
+    DuplicateMod,
+    MissingDependency,
+    DependencyCycle,
+    ApiMismatch,
+    ModCallback(ModError),
+}
+
+#[derive(Default)]
+pub struct ModRegistry {
+    manifests: BTreeMap<String, ModManifest>,
+}
+
+impl ModRegistry {
+    pub fn new() -> Self { Self::default() }
+
+    pub fn register_manifest(&mut self, manifest: ModManifest) -> Result<(), LoaderError> {
+        manifest.validate().map_err(LoaderError::InvalidManifest)?;
+        if manifest.api.major != ModApiVersion::CURRENT.major
+            || manifest.api.minor > ModApiVersion::CURRENT.minor {
+            return Err(LoaderError::ApiMismatch);
+        }
+        if self.manifests.contains_key(&manifest.id) {
+            return Err(LoaderError::DuplicateMod);
+        }
+        self.manifests.insert(manifest.id.clone(), manifest);
+        Ok(())
+    }
+
+    pub fn manifests(&self) -> impl Iterator<Item = &ModManifest> {
+        self.manifests.values()
+    }
+
+    /// Returns a deterministic dependency-first order or a precise graph error.
+    pub fn dependency_order(&self) -> Result<Vec<String>, LoaderError> {
+        let mut done = BTreeSet::new();
+        let mut active = BTreeSet::new();
+        let mut ordered = Vec::with_capacity(self.manifests.len());
+        for id in self.manifests.keys() {
+            self.visit(id, &mut active, &mut done, &mut ordered)?;
+        }
+        Ok(ordered)
+    }
+
+    fn visit(
+        &self,
+        id: &str,
+        active: &mut BTreeSet<String>,
+        done: &mut BTreeSet<String>,
+        ordered: &mut Vec<String>,
+    ) -> Result<(), LoaderError> {
+        if done.contains(id) { return Ok(()); }
+        if !active.insert(id.to_owned()) { return Err(LoaderError::DependencyCycle); }
+        let manifest = self.manifests.get(id).ok_or(LoaderError::MissingDependency)?;
+        for dependency in &manifest.dependencies {
+            if !self.manifests.contains_key(dependency) {
+                return Err(LoaderError::MissingDependency);
+            }
+            self.visit(dependency, active, done, ordered)?;
+        }
+        active.remove(id);
+        done.insert(id.to_owned());
+        ordered.push(id.to_owned());
+        Ok(())
+    }
+}
+
+/// Calls lifecycle phases in order and stops at the first mod-reported error.
+pub fn dispatch_phase(
+    mods: &mut [&mut dyn RustoriaMod],
+    phase: ModPhase,
+) -> Result<(), LoaderError> {
+    for game_mod in mods {
+        game_mod.on_phase(phase).map_err(LoaderError::ModCallback)?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustoria_mod_api::ModApiVersion;
+
+    fn manifest(id: &str, dependencies: &[&str]) -> ModManifest {
+        ModManifest {
+            id: id.into(), name: id.into(), version: "1.0.0".into(),
+            minecraft_target: "rustoria-voxel-1".into(),
+            api: ModApiVersion::CURRENT, library: format!("mods/{id}.wasm"),
+            dependencies: dependencies.iter().map(|s| (*s).into()).collect(),
+        }
+    }
+
+    #[test]
+    fn dependency_order_is_dependency_first() {
+        let mut registry = ModRegistry::new();
+        registry.register_manifest(manifest("addon", &["base"])).unwrap();
+        registry.register_manifest(manifest("base", &[])).unwrap();
+        assert_eq!(registry.dependency_order().unwrap(), vec!["base", "addon"]);
+    }
+
+    #[test]
+    fn missing_dependency_is_rejected() {
+        let mut registry = ModRegistry::new();
+        registry.register_manifest(manifest("addon", &["missing"])).unwrap();
+        assert_eq!(registry.dependency_order(), Err(LoaderError::MissingDependency));
+    }
+
+    #[test]
+    fn dependency_cycles_are_rejected() {
+        let mut registry = ModRegistry::new();
+        registry.register_manifest(manifest("a", &["b"])).unwrap();
+        registry.register_manifest(manifest("b", &["a"])).unwrap();
+        assert_eq!(registry.dependency_order(), Err(LoaderError::DependencyCycle));
+    }
+}
