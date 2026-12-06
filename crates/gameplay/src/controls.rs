@@ -1,0 +1,127 @@
+//! Rust-owned touch input mapping and HUD state.
+//! Android forwards pointer/button events; this module owns game-facing intent.
+
+#![forbid(unsafe_code)]
+
+use crate::{inventory::{Inventory, HOTBAR_SLOTS}, PlayerInput};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TouchFrame {
+    pub move_x: f32,
+    pub move_y: f32,
+    pub look_dx: f32,
+    pub look_dy: f32,
+    pub jump: bool,
+    pub mine: bool,
+    pub place: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InteractionIntent { None, Mine, Place }
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MappedInput {
+    pub player: PlayerInput,
+    pub interaction: InteractionIntent,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TouchSettings {
+    pub sensitivity: f32,
+    pub invert_look_y: bool,
+}
+
+impl Default for TouchSettings {
+    fn default() -> Self { Self { sensitivity: 0.0035, invert_look_y: false } }
+}
+
+impl TouchSettings {
+    pub fn validate(self) -> Self {
+        Self {
+            sensitivity: if self.sensitivity.is_finite() { self.sensitivity.clamp(0.0001, 0.03) } else { 0.0035 },
+            invert_look_y: self.invert_look_y,
+        }
+    }
+}
+
+pub fn map_touch_frame(frame: TouchFrame, settings: TouchSettings) -> MappedInput {
+    let settings = settings.validate();
+    let finite = |value: f32| if value.is_finite() { value } else { 0.0 };
+    let look_sign = if settings.invert_look_y { -1.0 } else { 1.0 };
+    let player = PlayerInput {
+        strafe: finite(frame.move_x).clamp(-1.0, 1.0),
+        forward: finite(frame.move_y).clamp(-1.0, 1.0),
+        jump_pressed: frame.jump,
+        yaw_delta: finite(frame.look_dx).clamp(-2048.0, 2048.0) * settings.sensitivity,
+        pitch_delta: finite(frame.look_dy).clamp(-2048.0, 2048.0) * settings.sensitivity * look_sign,
+    };
+    let interaction = if frame.mine { InteractionIntent::Mine }
+        else if frame.place { InteractionIntent::Place }
+        else { InteractionIntent::None };
+    MappedInput { player, interaction }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HudState {
+    pub inventory_open: bool,
+    pub pause_open: bool,
+    pub crosshair_visible: bool,
+    pub hotbar_visible: bool,
+}
+
+impl HudState {
+    pub fn gameplay_default() -> Self {
+        Self { inventory_open: false, pause_open: false, crosshair_visible: true, hotbar_visible: true }
+    }
+    pub fn toggle_inventory(&mut self) {
+        if !self.pause_open { self.inventory_open = !self.inventory_open; }
+    }
+    pub fn open_pause(&mut self) {
+        self.pause_open = true;
+        self.inventory_open = false;
+    }
+    pub fn close_overlay(&mut self) { self.pause_open = false; self.inventory_open = false; }
+    pub fn accepts_world_input(self) -> bool { !self.pause_open && !self.inventory_open }
+    pub fn select_hotbar(&self, inventory: &mut Inventory, slot: usize) -> bool {
+        self.accepts_world_input() && slot < HOTBAR_SLOTS && inventory.select_hotbar(slot)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn touch_mapping_clamps_axes_and_rejects_nan() {
+        let mapped = map_touch_frame(TouchFrame {
+            move_x: 3.0, move_y: f32::NAN, look_dx: 10.0, look_dy: -10.0,
+            jump: true, mine: true, place: true,
+        }, TouchSettings::default());
+        assert_eq!(mapped.player.strafe, 1.0);
+        assert_eq!(mapped.player.forward, 0.0);
+        assert!(mapped.player.jump_pressed);
+        assert_eq!(mapped.interaction, InteractionIntent::Mine);
+    }
+
+    #[test]
+    fn pause_and_inventory_overlay_block_world_input() {
+        let mut hud = HudState::gameplay_default();
+        assert!(hud.accepts_world_input());
+        hud.toggle_inventory();
+        assert!(!hud.accepts_world_input());
+        hud.open_pause();
+        assert!(hud.pause_open);
+        assert!(!hud.inventory_open);
+        hud.close_overlay();
+        assert!(hud.accepts_world_input());
+    }
+
+    #[test]
+    fn hotbar_selection_is_rejected_while_overlay_is_open() {
+        let mut hud = HudState::gameplay_default();
+        let mut inventory = Inventory::new();
+        assert!(hud.select_hotbar(&mut inventory, 8));
+        hud.toggle_inventory();
+        assert!(!hud.select_hotbar(&mut inventory, 1));
+    }
+}
