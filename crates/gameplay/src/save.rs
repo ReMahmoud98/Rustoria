@@ -24,6 +24,9 @@ pub enum PlayerSaveError {
     InvalidPlayerState,
     InvalidInventory,
     StableInventory(StableInventoryError),
+    MissingLegacyBlockMapping,
+    DuplicateLegacyBlockMapping,
+    UnknownMappedContentKey,
 }
 
 #[derive(Clone, Debug)]
@@ -97,6 +100,33 @@ impl PlayerSave {
             return Err(PlayerSaveError::InvalidLength);
         }
         Ok(bytes)
+    }
+
+    /// Migrates a legacy v2 numeric-ID save only when the caller supplies an
+    /// explicit mapping from every occupied legacy block ID to a registered
+    /// stable content key. No numeric-ID assumptions or fallback mappings are made.
+    pub fn migrate_v2_to_stable(
+        bytes: &[u8],
+        legacy_mapping: &[(Block, rustoria_content_registry::ContentKey)],
+        registry: &BlockRegistry,
+    ) -> Result<Vec<u8>, PlayerSaveError> {
+        let legacy = Self::decode(bytes)?;
+        let mut slots = legacy.inventory.snapshot_slots();
+        for stack in &mut slots {
+            if stack.is_empty() { continue; }
+            let mut matches = legacy_mapping.iter().filter(|(old_id, _)| *old_id == stack.block);
+            let (_, key) = matches.next().ok_or(PlayerSaveError::MissingLegacyBlockMapping)?;
+            if matches.next().is_some() {
+                return Err(PlayerSaveError::DuplicateLegacyBlockMapping);
+            }
+            let definition = registry.get(key).ok_or(PlayerSaveError::UnknownMappedContentKey)?;
+            stack.block = definition.runtime_id;
+        }
+        let inventory = Inventory::from_snapshot(slots, legacy.inventory.selected_hotbar())
+            .map_err(|_| PlayerSaveError::InvalidInventory)?;
+        Self::new(legacy.player, inventory, legacy.tick)
+            .with_survival(legacy.survival)
+            .encode_stable(registry)
     }
 
     /// Decodes v3 stable-key saves and resolves every inventory key against the
