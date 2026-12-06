@@ -122,21 +122,17 @@ impl GameplayController {
                 InteractionIntent::Mine if mine_pressed => {
                     Some(match self.session.mine_target(MAX_INTERACTION_DISTANCE) {
                         Ok(block) => InteractionResult::Success(InteractionOutcome::Mined(block)),
-                        Err(error) => {
-                            InteractionResult::Failed(InteractionFailure::Mine(error))
-                        }
+                        Err(error) => InteractionResult::Failed(InteractionFailure::Mine(error)),
                     })
                 }
-                InteractionIntent::Place if place_pressed => {
-                    Some(match self.session.place_selected(MAX_INTERACTION_DISTANCE) {
+                InteractionIntent::Place if place_pressed => Some(
+                    match self.session.place_selected(MAX_INTERACTION_DISTANCE) {
                         Ok(position) => {
                             InteractionResult::Success(InteractionOutcome::Placed(position))
                         }
-                        Err(error) => {
-                            InteractionResult::Failed(InteractionFailure::Place(error))
-                        }
-                    })
-                }
+                        Err(error) => InteractionResult::Failed(InteractionFailure::Place(error)),
+                    },
+                ),
                 _ => None,
             };
         }
@@ -213,7 +209,9 @@ mod tests {
         );
         assert_eq!(
             first.interaction,
-            Some(InteractionResult::Success(InteractionOutcome::Mined(Block::DIRT)))
+            Some(InteractionResult::Success(InteractionOutcome::Mined(
+                Block::DIRT
+            )))
         );
         assert_eq!(controller.session().inventory().slot(0).unwrap().count, 1);
 
