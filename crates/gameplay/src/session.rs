@@ -595,7 +595,11 @@ mod tests {
     fn placing_selected_block_consumes_one_item() {
         let mut game = session();
         assert_eq!(game.mine_target(5.0), Ok(Block::DIRT));
-        // Move the player away from the target before placing it back.
+        // Restore a solid backing face so the mined cell is the placement target.
+        game.world_mut()
+            .set_block(1, 2, 4, Block::STONE)
+            .unwrap();
+        // Move the player clear of the placement cell.
         game.player.position.x = 1.0;
         let placed = game.place_selected(5.0).unwrap();
         assert_eq!(placed, [1, 2, 3]);
