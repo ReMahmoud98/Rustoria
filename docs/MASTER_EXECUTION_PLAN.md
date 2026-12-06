@@ -353,3 +353,24 @@ Commits:
 - `1c1b0ed` — correct the generic restore error declaration.
 
 Validation status: no workflow runs were triggered for the recent push commits, and this environment has not executed Cargo formatting/tests. The new API is source-level work pending compilation. APK build remains deferred.
+
+
+### Explicit legacy migration and committed-session integration tests — 2026-12-06
+
+Extended the stable persistence path with guarded legacy migration:
+- Added `PlayerSave::migrate_v2_to_stable`, which requires the caller to supply an explicit mapping from each occupied legacy numeric block ID to a `ContentKey`.
+- Migration rejects missing mappings, duplicate mappings for the same legacy ID, and keys absent from the active registry. It does not infer mappings from numeric ordering.
+- Player transform, velocity, orientation, ground state, tick, hotbar selection, stack counts, and survival snapshot are carried into the stable v3 payload.
+- Added tests for successful explicit migration and all three mapping rejection cases.
+
+Added gameplay-level committed restore coverage:
+- A generation storage test fixture exercises the actual `commit_snapshot` → `GameSession::load_committed_stable` path.
+- Tests cover restoring world blocks and player/inventory/survival state from one committed generation.
+- Tests verify that a legacy generation without player data is rejected by the stable gameplay restore API.
+
+Commits:
+- `91b6b47` — add explicit legacy player save migration mapping.
+- `efbdad5` — test explicit legacy save migration safeguards.
+- `d25119a` — test committed stable world and player session restore.
+
+Validation remains pending: no Cargo formatter, Rust workspace tests, Android JVM/instrumentation tests, native ARMv7 build, or APK build were run. These are authored source tests, not evidence of passing tests. Phase 1 remains open until the code compiles and the storage/device failure matrix passes.
