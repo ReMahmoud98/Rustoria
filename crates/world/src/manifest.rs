@@ -194,7 +194,7 @@ impl WorldManifest {
 
     /// Decodes a bounded manifest and rejects corrupt, unordered, or duplicate entries.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, WorldManifestError> {
-        if bytes.len() < WORLD_MANIFEST_HEADER_SIZE + WORLD_MANIFEST_TRAILER_SIZE {
+        if bytes.len() < WORLD_MANIFEST_V1_HEADER_SIZE + WORLD_MANIFEST_TRAILER_SIZE {
             return Err(WorldManifestError::InvalidLength);
         }
         if bytes[0..4] != MAGIC {
