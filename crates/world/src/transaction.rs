@@ -313,24 +313,47 @@ fn commit_snapshot_inner<S: GenerationWorldStorage>(
     Ok(manifest)
 }
 
-/// Load only the generation referenced by the committed manifest and verify all bytes.
+/// Load the committed world snapshot. Player bytes are validated and retained in storage.
 pub fn load_committed_snapshot<S: GenerationWorldStorage>(
     storage: &mut S,
 ) -> Result<(WorldMetadata, Vec<Chunk>), SnapshotLoadError<S::Error>> {
-    let manifest_bytes = storage
-        .read_committed_manifest()
-        .map_err(SnapshotLoadError::Storage)?
-        .ok_or(SnapshotLoadError::MissingManifest)?;
-    let manifest =
-        WorldManifest::from_bytes(&manifest_bytes).map_err(SnapshotLoadError::Manifest)?;
-    load_snapshot_for_manifest(storage, &manifest)
+    let (metadata, chunks, _) = load_committed_snapshot_with_player(storage)?;
+    Ok((metadata, chunks))
 }
 
-/// Loads the exact generation described by an already-read manifest.
-///
-/// Passing the parsed manifest avoids a second manifest read between session
-/// identity selection and chunk loading. The caller must treat the manifest as
-/// the authoritative snapshot selector for the duration of this operation.
+/// Load world and optional player bytes from one pinned committed generation.
+/// Legacy v1 manifests return `None`; v2 manifests require a valid player payload.
+pub fn load_committed_snapshot_with_player<S: GenerationWorldStorage>(
+    storage: &mut S,
+) -> Result<(WorldMetadata, Vec<Chunk>, Option<Vec<u8>>), SnapshotLoadError<S::Error>> {
+    let manifest_bytes = storage.read_committed_manifest()
+        .map_err(SnapshotLoadError::Storage)?
+        .ok_or(SnapshotLoadError::MissingManifest)?;
+    let manifest = WorldManifest::from_bytes(&manifest_bytes)
+        .map_err(SnapshotLoadError::Manifest)?;
+    load_snapshot_for_manifest_with_player(storage, &manifest)
+}
+
+/// Loads the exact world and player payload described by an already-pinned manifest.
+pub fn load_snapshot_for_manifest_with_player<S: GenerationWorldStorage>(
+    storage: &mut S,
+    manifest: &WorldManifest,
+) -> Result<(WorldMetadata, Vec<Chunk>, Option<Vec<u8>>), SnapshotLoadError<S::Error>> {
+    let (metadata, chunks) = load_snapshot_for_manifest(storage, manifest)?;
+    let player = if manifest.player_digest().is_some() {
+        let bytes = storage.read_generation_player(manifest.generation())
+            .map_err(SnapshotLoadError::Storage)?
+            .ok_or(SnapshotLoadError::MissingPlayerSnapshot)?;
+        manifest.validate_player(&bytes)
+            .map_err(|_| SnapshotLoadError::PlayerDigestMismatch)?;
+        Some(bytes)
+    } else {
+        None
+    };
+    Ok((metadata, chunks, player))
+}
+
+/// Loads the exact world described by an already-read manifest and validates any attached player.
 pub fn load_snapshot_for_manifest<S: GenerationWorldStorage>(
     storage: &mut S,
     manifest: &WorldManifest,
@@ -341,45 +364,25 @@ pub fn load_snapshot_for_manifest<S: GenerationWorldStorage>(
             maximum: MAX_SNAPSHOT_CHUNKS,
         });
     }
-
-    let metadata_bytes = storage
-        .read_generation_metadata(manifest.generation())
+    let metadata_bytes = storage.read_generation_metadata(manifest.generation())
         .map_err(SnapshotLoadError::Storage)?
         .ok_or(SnapshotLoadError::MissingMetadata)?;
-    manifest
-        .validate_metadata(&metadata_bytes)
+    manifest.validate_metadata(&metadata_bytes)
         .map_err(|_| SnapshotLoadError::MetadataDigestMismatch)?;
-    let metadata =
-        WorldMetadata::from_bytes(&metadata_bytes).map_err(SnapshotLoadError::MetadataDecode)?;
-
-    // A v2 manifest is not a complete playable save unless its player payload
-    // is present and matches the same pinned generation.
-    if manifest.player_digest().is_some() {
-        let player = storage.read_generation_player(manifest.generation())
-            .map_err(SnapshotLoadError::Storage)?
-            .ok_or(SnapshotLoadError::MissingPlayerSnapshot)?;
-        manifest.validate_player(&player)
-            .map_err(|_| SnapshotLoadError::PlayerDigestMismatch)?;
-    }
+    let metadata = WorldMetadata::from_bytes(&metadata_bytes)
+        .map_err(SnapshotLoadError::MetadataDecode)?;
 
     let mut chunks = Vec::with_capacity(manifest.chunks().len());
     for entry in manifest.chunks() {
-        let bytes = storage
-            .read_generation_chunk(manifest.generation(), entry.position)
+        let bytes = storage.read_generation_chunk(manifest.generation(), entry.position)
             .map_err(SnapshotLoadError::Storage)?
-            .ok_or(SnapshotLoadError::MissingChunk {
-                position: entry.position,
-            })?;
-        manifest
-            .validate_chunk(entry.position, &bytes)
-            .map_err(|_| SnapshotLoadError::ChunkDigestMismatch {
-                position: entry.position,
-            })?;
+            .ok_or(SnapshotLoadError::MissingChunk { position: entry.position })?;
+        manifest.validate_chunk(entry.position, &bytes)
+            .map_err(|_| SnapshotLoadError::ChunkDigestMismatch { position: entry.position })?;
         let chunk = Chunk::from_bytes(&bytes).map_err(SnapshotLoadError::ChunkDecode)?;
         if chunk.position() != entry.position {
             return Err(SnapshotLoadError::ChunkPositionMismatch {
-                expected: entry.position,
-                found: chunk.position(),
+                expected: entry.position, found: chunk.position(),
             });
         }
         chunks.push(chunk);
