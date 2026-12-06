@@ -516,7 +516,7 @@ mod tests {
         );
 
         let mut unsorted = manifest.to_bytes();
-        let first = WORLD_MANIFEST_HEADER_SIZE;
+        let first = WORLD_MANIFEST_V1_HEADER_SIZE;
         let second = first + WORLD_MANIFEST_ENTRY_SIZE;
         for index in 0..WORLD_MANIFEST_ENTRY_SIZE {
             unsorted.swap(first + index, second + index);
