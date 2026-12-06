@@ -48,6 +48,54 @@ pub struct MaterialRegistry {
     materials: BTreeMap<ContentKey, BlockMaterial>,
 }
 
+
+/// Registers the original Rustoria base-game material identifiers.
+/// Pixel files are intentionally supplied by the project asset pipeline,
+/// not copied from any third-party game.
+pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), MaterialError> {
+    let texture_keys = [
+        "rustoria:block/stone",
+        "rustoria:block/dirt",
+        "rustoria:block/grass_top",
+        "rustoria:block/grass_side",
+        "rustoria:block/bedrock",
+        "rustoria:block/sand",
+        "rustoria:block/wood_side",
+        "rustoria:block/wood_top",
+        "rustoria:block/leaves",
+    ];
+    for value in texture_keys {
+        let key = ContentKey::new(value).map_err(|_| MaterialError::UnknownTexture)?;
+        registry.register_texture(key)?;
+    }
+    let stone = ContentKey::new("rustoria:block/stone").map_err(|_| MaterialError::UnknownTexture)?;
+    let dirt = ContentKey::new("rustoria:block/dirt").map_err(|_| MaterialError::UnknownTexture)?;
+    let grass_top = ContentKey::new("rustoria:block/grass_top").map_err(|_| MaterialError::UnknownTexture)?;
+    let grass_side = ContentKey::new("rustoria:block/grass_side").map_err(|_| MaterialError::UnknownTexture)?;
+    let bedrock = ContentKey::new("rustoria:block/bedrock").map_err(|_| MaterialError::UnknownTexture)?;
+    let sand = ContentKey::new("rustoria:block/sand").map_err(|_| MaterialError::UnknownTexture)?;
+    let wood_side = ContentKey::new("rustoria:block/wood_side").map_err(|_| MaterialError::UnknownTexture)?;
+    let wood_top = ContentKey::new("rustoria:block/wood_top").map_err(|_| MaterialError::UnknownTexture)?;
+    let leaves = ContentKey::new("rustoria:block/leaves").map_err(|_| MaterialError::UnknownTexture)?;
+
+    registry.register_block_material(ContentKey::new("rustoria:stone").map_err(|_| MaterialError::UnknownTexture)?, BlockMaterial::uniform(stone))?;
+    registry.register_block_material(ContentKey::new("rustoria:dirt").map_err(|_| MaterialError::UnknownTexture)?, BlockMaterial::uniform(dirt))?;
+    registry.register_block_material(ContentKey::new("rustoria:grass").map_err(|_| MaterialError::UnknownTexture)?, BlockMaterial {
+        faces: [grass_top, dirt, grass_side.clone(), grass_side.clone(), grass_side.clone(), grass_side],
+        transparent: false, emissive: false,
+    })?;
+    registry.register_block_material(ContentKey::new("rustoria:bedrock").map_err(|_| MaterialError::UnknownTexture)?, BlockMaterial::uniform(bedrock))?;
+    registry.register_block_material(ContentKey::new("rustoria:sand").map_err(|_| MaterialError::UnknownTexture)?, BlockMaterial::uniform(sand))?;
+    registry.register_block_material(ContentKey::new("rustoria:log").map_err(|_| MaterialError::UnknownTexture)?, BlockMaterial {
+        faces: [wood_top.clone(), wood_top, wood_side.clone(), wood_side.clone(), wood_side.clone(), wood_side],
+        transparent: false, emissive: false,
+    })?;
+    registry.register_block_material(ContentKey::new("rustoria:leaves").map_err(|_| MaterialError::UnknownTexture)?, BlockMaterial {
+        faces: std::array::from_fn(|_| leaves.clone()), transparent: true, emissive: false,
+    })?;
+    registry.rebuild_atlas()
+}
+
 impl MaterialRegistry {
     pub fn new() -> Self { Self::default() }
 
