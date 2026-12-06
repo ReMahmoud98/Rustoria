@@ -234,7 +234,10 @@ mod tests {
     #[test]
     fn newly_pressed_place_is_not_blocked_by_an_already_held_mine_button() {
         let mut session = make_session(true);
-        session.world_mut().set_block(1, 2, 5, Block::STONE).unwrap();
+        session
+            .world_mut()
+            .set_block(1, 2, 5, Block::STONE)
+            .unwrap();
         let mut controller = GameplayController::new(session);
         let first = controller.frame(
             GameFrameInput {
@@ -248,7 +251,9 @@ mod tests {
         );
         assert_eq!(
             first.interaction,
-            Some(InteractionResult::Success(InteractionOutcome::Mined(Block::DIRT)))
+            Some(InteractionResult::Success(InteractionOutcome::Mined(
+                Block::DIRT
+            )))
         );
 
         let second = controller.frame(
@@ -264,7 +269,9 @@ mod tests {
         );
         assert_eq!(
             second.interaction,
-            Some(InteractionResult::Success(InteractionOutcome::Placed([1, 2, 4])))
+            Some(InteractionResult::Success(InteractionOutcome::Placed([
+                1, 2, 4
+            ])))
         );
         assert_eq!(
             controller.session().world().get_block(1, 2, 4),
