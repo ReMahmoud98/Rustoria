@@ -54,29 +54,29 @@ pub struct MaterialRegistry {
 /// not copied from any third-party game.
 pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), MaterialError> {
     let texture_keys = [
-        "rustoria:block/stone",
-        "rustoria:block/dirt",
-        "rustoria:block/grass_top",
-        "rustoria:block/grass_side",
-        "rustoria:block/bedrock",
-        "rustoria:block/sand",
-        "rustoria:block/wood_side",
-        "rustoria:block/wood_top",
-        "rustoria:block/leaves",
+        "rustoria:block_stone",
+        "rustoria:block_dirt",
+        "rustoria:block_grass_top",
+        "rustoria:block_grass_side",
+        "rustoria:block_bedrock",
+        "rustoria:block_sand",
+        "rustoria:block_wood_side",
+        "rustoria:block_wood_top",
+        "rustoria:block_leaves",
     ];
     for value in texture_keys {
         let key = ContentKey::new(value).map_err(|_| MaterialError::UnknownTexture)?;
         registry.register_texture(key)?;
     }
-    let stone = ContentKey::new("rustoria:block/stone").map_err(|_| MaterialError::UnknownTexture)?;
-    let dirt = ContentKey::new("rustoria:block/dirt").map_err(|_| MaterialError::UnknownTexture)?;
-    let grass_top = ContentKey::new("rustoria:block/grass_top").map_err(|_| MaterialError::UnknownTexture)?;
-    let grass_side = ContentKey::new("rustoria:block/grass_side").map_err(|_| MaterialError::UnknownTexture)?;
-    let bedrock = ContentKey::new("rustoria:block/bedrock").map_err(|_| MaterialError::UnknownTexture)?;
-    let sand = ContentKey::new("rustoria:block/sand").map_err(|_| MaterialError::UnknownTexture)?;
-    let wood_side = ContentKey::new("rustoria:block/wood_side").map_err(|_| MaterialError::UnknownTexture)?;
-    let wood_top = ContentKey::new("rustoria:block/wood_top").map_err(|_| MaterialError::UnknownTexture)?;
-    let leaves = ContentKey::new("rustoria:block/leaves").map_err(|_| MaterialError::UnknownTexture)?;
+    let stone = ContentKey::new("rustoria:block_stone").map_err(|_| MaterialError::UnknownTexture)?;
+    let dirt = ContentKey::new("rustoria:block_dirt").map_err(|_| MaterialError::UnknownTexture)?;
+    let grass_top = ContentKey::new("rustoria:block_grass_top").map_err(|_| MaterialError::UnknownTexture)?;
+    let grass_side = ContentKey::new("rustoria:block_grass_side").map_err(|_| MaterialError::UnknownTexture)?;
+    let bedrock = ContentKey::new("rustoria:block_bedrock").map_err(|_| MaterialError::UnknownTexture)?;
+    let sand = ContentKey::new("rustoria:block_sand").map_err(|_| MaterialError::UnknownTexture)?;
+    let wood_side = ContentKey::new("rustoria:block_wood_side").map_err(|_| MaterialError::UnknownTexture)?;
+    let wood_top = ContentKey::new("rustoria:block_wood_top").map_err(|_| MaterialError::UnknownTexture)?;
+    let leaves = ContentKey::new("rustoria:block_leaves").map_err(|_| MaterialError::UnknownTexture)?;
 
     registry.register_block_material(ContentKey::new("rustoria:stone").map_err(|_| MaterialError::UnknownTexture)?, BlockMaterial::uniform(stone))?;
     registry.register_block_material(ContentKey::new("rustoria:dirt").map_err(|_| MaterialError::UnknownTexture)?, BlockMaterial::uniform(dirt))?;
