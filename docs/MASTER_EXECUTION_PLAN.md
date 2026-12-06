@@ -472,3 +472,13 @@ The tests are authored only; they have not been executed. GitHub Actions lookup 
 
 
 - Follow-up restore hygiene: both legacy and stable in-place player restore paths now reset the fixed-step accumulator, preventing fractional time left over from the pre-restore session from leaking into the restored player state. Commit: `5f09cc5`. Test execution remains pending.
+
+
+### CI formatting and compile-fix cycle — 2026-12-06
+
+- First CI attempt exposed workspace-wide rustfmt drift (227 reported diff hunks across 18 Rust files). Applied the formatter's exact diff hunks to the affected source files.
+- The subsequent CI attempt passed `cargo fmt --all -- --check`.
+- `cargo check --workspace --all-targets` then found a moved `ContentKey` in `register_base_materials`: the dirt texture key was consumed by the dirt material and reused by the grass material. The dirt material now receives a clone, preserving the key for the grass face mapping.
+- Commits: rustfmt batch commits across affected files; `ed885f7` fixes the moved dirt key.
+
+The next PR check is expected to rerun formatting, workspace compilation, Clippy, tests, Android JVM/SAF source compilation, and ARMv7/x86_64 native checks. No APK packaging is requested or started.
