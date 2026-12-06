@@ -249,6 +249,65 @@ mod tests {
     }
 
     #[test]
+    fn stable_v3_player_save_round_trips_by_content_key() {
+        let registry = BlockRegistry::new();
+        let mut inventory = Inventory::new();
+        inventory.insert(Block::STONE, 12).unwrap();
+        inventory.select_hotbar(2);
+        let player = PlayerState {
+            position: Vec3::new(3.5, 12.0, -4.5),
+            velocity: Vec3::new(0.2, 0.0, -0.3),
+            yaw: 1.2, pitch: -0.4, on_ground: true,
+        };
+        let save = PlayerSave::new(player, inventory, 987);
+        let encoded = save.encode_stable(&registry).unwrap();
+        assert_eq!(u16::from_le_bytes([encoded[4], encoded[5]]), 3);
+        let decoded = PlayerSave::decode_stable(&encoded, &registry).unwrap();
+        assert_eq!(decoded.player, player);
+        assert_eq!(decoded.inventory.slot(0).unwrap().block, Block::STONE);
+        assert_eq!(decoded.inventory.slot(0).unwrap().count, 12);
+        assert_eq!(decoded.inventory.selected_hotbar(), 2);
+        assert_eq!(decoded.tick, 987);
+    }
+
+    #[test]
+    fn stable_v3_rejects_unknown_runtime_and_missing_mod_content() {
+        let empty_registry = BlockRegistry::new();
+        let mut inventory = Inventory::new();
+        inventory.insert(Block(777), 1).unwrap();
+        let save = PlayerSave::new(PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)), inventory, 0);
+        assert!(matches!(
+            save.encode_stable(&empty_registry),
+            Err(PlayerSaveError::StableInventory(StableInventoryError::UnknownContentKey))
+        ));
+
+        let mut with_mod = BlockRegistry::new();
+        let mod_block = with_mod.register_mod_block(
+            rustoria_content_registry::ContentKey::new("example:ruby").unwrap(), true, true, 0
+        ).unwrap();
+        let mut mod_inventory = Inventory::new();
+        mod_inventory.insert(mod_block, 3).unwrap();
+        let mod_save = PlayerSave::new(PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)), mod_inventory, 0);
+        let bytes = mod_save.encode_stable(&with_mod).unwrap();
+        assert!(matches!(
+            PlayerSave::decode_stable(&bytes, &empty_registry),
+            Err(PlayerSaveError::StableInventory(StableInventoryError::UnknownContentKey))
+        ));
+    }
+
+    #[test]
+    fn stable_v3_checksum_and_legacy_v2_reader_are_preserved() {
+        let registry = BlockRegistry::new();
+        let save = PlayerSave::new(PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)), Inventory::new(), 0);
+        let legacy = save.encode().unwrap();
+        assert_eq!(PlayerSave::decode(&legacy).unwrap().tick, 0);
+        let mut stable = save.encode_stable(&registry).unwrap();
+        let last = stable.len() - 5;
+        stable[last] ^= 0x40;
+        assert_eq!(PlayerSave::decode_stable(&stable, &registry), Err(PlayerSaveError::ChecksumMismatch));
+    }
+
+    #[test]
     fn rejects_corrupt_and_wrong_version_data() {
         let save = PlayerSave::new(PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)), Inventory::new(), 0);
         let mut bytes = save.encode().unwrap();
