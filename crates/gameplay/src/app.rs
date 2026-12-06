@@ -101,9 +101,7 @@ impl GameplayController {
         }
 
         if let Some(slot) = input.hotbar_slot {
-            let _ = self
-                .hud
-                .select_hotbar(self.session.inventory_mut(), slot);
+            let _ = self.hud.select_hotbar(self.session.inventory_mut(), slot);
         }
 
         let mapped = map_touch_frame(input.touch, self.touch_settings);
