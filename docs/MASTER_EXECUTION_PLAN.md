@@ -374,3 +374,50 @@ Commits:
 - `d25119a` — test committed stable world and player session restore.
 
 Validation remains pending: no Cargo formatter, Rust workspace tests, Android JVM/instrumentation tests, native ARMv7 build, or APK build were run. These are authored source tests, not evidence of passing tests. Phase 1 remains open until the code compiles and the storage/device failure matrix passes.
+
+
+## Ordered execution checklist — current control point (2026-12-06)
+
+This checklist is the active order of work. Items are not marked complete merely because source code or tests were authored; completion requires the listed validation evidence.
+
+1. **Persistence source audit — IN PROGRESS**
+   - [x] Stable-key inventory codec and v3 player envelope are present.
+   - [x] Explicit v2 numeric-ID migration API rejects missing, duplicate, and unregistered mappings.
+   - [x] Same-manifest world/player restore entry point is present.
+   - [x] Source-level tests cover explicit migration and committed restore.
+   - [ ] Run `cargo fmt --all -- --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`.
+   - [ ] Fix every compile, lint, formatting, and test failure before extending persistence.
+2. **Persistence failure matrix — NOT VALIDATED**
+   - [ ] Corrupt/missing v3 player payload, unknown mod key, invalid stable key, bad length/checksum.
+   - [ ] Interrupted metadata/chunk/player staging and manifest publication.
+   - [ ] Verify previous committed generation remains readable after every failed commit stage.
+   - [ ] Verify legacy v1 world-only load remains available only through explicit legacy APIs.
+3. **Android SAF integration — NOT VALIDATED**
+   - [ ] Compile Android JVM tests and SAF instrumentation.
+   - [ ] Exercise player generation read/write, bounds, missing files, provider permission loss, atomic replacement/recovery.
+   - [ ] Confirm process-wide transaction locking and provider behavior under interruption.
+4. **Gameplay simulation — SOURCE WORK EXISTS; VALIDATION PENDING**
+   - [ ] Validate collision edge cases, unloaded-chunk boundaries, mining/placement rollback, and survival state.
+   - [ ] Add fixed-step simulation accumulator; avoid dropping elapsed simulation time when render delta exceeds one second.
+   - [ ] Add explicit death/respawn state and prevent ordinary play progression after death.
+5. **World generation and streaming**
+   - [ ] Audit deterministic generation and negative-coordinate seams.
+   - [ ] Bound generation queues, resident chunks, cancellation, and eviction.
+   - [ ] Validate load/unload and edit behavior at chunk boundaries.
+6. **Renderer and performance**
+   - [ ] Validate mesh correctness, GPU resource lifecycle, upload/removal backpressure.
+   - [ ] Measure frame-time percentiles, memory, and thermal behavior on ARMv7 hardware; do not claim FPS gains without measurements.
+7. **Rust-owned UI and Android boundary**
+   - [ ] Keep Android Java/Kotlin limited to required OS integration.
+   - [ ] Move game UI state, touch mapping, menus, inventory/HUD state, and game orchestration to Rust.
+8. **Game systems and content**
+   - [ ] Creatures/ecology, time, lighting, weather, sound, recipes, and progression.
+   - [ ] Define and validate a versioned sandboxed Rustoria mod API/runtime.
+9. **Multiplayer**
+   - [ ] Define authority, protocol, identity, reconnect, and bounded network queues before implementation.
+10. **Release gates**
+    - [ ] Full workspace/Android/ARMv7 checks green.
+    - [ ] Device acceptance and save-upgrade/data-preservation checks complete.
+    - [ ] Only then prepare a diagnostic APK; no release or merge without explicit approval.
+
+**Current evidence:** the source updates through `d2e8437` are pushed to `fix/saf-instrumentation-format-bounds`. The GitHub Actions lookup for that push returned no workflow runs. No Cargo, Gradle, instrumentation, ARMv7, or APK validation has been executed in this environment. Therefore steps 1–3 remain open and APK packaging remains blocked.
