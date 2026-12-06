@@ -551,8 +551,9 @@ mod tests {
         assert!(manifest.player_digest().is_some());
         assert_eq!(storage.players.get(&1), Some(&player));
 
-        let loaded = load_committed_snapshot(&mut storage).unwrap();
+        let loaded = load_committed_snapshot_with_player(&mut storage).unwrap();
         assert_eq!(loaded.1[0].get(1, 2, 3), Some(Block::STONE));
+        assert_eq!(loaded.2, Some(player.clone()));
 
         storage.players.remove(&1);
         assert!(matches!(
