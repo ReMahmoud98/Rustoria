@@ -227,3 +227,7 @@ The following are confirmed by reading the current branch source; they are not c
 
 - 2026-12-06: Consolidated the previously tracked Rust-only policy, gameplay parity, persistence, renderer, ARMv7 frame pacing, WASM mods, and future multiplayer tasks into this ordered master plan.
 - 2026-12-06: Source inspection reconfirmed that player save v2 is separate from world chunk persistence and that recent changes have not yet been validated. The immediate batch remains source audit, meaningful validation, then atomic world/player persistence.
+
+## Persistence design artifact
+
+- Detailed compatibility-first player/world atomic save contract: [PLAYER_WORLD_ATOMIC_SAVE_DESIGN.md](PLAYER_WORLD_ATOMIC_SAVE_DESIGN.md). This is a design gate only; implementation and tests remain pending.
