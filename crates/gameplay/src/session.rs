@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::{inventory::{Inventory, InventoryError}, raycast_blocks, tick_player, BlockHit, PlayerInput, PlayerState, Vec3, save::{PlayerSave, PlayerSaveError}, survival::SurvivalState};
+use crate::{inventory::{Inventory, InventoryError}, raycast_blocks, tick_player, BlockHit, PlayerInput, PlayerState, Vec3, SimulationClock, SIMULATION_STEP_SECONDS, save::{PlayerSave, PlayerSaveError}, survival::SurvivalState};
 use rustoria_world::{Block, World, BlockEditError, BlockEditOutcome, WorldMetadata, WorldSnapshot, SnapshotBuildError, GenerationWorldStorage, SnapshotLoadError, load_committed_snapshot_with_player};
 use rustoria_content_registry::BlockRegistry;
 
@@ -63,7 +63,7 @@ impl GameSession {
     }
 
     pub fn new(world: World, spawn: Vec3) -> Self {
-        Self { world, player: PlayerState::spawn(spawn), inventory: Inventory::new(), tick: 0, survival: SurvivalState::new() }
+        Self { world, player: PlayerState::spawn(spawn), inventory: Inventory::new(), tick: 0, survival: SurvivalState::new(), simulation_clock: SimulationClock::new() }
     }
     pub fn world(&self) -> &World { &self.world }
     pub fn world_mut(&mut self) -> &mut World { &mut self.world }
@@ -135,10 +135,22 @@ impl GameSession {
         Ok(())
     }
 
-    pub fn tick(&mut self, input: PlayerInput, delta_seconds: f32) {
-        tick_player(&mut self.player, input, &self.world, delta_seconds);
-        self.survival.tick(delta_seconds);
-        self.tick = self.tick.wrapping_add(1);
+    /// Advances authoritative gameplay using a fixed 60 Hz simulation clock.
+    /// The render frame delta only feeds the bounded accumulator; simulation
+    /// systems never receive a variable render delta.
+    pub fn tick(&mut self, input: PlayerInput, frame_delta_seconds: f32) {
+        let steps = self.simulation_clock.advance(frame_delta_seconds);
+        for step in 0..steps {
+            let mut step_input = input;
+            if step > 0 {
+                // Look deltas are frame events, not persistent per-step axes.
+                step_input.yaw_delta = 0.0;
+                step_input.pitch_delta = 0.0;
+            }
+            tick_player(&mut self.player, step_input, &self.world, SIMULATION_STEP_SECONDS);
+            self.survival.tick(SIMULATION_STEP_SECONDS);
+            self.tick = self.tick.wrapping_add(1);
+        }
     }
 
     pub fn target_block(&self, max_distance: f32) -> Option<BlockHit> {
@@ -250,6 +262,24 @@ mod tests {
         game.player.yaw = 0.0;
         game.player.pitch = 0.0;
         game
+    }
+
+    #[test]
+    fn session_uses_fixed_steps_and_accumulates_short_frames() {
+        let mut game = session();
+        game.tick(PlayerInput::default(), 1.0 / 120.0);
+        assert_eq!(game.tick_number(), 0);
+        game.tick(PlayerInput::default(), 1.0 / 120.0);
+        assert_eq!(game.tick_number(), 1);
+        game.tick(PlayerInput::default(), 1.0 / 30.0);
+        assert_eq!(game.tick_number(), 3);
+    }
+
+    #[test]
+    fn session_caps_simulation_catch_up_per_frame() {
+        let mut game = session();
+        game.tick(PlayerInput::default(), 10.0);
+        assert_eq!(game.tick_number(), crate::MAX_SIMULATION_STEPS_PER_FRAME as u64);
     }
 
     #[test]
