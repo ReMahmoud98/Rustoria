@@ -12,6 +12,7 @@ pub enum InteractionError {
     World(BlockEditError),
     Inventory(InventoryError),
     PlayerOverlap,
+    Save(PlayerSaveError),
 }
 
 pub struct GameSession {
@@ -30,7 +31,22 @@ impl GameSession {
     pub fn player(&self) -> PlayerState { self.player }
     pub fn inventory(&self) -> &Inventory { &self.inventory }
     pub fn inventory_mut(&mut self) -> &mut Inventory { &mut self.inventory }
-    pub const fn tick_number(&self) -> u64 { self.tick }\n\n    /// Encodes player and inventory state. World chunks are committed separately\n    /// through rustoria-world transactional persistence.\n    pub fn save_player_state(&self) -> Result<Vec<u8>, PlayerSaveError> {\n        PlayerSave::new(self.player, self.inventory.clone(), self.tick).encode()\n    }\n\n    /// Restores a validated player snapshot without changing the world.\n    pub fn load_player_state(&mut self, bytes: &[u8]) -> Result<(), InteractionError> {\n        let saved = PlayerSave::decode(bytes).map_err(InteractionError::Save)?;\n        self.player = saved.player;\n        self.inventory = saved.inventory;\n        self.tick = saved.tick;\n        Ok(())\n    }
+    pub const fn tick_number(&self) -> u64 { self.tick }
+
+    /// Encodes player and inventory state. World chunks are committed separately
+    /// through rustoria-world transactional persistence.
+    pub fn save_player_state(&self) -> Result<Vec<u8>, PlayerSaveError> {
+        PlayerSave::new(self.player, self.inventory.clone(), self.tick).encode()
+    }
+
+    /// Restores a validated player snapshot without changing the world.
+    pub fn load_player_state(&mut self, bytes: &[u8]) -> Result<(), InteractionError> {
+        let saved = PlayerSave::decode(bytes).map_err(InteractionError::Save)?;
+        self.player = saved.player;
+        self.inventory = saved.inventory;
+        self.tick = saved.tick;
+        Ok(())
+    }
 
     pub fn tick(&mut self, input: PlayerInput, delta_seconds: f32) {
         tick_player(&mut self.player, input, &self.world, delta_seconds);
