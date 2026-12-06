@@ -1,0 +1,331 @@
+//! Rust-owned gameplay frame coordinator.
+//!
+//! Android forwards raw touch/button events. This module owns overlay state,
+//! input gating, simulation stepping, hotbar selection and edge-triggered
+//! block interactions so the platform layer never implements game rules.
+
+#![forbid(unsafe_code)]
+
+use crate::{
+    controls::{map_touch_frame, HudState, InteractionIntent, TouchFrame, TouchSettings},
+    session::{GameSession, InteractionError},
+    Block, BlockHit, PlayerState, MAX_INTERACTION_DISTANCE,
+};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct GameFrameInput {
+    pub touch: TouchFrame,
+    pub pause_pressed: bool,
+    pub inventory_pressed: bool,
+    pub resume_pressed: bool,
+    pub hotbar_slot: Option<usize>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InteractionOutcome {
+    Mined(Block),
+    Placed([i32; 3]),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InteractionFailure {
+    Mine(InteractionError),
+    Place(InteractionError),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InteractionResult {
+    Success(InteractionOutcome),
+    Failed(InteractionFailure),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GameFrameReport {
+    pub tick_number: u64,
+    pub player: PlayerState,
+    pub target: Option<BlockHit>,
+    pub hud: HudState,
+    pub world_input_enabled: bool,
+    pub simulation_advanced: bool,
+    pub interaction: Option<InteractionResult>,
+}
+
+/// Coordinates one authoritative local gameplay session on the Rust owner thread.
+pub struct GameplayController {
+    session: GameSession,
+    hud: HudState,
+    touch_settings: TouchSettings,
+    mine_was_down: bool,
+    place_was_down: bool,
+}
+
+impl GameplayController {
+    pub fn new(session: GameSession) -> Self {
+        Self {
+            session,
+            hud: HudState::gameplay_default(),
+            touch_settings: TouchSettings::default(),
+            mine_was_down: false,
+            place_was_down: false,
+        }
+    }
+
+    pub fn session(&self) -> &GameSession {
+        &self.session
+    }
+
+    pub fn session_mut(&mut self) -> &mut GameSession {
+        &mut self.session
+    }
+
+    pub fn hud(&self) -> HudState {
+        self.hud
+    }
+
+    pub fn set_touch_settings(&mut self, settings: TouchSettings) {
+        self.touch_settings = settings.validate();
+    }
+
+    /// Applies one platform input snapshot and advances the fixed-step game.
+    ///
+    /// Mining/placing are edge-triggered to avoid applying a destructive action
+    /// on every rendered frame while a touch remains held. A held action while
+    /// an overlay is open is consumed and cannot fire unexpectedly on resume.
+    pub fn frame(&mut self, input: GameFrameInput, delta_seconds: f32) -> GameFrameReport {
+        if input.resume_pressed {
+            self.hud.close_overlay();
+        } else if input.pause_pressed {
+            self.hud.open_pause();
+        } else if input.inventory_pressed {
+            self.hud.toggle_inventory();
+        }
+
+        if let Some(slot) = input.hotbar_slot {
+            let _ = self
+                .hud
+                .select_hotbar(self.session.inventory_mut(), slot);
+        }
+
+        let mapped = map_touch_frame(input.touch, self.touch_settings);
+        let mine_pressed = input.touch.mine && !self.mine_was_down;
+        let place_pressed = input.touch.place && !self.place_was_down;
+        self.mine_was_down = input.touch.mine;
+        self.place_was_down = input.touch.place;
+
+        let world_input_enabled = self.hud.accepts_world_input();
+        let previous_tick = self.session.tick_number();
+        let mut interaction = None;
+
+        if world_input_enabled {
+            self.session.tick(mapped.player, delta_seconds);
+            interaction = match mapped.interaction {
+                InteractionIntent::Mine if mine_pressed => {
+                    Some(match self.session.mine_target(MAX_INTERACTION_DISTANCE) {
+                        Ok(block) => InteractionResult::Success(InteractionOutcome::Mined(block)),
+                        Err(error) => {
+                            InteractionResult::Failed(InteractionFailure::Mine(error))
+                        }
+                    })
+                }
+                InteractionIntent::Place if place_pressed => {
+                    Some(match self.session.place_selected(MAX_INTERACTION_DISTANCE) {
+                        Ok(position) => {
+                            InteractionResult::Success(InteractionOutcome::Placed(position))
+                        }
+                        Err(error) => {
+                            InteractionResult::Failed(InteractionFailure::Place(error))
+                        }
+                    })
+                }
+                _ => None,
+            };
+        }
+
+        GameFrameReport {
+            tick_number: self.session.tick_number(),
+            player: self.session.player(),
+            target: if world_input_enabled {
+                self.session.target_block(MAX_INTERACTION_DISTANCE)
+            } else {
+                None
+            },
+            hud: self.hud,
+            world_input_enabled,
+            simulation_advanced: self.session.tick_number() > previous_tick,
+            interaction,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{session::GameSession, Vec3};
+    use rustoria_world::{Chunk, ChunkPosition, World};
+
+    fn make_session(with_target: bool) -> GameSession {
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        if with_target {
+            chunk.set(1, 2, 4, Block::DIRT);
+        }
+        world.insert_chunk(chunk);
+        GameSession::new(world, Vec3::new(1.5, 1.0, 2.5))
+    }
+
+    #[test]
+    fn touch_look_and_movement_are_applied_by_rust_controller() {
+        let mut controller = GameplayController::new(make_session(false));
+        let report = controller.frame(
+            GameFrameInput {
+                touch: TouchFrame {
+                    move_y: 1.0,
+                    look_dx: 100.0,
+                    ..TouchFrame::default()
+                },
+                ..GameFrameInput::default()
+            },
+            0.1,
+        );
+        assert!(report.simulation_advanced);
+        assert!(report.player.yaw > 0.0);
+        assert!(report.player.position.z > 2.5);
+    }
+
+    #[test]
+    fn mining_is_edge_triggered_not_repeated_while_touch_is_held() {
+        let mut controller = GameplayController::new(make_session(true));
+        let held = TouchFrame {
+            mine: true,
+            ..TouchFrame::default()
+        };
+        let first = controller.frame(
+            GameFrameInput {
+                touch: held,
+                ..GameFrameInput::default()
+            },
+            1.0 / 60.0,
+        );
+        assert_eq!(
+            first.interaction,
+            Some(InteractionResult::Success(InteractionOutcome::Mined(Block::DIRT)))
+        );
+        assert_eq!(controller.session().inventory().slot(0).unwrap().count, 1);
+
+        let second = controller.frame(
+            GameFrameInput {
+                touch: held,
+                ..GameFrameInput::default()
+            },
+            1.0 / 60.0,
+        );
+        assert_eq!(second.interaction, None);
+        assert_eq!(controller.session().inventory().slot(0).unwrap().count, 1);
+    }
+
+    #[test]
+    fn pause_and_inventory_overlays_stop_simulation_and_world_input() {
+        let mut controller = GameplayController::new(make_session(false));
+        let paused = controller.frame(
+            GameFrameInput {
+                pause_pressed: true,
+                touch: TouchFrame {
+                    move_y: 1.0,
+                    look_dx: 100.0,
+                    ..TouchFrame::default()
+                },
+                ..GameFrameInput::default()
+            },
+            0.2,
+        );
+        assert!(!paused.world_input_enabled);
+        assert!(!paused.simulation_advanced);
+        assert_eq!(paused.tick_number, 0);
+        assert_eq!(paused.player.yaw, 0.0);
+
+        let inventory = controller.frame(
+            GameFrameInput {
+                resume_pressed: true,
+                inventory_pressed: false,
+                ..GameFrameInput::default()
+            },
+            1.0 / 60.0,
+        );
+        assert!(inventory.world_input_enabled);
+
+        let opened = controller.frame(
+            GameFrameInput {
+                inventory_pressed: true,
+                touch: TouchFrame {
+                    move_y: 1.0,
+                    ..TouchFrame::default()
+                },
+                ..GameFrameInput::default()
+            },
+            0.2,
+        );
+        assert!(opened.hud.inventory_open);
+        assert!(!opened.world_input_enabled);
+        assert!(!opened.simulation_advanced);
+    }
+
+    #[test]
+    fn hotbar_selection_is_rejected_while_inventory_overlay_is_open() {
+        let mut controller = GameplayController::new(make_session(false));
+        let initial = controller.session().inventory().selected_hotbar();
+        controller.frame(
+            GameFrameInput {
+                inventory_pressed: true,
+                hotbar_slot: Some(3),
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        assert_eq!(controller.session().inventory().selected_hotbar(), initial);
+
+        controller.frame(
+            GameFrameInput {
+                resume_pressed: true,
+                hotbar_slot: Some(3),
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        assert_eq!(controller.session().inventory().selected_hotbar(), 3);
+    }
+
+    #[test]
+    fn held_mining_input_does_not_fire_after_overlay_closes() {
+        let mut controller = GameplayController::new(make_session(true));
+        let held = TouchFrame {
+            mine: true,
+            ..TouchFrame::default()
+        };
+        controller.frame(
+            GameFrameInput {
+                inventory_pressed: true,
+                touch: held,
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        let resumed = controller.frame(
+            GameFrameInput {
+                resume_pressed: true,
+                touch: held,
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        assert_eq!(resumed.interaction, None);
+        assert_eq!(
+            controller.session().world().get_block(1, 2, 4),
+            Some(Block::DIRT)
+        );
+    }
+}
