@@ -311,3 +311,30 @@ Commits pushed:
 - `be027bf` — expose stable block inventory snapshots.
 
 Important boundary: this is a standalone migration-safe inventory codec, not yet the payload used by `PlayerSave` or `GameSession::build_atomic_save_snapshot`. The active player payload still uses legacy numeric IDs until the gameplay/session integration and explicit v2 migration policy are implemented. No tests, formatter, Android checks, or APK build were run in this batch.
+
+
+### PlayerSave v3 stable-key integration — 2026-12-06
+
+Pushed the first gameplay integration of the stable inventory codec:
+- `PlayerSave::encode_stable(&BlockRegistry)` writes a bounded `RPLY` v3 envelope containing player/survival state plus the stable `RINV` inventory payload.
+- `PlayerSave::decode_stable(bytes, registry)` verifies version, declared size, checksum, inventory length, stable keys and active-registry membership. It resolves keys to current runtime IDs only after validation, then reuses the existing v2 player/survival validator.
+- Existing `PlayerSave::encode/decode` remain v2 for compatibility and explicit legacy migration; v3 is a separate API and does not silently reinterpret v2 numeric IDs.
+- `GameSession::build_atomic_save_snapshot_stable` now packages v3 player bytes with world chunks in one `WorldSnapshot`.
+- `GameSession::load_player_state_stable` decodes completely before assigning any session fields, so an unknown/missing mod key cannot partially mutate the live session.
+- Added tests for stable v3 round-trip, unknown runtime IDs, missing mod content, checksum rejection, legacy v2 decode preservation, atomic snapshot creation and failed restore non-mutation.
+
+Commits pushed for this batch:
+- `213b4ad` — add stable-key player save format v3.
+- `6267b9b` — link gameplay to stable content registry.
+- `6928685` — integrate stable-key player snapshots into game sessions.
+- `e0fa6ae` — add stable save and compatibility tests.
+- `7a11d8e` — correct checksum test assertion.
+- `52c6964` — test stable restore through game sessions.
+
+Remaining before calling this path production-ready:
+1. Run workspace formatting and Rust tests; resolve all compile/test failures.
+2. Add a pinned-generation restore entry point that loads world + player bytes from the same manifest and constructs a gameplay session only after both decode successfully.
+3. Define and implement explicit v2 numeric-ID migration mapping; do not assume arbitrary old numeric IDs map to current stable content.
+4. Exercise Android SAF read/write and full failure/recovery matrix.
+
+No APK was built in this batch.
