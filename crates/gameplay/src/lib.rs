@@ -3,14 +3,13 @@
 
 #![forbid(unsafe_code)]
 
-pub mod inventory;
-pub mod session;
 pub mod controls;
+pub mod inventory;
 pub mod save;
+pub mod session;
 pub mod survival;
 
 use rustoria_world::{Block, World, CHUNK_HEIGHT};
-
 
 /// Fixed-step simulation clock shared by gameplay systems.
 ///
@@ -27,7 +26,9 @@ pub struct SimulationClock {
 }
 
 impl SimulationClock {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     /// Adds finite positive frame time and returns the number of fixed steps
     /// available this frame. Excessive backlog is bounded, never looped over.
@@ -35,8 +36,8 @@ impl SimulationClock {
         if !frame_delta_seconds.is_finite() || frame_delta_seconds <= 0.0 {
             return 0;
         }
-        self.accumulator = (self.accumulator + frame_delta_seconds)
-            .min(MAX_ACCUMULATED_SIMULATION_SECONDS);
+        self.accumulator =
+            (self.accumulator + frame_delta_seconds).min(MAX_ACCUMULATED_SIMULATION_SECONDS);
         let available = (self.accumulator / SIMULATION_STEP_SECONDS).floor() as u8;
         let steps = available.min(MAX_SIMULATION_STEPS_PER_FRAME);
         self.accumulator -= steps as f32 * SIMULATION_STEP_SECONDS;
@@ -63,12 +64,19 @@ pub struct Vec3 {
 }
 
 impl Vec3 {
-    pub const fn new(x: f32, y: f32, z: f32) -> Self { Self { x, y, z } }
-    pub fn length_squared(self) -> f32 { self.x*self.x + self.y*self.y + self.z*self.z }
+    pub const fn new(x: f32, y: f32, z: f32) -> Self {
+        Self { x, y, z }
+    }
+    pub fn length_squared(self) -> f32 {
+        self.x * self.x + self.y * self.y + self.z * self.z
+    }
     pub fn normalized(self) -> Self {
         let length = self.length_squared().sqrt();
-        if !length.is_finite() || length <= f32::EPSILON { Self::default() }
-        else { Self::new(self.x/length, self.y/length, self.z/length) }
+        if !length.is_finite() || length <= f32::EPSILON {
+            Self::default()
+        } else {
+            Self::new(self.x / length, self.y / length, self.z / length)
+        }
     }
 }
 
@@ -84,17 +92,32 @@ pub struct PlayerState {
 
 impl PlayerState {
     pub fn spawn(position: Vec3) -> Self {
-        Self { position, velocity: Vec3::default(), yaw: 0.0, pitch: 0.0, on_ground: false }
+        Self {
+            position,
+            velocity: Vec3::default(),
+            yaw: 0.0,
+            pitch: 0.0,
+            on_ground: false,
+        }
     }
 
     pub fn eye_position(self) -> Vec3 {
-        Vec3::new(self.position.x, self.position.y + PLAYER_EYE_HEIGHT, self.position.z)
+        Vec3::new(
+            self.position.x,
+            self.position.y + PLAYER_EYE_HEIGHT,
+            self.position.z,
+        )
     }
 
     pub fn look_direction(self) -> Vec3 {
         let yaw = self.yaw;
         let pitch = self.pitch.clamp(-1.5533, 1.5533);
-        Vec3::new(-yaw.sin()*pitch.cos(), -pitch.sin(), yaw.cos()*pitch.cos()).normalized()
+        Vec3::new(
+            -yaw.sin() * pitch.cos(),
+            -pitch.sin(),
+            yaw.cos() * pitch.cos(),
+        )
+        .normalized()
     }
 }
 
@@ -116,8 +139,15 @@ pub struct PlayerTick {
 
 /// Small deterministic player controller. Collision uses a conservative voxel AABB.
 /// The caller supplies a fixed timestep and runs this on the simulation thread.
-pub fn tick_player(player: &mut PlayerState, input: PlayerInput, world: &World, dt: f32) -> PlayerTick {
-    if !dt.is_finite() || dt <= 0.0 { return PlayerTick::default(); }
+pub fn tick_player(
+    player: &mut PlayerState,
+    input: PlayerInput,
+    world: &World,
+    dt: f32,
+) -> PlayerTick {
+    if !dt.is_finite() || dt <= 0.0 {
+        return PlayerTick::default();
+    }
     let dt = dt.min(0.05);
     player.yaw += input.yaw_delta;
     player.pitch = (player.pitch + input.pitch_delta).clamp(-1.5533, 1.5533);
@@ -126,10 +156,11 @@ pub fn tick_player(player: &mut PlayerState, input: PlayerInput, world: &World, 
     let right = Vec3::new(player.yaw.cos(), 0.0, player.yaw.sin());
     let strafe = input.strafe.clamp(-1.0, 1.0);
     let movement = Vec3::new(
-        right.x*strafe + forward.x*input.forward.clamp(-1.0,1.0),
+        right.x * strafe + forward.x * input.forward.clamp(-1.0, 1.0),
         0.0,
-        right.z*strafe + forward.z*input.forward.clamp(-1.0,1.0),
-    ).normalized();
+        right.z * strafe + forward.z * input.forward.clamp(-1.0, 1.0),
+    )
+    .normalized();
     let speed = 4.3;
     player.velocity.x = movement.x * speed;
     player.velocity.z = movement.z * speed;
@@ -146,8 +177,16 @@ pub fn tick_player(player: &mut PlayerState, input: PlayerInput, world: &World, 
     // tunnel through a one-block wall. Missing chunks are treated as solid
     // streaming boundaries; the player waits rather than falling into void.
     let max_step = 0.20_f32;
-    let steps = ((player.velocity.x.abs().max(player.velocity.y.abs()).max(player.velocity.z.abs()) * dt)
-        / max_step).ceil().max(1.0) as u32;
+    let steps = ((player
+        .velocity
+        .x
+        .abs()
+        .max(player.velocity.y.abs())
+        .max(player.velocity.z.abs())
+        * dt)
+        / max_step)
+        .ceil()
+        .max(1.0) as u32;
     let step_dt = dt / steps as f32;
     for _ in 0..steps {
         let next_x = player.position.x + player.velocity.x * step_dt;
@@ -167,7 +206,9 @@ pub fn tick_player(player: &mut PlayerState, input: PlayerInput, world: &World, 
         let next_y = player.position.y + player.velocity.y * step_dt;
         if !collides(world, player.position.x, next_y, player.position.z) {
             player.position.y = next_y;
-            if player.velocity.y < 0.0 { player.on_ground = false; }
+            if player.velocity.y < 0.0 {
+                player.on_ground = false;
+            }
         } else if player.velocity.y < 0.0 {
             // Resolve feet to the top of the highest intersecting voxel.
             player.position.y = next_y.ceil();
@@ -182,17 +223,21 @@ pub fn tick_player(player: &mut PlayerState, input: PlayerInput, world: &World, 
 }
 
 fn collides(world: &World, x: f32, feet_y: f32, z: f32) -> bool {
-    let min_x = (x - PLAYER_WIDTH*0.5).floor() as i32;
-    let max_x = (x + PLAYER_WIDTH*0.5).floor() as i32;
+    let min_x = (x - PLAYER_WIDTH * 0.5).floor() as i32;
+    let max_x = (x + PLAYER_WIDTH * 0.5).floor() as i32;
     let min_y = feet_y.floor() as i32;
     let max_y = (feet_y + PLAYER_HEIGHT - 0.001).floor() as i32;
-    let min_z = (z - PLAYER_WIDTH*0.5).floor() as i32;
-    let max_z = (z + PLAYER_WIDTH*0.5).floor() as i32;
+    let min_z = (z - PLAYER_WIDTH * 0.5).floor() as i32;
+    let max_z = (z + PLAYER_WIDTH * 0.5).floor() as i32;
     for bx in min_x..=max_x {
         for by in min_y..=max_y {
             for bz in min_z..=max_z {
-                if by < 0 || by >= CHUNK_HEIGHT as i32
-                    || world.get_block(bx, by as usize, bz).map_or(true, |block| !block.is_air()) {
+                if by < 0
+                    || by >= CHUNK_HEIGHT as i32
+                    || world
+                        .get_block(bx, by as usize, bz)
+                        .map_or(true, |block| !block.is_air())
+                {
                     return true;
                 }
             }
@@ -211,18 +256,42 @@ pub struct BlockHit {
 }
 
 /// Grid DDA raycast. Returns the first loaded, non-air voxel intersected.
-pub fn raycast_blocks(world: &World, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<BlockHit> {
-    if !origin.x.is_finite() || !origin.y.is_finite() || !origin.z.is_finite()
-        || !max_distance.is_finite() || max_distance <= 0.0
-        || origin.x < i32::MIN as f32 || origin.x > i32::MAX as f32
-        || origin.y < i32::MIN as f32 || origin.y > i32::MAX as f32
-        || origin.z < i32::MIN as f32 || origin.z > i32::MAX as f32 { return None; }
+pub fn raycast_blocks(
+    world: &World,
+    origin: Vec3,
+    direction: Vec3,
+    max_distance: f32,
+) -> Option<BlockHit> {
+    if !origin.x.is_finite()
+        || !origin.y.is_finite()
+        || !origin.z.is_finite()
+        || !max_distance.is_finite()
+        || max_distance <= 0.0
+        || origin.x < i32::MIN as f32
+        || origin.x > i32::MAX as f32
+        || origin.y < i32::MIN as f32
+        || origin.y > i32::MAX as f32
+        || origin.z < i32::MIN as f32
+        || origin.z > i32::MAX as f32
+    {
+        return None;
+    }
     let direction = direction.normalized();
-    if direction.length_squared() <= f32::EPSILON { return None; }
+    if direction.length_squared() <= f32::EPSILON {
+        return None;
+    }
 
-    let mut cell = [origin.x.floor() as i32, origin.y.floor() as i32, origin.z.floor() as i32];
+    let mut cell = [
+        origin.x.floor() as i32,
+        origin.y.floor() as i32,
+        origin.z.floor() as i32,
+    ];
     let step = [sign(direction.x), sign(direction.y), sign(direction.z)];
-    let delta = [inv_abs(direction.x), inv_abs(direction.y), inv_abs(direction.z)];
+    let delta = [
+        inv_abs(direction.x),
+        inv_abs(direction.y),
+        inv_abs(direction.z),
+    ];
     let mut t_max = [
         first_boundary(origin.x, direction.x, cell[0], step[0]),
         first_boundary(origin.y, direction.y, cell[1], step[1]),
@@ -236,28 +305,55 @@ pub fn raycast_blocks(world: &World, origin: Vec3, direction: Vec3, max_distance
             if let Some(block) = world.get_block(cell[0], cell[1] as usize, cell[2]) {
                 if !block.is_air() {
                     return Some(BlockHit {
-                        block, position: cell, placement_position: entered_from,
-                        distance_milli: (distance*1000.0).round() as u32,
+                        block,
+                        position: cell,
+                        placement_position: entered_from,
+                        distance_milli: (distance * 1000.0).round() as u32,
                     });
                 }
             }
         }
-        let axis = if t_max[0] <= t_max[1] && t_max[0] <= t_max[2] { 0 }
-            else if t_max[1] <= t_max[2] { 1 } else { 2 };
+        let axis = if t_max[0] <= t_max[1] && t_max[0] <= t_max[2] {
+            0
+        } else if t_max[1] <= t_max[2] {
+            1
+        } else {
+            2
+        };
         distance = t_max[axis];
-        if !distance.is_finite() || distance > max_distance { return None; }
+        if !distance.is_finite() || distance > max_distance {
+            return None;
+        }
         entered_from = cell;
         cell[axis] = cell[axis].checked_add(step[axis])?;
         t_max[axis] += delta[axis];
     }
 }
 
-fn sign(value: f32) -> i32 { if value > 0.0 { 1 } else if value < 0.0 { -1 } else { 0 } }
-fn inv_abs(value: f32) -> f32 { if value.abs() <= f32::EPSILON { f32::INFINITY } else { 1.0/value.abs() } }
+fn sign(value: f32) -> i32 {
+    if value > 0.0 {
+        1
+    } else if value < 0.0 {
+        -1
+    } else {
+        0
+    }
+}
+fn inv_abs(value: f32) -> f32 {
+    if value.abs() <= f32::EPSILON {
+        f32::INFINITY
+    } else {
+        1.0 / value.abs()
+    }
+}
 fn first_boundary(origin: f32, direction: f32, cell: i32, step: i32) -> f32 {
-    if step > 0 { (cell as f32 + 1.0 - origin) / direction }
-    else if step < 0 { (origin - cell as f32) / -direction }
-    else { f32::INFINITY }
+    if step > 0 {
+        (cell as f32 + 1.0 - origin) / direction
+    } else if step < 0 {
+        (origin - cell as f32) / -direction
+    } else {
+        f32::INFINITY
+    }
 }
 
 #[cfg(test)]
@@ -268,7 +364,11 @@ mod tests {
     fn flat_world() -> World {
         let mut world = World::new();
         let mut chunk = Chunk::new(ChunkPosition::default());
-        for z in 0..16 { for x in 0..16 { chunk.set(x, 0, z, Block::STONE); } }
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
         chunk.set(4, 1, 2, Block::DIRT);
         world.insert_chunk(chunk);
         world
@@ -293,7 +393,13 @@ mod tests {
 
     #[test]
     fn raycast_hits_first_block_and_reports_placement_cell() {
-        let hit = raycast_blocks(&flat_world(), Vec3::new(2.5, 1.5, 2.5), Vec3::new(1.0, 0.0, 0.0), 6.0).unwrap();
+        let hit = raycast_blocks(
+            &flat_world(),
+            Vec3::new(2.5, 1.5, 2.5),
+            Vec3::new(1.0, 0.0, 0.0),
+            6.0,
+        )
+        .unwrap();
         assert_eq!(hit.position, [4, 1, 2]);
         assert_eq!(hit.placement_position, [3, 1, 2]);
         assert_eq!(hit.block, Block::DIRT);
@@ -303,14 +409,22 @@ mod tests {
     fn raycast_rejects_zero_direction_and_invalid_range() {
         let world = flat_world();
         assert!(raycast_blocks(&world, Vec3::new(0.0, 2.0, 0.0), Vec3::default(), 5.0).is_none());
-        assert!(raycast_blocks(&world, Vec3::new(0.0, 2.0, 0.0), Vec3::new(1.0,0.0,0.0), f32::NAN).is_none());
+        assert!(raycast_blocks(
+            &world,
+            Vec3::new(0.0, 2.0, 0.0),
+            Vec3::new(1.0, 0.0, 0.0),
+            f32::NAN
+        )
+        .is_none());
     }
 
     #[test]
     fn player_stays_on_floor_after_gravity_settles() {
         let world = flat_world();
         let mut player = PlayerState::spawn(Vec3::new(2.5, 1.0, 2.5));
-        for _ in 0..30 { tick_player(&mut player, PlayerInput::default(), &world, 1.0/60.0); }
+        for _ in 0..30 {
+            tick_player(&mut player, PlayerInput::default(), &world, 1.0 / 60.0);
+        }
         assert!(player.on_ground);
         assert!((player.position.y - 1.0).abs() < 0.001);
     }
@@ -325,7 +439,10 @@ mod tests {
         player.on_ground = true;
         tick_player(
             &mut player,
-            PlayerInput { strafe: 1.0, ..PlayerInput::default() },
+            PlayerInput {
+                strafe: 1.0,
+                ..PlayerInput::default()
+            },
             &world,
             0.05,
         );
@@ -337,13 +454,20 @@ mod tests {
     fn unloaded_chunk_edge_blocks_movement_without_coordinate_wrap() {
         let mut world = World::new();
         let mut current = Chunk::new(ChunkPosition::default());
-        for z in 0..16 { for x in 0..16 { current.set(x, 0, z, Block::STONE); } }
+        for z in 0..16 {
+            for x in 0..16 {
+                current.set(x, 0, z, Block::STONE);
+            }
+        }
         world.insert_chunk(current);
         let mut player = PlayerState::spawn(Vec3::new(15.5, 1.0, 8.5));
         player.on_ground = true;
         tick_player(
             &mut player,
-            PlayerInput { strafe: 1.0, ..PlayerInput::default() },
+            PlayerInput {
+                strafe: 1.0,
+                ..PlayerInput::default()
+            },
             &world,
             0.05,
         );
@@ -370,7 +494,10 @@ mod tests {
         player.on_ground = true;
         tick_player(
             &mut player,
-            PlayerInput { strafe: 1.0, ..PlayerInput::default() },
+            PlayerInput {
+                strafe: 1.0,
+                ..PlayerInput::default()
+            },
             &world,
             0.05,
         );
@@ -381,12 +508,18 @@ mod tests {
     #[test]
     fn ceiling_collision_cancels_upward_velocity() {
         let mut world = flat_world();
-        world.get_chunk_mut(ChunkPosition::default()).unwrap().set(2, 3, 2, Block::STONE);
+        world
+            .get_chunk_mut(ChunkPosition::default())
+            .unwrap()
+            .set(2, 3, 2, Block::STONE);
         let mut player = PlayerState::spawn(Vec3::new(2.5, 1.0, 2.5));
         player.on_ground = true;
         tick_player(
             &mut player,
-            PlayerInput { jump_pressed: true, ..PlayerInput::default() },
+            PlayerInput {
+                jump_pressed: true,
+                ..PlayerInput::default()
+            },
             &world,
             0.05,
         );
@@ -399,8 +532,27 @@ mod tests {
         let world = flat_world();
         let mut player = PlayerState::spawn(Vec3::new(2.5, 1.0, 2.5));
         player.on_ground = true;
-        let result = tick_player(&mut player, PlayerInput { jump_pressed:true, ..PlayerInput::default() }, &world, 1.0/60.0);
+        let result = tick_player(
+            &mut player,
+            PlayerInput {
+                jump_pressed: true,
+                ..PlayerInput::default()
+            },
+            &world,
+            1.0 / 60.0,
+        );
         assert!(result.jumped);
-        assert!(!tick_player(&mut player, PlayerInput { jump_pressed:true, ..PlayerInput::default() }, &world, 1.0/60.0).jumped);
+        assert!(
+            !tick_player(
+                &mut player,
+                PlayerInput {
+                    jump_pressed: true,
+                    ..PlayerInput::default()
+                },
+                &world,
+                1.0 / 60.0
+            )
+            .jumped
+        );
     }
 }
