@@ -276,12 +276,19 @@ mod tests {
             Ok(self.chunks.get(&(generation, position)).cloned())
         }
 
-        fn write_generation_player(&mut self, generation: u64, bytes: &[u8]) -> Result<(), Self::Error> {
+        fn write_generation_player(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
             self.players.insert(generation, bytes.to_vec());
             Ok(())
         }
 
-        fn read_generation_player(&mut self, generation: u64) -> Result<Option<Vec<u8>>, Self::Error> {
+        fn read_generation_player(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
             Ok(self.players.get(&generation).cloned())
         }
 
