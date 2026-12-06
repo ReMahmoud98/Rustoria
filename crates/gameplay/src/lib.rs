@@ -11,6 +11,43 @@ pub mod survival;
 
 use rustoria_world::{Block, World, CHUNK_HEIGHT};
 
+
+/// Fixed-step simulation clock shared by gameplay systems.
+///
+/// Rendering may run at any rate; simulation advances only in 1/60-second
+/// steps. Catch-up is capped to eight steps per frame and accumulated time is
+/// bounded to 250 ms so a suspended app cannot create an unbounded work burst.
+pub const SIMULATION_STEP_SECONDS: f32 = 1.0 / 60.0;
+pub const MAX_SIMULATION_STEPS_PER_FRAME: u8 = 8;
+pub const MAX_ACCUMULATED_SIMULATION_SECONDS: f32 = 0.25;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SimulationClock {
+    accumulator: f32,
+}
+
+impl SimulationClock {
+    pub fn new() -> Self { Self::default() }
+
+    /// Adds finite positive frame time and returns the number of fixed steps
+    /// available this frame. Excessive backlog is bounded, never looped over.
+    pub fn advance(&mut self, frame_delta_seconds: f32) -> u8 {
+        if !frame_delta_seconds.is_finite() || frame_delta_seconds <= 0.0 {
+            return 0;
+        }
+        self.accumulator = (self.accumulator + frame_delta_seconds)
+            .min(MAX_ACCUMULATED_SIMULATION_SECONDS);
+        let available = (self.accumulator / SIMULATION_STEP_SECONDS).floor() as u8;
+        let steps = available.min(MAX_SIMULATION_STEPS_PER_FRAME);
+        self.accumulator -= steps as f32 * SIMULATION_STEP_SECONDS;
+        steps
+    }
+
+    pub fn interpolation_alpha(&self) -> f32 {
+        (self.accumulator / SIMULATION_STEP_SECONDS).clamp(0.0, 1.0)
+    }
+}
+
 pub const PLAYER_WIDTH: f32 = 0.6;
 pub const PLAYER_HEIGHT: f32 = 1.8;
 pub const PLAYER_EYE_HEIGHT: f32 = 1.62;
@@ -235,6 +272,23 @@ mod tests {
         chunk.set(4, 1, 2, Block::DIRT);
         world.insert_chunk(chunk);
         world
+    }
+
+    #[test]
+    fn simulation_clock_accumulates_fractional_frames() {
+        let mut clock = SimulationClock::new();
+        assert_eq!(clock.advance(1.0 / 120.0), 0);
+        assert_eq!(clock.advance(1.0 / 120.0), 1);
+        assert!(clock.interpolation_alpha() < 0.001);
+    }
+
+    #[test]
+    fn simulation_clock_bounds_catch_up_work_and_backlog() {
+        let mut clock = SimulationClock::new();
+        assert_eq!(clock.advance(10.0), MAX_SIMULATION_STEPS_PER_FRAME);
+        assert!(clock.interpolation_alpha() <= 1.0);
+        assert_eq!(clock.advance(f32::NAN), 0);
+        assert_eq!(clock.advance(-1.0), 0);
     }
 
     #[test]
