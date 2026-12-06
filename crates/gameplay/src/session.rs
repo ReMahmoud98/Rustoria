@@ -207,6 +207,48 @@ mod tests {
     }
 
     #[test]
+    fn stable_atomic_snapshot_and_restore_use_same_content_registry() {
+        let registry = BlockRegistry::new();
+        let mut game = session();
+        game.inventory_mut().insert(Block::STONE, 9).unwrap();
+        let metadata = WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
+        let snapshot = game.build_atomic_save_snapshot_stable(&metadata, &registry).unwrap();
+        let saved_bytes = snapshot.player.as_deref().unwrap();
+        assert_eq!(u16::from_le_bytes([saved_bytes[4], saved_bytes[5]]), 3);
+
+        let mut restored = session();
+        restored.load_player_state_stable(saved_bytes, &registry).unwrap();
+        assert_eq!(restored.player(), game.player());
+        assert_eq!(restored.inventory().slot(0), game.inventory().slot(0));
+        assert_eq!(restored.tick_number(), game.tick_number());
+    }
+
+    #[test]
+    fn stable_restore_failure_does_not_mutate_live_session() {
+        let source_registry = BlockRegistry::new();
+        let mut source = session();
+        let block = source_registry.register_mod_block(
+            rustoria_content_registry::ContentKey::new("example:missing").unwrap(), true, true, 0
+        ).unwrap();
+        source.inventory_mut().insert(block, 1).unwrap();
+        let bytes = PlayerSave::new(source.player(), source.inventory().clone(), source.tick_number())
+            .encode_stable(&source_registry).unwrap();
+
+        let target_registry = BlockRegistry::new();
+        let mut target = session();
+        let before_player = target.player();
+        let before_inventory = target.inventory().snapshot_slots();
+        assert!(matches!(
+            target.load_player_state_stable(&bytes, &target_registry),
+            Err(InteractionError::Save(PlayerSaveError::StableInventory(
+                rustoria_content_registry::stable_inventory::StableInventoryError::UnknownContentKey
+            )))
+        ));
+        assert_eq!(target.player(), before_player);
+        assert_eq!(target.inventory().snapshot_slots(), before_inventory);
+    }
+
+    #[test]
     fn player_and_survival_state_round_trip_through_session() {
         let mut game = session();
         game.survival_mut().apply_damage(5);
