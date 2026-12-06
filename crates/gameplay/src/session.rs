@@ -141,6 +141,8 @@ impl GameSession {
     /// The render frame delta only feeds the bounded accumulator; simulation
     /// systems never receive a variable render delta.
     pub fn tick(&mut self, input: PlayerInput, frame_delta_seconds: f32) {
+        // A dead player cannot move, mine, place, or advance survival timers.
+        if !self.survival.is_alive() { return; }
         let steps = self.simulation_clock.advance(frame_delta_seconds);
         for step in 0..steps {
             let mut step_input = input;
@@ -153,6 +155,17 @@ impl GameSession {
             self.survival.tick(SIMULATION_STEP_SECONDS);
             self.tick = self.tick.wrapping_add(1);
         }
+    }
+
+    /// Respawns the player at the supplied spawn position. The current
+    /// inventory and world edits are preserved until a world-drop system exists.
+    /// Returns false when the player is already alive.
+    pub fn respawn(&mut self, spawn: Vec3) -> bool {
+        if self.survival.is_alive() { return false; }
+        self.player = PlayerState::spawn(spawn);
+        self.survival = SurvivalState::new();
+        self.simulation_clock = SimulationClock::new();
+        true
     }
 
     pub fn target_block(&self, max_distance: f32) -> Option<BlockHit> {
@@ -282,6 +295,22 @@ mod tests {
         let mut game = session();
         game.tick(PlayerInput::default(), 10.0);
         assert_eq!(game.tick_number(), crate::MAX_SIMULATION_STEPS_PER_FRAME as u64);
+    }
+
+    #[test]
+    fn dead_player_cannot_advance_gameplay_until_respawn() {
+        let mut game = session();
+        game.survival_mut().apply_damage(20);
+        let before_player = game.player();
+        let before_tick = game.tick_number();
+        game.tick(PlayerInput::default(), 1.0);
+        assert_eq!(game.player(), before_player);
+        assert_eq!(game.tick_number(), before_tick);
+        assert!(game.respawn(Vec3::new(8.5, 3.0, 8.5)));
+        assert!(game.survival().is_alive());
+        assert_eq!(game.player().position, Vec3::new(8.5, 3.0, 8.5));
+        assert_eq!(game.inventory().slot(0), Some(crate::inventory::ItemStack::empty()));
+        assert!(!game.respawn(Vec3::new(0.5, 2.0, 0.5)));
     }
 
     #[test]
