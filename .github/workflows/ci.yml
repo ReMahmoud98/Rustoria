@@ -259,8 +259,12 @@ jobs:
           # publish the real failure reason (step logs require authentication).
           script: |
             set +e
+            adb logcat -c
             gradle --no-daemon :android:app:connectedDebugAndroidTest > connected-test.log 2>&1
             status=$?
+            adb logcat -d -v threadtime > documentsui-logcat.txt
+            adb shell uiautomator dump /sdcard/rustoria-picker-window.xml >/dev/null 2>&1
+            adb pull /sdcard/rustoria-picker-window.xml picker-hierarchy.xml >/dev/null 2>&1
             tail -n 40 connected-test.log
             exit $status
 
@@ -278,10 +282,32 @@ jobs:
             echo '```'
             grep -E 'FAILED|AssertionError|INSTRUMENTATION|Tests on' connected-test.log | head -n 20
             tail -n 15 connected-test.log
+            if [ -f documentsui-logcat.txt ]; then
+              echo ""
+              echo "### DocumentsUI / provider system log"
+              echo '```'
+              grep -Ei 'DocumentsUI|ProvidersCache|DocumentsProvider|MANAGE_DOCUMENTS|dev.rustoria.app.test.documents|Failed to load.*root|queryRoots|SecurityException' documentsui-logcat.txt | tail -n 100 || true
+              echo '```'
+            fi
+            if [ -f picker-hierarchy.xml ]; then
+              echo "Picker window hierarchy was uploaded as an artifact."
+            fi
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           message=$(grep -m1 -A4 -E 'AssertionError|FAILED' connected-test.log | tr '\n' ' ' | cut -c1-600)
           echo "::error title=SAF instrumentation failure::${message:-connectedDebugAndroidTest failed; see the step summary.}"
+
+      - name: Upload SAF emulator diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustoria-saf-emulator-diagnostics
+          path: |
+            connected-test.log
+            documentsui-logcat.txt
+            picker-hierarchy.xml
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Verify APK, packaged ELF, and debug signature
         if: always()
