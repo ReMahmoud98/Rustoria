@@ -338,3 +338,18 @@ Remaining before calling this path production-ready:
 4. Exercise Android SAF read/write and full failure/recovery matrix.
 
 No APK was built in this batch.
+
+
+### Same-generation gameplay restore entry point — 2026-12-06
+
+Added `GameSession::load_committed_stable(storage, registry)`:
+- Reads world metadata, chunks, and optional player bytes through `load_committed_snapshot_with_player`, which pins one committed manifest for the entire load.
+- Rejects legacy v1 snapshots with no player payload using an explicit `MissingPlayerSnapshot` error; no default player is silently combined with an older world.
+- Decodes and validates the v3 player payload against the active content registry before constructing the live `GameSession`.
+- Only after all world and player validation succeeds does it assemble the session. Missing/corrupt chunks, manifest/player digest failures, or unresolved content keys return errors without exposing a partially restored session.
+
+Commits:
+- `81f1c0e` — add pinned-generation gameplay restore entry point.
+- `1c1b0ed` — correct the generic restore error declaration.
+
+Validation status: no workflow runs were triggered for the recent push commits, and this environment has not executed Cargo formatting/tests. The new API is source-level work pending compilation. APK build remains deferred.
