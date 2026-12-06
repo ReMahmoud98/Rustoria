@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::{inventory::{Inventory, InventoryError}, raycast_blocks, tick_player, BlockHit, PlayerInput, PlayerState, Vec3};
+use crate::{inventory::{Inventory, InventoryError}, raycast_blocks, tick_player, BlockHit, PlayerInput, PlayerState, Vec3, save::{PlayerSave, PlayerSaveError}};
 use rustoria_world::{Block, World, BlockEditError, BlockEditOutcome};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -30,7 +30,7 @@ impl GameSession {
     pub fn player(&self) -> PlayerState { self.player }
     pub fn inventory(&self) -> &Inventory { &self.inventory }
     pub fn inventory_mut(&mut self) -> &mut Inventory { &mut self.inventory }
-    pub const fn tick_number(&self) -> u64 { self.tick }
+    pub const fn tick_number(&self) -> u64 { self.tick }\n\n    /// Encodes player and inventory state. World chunks are committed separately\n    /// through rustoria-world transactional persistence.\n    pub fn save_player_state(&self) -> Result<Vec<u8>, PlayerSaveError> {\n        PlayerSave::new(self.player, self.inventory.clone(), self.tick).encode()\n    }\n\n    /// Restores a validated player snapshot without changing the world.\n    pub fn load_player_state(&mut self, bytes: &[u8]) -> Result<(), InteractionError> {\n        let saved = PlayerSave::decode(bytes).map_err(InteractionError::Save)?;\n        self.player = saved.player;\n        self.inventory = saved.inventory;\n        self.tick = saved.tick;\n        Ok(())\n    }
 
     pub fn tick(&mut self, input: PlayerInput, delta_seconds: f32) {
         tick_player(&mut self.player, input, &self.world, delta_seconds);
