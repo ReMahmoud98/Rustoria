@@ -118,7 +118,7 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
     )?;
     registry.register_block_material(
         ContentKey::new("rustoria:dirt").map_err(|_| MaterialError::UnknownTexture)?,
-        BlockMaterial::uniform(dirt),
+        BlockMaterial::uniform(dirt.clone()),
     )?;
     registry.register_block_material(
         ContentKey::new("rustoria:grass").map_err(|_| MaterialError::UnknownTexture)?,
