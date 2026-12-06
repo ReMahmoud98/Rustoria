@@ -3,7 +3,7 @@
 #![forbid(unsafe_code)]
 
 use std::collections::BTreeMap;
-use crate::{ContentKey, RegistryError, MAX_CONTENT_KEY_LENGTH};
+use crate::{ContentKey, MAX_CONTENT_KEY_LENGTH};
 
 pub const MAX_RECIPE_INGREDIENTS: usize = 9;
 pub const MAX_RECIPE_OUTPUT: u16 = 64;
