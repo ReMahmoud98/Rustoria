@@ -5,6 +5,7 @@
 
 use crate::{inventory::{Inventory, ItemStack, INVENTORY_SLOTS}, PlayerState, Vec3};
 use rustoria_world::Block;
+use rustoria_content_registry::{BlockRegistry, stable_inventory::{StableBlockInventory, StableInventoryError}};
 use crate::survival::{SurvivalSnapshot, SurvivalState};
 
 const MAGIC: &[u8; 4] = b"RPLY";
@@ -22,6 +23,7 @@ pub enum PlayerSaveError {
     ChecksumMismatch,
     InvalidPlayerState,
     InvalidInventory,
+    StableInventory(StableInventoryError),
 }
 
 #[derive(Clone, Debug)]
@@ -69,6 +71,78 @@ impl PlayerSave {
         bytes.extend_from_slice(&checksum.to_le_bytes());
         if bytes.len() != PLAYER_SAVE_SIZE { return Err(PlayerSaveError::InvalidLength); }
         Ok(bytes)
+    }
+
+    /// Encodes player state using stable namespaced inventory keys (RPLY v3).
+    /// The v2 decoder remains available for legacy saves; v3 never persists runtime IDs.
+    pub fn encode_stable(&self, registry: &BlockRegistry) -> Result<Vec<u8>, PlayerSaveError> {
+        let legacy = self.encode()?;
+        let slots = self.inventory.snapshot_slots().map(|stack| (stack.block, stack.count));
+        let stable = StableBlockInventory::from_runtime(slots, self.inventory.selected_hotbar(), registry)
+            .map_err(PlayerSaveError::StableInventory)?
+            .encode().map_err(PlayerSaveError::StableInventory)?;
+        let mut bytes = Vec::with_capacity(10 + PLAYER_SIZE + 2 + stable.len() + 4);
+        bytes.extend_from_slice(MAGIC);
+        bytes.extend_from_slice(&3u16.to_le_bytes());
+        let declared_offset = bytes.len();
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&legacy[HEADER_SIZE..HEADER_SIZE + PLAYER_SIZE]);
+        bytes.extend_from_slice(&(stable.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(&stable);
+        let declared = bytes.len() + 4;
+        bytes[declared_offset..declared_offset + 4].copy_from_slice(&(declared as u32).to_le_bytes());
+        let checksum = checksum32(&bytes);
+        bytes.extend_from_slice(&checksum.to_le_bytes());
+        if bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE {
+            return Err(PlayerSaveError::InvalidLength);
+        }
+        Ok(bytes)
+    }
+
+    /// Decodes v3 stable-key saves and resolves every inventory key against the
+    /// active registry. Unknown content is an error; no numeric fallback is used.
+    pub fn decode_stable(bytes: &[u8], registry: &BlockRegistry) -> Result<Self, PlayerSaveError> {
+        if bytes.len() < HEADER_SIZE + PLAYER_SIZE + 2 + 4
+            || bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE {
+            return Err(PlayerSaveError::InvalidLength);
+        }
+        if &bytes[..4] != MAGIC { return Err(PlayerSaveError::InvalidMagic); }
+        if u16::from_le_bytes([bytes[4], bytes[5]]) != 3 {
+            return Err(PlayerSaveError::UnsupportedVersion);
+        }
+        let declared = u32::from_le_bytes(bytes[6..10].try_into().map_err(|_| PlayerSaveError::InvalidLength)?) as usize;
+        if declared != bytes.len() { return Err(PlayerSaveError::InvalidLength); }
+        let payload_end = bytes.len() - 4;
+        let stored = u32::from_le_bytes(bytes[payload_end..].try_into().map_err(|_| PlayerSaveError::InvalidLength)?);
+        if checksum32(&bytes[..payload_end]) != stored { return Err(PlayerSaveError::ChecksumMismatch); }
+        let stable_len_offset = HEADER_SIZE + PLAYER_SIZE;
+        let stable_len = u16::from_le_bytes([bytes[stable_len_offset], bytes[stable_len_offset + 1]]) as usize;
+        let stable_start = stable_len_offset + 2;
+        if stable_start.checked_add(stable_len) != Some(payload_end) {
+            return Err(PlayerSaveError::InvalidLength);
+        }
+        let stable = StableBlockInventory::decode(&bytes[stable_start..payload_end], registry)
+            .map_err(PlayerSaveError::StableInventory)?;
+        let (runtime_slots, selected) = stable.to_runtime(registry)
+            .map_err(PlayerSaveError::StableInventory)?;
+
+        // Reconstruct a bounded v2 in-memory representation, then reuse its
+        // complete player/survival/inventory validator without mutating a session.
+        let mut legacy = Vec::with_capacity(PLAYER_SAVE_SIZE);
+        legacy.extend_from_slice(MAGIC);
+        legacy.extend_from_slice(&PLAYER_SAVE_VERSION.to_le_bytes());
+        legacy.extend_from_slice(&(PLAYER_SAVE_SIZE as u32).to_le_bytes());
+        legacy.extend_from_slice(&bytes[HEADER_SIZE..HEADER_SIZE + PLAYER_SIZE]);
+        for (block, count) in runtime_slots {
+            legacy.extend_from_slice(&block.0.to_le_bytes());
+            legacy.extend_from_slice(&count.to_le_bytes());
+        }
+        // The legacy prefix stores the hotbar selection, while stable inventory
+        // is authoritative; rewrite that byte before checksumming.
+        legacy[HEADER_SIZE + 32 + 1] = selected as u8;
+        let checksum = checksum32(&legacy);
+        legacy.extend_from_slice(&checksum.to_le_bytes());
+        Self::decode(&legacy)
     }
 
     pub fn decode(bytes: &[u8]) -> Result<Self, PlayerSaveError> {
