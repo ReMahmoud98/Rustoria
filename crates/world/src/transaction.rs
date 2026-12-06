@@ -667,6 +667,7 @@ mod tests {
         let snapshot = WorldSnapshot {
             metadata: metadata().to_bytes().to_vec(),
             chunks: vec![(position, Vec::new()); MAX_SNAPSHOT_CHUNKS + 1],
+            player: None,
         };
         let mut storage = MemoryGenerationStorage::default();
         assert!(matches!(
@@ -723,6 +724,7 @@ mod tests {
         let invalid = WorldSnapshot {
             metadata: b"not world metadata".to_vec(),
             chunks: Vec::new(),
+            player: None,
         };
         assert!(matches!(
             commit_snapshot(&mut storage, 1, &invalid),
@@ -740,6 +742,7 @@ mod tests {
         let duplicate = WorldSnapshot {
             metadata: metadata().to_bytes().to_vec(),
             chunks: vec![(position, bytes.clone()), (position, bytes.clone())],
+            player: None,
         };
         let mut storage = MemoryGenerationStorage::default();
         assert!(matches!(
@@ -754,6 +757,7 @@ mod tests {
                 position,
                 Chunk::new(ChunkPosition { x: 1, z: 0 }).to_bytes(),
             )],
+            player: None,
         };
         assert!(matches!(
             commit_snapshot(&mut storage, 1, &wrong),
