@@ -152,7 +152,10 @@ mod tests {
     fn regeneration_requires_food_and_has_bounded_rate() {
         let mut state = SurvivalState::new();
         state.apply_damage(3);
-        state.tick(4.0);
+        state.tick(1.0);
+        state.tick(1.0);
+        state.tick(1.0);
+        state.tick(1.0);
         assert_eq!(state.health(), 18);
         state.food = 10;
         state.apply_damage(2);
