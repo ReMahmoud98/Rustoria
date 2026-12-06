@@ -187,6 +187,33 @@ This is the single source of truth for implementation order. It consolidates ear
 - [ ] Prepare release notes that distinguish implemented features from planned features.
 - [ ] Build a release APK only after all blocking gates pass and the user approves the release step.
 
+
+## Source audit findings — 2026-12-06
+
+The following are confirmed by reading the current branch source; they are not compile/test results:
+
+- `GameSession::save_player_state` and `load_player_state` serialize/restore player, legacy numeric-block inventory, tick, and survival independently of world chunks.
+- `WorldSnapshot` and `WorldManifest` currently cover metadata and chunk payloads only. The manifest has no player-state digest or content-registry identity field.
+- The older `WorldStorage::save_world` path writes metadata and chunks as individually atomic files, but its own API documentation correctly states that the multi-file save is not crash-atomic.
+- `GenerationWorldStorage` is a separate generation-based protocol; it stages and verifies metadata/chunks before manifest publication. Its trait currently has no generation-scoped player-state read/write methods.
+- `PlayerSave` version 2 persists runtime `Block(u16)` values. Those IDs are not a durable cross-mod/content identity; stable namespaced keys must replace or supplement them before modded content is considered safely persistent.
+- `ContentInventory` uses `ContentKey`, but it is currently separate from `GameSession`'s gameplay inventory. Crafting is registry-level logic and is not yet connected to the in-world session/HUD.
+- `SurvivalState::tick` caps each call's delta at one second. The planned fixed-step simulation must call it with fixed bounded steps; passing a large frame delta directly would discard elapsed survival time.
+- The current session permits movement/ticking after health reaches zero; a coherent death/respawn state machine remains unfinished.
+- These source observations do not establish that the current workspace compiles. A full workspace validation is still required before further integration is treated as stable.
+
+### Atomic-save format design constraints
+
+- Keep the current manifest reader available for existing worlds; introduce a new manifest version rather than silently changing version-1 byte layout.
+- New generation files must include a bounded player snapshot and a stable content-registry/schema identity.
+- Manifest entries must authenticate the player snapshot bytes as well as metadata and chunks.
+- Commit ordering remains: validate all inputs -> stage all generation files -> read back and verify every file -> publish exactly one manifest pointer.
+- Loading must pin one parsed manifest and resolve player, metadata, and chunks from that exact generation.
+- A missing/corrupt player snapshot must return an explicit load error; never silently create a default player or mix player state from another generation.
+- Legacy migration must be explicit and non-destructive. Preserve the previous committed generation until the new generation is verified and published.
+- The storage backend must provide an atomic manifest replacement contract and serialized world-scoped transactions; do not claim crash consistency for adapters that cannot meet it.
+
+
 ## Immediate next execution batch
 
 1. Finish source audit of the recent gameplay/save/crafting edits.
