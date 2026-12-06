@@ -2,9 +2,20 @@
 
 #![forbid(unsafe_code)]
 
-use crate::{inventory::{Inventory, InventoryError}, raycast_blocks, tick_player, BlockHit, PlayerInput, PlayerState, Vec3, SimulationClock, SIMULATION_STEP_SECONDS, save::{PlayerSave, PlayerSaveError}, survival::SurvivalState};
-use rustoria_world::{Block, World, BlockEditError, BlockEditOutcome, WorldMetadata, WorldSnapshot, SnapshotBuildError, GenerationWorldStorage, SnapshotLoadError, load_committed_snapshot_with_player};
+use crate::{
+    inventory::{Inventory, InventoryError},
+    raycast_blocks,
+    save::{PlayerSave, PlayerSaveError},
+    survival::SurvivalState,
+    tick_player, BlockHit, PlayerInput, PlayerState, SimulationClock, Vec3,
+    SIMULATION_STEP_SECONDS,
+};
 use rustoria_content_registry::BlockRegistry;
+use rustoria_world::{
+    load_committed_snapshot_with_player, Block, BlockEditError, BlockEditOutcome,
+    GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError, World, WorldMetadata,
+    WorldSnapshot,
+};
 
 #[derive(Debug, PartialEq)]
 pub enum CommittedSessionLoadError<E> {
@@ -53,7 +64,9 @@ impl GameSession {
         let saved = PlayerSave::decode_stable(&player_bytes, registry)
             .map_err(CommittedSessionLoadError::Player)?;
         let mut world = World::new();
-        for chunk in chunks { world.insert_chunk(chunk); }
+        for chunk in chunks {
+            world.insert_chunk(chunk);
+        }
         let session = Self {
             world,
             player: saved.player,
@@ -66,16 +79,39 @@ impl GameSession {
     }
 
     pub fn new(world: World, spawn: Vec3) -> Self {
-        Self { world, player: PlayerState::spawn(spawn), inventory: Inventory::new(), tick: 0, survival: SurvivalState::new(), simulation_clock: SimulationClock::new() }
+        Self {
+            world,
+            player: PlayerState::spawn(spawn),
+            inventory: Inventory::new(),
+            tick: 0,
+            survival: SurvivalState::new(),
+            simulation_clock: SimulationClock::new(),
+        }
     }
-    pub fn world(&self) -> &World { &self.world }
-    pub fn world_mut(&mut self) -> &mut World { &mut self.world }
-    pub fn player(&self) -> PlayerState { self.player }
-    pub fn inventory(&self) -> &Inventory { &self.inventory }
-    pub fn inventory_mut(&mut self) -> &mut Inventory { &mut self.inventory }
-    pub const fn tick_number(&self) -> u64 { self.tick }
-    pub fn survival(&self) -> &SurvivalState { &self.survival }
-    pub fn survival_mut(&mut self) -> &mut SurvivalState { &mut self.survival }
+    pub fn world(&self) -> &World {
+        &self.world
+    }
+    pub fn world_mut(&mut self) -> &mut World {
+        &mut self.world
+    }
+    pub fn player(&self) -> PlayerState {
+        self.player
+    }
+    pub fn inventory(&self) -> &Inventory {
+        &self.inventory
+    }
+    pub fn inventory_mut(&mut self) -> &mut Inventory {
+        &mut self.inventory
+    }
+    pub const fn tick_number(&self) -> u64 {
+        self.tick
+    }
+    pub fn survival(&self) -> &SurvivalState {
+        &self.survival
+    }
+    pub fn survival_mut(&mut self) -> &mut SurvivalState {
+        &mut self.survival
+    }
 
     /// Builds one immutable world+player payload for the generation transaction.
     /// The caller must pass the result to rustoria-world::commit_snapshot; do not
@@ -86,7 +122,9 @@ impl GameSession {
     ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
         let mut snapshot = WorldSnapshot::from_world(metadata, &self.world)
             .map_err(AtomicSaveBuildError::World)?;
-        let player = self.save_player_state().map_err(AtomicSaveBuildError::Player)?;
+        let player = self
+            .save_player_state()
+            .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(player);
         Ok(snapshot)
     }
@@ -126,7 +164,9 @@ impl GameSession {
 
     /// Encodes player and inventory state for a world generation transaction.
     pub fn save_player_state(&self) -> Result<Vec<u8>, PlayerSaveError> {
-        PlayerSave::new(self.player, self.inventory.clone(), self.tick).with_survival(self.survival).encode()
+        PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+            .with_survival(self.survival)
+            .encode()
     }
 
     /// Restores a validated player snapshot without changing the world.
@@ -145,7 +185,9 @@ impl GameSession {
     /// systems never receive a variable render delta.
     pub fn tick(&mut self, input: PlayerInput, frame_delta_seconds: f32) {
         // A dead player cannot move, mine, place, or advance survival timers.
-        if !self.survival.is_alive() { return; }
+        if !self.survival.is_alive() {
+            return;
+        }
         let steps = self.simulation_clock.advance(frame_delta_seconds);
         for step in 0..steps {
             let mut step_input = input;
@@ -154,7 +196,12 @@ impl GameSession {
                 step_input.yaw_delta = 0.0;
                 step_input.pitch_delta = 0.0;
             }
-            tick_player(&mut self.player, step_input, &self.world, SIMULATION_STEP_SECONDS);
+            tick_player(
+                &mut self.player,
+                step_input,
+                &self.world,
+                SIMULATION_STEP_SECONDS,
+            );
             self.survival.tick(SIMULATION_STEP_SECONDS);
             self.tick = self.tick.wrapping_add(1);
         }
@@ -164,7 +211,9 @@ impl GameSession {
     /// inventory and world edits are preserved until a world-drop system exists.
     /// Returns false when the player is already alive.
     pub fn respawn(&mut self, spawn: Vec3) -> bool {
-        if self.survival.is_alive() { return false; }
+        if self.survival.is_alive() {
+            return false;
+        }
         self.player = PlayerState::spawn(spawn);
         self.survival = SurvivalState::new();
         self.simulation_clock = SimulationClock::new();
@@ -172,18 +221,34 @@ impl GameSession {
     }
 
     pub fn target_block(&self, max_distance: f32) -> Option<BlockHit> {
-        raycast_blocks(&self.world, self.player.eye_position(), self.player.look_direction(), max_distance)
+        raycast_blocks(
+            &self.world,
+            self.player.eye_position(),
+            self.player.look_direction(),
+            max_distance,
+        )
     }
 
     /// Removes the targeted block and transfers one matching block into inventory.
     /// If inventory is full, the world is left unchanged.
     pub fn mine_target(&mut self, max_distance: f32) -> Result<Block, InteractionError> {
-        if !self.survival.is_alive() { return Err(InteractionError::PlayerDead); }
-        let hit = self.target_block(max_distance).ok_or(InteractionError::NoTarget)?;
+        if !self.survival.is_alive() {
+            return Err(InteractionError::PlayerDead);
+        }
+        let hit = self
+            .target_block(max_distance)
+            .ok_or(InteractionError::NoTarget)?;
         // Reserve inventory capacity before mutating the world. Insert then roll
         // back if the world edit unexpectedly fails.
-        self.inventory.insert(hit.block, 1).map_err(InteractionError::Inventory)?;
-        match self.world.set_block(hit.position[0], hit.position[1] as usize, hit.position[2], Block::AIR) {
+        self.inventory
+            .insert(hit.block, 1)
+            .map_err(InteractionError::Inventory)?;
+        match self.world.set_block(
+            hit.position[0],
+            hit.position[1] as usize,
+            hit.position[2],
+            Block::AIR,
+        ) {
             Ok(BlockEditOutcome::Changed { previous, .. }) => Ok(previous),
             Ok(BlockEditOutcome::Unchanged { .. }) => {
                 let _ = self.inventory.remove_one_of(hit.block);
@@ -200,19 +265,36 @@ impl GameSession {
     /// Places the selected block against the targeted face if the destination
     /// is air and does not intersect the player's current body.
     pub fn place_selected(&mut self, max_distance: f32) -> Result<[i32; 3], InteractionError> {
-        if !self.survival.is_alive() { return Err(InteractionError::PlayerDead); }
-        let hit = self.target_block(max_distance).ok_or(InteractionError::NoTarget)?;
+        if !self.survival.is_alive() {
+            return Err(InteractionError::PlayerDead);
+        }
+        let hit = self
+            .target_block(max_distance)
+            .ok_or(InteractionError::NoTarget)?;
         let p = hit.placement_position;
-        if p[1] < 0 || p[1] as usize >= rustoria_world::CHUNK_HEIGHT { return Err(InteractionError::NotEmpty); }
-        if self.world.get_block(p[0], p[1] as usize, p[2]).is_some_and(|b| !b.is_air()) {
+        if p[1] < 0 || p[1] as usize >= rustoria_world::CHUNK_HEIGHT {
+            return Err(InteractionError::NotEmpty);
+        }
+        if self
+            .world
+            .get_block(p[0], p[1] as usize, p[2])
+            .is_some_and(|b| !b.is_air())
+        {
             return Err(InteractionError::NotEmpty);
         }
         let block = self.inventory.selected_stack();
-        if block.is_empty() { return Err(InteractionError::Inventory(InventoryError::EmptySlot)); }
-        if player_overlaps_block(self.player, p) { return Err(InteractionError::PlayerOverlap); }
-        self.world.set_block(p[0], p[1] as usize, p[2], block.block)
+        if block.is_empty() {
+            return Err(InteractionError::Inventory(InventoryError::EmptySlot));
+        }
+        if player_overlaps_block(self.player, p) {
+            return Err(InteractionError::PlayerOverlap);
+        }
+        self.world
+            .set_block(p[0], p[1] as usize, p[2], block.block)
             .map_err(InteractionError::World)?;
-        self.inventory.consume_selected().map_err(InteractionError::Inventory)?;
+        self.inventory
+            .consume_selected()
+            .map_err(InteractionError::Inventory)?;
         Ok(p)
     }
 }
@@ -224,9 +306,15 @@ fn player_overlaps_block(player: PlayerState, block: [i32; 3]) -> bool {
     let max_y = player.position.y + crate::PLAYER_HEIGHT;
     let min_z = player.position.z - crate::PLAYER_WIDTH * 0.5;
     let max_z = player.position.z + crate::PLAYER_WIDTH * 0.5;
-    let bx = block[0] as f32; let by = block[1] as f32; let bz = block[2] as f32;
-    min_x < bx+1.0 && max_x > bx && min_y < by+1.0 && max_y > by
-        && min_z < bz+1.0 && max_z > bz
+    let bx = block[0] as f32;
+    let by = block[1] as f32;
+    let bz = block[2] as f32;
+    min_x < bx + 1.0
+        && max_x > bx
+        && min_y < by + 1.0
+        && max_y > by
+        && min_z < bz + 1.0
+        && max_z > bz
 }
 
 #[cfg(test)]
@@ -248,33 +336,64 @@ mod tests {
         fn read_committed_manifest(&mut self) -> Result<Option<Vec<u8>>, Self::Error> {
             Ok(self.manifest.clone())
         }
-        fn write_generation_metadata(&mut self, generation: u64, bytes: &[u8]) -> Result<(), Self::Error> {
-            self.metadata.insert(generation, bytes.to_vec()); Ok(())
+        fn write_generation_metadata(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.metadata.insert(generation, bytes.to_vec());
+            Ok(())
         }
-        fn read_generation_metadata(&mut self, generation: u64) -> Result<Option<Vec<u8>>, Self::Error> {
+        fn read_generation_metadata(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
             Ok(self.metadata.get(&generation).cloned())
         }
-        fn write_generation_chunk(&mut self, generation: u64, position: ChunkPosition, bytes: &[u8]) -> Result<(), Self::Error> {
-            self.chunks.insert((generation, position), bytes.to_vec()); Ok(())
+        fn write_generation_chunk(
+            &mut self,
+            generation: u64,
+            position: ChunkPosition,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.chunks.insert((generation, position), bytes.to_vec());
+            Ok(())
         }
-        fn read_generation_chunk(&mut self, generation: u64, position: ChunkPosition) -> Result<Option<Vec<u8>>, Self::Error> {
+        fn read_generation_chunk(
+            &mut self,
+            generation: u64,
+            position: ChunkPosition,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
             Ok(self.chunks.get(&(generation, position)).cloned())
         }
-        fn write_generation_player(&mut self, generation: u64, bytes: &[u8]) -> Result<(), Self::Error> {
-            self.players.insert(generation, bytes.to_vec()); Ok(())
+        fn write_generation_player(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.players.insert(generation, bytes.to_vec());
+            Ok(())
         }
-        fn read_generation_player(&mut self, generation: u64) -> Result<Option<Vec<u8>>, Self::Error> {
+        fn read_generation_player(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
             Ok(self.players.get(&generation).cloned())
         }
         fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
-            self.manifest = Some(bytes.to_vec()); Ok(())
+            self.manifest = Some(bytes.to_vec());
+            Ok(())
         }
     }
 
     fn session() -> GameSession {
         let mut world = World::new();
         let mut chunk = Chunk::new(ChunkPosition::default());
-        for z in 0..16 { for x in 0..16 { chunk.set(x, 0, z, Block::STONE); } }
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
         // Target block is directly in front of the player, eye height at 2.62.
         chunk.set(1, 2, 4, Block::DIRT);
         world.insert_chunk(chunk);
@@ -299,7 +418,10 @@ mod tests {
     fn session_caps_simulation_catch_up_per_frame() {
         let mut game = session();
         game.tick(PlayerInput::default(), 10.0);
-        assert_eq!(game.tick_number(), crate::MAX_SIMULATION_STEPS_PER_FRAME as u64);
+        assert_eq!(
+            game.tick_number(),
+            crate::MAX_SIMULATION_STEPS_PER_FRAME as u64
+        );
     }
 
     #[test]
@@ -323,22 +445,26 @@ mod tests {
     #[test]
     fn session_ticks_and_mines_targeted_block() {
         let mut game = session();
-        assert_eq!(game.target_block(5.0).unwrap().position, [1,2,4]);
+        assert_eq!(game.target_block(5.0).unwrap().position, [1, 2, 4]);
         assert_eq!(game.mine_target(5.0), Ok(Block::DIRT));
-        assert_eq!(game.world.get_block(1,2,4), Some(Block::AIR));
+        assert_eq!(game.world.get_block(1, 2, 4), Some(Block::AIR));
         assert_eq!(game.inventory.slot(0).unwrap().block, Block::DIRT);
     }
-
 
     #[test]
     fn atomic_snapshot_contains_world_and_decodable_player_state() {
         let game = session();
-        let metadata = rustoria_world::WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
+        let metadata =
+            rustoria_world::WorldMetadata::new(42, rustoria_world::TerrainConfig::default())
+                .unwrap();
         let snapshot = game.build_atomic_save_snapshot(&metadata).unwrap();
         assert_eq!(snapshot.chunks.len(), 1);
         let saved = PlayerSave::decode(snapshot.player.as_deref().unwrap()).unwrap();
         assert_eq!(saved.player, game.player());
-        assert_eq!(saved.inventory.snapshot_slots(), game.inventory().snapshot_slots());
+        assert_eq!(
+            saved.inventory.snapshot_slots(),
+            game.inventory().snapshot_slots()
+        );
         assert_eq!(saved.tick, game.tick_number());
     }
 
@@ -349,7 +475,9 @@ mod tests {
         original.inventory_mut().insert(Block::DIRT, 6).unwrap();
         original.survival_mut().apply_damage(4);
         let metadata = WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
-        let snapshot = original.build_atomic_save_snapshot_stable(&metadata, &registry).unwrap();
+        let snapshot = original
+            .build_atomic_save_snapshot_stable(&metadata, &registry)
+            .unwrap();
         let mut storage = SessionStorage::default();
         rustoria_world::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
 
@@ -358,7 +486,10 @@ mod tests {
         assert_eq!(loaded_metadata, metadata);
         assert_eq!(restored.world().get_block(1, 2, 4), Some(Block::DIRT));
         assert_eq!(restored.player(), original.player());
-        assert_eq!(restored.inventory().snapshot_slots(), original.inventory().snapshot_slots());
+        assert_eq!(
+            restored.inventory().snapshot_slots(),
+            original.inventory().snapshot_slots()
+        );
         assert_eq!(restored.survival(), original.survival());
     }
 
@@ -383,12 +514,16 @@ mod tests {
         let mut game = session();
         game.inventory_mut().insert(Block::STONE, 9).unwrap();
         let metadata = WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
-        let snapshot = game.build_atomic_save_snapshot_stable(&metadata, &registry).unwrap();
+        let snapshot = game
+            .build_atomic_save_snapshot_stable(&metadata, &registry)
+            .unwrap();
         let saved_bytes = snapshot.player.as_deref().unwrap();
         assert_eq!(u16::from_le_bytes([saved_bytes[4], saved_bytes[5]]), 3);
 
         let mut restored = session();
-        restored.load_player_state_stable(saved_bytes, &registry).unwrap();
+        restored
+            .load_player_state_stable(saved_bytes, &registry)
+            .unwrap();
         assert_eq!(restored.player(), game.player());
         assert_eq!(restored.inventory().slot(0), game.inventory().slot(0));
         assert_eq!(restored.tick_number(), game.tick_number());
@@ -398,12 +533,22 @@ mod tests {
     fn stable_restore_failure_does_not_mutate_live_session() {
         let source_registry = BlockRegistry::new();
         let mut source = session();
-        let block = source_registry.register_mod_block(
-            rustoria_content_registry::ContentKey::new("example:missing").unwrap(), true, true, 0
-        ).unwrap();
+        let block = source_registry
+            .register_mod_block(
+                rustoria_content_registry::ContentKey::new("example:missing").unwrap(),
+                true,
+                true,
+                0,
+            )
+            .unwrap();
         source.inventory_mut().insert(block, 1).unwrap();
-        let bytes = PlayerSave::new(source.player(), source.inventory().clone(), source.tick_number())
-            .encode_stable(&source_registry).unwrap();
+        let bytes = PlayerSave::new(
+            source.player(),
+            source.inventory().clone(),
+            source.tick_number(),
+        )
+        .encode_stable(&source_registry)
+        .unwrap();
 
         let target_registry = BlockRegistry::new();
         let mut target = session();
@@ -437,7 +582,10 @@ mod tests {
         let before_player = game.player();
         let before_tick = game.tick_number();
         let before_survival = *game.survival();
-        assert!(matches!(game.load_player_state(b"bad"), Err(InteractionError::Save(_))));
+        assert!(matches!(
+            game.load_player_state(b"bad"),
+            Err(InteractionError::Save(_))
+        ));
         assert_eq!(game.player(), before_player);
         assert_eq!(game.tick_number(), before_tick);
         assert_eq!(*game.survival(), before_survival);
@@ -450,8 +598,8 @@ mod tests {
         // Move the player away from the target before placing it back.
         game.player.position.x = 1.0;
         let placed = game.place_selected(5.0).unwrap();
-        assert_eq!(placed, [1,2,3]);
-        assert_eq!(game.world.get_block(1,2,3), Some(Block::DIRT));
+        assert_eq!(placed, [1, 2, 3]);
+        assert_eq!(game.world.get_block(1, 2, 3), Some(Block::DIRT));
         assert!(game.inventory.selected_stack().is_empty());
     }
 }
