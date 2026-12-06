@@ -9,6 +9,17 @@ pub const EXHAUSTION_PER_HUNGER: f32 = 4.0;
 pub const REGEN_INTERVAL_SECONDS: f32 = 4.0;
 pub const STARVATION_INTERVAL_SECONDS: f32 = 4.0;
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SurvivalSnapshot {
+    pub health: u8,
+    pub food: u8,
+    pub saturation: f32,
+    pub exhaustion: f32,
+    pub regen_elapsed: f32,
+    pub starvation_elapsed: f32,
+    pub enabled: bool,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SurvivalError { InvalidAmount }
 
@@ -39,6 +50,25 @@ impl SurvivalState {
     pub const fn food(&self) -> u8 { self.food }
     pub const fn is_alive(&self) -> bool { self.health > 0 }
     pub fn saturation(&self) -> f32 { self.saturation }
+
+    pub fn snapshot(&self) -> SurvivalSnapshot {
+        SurvivalSnapshot { health: self.health, food: self.food, saturation: self.saturation,
+            exhaustion: self.exhaustion, regen_elapsed: self.regen_elapsed,
+            starvation_elapsed: self.starvation_elapsed, enabled: self.enabled }
+    }
+
+    pub fn from_snapshot(snapshot: SurvivalSnapshot) -> Result<Self, SurvivalError> {
+        if snapshot.health > MAX_HEALTH || snapshot.food > MAX_FOOD
+            || !snapshot.saturation.is_finite() || !(0.0..=MAX_SATURATION).contains(&snapshot.saturation)
+            || !snapshot.exhaustion.is_finite() || !(0.0..=1000.0).contains(&snapshot.exhaustion)
+            || !snapshot.regen_elapsed.is_finite() || !(0.0..=REGEN_INTERVAL_SECONDS).contains(&snapshot.regen_elapsed)
+            || !snapshot.starvation_elapsed.is_finite() || !(0.0..=STARVATION_INTERVAL_SECONDS).contains(&snapshot.starvation_elapsed) {
+            return Err(SurvivalError::InvalidAmount);
+        }
+        Ok(Self { health: snapshot.health, food: snapshot.food, saturation: snapshot.saturation,
+            exhaustion: snapshot.exhaustion, regen_elapsed: snapshot.regen_elapsed,
+            starvation_elapsed: snapshot.starvation_elapsed, enabled: snapshot.enabled })
+    }
 
     pub fn apply_damage(&mut self, amount: u8) {
         if !self.enabled || amount == 0 { return; }
