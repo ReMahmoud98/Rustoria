@@ -275,3 +275,23 @@ Additional work pushed after the initial Phase 1 batch:
 Latest commits include `79d8b83` (manifest v2), `87802d1` (JNI bridge), `24b9707` (SAF player files), `0e33ed6` (player-aware load API), and `9dcc24e` (SAF instrumented test).
 
 Remaining integration gap: `GameSession` is not yet wired to build and restore the same `WorldSnapshot`; stable content-key persistence is also pending. The CI workflow is configured for pull-request Rust checks, Android JVM tests, SAF instrumentation compilation, and ARMv7/x86_64 native checks without APK packaging. These checks have not yet been observed passing for this batch.
+
+### Atomic save implementation continuation — 2026-12-06
+
+Pushed incremental implementation updates:
+- Manifest v2 now supports both explicit player-present and player-absent records; v1 remains the default for legacy world-only writes.
+- Corrected player-aware loading to avoid reading the same player payload twice.
+- Added corruption rejection coverage for a committed v2 player payload.
+- Updated the WorldSession in-memory storage fixture for the expanded storage trait.
+- Added GameSession::build_atomic_save_snapshot, which packages world chunks and encoded player/inventory/survival state into one WorldSnapshot for the generation commit path.
+- Hardened Android SAF logical-name validation and generation-name validation for player files.
+
+Commits in this continuation:
+- 74c40a9 — explicit player-absent Manifest v2 support.
+- 48e49df — avoid duplicate player reads during load.
+- 8e72027 — validate SAF player generation names.
+- aaa2f70 — reject corrupted player payloads.
+- 2b1757b — update WorldSession test storage fixture.
+- d198b3f — package GameSession state into an atomic world snapshot.
+
+Validation status: no formatter, Rust workspace test, Android test, native build, or APK build has been run for this continuation. Phase 1 remains incomplete. The player save still serializes numeric block IDs, and the production Android storage path and full migration/failure matrix still require end-to-end validation.
