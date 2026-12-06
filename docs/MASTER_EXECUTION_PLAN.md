@@ -443,3 +443,6 @@ This corrects the survival subsystem's local delta handling; it does not yet pro
 - Commits: `f186bc8` (clock) and `5b1cef6` (session integration).
 
 Important behavior: catch-up is intentionally bounded; a long suspension does not simulate unlimited offline time. Remaining fractional time is retained within the 250 ms bound. Tests are authored but have not been executed; no compile/format/Clippy/Android checks were run.
+
+
+- Follow-up source review corrected the 60-second starvation test to expect health 1, matching the implemented rule that starvation cannot reduce health below one. Commit: `8f03a81`.
