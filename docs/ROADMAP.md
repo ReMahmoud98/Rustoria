@@ -138,7 +138,8 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [ ] Add frustum/view-distance culling and distance-based chunk visibility.
 - [ ] Add depth testing, face winding/culling, camera matrices, and robust resize/surface recreation.
 - [ ] Add basic directional/ambient lighting with low-cost shader path for GLES2.
-- [ ] Add texture atlas/material lookup using original or properly licensed textures.
+- [x] Add Rust block-face material definitions and deterministic 16x16 atlas-region metadata for the base block set.
+- [ ] Generate and bundle original 16x16 pixel-art texture files; add atlas packing with mip-safe padding and renderer sampling integration.
 - [ ] Add opaque and transparent render queues with correct sorting policy.
 - [ ] Add sky/fog/underwater or other effects only after base rendering is stable.
 - [ ] Add device loss/context recreation handling and resource cleanup.
@@ -416,5 +417,7 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - [ ] Implement a test WASM mod that registers one custom block and survives world save/reopen.
 - [ ] Build Rust mod templates/SDK and a sample mod repository.
 - [ ] Add in-game mod catalogue and profile-scoped install/enable/disable/log UI.
+
+**Gameplay direction:** target the familiar full-featured block-survival sandbox experience (first-person voxel world, mining/building, crafting, exploration, survival progression, creatures, environmental cycles, and multiplayer as staged milestones) while using Rustoria-owned code, names, art, audio, UI, and world data. See `docs/GAMEPLAY_PARITY_SPEC.md`.
 
 **Acceptance gate:** on the ARMv7 target, install and run a Rust-authored WASM mod that registers a custom block through the versioned API, obeys resource limits, and persists that block in a saved world. Metadata-only loading does not satisfy this gate.
