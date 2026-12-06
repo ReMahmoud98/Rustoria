@@ -14,8 +14,12 @@ pub const MOD_API_MINOR: u16 = 0;
 pub struct ModId(&'static str);
 
 impl ModId {
-    pub const fn new(value: &'static str) -> Self { Self(value) }
-    pub const fn as_str(self) -> &'static str { self.0 }
+    pub const fn new(value: &'static str) -> Self {
+        Self(value)
+    }
+    pub const fn as_str(self) -> &'static str {
+        self.0
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -57,7 +61,10 @@ pub struct ModApiVersion {
 }
 
 impl ModApiVersion {
-    pub const CURRENT: Self = Self { major: MOD_API_MAJOR, minor: MOD_API_MINOR };
+    pub const CURRENT: Self = Self {
+        major: MOD_API_MAJOR,
+        minor: MOD_API_MINOR,
+    };
 
     pub const fn is_compatible_with(self, required: Self) -> bool {
         self.major == required.major && self.minor >= required.minor
