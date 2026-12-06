@@ -46,7 +46,17 @@ impl Inventory {
         true
     }
     pub fn selected_stack(&self) -> ItemStack { self.slots[self.selected_hotbar()] }
-    pub fn slot(&self, index: usize) -> Option<ItemStack> { self.slots.get(index).copied() }\n\n    pub fn snapshot_slots(&self) -> [ItemStack; INVENTORY_SLOTS] { self.slots }\n\n    pub fn from_snapshot(slots: [ItemStack; INVENTORY_SLOTS], selected_hotbar: usize) -> Result<Self, InventoryError> {\n        if selected_hotbar >= HOTBAR_SLOTS { return Err(InventoryError::InvalidSlot); }\n        if slots.iter().any(|stack| (stack.count == 0) != stack.block.is_air() || stack.count > MAX_STACK_SIZE) {\n            return Err(InventoryError::DifferentItem);\n        }\n        Ok(Self { slots, selected_hotbar: selected_hotbar as u8 })\n    }
+    pub fn slot(&self, index: usize) -> Option<ItemStack> { self.slots.get(index).copied() }
+
+    pub fn snapshot_slots(&self) -> [ItemStack; INVENTORY_SLOTS] { self.slots }
+
+    pub fn from_snapshot(slots: [ItemStack; INVENTORY_SLOTS], selected_hotbar: usize) -> Result<Self, InventoryError> {
+        if selected_hotbar >= HOTBAR_SLOTS { return Err(InventoryError::InvalidSlot); }
+        if slots.iter().any(|stack| (stack.count == 0) != stack.block.is_air() || stack.count > MAX_STACK_SIZE) {
+            return Err(InventoryError::DifferentItem);
+        }
+        Ok(Self { slots, selected_hotbar: selected_hotbar as u8 })
+    }
 
     pub fn insert(&mut self, block: Block, count: u16) -> Result<u16, InventoryError> {
         if block.is_air() || count == 0 { return Ok(count); }
