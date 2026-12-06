@@ -399,7 +399,7 @@ This checklist is the active order of work. Items are not marked complete merely
 4. **Gameplay simulation — SOURCE WORK EXISTS; VALIDATION PENDING**
    - [ ] Validate collision edge cases, unloaded-chunk boundaries, mining/placement rollback, and survival state.
    - [x] Add a bounded 60 Hz fixed-step clock and route GameSession movement/survival through it; frame catch-up is capped at eight steps and accumulated backlog at 250 ms. Source tests added; execution/compilation remains pending.
-   - [ ] Add explicit death/respawn state and prevent ordinary play progression after death.
+   - [x] Add explicit dead-player pause and respawn entry point; block ticking, mining, and placement while dead. Respawn resets player/survival/clock and currently preserves inventory/world edits until a drop system exists. Source test added; compilation/test execution pending.
 5. **World generation and streaming**
    - [ ] Audit deterministic generation and negative-coordinate seams.
    - [ ] Bound generation queues, resident chunks, cancellation, and eviction.
@@ -446,3 +446,15 @@ Important behavior: catch-up is intentionally bounded; a long suspension does no
 
 
 - Follow-up source review corrected the 60-second starvation test to expect health 1, matching the implemented rule that starvation cannot reduce health below one. Commit: `8f03a81`.
+
+
+### Gameplay lifecycle follow-up — 2026-12-06
+
+- Source review found that the fixed-step integration had not added `simulation_clock` to the `GameSession` struct and committed-restore initializer. Both construction paths now initialize it.
+- Added explicit dead-player behavior: simulation ticking, mining, and block placement are rejected while health is zero.
+- Added `GameSession::respawn`: restores spawn transform and default survival state, resets the fixed-step accumulator, and preserves inventory/world edits for now. This is a deliberate temporary policy until a world-item drop system exists.
+- Added a session test for dead-state gating and respawn.
+- Corrected starvation test expectations: health 2 reaches 1 after one four-second interval; health 20 reaches 5 after the capped 60-second catch-up.
+- Commits: `22f9ce8` (clock initialization), `148dfd9` / `66fad88` (survival expectations), `5a99290` (respawn), `292c642` (dead interaction guards).
+
+Validation status is unchanged: source-level checks only. No Cargo formatter/check/Clippy/tests or Android/ARMv7 build have been run. The source audit remains open until those checks pass.
