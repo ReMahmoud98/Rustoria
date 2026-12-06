@@ -323,14 +323,7 @@ pub fn load_committed_snapshot<S: GenerationWorldStorage>(
         .ok_or(SnapshotLoadError::MissingManifest)?;
     let manifest =
         WorldManifest::from_bytes(&manifest_bytes).map_err(SnapshotLoadError::Manifest)?;
-    let (metadata, chunks) = load_snapshot_for_manifest(storage, &manifest)?;
-    if manifest.player_digest().is_some() {
-        let player = storage.read_generation_player(manifest.generation())
-            .map_err(SnapshotLoadError::Storage)?
-            .ok_or(SnapshotLoadError::MissingPlayerSnapshot)?;
-        manifest.validate_player(&player).map_err(|_| SnapshotLoadError::PlayerDigestMismatch)?;
-    }
-    Ok((metadata, chunks))
+    load_snapshot_for_manifest(storage, &manifest)
 }
 
 /// Loads the exact generation described by an already-read manifest.
