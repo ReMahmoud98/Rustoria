@@ -184,7 +184,6 @@ fn checksum32(bytes: &[u8]) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::RegistryError;
 
     #[test]
     fn stable_keys_round_trip_without_persisting_runtime_ids() {
