@@ -1,3 +1,5 @@
+pub mod inventory;
+
 //! Platform-independent gameplay primitives for the Rustoria voxel sandbox.
 //! Rendering, input devices, persistence and Android lifecycle stay outside this crate.
 
