@@ -531,7 +531,7 @@ mod tests {
 
     #[test]
     fn stable_restore_failure_does_not_mutate_live_session() {
-        let source_registry = BlockRegistry::new();
+        let mut source_registry = BlockRegistry::new();
         let mut source = session();
         let block = source_registry
             .register_mod_block(
