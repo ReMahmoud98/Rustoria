@@ -4,7 +4,8 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ## Product rules and non-negotiable constraints
 
-- [ ] Keep Rustoria an independent clean-room voxel sandbox. Do not bundle Minecraft/Forge code, assets, branding, or Java mods.
+- [x] Keep Rustoria an independent clean-room voxel sandbox. Do not bundle Minecraft/Forge code, assets, branding, or Java mods.
+- [ ] Rust-only application migration: all game, engine, UI, renderer, input, persistence orchestration, and mod runtime logic must live in Rust. Retire Java/Kotlin gameplay and bridge logic in staged replacements; retain only Android packaging/manifest declarations and unavoidable OS entry-point glue.
 - [ ] Keep all user worlds and managed game files under shared internal storage: `Internal storage/Rustoria/` via SAF. Never silently use app-private storage or `Android/data`.
 - [ ] Preserve existing worlds through app upgrades, failed saves, permission loss, and interrupted writes.
 - [ ] ARMv7 / `armeabi-v7a` remains a first-class target; test on the Samsung Galaxy M13 4G / Android 14 when device access is available.
@@ -148,14 +149,14 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ## Milestone 5 — Player, input, collision, and interaction
 
-- [ ] Define player state and coordinate conventions.
-- [ ] Implement camera yaw/pitch and touch-look with configurable sensitivity.
+- [x] Define player state and coordinate conventions.
+- [x] Implement camera yaw/pitch and touch-look data path; touch UI wiring remains pending.
 - [ ] Add virtual joystick or touch movement controls with adjustable layout.
-- [ ] Add jump, gravity, grounded detection, and configurable movement speed.
-- [ ] Implement collision against solid blocks with swept/step-safe movement.
+- [x] Add jump, gravity, grounded detection, and initial movement speed.
+- [x] Add bounded substep axis collision and unloaded-chunk boundaries; continuous swept-AABB remains pending.
 - [ ] Prevent tunneling through terrain at low frame rates.
-- [ ] Add raycast targeting with reach limit.
-- [ ] Add block selection, placement, and removal through the engine edit API.
+- [x] Add DDA raycast targeting with caller-provided reach limit.
+- [x] Add initial block targeting, placement, and removal in local session; durable engine integration remains pending.
 - [ ] Ensure edits trigger dirty state, neighbor remeshing, and autosave.
 - [ ] Add pause/resume lifecycle and input focus handling.
 - [ ] Add keyboard/controller support only where reliable and testable.
@@ -411,7 +412,7 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - [ ] Implement bounded TOML manifest parsing and package/archive validation.
 - [ ] Implement mod capability declarations, permissions, fuel/memory limits, and safe host-function boundaries.
 - [ ] Connect mod lifecycle to the authoritative simulation thread.
-- [ ] Add content registry with stable namespaced IDs for blocks, items, entities, recipes, biomes, and sounds.
+- [ ] Expand Rust content registry with stable namespaced IDs for blocks, items, recipes, entities, biomes, and sounds. (Blocks plus initial item/recipe registry are present; persistence/material wiring remains.)
 - [ ] Implement a test WASM mod that registers one custom block and survives world save/reopen.
 - [ ] Build Rust mod templates/SDK and a sample mod repository.
 - [ ] Add in-game mod catalogue and profile-scoped install/enable/disable/log UI.
