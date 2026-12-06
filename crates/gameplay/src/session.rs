@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::{inventory::{Inventory, InventoryError}, raycast_blocks, tick_player, BlockHit, PlayerInput, PlayerState, Vec3, save::{PlayerSave, PlayerSaveError}};
+use crate::{inventory::{Inventory, InventoryError}, raycast_blocks, tick_player, BlockHit, PlayerInput, PlayerState, Vec3, save::{PlayerSave, PlayerSaveError}, survival::SurvivalState};
 use rustoria_world::{Block, World, BlockEditError, BlockEditOutcome};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -20,11 +20,12 @@ pub struct GameSession {
     player: PlayerState,
     inventory: Inventory,
     tick: u64,
+    survival: SurvivalState,
 }
 
 impl GameSession {
     pub fn new(world: World, spawn: Vec3) -> Self {
-        Self { world, player: PlayerState::spawn(spawn), inventory: Inventory::new(), tick: 0 }
+        Self { world, player: PlayerState::spawn(spawn), inventory: Inventory::new(), tick: 0, survival: SurvivalState::new() }
     }
     pub fn world(&self) -> &World { &self.world }
     pub fn world_mut(&mut self) -> &mut World { &mut self.world }
@@ -32,11 +33,13 @@ impl GameSession {
     pub fn inventory(&self) -> &Inventory { &self.inventory }
     pub fn inventory_mut(&mut self) -> &mut Inventory { &mut self.inventory }
     pub const fn tick_number(&self) -> u64 { self.tick }
+    pub fn survival(&self) -> &SurvivalState { &self.survival }
+    pub fn survival_mut(&mut self) -> &mut SurvivalState { &mut self.survival }
 
     /// Encodes player and inventory state. World chunks are committed separately
     /// through rustoria-world transactional persistence.
     pub fn save_player_state(&self) -> Result<Vec<u8>, PlayerSaveError> {
-        PlayerSave::new(self.player, self.inventory.clone(), self.tick).encode()
+        PlayerSave::new(self.player, self.inventory.clone(), self.tick).with_survival(self.survival).encode()
     }
 
     /// Restores a validated player snapshot without changing the world.
@@ -45,11 +48,13 @@ impl GameSession {
         self.player = saved.player;
         self.inventory = saved.inventory;
         self.tick = saved.tick;
+        self.survival = saved.survival;
         Ok(())
     }
 
     pub fn tick(&mut self, input: PlayerInput, delta_seconds: f32) {
         tick_player(&mut self.player, input, &self.world, delta_seconds);
+        self.survival.tick(delta_seconds);
         self.tick = self.tick.wrapping_add(1);
     }
 
@@ -134,6 +139,31 @@ mod tests {
         assert_eq!(game.mine_target(5.0), Ok(Block::DIRT));
         assert_eq!(game.world.get_block(1,2,4), Some(Block::AIR));
         assert_eq!(game.inventory.slot(0).unwrap().block, Block::DIRT);
+    }
+
+
+    #[test]
+    fn player_and_survival_state_round_trip_through_session() {
+        let mut game = session();
+        game.survival_mut().apply_damage(5);
+        game.survival_mut().consume_food(3, 2.0).unwrap();
+        let bytes = game.save_player_state().unwrap();
+        let mut restored = session();
+        restored.load_player_state(&bytes).unwrap();
+        assert_eq!(restored.survival(), game.survival());
+        assert_eq!(restored.player(), game.player());
+    }
+
+    #[test]
+    fn invalid_player_save_does_not_mutate_session() {
+        let mut game = session();
+        let before_player = game.player();
+        let before_tick = game.tick_number();
+        let before_survival = *game.survival();
+        assert!(matches!(game.load_player_state(b"bad"), Err(InteractionError::Save(_))));
+        assert_eq!(game.player(), before_player);
+        assert_eq!(game.tick_number(), before_tick);
+        assert_eq!(*game.survival(), before_survival);
     }
 
     #[test]
