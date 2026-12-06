@@ -397,7 +397,8 @@ This checklist is the active order of work. Items are not marked complete merely
    - [ ] Exercise player generation read/write, bounds, missing files, provider permission loss, atomic replacement/recovery.
    - [ ] Confirm process-wide transaction locking and provider behavior under interruption.
 4. **Gameplay simulation — SOURCE WORK EXISTS; VALIDATION PENDING**
-   - [ ] Validate collision edge cases, unloaded-chunk boundaries, mining/placement rollback, and survival state.
+   - [x] Add source tests for horizontal wall collision, unloaded-chunk blocking, loaded-neighbor collision across a negative-coordinate seam, and ceiling collision. Existing floor/jump tests retained.
+   - [ ] Execute and fix collision, unloaded-boundary, mining/placement rollback, and survival tests; source coverage alone is not validation.
    - [x] Add a bounded 60 Hz fixed-step clock and route GameSession movement/survival through it; frame catch-up is capped at eight steps and accumulated backlog at 250 ms. Source tests added; execution/compilation remains pending.
    - [x] Add explicit dead-player pause and respawn entry point; block ticking, mining, and placement while dead. Respawn resets player/survival/clock and currently preserves inventory/world edits until a drop system exists. Source test added; compilation/test execution pending.
 5. **World generation and streaming**
@@ -458,3 +459,13 @@ Important behavior: catch-up is intentionally bounded; a long suspension does no
 - Commits: `22f9ce8` (clock initialization), `148dfd9` / `66fad88` (survival expectations), `5a99290` (respawn), `292c642` (dead interaction guards).
 
 Validation status is unchanged: source-level checks only. No Cargo formatter/check/Clippy/tests or Android/ARMv7 build have been run. The source audit remains open until those checks pass.
+
+
+### Collision boundary coverage — 2026-12-06
+
+- Added player-controller source tests for stopping before a solid wall, treating an unloaded neighboring chunk as a hard streaming boundary, colliding with a loaded chunk across the negative-coordinate seam, and cancelling upward motion against a ceiling.
+- Kept the existing settled-floor and grounded-jump tests.
+- Follow-up test-fixture correction preserves the floor terrain while adding wall/ceiling blocks, avoiding accidental chunk replacement in the fixtures.
+- Commits: `9583ad1` (collision tests), `41f3292` (fixture correction).
+
+The tests are authored only; they have not been executed. GitHub Actions lookup for the latest commit's pull-request event returned no workflow runs. The available GitHub connection exposes workflow-run inspection but no workflow-dispatch action, so no claim of CI execution is made.
