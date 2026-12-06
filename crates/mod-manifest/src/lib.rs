@@ -36,23 +36,37 @@ pub enum ManifestError {
 
 impl ModManifest {
     pub fn validate(&self) -> Result<(), ManifestError> {
-        if self.id.is_empty() || self.name.is_empty() || self.version.is_empty()
-            || self.minecraft_target.is_empty() || self.library.is_empty() {
+        if self.id.is_empty()
+            || self.name.is_empty()
+            || self.version.is_empty()
+            || self.minecraft_target.is_empty()
+            || self.library.is_empty()
+        {
             return Err(ManifestError::EmptyField);
         }
-        if self.id.len() > MAX_ID_LENGTH || self.name.len() > MAX_NAME_LENGTH
-            || self.library.len() > MAX_LIBRARY_PATH_LENGTH {
+        if self.id.len() > MAX_ID_LENGTH
+            || self.name.len() > MAX_NAME_LENGTH
+            || self.library.len() > MAX_LIBRARY_PATH_LENGTH
+        {
             return Err(ManifestError::FieldTooLong);
         }
-        if !self.id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-') {
+        if !self
+            .id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+        {
             return Err(ManifestError::InvalidId);
         }
         if self.minecraft_target != "rustoria-voxel-1" {
             return Err(ManifestError::InvalidTarget);
         }
         let path = self.library.as_str();
-        if path.starts_with('/') || path.contains("..") || path.contains('\\')
-            || !path.ends_with(".wasm") || path.split('/').any(|part| part.is_empty()) {
+        if path.starts_with('/')
+            || path.contains("..")
+            || path.contains('\\')
+            || !path.ends_with(".wasm")
+            || path.split('/').any(|part| part.is_empty())
+        {
             return Err(ManifestError::InvalidLibraryPath);
         }
         if self.dependencies.len() > 128 {
@@ -84,7 +98,9 @@ mod tests {
     }
 
     #[test]
-    fn accepts_a_safe_wasm_package_path() { assert_eq!(valid().validate(), Ok(())); }
+    fn accepts_a_safe_wasm_package_path() {
+        assert_eq!(valid().validate(), Ok(()));
+    }
 
     #[test]
     fn rejects_path_traversal() {
