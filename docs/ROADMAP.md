@@ -152,14 +152,16 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 - [x] Define player state and coordinate conventions.
 - [x] Implement camera yaw/pitch and touch-look data path; touch UI wiring remains pending.
-- [ ] Add virtual joystick or touch movement controls with adjustable layout.
+- [x] Add Rust-owned touch movement/look mapping with bounded axes, sensitivity and inversion.
+- [ ] Connect Android pointer events to the Rust input frame and add adjustable virtual joystick/button layout.
 - [x] Add jump, gravity, grounded detection, and initial movement speed.
 - [x] Add bounded substep axis collision and unloaded-chunk boundaries; continuous swept-AABB remains pending.
 - [ ] Prevent tunneling through terrain at low frame rates.
 - [x] Add DDA raycast targeting with caller-provided reach limit.
 - [x] Add initial block targeting, placement, and removal in local session; durable engine integration remains pending.
 - [ ] Ensure edits trigger dirty state, neighbor remeshing, and autosave.
-- [ ] Add pause/resume lifecycle and input focus handling.
+- [x] Add Rust HUD overlay state for inventory/pause and world-input gating.
+- [ ] Connect pause/resume state to Android lifecycle and persisted world-session handling.
 - [ ] Add keyboard/controller support only where reliable and testable.
 - [ ] Add control layout editor with reset-to-default.
 - [ ] Add accessibility options for button size, opacity, and sensitivity.
