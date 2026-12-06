@@ -3,7 +3,13 @@
 #![forbid(unsafe_code)]
 
 use crate::{inventory::{Inventory, InventoryError}, raycast_blocks, tick_player, BlockHit, PlayerInput, PlayerState, Vec3, save::{PlayerSave, PlayerSaveError}, survival::SurvivalState};
-use rustoria_world::{Block, World, BlockEditError, BlockEditOutcome};
+use rustoria_world::{Block, World, BlockEditError, BlockEditOutcome, WorldMetadata, WorldSnapshot, SnapshotBuildError};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AtomicSaveBuildError {
+    World(SnapshotBuildError),
+    Player(PlayerSaveError),
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum InteractionError {
@@ -36,8 +42,21 @@ impl GameSession {
     pub fn survival(&self) -> &SurvivalState { &self.survival }
     pub fn survival_mut(&mut self) -> &mut SurvivalState { &mut self.survival }
 
-    /// Encodes player and inventory state. World chunks are committed separately
-    /// through rustoria-world transactional persistence.
+    /// Builds one immutable world+player payload for the generation transaction.
+    /// The caller must pass the result to rustoria-world::commit_snapshot; do not
+    /// persist the returned player bytes independently.
+    pub fn build_atomic_save_snapshot(
+        &self,
+        metadata: &WorldMetadata,
+    ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
+        let mut snapshot = WorldSnapshot::from_world(metadata, &self.world)
+            .map_err(AtomicSaveBuildError::World)?;
+        let player = self.save_player_state().map_err(AtomicSaveBuildError::Player)?;
+        snapshot.player = Some(player);
+        Ok(snapshot)
+    }
+
+    /// Encodes player and inventory state for a world generation transaction.
     pub fn save_player_state(&self) -> Result<Vec<u8>, PlayerSaveError> {
         PlayerSave::new(self.player, self.inventory.clone(), self.tick).with_survival(self.survival).encode()
     }
@@ -141,6 +160,18 @@ mod tests {
         assert_eq!(game.inventory.slot(0).unwrap().block, Block::DIRT);
     }
 
+
+    #[test]
+    fn atomic_snapshot_contains_world_and_decodable_player_state() {
+        let game = session();
+        let metadata = rustoria_world::WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
+        let snapshot = game.build_atomic_save_snapshot(&metadata).unwrap();
+        assert_eq!(snapshot.chunks.len(), 1);
+        let saved = PlayerSave::decode(snapshot.player.as_deref().unwrap()).unwrap();
+        assert_eq!(saved.player, game.player());
+        assert_eq!(saved.inventory.snapshot_slots(), game.inventory().snapshot_slots());
+        assert_eq!(saved.tick, game.tick_number());
+    }
 
     #[test]
     fn player_and_survival_state_round_trip_through_session() {
