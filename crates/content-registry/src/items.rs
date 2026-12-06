@@ -15,7 +15,7 @@ pub struct ItemDefinition {
     pub texture_key: ContentKey,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RecipeIngredient {
     pub item: ContentKey,
     pub count: u16,
