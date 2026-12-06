@@ -338,6 +338,58 @@ mod tests {
     }
 
     #[test]
+    fn legacy_v2_migration_requires_explicit_mapping_and_preserves_player_state() {
+        let registry = BlockRegistry::new();
+        let mut inventory = Inventory::new();
+        inventory.insert(Block(7), 12).unwrap();
+        inventory.select_hotbar(2);
+        let player = PlayerState {
+            position: Vec3::new(3.5, 12.0, -4.5),
+            velocity: Vec3::new(0.2, 0.0, -0.3),
+            yaw: 1.2, pitch: -0.4, on_ground: true,
+        };
+        let mut survival = SurvivalState::new();
+        survival.apply_damage(3);
+        let legacy = PlayerSave::new(player, inventory, 987)
+            .with_survival(survival).encode().unwrap();
+        let mapping = [(Block(7), rustoria_content_registry::ContentKey::new("rustoria:stone").unwrap())];
+
+        let migrated = PlayerSave::migrate_v2_to_stable(&legacy, &mapping, &registry).unwrap();
+        let restored = PlayerSave::decode_stable(&migrated, &registry).unwrap();
+        assert_eq!(restored.player, player);
+        assert_eq!(restored.inventory.slot(0).unwrap().block, Block::STONE);
+        assert_eq!(restored.inventory.slot(0).unwrap().count, 12);
+        assert_eq!(restored.inventory.selected_hotbar(), 2);
+        assert_eq!(restored.tick, 987);
+        assert_eq!(restored.survival, survival);
+    }
+
+    #[test]
+    fn legacy_v2_migration_rejects_missing_duplicate_and_unknown_mappings() {
+        let registry = BlockRegistry::new();
+        let mut inventory = Inventory::new();
+        inventory.insert(Block(7), 1).unwrap();
+        let legacy = PlayerSave::new(
+            PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)), inventory, 0
+        ).encode().unwrap();
+        assert_eq!(
+            PlayerSave::migrate_v2_to_stable(&legacy, &[], &registry),
+            Err(PlayerSaveError::MissingLegacyBlockMapping)
+        );
+        let key = rustoria_content_registry::ContentKey::new("rustoria:stone").unwrap();
+        let duplicate = [(Block(7), key.clone()), (Block(7), key)];
+        assert_eq!(
+            PlayerSave::migrate_v2_to_stable(&legacy, &duplicate, &registry),
+            Err(PlayerSaveError::DuplicateLegacyBlockMapping)
+        );
+        let unknown = [(Block(7), rustoria_content_registry::ContentKey::new("example:missing").unwrap())];
+        assert_eq!(
+            PlayerSave::migrate_v2_to_stable(&legacy, &unknown, &registry),
+            Err(PlayerSaveError::UnknownMappedContentKey)
+        );
+    }
+
+    #[test]
     fn rejects_corrupt_and_wrong_version_data() {
         let save = PlayerSave::new(PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)), Inventory::new(), 0);
         let mut bytes = save.encode().unwrap();
