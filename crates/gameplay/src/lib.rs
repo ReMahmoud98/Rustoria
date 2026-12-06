@@ -1,10 +1,10 @@
-pub mod inventory;
-pub mod session;
-
 //! Platform-independent gameplay primitives for the Rustoria voxel sandbox.
 //! Rendering, input devices, persistence and Android lifecycle stay outside this crate.
 
 #![forbid(unsafe_code)]
+
+pub mod inventory;
+pub mod session;
 
 use rustoria_world::{Block, World, CHUNK_HEIGHT};
 
@@ -102,27 +102,41 @@ pub fn tick_player(player: &mut PlayerState, input: PlayerInput, world: &World, 
     }
     player.velocity.y -= GRAVITY * dt;
 
-    let next_x = player.position.x + player.velocity.x * dt;
-    if !collides(world, next_x, player.position.y, player.position.z) {
-        player.position.x = next_x;
-    } else { player.velocity.x = 0.0; }
+    // Substep each axis so a slow frame or unusually high velocity cannot
+    // tunnel through a one-block wall. Missing chunks are treated as solid
+    // streaming boundaries; the player waits rather than falling into void.
+    let max_step = 0.20_f32;
+    let steps = ((player.velocity.x.abs().max(player.velocity.y.abs()).max(player.velocity.z.abs()) * dt)
+        / max_step).ceil().max(1.0) as u32;
+    let step_dt = dt / steps as f32;
+    for _ in 0..steps {
+        let next_x = player.position.x + player.velocity.x * step_dt;
+        if !collides(world, next_x, player.position.y, player.position.z) {
+            player.position.x = next_x;
+        } else {
+            player.velocity.x = 0.0;
+        }
 
-    let next_z = player.position.z + player.velocity.z * dt;
-    if !collides(world, player.position.x, player.position.y, next_z) {
-        player.position.z = next_z;
-    } else { player.velocity.z = 0.0; }
+        let next_z = player.position.z + player.velocity.z * step_dt;
+        if !collides(world, player.position.x, player.position.y, next_z) {
+            player.position.z = next_z;
+        } else {
+            player.velocity.z = 0.0;
+        }
 
-    let next_y = player.position.y + player.velocity.y * dt;
-    if !collides(world, player.position.x, next_y, player.position.z) {
-        player.position.y = next_y;
-        player.on_ground = false;
-    } else if player.velocity.y < 0.0 {
-        player.position.y = next_y.ceil();
-        player.velocity.y = 0.0;
-        report.landed = !player.on_ground;
-        player.on_ground = true;
-    } else {
-        player.velocity.y = 0.0;
+        let next_y = player.position.y + player.velocity.y * step_dt;
+        if !collides(world, player.position.x, next_y, player.position.z) {
+            player.position.y = next_y;
+            if player.velocity.y < 0.0 { player.on_ground = false; }
+        } else if player.velocity.y < 0.0 {
+            // Resolve feet to the top of the highest intersecting voxel.
+            player.position.y = next_y.ceil();
+            report.landed |= !player.on_ground;
+            player.on_ground = true;
+            player.velocity.y = 0.0;
+        } else {
+            player.velocity.y = 0.0;
+        }
     }
     report
 }
@@ -137,8 +151,8 @@ fn collides(world: &World, x: f32, feet_y: f32, z: f32) -> bool {
     for bx in min_x..=max_x {
         for by in min_y..=max_y {
             for bz in min_z..=max_z {
-                if by >= 0 && by < CHUNK_HEIGHT as i32
-                    && world.get_block(bx, by as usize, bz).is_some_and(|block| !block.is_air()) {
+                if by < 0 || by >= CHUNK_HEIGHT as i32
+                    || world.get_block(bx, by as usize, bz).is_none_or(|block| !block.is_air()) {
                     return true;
                 }
             }
@@ -158,7 +172,11 @@ pub struct BlockHit {
 
 /// Grid DDA raycast. Returns the first loaded, non-air voxel intersected.
 pub fn raycast_blocks(world: &World, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<BlockHit> {
-    if !max_distance.is_finite() || max_distance <= 0.0 { return None; }
+    if !origin.x.is_finite() || !origin.y.is_finite() || !origin.z.is_finite()
+        || !max_distance.is_finite() || max_distance <= 0.0
+        || origin.x < i32::MIN as f32 || origin.x > i32::MAX as f32
+        || origin.y < i32::MIN as f32 || origin.y > i32::MAX as f32
+        || origin.z < i32::MIN as f32 || origin.z > i32::MAX as f32 { return None; }
     let direction = direction.normalized();
     if direction.length_squared() <= f32::EPSILON { return None; }
 
