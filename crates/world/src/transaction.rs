@@ -14,6 +14,9 @@ use crate::{
 /// The on-disk manifest may describe more chunks for future windowed streaming.
 pub const MAX_SNAPSHOT_CHUNKS: usize = 512;
 
+/// Loaded metadata, chunk payloads, and optional player-state bytes.
+type LoadedSnapshot = (WorldMetadata, Vec<Chunk>, Option<Vec<u8>>);
+
 /// Physical storage contract for immutable generation-scoped snapshots.
 pub trait GenerationWorldStorage {
     type Error;
@@ -333,7 +336,7 @@ pub fn load_committed_snapshot<S: GenerationWorldStorage>(
 /// Legacy v1 manifests return `None`; v2 manifests require a valid player payload.
 pub fn load_committed_snapshot_with_player<S: GenerationWorldStorage>(
     storage: &mut S,
-) -> Result<(WorldMetadata, Vec<Chunk>, Option<Vec<u8>>), SnapshotLoadError<S::Error>> {
+) -> Result<LoadedSnapshot, SnapshotLoadError<S::Error>> {
     let manifest_bytes = storage
         .read_committed_manifest()
         .map_err(SnapshotLoadError::Storage)?
@@ -347,7 +350,7 @@ pub fn load_committed_snapshot_with_player<S: GenerationWorldStorage>(
 pub fn load_snapshot_for_manifest_with_player<S: GenerationWorldStorage>(
     storage: &mut S,
     manifest: &WorldManifest,
-) -> Result<(WorldMetadata, Vec<Chunk>, Option<Vec<u8>>), SnapshotLoadError<S::Error>> {
+) -> Result<LoadedSnapshot, SnapshotLoadError<S::Error>> {
     let (metadata, chunks) = load_snapshot_for_manifest_inner(storage, manifest, false)?;
     let player = if manifest.player_digest().is_some() {
         let bytes = storage
