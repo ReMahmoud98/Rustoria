@@ -2,8 +2,8 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeMap;
 use crate::{ContentKey, MAX_CONTENT_KEY_LENGTH};
+use std::collections::BTreeMap;
 
 pub const MAX_RECIPE_INGREDIENTS: usize = 9;
 pub const MAX_RECIPE_OUTPUT: u16 = 64;
@@ -57,12 +57,16 @@ pub struct ContentInventory {
 
 impl Default for ContentInventory {
     fn default() -> Self {
-        Self { slots: std::array::from_fn(|_| None) }
+        Self {
+            slots: std::array::from_fn(|_| None),
+        }
     }
 }
 
 impl ContentInventory {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn slot(&self, index: usize) -> Option<&CraftingStack> {
         self.slots.get(index).and_then(Option::as_ref)
@@ -74,16 +78,24 @@ impl ContentInventory {
         count: u16,
         max_stack: u16,
     ) -> Result<(), ItemRegistryError> {
-        if count == 0 { return Ok(()); }
+        if count == 0 {
+            return Ok(());
+        }
         if max_stack == 0 || max_stack > MAX_RECIPE_OUTPUT {
             return Err(ItemRegistryError::InvalidStackSize);
         }
-        let capacity: u32 = self.slots.iter().map(|slot| match slot {
-            Some(stack) if stack.item == item => max_stack.saturating_sub(stack.count) as u32,
-            None => max_stack as u32,
-            _ => 0,
-        }).sum();
-        if capacity < count as u32 { return Err(ItemRegistryError::InventoryFull); }
+        let capacity: u32 = self
+            .slots
+            .iter()
+            .map(|slot| match slot {
+                Some(stack) if stack.item == item => max_stack.saturating_sub(stack.count) as u32,
+                None => max_stack as u32,
+                _ => 0,
+            })
+            .sum();
+        if capacity < count as u32 {
+            return Err(ItemRegistryError::InventoryFull);
+        }
 
         let mut remaining = count;
         for slot in &mut self.slots {
@@ -92,16 +104,23 @@ impl ContentInventory {
                     let moved = remaining.min(max_stack - stack.count);
                     stack.count += moved;
                     remaining -= moved;
-                    if remaining == 0 { return Ok(()); }
+                    if remaining == 0 {
+                        return Ok(());
+                    }
                 }
             }
         }
         for slot in &mut self.slots {
             if slot.is_none() {
                 let moved = remaining.min(max_stack);
-                *slot = Some(CraftingStack { item: item.clone(), count: moved });
+                *slot = Some(CraftingStack {
+                    item: item.clone(),
+                    count: moved,
+                });
                 remaining -= moved;
-                if remaining == 0 { return Ok(()); }
+                if remaining == 0 {
+                    return Ok(());
+                }
             }
         }
         Ok(())
@@ -115,7 +134,9 @@ pub struct ItemRegistry {
 }
 
 impl ItemRegistry {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn register_item(
         &mut self,
@@ -125,7 +146,9 @@ impl ItemRegistry {
         if definition.max_stack == 0 || definition.max_stack > MAX_RECIPE_OUTPUT {
             return Err(ItemRegistryError::InvalidStackSize);
         }
-        if self.items.contains_key(&key) { return Err(ItemRegistryError::DuplicateItem); }
+        if self.items.contains_key(&key) {
+            return Err(ItemRegistryError::DuplicateItem);
+        }
         self.items.insert(key, definition);
         Ok(())
     }
@@ -139,11 +162,18 @@ impl ItemRegistry {
         {
             return Err(if recipe.ingredients.len() > MAX_RECIPE_INGREDIENTS {
                 ItemRegistryError::TooManyIngredients
-            } else { ItemRegistryError::InvalidRecipe });
+            } else {
+                ItemRegistryError::InvalidRecipe
+            });
         }
-        if self.recipes.contains_key(&recipe.key) { return Err(ItemRegistryError::DuplicateRecipe); }
+        if self.recipes.contains_key(&recipe.key) {
+            return Err(ItemRegistryError::DuplicateRecipe);
+        }
         if !self.items.contains_key(&recipe.output_item)
-            || recipe.ingredients.iter().any(|part| part.count == 0 || !self.items.contains_key(&part.item))
+            || recipe
+                .ingredients
+                .iter()
+                .any(|part| part.count == 0 || !self.items.contains_key(&part.item))
         {
             return Err(ItemRegistryError::UnknownItem);
         }
@@ -152,10 +182,15 @@ impl ItemRegistry {
     }
 
     /// Finds the first deterministic shapeless recipe matching all occupied cells.
-    pub fn match_shapeless(&self, grid: &[Option<CraftingStack>; CRAFTING_GRID_SLOTS]) -> Option<&Recipe> {
+    pub fn match_shapeless(
+        &self,
+        grid: &[Option<CraftingStack>; CRAFTING_GRID_SLOTS],
+    ) -> Option<&Recipe> {
         let mut supplied = BTreeMap::<ContentKey, u32>::new();
         for stack in grid.iter().flatten() {
-            if stack.count == 0 || !self.items.contains_key(&stack.item) { return None; }
+            if stack.count == 0 || !self.items.contains_key(&stack.item) {
+                return None;
+            }
             *supplied.entry(stack.item.clone()).or_default() += stack.count as u32;
         }
         self.recipes.values().find(|recipe| {
@@ -174,11 +209,21 @@ impl ItemRegistry {
         grid: &mut [Option<CraftingStack>; CRAFTING_GRID_SLOTS],
         inventory: &mut ContentInventory,
     ) -> Result<Recipe, ItemRegistryError> {
-        let recipe = self.match_shapeless(grid).cloned().ok_or(ItemRegistryError::EmptyGrid)?;
-        let output_def = self.items.get(&recipe.output_item).ok_or(ItemRegistryError::UnknownItem)?;
+        let recipe = self
+            .match_shapeless(grid)
+            .cloned()
+            .ok_or(ItemRegistryError::EmptyGrid)?;
+        let output_def = self
+            .items
+            .get(&recipe.output_item)
+            .ok_or(ItemRegistryError::UnknownItem)?;
         // Preflight output capacity by attempting insertion on a clone.
         let mut next_inventory = inventory.clone();
-        next_inventory.insert(recipe.output_item.clone(), recipe.output_count, output_def.max_stack)?;
+        next_inventory.insert(
+            recipe.output_item.clone(),
+            recipe.output_count,
+            output_def.max_stack,
+        )?;
         let mut next_grid = grid.clone();
         for ingredient in &recipe.ingredients {
             let mut remaining = ingredient.count;
@@ -188,32 +233,53 @@ impl ItemRegistry {
                         let moved = remaining.min(stack.count);
                         stack.count -= moved;
                         remaining -= moved;
-                        if stack.count == 0 { *slot = None; }
-                        if remaining == 0 { break; }
+                        if stack.count == 0 {
+                            *slot = None;
+                        }
+                        if remaining == 0 {
+                            break;
+                        }
                     }
                 }
             }
-            if remaining != 0 { return Err(ItemRegistryError::InvalidRecipe); }
+            if remaining != 0 {
+                return Err(ItemRegistryError::InvalidRecipe);
+            }
         }
         *inventory = next_inventory;
         *grid = next_grid;
         Ok(recipe)
     }
 
-    pub fn item(&self, key: &ContentKey) -> Option<&ItemDefinition> { self.items.get(key) }
-    pub fn recipe(&self, key: &ContentKey) -> Option<&Recipe> { self.recipes.get(key) }
-    pub fn recipes(&self) -> impl Iterator<Item = &Recipe> { self.recipes.values() }
-    pub fn item_count(&self) -> usize { self.items.len() }
-    pub fn recipe_count(&self) -> usize { self.recipes.len() }
+    pub fn item(&self, key: &ContentKey) -> Option<&ItemDefinition> {
+        self.items.get(key)
+    }
+    pub fn recipe(&self, key: &ContentKey) -> Option<&Recipe> {
+        self.recipes.get(key)
+    }
+    pub fn recipes(&self) -> impl Iterator<Item = &Recipe> {
+        self.recipes.values()
+    }
+    pub fn item_count(&self) -> usize {
+        self.items.len()
+    }
+    pub fn recipe_count(&self) -> usize {
+        self.recipes.len()
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn key(value: &str) -> ContentKey { ContentKey::new(value).unwrap() }
+    fn key(value: &str) -> ContentKey {
+        ContentKey::new(value).unwrap()
+    }
     fn item() -> ItemDefinition {
-        ItemDefinition { max_stack: 64, texture_key: key("rustoria:missing_texture") }
+        ItemDefinition {
+            max_stack: 64,
+            texture_key: key("rustoria:missing_texture"),
+        }
     }
 
     #[test]
@@ -225,7 +291,10 @@ mod tests {
         registry.register_item(plank.clone(), item()).unwrap();
         let recipe = Recipe {
             key: key("rustoria:planks_from_wood"),
-            ingredients: vec![RecipeIngredient { item: wood, count: 1 }],
+            ingredients: vec![RecipeIngredient {
+                item: wood,
+                count: 1,
+            }],
             output_item: plank,
             output_count: 4,
         };
@@ -241,18 +310,32 @@ mod tests {
         let plank = key("rustoria:plank");
         registry.register_item(wood.clone(), item()).unwrap();
         registry.register_item(plank.clone(), item()).unwrap();
-        registry.register_recipe(Recipe {
-            key: key("rustoria:planks"),
-            ingredients: vec![RecipeIngredient { item: wood.clone(), count: 2 }],
-            output_item: plank.clone(),
-            output_count: 4,
-        }).unwrap();
+        registry
+            .register_recipe(Recipe {
+                key: key("rustoria:planks"),
+                ingredients: vec![RecipeIngredient {
+                    item: wood.clone(),
+                    count: 2,
+                }],
+                output_item: plank.clone(),
+                output_count: 4,
+            })
+            .unwrap();
         let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] = std::array::from_fn(|_| None);
-        grid[0] = Some(CraftingStack { item: wood, count: 2 });
+        grid[0] = Some(CraftingStack {
+            item: wood,
+            count: 2,
+        });
         let mut inventory = ContentInventory::new();
         registry.craft_shapeless(&mut grid, &mut inventory).unwrap();
         assert!(grid.iter().all(Option::is_none));
-        assert_eq!(inventory.slot(0).unwrap(), &CraftingStack { item: plank, count: 4 });
+        assert_eq!(
+            inventory.slot(0).unwrap(),
+            &CraftingStack {
+                item: plank,
+                count: 4
+            }
+        );
     }
 
     #[test]
@@ -262,21 +345,34 @@ mod tests {
         let plank = key("rustoria:plank");
         registry.register_item(wood.clone(), item()).unwrap();
         registry.register_item(plank.clone(), item()).unwrap();
-        registry.register_recipe(Recipe {
-            key: key("rustoria:planks"),
-            ingredients: vec![RecipeIngredient { item: wood.clone(), count: 1 }],
-            output_item: plank,
-            output_count: 4,
-        }).unwrap();
+        registry
+            .register_recipe(Recipe {
+                key: key("rustoria:planks"),
+                ingredients: vec![RecipeIngredient {
+                    item: wood.clone(),
+                    count: 1,
+                }],
+                output_item: plank,
+                output_count: 4,
+            })
+            .unwrap();
         let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] = std::array::from_fn(|_| None);
-        grid[0] = Some(CraftingStack { item: wood, count: 1 });
+        grid[0] = Some(CraftingStack {
+            item: wood,
+            count: 1,
+        });
         let original_grid = grid.clone();
         let mut inventory = ContentInventory::new();
         for n in 0..CRAFTING_INVENTORY_SLOTS {
-            inventory.insert(key(&format!("example:item{n}")), 64, 64).unwrap();
+            inventory
+                .insert(key(&format!("example:item{n}")), 64, 64)
+                .unwrap();
         }
         let original_inventory = inventory.clone();
-        assert_eq!(registry.craft_shapeless(&mut grid, &mut inventory), Err(ItemRegistryError::InventoryFull));
+        assert_eq!(
+            registry.craft_shapeless(&mut grid, &mut inventory),
+            Err(ItemRegistryError::InventoryFull)
+        );
         assert_eq!(grid, original_grid);
         assert_eq!(inventory, original_inventory);
     }
@@ -286,10 +382,16 @@ mod tests {
         let mut registry = ItemRegistry::new();
         let recipe = Recipe {
             key: key("example:bad"),
-            ingredients: vec![RecipeIngredient { item: key("example:missing"), count: 1 }],
+            ingredients: vec![RecipeIngredient {
+                item: key("example:missing"),
+                count: 1,
+            }],
             output_item: key("example:missing_output"),
             output_count: 1,
         };
-        assert_eq!(registry.register_recipe(recipe), Err(ItemRegistryError::UnknownItem));
+        assert_eq!(
+            registry.register_recipe(recipe),
+            Err(ItemRegistryError::UnknownItem)
+        );
     }
 }
