@@ -5,11 +5,12 @@
 
 use crate::{inventory::{Inventory, ItemStack, INVENTORY_SLOTS}, PlayerState, Vec3};
 use rustoria_world::Block;
+use crate::survival::{SurvivalSnapshot, SurvivalState};
 
 const MAGIC: &[u8; 4] = b"RPLY";
-pub const PLAYER_SAVE_VERSION: u16 = 1;
+pub const PLAYER_SAVE_VERSION: u16 = 2;
 const HEADER_SIZE: usize = 4 + 2 + 4;
-const PLAYER_SIZE: usize = 8 * 4 + 1 + 1 + 8;
+const PLAYER_SIZE: usize = 8 * 4 + 1 + 1 + 8 + 2 + 4 * 4 + 1;
 const STACK_SIZE: usize = 4;
 pub const PLAYER_SAVE_SIZE: usize = HEADER_SIZE + PLAYER_SIZE + INVENTORY_SLOTS * STACK_SIZE + 4;
 
@@ -28,12 +29,15 @@ pub struct PlayerSave {
     pub player: PlayerState,
     pub inventory: Inventory,
     pub tick: u64,
+    pub survival: SurvivalState,
 }
 
 impl PlayerSave {
     pub fn new(player: PlayerState, inventory: Inventory, tick: u64) -> Self {
-        Self { player, inventory, tick }
+        Self { player, inventory, tick, survival: SurvivalState::new() }
     }
+
+    pub fn with_survival(mut self, survival: SurvivalState) -> Self { self.survival = survival; self }
 
     pub fn encode(&self) -> Result<Vec<u8>, PlayerSaveError> {
         if !valid_player(self.player) { return Err(PlayerSaveError::InvalidPlayerState); }
@@ -50,6 +54,13 @@ impl PlayerSave {
         bytes.push(u8::from(self.player.on_ground));
         bytes.push(self.inventory.selected_hotbar() as u8);
         bytes.extend_from_slice(&self.tick.to_le_bytes());
+        let survival = self.survival.snapshot();
+        bytes.push(survival.health);
+        bytes.push(survival.food);
+        for value in [survival.saturation, survival.exhaustion, survival.regen_elapsed, survival.starvation_elapsed] {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        bytes.push(u8::from(survival.enabled));
         for stack in self.inventory.snapshot_slots() {
             bytes.extend_from_slice(&stack.block.0.to_le_bytes());
             bytes.extend_from_slice(&stack.count.to_le_bytes());
@@ -86,6 +97,22 @@ impl PlayerSave {
         cursor += 1;
         let tick = u64::from_le_bytes(bytes[cursor..cursor+8].try_into().map_err(|_| PlayerSaveError::InvalidLength)?);
         cursor += 8;
+        let health = bytes[cursor]; cursor += 1;
+        let food = bytes[cursor]; cursor += 1;
+        let mut read_survival_f32 = || -> Result<f32, PlayerSaveError> {
+            let value = f32::from_le_bytes(bytes[cursor..cursor+4].try_into().map_err(|_| PlayerSaveError::InvalidLength)?);
+            cursor += 4;
+            Ok(value)
+        };
+        let saturation = read_survival_f32()?;
+        let exhaustion = read_survival_f32()?;
+        let regen_elapsed = read_survival_f32()?;
+        let starvation_elapsed = read_survival_f32()?;
+        let enabled = match bytes[cursor] { 0 => false, 1 => true, _ => return Err(PlayerSaveError::InvalidPlayerState) };
+        cursor += 1;
+        let survival = SurvivalState::from_snapshot(SurvivalSnapshot {
+            health, food, saturation, exhaustion, regen_elapsed, starvation_elapsed, enabled
+        }).map_err(|_| PlayerSaveError::InvalidPlayerState)?;
 
         let mut slots = [ItemStack::EMPTY; INVENTORY_SLOTS];
         for slot in &mut slots {
@@ -98,7 +125,7 @@ impl PlayerSave {
         let player = PlayerState { position, velocity, yaw, pitch, on_ground };
         if !valid_player(player) { return Err(PlayerSaveError::InvalidPlayerState); }
         let inventory = Inventory::from_snapshot(slots, selected).map_err(|_| PlayerSaveError::InvalidInventory)?;
-        Ok(Self { player, inventory, tick })
+        Ok(Self { player, inventory, tick, survival })
     }
 }
 
@@ -142,6 +169,7 @@ mod tests {
         assert_eq!(decoded.inventory.slot(0).unwrap().block, Block(7));
         assert_eq!(decoded.inventory.slot(0).unwrap().count, 12);
         assert_eq!(decoded.tick, 987);
+        assert_eq!(decoded.survival, save.survival);
     }
 
     #[test]
