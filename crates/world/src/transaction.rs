@@ -571,6 +571,18 @@ mod tests {
         assert_eq!(loaded.1[0].get(1, 2, 3), Some(Block::STONE));
         assert_eq!(loaded.2, Some(player.clone()));
 
+        let original = storage.players.get(&1).cloned().unwrap();
+        storage.players.insert(1, b"corrupted-player-save".to_vec());
+        assert!(matches!(
+            load_committed_snapshot_with_player(&mut storage),
+            Err(SnapshotLoadError::PlayerDigestMismatch)
+        ));
+        storage.players.insert(1, original);
+        assert_eq!(
+            load_committed_snapshot_with_player(&mut storage).unwrap().2,
+            Some(player.clone())
+        );
+
         storage.players.remove(&1);
         assert!(matches!(
             load_committed_snapshot(&mut storage),
