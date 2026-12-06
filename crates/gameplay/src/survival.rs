@@ -98,35 +98,44 @@ impl SurvivalState {
     /// Advances survival timers. Call with a bounded fixed simulation delta.
     pub fn tick(&mut self, delta_seconds: f32) {
         if !self.enabled || !self.is_alive() || !delta_seconds.is_finite() || delta_seconds <= 0.0 { return; }
-        let dt = delta_seconds.min(1.0);
-        while self.exhaustion >= EXHAUSTION_PER_HUNGER {
-            self.exhaustion -= EXHAUSTION_PER_HUNGER;
-            if self.saturation > 0.0 {
-                self.saturation = (self.saturation - 1.0).max(0.0);
-            } else if self.food > 0 {
-                self.food -= 1;
-            }
-        }
+        // Process elapsed time in bounded one-second slices instead of
+        // silently discarding every frame's time beyond one second. A hard
+        // 60-second catch-up ceiling prevents a corrupted/stalled frame delta
+        // from creating an unbounded loop after the app resumes.
+        let mut remaining = delta_seconds.min(60.0);
+        while remaining > 0.0 {
+            let dt = remaining.min(1.0);
+            remaining -= dt;
 
-        if self.food >= 18 && self.health < MAX_HEALTH {
-            self.regen_elapsed += dt;
-            if self.regen_elapsed >= REGEN_INTERVAL_SECONDS {
-                self.regen_elapsed -= REGEN_INTERVAL_SECONDS;
-                self.heal(1);
-                self.exhaustion = (self.exhaustion + 3.0).min(1000.0);
+            while self.exhaustion >= EXHAUSTION_PER_HUNGER {
+                self.exhaustion -= EXHAUSTION_PER_HUNGER;
+                if self.saturation > 0.0 {
+                    self.saturation = (self.saturation - 1.0).max(0.0);
+                } else if self.food > 0 {
+                    self.food -= 1;
+                }
             }
-        } else {
-            self.regen_elapsed = 0.0;
-        }
 
-        if self.food == 0 {
-            self.starvation_elapsed += dt;
-            if self.starvation_elapsed >= STARVATION_INTERVAL_SECONDS {
-                self.starvation_elapsed -= STARVATION_INTERVAL_SECONDS;
-                if self.health > 1 { self.apply_damage(1); }
+            if self.food >= 18 && self.health < MAX_HEALTH {
+                self.regen_elapsed += dt;
+                while self.regen_elapsed >= REGEN_INTERVAL_SECONDS {
+                    self.regen_elapsed -= REGEN_INTERVAL_SECONDS;
+                    self.heal(1);
+                    self.exhaustion = (self.exhaustion + 3.0).min(1000.0);
+                }
+            } else {
+                self.regen_elapsed = 0.0;
             }
-        } else {
-            self.starvation_elapsed = 0.0;
+
+            if self.food == 0 {
+                self.starvation_elapsed += dt;
+                while self.starvation_elapsed >= STARVATION_INTERVAL_SECONDS {
+                    self.starvation_elapsed -= STARVATION_INTERVAL_SECONDS;
+                    if self.health > 1 { self.apply_damage(1); }
+                }
+            } else {
+                self.starvation_elapsed = 0.0;
+            }
         }
     }
 }
@@ -173,6 +182,26 @@ mod tests {
         state.tick(1.0);
         state.tick(1.0);
         assert_eq!(state.health(), 1);
+    }
+
+    #[test]
+    fn large_delta_matches_equivalent_bounded_ticks() {
+        let mut large = SurvivalState::new();
+        let mut stepped = SurvivalState::new();
+        large.apply_damage(5);
+        stepped.apply_damage(5);
+        large.tick(8.0);
+        for _ in 0..8 { stepped.tick(1.0); }
+        assert_eq!(large.snapshot(), stepped.snapshot());
+    }
+
+    #[test]
+    fn catch_up_delta_is_bounded_to_sixty_seconds() {
+        let mut state = SurvivalState::new();
+        state.food = 0;
+        state.health = 20;
+        state.tick(10_000.0);
+        assert_eq!(state.health(), 5);
     }
 
     #[test]
