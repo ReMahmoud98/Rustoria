@@ -3,11 +3,17 @@
 
 #![forbid(unsafe_code)]
 
+pub mod app;
 pub mod controls;
 pub mod inventory;
 pub mod save;
 pub mod session;
 pub mod survival;
+
+pub use app::{
+    GameFrameInput, GameFrameReport, GameplayController, InteractionFailure, InteractionOutcome,
+    InteractionResult,
+};
 
 use rustoria_world::{Block, World, CHUNK_HEIGHT};
 
