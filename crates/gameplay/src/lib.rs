@@ -6,6 +6,7 @@
 pub mod inventory;
 pub mod session;
 pub mod controls;\npub mod save;
+pub mod survival;
 
 use rustoria_world::{Block, World, CHUNK_HEIGHT};
 
