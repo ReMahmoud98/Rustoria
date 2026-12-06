@@ -39,7 +39,8 @@ pub trait GenerationWorldStorage {
     ) -> Result<Option<Vec<u8>>, Self::Error>;
 
     /// Store and retrieve the bounded player payload for this immutable generation.
-    fn write_generation_player(&mut self, generation: u64, bytes: &[u8]) -> Result<(), Self::Error>;
+    fn write_generation_player(&mut self, generation: u64, bytes: &[u8])
+        -> Result<(), Self::Error>;
     fn read_generation_player(&mut self, generation: u64) -> Result<Option<Vec<u8>>, Self::Error>;
 
     /// Atomically replace the committed manifest. On error, the old manifest
@@ -140,7 +141,10 @@ pub enum SnapshotCommitError<E> {
     VerificationChunkMismatch {
         position: ChunkPosition,
     },
-    InvalidPlayerSnapshotLength { found: usize, maximum: usize },
+    InvalidPlayerSnapshotLength {
+        found: usize,
+        maximum: usize,
+    },
     VerificationReadMissingPlayer,
     VerificationPlayerMismatch,
     Manifest(WorldManifestError),
@@ -203,7 +207,8 @@ fn commit_snapshot_inner<S: GenerationWorldStorage>(
     if let Some(player) = snapshot.player.as_ref() {
         if player.is_empty() || player.len() > crate::MAX_PLAYER_SNAPSHOT_SIZE {
             return Err(SnapshotCommitError::InvalidPlayerSnapshotLength {
-                found: player.len(), maximum: crate::MAX_PLAYER_SNAPSHOT_SIZE,
+                found: player.len(),
+                maximum: crate::MAX_PLAYER_SNAPSHOT_SIZE,
             });
         }
     }
@@ -268,7 +273,9 @@ fn commit_snapshot_inner<S: GenerationWorldStorage>(
             .map_err(SnapshotCommitError::Storage)?;
     }
     if let Some(player) = snapshot.player.as_ref() {
-        storage.write_generation_player(generation, player).map_err(SnapshotCommitError::Storage)?;
+        storage
+            .write_generation_player(generation, player)
+            .map_err(SnapshotCommitError::Storage)?;
     }
 
     let staged_metadata = storage
@@ -295,7 +302,8 @@ fn commit_snapshot_inner<S: GenerationWorldStorage>(
     }
 
     let manifest = if let Some(expected_player) = snapshot.player.as_ref() {
-        let staged_player = storage.read_generation_player(generation)
+        let staged_player = storage
+            .read_generation_player(generation)
             .map_err(SnapshotCommitError::Storage)?
             .ok_or(SnapshotCommitError::VerificationReadMissingPlayer)?;
         if staged_player != *expected_player {
@@ -326,11 +334,12 @@ pub fn load_committed_snapshot<S: GenerationWorldStorage>(
 pub fn load_committed_snapshot_with_player<S: GenerationWorldStorage>(
     storage: &mut S,
 ) -> Result<(WorldMetadata, Vec<Chunk>, Option<Vec<u8>>), SnapshotLoadError<S::Error>> {
-    let manifest_bytes = storage.read_committed_manifest()
+    let manifest_bytes = storage
+        .read_committed_manifest()
         .map_err(SnapshotLoadError::Storage)?
         .ok_or(SnapshotLoadError::MissingManifest)?;
-    let manifest = WorldManifest::from_bytes(&manifest_bytes)
-        .map_err(SnapshotLoadError::Manifest)?;
+    let manifest =
+        WorldManifest::from_bytes(&manifest_bytes).map_err(SnapshotLoadError::Manifest)?;
     load_snapshot_for_manifest_with_player(storage, &manifest)
 }
 
@@ -341,13 +350,17 @@ pub fn load_snapshot_for_manifest_with_player<S: GenerationWorldStorage>(
 ) -> Result<(WorldMetadata, Vec<Chunk>, Option<Vec<u8>>), SnapshotLoadError<S::Error>> {
     let (metadata, chunks) = load_snapshot_for_manifest_inner(storage, manifest, false)?;
     let player = if manifest.player_digest().is_some() {
-        let bytes = storage.read_generation_player(manifest.generation())
+        let bytes = storage
+            .read_generation_player(manifest.generation())
             .map_err(SnapshotLoadError::Storage)?
             .ok_or(SnapshotLoadError::MissingPlayerSnapshot)?;
-        manifest.validate_player(&bytes)
+        manifest
+            .validate_player(&bytes)
             .map_err(|_| SnapshotLoadError::PlayerDigestMismatch)?;
         Some(bytes)
-    } else { None };
+    } else {
+        None
+    };
     Ok((metadata, chunks, player))
 }
 
@@ -371,25 +384,34 @@ fn load_snapshot_for_manifest_inner<S: GenerationWorldStorage>(
             maximum: MAX_SNAPSHOT_CHUNKS,
         });
     }
-    let metadata_bytes = storage.read_generation_metadata(manifest.generation())
+    let metadata_bytes = storage
+        .read_generation_metadata(manifest.generation())
         .map_err(SnapshotLoadError::Storage)?
         .ok_or(SnapshotLoadError::MissingMetadata)?;
-    manifest.validate_metadata(&metadata_bytes)
+    manifest
+        .validate_metadata(&metadata_bytes)
         .map_err(|_| SnapshotLoadError::MetadataDigestMismatch)?;
-    let metadata = WorldMetadata::from_bytes(&metadata_bytes)
-        .map_err(SnapshotLoadError::MetadataDecode)?;
+    let metadata =
+        WorldMetadata::from_bytes(&metadata_bytes).map_err(SnapshotLoadError::MetadataDecode)?;
 
     let mut chunks = Vec::with_capacity(manifest.chunks().len());
     for entry in manifest.chunks() {
-        let bytes = storage.read_generation_chunk(manifest.generation(), entry.position)
+        let bytes = storage
+            .read_generation_chunk(manifest.generation(), entry.position)
             .map_err(SnapshotLoadError::Storage)?
-            .ok_or(SnapshotLoadError::MissingChunk { position: entry.position })?;
-        manifest.validate_chunk(entry.position, &bytes)
-            .map_err(|_| SnapshotLoadError::ChunkDigestMismatch { position: entry.position })?;
+            .ok_or(SnapshotLoadError::MissingChunk {
+                position: entry.position,
+            })?;
+        manifest
+            .validate_chunk(entry.position, &bytes)
+            .map_err(|_| SnapshotLoadError::ChunkDigestMismatch {
+                position: entry.position,
+            })?;
         let chunk = Chunk::from_bytes(&bytes).map_err(SnapshotLoadError::ChunkDecode)?;
         if chunk.position() != entry.position {
             return Err(SnapshotLoadError::ChunkPositionMismatch {
-                expected: entry.position, found: chunk.position(),
+                expected: entry.position,
+                found: chunk.position(),
             });
         }
         chunks.push(chunk);
@@ -397,10 +419,12 @@ fn load_snapshot_for_manifest_inner<S: GenerationWorldStorage>(
     // Preserve the legacy two-value API's integrity guarantee: callers cannot
     // accidentally accept a v2 world while ignoring a missing/corrupt player file.
     if verify_player && manifest.player_digest().is_some() {
-        let player = storage.read_generation_player(manifest.generation())
+        let player = storage
+            .read_generation_player(manifest.generation())
             .map_err(SnapshotLoadError::Storage)?
             .ok_or(SnapshotLoadError::MissingPlayerSnapshot)?;
-        manifest.validate_player(&player)
+        manifest
+            .validate_player(&player)
             .map_err(|_| SnapshotLoadError::PlayerDigestMismatch)?;
     }
     Ok((metadata, chunks))
@@ -488,13 +512,23 @@ mod tests {
             Ok(bytes)
         }
 
-        fn write_generation_player(&mut self, generation: u64, bytes: &[u8]) -> Result<(), Self::Error> {
-            assert!(self.transaction_active, "player writes must run inside a transaction");
+        fn write_generation_player(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            assert!(
+                self.transaction_active,
+                "player writes must run inside a transaction"
+            );
             self.players.insert(generation, bytes.to_vec());
             Ok(())
         }
 
-        fn read_generation_player(&mut self, generation: u64) -> Result<Option<Vec<u8>>, Self::Error> {
+        fn read_generation_player(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
             Ok(self.players.get(&generation).cloned())
         }
 
@@ -597,7 +631,10 @@ mod tests {
         assert_eq!(manifest.version(), 1);
         assert!(manifest.player_digest().is_none());
         assert!(storage.players.is_empty());
-        assert_eq!(load_committed_snapshot(&mut storage).unwrap().1[0].get(1, 2, 3), Some(Block::DIRT));
+        assert_eq!(
+            load_committed_snapshot(&mut storage).unwrap().1[0].get(1, 2, 3),
+            Some(Block::DIRT)
+        );
     }
 
     #[test]
