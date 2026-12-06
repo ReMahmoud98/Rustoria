@@ -295,3 +295,19 @@ Commits in this continuation:
 - d198b3f — package GameSession state into an atomic world snapshot.
 
 Validation status: no formatter, Rust workspace test, Android test, native build, or APK build has been run for this continuation. Phase 1 remains incomplete. The player save still serializes numeric block IDs, and the production Android storage path and full migration/failure matrix still require end-to-end validation.
+
+
+### Stable inventory persistence bridge — 2026-12-06
+
+Pushed a first bounded stable-key inventory snapshot layer:
+- Added `crates/content-registry/src/stable_inventory.rs` and exported it from the crate.
+- The `RINV` v1 format stores up to 27 inventory slots as namespaced `ContentKey` strings, stack counts, and selected hotbar index; it does not serialize runtime numeric block IDs.
+- Decoder enforces total size, exact slot count, key length/UTF-8/namespace validation, stack limits, hotbar bounds, checksum, and registry membership.
+- Restore resolves each stable key through the currently loaded `BlockRegistry`; unknown/missing mod content is rejected rather than silently remapped.
+- Added tests for built-in round-trip, mod content resolution, unknown key rejection, checksum corruption, and invalid stack state.
+
+Commits pushed:
+- `6b0dc18` — add stable-key block inventory snapshot format.
+- `be027bf` — expose stable block inventory snapshots.
+
+Important boundary: this is a standalone migration-safe inventory codec, not yet the payload used by `PlayerSave` or `GameSession::build_atomic_save_snapshot`. The active player payload still uses legacy numeric IDs until the gameplay/session integration and explicit v2 migration policy are implemented. No tests, formatter, Android checks, or APK build were run in this batch.
