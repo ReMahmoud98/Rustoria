@@ -35,6 +35,7 @@ pub struct GameSession {
     inventory: Inventory,
     tick: u64,
     survival: SurvivalState,
+    simulation_clock: SimulationClock,
 }
 
 impl GameSession {
@@ -58,6 +59,7 @@ impl GameSession {
             inventory: saved.inventory,
             tick: saved.tick,
             survival: saved.survival,
+            simulation_clock: SimulationClock::new(),
         };
         Ok((metadata, session))
     }
