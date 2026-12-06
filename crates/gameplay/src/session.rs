@@ -6,8 +6,15 @@ use crate::{inventory::{Inventory, InventoryError}, raycast_blocks, tick_player,
 use rustoria_world::{Block, World, BlockEditError, BlockEditOutcome, WorldMetadata, WorldSnapshot, SnapshotBuildError, GenerationWorldStorage, SnapshotLoadError, load_committed_snapshot_with_player};
 use rustoria_content_registry::BlockRegistry;
 
+#[derive(Debug, PartialEq)]
+pub enum CommittedSessionLoadError<E> {
+    Snapshot(SnapshotLoadError<E>),
+    MissingPlayerSnapshot,
+    Player(PlayerSaveError),
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CommittedSessionLoadError<E> {\n    Snapshot(SnapshotLoadError<E>),\n    MissingPlayerSnapshot,\n    Player(PlayerSaveError),\n}\n\n#[derive(Clone, Copy, Debug, Eq, PartialEq)]\npub enum AtomicSaveBuildError {
+pub enum AtomicSaveBuildError {
     World(SnapshotBuildError),
     Player(PlayerSaveError),
 }
