@@ -482,3 +482,6 @@ The tests are authored only; they have not been executed. GitHub Actions lookup 
 - Commits: rustfmt batch commits across affected files; `ed885f7` fixes the moved dirt key.
 
 The next PR check is expected to rerun formatting, workspace compilation, Clippy, tests, Android JVM/SAF source compilation, and ARMv7/x86_64 native checks. No APK packaging is requested or started.
+
+
+- Second CI cycle: workspace formatting passed; workspace check then found a test fixture declaring `source_registry` immutable before calling its mutating `register_mod_block` API. Changed that fixture binding to mutable in commit `d1040a1`. Clippy and Rust tests remain blocked behind successful workspace compilation.
