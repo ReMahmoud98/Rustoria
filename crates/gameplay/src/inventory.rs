@@ -78,6 +78,12 @@ impl Inventory {
         Ok(block)
     }
 
+    pub fn remove_one_of(&mut self, block: Block) -> Result<Block, InventoryError> {
+        let slot = self.slots.iter().position(|stack| stack.block == block && !stack.is_empty())
+            .ok_or(InventoryError::EmptySlot)?;
+        self.remove_one(slot)
+    }
+
     pub fn remove_one(&mut self, slot: usize) -> Result<Block, InventoryError> {
         let stack = self.slots.get_mut(slot).ok_or(InventoryError::InvalidSlot)?;
         if stack.is_empty() { return Err(InventoryError::EmptySlot); }
