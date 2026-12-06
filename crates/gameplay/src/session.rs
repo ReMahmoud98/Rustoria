@@ -51,17 +51,12 @@ impl GameSession {
         match self.world.set_block(hit.position[0], hit.position[1] as usize, hit.position[2], Block::AIR) {
             Ok(BlockEditOutcome::Changed { previous, .. }) => Ok(previous),
             Ok(BlockEditOutcome::Unchanged { .. }) => {
-                let _ = self.inventory.remove_one(0);
+                let _ = self.inventory.remove_one_of(hit.block);
                 Err(InteractionError::NoTarget)
             }
             Err(error) => {
                 // Roll back the newly added item from the first matching slot.
-                for slot in 0..27 {
-                    if self.inventory.slot(slot).is_some_and(|s| s.block == hit.block && s.count > 0) {
-                        let _ = self.inventory.remove_one(slot);
-                        break;
-                    }
-                }
+                let _ = self.inventory.remove_one_of(hit.block);
                 Err(InteractionError::World(error))
             }
         }
@@ -72,13 +67,14 @@ impl GameSession {
     pub fn place_selected(&mut self, max_distance: f32) -> Result<[i32; 3], InteractionError> {
         let hit = self.target_block(max_distance).ok_or(InteractionError::NoTarget)?;
         let p = hit.placement_position;
-        if self.world.get_block(p[0], p[1].max(0) as usize, p[2]).is_some_and(|b| !b.is_air()) {
+        if p[1] < 0 || p[1] as usize >= rustoria_world::CHUNK_HEIGHT { return Err(InteractionError::NotEmpty); }
+        if self.world.get_block(p[0], p[1] as usize, p[2]).is_some_and(|b| !b.is_air()) {
             return Err(InteractionError::NotEmpty);
         }
         let block = self.inventory.selected_stack();
         if block.is_empty() { return Err(InteractionError::Inventory(InventoryError::EmptySlot)); }
         if player_overlaps_block(self.player, p) { return Err(InteractionError::PlayerOverlap); }
-        self.world.set_block(p[0], p[1].max(0) as usize, p[2], block.block)
+        self.world.set_block(p[0], p[1] as usize, p[2], block.block)
             .map_err(InteractionError::World)?;
         self.inventory.consume_selected().map_err(InteractionError::Inventory)?;
         Ok(p)
@@ -107,7 +103,7 @@ mod tests {
         let mut chunk = Chunk::new(ChunkPosition::default());
         for z in 0..16 { for x in 0..16 { chunk.set(x, 0, z, Block::STONE); } }
         // Target block is directly in front of the player, eye height at 2.62.
-        chunk.set(2, 2, 2, Block::DIRT);
+        chunk.set(1, 2, 4, Block::DIRT);
         world.insert_chunk(chunk);
         let mut game = GameSession::new(world, Vec3::new(1.5, 1.0, 2.5));
         game.player.yaw = 0.0;
@@ -118,9 +114,9 @@ mod tests {
     #[test]
     fn session_ticks_and_mines_targeted_block() {
         let mut game = session();
-        assert_eq!(game.target_block(5.0).unwrap().position, [2,2,2]);
+        assert_eq!(game.target_block(5.0).unwrap().position, [1,2,4]);
         assert_eq!(game.mine_target(5.0), Ok(Block::DIRT));
-        assert_eq!(game.world.get_block(2,2,2), Some(Block::AIR));
+        assert_eq!(game.world.get_block(1,2,4), Some(Block::AIR));
         assert_eq!(game.inventory.slot(0).unwrap().block, Block::DIRT);
     }
 
@@ -131,8 +127,8 @@ mod tests {
         // Move the player away from the target before placing it back.
         game.player.position.x = 1.0;
         let placed = game.place_selected(5.0).unwrap();
-        assert_eq!(placed, [1,2,2]);
-        assert_eq!(game.world.get_block(1,2,2), Some(Block::DIRT));
+        assert_eq!(placed, [1,2,3]);
+        assert_eq!(game.world.get_block(1,2,3), Some(Block::DIRT));
         assert!(game.inventory.selected_stack().is_empty());
     }
 }
