@@ -1,0 +1,202 @@
+# Rustoria — Master Ordered Execution Plan
+
+This is the single source of truth for implementation order. It consolidates earlier gameplay, persistence, Rust-only, rendering, modding, and ARMv7 performance tasks. Do not silently drop an unfinished item when adding new work.
+
+## Product and engineering invariants
+
+- Rustoria is an independent voxel sandbox game, not a Minecraft launcher or compatibility layer.
+- Target broad feature depth and familiar block-survival gameplay, implemented clean-room in Rust.
+- All application-owned logic belongs in Rust: simulation, world, content, inventory, crafting, UI state, input mapping, persistence orchestration, rendering policy, frame scheduling, mods, diagnostics.
+- Android Java/Kotlin is limited to OS entry points and forwarding lifecycle, SAF/document-picker, and graphics-surface events until equivalent Rust-owned paths are proven. Gradle, manifest, resources, and signing remain packaging metadata.
+- Never copy Minecraft source, proprietary textures, sounds, fonts, names, logos, branded UI, or world data. Rustoria uses original content and identity.
+- ARMv7 / 32-bit Android and bounded memory are first-class constraints. Do not trade stable frame pacing for unlimited background work.
+- No APK/release claim until source validation, CI, device acceptance, and data-preservation gates pass.
+- Do not mark a feature complete because a data structure or interface exists. Completion requires integration, tests, and relevant device evidence.
+
+## Current baseline — foundations only, not a playable game
+
+- Rust workspace and crates exist for engine, world, renderer, gameplay, content registry, and mod API/manifest/loader.
+- Basic player movement/collision, DDA block targeting, mining/placement, 27-slot block inventory, hotbar, survival state, player save v2, item/recipe registry, stable content keys, material metadata, terrain generation/meshing workers, native terrain session, packed mesh bridge, GLES preview, GPU residency safeguards, and adaptive frame-work scheduling have been started.
+- A metadata-only mod API/loader exists; it does not execute WASM.
+- The GLES preview is not the complete player-camera renderer.
+- World chunks and player state are not yet one atomic committed save generation.
+- Stable content-key inventory is not yet unified with gameplay's numeric block inventory or chunk persistence.
+- No finished texture pack, complete HUD/menu, entity simulation, multiplayer, or release-ready game loop exists.
+- Recent source edits have not yet passed a workspace test/CI/device validation pass. Do not infer they compile.
+
+## Phase 0 — Repository integrity and baseline audit
+
+- [ ] Confirm active branch and working tree; preserve the existing draft PR and do not merge without approval.
+- [ ] Inspect every changed Rust file from the recent gameplay/persistence batches.
+- [ ] Resolve compile errors, formatting damage, missing enum variants/imports, and Rust 1.75 compatibility.
+- [ ] Audit workspace crate dependencies and prevent cyclic dependencies.
+- [ ] Run formatter, workspace tests, and static checks once the source audit batch is complete.
+- [ ] Record exact failing tests and fix them before adding another large subsystem.
+- [ ] Keep a known-limitations section accurate; no unverified feature is labelled complete.
+
+## Phase 1 — Durable world and player persistence
+
+- [ ] Inspect and document the existing world manifest/generation transaction API and storage adapters.
+- [ ] Extend the committed generation format to include a player snapshot alongside metadata and chunk references.
+- [ ] Stage all changed chunks and player bytes under a new generation; verify lengths, versions, positions, and checksums before publication.
+- [ ] Publish one new manifest pointer only after every referenced file is fully written and verified.
+- [ ] Ensure failed writes leave the previous committed generation loadable.
+- [ ] Add recovery for abandoned staging generations and interrupted publication.
+- [ ] Keep compatibility readers for existing worlds; never silently overwrite or discard user data.
+- [ ] Integrate stable namespaced block/item keys into persisted palettes; runtime numeric IDs must be remapped on load.
+- [ ] Unify ContentInventory and gameplay inventory without losing stack counts, selected hotbar, or unknown-mod content.
+- [ ] Add world creation metadata, spawn point, world options, and save migration versions.
+- [ ] Add deterministic tests for corruption, interrupted writes, missing files, duplicate coordinates, old-version migration, and recovery.
+- [ ] Integrate save scheduling with Rust-owned session lifecycle and Android SAF bridge; Android only forwards picker/URI operations.
+- [ ] Add explicit save status, retry, and storage-full errors to Rust UI state.
+
+## Phase 2 — Authoritative gameplay simulation
+
+- [ ] Establish a fixed-timestep simulation with a bounded accumulator and explicit catch-up cap.
+- [ ] Separate simulation tick from display refresh; rendering must never force an unbounded simulation catch-up.
+- [ ] Upgrade collision to robust swept-AABB or equivalent continuous collision where profiling justifies it.
+- [ ] Add configurable reach, mining cooldown, block selection outline data, and interaction validation.
+- [ ] Add block hardness, mining progress, tool requirements, tool tiers, durability, and drops.
+- [ ] Add block placement rules, orientation/state data, and interactive block behavior.
+- [ ] Complete item definitions, stack rules, equipment slots, crafting grids, recipe categories, and recipe discovery.
+- [ ] Add workstations and container inventories with server-authoritative transaction rules.
+- [ ] Add health, hunger, saturation, exhaustion, damage sources, death state, respawn, and difficulty options as a coherent loop.
+- [ ] Add status effects and environmental damage only after their data, UI, save, and tick budgets are defined.
+- [ ] Add deterministic simulation tests and save/reload integration tests for every gameplay system.
+
+## Phase 3 — World generation and streaming
+
+- [ ] Audit terrain generation for deterministic seeds and cross-version reproducibility.
+- [ ] Add configurable terrain layers, caves, ores, rivers/lakes, coastlines, and underground structures.
+- [ ] Add a biome/region registry using stable namespaced identifiers.
+- [ ] Add temperature/moisture or another bounded biome-selection model with deterministic blending.
+- [ ] Add trees, vegetation, surface decoration, and structure placement with reproducible feature seeds.
+- [ ] Keep generation jobs bounded, cancellable, and prioritized by distance and visibility.
+- [ ] Prevent worker queues from growing with exploration speed; define explicit backpressure and cancellation.
+- [ ] Ensure chunk border data is available for seamless mesh generation without loading unbounded neighbors.
+- [ ] Add streaming hysteresis to prevent chunk load/unload thrashing near view-distance boundaries.
+- [ ] Add persistent world edits and safe regeneration rules for missing chunks.
+- [ ] Test long-distance travel, negative coordinates, world edges, cancellation, and deterministic regeneration.
+
+## Phase 4 — Production renderer and frame pacing
+
+- [ ] Replace the diagnostic/preview path with a production renderer driven by the Rust-owned player camera and world session.
+- [ ] Keep GLES2 as the ARMv7 baseline; isolate optional renderer enhancements behind capability checks.
+- [ ] Add original texture files, validated asset manifest, atlas packing, UV generation, and atlas sampling.
+- [ ] Add atlas gutters or texture-array alternatives where supported to prevent texture bleeding.
+- [ ] Add opaque, cutout, and transparent render queues with correct depth/blend policy.
+- [ ] Add frustum and distance culling; avoid rebuilding unchanged chunk meshes.
+- [ ] Add greedy or equivalent mesh optimization only after profiling, preserving face/material boundaries.
+- [ ] Use packed vertex formats and reusable buffers; avoid per-frame allocations and Java-side vertex expansion.
+- [ ] Add camera matrices, view/projection, touch look, block outline, crosshair, and world interaction.
+- [ ] Upload only changed meshes in a strict per-frame byte/time budget; acknowledge uploads only after GL success.
+- [ ] Delete GPU resources only on the GL context thread; handle context loss and surface recreation.
+- [ ] Track GPU residency and enforce configurable GPU/CPU memory ceilings with safe eviction.
+- [ ] Add mip/filter/anisotropy quality tiers based on actual GLES capability and memory budget.
+- [ ] Add lighting in stages: directional sunlight, block light, ambient occlusion approximation, then optional effects.
+- [ ] Add sky, fog, clouds, weather visuals, and particles with scalable quality levels.
+- [ ] Add dynamic resolution/render scale only if measurements show it helps the target device.
+- [ ] Never block the render thread on disk, world generation, mesh building, network, or mod execution.
+
+### Frame-time and performance engineering gates
+
+- [ ] Define a frame-time budget from the device refresh rate; 60 Hz is 16.67 ms per frame and 30 Hz is 33.33 ms, but do not promise either before measurement.
+- [ ] Measure CPU frame time, simulation time, render submission time, GPU time where supported, missed-vsync count, and p50/p95/p99 frame intervals.
+- [ ] Measure cold start, world entry, chunk generation, mesh build, mesh upload, inventory open, and save latency separately.
+- [ ] Use Android frame pacing/Choreographer for display scheduling; do not hard-code a 30 FPS render cap.
+- [ ] Keep world streaming/background generation independently paced from drawing.
+- [ ] Use adaptive work budgets with hysteresis: reduce generation/meshing/upload work during slow frames and restore gradually after sustained stability.
+- [ ] Reserve CPU for input, simulation, and drawing; background workers must not starve the render thread.
+- [ ] Bound worker count, queue depth, in-flight chunk snapshots, temporary mesh memory, and upload bytes.
+- [ ] Reuse scratch buffers, avoid hot-loop heap allocation, and avoid unnecessary JNI copies.
+- [ ] Profile lock contention and avoid holding world/session locks across GL or storage calls.
+- [ ] Benchmark view distance, chunk dimensions, mesh format, lighting, particles, and texture quality as independent variables.
+- [ ] Establish low/medium/high graphics presets with ARMv7-safe defaults.
+- [ ] Add thermal and sustained-load testing; short peak FPS is not an acceptance result.
+- [ ] Report measured values and test conditions; never invent FPS gains or infer GPU timing from CPU timing.
+
+## Phase 5 — Rust-owned UI, input, and Android boundary
+
+- [ ] Complete Rust screen/navigation state models for title, world list, create world, pause, settings, inventory, crafting, and mod management.
+- [ ] Complete touch controls, look sensitivity, invert-Y, button layout, hotbar selection, and interaction gating in Rust.
+- [ ] Add keyboard, mouse, and controller input abstraction without duplicating gameplay logic.
+- [ ] Add accessibility options: UI scale, readable contrast, configurable controls, and text localization foundations.
+- [ ] Connect Android touch/lifecycle/surface/SAF events through a narrow native bridge.
+- [ ] Keep Android code as an OS adapter only; no gameplay decisions or authoritative UI state in Java/Kotlin.
+- [ ] Define opaque handle ownership, thread affinity, error mapping, and shutdown behavior for all JNI calls.
+- [ ] Add lifecycle tests for pause/resume, rotation/surface recreation, background/foreground, and process recreation.
+- [ ] Preserve existing user data and SAF grants during migration; never delete a working adapter before parity tests.
+
+## Phase 6 — Creatures, ecology, and world events
+
+- [ ] Add entity IDs, component/state model, bounded entity storage, and deterministic tick ownership.
+- [ ] Add passive creature movement, navigation, collision, and despawn rules.
+- [ ] Add hostile creature AI, perception, pathfinding budgets, and safe spawn constraints.
+- [ ] Add creature health, damage, drops, interaction, and persistence.
+- [ ] Add breeding/behavior systems only after entity budgets and save compatibility are stable.
+- [ ] Add ambient wildlife, environmental interactions, and sound event scheduling.
+- [ ] Use spatial partitioning and per-region simulation budgets to keep large worlds bounded.
+- [ ] Add tests for entity save/load, chunk migration, unload/reload, and deterministic behavior.
+
+## Phase 7 — Time, lighting, weather, and sound
+
+- [ ] Add deterministic world clock, day/night cycle, and configurable time progression.
+- [ ] Add sunlight propagation and block-light propagation with incremental bounded updates.
+- [ ] Add weather states and original weather visuals/audio.
+- [ ] Add biome ambience and positional sound events through a Rust-owned audio event system.
+- [ ] Create original sound effects/music assets; do not copy third-party game audio.
+- [ ] Add audio quality and voice/effect controls, focus handling, and lifecycle-safe audio shutdown.
+- [ ] Profile lighting and audio CPU/memory cost on ARMv7 before enabling expensive effects by default.
+
+## Phase 8 — Mod runtime and content ecosystem
+
+- [ ] Review WASM runtime candidates for Android ARMv7 support, binary size, license, memory, and execution metering before selecting one.
+- [ ] Implement a runtime adapter behind a feature boundary; do not couple gameplay crates to a specific engine.
+- [ ] Parse bounded manifests and validate archive paths, sizes, checksums, and duplicate entries.
+- [ ] Add mod capabilities, explicit permissions, deterministic host APIs, fuel limits, memory limits, and execution time budgets.
+- [ ] Run mods away from render-critical work; define deterministic simulation-thread scheduling.
+- [ ] Add stable registries for blocks, items, recipes, entities, biomes, sounds, and structures.
+- [ ] Persist stable namespaced IDs and support missing-mod content recovery without destructive data loss.
+- [ ] Build a sample Rust/WASM mod that registers a block, places it, saves, closes, reopens, and verifies identity.
+- [ ] Add Rust mod SDK/templates, API version policy, compatibility validation, and developer docs.
+- [ ] Add in-game mod catalogue, profile-scoped enable/disable, dependency resolution, permissions, and logs.
+- [ ] Test malicious/invalid packages, runaway execution, memory exhaustion, and API boundary violations.
+
+## Phase 9 — Multiplayer and shared worlds
+
+- [ ] Stabilize single-player simulation and atomic persistence before multiplayer implementation.
+- [ ] Define a versioned network protocol and authoritative server simulation.
+- [ ] Add authentication/session identity without embedding secrets in world files or logs.
+- [ ] Add bounded packet sizes, rate limits, input validation, and disconnect/recovery rules.
+- [ ] Add chunk streaming, entity replication, inventory transactions, and conflict-safe block edits.
+- [ ] Add host/local-network discovery as an optional transport, with explicit Android permission/lifecycle handling.
+- [ ] Add server-side mod/content compatibility checks and deterministic content hashes.
+- [ ] Add abuse prevention, moderation controls, and safe defaults for public sessions.
+- [ ] Test latency, packet loss, reconnect, version mismatch, and malicious packet handling.
+
+## Phase 10 — Quality, compatibility, and release
+
+- [ ] Add unit, property, integration, fuzz, and regression tests for serialization, parsers, world edits, and network boundaries.
+- [ ] Add CI for formatting, workspace tests, Android ARMv7 compilation, dependency/license checks, and reproducible artifacts.
+- [ ] Validate on the actual 32-bit ARMv7 Android target, not only an emulator or desktop.
+- [ ] Test clean install, update-over-existing-install, interrupted update, low storage, permission denial, and save recovery.
+- [ ] Test long sessions, repeated world transitions, large explored worlds, entity-heavy scenes, and thermal throttling.
+- [ ] Capture reproducible frame-time and memory reports for each graphics preset.
+- [ ] Verify user worlds and settings survive app updates.
+- [ ] Audit original assets, licenses, attribution, privacy, and data handling.
+- [ ] Prepare release notes that distinguish implemented features from planned features.
+- [ ] Build a release APK only after all blocking gates pass and the user approves the release step.
+
+## Immediate next execution batch
+
+1. Finish source audit of the recent gameplay/save/crafting edits.
+2. Validate the workspace at a meaningful milestone and fix all compile/test failures.
+3. Design the atomic generation manifest extension for player state and stable content palettes.
+4. Implement and test world+player generation commit/recovery.
+5. Unify stable-key content inventory with the gameplay session and save format.
+6. Only then proceed to the next large gameplay/render integration batch.
+
+## Work log
+
+- 2026-12-06: Consolidated the previously tracked Rust-only policy, gameplay parity, persistence, renderer, ARMv7 frame pacing, WASM mods, and future multiplayer tasks into this ordered master plan.
+- 2026-12-06: Source inspection reconfirmed that player save v2 is separate from world chunk persistence and that recent changes have not yet been validated. The immediate batch remains source audit, meaningful validation, then atomic world/player persistence.
