@@ -690,6 +690,24 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void generationPlayerSnapshotRoundTripsAndEnforcesSizeBound() throws Exception {
+        byte[] player = filledBytes(183, 73);
+        storage.writeGenerationPlayer(17L, player);
+        assertArrayEquals(player, storage.readGenerationPlayer(17L));
+        assertTrue(listWorldDocumentNames().contains("g17_player.rply"));
+
+        byte[] oversized = filledBytes(4_097, 11);
+        try {
+            storage.writeGenerationPlayer(18L, oversized);
+            fail("Expected oversized player snapshot to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("size bounds"));
+        }
+        assertTrue("Rejected payload must not create a generation file",
+                !listWorldDocumentNames().contains("g18_player.rply"));
+    }
+
+    @Test
     public void providerAccessDenialReturnsAnIoErrorWithoutDeletingData() throws Exception {
         byte[] saved = metadataBytes(41);
         storage.writeMetadata(saved);
