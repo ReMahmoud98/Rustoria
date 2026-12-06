@@ -21,7 +21,9 @@ pub struct SurvivalSnapshot {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum SurvivalError { InvalidAmount }
+pub enum SurvivalError {
+    InvalidAmount,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SurvivalState {
@@ -37,67 +39,115 @@ pub struct SurvivalState {
 impl Default for SurvivalState {
     fn default() -> Self {
         Self {
-            health: MAX_HEALTH, food: MAX_FOOD, saturation: 5.0,
-            exhaustion: 0.0, regen_elapsed: 0.0, starvation_elapsed: 0.0,
+            health: MAX_HEALTH,
+            food: MAX_FOOD,
+            saturation: 5.0,
+            exhaustion: 0.0,
+            regen_elapsed: 0.0,
+            starvation_elapsed: 0.0,
             enabled: true,
         }
     }
 }
 
 impl SurvivalState {
-    pub fn new() -> Self { Self::default() }
-    pub const fn health(&self) -> u8 { self.health }
-    pub const fn food(&self) -> u8 { self.food }
-    pub const fn is_alive(&self) -> bool { self.health > 0 }
-    pub fn saturation(&self) -> f32 { self.saturation }
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub const fn health(&self) -> u8 {
+        self.health
+    }
+    pub const fn food(&self) -> u8 {
+        self.food
+    }
+    pub const fn is_alive(&self) -> bool {
+        self.health > 0
+    }
+    pub fn saturation(&self) -> f32 {
+        self.saturation
+    }
 
     pub fn snapshot(&self) -> SurvivalSnapshot {
-        SurvivalSnapshot { health: self.health, food: self.food, saturation: self.saturation,
-            exhaustion: self.exhaustion, regen_elapsed: self.regen_elapsed,
-            starvation_elapsed: self.starvation_elapsed, enabled: self.enabled }
+        SurvivalSnapshot {
+            health: self.health,
+            food: self.food,
+            saturation: self.saturation,
+            exhaustion: self.exhaustion,
+            regen_elapsed: self.regen_elapsed,
+            starvation_elapsed: self.starvation_elapsed,
+            enabled: self.enabled,
+        }
     }
 
     pub fn from_snapshot(snapshot: SurvivalSnapshot) -> Result<Self, SurvivalError> {
-        if snapshot.health > MAX_HEALTH || snapshot.food > MAX_FOOD
-            || !snapshot.saturation.is_finite() || !(0.0..=MAX_SATURATION).contains(&snapshot.saturation)
-            || !snapshot.exhaustion.is_finite() || !(0.0..=1000.0).contains(&snapshot.exhaustion)
-            || !snapshot.regen_elapsed.is_finite() || !(0.0..=REGEN_INTERVAL_SECONDS).contains(&snapshot.regen_elapsed)
-            || !snapshot.starvation_elapsed.is_finite() || !(0.0..=STARVATION_INTERVAL_SECONDS).contains(&snapshot.starvation_elapsed) {
+        if snapshot.health > MAX_HEALTH
+            || snapshot.food > MAX_FOOD
+            || !snapshot.saturation.is_finite()
+            || !(0.0..=MAX_SATURATION).contains(&snapshot.saturation)
+            || !snapshot.exhaustion.is_finite()
+            || !(0.0..=1000.0).contains(&snapshot.exhaustion)
+            || !snapshot.regen_elapsed.is_finite()
+            || !(0.0..=REGEN_INTERVAL_SECONDS).contains(&snapshot.regen_elapsed)
+            || !snapshot.starvation_elapsed.is_finite()
+            || !(0.0..=STARVATION_INTERVAL_SECONDS).contains(&snapshot.starvation_elapsed)
+        {
             return Err(SurvivalError::InvalidAmount);
         }
-        Ok(Self { health: snapshot.health, food: snapshot.food, saturation: snapshot.saturation,
-            exhaustion: snapshot.exhaustion, regen_elapsed: snapshot.regen_elapsed,
-            starvation_elapsed: snapshot.starvation_elapsed, enabled: snapshot.enabled })
+        Ok(Self {
+            health: snapshot.health,
+            food: snapshot.food,
+            saturation: snapshot.saturation,
+            exhaustion: snapshot.exhaustion,
+            regen_elapsed: snapshot.regen_elapsed,
+            starvation_elapsed: snapshot.starvation_elapsed,
+            enabled: snapshot.enabled,
+        })
     }
 
     pub fn apply_damage(&mut self, amount: u8) {
-        if !self.enabled || amount == 0 { return; }
+        if !self.enabled || amount == 0 {
+            return;
+        }
         self.health = self.health.saturating_sub(amount);
         self.regen_elapsed = 0.0;
     }
 
     pub fn heal(&mut self, amount: u8) {
-        if self.enabled { self.health = self.health.saturating_add(amount).min(MAX_HEALTH); }
+        if self.enabled {
+            self.health = self.health.saturating_add(amount).min(MAX_HEALTH);
+        }
     }
 
     pub fn consume_food(&mut self, food: u8, saturation: f32) -> Result<(), SurvivalError> {
-        if !saturation.is_finite() || saturation < 0.0 { return Err(SurvivalError::InvalidAmount); }
-        if !self.enabled { return Ok(()); }
+        if !saturation.is_finite() || saturation < 0.0 {
+            return Err(SurvivalError::InvalidAmount);
+        }
+        if !self.enabled {
+            return Ok(());
+        }
         self.food = self.food.saturating_add(food).min(MAX_FOOD);
-        self.saturation = (self.saturation + saturation.min(food as f32)).min(self.food as f32).min(MAX_SATURATION);
+        self.saturation = (self.saturation + saturation.min(food as f32))
+            .min(self.food as f32)
+            .min(MAX_SATURATION);
         self.starvation_elapsed = 0.0;
         Ok(())
     }
 
     pub fn add_exhaustion(&mut self, amount: f32) -> Result<(), SurvivalError> {
-        if !amount.is_finite() || amount < 0.0 { return Err(SurvivalError::InvalidAmount); }
-        if self.enabled { self.exhaustion = (self.exhaustion + amount).min(1000.0); }
+        if !amount.is_finite() || amount < 0.0 {
+            return Err(SurvivalError::InvalidAmount);
+        }
+        if self.enabled {
+            self.exhaustion = (self.exhaustion + amount).min(1000.0);
+        }
         Ok(())
     }
 
     /// Advances survival timers. Call with a bounded fixed simulation delta.
     pub fn tick(&mut self, delta_seconds: f32) {
-        if !self.enabled || !self.is_alive() || !delta_seconds.is_finite() || delta_seconds <= 0.0 { return; }
+        if !self.enabled || !self.is_alive() || !delta_seconds.is_finite() || delta_seconds <= 0.0 {
+            return;
+        }
         // Process elapsed time in bounded one-second slices instead of
         // silently discarding every frame's time beyond one second. A hard
         // 60-second catch-up ceiling prevents a corrupted/stalled frame delta
@@ -131,7 +181,9 @@ impl SurvivalState {
                 self.starvation_elapsed += dt;
                 while self.starvation_elapsed >= STARVATION_INTERVAL_SECONDS {
                     self.starvation_elapsed -= STARVATION_INTERVAL_SECONDS;
-                    if self.health > 1 { self.apply_damage(1); }
+                    if self.health > 1 {
+                        self.apply_damage(1);
+                    }
                 }
             } else {
                 self.starvation_elapsed = 0.0;
@@ -191,7 +243,9 @@ mod tests {
         large.apply_damage(5);
         stepped.apply_damage(5);
         large.tick(8.0);
-        for _ in 0..8 { stepped.tick(1.0); }
+        for _ in 0..8 {
+            stepped.tick(1.0);
+        }
         assert_eq!(large.snapshot(), stepped.snapshot());
     }
 
@@ -207,7 +261,13 @@ mod tests {
     #[test]
     fn invalid_exhaustion_is_rejected() {
         let mut state = SurvivalState::new();
-        assert_eq!(state.add_exhaustion(f32::NAN), Err(SurvivalError::InvalidAmount));
-        assert_eq!(state.consume_food(1, f32::INFINITY), Err(SurvivalError::InvalidAmount));
+        assert_eq!(
+            state.add_exhaustion(f32::NAN),
+            Err(SurvivalError::InvalidAmount)
+        );
+        assert_eq!(
+            state.consume_food(1, f32::INFINITY),
+            Err(SurvivalError::InvalidAmount)
+        );
     }
 }
