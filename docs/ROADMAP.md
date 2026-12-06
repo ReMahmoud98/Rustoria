@@ -58,7 +58,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [ ] Add a journal or generation-manifest protocol so a multi-chunk save can recover after process death.
 - [ ] Define backup rotation and restore UI/API; verify backup before replacing current data.
 - [ ] Persist world display name, seed, terrain settings, creation time, last-played time, and format version.
-- [ ] Persist player position, orientation, selected slot, health/state if those systems are implemented, and last safe spawn.
+- [ ] Persist player position, orientation, selected slot, health/state and last safe spawn inside the same committed world generation (player codec exists, but it is not yet part of the world manifest transaction).
 - [ ] Persist gameplay settings per world where appropriate.
 - [x] Bound the current eager snapshot/session loader to 512 resident chunks while retaining the larger on-disk manifest ceiling for future streaming; reject oversized manifests before allocating chunk payloads.
 - [ ] Add broader streaming load limits and validation for corrupt metadata, provider listings, and windowed chunk requests.
