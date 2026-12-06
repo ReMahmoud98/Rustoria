@@ -398,7 +398,7 @@ This checklist is the active order of work. Items are not marked complete merely
    - [ ] Confirm process-wide transaction locking and provider behavior under interruption.
 4. **Gameplay simulation — SOURCE WORK EXISTS; VALIDATION PENDING**
    - [ ] Validate collision edge cases, unloaded-chunk boundaries, mining/placement rollback, and survival state.
-   - [ ] Add fixed-step simulation accumulator; avoid dropping elapsed simulation time when render delta exceeds one second.
+   - [x] Add a bounded 60 Hz fixed-step clock and route GameSession movement/survival through it; frame catch-up is capped at eight steps and accumulated backlog at 250 ms. Source tests added; execution/compilation remains pending.
    - [ ] Add explicit death/respawn state and prevent ordinary play progression after death.
 5. **World generation and streaming**
    - [ ] Audit deterministic generation and negative-coordinate seams.
@@ -432,3 +432,14 @@ This checklist is the active order of work. Items are not marked complete merely
 - Commit: `d577e79` — preserve bounded survival simulation elapsed time.
 
 This corrects the survival subsystem's local delta handling; it does not yet provide a global fixed-step accumulator for player movement, world simulation, or rendering. Formatting, compilation, Clippy, and tests remain unexecuted, so validation is still pending.
+
+
+### Fixed-step gameplay simulation — 2026-12-06
+
+- Added `SimulationClock` with a 60 Hz fixed timestep, fractional-frame accumulation, an eight-step per-frame work cap, and a 250 ms backlog ceiling.
+- Routed `GameSession::tick` through the clock. Player movement/collision and survival now receive the same fixed delta; simulation tick count advances per executed simulation step, not per rendered frame.
+- Frame look deltas are applied once on the first simulation step and cleared for subsequent catch-up steps, avoiding multiplied camera rotation during a slow frame.
+- Added source tests for fractional accumulation, invalid deltas, catch-up bounds, and session tick progression.
+- Commits: `f186bc8` (clock) and `5b1cef6` (session integration).
+
+Important behavior: catch-up is intentionally bounded; a long suspension does not simulate unlimited offline time. Remaining fractional time is retained within the 250 ms bound. Tests are authored but have not been executed; no compile/format/Clippy/Android checks were run.
