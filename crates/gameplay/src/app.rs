@@ -118,14 +118,21 @@ impl GameplayController {
 
         if world_input_enabled {
             self.session.tick(mapped.player, delta_seconds);
-            interaction = match mapped.interaction {
-                InteractionIntent::Mine if mine_pressed => {
+            let interaction_intent = if mine_pressed {
+                InteractionIntent::Mine
+            } else if place_pressed {
+                InteractionIntent::Place
+            } else {
+                InteractionIntent::None
+            };
+            interaction = match interaction_intent {
+                InteractionIntent::Mine => {
                     Some(match self.session.mine_target(MAX_INTERACTION_DISTANCE) {
                         Ok(block) => InteractionResult::Success(InteractionOutcome::Mined(block)),
                         Err(error) => InteractionResult::Failed(InteractionFailure::Mine(error)),
                     })
                 }
-                InteractionIntent::Place if place_pressed => Some(
+                InteractionIntent::Place => Some(
                     match self.session.place_selected(MAX_INTERACTION_DISTANCE) {
                         Ok(position) => {
                             InteractionResult::Success(InteractionOutcome::Placed(position))
@@ -133,7 +140,7 @@ impl GameplayController {
                         Err(error) => InteractionResult::Failed(InteractionFailure::Place(error)),
                     },
                 ),
-                _ => None,
+                InteractionIntent::None => None,
             };
         }
 
@@ -224,6 +231,47 @@ mod tests {
         );
         assert_eq!(second.interaction, None);
         assert_eq!(controller.session().inventory().slot(0).unwrap().count, 1);
+    }
+
+    #[test]
+    fn newly_pressed_place_is_not_blocked_by_an_already_held_mine_button() {
+        let mut session = make_session(true);
+        session.world_mut().set_block(1, 2, 5, Block::STONE).unwrap();
+        let mut controller = GameplayController::new(session);
+        let first = controller.frame(
+            GameFrameInput {
+                touch: TouchFrame {
+                    mine: true,
+                    ..TouchFrame::default()
+                },
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        assert_eq!(
+            first.interaction,
+            Some(InteractionResult::Success(InteractionOutcome::Mined(Block::DIRT)))
+        );
+
+        let second = controller.frame(
+            GameFrameInput {
+                touch: TouchFrame {
+                    mine: true,
+                    place: true,
+                    ..TouchFrame::default()
+                },
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        assert_eq!(
+            second.interaction,
+            Some(InteractionResult::Success(InteractionOutcome::Placed([1, 2, 4])))
+        );
+        assert_eq!(
+            controller.session().world().get_block(1, 2, 4),
+            Some(Block::DIRT)
+        );
     }
 
     #[test]
