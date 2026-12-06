@@ -224,12 +224,13 @@ final class WorldDocumentStorage {
         if ("world.rstw".equals(name) || "world.manifest".equals(name)) return;
         if (name != null && (CHUNK_NAME.matcher(name).matches()
                 || GENERATION_CHUNK_NAME.matcher(name).matches()
-                || GENERATION_METADATA_NAME.matcher(name).matches())) return;
+                || GENERATION_METADATA_NAME.matcher(name).matches()
+                || GENERATION_PLAYER_NAME.matcher(name).matches())) return;
         throw new IOException("Unsupported world storage file name.");
     }
 
     private static String generationPlayerName(long generation) throws IOException {
-        if (generation <= 0) throw new IOException("Invalid world generation.");
+        validateGeneration(generation);
         return "g" + generation + "_player.rply";
     }
 
