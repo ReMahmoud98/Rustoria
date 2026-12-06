@@ -421,3 +421,14 @@ This checklist is the active order of work. Items are not marked complete merely
     - [ ] Only then prepare a diagnostic APK; no release or merge without explicit approval.
 
 **Current evidence:** the source updates through `d2e8437` are pushed to `fix/saf-instrumentation-format-bounds`. The GitHub Actions lookup for that push returned no workflow runs. No Cargo, Gradle, instrumentation, ARMv7, or APK validation has been executed in this environment. Therefore steps 1–3 remain open and APK packaging remains blocked.
+
+
+### Survival elapsed-time correction — 2026-12-06
+
+- Updated `SurvivalState::tick` to consume elapsed time in bounded one-second slices, rather than silently truncating every call to at most one second.
+- Regeneration and starvation timers now process every complete interval within the accepted delta.
+- Added a 60-second catch-up ceiling to prevent an unbounded loop after an extreme/stalled frame delta.
+- Added tests comparing one 8-second tick with eight 1-second ticks, plus the catch-up ceiling.
+- Commit: `d577e79` — preserve bounded survival simulation elapsed time.
+
+This corrects the survival subsystem's local delta handling; it does not yet provide a global fixed-step accumulator for player movement, world simulation, or rendering. Formatting, compilation, Clippy, and tests remain unexecuted, so validation is still pending.
