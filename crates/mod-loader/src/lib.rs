@@ -27,12 +27,15 @@ pub struct ModRegistry {
 }
 
 impl ModRegistry {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn register_manifest(&mut self, manifest: ModManifest) -> Result<(), LoaderError> {
         manifest.validate().map_err(LoaderError::InvalidManifest)?;
         if manifest.api.major != ModApiVersion::CURRENT.major
-            || manifest.api.minor > ModApiVersion::CURRENT.minor {
+            || manifest.api.minor > ModApiVersion::CURRENT.minor
+        {
             return Err(LoaderError::ApiMismatch);
         }
         if self.manifests.contains_key(&manifest.id) {
@@ -64,9 +67,16 @@ impl ModRegistry {
         done: &mut BTreeSet<String>,
         ordered: &mut Vec<String>,
     ) -> Result<(), LoaderError> {
-        if done.contains(id) { return Ok(()); }
-        if !active.insert(id.to_owned()) { return Err(LoaderError::DependencyCycle); }
-        let manifest = self.manifests.get(id).ok_or(LoaderError::MissingDependency)?;
+        if done.contains(id) {
+            return Ok(());
+        }
+        if !active.insert(id.to_owned()) {
+            return Err(LoaderError::DependencyCycle);
+        }
+        let manifest = self
+            .manifests
+            .get(id)
+            .ok_or(LoaderError::MissingDependency)?;
         for dependency in &manifest.dependencies {
             if !self.manifests.contains_key(dependency) {
                 return Err(LoaderError::MissingDependency);
@@ -98,9 +108,12 @@ mod tests {
 
     fn manifest(id: &str, dependencies: &[&str]) -> ModManifest {
         ModManifest {
-            id: id.into(), name: id.into(), version: "1.0.0".into(),
+            id: id.into(),
+            name: id.into(),
+            version: "1.0.0".into(),
             minecraft_target: "rustoria-voxel-1".into(),
-            api: ModApiVersion::CURRENT, library: format!("mods/{id}.wasm"),
+            api: ModApiVersion::CURRENT,
+            library: format!("mods/{id}.wasm"),
             dependencies: dependencies.iter().map(|s| (*s).into()).collect(),
         }
     }
@@ -108,7 +121,9 @@ mod tests {
     #[test]
     fn dependency_order_is_dependency_first() {
         let mut registry = ModRegistry::new();
-        registry.register_manifest(manifest("addon", &["base"])).unwrap();
+        registry
+            .register_manifest(manifest("addon", &["base"]))
+            .unwrap();
         registry.register_manifest(manifest("base", &[])).unwrap();
         assert_eq!(registry.dependency_order().unwrap(), vec!["base", "addon"]);
     }
@@ -116,8 +131,13 @@ mod tests {
     #[test]
     fn missing_dependency_is_rejected() {
         let mut registry = ModRegistry::new();
-        registry.register_manifest(manifest("addon", &["missing"])).unwrap();
-        assert_eq!(registry.dependency_order(), Err(LoaderError::MissingDependency));
+        registry
+            .register_manifest(manifest("addon", &["missing"]))
+            .unwrap();
+        assert_eq!(
+            registry.dependency_order(),
+            Err(LoaderError::MissingDependency)
+        );
     }
 
     #[test]
@@ -125,6 +145,9 @@ mod tests {
         let mut registry = ModRegistry::new();
         registry.register_manifest(manifest("a", &["b"])).unwrap();
         registry.register_manifest(manifest("b", &["a"])).unwrap();
-        assert_eq!(registry.dependency_order(), Err(LoaderError::DependencyCycle));
+        assert_eq!(
+            registry.dependency_order(),
+            Err(LoaderError::DependencyCycle)
+        );
     }
 }
