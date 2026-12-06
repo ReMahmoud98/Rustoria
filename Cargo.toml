@@ -4,6 +4,9 @@ members = [
     "crates/engine",
     "crates/world",
     "crates/renderer",
+    "crates/mod-api",
+    "crates/mod-manifest",
+    "crates/mod-loader",
 ]
 
 [workspace.package]
@@ -14,6 +17,8 @@ rust-version = "1.75"
 [workspace.dependencies]
 rustoria-world = { path = "crates/world" }
 rustoria-renderer = { path = "crates/renderer" }
+rustoria-mod-api = { path = "crates/mod-api" }
+rustoria-mod-manifest = { path = "crates/mod-manifest" }
 
 # Keep the Android native engine optimized and small on memory-constrained
 # devices. Thin LTO improves cross-crate hot paths without the peak build-memory
