@@ -48,25 +48,35 @@ impl Inventory {
     pub fn selected_stack(&self) -> ItemStack { self.slots[self.selected_hotbar()] }
     pub fn slot(&self, index: usize) -> Option<ItemStack> { self.slots.get(index).copied() }
 
-    pub fn insert(&mut self, block: Block, mut count: u16) -> Result<u16, InventoryError> {
+    pub fn insert(&mut self, block: Block, count: u16) -> Result<u16, InventoryError> {
         if block.is_air() || count == 0 { return Ok(count); }
+        // Preflight capacity first: insertion is all-or-nothing so callers can
+        // safely compose inventory and world edits without partial side effects.
+        let mut capacity = 0u32;
+        for stack in &self.slots {
+            capacity += if stack.is_empty() { MAX_STACK_SIZE as u32 }
+                else if stack.block == block { (MAX_STACK_SIZE - stack.count) as u32 }
+                else { 0 };
+        }
+        if capacity < count as u32 { return Err(InventoryError::Full); }
+        let mut remaining = count;
         for stack in &mut self.slots {
             if stack.block == block && stack.count < MAX_STACK_SIZE {
-                let moved = count.min(MAX_STACK_SIZE - stack.count);
+                let moved = remaining.min(MAX_STACK_SIZE - stack.count);
                 stack.count += moved;
-                count -= moved;
-                if count == 0 { return Ok(0); }
+                remaining -= moved;
+                if remaining == 0 { return Ok(0); }
             }
         }
         for stack in &mut self.slots {
             if stack.is_empty() {
-                let moved = count.min(MAX_STACK_SIZE);
+                let moved = remaining.min(MAX_STACK_SIZE);
                 *stack = ItemStack { block, count: moved };
-                count -= moved;
-                if count == 0 { return Ok(0); }
+                remaining -= moved;
+                if remaining == 0 { return Ok(0); }
             }
         }
-        if count == 0 { Ok(0) } else { Err(InventoryError::Full) }
+        Ok(remaining)
     }
 
     pub fn consume_selected(&mut self) -> Result<Block, InventoryError> {
