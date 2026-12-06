@@ -1,50 +1,50 @@
 # Rustoria
 
-Rustoria is an Android launcher project targeting Minecraft Java 1.10.2 + Forge + mods, with ARMv7 as a first-class compatibility target. Rust owns launcher services; the Java runtime remains necessary for Minecraft and existing Forge mods.
-
-Rustoria does not reimplement Minecraft or Forge in Rust: doing so would break compatibility with existing Java Forge mods. Game files must be obtained through permitted official download flows; this repository must not bundle proprietary Minecraft code or assets. Rust is intended to handle version/profile management, downloads and verification, install transactions, mod inventory, launch planning, storage, and diagnostics. Minecraft 1.10.2, Forge, and Java mods still execute on a compatible Java runtime.
+Rustoria is an independent, clean-room voxel sandbox game for Android, built primarily in Rust. The product direction is a Minecraft-inspired block-building and survival experience with original code, original assets, and a Rust-native mod ecosystem. It is **not** a Minecraft launcher and does not target Minecraft Java, Forge, or compatibility with Minecraft mods.
 
 ## Current status
 
-**Early prototype — Rust engine foundations and Android shell.** The repository contains Rust crates for voxel-world primitives, versioned world/chunk codecs, save/load orchestration, JNI storage bridges, and a GLES2 preview probe. The Android shell now has a navigation drawer with Home, Play Minecraft 1.10.2, Worlds, Mods, Storage, Multiplayer, Settings, and Engine status sections.
+**Early engine prototype — not yet a playable game.** The repository contains Rust voxel-world primitives, versioned world/chunk persistence, chunk streaming and meshing foundations, Android SAF/JNI storage integration, and a GLES2 preview screen. The preview is an engine diagnostic, not gameplay.
 
-This is **not yet a working Minecraft launcher**. The Play entry is UI scaffolding and currently explains the missing runtime; it does not start Minecraft. The repository still lacks the Java 8 Android runtime, official version installer, Minecraft 1.10.2 profile assembly, Forge installation, game process controller, and functional Mods manager. The SAF emulator picker test is also still failing and needs system-log diagnostics. See `docs/MINECRAFT_LAUNCHER_MIGRATION.md` for the ordered conversion plan and compatibility boundary.
+The project has now started a dedicated Rust mod-system foundation:
+- `rustoria-mod-api`: versioned lifecycle contract for Rust mods.
+- `rustoria-mod-manifest`: validated package metadata and safe WASM path rules.
+- `rustoria-mod-loader`: deterministic dependency ordering and lifecycle dispatch contracts.
 
-## Product priorities
+These crates currently provide metadata validation and registry foundations only. They do **not** yet execute WASM mods, integrate game events, register live blocks/items, or provide a playable mod runtime.
 
-The immediate goal is a working Minecraft 1.10.2 + Forge launch path on ARMv7, followed by isolated mod profiles, reliable save preservation, and real-device compatibility tests. The Rust voxel prototype remains separate and must not be presented as Minecraft. Settings and launch controls must not claim functionality until connected to a real runtime.
+## Product direction
+
+- Build an original voxel sandbox in Rust; do not copy Minecraft code, assets, branding, or proprietary data.
+- Target familiar classic voxel visuals using original pixel-art textures and original models/audio.
+- Use a lightweight, sandboxed WASM mod format for portable Rust-authored mods, subject to runtime and ARMv7 validation.
+- Keep Android ARMv7 / `armeabi-v7a` a first-class target and budget memory carefully.
+- Preserve worlds across upgrades and failed writes.
+- Keep the diagnostic GLES preview clearly separate from the eventual gameplay screen.
 
 ## Workspace
 
-- `crates/engine` — top-level runtime facade.
-- `crates/world` — block and chunk data primitives.
-- `crates/renderer` — renderer-facing types and backend boundary.
-- `docs/ROADMAP.md` — detailed project task board.
-- `docs/EXECUTION_PLAN.md` — ordered phases, dependencies, and acceptance gates.
-- `docs/PERSISTENCE.md` — save/load API and storage adapter guarantees.
-- `docs/WORLD_MANIFEST.md` — additive manifest binary format and the required future commit/recovery protocol.
-- `docs/SAF_TEST_MATRIX.md` — planned provider and failure-path validation matrix.
-- `docs/ANDROID_ARMV7.md` — Android target notes and validation checklist.
+- `crates/engine` — engine facade and runtime foundations.
+- `crates/world` — blocks, chunks, terrain, streaming, and persistence.
+- `crates/renderer` — CPU meshing and renderer boundary.
+- `crates/mod-api` — Rustoria mod lifecycle/API contract.
+- `crates/mod-manifest` — mod package metadata validation.
+- `crates/mod-loader` — dependency graph and lifecycle coordinator.
+- `docs/ROADMAP.md` — canonical milestone checklist.
+- `docs/RUSTORIA_GAME_ARCHITECTURE.md` — target architecture and technical boundaries.
 
 ## Build and test
 
-Install a stable Rust toolchain, then run:
+Install Rust 1.75 or newer, then run:
 
 ```sh
+cargo fmt --all -- --check
 cargo test --workspace
 cargo check --workspace
 ```
 
-The Android debug APK is packaged by the GitHub Actions workflow. CI packaging does not prove the GLES2 cube preview works on the physical phone; that screen still needs a device check. The isolated SAF/JNI round-trip has passed on the user's phone, but gameplay world creation and save/load are not connected yet. See `docs/ANDROID_STORAGE.md` and `docs/ANDROID_ARMV7.md`.
+Android native builds and debug smoke packaging are handled by GitHub Actions. A successful CI build is not proof of playable gameplay or target-device performance.
 
-## Principles
+## Legal and asset policy
 
-1. Rust owns portable launcher services and the independent voxel-engine prototype.
-2. Keep Minecraft/Forge Java compatibility intact; do not claim Java mods can run on a Rust-only replacement.
-3. Keep version profiles isolated and preserve all user data during updates and failed installs.
-4. Validate ARMv7 JVM, native libraries, graphics translation, and input on real devices.
-5. Use official permitted download sources and respect the licenses/terms for Forge and third-party mods.
-
-## License
-
-No project license has been selected yet. Until one is added, all rights are reserved by the respective copyright holder(s).
+Rustoria must remain an independent project. Create original textures, sounds, names, UI, and game content. Do not bundle Minecraft assets, source, or trademarks in a way that implies affiliation. No project license has been selected yet; until one is added, all rights are reserved by the respective copyright holder(s).
