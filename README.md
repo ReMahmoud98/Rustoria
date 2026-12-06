@@ -11,7 +11,7 @@ The project has now started a dedicated Rust mod-system foundation:
 - `rustoria-mod-manifest`: validated package metadata and safe WASM path rules.
 - `rustoria-mod-loader`: deterministic dependency ordering and lifecycle dispatch contracts.
 
-These crates currently provide metadata validation and registry foundations only. They do **not** yet execute WASM mods, integrate game events, register live blocks/items, or provide a playable mod runtime.
+These crates currently provide metadata validation and registry foundations only. The gameplay crate now contains first-pass player movement/collision, DDA block targeting, inventory/hotbar and a local interaction session; the content registry defines namespaced block identities. These are not yet connected to the Android UI/GLES gameplay loop, durable modded-content palette persistence, or a WASM execution runtime. The game is still not a complete playable release.
 
 ## Product direction
 
@@ -30,8 +30,12 @@ These crates currently provide metadata validation and registry foundations only
 - `crates/mod-api` — Rustoria mod lifecycle/API contract.
 - `crates/mod-manifest` — mod package metadata validation.
 - `crates/mod-loader` — dependency graph and lifecycle coordinator.
+- `crates/gameplay` — first-pass player controller, voxel raycast, inventory, hotbar, and single-player interactions.
+- `crates/content-registry` — namespaced built-in/mod block IDs and block definitions.
 - `docs/ROADMAP.md` — canonical milestone checklist.
 - `docs/RUSTORIA_GAME_ARCHITECTURE.md` — target architecture and technical boundaries.
+- `docs/VISUAL_STYLE_AND_ASSET_PIPELINE.md` — original pixel-art direction and ARMv7 rendering constraints.
+- `docs/GAMEPLAY_IMPLEMENTATION_BATCH.md` — implementation checklist and known risks.
 
 ## Build and test
 
