@@ -202,6 +202,43 @@ mod tests {
     use super::*;
     use rustoria_world::{Chunk, ChunkPosition};
 
+    #[derive(Default)]
+    struct SessionStorage {
+        manifest: Option<Vec<u8>>,
+        metadata: std::collections::HashMap<u64, Vec<u8>>,
+        chunks: std::collections::HashMap<(u64, ChunkPosition), Vec<u8>>,
+        players: std::collections::HashMap<u64, Vec<u8>>,
+    }
+
+    impl GenerationWorldStorage for SessionStorage {
+        type Error = &'static str;
+
+        fn read_committed_manifest(&mut self) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.manifest.clone())
+        }
+        fn write_generation_metadata(&mut self, generation: u64, bytes: &[u8]) -> Result<(), Self::Error> {
+            self.metadata.insert(generation, bytes.to_vec()); Ok(())
+        }
+        fn read_generation_metadata(&mut self, generation: u64) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.metadata.get(&generation).cloned())
+        }
+        fn write_generation_chunk(&mut self, generation: u64, position: ChunkPosition, bytes: &[u8]) -> Result<(), Self::Error> {
+            self.chunks.insert((generation, position), bytes.to_vec()); Ok(())
+        }
+        fn read_generation_chunk(&mut self, generation: u64, position: ChunkPosition) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.chunks.get(&(generation, position)).cloned())
+        }
+        fn write_generation_player(&mut self, generation: u64, bytes: &[u8]) -> Result<(), Self::Error> {
+            self.players.insert(generation, bytes.to_vec()); Ok(())
+        }
+        fn read_generation_player(&mut self, generation: u64) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.players.get(&generation).cloned())
+        }
+        fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
+            self.manifest = Some(bytes.to_vec()); Ok(())
+        }
+    }
+
     fn session() -> GameSession {
         let mut world = World::new();
         let mut chunk = Chunk::new(ChunkPosition::default());
@@ -235,6 +272,41 @@ mod tests {
         assert_eq!(saved.player, game.player());
         assert_eq!(saved.inventory.snapshot_slots(), game.inventory().snapshot_slots());
         assert_eq!(saved.tick, game.tick_number());
+    }
+
+    #[test]
+    fn committed_stable_restore_rehydrates_world_and_player_from_one_generation() {
+        let registry = BlockRegistry::new();
+        let mut original = session();
+        original.inventory_mut().insert(Block::DIRT, 6).unwrap();
+        original.survival_mut().apply_damage(4);
+        let metadata = WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
+        let snapshot = original.build_atomic_save_snapshot_stable(&metadata, &registry).unwrap();
+        let mut storage = SessionStorage::default();
+        rustoria_world::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
+
+        let (loaded_metadata, restored) =
+            GameSession::load_committed_stable(&mut storage, &registry).unwrap();
+        assert_eq!(loaded_metadata, metadata);
+        assert_eq!(restored.world().get_block(1, 2, 4), Some(Block::DIRT));
+        assert_eq!(restored.player(), original.player());
+        assert_eq!(restored.inventory().snapshot_slots(), original.inventory().snapshot_slots());
+        assert_eq!(restored.survival(), original.survival());
+    }
+
+    #[test]
+    fn committed_stable_restore_rejects_legacy_generation_without_player() {
+        let metadata = WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
+        let mut storage = SessionStorage::default();
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(ChunkPosition::default()));
+        let legacy = WorldSnapshot::from_world(&metadata, &world).unwrap();
+        rustoria_world::commit_snapshot(&mut storage, 1, &legacy).unwrap();
+
+        assert!(matches!(
+            GameSession::load_committed_stable(&mut storage, &BlockRegistry::new()),
+            Err(CommittedSessionLoadError::MissingPlayerSnapshot)
+        ));
     }
 
     #[test]
