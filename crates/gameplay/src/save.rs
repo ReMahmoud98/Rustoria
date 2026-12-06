@@ -91,6 +91,7 @@ impl PlayerSave {
         let velocity = Vec3::new(read_f32()?, read_f32()?, read_f32()?);
         let yaw = read_f32()?;
         let pitch = read_f32()?;
+        drop(read_f32);
         let on_ground = match bytes[cursor] { 0 => false, 1 => true, _ => return Err(PlayerSaveError::InvalidPlayerState) };
         cursor += 1;
         let selected = bytes[cursor] as usize;
@@ -108,6 +109,7 @@ impl PlayerSave {
         let exhaustion = read_survival_f32()?;
         let regen_elapsed = read_survival_f32()?;
         let starvation_elapsed = read_survival_f32()?;
+        drop(read_survival_f32);
         let enabled = match bytes[cursor] { 0 => false, 1 => true, _ => return Err(PlayerSaveError::InvalidPlayerState) };
         cursor += 1;
         let survival = SurvivalState::from_snapshot(SurvivalSnapshot {
