@@ -87,6 +87,17 @@ impl WorldManifest {
         })
     }
 
+    /// Creates a v2 world-only manifest with an explicit absent-player flag.
+    pub fn new_v2_without_player(
+        generation: u64,
+        metadata_bytes: &[u8],
+        chunks: Vec<ManifestChunkEntry>,
+    ) -> Result<Self, WorldManifestError> {
+        let mut manifest = Self::new(generation, metadata_bytes, chunks)?;
+        manifest.version = WORLD_MANIFEST_VERSION;
+        Ok(manifest)
+    }
+
     /// Creates a v2 manifest that authenticates the player snapshot in the same generation.
     pub fn new_with_player(
         generation: u64,
@@ -169,7 +180,7 @@ impl WorldManifest {
 
     /// Encodes the header, sorted entries, and a trailing digest of the whole record.
     pub fn to_bytes(&self) -> Vec<u8> {
-        let header_size = if self.player_digest.is_some() { WORLD_MANIFEST_HEADER_SIZE } else { WORLD_MANIFEST_V1_HEADER_SIZE };
+        let header_size = if self.version == WORLD_MANIFEST_VERSION { WORLD_MANIFEST_HEADER_SIZE } else { WORLD_MANIFEST_V1_HEADER_SIZE };
         let mut bytes = Vec::with_capacity(
             header_size + self.chunks.len() * WORLD_MANIFEST_ENTRY_SIZE + WORLD_MANIFEST_TRAILER_SIZE,
         );
@@ -179,7 +190,9 @@ impl WorldManifest {
         bytes.extend_from_slice(&self.generation.to_le_bytes());
         bytes.extend_from_slice(&self.metadata_digest.to_le_bytes());
         bytes.extend_from_slice(&(self.chunks.len() as u32).to_le_bytes());
-        if let Some(digest) = self.player_digest { bytes.extend_from_slice(&digest.to_le_bytes()); }
+        if self.version == WORLD_MANIFEST_VERSION {
+            bytes.extend_from_slice(&self.player_digest.unwrap_or(0).to_le_bytes());
+        }
 
         for entry in &self.chunks {
             bytes.extend_from_slice(&entry.position.x.to_le_bytes());
@@ -206,7 +219,7 @@ impl WorldManifest {
             return Err(WorldManifestError::UnsupportedVersion { found: version });
         }
         let flags = u16::from_le_bytes([bytes[6], bytes[7]]);
-        if (version == WORLD_MANIFEST_V1_VERSION && flags != 0) || (version == WORLD_MANIFEST_VERSION && flags != 1) {
+        if (version == WORLD_MANIFEST_V1_VERSION && flags != 0) || (version == WORLD_MANIFEST_VERSION && flags > 1) {
             return Err(WorldManifestError::UnsupportedFlags { found: flags });
         }
         let header_size = if version == WORLD_MANIFEST_V1_VERSION { WORLD_MANIFEST_V1_HEADER_SIZE } else { WORLD_MANIFEST_HEADER_SIZE };
@@ -221,7 +234,10 @@ impl WorldManifest {
         }
         let metadata_digest = read_u64(bytes, 16);
         let count = read_u32(bytes, 24) as usize;
-        let player_digest = if version == WORLD_MANIFEST_VERSION { Some(read_u64(bytes, 28)) } else { None };
+        let player_digest = if version == WORLD_MANIFEST_VERSION && flags == 1 { Some(read_u64(bytes, 28)) } else { None };
+        if version == WORLD_MANIFEST_VERSION && flags == 0 && read_u64(bytes, 28) != 0 {
+            return Err(WorldManifestError::UnsupportedFlags { found: flags });
+        }
         if count > MAX_MANIFEST_CHUNKS {
             return Err(WorldManifestError::TooManyChunks {
                 found: count,
@@ -537,6 +553,12 @@ mod tests {
         assert_eq!(u16::from_le_bytes([legacy_bytes[4], legacy_bytes[5]]), 1);
         assert_eq!(WorldManifest::from_bytes(&legacy_bytes).unwrap(), legacy);
         assert_eq!(legacy.player_digest(), None);
+
+        let v2_world_only = WorldManifest::new_v2_without_player(4, b"metadata", Vec::new()).unwrap();
+        let v2_world_only_bytes = v2_world_only.to_bytes();
+        assert_eq!(u16::from_le_bytes([v2_world_only_bytes[4], v2_world_only_bytes[5]]), 2);
+        assert_eq!(WorldManifest::from_bytes(&v2_world_only_bytes).unwrap(), v2_world_only);
+        assert_eq!(v2_world_only.player_digest(), None);
 
         let player = b"validated-player-state";
         let current = WorldManifest::new_with_player(5, b"metadata", player, Vec::new()).unwrap();
