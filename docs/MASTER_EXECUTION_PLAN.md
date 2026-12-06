@@ -237,3 +237,27 @@ A detailed byte-layout and transaction contract is now recorded in [ATOMIC_WORLD
 - Detailed compatibility-first player/world atomic save contract: [PLAYER_WORLD_ATOMIC_SAVE_DESIGN.md](PLAYER_WORLD_ATOMIC_SAVE_DESIGN.md). This is a design gate only; implementation and tests remain pending.
 
 - 2026-12-06: Added `docs/ATOMIC_WORLD_PLAYER_SAVE_PROTOCOL.md` with a backward-compatible v2 manifest layout, storage contract, commit/load algorithms, migration rules, and required regression tests. This is a design milestone only; no runtime save behavior changed and no tests/build were run.
+
+
+## Phase 1 implementation progress — 2026-12-06
+
+Completed in this batch:
+- Extended `GenerationWorldStorage` with generation-scoped player payload read/write operations.
+- Extended `WorldSnapshot` with an optional bounded player payload.
+- Commit now stages player bytes, reads them back byte-for-byte, and publishes a v2 manifest with a player digest only after verification. Snapshots without player bytes continue to emit v1 manifests.
+- Pinned-manifest loading now requires and verifies the player payload whenever the manifest is v2; missing/corrupt player data is a hard load error.
+- Fixed the manifest decoder's minimum-length check so valid minimal v1 manifests (zero chunks) remain readable.
+- Added transaction tests for v2 player staging/verification, missing player rejection, and v1 world-only compatibility.
+
+Commits pushed to this branch:
+- `26464ea` — generation-scoped player staging and v2 commit path.
+- `526b637` — minimal legacy v1 manifest decoder fix.
+- `ca73f96` — v1/v2 generation transaction tests.
+- `be0d8ac` — avoid duplicate player payload reads during committed load.
+
+Still open before Phase 1 can be marked complete:
+- Add and validate a production storage backend for generation-scoped files (including Android SAF semantics); the in-memory transaction test backend is not a production backend.
+- Integrate `GameSession::save_player_state` and its decoder at the application/session boundary so world and player are actually submitted as one `WorldSnapshot`.
+- Validate player bytes with the gameplay decoder before staging, and plan stable content-key inventory migration; the current player payload still stores numeric block IDs.
+- Add interruption/corruption tests for player write and read-back, pinned-generation selection and explicit v1-to-v2 migration.
+- Run formatting, workspace tests and static checks before claiming this phase validated. No APK build was started.
