@@ -311,21 +311,29 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
             .map_err(|error| error.to_string())
     }
 
-    fn write_generation_player(&mut self, generation: u64, bytes: &[u8]) -> Result<(), Self::Error> {
+    fn write_generation_player(
+        &mut self,
+        generation: u64,
+        bytes: &[u8],
+    ) -> Result<(), Self::Error> {
         let array = self.java_bytes(bytes)?;
         self.env
             .call_method(
                 &self.storage,
                 "writeGenerationPlayer",
                 "(J[B)V",
-                &[JValue::Long(generation as i64), JValue::Object(array.as_ref())],
+                &[
+                    JValue::Long(generation as i64),
+                    JValue::Object(array.as_ref()),
+                ],
             )
             .map(|_| ())
             .map_err(|error| error.to_string())
     }
 
     fn read_generation_player(&mut self, generation: u64) -> Result<Option<Vec<u8>>, Self::Error> {
-        let value = self.env
+        let value = self
+            .env
             .call_method(
                 &self.storage,
                 "readGenerationPlayer",
@@ -334,8 +342,11 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
             )
             .map_err(|error| error.to_string())?;
         let object = value.l().map_err(|error| error.to_string())?;
-        if object.is_null() { return Ok(None); }
-        self.env.convert_byte_array(JByteArray::from(object))
+        if object.is_null() {
+            return Ok(None);
+        }
+        self.env
+            .convert_byte_array(JByteArray::from(object))
             .map(Some)
             .map_err(|error| error.to_string())
     }
