@@ -399,3 +399,21 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - CPU memory pressure now includes tracked chunk, mesh, and particle payload capacities plus a conservative estimate for in-flight generation chunks and mesh snapshots (target plus up to four neighbors). Allocator/map overhead, JNI arrays, and GPU driver allocations remain outside that estimate. The preview VBO payload cap remains 24 MiB.
 - Added deterministic controller tests for stable ramp-up, slow-frame backoff, memory pressure, and invalid samples. They have not been run.
 - No build, CI, device test, GPU timing, or FPS benchmark has been run. This change removes the artificial 30 FPS preview cap but does not establish a measured FPS result.
+
+
+## Milestone 7 — Rustoria standalone game and Rust mod ecosystem
+
+- [x] Confirm product pivot: standalone clean-room voxel sandbox, not a Minecraft launcher.
+- [x] Add initial `rustoria-mod-api` lifecycle/version contract.
+- [x] Add `rustoria-mod-manifest` metadata model and validation for IDs, target, safe WASM paths, and duplicate dependencies.
+- [x] Add `rustoria-mod-loader` deterministic dependency ordering, missing-dependency detection, cycle detection, and lifecycle dispatch contract.
+- [ ] Select and validate an embeddable WASM runtime on Android ARMv7; measure binary size, peak memory, execution metering, and license.
+- [ ] Implement bounded TOML manifest parsing and package/archive validation.
+- [ ] Implement mod capability declarations, permissions, fuel/memory limits, and safe host-function boundaries.
+- [ ] Connect mod lifecycle to the authoritative simulation thread.
+- [ ] Add content registry with stable namespaced IDs for blocks, items, entities, recipes, biomes, and sounds.
+- [ ] Implement a test WASM mod that registers one custom block and survives world save/reopen.
+- [ ] Build Rust mod templates/SDK and a sample mod repository.
+- [ ] Add in-game mod catalogue and profile-scoped install/enable/disable/log UI.
+
+**Acceptance gate:** on the ARMv7 target, install and run a Rust-authored WASM mod that registers a custom block through the versioned API, obeys resource limits, and persists that block in a saved world. Metadata-only loading does not satisfy this gate.
