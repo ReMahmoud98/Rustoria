@@ -26,6 +26,7 @@ pub enum InteractionError {
     World(BlockEditError),
     Inventory(InventoryError),
     PlayerOverlap,
+    PlayerDead,
     Save(PlayerSaveError),
 }
 
@@ -175,6 +176,7 @@ impl GameSession {
     /// Removes the targeted block and transfers one matching block into inventory.
     /// If inventory is full, the world is left unchanged.
     pub fn mine_target(&mut self, max_distance: f32) -> Result<Block, InteractionError> {
+        if !self.survival.is_alive() { return Err(InteractionError::PlayerDead); }
         let hit = self.target_block(max_distance).ok_or(InteractionError::NoTarget)?;
         // Reserve inventory capacity before mutating the world. Insert then roll
         // back if the world edit unexpectedly fails.
@@ -196,6 +198,7 @@ impl GameSession {
     /// Places the selected block against the targeted face if the destination
     /// is air and does not intersect the player's current body.
     pub fn place_selected(&mut self, max_distance: f32) -> Result<[i32; 3], InteractionError> {
+        if !self.survival.is_alive() { return Err(InteractionError::PlayerDead); }
         let hit = self.target_block(max_distance).ok_or(InteractionError::NoTarget)?;
         let p = hit.placement_position;
         if p[1] < 0 || p[1] as usize >= rustoria_world::CHUNK_HEIGHT { return Err(InteractionError::NotEmpty); }
@@ -306,10 +309,12 @@ mod tests {
         game.tick(PlayerInput::default(), 1.0);
         assert_eq!(game.player(), before_player);
         assert_eq!(game.tick_number(), before_tick);
+        assert_eq!(game.mine_target(5.0), Err(InteractionError::PlayerDead));
+        assert_eq!(game.place_selected(5.0), Err(InteractionError::PlayerDead));
         assert!(game.respawn(Vec3::new(8.5, 3.0, 8.5)));
         assert!(game.survival().is_alive());
         assert_eq!(game.player().position, Vec3::new(8.5, 3.0, 8.5));
-        assert_eq!(game.inventory().slot(0), Some(crate::inventory::ItemStack::empty()));
+        assert!(game.inventory().slot(0).unwrap().is_empty());
         assert!(!game.respawn(Vec3::new(0.5, 2.0, 0.5)));
     }
 
