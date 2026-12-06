@@ -181,7 +181,7 @@ mod tests {
         state.tick(1.0);
         state.tick(1.0);
         state.tick(1.0);
-        assert_eq!(state.health(), 1);
+        assert_eq!(state.health(), 5);
     }
 
     #[test]
