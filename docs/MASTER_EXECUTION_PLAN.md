@@ -204,6 +204,8 @@ The following are confirmed by reading the current branch source; they are not c
 
 ### Atomic-save format design constraints
 
+A detailed byte-layout and transaction contract is now recorded in [ATOMIC_WORLD_PLAYER_SAVE_PROTOCOL.md](ATOMIC_WORLD_PLAYER_SAVE_PROTOCOL.md). It is a design record only; implementation and validation remain pending.
+
 - Keep the current manifest reader available for existing worlds; introduce a new manifest version rather than silently changing version-1 byte layout.
 - New generation files must include a bounded player snapshot and a stable content-registry/schema identity.
 - Manifest entries must authenticate the player snapshot bytes as well as metadata and chunks.
@@ -216,12 +218,14 @@ The following are confirmed by reading the current branch source; they are not c
 
 ## Immediate next execution batch
 
-1. Finish source audit of the recent gameplay/save/crafting edits.
+1. Finish source audit of the recent gameplay/save/crafting edits and record any compile blockers.
 2. Validate the workspace at a meaningful milestone and fix all compile/test failures.
-3. Design the atomic generation manifest extension for player state and stable content palettes.
-4. Implement and test world+player generation commit/recovery.
-5. Unify stable-key content inventory with the gameplay session and save format.
-6. Only then proceed to the next large gameplay/render integration batch.
+3. Implement v2 manifest encoding/decoding while preserving exact v1 decoding behavior.
+4. Extend GenerationWorldStorage and every backend/test double with required player and schema payload operations.
+5. Integrate bounded stable-key player serialization; keep runtime numeric IDs out of durable saves.
+6. Implement stage/read-back verification/one-manifest publication and pinned-generation load.
+7. Add interruption, corruption, migration, and no-mixed-generation tests before marking Phase 1 complete.
+8. Only then proceed to the next large gameplay/render integration batch.
 
 ## Work log
 
@@ -231,3 +235,5 @@ The following are confirmed by reading the current branch source; they are not c
 ## Persistence design artifact
 
 - Detailed compatibility-first player/world atomic save contract: [PLAYER_WORLD_ATOMIC_SAVE_DESIGN.md](PLAYER_WORLD_ATOMIC_SAVE_DESIGN.md). This is a design gate only; implementation and tests remain pending.
+
+- 2026-12-06: Added `docs/ATOMIC_WORLD_PLAYER_SAVE_PROTOCOL.md` with a backward-compatible v2 manifest layout, storage contract, commit/load algorithms, migration rules, and required regression tests. This is a design milestone only; no runtime save behavior changed and no tests/build were run.
