@@ -39,7 +39,8 @@ final class WorldDocumentStorage {
     private static final String FILE_MIME = "application/octet-stream";
     private static final int WORLD_METADATA_BYTES = 19;
     private static final int CHUNK_FILE_BYTES = 18 + 16 * 64 * 16 * 2;
-    private static final int MAX_MANIFEST_FILE_BYTES = 28 + 65_536 * 16 + 8;
+    private static final int MAX_MANIFEST_FILE_BYTES = 36 + 65_536 * 16 + 8;
+    private static final int MAX_PLAYER_SNAPSHOT_BYTES = 4_096;
     // Keep provider listings and the JNI coordinate array bounded on low-memory devices.
     private static final int MAX_WORLD_CHUNKS = 1_024;
     private static final Pattern CHUNK_NAME =
@@ -48,6 +49,8 @@ final class WorldDocumentStorage {
             Pattern.compile("g([1-9]\\d*)_chunk_(-?\\d+)_(-?\\d+)\\.rstc");
     private static final Pattern GENERATION_METADATA_NAME =
             Pattern.compile("g([1-9]\\d*)_world\\.rstw");
+    private static final Pattern GENERATION_PLAYER_NAME =
+            Pattern.compile("g([1-9]\\d*)_player\\.rply");
 
     private final ContentResolver resolver;
     private final Uri treeUri;
@@ -165,6 +168,14 @@ final class WorldDocumentStorage {
         writeAtomic(generationChunkName(generation, x, z), bytes);
     }
 
+    byte[] readGenerationPlayer(long generation) throws IOException {
+        return readNamed(generationPlayerName(generation));
+    }
+
+    void writeGenerationPlayer(long generation, byte[] bytes) throws IOException {
+        writeAtomic(generationPlayerName(generation), bytes);
+    }
+
     byte[] readCommittedManifest() throws IOException {
         return readNamed("world.manifest");
     }
@@ -215,6 +226,11 @@ final class WorldDocumentStorage {
                 || GENERATION_CHUNK_NAME.matcher(name).matches()
                 || GENERATION_METADATA_NAME.matcher(name).matches())) return;
         throw new IOException("Unsupported world storage file name.");
+    }
+
+    private static String generationPlayerName(long generation) throws IOException {
+        if (generation <= 0) throw new IOException("Invalid world generation.");
+        return "g" + generation + "_player.rply";
     }
 
     private static String generationMetadataName(long generation) throws IOException {
@@ -342,6 +358,7 @@ final class WorldDocumentStorage {
 
     private static int minimumFileBytes(String name) throws IOException {
         if ("world.manifest".equals(name)) return 28 + 8;
+        if (GENERATION_PLAYER_NAME.matcher(name).matches()) return 1;
         if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
             return WORLD_METADATA_BYTES;
         }
@@ -354,6 +371,7 @@ final class WorldDocumentStorage {
 
     private static int maximumFileBytes(String name) throws IOException {
         if ("world.manifest".equals(name)) return MAX_MANIFEST_FILE_BYTES;
+        if (GENERATION_PLAYER_NAME.matcher(name).matches()) return MAX_PLAYER_SNAPSHOT_BYTES;
         if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
             return WORLD_METADATA_BYTES;
         }
