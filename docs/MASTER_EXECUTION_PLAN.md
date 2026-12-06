@@ -469,3 +469,6 @@ Validation status is unchanged: source-level checks only. No Cargo formatter/che
 - Commits: `9583ad1` (collision tests), `41f3292` (fixture correction).
 
 The tests are authored only; they have not been executed. GitHub Actions lookup for the latest commit's pull-request event returned no workflow runs. The available GitHub connection exposes workflow-run inspection but no workflow-dispatch action, so no claim of CI execution is made.
+
+
+- Follow-up restore hygiene: both legacy and stable in-place player restore paths now reset the fixed-step accumulator, preventing fractional time left over from the pre-restore session from leaking into the restored player state. Commit: `5f09cc5`. Test execution remains pending.
