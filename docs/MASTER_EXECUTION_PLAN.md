@@ -261,3 +261,17 @@ Still open before Phase 1 can be marked complete:
 - Validate player bytes with the gameplay decoder before staging, and plan stable content-key inventory migration; the current player payload still stores numeric block IDs.
 - Add interruption/corruption tests for player write and read-back, pinned-generation selection and explicit v1-to-v2 migration.
 - Run formatting, workspace tests and static checks before claiming this phase validated. No APK build was started.
+
+
+### Follow-up implementation commits — 2026-12-06
+
+Additional work pushed after the initial Phase 1 batch:
+- Manifest v2 now authenticates a bounded player payload while v1 encoding/decoding remains supported.
+- Android JNI and the SAF document adapter now read/write generation-scoped player files (`g<generation>_player.rply`).
+- SAF storage enforces a 4 KiB player payload limit and allows the larger v2 manifest bound.
+- New player-aware load APIs return the verified player bytes for the same pinned manifest generation. The legacy two-value load APIs still reject missing/corrupt v2 player files.
+- Added a SAF instrumented test for player-file round-trip and size-limit rejection.
+
+Latest commits include `79d8b83` (manifest v2), `87802d1` (JNI bridge), `24b9707` (SAF player files), `0e33ed6` (player-aware load API), and `9dcc24e` (SAF instrumented test).
+
+Remaining integration gap: `GameSession` is not yet wired to build and restore the same `WorldSnapshot`; stable content-key persistence is also pending. The CI workflow is configured for pull-request Rust checks, Android JVM tests, SAF instrumentation compilation, and ARMv7/x86_64 native checks without APK packaging. These checks have not yet been observed passing for this batch.
