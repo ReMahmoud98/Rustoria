@@ -1,0 +1,8 @@
+[package]
+name = "rustoria-content-registry"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustoria-world.workspace = true
