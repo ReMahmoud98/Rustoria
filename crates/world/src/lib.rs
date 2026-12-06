@@ -51,7 +51,8 @@ pub use streaming::{
 };
 pub use terrain::{TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator};
 pub use transaction::{
-    commit_snapshot, load_committed_snapshot, load_snapshot_for_manifest, GenerationWorldStorage,
+    commit_snapshot, load_committed_snapshot, load_committed_snapshot_with_player,
+    load_snapshot_for_manifest, load_snapshot_for_manifest_with_player, GenerationWorldStorage,
     SnapshotBuildError, SnapshotCommitError, SnapshotLoadError, WorldSnapshot, MAX_SNAPSHOT_CHUNKS,
 };
 pub use world::{
