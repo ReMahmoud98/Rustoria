@@ -1,0 +1,138 @@
+//! Minimal authoritative single-player session for the first playable voxel loop.
+
+#![forbid(unsafe_code)]
+
+use crate::{inventory::{Inventory, InventoryError}, raycast_blocks, tick_player, BlockHit, PlayerInput, PlayerState, Vec3};
+use rustoria_world::{Block, World, BlockEditError, BlockEditOutcome};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InteractionError {
+    NoTarget,
+    NotEmpty,
+    World(BlockEditError),
+    Inventory(InventoryError),
+    PlayerOverlap,
+}
+
+pub struct GameSession {
+    world: World,
+    player: PlayerState,
+    inventory: Inventory,
+    tick: u64,
+}
+
+impl GameSession {
+    pub fn new(world: World, spawn: Vec3) -> Self {
+        Self { world, player: PlayerState::spawn(spawn), inventory: Inventory::new(), tick: 0 }
+    }
+    pub fn world(&self) -> &World { &self.world }
+    pub fn world_mut(&mut self) -> &mut World { &mut self.world }
+    pub fn player(&self) -> PlayerState { self.player }
+    pub fn inventory(&self) -> &Inventory { &self.inventory }
+    pub fn inventory_mut(&mut self) -> &mut Inventory { &mut self.inventory }
+    pub const fn tick_number(&self) -> u64 { self.tick }
+
+    pub fn tick(&mut self, input: PlayerInput, delta_seconds: f32) {
+        tick_player(&mut self.player, input, &self.world, delta_seconds);
+        self.tick = self.tick.wrapping_add(1);
+    }
+
+    pub fn target_block(&self, max_distance: f32) -> Option<BlockHit> {
+        raycast_blocks(&self.world, self.player.eye_position(), self.player.look_direction(), max_distance)
+    }
+
+    /// Removes the targeted block and transfers one matching block into inventory.
+    /// If inventory is full, the world is left unchanged.
+    pub fn mine_target(&mut self, max_distance: f32) -> Result<Block, InteractionError> {
+        let hit = self.target_block(max_distance).ok_or(InteractionError::NoTarget)?;
+        // Reserve inventory capacity before mutating the world. Insert then roll
+        // back if the world edit unexpectedly fails.
+        self.inventory.insert(hit.block, 1).map_err(InteractionError::Inventory)?;
+        match self.world.set_block(hit.position[0], hit.position[1] as usize, hit.position[2], Block::AIR) {
+            Ok(BlockEditOutcome::Changed { previous, .. }) => Ok(previous),
+            Ok(BlockEditOutcome::Unchanged { .. }) => {
+                let _ = self.inventory.remove_one(0);
+                Err(InteractionError::NoTarget)
+            }
+            Err(error) => {
+                // Roll back the newly added item from the first matching slot.
+                for slot in 0..27 {
+                    if self.inventory.slot(slot).is_some_and(|s| s.block == hit.block && s.count > 0) {
+                        let _ = self.inventory.remove_one(slot);
+                        break;
+                    }
+                }
+                Err(InteractionError::World(error))
+            }
+        }
+    }
+
+    /// Places the selected block against the targeted face if the destination
+    /// is air and does not intersect the player's current body.
+    pub fn place_selected(&mut self, max_distance: f32) -> Result<[i32; 3], InteractionError> {
+        let hit = self.target_block(max_distance).ok_or(InteractionError::NoTarget)?;
+        let p = hit.placement_position;
+        if self.world.get_block(p[0], p[1].max(0) as usize, p[2]).is_some_and(|b| !b.is_air()) {
+            return Err(InteractionError::NotEmpty);
+        }
+        let block = self.inventory.selected_stack();
+        if block.is_empty() { return Err(InteractionError::Inventory(InventoryError::EmptySlot)); }
+        if player_overlaps_block(self.player, p) { return Err(InteractionError::PlayerOverlap); }
+        self.world.set_block(p[0], p[1].max(0) as usize, p[2], block.block)
+            .map_err(InteractionError::World)?;
+        self.inventory.consume_selected().map_err(InteractionError::Inventory)?;
+        Ok(p)
+    }
+}
+
+fn player_overlaps_block(player: PlayerState, block: [i32; 3]) -> bool {
+    let min_x = player.position.x - crate::PLAYER_WIDTH * 0.5;
+    let max_x = player.position.x + crate::PLAYER_WIDTH * 0.5;
+    let min_y = player.position.y;
+    let max_y = player.position.y + crate::PLAYER_HEIGHT;
+    let min_z = player.position.z - crate::PLAYER_WIDTH * 0.5;
+    let max_z = player.position.z + crate::PLAYER_WIDTH * 0.5;
+    let bx = block[0] as f32; let by = block[1] as f32; let bz = block[2] as f32;
+    min_x < bx+1.0 && max_x > bx && min_y < by+1.0 && max_y > by
+        && min_z < bz+1.0 && max_z > bz
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustoria_world::{Chunk, ChunkPosition};
+
+    fn session() -> GameSession {
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 { for x in 0..16 { chunk.set(x, 0, z, Block::STONE); } }
+        // Target block is directly in front of the player, eye height at 2.62.
+        chunk.set(2, 2, 2, Block::DIRT);
+        world.insert_chunk(chunk);
+        let mut game = GameSession::new(world, Vec3::new(1.5, 1.0, 2.5));
+        game.player.yaw = 0.0;
+        game.player.pitch = 0.0;
+        game
+    }
+
+    #[test]
+    fn session_ticks_and_mines_targeted_block() {
+        let mut game = session();
+        assert_eq!(game.target_block(5.0).unwrap().position, [2,2,2]);
+        assert_eq!(game.mine_target(5.0), Ok(Block::DIRT));
+        assert_eq!(game.world.get_block(2,2,2), Some(Block::AIR));
+        assert_eq!(game.inventory.slot(0).unwrap().block, Block::DIRT);
+    }
+
+    #[test]
+    fn placing_selected_block_consumes_one_item() {
+        let mut game = session();
+        assert_eq!(game.mine_target(5.0), Ok(Block::DIRT));
+        // Move the player away from the target before placing it back.
+        game.player.position.x = 1.0;
+        let placed = game.place_selected(5.0).unwrap();
+        assert_eq!(placed, [1,2,2]);
+        assert_eq!(game.world.get_block(1,2,2), Some(Block::DIRT));
+        assert!(game.inventory.selected_stack().is_empty());
+    }
+}
