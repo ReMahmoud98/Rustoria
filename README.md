@@ -1,18 +1,18 @@
 # Rustoria
 
-Rustoria is an independent, Rust-first voxel sandbox project for Android, beginning with an ARMv7 feasibility target.
+Rustoria is an Android launcher project targeting Minecraft Java 1.10.2 + Forge + mods, with ARMv7 as a first-class compatibility target. Rust owns launcher services; the Java runtime remains necessary for Minecraft and existing Forge mods.
 
-The long-term design aims to recreate selected gameplay systems associated with the Minecraft 1.10.2 era through a clean-room implementation. Rustoria does **not** bundle Minecraft code, assets, Java, a JVM, or Forge. Compatibility with existing Java mods is not a project goal; extensions will use a Rustoria-owned mod API.
+Rustoria does not reimplement Minecraft or Forge in Rust: doing so would break compatibility with existing Java Forge mods. Game files must be obtained through permitted official download flows; this repository must not bundle proprietary Minecraft code or assets. Rust is intended to handle version/profile management, downloads and verification, install transactions, mod inventory, launch planning, storage, and diagnostics. Minecraft 1.10.2, Forge, and Java mods still execute on a compatible Java runtime.
 
 ## Current status
 
-**Prototype 0.1 — engine foundations and Android shell.** The repository contains Rust crates for voxel-world primitives, versioned world/chunk codecs, an additive world-manifest integrity codec, save/load orchestration, and a desktop/test filesystem adapter. The Android ARMv7 diagnostic APK now has a Rustoria-branded landing screen and launcher icon, and attempts a JNI smoke check at startup.
+**Early prototype — Rust engine foundations and Android shell.** The repository contains Rust crates for voxel-world primitives, versioned world/chunk codecs, save/load orchestration, JNI storage bridges, and a GLES2 preview probe. The Android shell now has a navigation drawer with Home, Play Minecraft 1.10.2, Worlds, Mods, Storage, Multiplayer, Settings, and Engine status sections.
 
-This is **not a playable game**. The Android shell now includes a GLES2 device-preview screen that draws a touch-rotatable colored cube, and the Rust↔SAF diagnostic passed on the user's phone. That preview is an isolated graphics probe, not the Rust engine renderer: world creation/listing, terrain rendering, player controls, gameplay loop, and gameplay save/load integration are still missing. The planned mod system is for original Rustoria content packs, not direct Forge compatibility. The current home screen is a progress/status shell, not a finished game menu. Android shared-storage access must use SAF; world data must stay in the user's selected shared internal-storage folder under `Rustoria/`, never `Android/data` or app-private storage.
+This is **not yet a working Minecraft launcher**. The Play entry is UI scaffolding and currently explains the missing runtime; it does not start Minecraft. The repository still lacks the Java 8 Android runtime, official version installer, Minecraft 1.10.2 profile assembly, Forge installation, game process controller, and functional Mods manager. The SAF emulator picker test is also still failing and needs system-log diagnostics. See `docs/MINECRAFT_LAUNCHER_MIGRATION.md` for the ordered conversion plan and compatibility boundary.
 
 ## Product priorities
 
-The immediate goal is a genuinely playable Android game: create/enter/reopen a world, render 3D terrain, move and interact with touch controls, and save progress in shared internal storage. Then deliver functional settings for graphics, performance, controls, and HUD/interface, followed by measured ARMv7 stability work. The mod system is secondary until the playable core is working. Settings must not be displayed as functional until they are connected to real engine behavior.
+The immediate goal is a working Minecraft 1.10.2 + Forge launch path on ARMv7, followed by isolated mod profiles, reliable save preservation, and real-device compatibility tests. The Rust voxel prototype remains separate and must not be presented as Minecraft. Settings and launch controls must not claim functionality until connected to a real runtime.
 
 ## Workspace
 
@@ -39,11 +39,11 @@ The Android debug APK is packaged by the GitHub Actions workflow. CI packaging d
 
 ## Principles
 
-1. Rust owns gameplay and engine logic.
-2. Keep the core workspace portable and testable on a desktop host.
-3. Validate ARMv7 and graphics-driver support on real devices before choosing a rendering backend.
-4. Keep mod loading isolated behind a documented API; arbitrary native mod code is not sandboxed.
-5. Use only original or properly licensed code and assets.
+1. Rust owns portable launcher services and the independent voxel-engine prototype.
+2. Keep Minecraft/Forge Java compatibility intact; do not claim Java mods can run on a Rust-only replacement.
+3. Keep version profiles isolated and preserve all user data during updates and failed installs.
+4. Validate ARMv7 JVM, native libraries, graphics translation, and input on real devices.
+5. Use official permitted download sources and respect the licenses/terms for Forge and third-party mods.
 
 ## License
 
