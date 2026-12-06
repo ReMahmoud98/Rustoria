@@ -1,6 +1,6 @@
 # Player + World Atomic Save Protocol
 
-Status: design gate for Phase 1. This document specifies the source-level contract before changing the serialized manifest or storage traits. It is not an implementation claim.
+Status: partially implemented; not yet validated. The v1/v2 manifest model, player-generation storage hooks, SAF/JNI player-file bridge, and player-aware pinned-load API have been added. Gameplay/session orchestration, full failure-injection coverage, formatting, compilation, and device validation remain pending.
 
 ## Existing protocol verified on 2026-12-06
 
@@ -61,3 +61,21 @@ The filesystem/test backend and Android SAF backend must both implement these gu
 4. Integrate `GameSession` save bytes at the gameplay/application boundary.
 5. Run formatter, complete workspace tests, static checks and adapter-specific tests.
 6. Update the master plan only after tests pass. Do not build an APK until the full source/CI/device gates are met.
+
+
+## Implementation log — 2026-12-06
+
+Committed to `fix/saf-instrumentation-format-bounds`:
+- Manifest v1 encoding/decoding remains available; v2 carries an explicit player-presence flag and player digest.
+- Player snapshot length is bounded to 4 KiB at the manifest and commit boundary.
+- Generation storage now has player read/write operations; the in-memory test backend stores player bytes by generation.
+- Android JNI delegates player generation reads/writes to the SAF document adapter.
+- SAF uses immutable generation-scoped `g<generation>_player.rply` documents and bounds reads/writes.
+- Player-aware load APIs return the authenticated bytes from the same pinned manifest generation; the older two-value APIs still validate player presence/integrity rather than silently accepting incomplete v2 saves.
+- Tests assert v2 player bytes are returned and v1 remains loadable.
+
+Not yet complete:
+- The gameplay/application layer does not yet create the `WorldSnapshot` with `GameSession::save_player_state` and restore it through `load_player_state`.
+- Numeric block IDs are still persisted in player save v2; stable content-key migration is outstanding.
+- Failure injection for player write/readback/corruption and SAF instrumented coverage are not yet complete.
+- No compile, test, CI, or device validation has been run for this batch.
