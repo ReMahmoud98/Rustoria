@@ -152,7 +152,7 @@ fn collides(world: &World, x: f32, feet_y: f32, z: f32) -> bool {
         for by in min_y..=max_y {
             for bz in min_z..=max_z {
                 if by < 0 || by >= CHUNK_HEIGHT as i32
-                    || world.get_block(bx, by as usize, bz).is_none_or(|block| !block.is_air()) {
+                    || world.get_block(bx, by as usize, bz).map_or(true, |block| !block.is_air()) {
                     return true;
                 }
             }
