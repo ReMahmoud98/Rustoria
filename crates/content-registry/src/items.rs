@@ -49,6 +49,65 @@ pub enum ItemRegistryError {
     EmptyGrid,
 }
 
+/// Stable-key inventory for recipes and future modded items.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ContentInventory {
+    slots: [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS],
+}
+
+impl Default for ContentInventory {
+    fn default() -> Self {
+        Self { slots: std::array::from_fn(|_| None) }
+    }
+}
+
+impl ContentInventory {
+    pub fn new() -> Self { Self::default() }
+
+    pub fn slot(&self, index: usize) -> Option<&CraftingStack> {
+        self.slots.get(index).and_then(Option::as_ref)
+    }
+
+    pub fn insert(
+        &mut self,
+        item: ContentKey,
+        count: u16,
+        max_stack: u16,
+    ) -> Result<(), ItemRegistryError> {
+        if count == 0 { return Ok(()); }
+        if max_stack == 0 || max_stack > MAX_RECIPE_OUTPUT {
+            return Err(ItemRegistryError::InvalidStackSize);
+        }
+        let capacity: u32 = self.slots.iter().map(|slot| match slot {
+            Some(stack) if stack.item == item => max_stack.saturating_sub(stack.count) as u32,
+            None => max_stack as u32,
+            _ => 0,
+        }).sum();
+        if capacity < count as u32 { return Err(ItemRegistryError::InventoryFull); }
+
+        let mut remaining = count;
+        for slot in &mut self.slots {
+            if let Some(stack) = slot.as_mut() {
+                if stack.item == item && stack.count < max_stack {
+                    let moved = remaining.min(max_stack - stack.count);
+                    stack.count += moved;
+                    remaining -= moved;
+                    if remaining == 0 { return Ok(()); }
+                }
+            }
+        }
+        for slot in &mut self.slots {
+            if slot.is_none() {
+                let moved = remaining.min(max_stack);
+                *slot = Some(CraftingStack { item: item.clone(), count: moved });
+                remaining -= moved;
+                if remaining == 0 { return Ok(()); }
+            }
+        }
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 pub struct ItemRegistry {
     items: BTreeMap<ContentKey, ItemDefinition>,
@@ -173,6 +232,53 @@ mod tests {
         registry.register_recipe(recipe.clone()).unwrap();
         assert_eq!(registry.recipe(&recipe.key), Some(&recipe));
         assert_eq!(registry.recipe_count(), 1);
+    }
+
+    #[test]
+    fn crafting_consumes_grid_and_adds_output_atomically() {
+        let mut registry = ItemRegistry::new();
+        let wood = key("rustoria:wood");
+        let plank = key("rustoria:plank");
+        registry.register_item(wood.clone(), item()).unwrap();
+        registry.register_item(plank.clone(), item()).unwrap();
+        registry.register_recipe(Recipe {
+            key: key("rustoria:planks"),
+            ingredients: vec![RecipeIngredient { item: wood.clone(), count: 2 }],
+            output_item: plank.clone(),
+            output_count: 4,
+        }).unwrap();
+        let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] = std::array::from_fn(|_| None);
+        grid[0] = Some(CraftingStack { item: wood, count: 2 });
+        let mut inventory = ContentInventory::new();
+        registry.craft_shapeless(&mut grid, &mut inventory).unwrap();
+        assert!(grid.iter().all(Option::is_none));
+        assert_eq!(inventory.slot(0).unwrap(), &CraftingStack { item: plank, count: 4 });
+    }
+
+    #[test]
+    fn failed_output_capacity_leaves_grid_and_inventory_unchanged() {
+        let mut registry = ItemRegistry::new();
+        let wood = key("rustoria:wood");
+        let plank = key("rustoria:plank");
+        registry.register_item(wood.clone(), item()).unwrap();
+        registry.register_item(plank.clone(), item()).unwrap();
+        registry.register_recipe(Recipe {
+            key: key("rustoria:planks"),
+            ingredients: vec![RecipeIngredient { item: wood.clone(), count: 1 }],
+            output_item: plank,
+            output_count: 4,
+        }).unwrap();
+        let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] = std::array::from_fn(|_| None);
+        grid[0] = Some(CraftingStack { item: wood, count: 1 });
+        let original_grid = grid.clone();
+        let mut inventory = ContentInventory::new();
+        for n in 0..CRAFTING_INVENTORY_SLOTS {
+            inventory.insert(key(&format!("example:item{n}")), 64, 64).unwrap();
+        }
+        let original_inventory = inventory.clone();
+        assert_eq!(registry.craft_shapeless(&mut grid, &mut inventory), Err(ItemRegistryError::InventoryFull));
+        assert_eq!(grid, original_grid);
+        assert_eq!(inventory, original_inventory);
     }
 
     #[test]
