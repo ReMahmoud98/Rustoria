@@ -3,13 +3,13 @@
 
 #![forbid(unsafe_code)]
 
-use crate::{inventory::{Inventory, InventoryError, ItemStack, INVENTORY_SLOTS, HOTBAR_SLOTS, MAX_STACK_SIZE}, PlayerState, Vec3};
+use crate::{inventory::{Inventory, ItemStack, INVENTORY_SLOTS}, PlayerState, Vec3};
 use rustoria_world::Block;
 
 const MAGIC: &[u8; 4] = b"RPLY";
 pub const PLAYER_SAVE_VERSION: u16 = 1;
 const HEADER_SIZE: usize = 4 + 2 + 4;
-const PLAYER_SIZE: usize = 7 * 4 + 1 + 1 + 2;
+const PLAYER_SIZE: usize = 8 * 4 + 1 + 1 + 8;
 const STACK_SIZE: usize = 4;
 pub const PLAYER_SAVE_SIZE: usize = HEADER_SIZE + PLAYER_SIZE + INVENTORY_SLOTS * STACK_SIZE + 4;
 
@@ -149,9 +149,9 @@ mod tests {
         let save = PlayerSave::new(PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)), Inventory::new(), 0);
         let mut bytes = save.encode().unwrap();
         bytes[20] ^= 0x80;
-        assert_eq!(PlayerSave::decode(&bytes), Err(PlayerSaveError::ChecksumMismatch));
+        assert!(matches!(PlayerSave::decode(&bytes), Err(PlayerSaveError::ChecksumMismatch)));
         let mut bytes = save.encode().unwrap();
         bytes[4] = 99;
-        assert_eq!(PlayerSave::decode(&bytes), Err(PlayerSaveError::UnsupportedVersion));
+        assert!(matches!(PlayerSave::decode(&bytes), Err(PlayerSaveError::UnsupportedVersion)));
     }
 }
