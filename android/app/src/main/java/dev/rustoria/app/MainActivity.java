@@ -1,6 +1,7 @@
 package dev.rustoria.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -9,6 +10,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.view.Gravity;
+import android.widget.FrameLayout;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -26,6 +28,9 @@ public final class MainActivity extends Activity {
     private String engineStatus;
     private boolean engineLoaded;
     private TextView storageStatus;
+    private FrameLayout appContent;
+    private LinearLayout drawerPanel;
+    private View drawerScrim;
     private static final int REQUEST_STORAGE_TREE = 1001;
     private static final String STORAGE_PREFS = "rustoria_storage";
     private static final String STORAGE_TREE_URI = "tree_uri";
@@ -50,7 +55,7 @@ public final class MainActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(0);
 
         checkNativeEngine();
-        setContentView(buildHomeScreen());
+        setContentView(buildAppShell());
         refreshStorageStatus();
     }
 
@@ -66,6 +71,189 @@ public final class MainActivity extends Activity {
             engineLoaded = false;
             engineStatus = "Native engine is not available: " + error.getClass().getSimpleName();
         }
+    }
+
+
+    /** Main shell and navigation drawer. Play reports the missing runtime honestly. */
+    private View buildAppShell() {
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(BG);
+        LinearLayout shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackgroundColor(BG);
+        LinearLayout toolbar = new LinearLayout(this);
+        toolbar.setGravity(Gravity.CENTER_VERTICAL);
+        toolbar.setPadding(dp(12), dp(8), dp(18), dp(8));
+        toolbar.setBackgroundColor(PANEL);
+        Button menu = new Button(this);
+        menu.setText("☰");
+        menu.setTextSize(22);
+        menu.setAllCaps(false);
+        menu.setTextColor(TEXT);
+        menu.setBackground(round(PANEL_ALT, 12));
+        menu.setOnClickListener(view -> openDrawer());
+        toolbar.addView(menu, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout brand = new LinearLayout(this);
+        brand.setOrientation(LinearLayout.VERTICAL);
+        brand.setPadding(dp(12), 0, 0, 0);
+        brand.addView(text("RUSTORIA", 16, TEXT, true));
+        brand.addView(text("MOBILE LAUNCHER", 10, MUTED, true));
+        toolbar.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
+        shell.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
+        appContent = new FrameLayout(this);
+        appContent.addView(buildHomeScreen(), new FrameLayout.LayoutParams(-1, -1));
+        shell.addView(appContent, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(shell, new FrameLayout.LayoutParams(-1, -1));
+
+        drawerScrim = new View(this);
+        drawerScrim.setBackgroundColor(0x99000000);
+        drawerScrim.setVisibility(View.GONE);
+        drawerScrim.setOnClickListener(view -> closeDrawer());
+        root.addView(drawerScrim, new FrameLayout.LayoutParams(-1, -1));
+        drawerPanel = new LinearLayout(this);
+        drawerPanel.setOrientation(LinearLayout.VERTICAL);
+        drawerPanel.setPadding(dp(18), dp(24), dp(18), dp(18));
+        drawerPanel.setBackground(round(PANEL, 0));
+        drawerPanel.setElevation(dp(12));
+        drawerPanel.setVisibility(View.GONE);
+        drawerPanel.addView(text("RUSTORIA", 20, TEXT, true));
+        drawerPanel.addView(text("NAVIGATION", 10, ACCENT, true));
+        addDrawerItem("Home", "home");
+        addDrawerItem("Play Minecraft 1.10.2", "play");
+        addDrawerItem("Worlds", "worlds");
+        addDrawerItem("Mods", "mods");
+        addDrawerItem("Storage", "storage");
+        addDrawerItem("Multiplayer", "multiplayer");
+        addDrawerItem("Settings", "settings");
+        addDrawerItem("Engine status", "engine");
+        TextView note = text("Minecraft / Forge runtime integration is not available yet.", 11, MUTED, false);
+        note.setPadding(0, dp(20), 0, 0);
+        drawerPanel.addView(note);
+        root.addView(drawerPanel, new FrameLayout.LayoutParams(
+                dp(292), -1, Gravity.START | Gravity.TOP));
+        return root;
+    }
+
+    private void addDrawerItem(String label, String section) {
+        Button item = new Button(this);
+        item.setText(label);
+        item.setAllCaps(false);
+        item.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        item.setTextColor(TEXT);
+        item.setTextSize(14);
+        item.setBackground(round(PANEL_ALT, 12));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(48));
+        params.topMargin = dp(8);
+        drawerPanel.addView(item, params);
+        item.setOnClickListener(view -> {
+            showSection(section);
+            closeDrawer();
+        });
+    }
+
+    private void openDrawer() {
+        if (drawerPanel == null || drawerScrim == null) return;
+        drawerScrim.setVisibility(View.VISIBLE);
+        drawerPanel.setVisibility(View.VISIBLE);
+    }
+
+    private void closeDrawer() {
+        if (drawerPanel == null || drawerScrim == null) return;
+        drawerPanel.setVisibility(View.GONE);
+        drawerScrim.setVisibility(View.GONE);
+    }
+
+    private void showSection(String section) {
+        if (appContent == null) return;
+        appContent.removeAllViews();
+        View page = "home".equals(section) ? buildHomeScreen() : buildSectionScreen(section);
+        appContent.addView(page, new FrameLayout.LayoutParams(-1, -1));
+        if ("storage".equals(section)) refreshStorageStatus();
+    }
+
+    private View buildSectionScreen(String section) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(BG);
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(22), dp(24), dp(22), dp(28));
+        scroll.addView(page);
+        if ("play".equals(section)) {
+            page.addView(text("PLAY", 11, ACCENT, true));
+            page.addView(text("Minecraft 1.10.2", 28, TEXT, true));
+            addSectionText(page, "The Play button is visible, but this repository does not yet contain a Minecraft Java runtime, version installer, Forge bootstrap, or game process controller.");
+            addSectionText(page, "The target setup is Minecraft 1.10.2 + Forge with a separate Mods profile. Official game files and compatible Forge libraries must be installed before a real session can start.");
+            Button launch = sectionButton("Launch Minecraft 1.10.2", true);
+            launch.setOnClickListener(view -> new AlertDialog.Builder(this)
+                    .setTitle("Game runtime not integrated")
+                    .setMessage("Rustoria currently contains an early voxel-engine prototype, not a Minecraft Java launcher. Minecraft 1.10.2 and Forge cannot launch until the Java runtime, version metadata, libraries, natives, Forge installer, and process lifecycle are implemented.")
+                    .setPositiveButton("OK", null).show());
+            page.addView(launch, sectionButtonParams());
+            Button mods = sectionButton("Open Mods", false);
+            mods.setOnClickListener(view -> showSection("mods"));
+            page.addView(mods, sectionButtonParams());
+        } else if ("mods".equals(section)) {
+            page.addView(text("MODS", 11, ACCENT, true));
+            page.addView(text("Minecraft 1.10.2 profile", 25, TEXT, true));
+            addSectionText(page, "The intended design is a dedicated 1.10.2 mods directory and Forge profile, isolated from other versions. Mod installation and dependency resolution are not implemented yet.");
+            addSectionText(page, "Mod files must not be treated as launchable until the matching Forge runtime and profile isolation are ready.");
+        } else if ("worlds".equals(section)) {
+            page.addView(text("WORLDS", 11, ACCENT, true));
+            page.addView(text("World catalogue", 25, TEXT, true));
+            addSectionText(page, "World creation, loading, and gameplay are not connected to a playable session yet. The Rust world/session and renderer work remains an engine prototype.");
+        } else if ("storage".equals(section)) {
+            page.addView(text("STORAGE", 11, ACCENT, true));
+            page.addView(text("Game files and worlds", 25, TEXT, true));
+            storageStatus = text("Checking shared storage…", 13, MUTED, false);
+            storageStatus.setPadding(0, dp(12), 0, dp(12));
+            page.addView(storageStatus);
+            Button choose = sectionButton("Choose storage folder", true);
+            choose.setOnClickListener(view -> chooseStorageFolder());
+            page.addView(choose, sectionButtonParams());
+            Button test = sectionButton("Test Rust ↔ Android storage", false);
+            test.setOnClickListener(view -> runStorageBridgeTest());
+            page.addView(test, sectionButtonParams());
+        } else if ("multiplayer".equals(section)) {
+            page.addView(text("MULTIPLAYER", 11, ACCENT, true));
+            page.addView(text("Local network play", 25, TEXT, true));
+            addSectionText(page, "LAN discovery, hosting, and joining are not implemented. This section will be connected after a playable game runtime exists.");
+        } else if ("settings".equals(section)) {
+            page.addView(text("SETTINGS", 11, ACCENT, true));
+            page.addView(text("Launcher preferences", 25, TEXT, true));
+            addSectionText(page, "Settings will appear here when each option is connected to a real runtime behavior. No non-functional performance switches are exposed.");
+        } else if ("engine".equals(section)) {
+            page.addView(text("ENGINE", 11, ACCENT, true));
+            page.addView(text(engineLoaded ? "Rust engine connected" : "Engine needs attention", 25, TEXT, true));
+            addSectionText(page, engineStatus);
+            Button preview = sectionButton("Open GLES2 engine preview", true);
+            preview.setOnClickListener(view -> startActivity(new Intent(this, GlesPreviewActivity.class)));
+            page.addView(preview, sectionButtonParams());
+        }
+        return scroll;
+    }
+
+    private void addSectionText(LinearLayout page, String value) {
+        TextView detail = text(value, 14, MUTED, false);
+        detail.setLineSpacing(dp(5), 1.0f);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(14);
+        page.addView(detail, params);
+    }
+
+    private Button sectionButton(String label, boolean primary) {
+        Button button = new Button(this);
+        button.setText(label);
+        button.setAllCaps(false);
+        button.setTextColor(primary ? BG : TEXT);
+        button.setBackground(round(primary ? ACCENT : PANEL_ALT, 12));
+        return button;
+    }
+
+    private LinearLayout.LayoutParams sectionButtonParams() {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(50));
+        params.topMargin = dp(14);
+        return params;
     }
 
     private View buildHomeScreen() {
