@@ -37,6 +37,7 @@ These crates currently provide metadata validation and registry foundations only
 - `docs/VISUAL_STYLE_AND_ASSET_PIPELINE.md` — original pixel-art direction and ARMv7 rendering constraints.
 - `docs/GAMEPLAY_IMPLEMENTATION_BATCH.md` — implementation checklist and known risks.
 - `docs/RUST_ONLY_POLICY.md` — mandatory Rust-only application architecture and Android migration order.
+- `docs/GAMEPLAY_PARITY_SPEC.md` — target gameplay scope and clean-room visual/content rules.
 
 ## Build and test
 
