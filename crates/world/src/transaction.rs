@@ -339,7 +339,7 @@ pub fn load_snapshot_for_manifest_with_player<S: GenerationWorldStorage>(
     storage: &mut S,
     manifest: &WorldManifest,
 ) -> Result<(WorldMetadata, Vec<Chunk>, Option<Vec<u8>>), SnapshotLoadError<S::Error>> {
-    let (metadata, chunks) = load_snapshot_for_manifest(storage, manifest)?;
+    let (metadata, chunks) = load_snapshot_for_manifest_inner(storage, manifest, false)?;
     let player = if manifest.player_digest().is_some() {
         let bytes = storage.read_generation_player(manifest.generation())
             .map_err(SnapshotLoadError::Storage)?
@@ -347,9 +347,7 @@ pub fn load_snapshot_for_manifest_with_player<S: GenerationWorldStorage>(
         manifest.validate_player(&bytes)
             .map_err(|_| SnapshotLoadError::PlayerDigestMismatch)?;
         Some(bytes)
-    } else {
-        None
-    };
+    } else { None };
     Ok((metadata, chunks, player))
 }
 
@@ -357,6 +355,15 @@ pub fn load_snapshot_for_manifest_with_player<S: GenerationWorldStorage>(
 pub fn load_snapshot_for_manifest<S: GenerationWorldStorage>(
     storage: &mut S,
     manifest: &WorldManifest,
+) -> Result<(WorldMetadata, Vec<Chunk>), SnapshotLoadError<S::Error>> {
+    let (metadata, chunks) = load_snapshot_for_manifest_inner(storage, manifest, true)?;
+    Ok((metadata, chunks))
+}
+
+fn load_snapshot_for_manifest_inner<S: GenerationWorldStorage>(
+    storage: &mut S,
+    manifest: &WorldManifest,
+    verify_player: bool,
 ) -> Result<(WorldMetadata, Vec<Chunk>), SnapshotLoadError<S::Error>> {
     if manifest.chunks().len() > MAX_SNAPSHOT_CHUNKS {
         return Err(SnapshotLoadError::TooManyChunks {
@@ -389,7 +396,7 @@ pub fn load_snapshot_for_manifest<S: GenerationWorldStorage>(
     }
     // Preserve the legacy two-value API's integrity guarantee: callers cannot
     // accidentally accept a v2 world while ignoring a missing/corrupt player file.
-    if manifest.player_digest().is_some() {
+    if verify_player && manifest.player_digest().is_some() {
         let player = storage.read_generation_player(manifest.generation())
             .map_err(SnapshotLoadError::Storage)?
             .ok_or(SnapshotLoadError::MissingPlayerSnapshot)?;
