@@ -359,6 +359,16 @@ pub fn load_snapshot_for_manifest<S: GenerationWorldStorage>(
     let metadata =
         WorldMetadata::from_bytes(&metadata_bytes).map_err(SnapshotLoadError::MetadataDecode)?;
 
+    // A v2 manifest is not a complete playable save unless its player payload
+    // is present and matches the same pinned generation.
+    if manifest.player_digest().is_some() {
+        let player = storage.read_generation_player(manifest.generation())
+            .map_err(SnapshotLoadError::Storage)?
+            .ok_or(SnapshotLoadError::MissingPlayerSnapshot)?;
+        manifest.validate_player(&player)
+            .map_err(|_| SnapshotLoadError::PlayerDigestMismatch)?;
+    }
+
     let mut chunks = Vec::with_capacity(manifest.chunks().len());
     for entry in manifest.chunks() {
         let bytes = storage
@@ -533,6 +543,36 @@ mod tests {
         assert_eq!(loaded_metadata, metadata());
         assert_eq!(chunks.len(), 1);
         assert_eq!(chunks[0].get(1, 2, 3), Some(Block::STONE));
+    }
+
+    #[test]
+    fn player_payload_is_staged_verified_and_required_for_v2_loads() {
+        let mut storage = MemoryGenerationStorage::default();
+        let player = b"validated-player-save-v2".to_vec();
+        let snapshot = snapshot(Block::STONE).with_player_snapshot(player.clone());
+        let manifest = commit_snapshot(&mut storage, 1, &snapshot).unwrap();
+        assert_eq!(manifest.version(), 2);
+        assert!(manifest.player_digest().is_some());
+        assert_eq!(storage.players.get(&1), Some(&player));
+
+        let loaded = load_committed_snapshot(&mut storage).unwrap();
+        assert_eq!(loaded.1[0].get(1, 2, 3), Some(Block::STONE));
+
+        storage.players.remove(&1);
+        assert!(matches!(
+            load_committed_snapshot(&mut storage),
+            Err(SnapshotLoadError::MissingPlayerSnapshot)
+        ));
+    }
+
+    #[test]
+    fn legacy_v1_generation_remains_loadable_without_player_payload() {
+        let mut storage = MemoryGenerationStorage::default();
+        let manifest = commit_snapshot(&mut storage, 1, &snapshot(Block::DIRT)).unwrap();
+        assert_eq!(manifest.version(), 1);
+        assert!(manifest.player_digest().is_none());
+        assert!(storage.players.is_empty());
+        assert_eq!(load_committed_snapshot(&mut storage).unwrap().1[0].get(1, 2, 3), Some(Block::DIRT));
     }
 
     #[test]
