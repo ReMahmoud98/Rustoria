@@ -46,27 +46,39 @@ pub enum StableInventoryError {
 
 impl Default for StableBlockInventory {
     fn default() -> Self {
-        Self { slots: std::array::from_fn(|_| None), selected_hotbar: 0 }
+        Self {
+            slots: std::array::from_fn(|_| None),
+            selected_hotbar: 0,
+        }
     }
 }
 
 impl StableBlockInventory {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn from_runtime(
         slots: [(Block, u16); STABLE_INVENTORY_SLOTS],
         selected_hotbar: usize,
         registry: &BlockRegistry,
     ) -> Result<Self, StableInventoryError> {
-        if selected_hotbar >= 9 { return Err(StableInventoryError::InvalidHotbar); }
+        if selected_hotbar >= 9 {
+            return Err(StableInventoryError::InvalidHotbar);
+        }
         let mut result = Self::new();
         result.selected_hotbar = selected_hotbar as u8;
         for (index, (block, count)) in slots.into_iter().enumerate() {
-            if count == 0 && block.is_air() { continue; }
+            if count == 0 && block.is_air() {
+                continue;
+            }
             if count == 0 || block.is_air() || count > STABLE_INVENTORY_STACK_LIMIT {
                 return Err(StableInventoryError::InvalidStack);
             }
-            let key = registry.key_for(block).cloned().ok_or(StableInventoryError::UnknownContentKey)?;
+            let key = registry
+                .key_for(block)
+                .cloned()
+                .ok_or(StableInventoryError::UnknownContentKey)?;
             result.slots[index] = Some(StableBlockStack { key, count });
         }
         Ok(result)
@@ -76,7 +88,9 @@ impl StableBlockInventory {
         self.slots.get(index).and_then(Option::as_ref)
     }
 
-    pub const fn selected_hotbar(&self) -> usize { self.selected_hotbar as usize }
+    pub const fn selected_hotbar(&self) -> usize {
+        self.selected_hotbar as usize
+    }
 
     pub fn to_runtime(
         &self,
@@ -85,7 +99,9 @@ impl StableBlockInventory {
         let mut slots = [(Block::AIR, 0); STABLE_INVENTORY_SLOTS];
         for (index, stack) in self.slots.iter().enumerate() {
             if let Some(stack) = stack {
-                let definition = registry.get(&stack.key).ok_or(StableInventoryError::UnknownContentKey)?;
+                let definition = registry
+                    .get(&stack.key)
+                    .ok_or(StableInventoryError::UnknownContentKey)?;
                 slots[index] = (definition.runtime_id, stack.count);
             }
         }
@@ -93,7 +109,9 @@ impl StableBlockInventory {
     }
 
     pub fn encode(&self) -> Result<Vec<u8>, StableInventoryError> {
-        if self.selected_hotbar >= 9 { return Err(StableInventoryError::InvalidHotbar); }
+        if self.selected_hotbar >= 9 {
+            return Err(StableInventoryError::InvalidHotbar);
+        }
         let mut bytes = Vec::with_capacity(MAX_STABLE_INVENTORY_SIZE);
         bytes.extend_from_slice(MAGIC);
         bytes.extend_from_slice(&STABLE_INVENTORY_VERSION.to_le_bytes());
@@ -104,8 +122,11 @@ impl StableBlockInventory {
                 None => bytes.push(0),
                 Some(stack) => {
                     let key = stack.key.as_str().as_bytes();
-                    if stack.count == 0 || stack.count > STABLE_INVENTORY_STACK_LIMIT
-                        || key.is_empty() || key.len() > MAX_CONTENT_KEY_LENGTH {
+                    if stack.count == 0
+                        || stack.count > STABLE_INVENTORY_STACK_LIMIT
+                        || key.is_empty()
+                        || key.len() > MAX_CONTENT_KEY_LENGTH
+                    {
                         return Err(StableInventoryError::InvalidStack);
                     }
                     bytes.push(1);
@@ -127,47 +148,80 @@ impl StableBlockInventory {
         if bytes.len() < HEADER_SIZE + CHECKSUM_SIZE || bytes.len() > MAX_STABLE_INVENTORY_SIZE {
             return Err(StableInventoryError::InvalidLength);
         }
-        if &bytes[..4] != MAGIC { return Err(StableInventoryError::InvalidMagic); }
+        if &bytes[..4] != MAGIC {
+            return Err(StableInventoryError::InvalidMagic);
+        }
         let version = u16::from_le_bytes([bytes[4], bytes[5]]);
-        if version != STABLE_INVENTORY_VERSION { return Err(StableInventoryError::UnsupportedVersion); }
-        if bytes[6] as usize != STABLE_INVENTORY_SLOTS { return Err(StableInventoryError::InvalidSlotCount); }
-        if bytes[7] >= 9 { return Err(StableInventoryError::InvalidHotbar); }
+        if version != STABLE_INVENTORY_VERSION {
+            return Err(StableInventoryError::UnsupportedVersion);
+        }
+        if bytes[6] as usize != STABLE_INVENTORY_SLOTS {
+            return Err(StableInventoryError::InvalidSlotCount);
+        }
+        if bytes[7] >= 9 {
+            return Err(StableInventoryError::InvalidHotbar);
+        }
         let payload_end = bytes.len() - CHECKSUM_SIZE;
-        let stored = u32::from_le_bytes(bytes[payload_end..].try_into().map_err(|_| StableInventoryError::InvalidLength)?);
-        if checksum32(&bytes[..payload_end]) != stored { return Err(StableInventoryError::InvalidChecksum); }
+        let stored = u32::from_le_bytes(
+            bytes[payload_end..]
+                .try_into()
+                .map_err(|_| StableInventoryError::InvalidLength)?,
+        );
+        if checksum32(&bytes[..payload_end]) != stored {
+            return Err(StableInventoryError::InvalidChecksum);
+        }
 
         let mut cursor = HEADER_SIZE;
         let mut result = Self::new();
         result.selected_hotbar = bytes[7];
         for slot in &mut result.slots {
-            let present = *bytes.get(cursor).ok_or(StableInventoryError::InvalidLength)?;
+            let present = *bytes
+                .get(cursor)
+                .ok_or(StableInventoryError::InvalidLength)?;
             cursor += 1;
             match present {
                 0 => {}
                 1 => {
                     let count = u16::from_le_bytes([
-                        *bytes.get(cursor).ok_or(StableInventoryError::InvalidLength)?,
-                        *bytes.get(cursor + 1).ok_or(StableInventoryError::InvalidLength)?,
+                        *bytes
+                            .get(cursor)
+                            .ok_or(StableInventoryError::InvalidLength)?,
+                        *bytes
+                            .get(cursor + 1)
+                            .ok_or(StableInventoryError::InvalidLength)?,
                     ]);
                     cursor += 2;
-                    let key_len = *bytes.get(cursor).ok_or(StableInventoryError::InvalidLength)? as usize;
+                    let key_len = *bytes
+                        .get(cursor)
+                        .ok_or(StableInventoryError::InvalidLength)?
+                        as usize;
                     cursor += 1;
-                    if count == 0 || count > STABLE_INVENTORY_STACK_LIMIT
-                        || key_len == 0 || key_len > MAX_CONTENT_KEY_LENGTH
-                        || cursor.checked_add(key_len).map_or(true, |end| end > payload_end) {
+                    if count == 0
+                        || count > STABLE_INVENTORY_STACK_LIMIT
+                        || key_len == 0
+                        || key_len > MAX_CONTENT_KEY_LENGTH
+                        || cursor
+                            .checked_add(key_len)
+                            .map_or(true, |end| end > payload_end)
+                    {
                         return Err(StableInventoryError::InvalidStack);
                     }
                     let raw = std::str::from_utf8(&bytes[cursor..cursor + key_len])
                         .map_err(|_| StableInventoryError::InvalidKey)?;
                     cursor += key_len;
-                    let key = ContentKey::new(raw.to_owned()).map_err(|_| StableInventoryError::InvalidKey)?;
-                    if registry.get(&key).is_none() { return Err(StableInventoryError::UnknownContentKey); }
+                    let key = ContentKey::new(raw.to_owned())
+                        .map_err(|_| StableInventoryError::InvalidKey)?;
+                    if registry.get(&key).is_none() {
+                        return Err(StableInventoryError::UnknownContentKey);
+                    }
                     *slot = Some(StableBlockStack { key, count });
                 }
                 _ => return Err(StableInventoryError::InvalidPresence),
             }
         }
-        if cursor != payload_end { return Err(StableInventoryError::InvalidLength); }
+        if cursor != payload_end {
+            return Err(StableInventoryError::InvalidLength);
+        }
         Ok(result)
     }
 }
@@ -190,7 +244,8 @@ mod tests {
         let registry = BlockRegistry::new();
         let mut inventory = StableBlockInventory::new();
         inventory.slots[0] = Some(StableBlockStack {
-            key: ContentKey::new("rustoria:stone").unwrap(), count: 12,
+            key: ContentKey::new("rustoria:stone").unwrap(),
+            count: 12,
         });
         inventory.selected_hotbar = 4;
         let bytes = inventory.encode().unwrap();
@@ -206,7 +261,8 @@ mod tests {
         let registry = BlockRegistry::new();
         let mut inventory = StableBlockInventory::new();
         inventory.slots[0] = Some(StableBlockStack {
-            key: ContentKey::new("example:missing_ore").unwrap(), count: 1,
+            key: ContentKey::new("example:missing_ore").unwrap(),
+            count: 1,
         });
         let bytes = inventory.encode().unwrap();
         assert_eq!(
@@ -219,7 +275,9 @@ mod tests {
     fn registered_mod_content_resolves_by_key_not_numeric_order() {
         let mut registry = BlockRegistry::new();
         let key = ContentKey::new("example:ruby_ore").unwrap();
-        let block = registry.register_mod_block(key.clone(), true, true, 0).unwrap();
+        let block = registry
+            .register_mod_block(key.clone(), true, true, 0)
+            .unwrap();
         let mut inventory = StableBlockInventory::new();
         inventory.slots[3] = Some(StableBlockStack { key, count: 2 });
         let bytes = inventory.encode().unwrap();
@@ -232,11 +290,15 @@ mod tests {
         let registry = BlockRegistry::new();
         let mut inventory = StableBlockInventory::new();
         inventory.slots[0] = Some(StableBlockStack {
-            key: ContentKey::new("rustoria:dirt").unwrap(), count: 1,
+            key: ContentKey::new("rustoria:dirt").unwrap(),
+            count: 1,
         });
         let mut bytes = inventory.encode().unwrap();
         bytes[8] ^= 1;
-        assert_eq!(StableBlockInventory::decode(&bytes, &registry), Err(StableInventoryError::InvalidChecksum));
+        assert_eq!(
+            StableBlockInventory::decode(&bytes, &registry),
+            Err(StableInventoryError::InvalidChecksum)
+        );
         let invalid = [(Block::STONE, 0); STABLE_INVENTORY_SLOTS];
         assert_eq!(
             StableBlockInventory::from_runtime(invalid, 0, &registry),
