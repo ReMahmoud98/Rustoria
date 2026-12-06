@@ -224,11 +224,12 @@ pub fn tick_player(
 
 fn collides(world: &World, x: f32, feet_y: f32, z: f32) -> bool {
     let min_x = (x - PLAYER_WIDTH * 0.5).floor() as i32;
-    let max_x = (x + PLAYER_WIDTH * 0.5).floor() as i32;
+    // A player face exactly touching a voxel face is not an overlap.
+    let max_x = (x + PLAYER_WIDTH * 0.5 - 0.001).floor() as i32;
     let min_y = feet_y.floor() as i32;
     let max_y = (feet_y + PLAYER_HEIGHT - 0.001).floor() as i32;
     let min_z = (z - PLAYER_WIDTH * 0.5).floor() as i32;
-    let max_z = (z + PLAYER_WIDTH * 0.5).floor() as i32;
+    let max_z = (z + PLAYER_WIDTH * 0.5 - 0.001).floor() as i32;
     for bx in min_x..=max_x {
         for by in min_y..=max_y {
             for bz in min_z..=max_z {
@@ -446,7 +447,8 @@ mod tests {
             &world,
             0.05,
         );
-        assert!((player.position.x - 2.5).abs() < 0.001);
+        // Substeps may advance partway to the wall, but never penetrate it.
+        assert!(player.position.x > 2.5 && player.position.x < 2.7);
         assert_eq!(player.velocity.x, 0.0);
     }
 
@@ -471,7 +473,7 @@ mod tests {
             &world,
             0.05,
         );
-        assert!((player.position.x - 15.5).abs() < 0.001);
+        assert!(player.position.x > 15.5 && player.position.x < 15.7);
         assert_eq!(player.velocity.x, 0.0);
     }
 
@@ -501,7 +503,7 @@ mod tests {
             &world,
             0.05,
         );
-        assert!((player.position.x + 0.5).abs() < 0.001);
+        assert!(player.position.x > -0.5 && player.position.x < -0.3);
         assert_eq!(player.velocity.x, 0.0);
     }
 
