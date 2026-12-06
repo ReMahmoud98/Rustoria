@@ -318,10 +318,9 @@ mod tests {
     #[test]
     fn horizontal_collision_stops_player_before_wall() {
         let mut world = flat_world();
-        let mut wall = Chunk::new(ChunkPosition::default());
+        let wall = world.get_chunk_mut(ChunkPosition::default()).unwrap();
         wall.set(3, 1, 2, Block::STONE);
         wall.set(3, 2, 2, Block::STONE);
-        world.insert_chunk(wall);
         let mut player = PlayerState::spawn(Vec3::new(2.5, 1.0, 2.5));
         player.on_ground = true;
         tick_player(
@@ -382,9 +381,7 @@ mod tests {
     #[test]
     fn ceiling_collision_cancels_upward_velocity() {
         let mut world = flat_world();
-        let mut roof = Chunk::new(ChunkPosition::default());
-        roof.set(2, 3, 2, Block::STONE);
-        world.insert_chunk(roof);
+        world.get_chunk_mut(ChunkPosition::default()).unwrap().set(2, 3, 2, Block::STONE);
         let mut player = PlayerState::spawn(Vec3::new(2.5, 1.0, 2.5));
         player.on_ground = true;
         tick_player(
