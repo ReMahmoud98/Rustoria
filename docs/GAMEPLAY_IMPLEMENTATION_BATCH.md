@@ -4,6 +4,11 @@ This checklist tracks implementation work before the next dedicated validation p
 
 ## Implemented source foundations in current batch
 
+- [x] Correct Rust crate-level documentation/attribute ordering so module declarations follow crate attributes.
+- [x] Make inventory insertion transactional: insufficient capacity no longer leaves partially inserted stacks.
+- [x] Bound collision movement into small axis steps to reduce tunneling during frame hitches; unloaded chunks are treated as solid boundaries.
+- [x] Reject non-finite/out-of-range ray origins before voxel coordinate conversion.
+
 - [x] Add gameplay workspace crate.
 - [x] Add player state, eye position, look vector and bounded fixed-step movement.
 - [x] Add basic voxel AABB collision and grounded jump behavior.
@@ -17,7 +22,7 @@ This checklist tracks implementation work before the next dedicated validation p
 
 ## Remaining implementation batch
 
-- [ ] Refactor player collision to swept-axis resolution with robust floor/ceiling and unloaded-chunk boundaries.
+- [x] Harden player collision with bounded movement substeps and solid unloaded-chunk/world-height boundaries (swept continuous collision remains a later optimization).
 - [ ] Add block-selection outline data and interaction cooldown / reach configuration.
 - [ ] Add block face material/texture IDs and generated atlas UV metadata.
 - [ ] Add item definitions and recipes to the content registry.
@@ -33,6 +38,6 @@ This checklist tracks implementation work before the next dedicated validation p
 ## Known design risks to resolve
 
 - Current world chunk persistence stores compact numeric block IDs. Modded content must be mapped through stable namespaced keys and a versioned palette; do not persist transient mod IDs as permanent identities.
-- The current player collision is a first-pass discrete AABB controller and needs swept collision before high-speed movement or mobile frame hitches are safe.
+- Player collision now subdivides each bounded tick into small axis-resolved steps and treats unloaded chunks/world-height edges as solid. Continuous swept-AABB collision and device stress validation remain outstanding.
 - The current block registry is in-memory and not yet wired to chunk serialization or renderer materials.
 - The mod loader currently validates metadata and dependency ordering only; it does not execute WASM.
