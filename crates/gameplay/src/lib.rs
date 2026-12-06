@@ -5,7 +5,7 @@
 
 pub mod inventory;
 pub mod session;
-pub mod controls;
+pub mod controls;\npub mod save;
 
 use rustoria_world::{Block, World, CHUNK_HEIGHT};
 
