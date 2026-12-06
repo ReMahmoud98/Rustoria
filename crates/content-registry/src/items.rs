@@ -23,7 +23,13 @@ pub struct RecipeIngredient {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CraftingStack {\n    pub item: ContentKey,\n    pub count: u16,\n}\n\n#[derive(Clone, Debug, Eq, PartialEq)]\npub struct Recipe {
+pub struct CraftingStack {
+    pub item: ContentKey,
+    pub count: u16,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Recipe {
     pub key: ContentKey,
     pub ingredients: Vec<RecipeIngredient>,
     pub output_item: ContentKey,
@@ -83,7 +89,23 @@ impl ItemRegistry {
         Ok(())
     }
 
-    /// Finds the first deterministic shapeless recipe matching all occupied cells.\n    pub fn match_shapeless(&self, grid: &[Option<CraftingStack>; CRAFTING_GRID_SLOTS]) -> Option<&Recipe> {\n        let mut supplied = BTreeMap::<ContentKey, u32>::new();\n        for stack in grid.iter().flatten() {\n            if stack.count == 0 || !self.items.contains_key(&stack.item) { return None; }\n            *supplied.entry(stack.item.clone()).or_default() += stack.count as u32;\n        }\n        self.recipes.values().find(|recipe| {\n            let mut required = BTreeMap::<ContentKey, u32>::new();\n            for ingredient in &recipe.ingredients {\n                *required.entry(ingredient.item.clone()).or_default() += ingredient.count as u32;\n            }\n            required == supplied\n        })\n    }\n\n    pub fn item(&self, key: &ContentKey) -> Option<&ItemDefinition> { self.items.get(key) }
+    /// Finds the first deterministic shapeless recipe matching all occupied cells.
+    pub fn match_shapeless(&self, grid: &[Option<CraftingStack>; CRAFTING_GRID_SLOTS]) -> Option<&Recipe> {
+        let mut supplied = BTreeMap::<ContentKey, u32>::new();
+        for stack in grid.iter().flatten() {
+            if stack.count == 0 || !self.items.contains_key(&stack.item) { return None; }
+            *supplied.entry(stack.item.clone()).or_default() += stack.count as u32;
+        }
+        self.recipes.values().find(|recipe| {
+            let mut required = BTreeMap::<ContentKey, u32>::new();
+            for ingredient in &recipe.ingredients {
+                *required.entry(ingredient.item.clone()).or_default() += ingredient.count as u32;
+            }
+            required == supplied
+        })
+    }
+
+    pub fn item(&self, key: &ContentKey) -> Option<&ItemDefinition> { self.items.get(key) }
     pub fn recipe(&self, key: &ContentKey) -> Option<&Recipe> { self.recipes.get(key) }
     pub fn recipes(&self) -> impl Iterator<Item = &Recipe> { self.recipes.values() }
     pub fn item_count(&self) -> usize { self.items.len() }
