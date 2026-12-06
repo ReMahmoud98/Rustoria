@@ -45,6 +45,8 @@ pub enum ItemRegistryError {
     InvalidRecipe,
     DuplicateRecipe,
     TooManyIngredients,
+    InventoryFull,
+    EmptyGrid,
 }
 
 #[derive(Default)]
