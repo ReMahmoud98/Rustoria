@@ -387,6 +387,15 @@ pub fn load_snapshot_for_manifest<S: GenerationWorldStorage>(
         }
         chunks.push(chunk);
     }
+    // Preserve the legacy two-value API's integrity guarantee: callers cannot
+    // accidentally accept a v2 world while ignoring a missing/corrupt player file.
+    if manifest.player_digest().is_some() {
+        let player = storage.read_generation_player(manifest.generation())
+            .map_err(SnapshotLoadError::Storage)?
+            .ok_or(SnapshotLoadError::MissingPlayerSnapshot)?;
+        manifest.validate_player(&player)
+            .map_err(|_| SnapshotLoadError::PlayerDigestMismatch)?;
+    }
     Ok((metadata, chunks))
 }
 
