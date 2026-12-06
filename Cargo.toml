@@ -8,6 +8,7 @@ members = [
     "crates/mod-manifest",
     "crates/mod-loader",
     "crates/gameplay",
+    "crates/content-registry",
 ]
 
 [workspace.package]
@@ -21,6 +22,7 @@ rustoria-renderer = { path = "crates/renderer" }
 rustoria-mod-api = { path = "crates/mod-api" }
 rustoria-mod-manifest = { path = "crates/mod-manifest" }
 rustoria-gameplay = { path = "crates/gameplay" }
+rustoria-content-registry = { path = "crates/content-registry" }
 
 # Keep the Android native engine optimized and small on memory-constrained
 # devices. Thin LTO improves cross-crate hot paths without the peak build-memory
