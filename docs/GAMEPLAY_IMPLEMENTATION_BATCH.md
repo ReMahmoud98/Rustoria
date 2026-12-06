@@ -43,3 +43,13 @@ This checklist tracks implementation work before the next dedicated validation p
 - Player collision now subdivides each bounded tick into small axis-resolved steps and treats unloaded chunks/world-height edges as solid. Continuous swept-AABB collision and device stress validation remain outstanding.
 - The current block registry is in-memory and not yet wired to chunk serialization or renderer materials.
 - The mod loader currently validates metadata and dependency ordering only; it does not execute WASM.
+
+
+### Base material and crafting foundations
+
+- Added six-face block material definitions, transparency/emissive metadata, and deterministic sorted 16x16 atlas-region coordinates with a fixed 1024x1024 logical atlas.
+- Added an original Rustoria base material key set for stone, dirt, grass, bedrock, sand, logs and leaves. Pixel image files and GPU sampling are not included yet.
+- Added deterministic shapeless recipe matching for a bounded 3x3 crafting grid. It requires exact aggregated item keys/counts and rejects unknown or zero-count stacks.
+- Added a clean-room gameplay parity specification describing the target block-survival sandbox breadth and original asset requirements.
+- Important: stable namespaced content keys are authoritative; numeric block IDs and atlas coordinates are runtime mappings only.
+- Tests have been authored but intentionally not run. No APK or CI build was started.
