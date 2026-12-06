@@ -316,6 +316,88 @@ mod tests {
     }
 
     #[test]
+    fn horizontal_collision_stops_player_before_wall() {
+        let mut world = flat_world();
+        let mut wall = Chunk::new(ChunkPosition::default());
+        wall.set(3, 1, 2, Block::STONE);
+        wall.set(3, 2, 2, Block::STONE);
+        world.insert_chunk(wall);
+        let mut player = PlayerState::spawn(Vec3::new(2.5, 1.0, 2.5));
+        player.on_ground = true;
+        tick_player(
+            &mut player,
+            PlayerInput { strafe: 1.0, ..PlayerInput::default() },
+            &world,
+            0.05,
+        );
+        assert!((player.position.x - 2.5).abs() < 0.001);
+        assert_eq!(player.velocity.x, 0.0);
+    }
+
+    #[test]
+    fn unloaded_chunk_edge_blocks_movement_without_coordinate_wrap() {
+        let mut world = World::new();
+        let mut current = Chunk::new(ChunkPosition::default());
+        for z in 0..16 { for x in 0..16 { current.set(x, 0, z, Block::STONE); } }
+        world.insert_chunk(current);
+        let mut player = PlayerState::spawn(Vec3::new(15.5, 1.0, 8.5));
+        player.on_ground = true;
+        tick_player(
+            &mut player,
+            PlayerInput { strafe: 1.0, ..PlayerInput::default() },
+            &world,
+            0.05,
+        );
+        assert!((player.position.x - 15.5).abs() < 0.001);
+        assert_eq!(player.velocity.x, 0.0);
+    }
+
+    #[test]
+    fn loaded_neighbor_chunk_collision_works_across_negative_seam() {
+        let mut world = World::new();
+        let mut negative = Chunk::new(ChunkPosition { x: -1, z: 0 });
+        let mut zero = Chunk::new(ChunkPosition { x: 0, z: 0 });
+        for z in 0..16 {
+            for x in 0..16 {
+                negative.set(x, 0, z, Block::STONE);
+                zero.set(x, 0, z, Block::STONE);
+            }
+        }
+        zero.set(0, 1, 8, Block::STONE);
+        zero.set(0, 2, 8, Block::STONE);
+        world.insert_chunk(negative);
+        world.insert_chunk(zero);
+        let mut player = PlayerState::spawn(Vec3::new(-0.5, 1.0, 8.5));
+        player.on_ground = true;
+        tick_player(
+            &mut player,
+            PlayerInput { strafe: 1.0, ..PlayerInput::default() },
+            &world,
+            0.05,
+        );
+        assert!((player.position.x + 0.5).abs() < 0.001);
+        assert_eq!(player.velocity.x, 0.0);
+    }
+
+    #[test]
+    fn ceiling_collision_cancels_upward_velocity() {
+        let mut world = flat_world();
+        let mut roof = Chunk::new(ChunkPosition::default());
+        roof.set(2, 3, 2, Block::STONE);
+        world.insert_chunk(roof);
+        let mut player = PlayerState::spawn(Vec3::new(2.5, 1.0, 2.5));
+        player.on_ground = true;
+        tick_player(
+            &mut player,
+            PlayerInput { jump_pressed: true, ..PlayerInput::default() },
+            &world,
+            0.05,
+        );
+        assert_eq!(player.velocity.y, 0.0);
+        assert!(player.position.y <= 1.201);
+    }
+
+    #[test]
     fn jump_only_triggers_while_grounded() {
         let world = flat_world();
         let mut player = PlayerState::spawn(Vec3::new(2.5, 1.0, 2.5));
