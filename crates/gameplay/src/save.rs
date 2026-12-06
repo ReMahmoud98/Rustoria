@@ -304,7 +304,7 @@ mod tests {
         let mut stable = save.encode_stable(&registry).unwrap();
         let last = stable.len() - 5;
         stable[last] ^= 0x40;
-        assert_eq!(PlayerSave::decode_stable(&stable, &registry), Err(PlayerSaveError::ChecksumMismatch));
+        assert!(matches!(PlayerSave::decode_stable(&stable, &registry), Err(PlayerSaveError::ChecksumMismatch)));
     }
 
     #[test]
