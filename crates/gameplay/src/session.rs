@@ -3,11 +3,11 @@
 #![forbid(unsafe_code)]
 
 use crate::{inventory::{Inventory, InventoryError}, raycast_blocks, tick_player, BlockHit, PlayerInput, PlayerState, Vec3, save::{PlayerSave, PlayerSaveError}, survival::SurvivalState};
-use rustoria_world::{Block, World, BlockEditError, BlockEditOutcome, WorldMetadata, WorldSnapshot, SnapshotBuildError};
+use rustoria_world::{Block, World, BlockEditError, BlockEditOutcome, WorldMetadata, WorldSnapshot, SnapshotBuildError, GenerationWorldStorage, SnapshotLoadError, load_committed_snapshot_with_player};
 use rustoria_content_registry::BlockRegistry;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AtomicSaveBuildError {
+pub enum CommittedSessionLoadError<E> {\n    Snapshot(SnapshotLoadError<E>),\n    MissingPlayerSnapshot,\n    Player(PlayerSaveError),\n}\n\n#[derive(Clone, Copy, Debug, Eq, PartialEq)]\npub enum AtomicSaveBuildError {
     World(SnapshotBuildError),
     Player(PlayerSaveError),
 }
@@ -31,6 +31,30 @@ pub struct GameSession {
 }
 
 impl GameSession {
+    /// Loads world chunks and the player payload from one pinned committed
+    /// manifest. Legacy v1 generations without player data are rejected here
+    /// and must pass through an explicit migration path.
+    pub fn load_committed_stable<S: GenerationWorldStorage>(
+        storage: &mut S,
+        registry: &BlockRegistry,
+    ) -> Result<(WorldMetadata, Self), CommittedSessionLoadError<S::Error>> {
+        let (metadata, chunks, player_bytes) = load_committed_snapshot_with_player(storage)
+            .map_err(CommittedSessionLoadError::Snapshot)?;
+        let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
+        let saved = PlayerSave::decode_stable(&player_bytes, registry)
+            .map_err(CommittedSessionLoadError::Player)?;
+        let mut world = World::new();
+        for chunk in chunks { world.insert_chunk(chunk); }
+        let session = Self {
+            world,
+            player: saved.player,
+            inventory: saved.inventory,
+            tick: saved.tick,
+            survival: saved.survival,
+        };
+        Ok((metadata, session))
+    }
+
     pub fn new(world: World, spawn: Vec3) -> Self {
         Self { world, player: PlayerState::spawn(spawn), inventory: Inventory::new(), tick: 0, survival: SurvivalState::new() }
     }
