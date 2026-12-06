@@ -25,7 +25,7 @@ This checklist tracks implementation work before the next dedicated validation p
 - [x] Harden player collision with bounded movement substeps and solid unloaded-chunk/world-height boundaries (swept continuous collision remains a later optimization).
 - [ ] Add block-selection outline data and interaction cooldown / reach configuration.
 - [ ] Add block face material/texture IDs and generated atlas UV metadata.
-- [ ] Add item definitions and recipes to the content registry.
+- [x] Add initial Rust item definitions and bounded deterministic recipe registry (not yet wired to inventory/crafting UI or persistence).
 - [ ] Add world session save/load integration with existing transactional persistence.
 - [ ] Add world seed and player state serialization with versioning.
 - [ ] Add WASM runtime adapter behind a feature boundary; choose engine only after ARMv7 build/memory/license review.
@@ -36,6 +36,8 @@ This checklist tracks implementation work before the next dedicated validation p
 - [ ] Add mod sample that registers a custom block and verifies save/reopen identity.
 
 ## Known design risks to resolve
+
+- Android currently still contains legacy Java/Kotlin integration. New game features must be Rust-only; migrate platform/UI/render/storage orchestration incrementally under `docs/RUST_ONLY_POLICY.md` without breaking SAF or Android lifecycle behavior.
 
 - Current world chunk persistence stores compact numeric block IDs. Modded content must be mapped through stable namespaced keys and a versioned palette; do not persist transient mod IDs as permanent identities.
 - Player collision now subdivides each bounded tick into small axis-resolved steps and treats unloaded chunks/world-height edges as solid. Continuous swept-AABB collision and device stress validation remain outstanding.
