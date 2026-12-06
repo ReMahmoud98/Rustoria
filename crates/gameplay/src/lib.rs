@@ -1,0 +1,249 @@
+//! Platform-independent gameplay primitives for the Rustoria voxel sandbox.
+//! Rendering, input devices, persistence and Android lifecycle stay outside this crate.
+
+#![forbid(unsafe_code)]
+
+use rustoria_world::{Block, World, CHUNK_HEIGHT};
+
+pub const PLAYER_WIDTH: f32 = 0.6;
+pub const PLAYER_HEIGHT: f32 = 1.8;
+pub const PLAYER_EYE_HEIGHT: f32 = 1.62;
+pub const GRAVITY: f32 = 24.0;
+pub const JUMP_SPEED: f32 = 8.0;
+pub const MAX_INTERACTION_DISTANCE: f32 = 6.0;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Vec3 {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+}
+
+impl Vec3 {
+    pub const fn new(x: f32, y: f32, z: f32) -> Self { Self { x, y, z } }
+    pub fn length_squared(self) -> f32 { self.x*self.x + self.y*self.y + self.z*self.z }
+    pub fn normalized(self) -> Self {
+        let length = self.length_squared().sqrt();
+        if !length.is_finite() || length <= f32::EPSILON { Self::default() }
+        else { Self::new(self.x/length, self.y/length, self.z/length) }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlayerState {
+    /// Feet position, in world block coordinates.
+    pub position: Vec3,
+    pub velocity: Vec3,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub on_ground: bool,
+}
+
+impl PlayerState {
+    pub fn spawn(position: Vec3) -> Self {
+        Self { position, velocity: Vec3::default(), yaw: 0.0, pitch: 0.0, on_ground: false }
+    }
+
+    pub fn eye_position(self) -> Vec3 {
+        Vec3::new(self.position.x, self.position.y + PLAYER_EYE_HEIGHT, self.position.z)
+    }
+
+    pub fn look_direction(self) -> Vec3 {
+        let yaw = self.yaw;
+        let pitch = self.pitch.clamp(-1.5533, 1.5533);
+        Vec3::new(-yaw.sin()*pitch.cos(), -pitch.sin(), yaw.cos()*pitch.cos()).normalized()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlayerInput {
+    /// Horizontal movement in local coordinates, each axis clamped to [-1, 1].
+    pub strafe: f32,
+    pub forward: f32,
+    pub jump_pressed: bool,
+    pub yaw_delta: f32,
+    pub pitch_delta: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PlayerTick {
+    pub landed: bool,
+    pub jumped: bool,
+}
+
+/// Small deterministic player controller. Collision uses a conservative voxel AABB.
+/// The caller supplies a fixed timestep and runs this on the simulation thread.
+pub fn tick_player(player: &mut PlayerState, input: PlayerInput, world: &World, dt: f32) -> PlayerTick {
+    if !dt.is_finite() || dt <= 0.0 { return PlayerTick::default(); }
+    let dt = dt.min(0.05);
+    player.yaw += input.yaw_delta;
+    player.pitch = (player.pitch + input.pitch_delta).clamp(-1.5533, 1.5533);
+
+    let forward = Vec3::new(-player.yaw.sin(), 0.0, player.yaw.cos());
+    let right = Vec3::new(player.yaw.cos(), 0.0, player.yaw.sin());
+    let strafe = input.strafe.clamp(-1.0, 1.0);
+    let movement = Vec3::new(
+        right.x*strafe + forward.x*input.forward.clamp(-1.0,1.0),
+        0.0,
+        right.z*strafe + forward.z*input.forward.clamp(-1.0,1.0),
+    ).normalized();
+    let speed = 4.3;
+    player.velocity.x = movement.x * speed;
+    player.velocity.z = movement.z * speed;
+
+    let mut report = PlayerTick::default();
+    if input.jump_pressed && player.on_ground {
+        player.velocity.y = JUMP_SPEED;
+        player.on_ground = false;
+        report.jumped = true;
+    }
+    player.velocity.y -= GRAVITY * dt;
+
+    let next_x = player.position.x + player.velocity.x * dt;
+    if !collides(world, next_x, player.position.y, player.position.z) {
+        player.position.x = next_x;
+    } else { player.velocity.x = 0.0; }
+
+    let next_z = player.position.z + player.velocity.z * dt;
+    if !collides(world, player.position.x, player.position.y, next_z) {
+        player.position.z = next_z;
+    } else { player.velocity.z = 0.0; }
+
+    let next_y = player.position.y + player.velocity.y * dt;
+    if !collides(world, player.position.x, next_y, player.position.z) {
+        player.position.y = next_y;
+        player.on_ground = false;
+    } else if player.velocity.y < 0.0 {
+        player.position.y = next_y.ceil();
+        player.velocity.y = 0.0;
+        report.landed = !player.on_ground;
+        player.on_ground = true;
+    } else {
+        player.velocity.y = 0.0;
+    }
+    report
+}
+
+fn collides(world: &World, x: f32, feet_y: f32, z: f32) -> bool {
+    let min_x = (x - PLAYER_WIDTH*0.5).floor() as i32;
+    let max_x = (x + PLAYER_WIDTH*0.5).floor() as i32;
+    let min_y = feet_y.floor() as i32;
+    let max_y = (feet_y + PLAYER_HEIGHT - 0.001).floor() as i32;
+    let min_z = (z - PLAYER_WIDTH*0.5).floor() as i32;
+    let max_z = (z + PLAYER_WIDTH*0.5).floor() as i32;
+    for bx in min_x..=max_x {
+        for by in min_y..=max_y {
+            for bz in min_z..=max_z {
+                if by >= 0 && by < CHUNK_HEIGHT as i32
+                    && world.get_block(bx, by as usize, bz).is_some_and(|block| !block.is_air()) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BlockHit {
+    pub block: Block,
+    pub position: [i32; 3],
+    /// The adjacent air cell on the side from which the ray entered.
+    pub placement_position: [i32; 3],
+    pub distance_milli: u32,
+}
+
+/// Grid DDA raycast. Returns the first loaded, non-air voxel intersected.
+pub fn raycast_blocks(world: &World, origin: Vec3, direction: Vec3, max_distance: f32) -> Option<BlockHit> {
+    if !max_distance.is_finite() || max_distance <= 0.0 { return None; }
+    let direction = direction.normalized();
+    if direction.length_squared() <= f32::EPSILON { return None; }
+
+    let mut cell = [origin.x.floor() as i32, origin.y.floor() as i32, origin.z.floor() as i32];
+    let step = [sign(direction.x), sign(direction.y), sign(direction.z)];
+    let delta = [inv_abs(direction.x), inv_abs(direction.y), inv_abs(direction.z)];
+    let mut t_max = [
+        first_boundary(origin.x, direction.x, cell[0], step[0]),
+        first_boundary(origin.y, direction.y, cell[1], step[1]),
+        first_boundary(origin.z, direction.z, cell[2], step[2]),
+    ];
+    let mut entered_from = cell;
+    let mut distance = 0.0f32;
+
+    loop {
+        if cell[1] >= 0 && cell[1] < CHUNK_HEIGHT as i32 {
+            if let Some(block) = world.get_block(cell[0], cell[1] as usize, cell[2]) {
+                if !block.is_air() {
+                    return Some(BlockHit {
+                        block, position: cell, placement_position: entered_from,
+                        distance_milli: (distance*1000.0).round() as u32,
+                    });
+                }
+            }
+        }
+        let axis = if t_max[0] <= t_max[1] && t_max[0] <= t_max[2] { 0 }
+            else if t_max[1] <= t_max[2] { 1 } else { 2 };
+        distance = t_max[axis];
+        if !distance.is_finite() || distance > max_distance { return None; }
+        entered_from = cell;
+        cell[axis] = cell[axis].checked_add(step[axis])?;
+        t_max[axis] += delta[axis];
+    }
+}
+
+fn sign(value: f32) -> i32 { if value > 0.0 { 1 } else if value < 0.0 { -1 } else { 0 } }
+fn inv_abs(value: f32) -> f32 { if value.abs() <= f32::EPSILON { f32::INFINITY } else { 1.0/value.abs() } }
+fn first_boundary(origin: f32, direction: f32, cell: i32, step: i32) -> f32 {
+    if step > 0 { (cell as f32 + 1.0 - origin) / direction }
+    else if step < 0 { (origin - cell as f32) / -direction }
+    else { f32::INFINITY }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustoria_world::{Chunk, ChunkPosition};
+
+    fn flat_world() -> World {
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 { for x in 0..16 { chunk.set(x, 0, z, Block::STONE); } }
+        chunk.set(4, 1, 2, Block::DIRT);
+        world.insert_chunk(chunk);
+        world
+    }
+
+    #[test]
+    fn raycast_hits_first_block_and_reports_placement_cell() {
+        let hit = raycast_blocks(&flat_world(), Vec3::new(2.5, 1.5, 2.5), Vec3::new(1.0, 0.0, 0.0), 6.0).unwrap();
+        assert_eq!(hit.position, [4, 1, 2]);
+        assert_eq!(hit.placement_position, [3, 1, 2]);
+        assert_eq!(hit.block, Block::DIRT);
+    }
+
+    #[test]
+    fn raycast_rejects_zero_direction_and_invalid_range() {
+        let world = flat_world();
+        assert!(raycast_blocks(&world, Vec3::new(0.0, 2.0, 0.0), Vec3::default(), 5.0).is_none());
+        assert!(raycast_blocks(&world, Vec3::new(0.0, 2.0, 0.0), Vec3::new(1.0,0.0,0.0), f32::NAN).is_none());
+    }
+
+    #[test]
+    fn player_stays_on_floor_after_gravity_settles() {
+        let world = flat_world();
+        let mut player = PlayerState::spawn(Vec3::new(2.5, 1.0, 2.5));
+        for _ in 0..30 { tick_player(&mut player, PlayerInput::default(), &world, 1.0/60.0); }
+        assert!(player.on_ground);
+        assert!((player.position.y - 1.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn jump_only_triggers_while_grounded() {
+        let world = flat_world();
+        let mut player = PlayerState::spawn(Vec3::new(2.5, 1.0, 2.5));
+        player.on_ground = true;
+        let result = tick_player(&mut player, PlayerInput { jump_pressed:true, ..PlayerInput::default() }, &world, 1.0/60.0);
+        assert!(result.jumped);
+        assert!(!tick_player(&mut player, PlayerInput { jump_pressed:true, ..PlayerInput::default() }, &world, 1.0/60.0).jumped);
+    }
+}
