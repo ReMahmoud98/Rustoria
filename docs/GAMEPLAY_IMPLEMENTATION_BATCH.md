@@ -26,8 +26,8 @@ This checklist tracks implementation work before the next dedicated validation p
 - [ ] Add block-selection outline data and interaction cooldown / reach configuration.
 - [ ] Add block face material/texture IDs and generated atlas UV metadata.
 - [x] Add initial Rust item definitions and bounded deterministic recipe registry (not yet wired to inventory/crafting UI or persistence).
-- [ ] Add world session save/load integration with existing transactional persistence.
-- [ ] Add world seed and player state serialization with versioning.
+- [ ] Add world session save/load integration with existing transactional persistence; extend the generation manifest transaction to stage, verify and publish player state atomically with metadata/chunks.
+- [x] Add versioned player, inventory, survival-state serialization with validation and checksum (not yet included in the world generation transaction).
 - [ ] Add WASM runtime adapter behind a feature boundary; choose engine only after ARMv7 build/memory/license review.
 - [ ] Add mod capability declarations and bounded host API.
 - [ ] Add in-game menu/HUD screen model and touch input mapping.
@@ -59,7 +59,7 @@ This checklist tracks implementation work before the next dedicated validation p
 
 - Added ContentInventory, a bounded 27-slot content-key inventory with all-or-nothing insertion and deterministic stack merging.
 - Added ItemRegistry::craft_shapeless: exact 3x3 shapeless recipe match, cloned output-inventory preflight, then commit ingredient consumption and output insertion together. Failed output capacity leaves both grid and inventory unchanged.
-- Added rustoria-gameplay::save::PlayerSave, a fixed-size version-1 binary snapshot for player transform/velocity/orientation/ground state, hotbar selection, all 27 block stacks and session tick. It validates magic, version, exact length, finite/bounded player values, inventory consistency and FNV-1a checksum.
+- Added rustoria-gameplay::save::PlayerSave, a fixed-size version-2 binary snapshot for player transform/velocity/orientation/ground state, hotbar selection, all 27 block stacks, session tick, health, food, saturation, exhaustion and survival timers. It validates magic, version, exact length, finite/bounded player values, inventory consistency and FNV-1a checksum.
 - Added GameSession::save_player_state and load_player_state; malformed input is rejected before mutating session state.
 - World chunks are still persisted by the separate transactional world subsystem. Player data is not yet part of the same atomic world generation/manifest; that is the next persistence integration task.
-- Regression tests were added for successful craft, failed craft rollback, player save round-trip and malformed-save non-mutation. They have intentionally not been run; no CI or APK build was started.
+- Regression tests were added for successful craft, failed craft rollback, player/survival save round-trip and malformed-save non-mutation. They have intentionally not been run; no CI or APK build was started.
