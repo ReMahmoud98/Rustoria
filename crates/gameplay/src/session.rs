@@ -4,6 +4,7 @@
 
 use crate::{inventory::{Inventory, InventoryError}, raycast_blocks, tick_player, BlockHit, PlayerInput, PlayerState, Vec3, save::{PlayerSave, PlayerSaveError}, survival::SurvivalState};
 use rustoria_world::{Block, World, BlockEditError, BlockEditOutcome, WorldMetadata, WorldSnapshot, SnapshotBuildError};
+use rustoria_content_registry::BlockRegistry;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AtomicSaveBuildError {
@@ -54,6 +55,38 @@ impl GameSession {
         let player = self.save_player_state().map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(player);
         Ok(snapshot)
+    }
+
+    /// Builds an atomic world snapshot using stable content keys for inventory.
+    /// Use this path for all new saves; the legacy method remains for v2 migration.
+    pub fn build_atomic_save_snapshot_stable(
+        &self,
+        metadata: &WorldMetadata,
+        registry: &BlockRegistry,
+    ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
+        let mut snapshot = WorldSnapshot::from_world(metadata, &self.world)
+            .map_err(AtomicSaveBuildError::World)?;
+        let player = PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+            .with_survival(self.survival)
+            .encode_stable(registry)
+            .map_err(AtomicSaveBuildError::Player)?;
+        snapshot.player = Some(player);
+        Ok(snapshot)
+    }
+
+    /// Validates and resolves a v3 stable-key player snapshot before changing
+    /// any live session state. Legacy v2 migration remains an explicit caller path.
+    pub fn load_player_state_stable(
+        &mut self,
+        bytes: &[u8],
+        registry: &BlockRegistry,
+    ) -> Result<(), InteractionError> {
+        let saved = PlayerSave::decode_stable(bytes, registry).map_err(InteractionError::Save)?;
+        self.player = saved.player;
+        self.inventory = saved.inventory;
+        self.tick = saved.tick;
+        self.survival = saved.survival;
+        Ok(())
     }
 
     /// Encodes player and inventory state for a world generation transaction.
