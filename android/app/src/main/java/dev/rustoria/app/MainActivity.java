@@ -296,12 +296,35 @@ public final class MainActivity extends Activity {
         page.addView(headline, headlineParams);
 
         TextView intro = text(
-                "Rustoria is an independent voxel sandbox, built with Rust and designed for Android.",
+                "Rustoria is targeting Minecraft Java 1.10.2 + Forge + mods on Android ARMv7. Launcher runtime integration is in progress.",
                 15, MUTED, false);
         intro.setLineSpacing(dp(5), 1.0f);
         LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(-1, -2);
         introParams.topMargin = dp(12);
         page.addView(intro, introParams);
+
+        LinearLayout playCard = card();
+        LinearLayout.LayoutParams playCardParams = new LinearLayout.LayoutParams(-1, -2);
+        playCardParams.topMargin = dp(22);
+        page.addView(playCard, playCardParams);
+        playCard.addView(text("READY TO PLAY?", 11, ACCENT, true));
+        TextView playTitle = text("Minecraft 1.10.2 · Forge", 21, TEXT, true);
+        LinearLayout.LayoutParams playTitleParams = new LinearLayout.LayoutParams(-1, -2);
+        playTitleParams.topMargin = dp(8);
+        playCard.addView(playTitle, playTitleParams);
+        TextView playInfo = text(
+                "The game runtime is not integrated yet. Open the Play page to see what is still required.",
+                13, MUTED, false);
+        playInfo.setLineSpacing(dp(4), 1.0f);
+        LinearLayout.LayoutParams playInfoParams = new LinearLayout.LayoutParams(-1, -2);
+        playInfoParams.topMargin = dp(8);
+        playCard.addView(playInfo, playInfoParams);
+        Button playNow = sectionButton("Play Minecraft 1.10.2", true);
+        playNow.setOnClickListener(view -> showSection("play"));
+        playCard.addView(playNow, sectionButtonParams());
+        Button manageMods = sectionButton("Manage Mods", false);
+        manageMods.setOnClickListener(view -> showSection("mods"));
+        playCard.addView(manageMods, sectionButtonParams());
 
         LinearLayout engineCard = card();
         LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
