@@ -120,6 +120,7 @@ impl GameSession {
         self.inventory = saved.inventory;
         self.tick = saved.tick;
         self.survival = saved.survival;
+        self.simulation_clock = SimulationClock::new();
         Ok(())
     }
 
@@ -135,6 +136,7 @@ impl GameSession {
         self.inventory = saved.inventory;
         self.tick = saved.tick;
         self.survival = saved.survival;
+        self.simulation_clock = SimulationClock::new();
         Ok(())
     }
 
