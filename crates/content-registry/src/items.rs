@@ -8,6 +8,7 @@ use crate::{ContentKey, MAX_CONTENT_KEY_LENGTH};
 pub const MAX_RECIPE_INGREDIENTS: usize = 9;
 pub const MAX_RECIPE_OUTPUT: u16 = 64;
 pub const CRAFTING_GRID_SLOTS: usize = 9;
+pub const CRAFTING_INVENTORY_SLOTS: usize = 27;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ItemDefinition {
@@ -103,6 +104,39 @@ impl ItemRegistry {
             }
             required == supplied
         })
+    }
+
+    /// Atomically consumes a matched shapeless recipe and inserts its output.
+    /// Neither crafting grid nor inventory changes if output capacity is insufficient.
+    pub fn craft_shapeless(
+        &self,
+        grid: &mut [Option<CraftingStack>; CRAFTING_GRID_SLOTS],
+        inventory: &mut ContentInventory,
+    ) -> Result<Recipe, ItemRegistryError> {
+        let recipe = self.match_shapeless(grid).cloned().ok_or(ItemRegistryError::EmptyGrid)?;
+        let output_def = self.items.get(&recipe.output_item).ok_or(ItemRegistryError::UnknownItem)?;
+        // Preflight output capacity by attempting insertion on a clone.
+        let mut next_inventory = inventory.clone();
+        next_inventory.insert(recipe.output_item.clone(), recipe.output_count, output_def.max_stack)?;
+        let mut next_grid = grid.clone();
+        for ingredient in &recipe.ingredients {
+            let mut remaining = ingredient.count;
+            for slot in &mut next_grid {
+                if let Some(stack) = slot.as_mut() {
+                    if stack.item == ingredient.item {
+                        let moved = remaining.min(stack.count);
+                        stack.count -= moved;
+                        remaining -= moved;
+                        if stack.count == 0 { *slot = None; }
+                        if remaining == 0 { break; }
+                    }
+                }
+            }
+            if remaining != 0 { return Err(ItemRegistryError::InvalidRecipe); }
+        }
+        *inventory = next_inventory;
+        *grid = next_grid;
+        Ok(recipe)
     }
 
     pub fn item(&self, key: &ContentKey) -> Option<&ItemDefinition> { self.items.get(key) }
