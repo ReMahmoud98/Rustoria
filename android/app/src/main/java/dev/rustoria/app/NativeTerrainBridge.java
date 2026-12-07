@@ -90,7 +90,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeRecordFrameInterval(requireHandle(), intervalNanos);
     }
 
-    /** [samples, average, p50, p95, worst microseconds, estimated FPS × 1000]. */
+    /** [samples, average, p50, p95, worst microseconds, estimated FPS × 1000, p99]. */
     public synchronized int[] frameMetrics() {
         requireOwnerThread();
         return nativeFrameMetrics(requireHandle());
