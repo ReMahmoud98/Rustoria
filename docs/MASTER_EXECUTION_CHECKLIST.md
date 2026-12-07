@@ -113,7 +113,8 @@
 
 - [x] Persist bounded first-person yaw/pitch in player-state v3 and world-metadata v4; normalize yaw, clamp pitch, and make horizontal movement relative to yaw.
 - [x] Preserve player-state v1/v2 and world-metadata v1/v2/v3 decoding with zero-angle migration defaults.
-- [ ] Connect Android touch-look input and camera matrices to the Rust-owned player rotation; add owner-thread JNI methods and gameplay-surface integration.
+- [x] Expose persisted player pose, yaw-relative movement, and view-rotation updates through NativeTerrainSession and the owner-thread JNI bridge.
+- [ ] Connect Android touch-look input and camera matrices to the Rust-owned player rotation; integrate the bridge into the actual gameplay surface.
 
 - [ ] Establish a deterministic fixed-step simulation loop separated from rendering.
 - [ ] Connect Android lifecycle pause/resume, surface recreation, and app backgrounding to the Rust runtime safely.
@@ -217,7 +218,7 @@
 
 ## Current execution pointer
 
-**Next exact work:** finish Android JVM and ARMv7/x86_64 ABI/JNI/ELF validation for the unified SAF adapter. Then expose manifest-first session open to the native world owner and connect it to the Android world-list selection flow. Reuse `WorldSaveQueue` for off-render-thread generation snapshot scheduling, with Pause/Close priority and stale-ticket rejection; add Android SAF round-trip, interrupted-save, pause/close, and process-reopen tests. Do not create a second `World`, discard either persistence format, or connect gameplay UI until these paths are verified.
+**Next exact work:** build the real session-backed gameplay surface: open/create a world through SAF, retain one authoritative `WorldSession`, drive fixed-step Rust movement from Android touch input, apply yaw/pitch to the camera, and render the session's streamed terrain. Wire the existing bounded `WorldSaveWorker` to pause/close and world selection with owner-thread completion/error handling. Do not create a second `World`, discard either persistence format, or route the app icon to the preview activity.
 
 **Current batch rule:** inspect first, document the ownership/persistence design, then implement a coherent group of Phase 1 tasks. Update this file after each coherent group and run the comprehensive validation suite once at the batch boundary. No intermediate APK packaging.
 
