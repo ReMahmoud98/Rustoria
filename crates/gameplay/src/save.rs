@@ -419,7 +419,7 @@ mod tests {
         let decoded = PlayerSave::decode(&encoded).unwrap();
         assert_eq!(decoded.player, player);
         assert_eq!(decoded.inventory.selected_hotbar(), 2);
-        assert_eq!(decoded.inventory.slot(0).unwrap().block, Block(7));
+        assert_eq!(decoded.inventory.slot(0).unwrap().block, legacy_mod_block);
         assert_eq!(decoded.inventory.slot(0).unwrap().count, 12);
         assert_eq!(decoded.tick, 987);
         assert_eq!(decoded.survival, save.survival);
