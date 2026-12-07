@@ -16,9 +16,9 @@ This checklist tracks implementation work before the next dedicated validation p
 - [x] Add fixed-size 27-slot inventory and 9-slot hotbar.
 - [x] Add initial single-player session wrapper.
 - [x] Add mine/place interaction path and player-overlap placement rejection.
-- [x] Add namespaced block content registry with reserved mod ID range.
+- [x] Add namespaced block content registry with reserved built-in ID range.
 - [x] Add original pixel-art visual direction and GLES2/ARMv7 asset pipeline specification.
-- [x] Add Rust mod API, package metadata and dependency/lifecycle foundations.
+- [x] Retire external mod API, package metadata, and dependency/lifecycle runtime from the active workspace.
 
 ## Remaining implementation batch
 
@@ -28,21 +28,21 @@ This checklist tracks implementation work before the next dedicated validation p
 - [x] Add initial Rust item definitions and bounded deterministic recipe registry (not yet wired to inventory/crafting UI or persistence).
 - [ ] Add world session save/load integration with existing transactional persistence; extend the generation manifest transaction to stage, verify and publish player state atomically with metadata/chunks.
 - [x] Add versioned player, inventory, survival-state serialization with validation and checksum (not yet included in the world generation transaction).
-- [ ] Add WASM runtime adapter behind a feature boundary; choose engine only after ARMv7 build/memory/license review.
-- [ ] Add mod capability declarations and bounded host API.
+- [ ] Keep all game behavior in compiled-in Rust systems; no WASM runtime is planned.
+- [ ] Add bounded, versioned Rust interfaces between built-in gameplay systems.
 - [ ] Add in-game menu/HUD screen model and touch input mapping.
 - [ ] Replace diagnostic-only GLES activity with the actual gameplay renderer and input loop.
 - [ ] Add original starter textures and asset manifest.
-- [ ] Add mod sample that registers a custom block and verifies save/reopen identity.
+- [ ] Add built-in content registration tests that verify stable IDs and save/reopen identity.
 
 ## Known design risks to resolve
 
 - Android currently still contains legacy Java/Kotlin integration. New game features must be Rust-only; migrate platform/UI/render/storage orchestration incrementally under `docs/RUST_ONLY_POLICY.md` without breaking SAF or Android lifecycle behavior.
 
-- Current world chunk persistence stores compact numeric block IDs. Modded content must be mapped through stable namespaced keys and a versioned palette; do not persist transient mod IDs as permanent identities.
+- Current world chunk persistence stores compact numeric block IDs. All persisted content must use stable namespaced keys and a versioned palette; never persist transient runtime IDs as permanent identities.
 - Player collision now subdivides each bounded tick into small axis-resolved steps and treats unloaded chunks/world-height edges as solid. Continuous swept-AABB collision and device stress validation remain outstanding.
 - The current block registry is in-memory and not yet wired to chunk serialization or renderer materials.
-- The mod loader currently validates metadata and dependency ordering only; it does not execute WASM.
+- The former mod loader is excluded from the active workspace and is not used by the game.
 
 
 ### Base material and crafting foundations
@@ -108,7 +108,7 @@ This checklist tracks implementation work before the next dedicated validation p
 
 ### Stable-key restore, legacy migration and hotbar
 
-- World chunks and player inventories are persisted by namespaced content keys rather than transient numeric mod IDs. Legacy v2 numeric IDs are migrated only with explicit mappings; missing, duplicate and unknown mappings are rejected.
+- World chunks and player inventories are persisted by namespaced content keys rather than transient external IDs. Legacy v2 numeric IDs are migrated only with explicit mappings; missing, duplicate and unknown mappings are rejected.
 - `NativeTerrainSession::load_committed_stable` restores metadata, stable chunks and player state into a fresh `TerrainRuntime`. It moves the loaded world out of the temporary loader session so the production `GameSession` remains worldless.
 - The generation commit/reopen regression test verifies the restored block, player transform, resident chunk lifecycle and worldless gameplay ownership.
 - The Rust frame report now carries all nine hotbar slots and selected slot; JNI transports the fixed-size state buffer, and Android displays slot selection and counts. Touch targets use density-independent dimensions.
