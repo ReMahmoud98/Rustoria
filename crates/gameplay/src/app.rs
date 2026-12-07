@@ -8,6 +8,7 @@
 
 use crate::{
     controls::{map_touch_frame, HudState, InteractionIntent, TouchFrame, TouchSettings},
+    inventory::{ItemStack, HOTBAR_SLOTS},
     session::{GameSession, InteractionError},
     Block, BlockHit, GameplayWorldAccess, PlayerState, MAX_INTERACTION_DISTANCE,
 };
@@ -48,6 +49,8 @@ pub struct GameFrameReport {
     pub world_input_enabled: bool,
     pub simulation_advanced: bool,
     pub interaction: Option<InteractionResult>,
+    pub selected_hotbar: usize,
+    pub hotbar: [ItemStack; HOTBAR_SLOTS],
 }
 
 /// Coordinates one authoritative local gameplay session on the Rust owner thread.
@@ -154,6 +157,13 @@ impl GameplayController {
             world_input_enabled,
             simulation_advanced: self.session.tick_number() > previous_tick,
             interaction,
+            selected_hotbar: self.session.inventory().selected_hotbar(),
+            hotbar: std::array::from_fn(|slot| {
+                self.session
+                    .inventory()
+                    .slot(slot)
+                    .unwrap_or(ItemStack::EMPTY)
+            }),
         }
     }
 
@@ -235,6 +245,13 @@ impl GameplayController {
             world_input_enabled,
             simulation_advanced: self.session.tick_number() > previous_tick,
             interaction,
+            selected_hotbar: self.session.inventory().selected_hotbar(),
+            hotbar: std::array::from_fn(|slot| {
+                self.session
+                    .inventory()
+                    .slot(slot)
+                    .unwrap_or(ItemStack::EMPTY)
+            }),
         }
     }
 }
