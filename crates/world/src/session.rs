@@ -123,6 +123,7 @@ impl WorldSession {
                     world,
                     committed_generation: manifest.generation(),
                     snapshot_dirty: false,
+                    session_revision: 0,
                     closed: false,
                 })
             } else {
@@ -133,6 +134,7 @@ impl WorldSession {
                     world,
                     committed_generation: 0,
                     snapshot_dirty: true,
+                    session_revision: 0,
                     closed: false,
                 })
             }
