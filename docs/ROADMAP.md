@@ -54,7 +54,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Revision-aware chunk snapshot saving and dirty acknowledgement.
 - [x] Generic load-world validation and deterministic chunk enumeration.
 - [x] Add a versioned deterministic world-manifest codec with bounded inventory, sorted coordinates, metadata/chunk digests, and corruption checks. (Codec only; not wired into persistence.)
-- [x] Add generation-scoped snapshot commit/load API with staged-byte readback verification and manifest-last commit semantics; preserve previous generations on failure (portable backend contract; not yet used by gameplay sessions).
+- [x] Add generation-scoped snapshot commit/load API with staged-byte readback verification and manifest-last commit semantics; preserve previous generations on failure (used by Rust `WorldSession`; production Android gameplay lifecycle is still pending).
 - [x] Add Android SAF generation-named file operations and JNI adapter, plus internal diagnostic and instrumentation cases for generation files and manifest rollback (implemented, not yet built or executed).
 - [ ] Integrate generation-scoped chunk storage, manifest commit point, crash recovery, and legacy-world migration policy.
 - [ ] Add a journal or generation-manifest protocol so a multi-chunk save can recover after process death.
@@ -326,7 +326,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - Added a fixed-size CPU mesh worker pool with conservative worker and queue caps, non-blocking submission, and non-blocking completion draining.
 - Input and result channels are bounded. Workers receive owned chunk snapshots and never touch the live world or GPU state.
 - Shutdown closes the result receiver before joining workers so a worker blocked publishing a result can exit cleanly.
-- Integration into TerrainRuntime is still pending: callers must validate each result's revision stamps before installing it, and retain/requeue inputs rejected by a full queue.
+- Historical note: this integration was completed later. `TerrainRuntime` now validates revision stamps before installing results and retains/requeues inputs rejected by a full queue.
 - Tests were added but intentionally not run; no APK build or CI was started.
 
 
@@ -364,7 +364,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - Added `TerrainRuntime::mesh_positions_into` to expose a stable, sorted list of ready chunk positions into a caller-owned reusable vector.
 - Added `TerrainRuntime::copy_mesh_vertices_packed` to expand a validated indexed CPU mesh into a caller-owned ten-byte aligned per-vertex triangle stream (XYZ + RGB), ready for GLES2 `glDrawArrays` without Java-side float conversion or index expansion.
 - The API clears stale output on missing/invalid meshes, checks index access, enforces a 1.5 MB per-chunk output cap, and reuses caller capacity between uploads.
-- This is an engine-side production-renderer bridge only. It does not yet create a native session, call JNI, upload GPU buffers, or prove frame-time improvements.
+- Historical note: this initial engine-side bridge was later connected to `NativeTerrainSession`, JNI, and the GLES terrain preview. It still does not prove production gameplay integration or frame-time improvements.
 - Added regression tests for reusable-buffer clearing and deterministic upload ordering. Tests and builds remain intentionally unrun.
 
 
