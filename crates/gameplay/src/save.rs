@@ -10,7 +10,7 @@ use crate::{
 };
 use rustoria_content_registry::{
     stable_inventory::{StableBlockInventory, StableInventoryError},
-    BlockRegistry,
+    BlockRegistry, FIRST_MOD_BLOCK_ID,
 };
 use rustoria_world::Block;
 
@@ -151,17 +151,25 @@ impl PlayerSave {
             if stack.is_empty() {
                 continue;
             }
-            let mut matches = legacy_mapping
-                .iter()
-                .filter(|(old_id, _)| *old_id == stack.block);
-            let (_, key) = matches
-                .next()
-                .ok_or(PlayerSaveError::MissingLegacyBlockMapping)?;
-            if matches.next().is_some() {
-                return Err(PlayerSaveError::DuplicateLegacyBlockMapping);
-            }
+            let key = if stack.block.0 < FIRST_MOD_BLOCK_ID {
+                registry
+                    .key_for(stack.block)
+                    .cloned()
+                    .ok_or(PlayerSaveError::UnknownMappedContentKey)?
+            } else {
+                let mut matches = legacy_mapping
+                    .iter()
+                    .filter(|(old_id, _)| *old_id == stack.block);
+                let (_, key) = matches
+                    .next()
+                    .ok_or(PlayerSaveError::MissingLegacyBlockMapping)?;
+                if matches.next().is_some() {
+                    return Err(PlayerSaveError::DuplicateLegacyBlockMapping);
+                }
+                key.clone()
+            };
             let definition = registry
-                .get(key)
+                .get(&key)
                 .ok_or(PlayerSaveError::UnknownMappedContentKey)?;
             stack.block = definition.runtime_id;
         }
