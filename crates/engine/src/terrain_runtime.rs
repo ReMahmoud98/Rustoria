@@ -273,7 +273,7 @@ impl TerrainRuntime {
     }
 
     /// Copies a ready chunk mesh into a reusable, non-indexed GLES-friendly
-    /// vertex buffer. Each vertex is XYZ + RGB (six bytes); indices are
+    /// vertex buffer. Each vertex is XYZ (three native-endian u16 values) + RGB (three bytes, nine bytes total); indices are
     /// expanded in triangle order so the Android side can use glDrawArrays.
     ///
     /// The caller owns and reuses `output` across frames. This avoids a new
@@ -284,7 +284,7 @@ impl TerrainRuntime {
         let Some(mesh) = self.meshes.get(&position) else {
             return false;
         };
-        let Some(required) = mesh.indices.len().checked_mul(6) else {
+        let Some(required) = mesh.indices.len().checked_mul(9) else {
             return false;
         };
         if required == 0 || required > MAX_PACKED_MESH_BYTES_PER_CHUNK {
@@ -298,7 +298,9 @@ impl TerrainRuntime {
                 output.clear();
                 return false;
             };
-            output.extend_from_slice(&vertex.position);
+            for coordinate in vertex.position {
+                output.extend_from_slice(&coordinate.to_ne_bytes());
+            }
             output.extend_from_slice(&vertex.color);
         }
         output.len() == required
@@ -320,9 +322,13 @@ impl TerrainRuntime {
 
         for (vertex_index, &index) in mesh.indices.iter().enumerate() {
             let vertex = mesh.vertices.get(index as usize)?;
-            let offset = vertex_index * 6;
-            output[offset..offset + 3].copy_from_slice(&vertex.position);
-            output[offset + 3..offset + 6].copy_from_slice(&vertex.color);
+            let offset = vertex_index * 9;
+            for (axis, coordinate) in vertex.position.iter().enumerate() {
+                let coordinate_offset = offset + axis * 2;
+                output[coordinate_offset..coordinate_offset + 2]
+                    .copy_from_slice(&coordinate.to_ne_bytes());
+            }
+            output[offset + 6..offset + 9].copy_from_slice(&vertex.color);
         }
         Some(required)
     }
@@ -985,7 +991,7 @@ mod tests {
     fn packed_mesh_upload_rejects_payloads_over_the_shared_limit() {
         let mut runtime = TerrainRuntime::new(41, compact_config(), 1);
         let position = ChunkPosition::default();
-        let vertex_count = MAX_PACKED_MESH_BYTES_PER_CHUNK / 6 + 1;
+        let vertex_count = MAX_PACKED_MESH_BYTES_PER_CHUNK / 9 + 1;
         let vertex = rustoria_renderer::PackedMeshVertex {
             position: [0, 0, 0],
             color: [255, 255, 255],
@@ -1029,16 +1035,18 @@ mod tests {
             },
         );
 
-        let mut output = [0xAA; 24];
+        let mut output = [0xAA; 33];
         assert_eq!(
             runtime.copy_mesh_vertices_packed_into(position, &mut output),
-            Some(18)
+            Some(27)
         );
         assert_eq!(
-            &output[..18],
-            &[13, 14, 15, 16, 17, 18, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+            &output[..27],
+            &[13, 0, 14, 0, 15, 0, 16, 17, 18,
+              1, 0, 2, 0, 3, 0, 4, 5, 6,
+              7, 0, 8, 0, 9, 0, 10, 11, 12]
         );
-        assert_eq!(&output[18..], &[0xAA; 6]);
+        assert_eq!(&output[27..], &[0xAA; 6]);
     }
 
     #[test]
@@ -1058,7 +1066,7 @@ mod tests {
                 indices: vec![0, 1, 2],
             },
         );
-        let mut output = [0u8; 17];
+        let mut output = [0u8; 26];
         assert_eq!(
             runtime.copy_mesh_vertices_packed_into(position, &mut output),
             None
