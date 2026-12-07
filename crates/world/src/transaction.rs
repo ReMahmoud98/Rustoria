@@ -257,11 +257,12 @@ fn commit_snapshot_inner<S: GenerationWorldStorage>(
 
     // Validate payload coordinates before writing any staged bytes.
     for (expected, bytes) in &snapshot.chunks {
-        let decoded = Chunk::from_bytes(bytes).map_err(SnapshotCommitError::InvalidChunk)?;
-        if decoded.position() != *expected {
+        let found = Chunk::position_from_encoded_bytes(bytes)
+            .map_err(SnapshotCommitError::InvalidChunk)?;
+        if found != *expected {
             return Err(SnapshotCommitError::ChunkPositionMismatch {
                 expected: *expected,
-                found: decoded.position(),
+                found,
             });
         }
     }
@@ -344,6 +345,87 @@ pub fn load_committed_snapshot_with_player<S: GenerationWorldStorage>(
     let manifest =
         WorldManifest::from_bytes(&manifest_bytes).map_err(SnapshotLoadError::Manifest)?;
     load_snapshot_for_manifest_with_player(storage, &manifest)
+}
+
+/// Raw chunk payloads returned after manifest digest and coordinate-header validation.
+pub type LoadedSnapshotBytes = (WorldMetadata, Vec<(ChunkPosition, Vec<u8>)>, Option<Vec<u8>>);
+
+/// Loads a committed snapshot without assuming a particular chunk content codec.
+///
+/// Use this entry point when the active content registry must resolve stable
+/// namespaced block keys before chunks can become live in the world.
+pub fn load_committed_snapshot_bytes_with_player<S: GenerationWorldStorage>(
+    storage: &mut S,
+) -> Result<LoadedSnapshotBytes, SnapshotLoadError<S::Error>> {
+    let manifest_bytes = storage
+        .read_committed_manifest()
+        .map_err(SnapshotLoadError::Storage)?
+        .ok_or(SnapshotLoadError::MissingManifest)?;
+    let manifest =
+        WorldManifest::from_bytes(&manifest_bytes).map_err(SnapshotLoadError::Manifest)?;
+    load_snapshot_bytes_for_manifest_with_player(storage, &manifest)
+}
+
+/// Loads raw chunks from one already-pinned manifest and validates all digests.
+pub fn load_snapshot_bytes_for_manifest_with_player<S: GenerationWorldStorage>(
+    storage: &mut S,
+    manifest: &WorldManifest,
+) -> Result<LoadedSnapshotBytes, SnapshotLoadError<S::Error>> {
+    if manifest.chunks().len() > MAX_SNAPSHOT_CHUNKS {
+        return Err(SnapshotLoadError::TooManyChunks {
+            found: manifest.chunks().len(),
+            maximum: MAX_SNAPSHOT_CHUNKS,
+        });
+    }
+
+    let metadata_bytes = storage
+        .read_generation_metadata(manifest.generation())
+        .map_err(SnapshotLoadError::Storage)?
+        .ok_or(SnapshotLoadError::MissingMetadata)?;
+    manifest
+        .validate_metadata(&metadata_bytes)
+        .map_err(|_| SnapshotLoadError::MetadataDigestMismatch)?;
+    let metadata =
+        WorldMetadata::from_bytes(&metadata_bytes).map_err(SnapshotLoadError::MetadataDecode)?;
+
+    let mut chunks = Vec::with_capacity(manifest.chunks().len());
+    for entry in manifest.chunks() {
+        let bytes = storage
+            .read_generation_chunk(manifest.generation(), entry.position)
+            .map_err(SnapshotLoadError::Storage)?
+            .ok_or(SnapshotLoadError::MissingChunk {
+                position: entry.position,
+            })?;
+        manifest
+            .validate_chunk(entry.position, &bytes)
+            .map_err(|_| SnapshotLoadError::ChunkDigestMismatch {
+                position: entry.position,
+            })?;
+        let found = Chunk::position_from_encoded_bytes(&bytes)
+            .map_err(SnapshotLoadError::ChunkDecode)?;
+        if found != entry.position {
+            return Err(SnapshotLoadError::ChunkPositionMismatch {
+                expected: entry.position,
+                found,
+            });
+        }
+        chunks.push((entry.position, bytes));
+    }
+
+    let player = if manifest.player_digest().is_some() {
+        let bytes = storage
+            .read_generation_player(manifest.generation())
+            .map_err(SnapshotLoadError::Storage)?
+            .ok_or(SnapshotLoadError::MissingPlayerSnapshot)?;
+        manifest
+            .validate_player(&bytes)
+            .map_err(|_| SnapshotLoadError::PlayerDigestMismatch)?;
+        Some(bytes)
+    } else {
+        None
+    };
+
+    Ok((metadata, chunks, player))
 }
 
 /// Loads the exact world and player payload described by an already-pinned manifest.
