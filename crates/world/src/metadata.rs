@@ -30,9 +30,24 @@ pub struct WorldMetadata {
 
 impl WorldMetadata {
     pub fn new(seed: u64, terrain_config: TerrainConfig) -> Result<Self, WorldMetadataError> {
+        Self::new_with_rules(
+            seed,
+            terrain_config,
+            WorldRules::new(GameMode::Survival, Difficulty::Normal, false)
+                .expect("default world rules are valid"),
+        )
+    }
+
+    pub fn new_with_rules(
+        seed: u64,
+        terrain_config: TerrainConfig,
+        rules: WorldRules,
+    ) -> Result<Self, WorldMetadataError> {
         TerrainGenerator::with_config(seed, terrain_config)
             .map_err(WorldMetadataError::InvalidTerrainConfig)?;
-        Ok(Self::with_default_gameplay(seed, terrain_config))
+        let mut metadata = Self::with_default_gameplay(seed, terrain_config);
+        metadata.rules = rules;
+        Ok(metadata)
     }
 
     fn with_default_gameplay(seed: u64, terrain_config: TerrainConfig) -> Self {
