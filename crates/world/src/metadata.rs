@@ -424,6 +424,7 @@ mod tests {
         previous[..LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE]
             .copy_from_slice(&current[..LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE]);
         previous[4..6].copy_from_slice(&THIRD_WORLD_FORMAT_VERSION.to_le_bytes());
+        previous[6..8].copy_from_slice(&PREVIOUS_TERRAIN_ALGORITHM_VERSION.to_le_bytes());
 
         let player_start = LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE;
         previous[player_start..player_start + PREVIOUS_PLAYER_STATE_SIZE]
