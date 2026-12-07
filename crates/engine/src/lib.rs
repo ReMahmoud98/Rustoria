@@ -426,17 +426,15 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
         delta_seconds,
     );
 
-    let (target_present, target_x, target_y, target_z) = report.target.map_or(
-        (0.0, 0.0, 0.0, 0.0),
-        |hit| {
+    let (target_present, target_x, target_y, target_z) =
+        report.target.map_or((0.0, 0.0, 0.0, 0.0), |hit| {
             (
                 1.0,
                 hit.position[0] as f32,
                 hit.position[1] as f32,
                 hit.position[2] as f32,
             )
-        },
-    );
+        });
     let interaction_code = match report.interaction {
         None => 0.0,
         Some(rustoria_gameplay::InteractionResult::Success(
@@ -452,8 +450,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
             rustoria_gameplay::InteractionFailure::Place(_),
         )) => -2.0,
     };
-    let hud_flags =
-        (report.hud.pause_open as u8) | ((report.hud.inventory_open as u8) << 1);
+    let hud_flags = (report.hud.pause_open as u8) | ((report.hud.inventory_open as u8) << 1);
     let player = report.player;
     let values = [
         player.position.x,
