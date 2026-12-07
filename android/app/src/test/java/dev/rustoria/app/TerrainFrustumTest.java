@@ -44,6 +44,16 @@ public final class TerrainFrustumTest {
     }
 
     @Test
+    public void extractsPlanesFromColumnMajorTranslatedMatrix() {
+        TerrainFrustum frustum = new TerrainFrustum();
+        float[] translated = identity();
+        translated[12] = -2.0f;
+        frustum.update(translated);
+
+        assertFalse(frustum.isSphereVisible(0.0f, 0.0f, 0.0f, 0.5f));
+    }
+
+    @Test
     public void retainsSphereIntersectingAClipPlane() {
         TerrainFrustum frustum = new TerrainFrustum();
         frustum.update(identity());
