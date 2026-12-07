@@ -612,3 +612,8 @@ No tests or builds were run.
 Commits: `9277e4b`, `d2711ab`, `239dc2f`, `e23cef8`, `b2a8bf2`, `b607824`, `546d39e`, `555609f`, `59810b2`, `6c3c4a7`, `4caab60`, and `72e75a8`.
 
 No build, test, or device validation was run.
+
+
+- Wired the GLES2 gameplay preview to the user's persisted SAF tree URI. When a valid shared folder is selected, the preview opens the committed world through `NativeTerrainBridge(seed, storage)` and saves a new generation on pause before releasing the native session. If storage was selected but cannot be opened, it refuses to silently create an unsaved replacement world; without a selected folder it clearly reports that the session is temporary.
+
+Commit: `4a33f54`.
