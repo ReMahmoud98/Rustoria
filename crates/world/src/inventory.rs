@@ -19,7 +19,7 @@ pub struct PlayerInventory {
 
 impl Default for PlayerInventory {
     fn default() -> Self {
-        Self { slots: [ItemStack::EMPTY; PLAYER_INVENTORY_SLOTS] }
+        Self {\n            slots: [ItemStack::EMPTY; PLAYER_INVENTORY_SLOTS],\n        }
     }
 }
 
@@ -32,7 +32,7 @@ impl PlayerInventory {
     }
 
     pub fn hotbar_get(&self, slot: usize) -> Option<ItemStack> {
-        if slot >= PLAYER_HOTBAR_SLOTS { return None; }
+        if slot >= PLAYER_HOTBAR_SLOTS {\n            return None;\n        }
         self.get(slot)
     }
 
@@ -47,7 +47,7 @@ impl PlayerInventory {
     /// Returns the remainder; the caller decides whether to keep or drop it.
     pub fn insert(&mut self, stack: ItemStack) -> Result<ItemStack, InventoryError> {
         let mut remaining = validate_stack(stack, PLAYER_INVENTORY_SLOTS)?;
-        if remaining.is_empty() { return Ok(ItemStack::EMPTY); }
+        if remaining.is_empty() {\n            return Ok(ItemStack::EMPTY);\n        }
 
         let maximum = item_definition(remaining.item)
             .ok_or(InventoryError::InvalidStack {
@@ -56,23 +56,23 @@ impl PlayerInventory {
             })?.max_stack;
 
         for current in &mut self.slots {
-            if current.is_empty() || current.item != remaining.item { continue; }
+            if current.is_empty() || current.item != remaining.item {\n                continue;\n            }
             let moved = current.remaining_capacity().min(remaining.count);
             if moved > 0 {
                 current.count += moved;
                 remaining.count -= moved;
-                if remaining.count == 0 { return Ok(ItemStack::EMPTY); }
+                if remaining.count == 0 {\n                    return Ok(ItemStack::EMPTY);\n                }
             }
         }
 
         for current in &mut self.slots {
-            if !current.is_empty() { continue; }
+            if !current.is_empty() {\n                continue;\n            }
             let moved = maximum.min(remaining.count);
             *current = ItemStack::new(remaining.item, moved).map_err(|source| {
-                InventoryError::InvalidStack { slot: PLAYER_INVENTORY_SLOTS, source }
+                InventoryError::InvalidStack {\n                    slot: PLAYER_INVENTORY_SLOTS,\n                    source,\n                }
             })?;
             remaining.count -= moved;
-            if remaining.count == 0 { return Ok(ItemStack::EMPTY); }
+            if remaining.count == 0 {\n                return Ok(ItemStack::EMPTY);\n            }
         }
         Ok(remaining)
     }
@@ -81,12 +81,12 @@ impl PlayerInventory {
     pub fn take(&mut self, slot: usize, count: u8) -> Result<ItemStack, InventoryError> {
         let current = self.slots.get_mut(slot)
             .ok_or(InventoryError::SlotOutOfRange { slot })?;
-        if current.is_empty() || count == 0 { return Ok(ItemStack::EMPTY); }
+        if current.is_empty() || count == 0 {\n            return Ok(ItemStack::EMPTY);\n        }
         let removed = current.count.min(count);
         let result = ItemStack::new(current.item, removed)
             .map_err(|source| InventoryError::InvalidStack { slot, source })?;
         current.count -= removed;
-        if current.count == 0 { *current = ItemStack::EMPTY; }
+        if current.count == 0 {\n            *current = ItemStack::EMPTY;\n        }
         Ok(result)
     }
 
@@ -120,10 +120,10 @@ impl PlayerInventory {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, InventoryError> {
         if bytes.len() != PLAYER_INVENTORY_SIZE {
             return Err(InventoryError::InvalidLength {
-                expected: PLAYER_INVENTORY_SIZE, actual: bytes.len()
+                expected: PLAYER_INVENTORY_SIZE,\n                actual: bytes.len(),
             });
         }
-        if bytes[0..4] != MAGIC { return Err(InventoryError::InvalidMagic); }
+        if bytes[0..4] != MAGIC {\n            return Err(InventoryError::InvalidMagic);\n        }
         if bytes[4] != INVENTORY_VERSION {
             return Err(InventoryError::UnsupportedVersion { found: bytes[4] });
         }
@@ -149,7 +149,7 @@ impl PlayerInventory {
 }
 
 fn validate_stack(stack: ItemStack, slot: usize) -> Result<ItemStack, InventoryError> {
-    if stack == ItemStack::EMPTY { return Ok(ItemStack::EMPTY); }
+    if stack == ItemStack::EMPTY {\n        return Ok(ItemStack::EMPTY);\n    }
     ItemStack::new(stack.item, stack.count)
         .map_err(|source| InventoryError::InvalidStack { slot, source })
 }
@@ -180,38 +180,38 @@ mod tests {
     #[test]
     fn insertion_fills_existing_stacks_then_empty_slots() {
         let mut inventory = PlayerInventory::default();
-        inventory.set(0, ItemStack::new(ItemId::STONE, 60).unwrap()).unwrap();
-        assert_eq!(inventory.insert(ItemStack::new(ItemId::STONE, 10).unwrap()), Ok(ItemStack::EMPTY));
+        inventory\n            .set(0, ItemStack::new(ItemId::STONE, 60).unwrap())\n            .unwrap();
+        assert_eq!(\n            inventory.insert(ItemStack::new(ItemId::STONE, 10).unwrap()),\n            Ok(ItemStack::EMPTY)\n        );
         assert_eq!(inventory.get(0).unwrap().count, 64);
-        assert_eq!(inventory.get(1), Some(ItemStack::new(ItemId::STONE, 6).unwrap()));
+        assert_eq!(\n            inventory.get(1),\n            Some(ItemStack::new(ItemId::STONE, 6).unwrap())\n        );
     }
 
     #[test]
     fn full_inventory_returns_uninserted_remainder_without_losing_items() {
         let mut inventory = PlayerInventory::default();
         for slot in 0..PLAYER_INVENTORY_SLOTS {
-            inventory.set(slot, ItemStack::new(ItemId::STONE, 64).unwrap()).unwrap();
+            inventory\n                .set(slot, ItemStack::new(ItemId::STONE, 64).unwrap())\n                .unwrap();
         }
-        let remainder = inventory.insert(ItemStack::new(ItemId::DIRT, 12).unwrap()).unwrap();
+        let remainder = inventory\n            .insert(ItemStack::new(ItemId::DIRT, 12).unwrap())\n            .unwrap();
         assert_eq!(remainder, ItemStack::new(ItemId::DIRT, 12).unwrap());
-        assert_eq!(inventory.get(0), Some(ItemStack::new(ItemId::STONE, 64).unwrap()));
+        assert_eq!(\n            inventory.get(0),\n            Some(ItemStack::new(ItemId::STONE, 64).unwrap())\n        );
     }
 
     #[test]
     fn take_and_swap_preserve_stack_counts() {
         let mut inventory = PlayerInventory::default();
-        inventory.insert(ItemStack::new(ItemId::DIRT, 20).unwrap()).unwrap();
-        assert_eq!(inventory.take(0, 7), Ok(ItemStack::new(ItemId::DIRT, 7).unwrap()));
-        assert_eq!(inventory.get(0), Some(ItemStack::new(ItemId::DIRT, 13).unwrap()));
+        inventory\n            .insert(ItemStack::new(ItemId::DIRT, 20).unwrap())\n            .unwrap();
+        assert_eq!(\n            inventory.take(0, 7),\n            Ok(ItemStack::new(ItemId::DIRT, 7).unwrap())\n        );
+        assert_eq!(\n            inventory.get(0),\n            Some(ItemStack::new(ItemId::DIRT, 13).unwrap())\n        );
         inventory.swap(0, 10).unwrap();
         assert_eq!(inventory.get(0), Some(ItemStack::EMPTY));
-        assert_eq!(inventory.get(10), Some(ItemStack::new(ItemId::DIRT, 13).unwrap()));
+        assert_eq!(\n            inventory.get(10),\n            Some(ItemStack::new(ItemId::DIRT, 13).unwrap())\n        );
     }
 
     #[test]
     fn inventory_round_trips_and_rejects_unknown_items() {
         let mut inventory = PlayerInventory::default();
-        inventory.set(0, ItemStack::new(ItemId::GRASS, 32).unwrap()).unwrap();
+        inventory\n            .set(0, ItemStack::new(ItemId::GRASS, 32).unwrap())\n            .unwrap();
         let bytes = inventory.to_bytes();
         assert_eq!(bytes.len(), PLAYER_INVENTORY_SIZE);
         assert_eq!(PlayerInventory::from_bytes(&bytes), Ok(inventory));
