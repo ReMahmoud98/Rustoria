@@ -324,8 +324,7 @@ mod tests {
             })
             .unwrap();
 
-        let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] =
-            std::array::from_fn(|_| None);
+        let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] = std::array::from_fn(|_| None);
         grid[0] = Some(CraftingStack {
             item: wood,
             count: MAX_RECIPE_OUTPUT + 1,
