@@ -64,8 +64,7 @@ impl Chunk {
             blocks.push(Block(u16::from_le_bytes([pair[0], pair[1]])));
         }
 
-        Chunk::from_blocks(ChunkPosition { x, z }, blocks)
-            .ok_or(ChunkCodecError::InvalidBlockCount)
+        Chunk::from_blocks(ChunkPosition { x, z }, blocks).ok_or(ChunkCodecError::InvalidBlockCount)
     }
 }
 
