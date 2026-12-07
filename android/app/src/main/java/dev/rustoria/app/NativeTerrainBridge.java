@@ -98,6 +98,16 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return pose;
     }
 
+    /** Returns the normalized world-space look direction used for block targeting. */
+    public synchronized float[] playerViewDirection() {
+        requireOwnerThread();
+        float[] direction = nativePlayerViewDirection(requireHandle());
+        if (direction == null || direction.length != 3) {
+            throw new IllegalStateException("Could not read the Rust player view direction");
+        }
+        return direction;
+    }
+
     /** Advances bounded Rust player physics; delta is clamped by the engine. */
     public synchronized boolean stepPlayerMovement(
             float strafe, float forward, boolean jump, float deltaSeconds) {
@@ -174,6 +184,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native void nativeDestroy(long handle);
     private static native boolean nativeSetPlayerViewRotation(long handle, float yawDegrees, float pitchDegrees);
     private static native float[] nativePlayerPose(long handle);
+    private static native float[] nativePlayerViewDirection(long handle);
     private static native boolean nativeStepPlayerMovement(long handle, float strafe, float forward,
             boolean jump, float deltaSeconds);
     private static native long nativePrepareSave(long handle, int reason);
