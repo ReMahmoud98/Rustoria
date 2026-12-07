@@ -627,7 +627,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInven
     let Some(pointer) = native_session_ptr(handle) else { return 0; };
     let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
     if from < 0 || to < 0 { return 0; }
-    session.move_inventory_stack(from as usize, to as usize).min(jint::MAX as u16) as jint
+    session.move_inventory_stack(from as usize, to as usize) as jint
 }
 
 #[cfg(target_os = "android")]
