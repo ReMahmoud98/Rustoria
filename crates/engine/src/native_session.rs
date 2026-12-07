@@ -7,9 +7,7 @@
 use std::collections::{HashMap, VecDeque};
 
 use rustoria_content_registry::BlockRegistry;
-use rustoria_gameplay::session::{
-    AtomicSaveBuildError, CommittedSessionLoadError, GameSession,
-};
+use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{
     commit_snapshot, Block, BlockEditResult, ChunkPosition, GenerationWorldStorage,
@@ -75,9 +73,7 @@ impl NativeTerrainSession {
         runtime.apply_performance_settings(settings);
         Self::from_parts(
             runtime,
-            GameplayController::new(GameSession::new_without_world(Vec3::new(
-                8.5, 40.0, 8.5,
-            ))),
+            GameplayController::new(GameSession::new_without_world(Vec3::new(8.5, 40.0, 8.5))),
             config.max_loaded_chunks,
         )
     }
@@ -644,7 +640,9 @@ mod tests {
             Some(Block::STONE)
         );
         assert_eq!(
-            restored.runtime.streaming_lifecycle(ChunkPosition::default()),
+            restored
+                .runtime
+                .streaming_lifecycle(ChunkPosition::default()),
             Some(rustoria_world::ChunkLifecycle::Resident)
         );
     }
