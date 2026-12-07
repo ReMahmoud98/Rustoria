@@ -170,7 +170,6 @@ impl World {
         self.chunks.get(&position)?.get_world(x, y, z)
     }
 
-
     /// Traverses loaded voxels using a bounded 3D DDA ray.
     ///
     /// Direction is normalized internally. Unloaded chunks stop the ray rather
@@ -682,6 +681,4 @@ mod tests {
             Err(BlockRaycastError::InvalidMaximumDistance)
         );
     }
-
-
 }
