@@ -65,6 +65,7 @@ pub fn build_stable_world_snapshot(
     }
 
     let mut chunks = Vec::with_capacity(world.chunk_count());
+    let mut total_chunk_bytes = 0usize;
     for position in world.chunk_positions() {
         let chunk = world
             .get_chunk(position)
@@ -73,6 +74,15 @@ pub fn build_stable_world_snapshot(
             ))?;
         let bytes = encode_stable_chunk(chunk, registry)
             .map_err(|error| StableWorldSnapshotBuildError::Chunk { position, error })?;
+        total_chunk_bytes = total_chunk_bytes
+            .checked_add(bytes.len())
+            .filter(|total| *total <= rustoria_world::MAX_SNAPSHOT_TOTAL_CHUNK_BYTES)
+            .ok_or(StableWorldSnapshotBuildError::Snapshot(
+                SnapshotBuildError::TotalChunkBytesExceeded {
+                    found: total_chunk_bytes.saturating_add(bytes.len()),
+                    maximum: rustoria_world::MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
+                },
+            ))?;
         chunks.push((position, bytes));
     }
 
