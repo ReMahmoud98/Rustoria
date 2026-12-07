@@ -255,10 +255,7 @@ impl WorldSession {
 
 
     /// Inserts a stack into the persistent inventory and returns any remainder.
-    pub fn insert_items(
-        &mut self,
-        stack: ItemStack,
-    ) -> Result<ItemStack, WorldSessionError<()>> {
+    pub fn insert_items(&mut self, stack: ItemStack) -> Result<ItemStack, WorldSessionError<()>> {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
@@ -1072,10 +1069,7 @@ mod tests {
         session.swap_inventory_slots(1, 10).unwrap();
         session.select_hotbar_slot(8).unwrap();
 
-        assert_eq!(
-            session.player_state().selected_hotbar_slot(),
-            8
-        );
+        assert_eq!(session.player_state().selected_hotbar_slot(), 8);
         assert_eq!(
             session.inventory().get(10),
             Some(ItemStack::new(ItemId::STONE, 4).unwrap())
@@ -1084,11 +1078,8 @@ mod tests {
 
     #[test]
     fn hardcore_death_lock_blocks_inventory_mutations() {
-        let rules = WorldRules::new(
-            crate::GameMode::Survival,
-            crate::Difficulty::Hard,
-            true,
-        ).unwrap();
+        let rules =
+            WorldRules::new(crate::GameMode::Survival, crate::Difficulty::Hard, true).unwrap();
         let metadata = WorldMetadata::new_with_rules(123, TerrainConfig::default(), rules).unwrap();
         let mut session = WorldSession::create(metadata);
         let mut player = session.player_state();
@@ -1108,5 +1099,4 @@ mod tests {
             Err(WorldSessionError::HardcoreProgressionLocked)
         );
     }
-
 }
