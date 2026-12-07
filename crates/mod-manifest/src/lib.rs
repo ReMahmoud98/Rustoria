@@ -136,7 +136,11 @@ mod tests {
     #[test]
     fn rejects_absolute_and_platform_specific_library_paths() {
         let mut m = valid();
-        for path in ["/mods/sample.wasm", "C:/mods/sample.wasm", "mods\\sample.wasm"] {
+        for path in [
+            "/mods/sample.wasm",
+            "C:/mods/sample.wasm",
+            "mods\\sample.wasm",
+        ] {
             m.library = path.into();
             assert_eq!(m.validate(), Err(ManifestError::InvalidLibraryPath));
         }
