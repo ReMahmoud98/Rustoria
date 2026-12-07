@@ -9,7 +9,10 @@ use std::thread::{self, JoinHandle};
 
 use rustoria_world::{Chunk, GenerationJob, TerrainGenerationError, TerrainGenerator};
 
-pub const MAX_GENERATION_WORKERS: usize = 2;
+/// Keep terrain generation to one background core on the mobile baseline.
+/// Mesh construction already has its own workers; a second generator can
+/// compete with the render/gameplay threads during rapid exploration.
+pub const MAX_GENERATION_WORKERS: usize = 1;
 pub const MAX_QUEUED_GENERATION_JOBS: usize = 2;
 
 pub(crate) struct GenerationWorkerResult {
