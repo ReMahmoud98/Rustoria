@@ -37,7 +37,9 @@ final class WorldDocumentStorage {
             new java.util.concurrent.locks.ReentrantLock();
     private static final String DIR_MIME = DocumentsContract.Document.MIME_TYPE_DIR;
     private static final String FILE_MIME = "application/octet-stream";
-    private static final int WORLD_METADATA_BYTES = 19;
+    private static final int MIN_WORLD_METADATA_BYTES = 19;
+    // Rust validates exact versioned lengths; Java only enforces a conservative upper bound.
+    private static final int MAX_WORLD_METADATA_BYTES = 512;
     private static final int CHUNK_FILE_BYTES = 18 + 16 * 64 * 16 * 2;
     private static final int MAX_MANIFEST_FILE_BYTES = 28 + 65_536 * 16 + 8;
     // Keep provider listings and the JNI coordinate array bounded on low-memory devices.
@@ -327,7 +329,7 @@ final class WorldDocumentStorage {
     private static int minimumFileBytes(String name) throws IOException {
         if ("world.manifest".equals(name)) return 28 + 8;
         if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
-            return WORLD_METADATA_BYTES;
+            return MIN_WORLD_METADATA_BYTES;
         }
         if (CHUNK_NAME.matcher(name).matches()
                 || GENERATION_CHUNK_NAME.matcher(name).matches()) {
@@ -339,7 +341,7 @@ final class WorldDocumentStorage {
     private static int maximumFileBytes(String name) throws IOException {
         if ("world.manifest".equals(name)) return MAX_MANIFEST_FILE_BYTES;
         if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
-            return WORLD_METADATA_BYTES;
+            return MAX_WORLD_METADATA_BYTES;
         }
         if (CHUNK_NAME.matcher(name).matches()
                 || GENERATION_CHUNK_NAME.matcher(name).matches()) {
