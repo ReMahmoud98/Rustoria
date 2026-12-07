@@ -996,7 +996,9 @@ mod tests {
         chunk.set(1, 1, 1, Block::STONE);
         world.insert_chunk(chunk);
 
-        runtime.restore_world(world, ChunkPosition::default()).unwrap();
+        runtime
+            .restore_world(world, ChunkPosition::default())
+            .unwrap();
         assert_eq!(runtime.world().chunk_count(), 1);
         assert_eq!(
             runtime.streaming_lifecycle(ChunkPosition::default()),
