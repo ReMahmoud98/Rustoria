@@ -1,77 +1,52 @@
-# Rustoria standalone voxel game architecture
+# Rustoria game architecture
 
-## Product decision
+## Product definition
 
-Rustoria is an original voxel sandbox game implemented primarily in Rust. It is inspired by the broad genre of block-building sandbox games, but it is not Minecraft, does not contain Minecraft code or assets, and does not promise compatibility with Minecraft Java or Forge mods.
+Rustoria is an original, clean-room voxel sandbox game implemented primarily in Rust. It is inspired by the broad block-building and survival genre, but it is not Minecraft, contains no Minecraft code or assets, and does not promise compatibility with Minecraft Java or Forge.
 
-The target visual direction is familiar classic voxel presentation: first-person camera, cubic terrain, small pixel-art textures, block placement/mining, hotbar/inventory, caves, vegetation, water, sky and day/night lighting. All shipped art, audio, names and UI assets must be original or properly licensed.
+**All game content and gameplay behavior are built into Rustoria and compiled from Rust source.** External mods, WASM modules, native plug-ins, script loaders, mod manifests, and mod-management UI are not product features.
 
 ## Runtime layers
 
-1. **Android application shell** — lifecycle, permissions, SAF tree selection, touch input, orientation and app diagnostics.
-2. **Game application** — menu, world catalogue, settings, HUD, inventory and pause flow.
-3. **Portable Rust engine** — fixed-step simulation, entity/component model, world state, chunk streaming, collision, ray casting, save scheduling and deterministic seeds.
-4. **Renderer** — GLES2-compatible baseline for ARMv7, chunk mesh upload, texture atlas, frustum culling, fog and conservative lighting. Optional higher-quality paths must be capability-gated.
-5. **Content registry** — stable namespaced IDs for blocks, items, entities, recipes, biomes and sounds. Numeric runtime IDs are generated from stable names and are never persisted as the sole identity.
-6. **Rustoria Mod Runtime** — sandboxed WASM modules, versioned host API, declared capabilities, fuel/instruction budgets, bounded memory, deterministic lifecycle and dependency graph.
-7. **Storage** — versioned world format, atomic generation commits, recovery and user-selected SAF storage. Mods receive scoped data access, not arbitrary filesystem access.
+1. **Android platform shell** — lifecycle, permissions, SAF document access, JNI entry points, and graphics surface ownership. Keep this layer thin; it must not own gameplay rules.
+2. **Portable Rust engine** — fixed-step simulation, world state, chunk streaming, collision, ray casting, save scheduling, and deterministic seeds.
+3. **World model** — compact runtime block IDs, chunks, terrain generation, structures, lighting inputs, and versioned world persistence.
+4. **Built-in content registry** — stable namespaced keys for blocks, materials, items, recipes, entities, biomes, sounds, and structures. Content definitions are Rust source compiled with the game.
+5. **Gameplay systems** — player control, interaction, inventory, crafting, mining, tools, survival, AI, and progression.
+6. **Renderer** — CPU-side visibility/meshing and a platform graphics backend. The renderer consumes engine snapshots and never owns authoritative world state.
+7. **Storage** — versioned world format, atomic generation commits, recovery, and user-selected SAF storage.
 
-## Mod package format (target)
+## Content identity and versioning
 
-A package is a directory or archive containing:
-- `mod.toml`: ID, display name, semantic version, game/API compatibility, module path, dependencies and requested capabilities.
-- `mod.wasm`: compiled Rust module targeting the selected WASM ABI.
-- optional original assets under a bounded `assets/` tree.
+- Runtime numeric IDs are compact session-level implementation details; persisted data uses stable rustoria: content keys.
+- The active registry rejects non-Rustoria namespaces for new built-in block registration.
+- The old external-content numeric ID range exists only to migrate explicitly mapped legacy saves. It cannot be used to register new runtime content.
+- Content registration order must not change persisted identity or deterministic world behavior.
+- Add a versioned content-catalogue fingerprint before expanding save schemas with new item or block families.
+- Missing or unknown content must fail closed. Never silently replace a missing item/block or destructively rewrite the only saved copy.
 
-The loader must reject path traversal, duplicate IDs, missing dependencies, cycles, unsupported API versions, excessive package sizes and undeclared capabilities. Package signatures and trusted-source policy are required before public mod distribution.
+## Adding content
 
-The initial Rust crates currently implement only manifest validation, a deterministic dependency graph, and a lifecycle contract. They do not yet parse TOML, execute WASM, load assets, register content, or call into gameplay.
+Add new blocks, items, recipes, entities, biomes, structures, sounds, and progression rules in the appropriate Rust crate. Each addition needs a stable key, bounded properties, deterministic behavior where applicable, validation, and save/reload tests. Texture/audio assets must be original or appropriately licensed.
 
-## WASM runtime decision gate
-
-Evaluate Wasmi and other small embeddable runtimes against:
-- Android ARMv7 support and reproducible builds.
-- License compatibility and maintenance status.
-- Peak memory and code size.
-- Fuel metering / execution limits and memory limits.
-- Host function support without unsafe cross-thread access.
-- Stable ABI for Rust-authored mods.
-
-Do not select a runtime based on desktop benchmarks alone. Keep the host API runtime-independent until an ARMv7 proof of concept passes. Native `.so` mod loading is not the default because arbitrary native code is not sandboxed and can crash or compromise the app.
+If a future product need justifies customization, consider schema-validated non-executable data only. Such data may select approved values but cannot ship native code, WASM, scripts, or arbitrary host calls. This is not an active milestone.
 
 ## Thread ownership
 
-- Android UI thread: platform UI only.
-- Render thread: GLES context and GPU resources only.
-- Simulation thread: authoritative game state and mod callbacks.
-- Worker pool: chunk generation, meshing preparation, asset decode and bounded background jobs.
-- Storage worker: serialized world commits and recovery.
+- Simulation thread: authoritative game state and gameplay systems.
+- Worker pool: bounded terrain generation and CPU meshing jobs.
+- Render thread: graphics context, GPU buffers, and draw submission.
+- Android UI thread: lifecycle and platform UI only; never run world generation or blocking world I/O here.
 
-All cross-thread queues must be bounded. GPU objects are created and destroyed on the owning render thread. Mod callbacks that mutate game state are scheduled onto the simulation thread.
+All cross-thread queues must be bounded. GPU objects are created and destroyed on the owning render thread. Rendering consumes immutable or revision-pinned snapshots.
 
-## Visual baseline
+## Implementation order
 
-- Original 16x16 pixel-art texture atlas as a starting point.
-- Opaque terrain meshing first; transparent blocks and water use separate passes.
-- Greedy meshing and neighbor-aware face culling.
-- Chunk visibility and upload budgets per frame.
-- GLES2 fallback with conservative texture and vertex formats.
-- Touch controls: left movement pad, right look area, jump, crouch/action and hotbar.
-- Vanilla-like simplicity is a visual reference only; do not copy Minecraft textures, UI sprites, sounds, mobs, or distinctive assets.
+1. Persistence, recovery, and stable world identity.
+2. Portable engine baseline: deterministic blocks, chunks, world tick, raycast, and edits.
+3. Built-in base catalogue: materials, items, recipes, inventory, and crafting.
+4. Integrated gameplay screen, input, HUD, and renderer.
+5. Survival progression, tools, entities, biomes, structures, and environmental systems.
+6. Audio, effects, multiplayer, and ARMv7 optimization after stable single-player behavior.
 
-## Ordered implementation gates
-
-1. **Repository/product pivot** — update docs and remove claims that this is a Minecraft launcher.
-2. **Portable engine baseline** — deterministic block registry, chunk model, world tick, raycast and block edits.
-3. **Playable local loop** — player controller, collision, camera, mining/placing, HUD and hotbar.
-4. **World persistence** — create/list/open/save/close/reopen through SAF; crash recovery and backups.
-5. **GLES2 gameplay renderer** — terrain atlas, chunk upload, fog, sky, lighting and device profiling.
-6. **Content systems** — items, recipes, entities, biomes, audio and world generation.
-7. **Mod runtime proof** — one WASM mod on ARMv7 registers one custom block through a bounded host API.
-8. **Mod SDK and manager** — package build templates, install/enable/disable, dependencies, permissions and logs.
-9. **Multiplayer** — protocol/versioning and server authority after single-player stability.
-10. **Device acceptance** — sustained play, memory pressure, thermal behavior, storage fault injection and repeatable performance measurements on the target phone.
-
-## Acceptance rules
-
-A milestone is complete only when tests pass and its acceptance evidence is recorded. A cube preview is not a playable game. A manifest registry is not a mod loader runtime. A WASM module that starts is not a game-integrated mod until it can safely register and use a real gameplay feature.
+A milestone is complete only when automated checks pass and acceptance evidence is recorded. A cube preview is not a playable game, and a catalogue definition is not a gameplay feature until the engine and UI actually use it.
