@@ -135,7 +135,6 @@ impl PlayerInventory {
         Ok(())
     }
 
-
     /// Counts all stacks of an item without allocating.
     pub fn count_item(&self, item: ItemId) -> u16 {
         self.slots
@@ -349,4 +348,27 @@ mod tests {
             })
         ));
     }
+
+    #[test]
+    fn count_and_consume_item_span_multiple_slots_without_partial_loss() {
+        let mut inventory = PlayerInventory::default();
+        inventory
+            .set(0, ItemStack::new(ItemId::OAK_LOG, 64).unwrap())
+            .unwrap();
+        inventory
+            .set(1, ItemStack::new(ItemId::OAK_LOG, 12).unwrap())
+            .unwrap();
+
+        assert_eq!(inventory.count_item(ItemId::OAK_LOG), 76);
+        assert!(!inventory.consume_item(ItemId::OAK_LOG, 77));
+        assert_eq!(inventory.count_item(ItemId::OAK_LOG), 76);
+        assert!(inventory.consume_item(ItemId::OAK_LOG, 70));
+        assert_eq!(inventory.count_item(ItemId::OAK_LOG), 6);
+        assert_eq!(
+            inventory.get(1),
+            Some(ItemStack::new(ItemId::OAK_LOG, 6).unwrap())
+        );
+    }
+
+
 }
