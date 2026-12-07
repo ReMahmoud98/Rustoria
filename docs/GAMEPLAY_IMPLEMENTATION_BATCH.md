@@ -25,12 +25,12 @@ This checklist tracks implementation work before the next dedicated validation p
 - [x] Harden player collision with bounded movement substeps and solid unloaded-chunk/world-height boundaries (swept continuous collision remains a later optimization).
 - [ ] Add block-selection outline data and interaction cooldown / reach configuration.
 - [ ] Add block face material/texture IDs and generated atlas UV metadata.
-- [x] Add initial Rust item definitions and bounded deterministic recipe registry; session-level crafting now uses the authoritative content inventory, while Android crafting controls and in-progress grid persistence remain outstanding.
+- [x] Add initial Rust item definitions and bounded deterministic recipe registry; session-level crafting uses the authoritative content inventory; Android now has tap-to-transfer crafting controls, recipe preview/output interaction, and in-progress grid persistence remains outstanding.
 - [ ] Add world session save/load integration with existing transactional persistence; extend the generation manifest transaction to stage, verify and publish player state atomically with metadata/chunks.
 - [x] Add versioned player, inventory, survival-state serialization with validation and checksum (not yet included in the world generation transaction).
 - [ ] Keep all game behavior in compiled-in Rust systems; no WASM runtime is planned.
 - [ ] Add bounded, versioned Rust interfaces between built-in gameplay systems.
-- [ ] Add in-game menu/HUD screen model and touch input mapping.
+- [ ] Complete the in-game menu/HUD screen model and touch input mapping; the current inventory/crafting panel is functional but still visually provisional.
 - [ ] Replace diagnostic-only GLES activity with the actual gameplay renderer and input loop.
 - [ ] Add original starter textures and asset manifest.
 - [ ] Add built-in content registration tests that verify stable IDs and save/reopen identity.
@@ -125,10 +125,11 @@ This checklist tracks implementation work before the next dedicated validation p
 - [x] Keep crafting output and inventory updates transactional: failed recipe matching or insufficient output capacity preserves both the grid and inventory.
 - [x] Add gameplay regression coverage for recipe execution, failed-craft rollback, recipe preview, grid return, and inventory transfer operations.
 - [ ] The crafting grid is currently session-local and intentionally clears on reload; only completed crafting outputs are part of the RPLY v4 player inventory. Persisting an in-progress grid requires a versioned save-schema change.
-- [ ] Android HUD currently displays item counts but not resolved item identities/textures and does not yet expose crafting-grid controls. JNI/UI interaction wiring and actual item icon rendering remain a separate integration milestone.
+- [x] Android now displays item identities/counts and exposes a 3×3 crafting panel: tap an inventory stack to move it to the first empty grid cell, tap a grid cell to return it, tap the recipe output to craft, or use RETURN to empty the grid. Calls are queued to the GL/session owner thread and previews come from Rust's authoritative snapshot.
+- [ ] Actual item icon/texture rendering, drag-and-drop, and persistence of an in-progress crafting grid remain outstanding.
 - [ ] Add committed-generation v2/v3 migration fixtures, then run the consolidated Rust/Android JVM/ARMv7/x86_64 verification batch. APK packaging and device testing remain deferred.
 
-Status: Rust gameplay now owns the crafting transaction and authoritative item inventory. Do not describe crafting as fully playable in the Android UI until grid input, recipe output interaction, and item presentation are connected.
+Status: Rust gameplay owns crafting transactions and the authoritative item inventory; basic Android tap controls and recipe preview/output are now connected. Do not describe the overall crafting experience as polished or complete until drag-and-drop, item textures, and grid persistence are implemented.
 
 
 Native crafting preview state: the owner-thread JNI bridge returns nine authoritative crafting-grid item/count pairs plus the matching recipe output pair. Android must render this snapshot rather than infer recipe validity from UI-side state.
