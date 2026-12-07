@@ -29,6 +29,11 @@ public final class GlesPreviewActivity extends Activity {
     private TerrainRenderer renderer;
     private TextView telemetry;
     private TextView[] hotbarViews;
+    private TextView[] inventoryViews;
+    private LinearLayout hotbarContainer;
+    private LinearLayout inventoryPanel;
+    private TextView pausePanel;
+    private TextView crosshair;
     private boolean framePumpActive;
     private float lastX;
     private float lastY;
@@ -59,7 +64,7 @@ public final class GlesPreviewActivity extends Activity {
             setContentView(unavailable);
             return;
         }
-        renderer = new TerrainRenderer(this::publishTelemetry, this::publishHotbarState);
+        renderer = new TerrainRenderer(this::publishTelemetry, this::publishHudState);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
@@ -133,7 +138,10 @@ public final class GlesPreviewActivity extends Activity {
         addActionControl(root, renderer, "BAG", 4, Gravity.TOP | Gravity.RIGHT, 20, 0, 82);
         addActionControl(root, renderer, "PAUSE", 3, Gravity.TOP | Gravity.RIGHT, 100, 0, 82);
         addActionControl(root, renderer, "PLAY", 5, Gravity.TOP | Gravity.RIGHT, 180, 0, 82);
-        hotbarViews = addHotbarControls(root, renderer);
+        hotbarContainer = addHotbarControls(root, renderer);
+        addInventoryPanel(root);
+        addPausePanel(root);
+        addCrosshair(root);
         setContentView(root);
     }
 
@@ -180,7 +188,7 @@ public final class GlesPreviewActivity extends Activity {
         return background;
     }
 
-    private TextView[] addHotbarControls(FrameLayout root, TerrainRenderer target) {
+    private LinearLayout addHotbarControls(FrameLayout root, TerrainRenderer target) {
         LinearLayout hotbar = new LinearLayout(this);
         hotbar.setOrientation(LinearLayout.HORIZONTAL);
         hotbar.setGravity(Gravity.CENTER);
@@ -189,6 +197,7 @@ public final class GlesPreviewActivity extends Activity {
         params.setMargins(0, 0, 0, dp(112));
         root.addView(hotbar, params);
         TextView[] cells = new TextView[9];
+        hotbarViews = cells;
         for (int slot = 0; slot < cells.length; slot++) {
             final int selectedSlot = slot;
             TextView cell = new TextView(this);
@@ -210,20 +219,112 @@ public final class GlesPreviewActivity extends Activity {
             });
             cells[slot] = cell;
         }
-        return cells;
+        return hotbar;
     }
 
-    private void publishHotbarState(int[] countsAndSelection) {
-        if (hotbarViews == null || countsAndSelection == null) return;
+    private GradientDrawable panelBackground() {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xEE0A1422);
+        background.setCornerRadius(dp(16));
+        background.setStroke(dp(2), 0xFF71859A);
+        return background;
+    }
+
+    private void addInventoryPanel(FrameLayout root) {
+        inventoryPanel = new LinearLayout(this);
+        inventoryPanel.setOrientation(LinearLayout.VERTICAL);
+        inventoryPanel.setGravity(Gravity.CENTER);
+        inventoryPanel.setPadding(dp(8), dp(8), dp(8), dp(8));
+        inventoryPanel.setBackground(panelBackground());
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                dp(324), dp(206), Gravity.CENTER);
+        root.addView(inventoryPanel, panelParams);
+
+        TextView heading = new TextView(this);
+        heading.setText("INVENTORY");
+        heading.setTextColor(0xFFF3F7FC);
+        heading.setTextSize(14);
+        heading.setGravity(Gravity.CENTER);
+        inventoryPanel.addView(heading, new LinearLayout.LayoutParams(-1, dp(28)));
+
+        inventoryViews = new TextView[27];
+        for (int rowIndex = 0; rowIndex < 3; rowIndex++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams rowParams =
+                    new LinearLayout.LayoutParams(-1, dp(48));
+            inventoryPanel.addView(row, rowParams);
+            for (int column = 0; column < 9; column++) {
+                int slot = rowIndex * 9 + column;
+                TextView cell = new TextView(this);
+                cell.setText(Integer.toString(slot + 1));
+                cell.setTextColor(0xFFF3F7FC);
+                cell.setTextSize(10);
+                cell.setGravity(Gravity.CENTER);
+                cell.setBackground(slot < 9
+                        ? selectedControlBackground() : controlBackground());
+                LinearLayout.LayoutParams cellParams =
+                        new LinearLayout.LayoutParams(dp(32), dp(42));
+                cellParams.setMargins(dp(1), 0, dp(1), 0);
+                row.addView(cell, cellParams);
+                inventoryViews[slot] = cell;
+            }
+        }
+        inventoryPanel.setVisibility(View.GONE);
+    }
+
+    private void addPausePanel(FrameLayout root) {
+        pausePanel = new TextView(this);
+        pausePanel.setText("PAUSED\nTap PLAY to resume");
+        pausePanel.setTextColor(0xFFF3F7FC);
+        pausePanel.setTextSize(16);
+        pausePanel.setGravity(Gravity.CENTER);
+        pausePanel.setBackground(panelBackground());
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                dp(260), dp(96), Gravity.CENTER);
+        root.addView(pausePanel, params);
+        pausePanel.setVisibility(View.GONE);
+    }
+
+    private void addCrosshair(FrameLayout root) {
+        crosshair = new TextView(this);
+        crosshair.setText("+");
+        crosshair.setTextColor(0xF2FFFFFF);
+        crosshair.setTextSize(24);
+        crosshair.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                dp(32), dp(32), Gravity.CENTER);
+        root.addView(crosshair, params);
+    }
+
+    private void publishHudState(int[] state) {
+        if (hotbarViews == null || inventoryViews == null || state == null) return;
+        int selected = state[0];
+        int flags = state[28];
+        boolean paused = (flags & 1) != 0;
+        boolean inventoryOpen = (flags & 2) != 0;
         runOnUiThread(() -> {
             for (int slot = 0; slot < 9; slot++) {
-                int count = countsAndSelection[slot + 1];
+                int count = state[slot + 1];
                 hotbarViews[slot].setText(count > 0
                         ? (slot + 1) + "\n" + count
                         : Integer.toString(slot + 1));
-                hotbarViews[slot].setBackground(slot == countsAndSelection[0]
+                hotbarViews[slot].setBackground(slot == selected
                         ? selectedControlBackground() : controlBackground());
             }
+            for (int slot = 0; slot < 27; slot++) {
+                int count = state[slot + 1];
+                inventoryViews[slot].setText(count > 0
+                        ? (slot + 1) + "\n" + count
+                        : Integer.toString(slot + 1));
+                inventoryViews[slot].setBackground(slot == selected
+                        ? selectedControlBackground() : controlBackground());
+            }
+            hotbarContainer.setVisibility(inventoryOpen || paused ? View.GONE : View.VISIBLE);
+            inventoryPanel.setVisibility(inventoryOpen ? View.VISIBLE : View.GONE);
+            pausePanel.setVisibility(paused ? View.VISIBLE : View.GONE);
+            crosshair.setVisibility(inventoryOpen || paused ? View.GONE : View.VISIBLE);
         });
     }
 
@@ -346,13 +447,13 @@ public final class GlesPreviewActivity extends Activity {
         private long consumedVsyncSequence;
         private long lastTelemetryNanos;
         private final java.util.function.Consumer<String> telemetrySink;
-        private final java.util.function.Consumer<int[]> hotbarSink;
+        private final java.util.function.Consumer<int[]> hudSink;
 
         TerrainRenderer(
                 java.util.function.Consumer<String> telemetrySink,
-                java.util.function.Consumer<int[]> hotbarSink) {
+                java.util.function.Consumer<int[]> hudSink) {
             this.telemetrySink = telemetrySink;
-            this.hotbarSink = hotbarSink;
+            this.hudSink = hudSink;
         }
 
         void onVsync(long frameTimeNanos) {
@@ -577,7 +678,7 @@ public final class GlesPreviewActivity extends Activity {
                 long hotbarNow = System.nanoTime();
                 if (hotbarNow - lastHotbarUiUpdateNanos >= 250_000_000L) {
                     lastHotbarUiUpdateNanos = hotbarNow;
-                    hotbarSink.accept(readHotbarState(gameplayState));
+                    hudSink.accept(readHudState(gameplayState));
                 }
             }
 
@@ -648,12 +749,13 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
         }
 
-        private static int[] readHotbarState(ByteBuffer state) {
-            int[] values = new int[10];
+        private static int[] readHudState(ByteBuffer state) {
+            int[] values = new int[29];
             values[0] = Math.max(0, Math.min(8, (int) state.getFloat(48)));
-            for (int slot = 0; slot < 9; slot++) {
+            for (int slot = 0; slot < 27; slot++) {
                 values[slot + 1] = (int) state.getFloat(56 + slot * 8);
             }
+            values[28] = (int) state.getFloat(44);
             return values;
         }
 
