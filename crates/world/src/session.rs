@@ -856,4 +856,110 @@ mod tests {
         assert_eq!(final_session.player_state(), crate::PlayerState::default());
         assert_eq!(final_session.committed_generation(), 2);
     }
+
+    fn session_with_flat_floor() -> WorldSession {
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
+        for x in 1..=6 {
+            for z in 1..=6 {
+                session.edit_block(x, 4, z, Block::STONE).unwrap();
+            }
+        }
+        let mut player = session.player_state();
+        player.set_position([2.5, 5.0, 2.5]).unwrap();
+        session.set_player_state(player).unwrap();
+        session
+    }
+
+    #[test]
+    fn player_movement_advances_on_loaded_floor_and_marks_world_dirty() {
+        let mut session = session_with_flat_floor();
+        let outcome = session
+            .step_player_movement(
+                crate::PlayerMovementInput {
+                    strafe: 1.0,
+                    forward: 0.0,
+                    jump: false,
+                },
+                0.1,
+            )
+            .unwrap();
+
+        assert!(outcome.displacement[0] > 0.3);
+        assert!(outcome.grounded);
+        assert!(session.player_state().position()[0] > 2.8);
+        assert!(session.is_dirty());
+    }
+
+    #[test]
+    fn player_movement_respects_solid_wall_collision() {
+        let mut session = session_with_flat_floor();
+        session.edit_block(4, 5, 2, Block::STONE).unwrap();
+        session.edit_block(4, 6, 2, Block::STONE).unwrap();
+        let mut last = None;
+        for _ in 0..8 {
+            last = Some(
+                session
+                    .step_player_movement(
+                        crate::PlayerMovementInput {
+                            strafe: 1.0,
+                            forward: 0.0,
+                            jump: false,
+                        },
+                        0.1,
+                    )
+                    .unwrap(),
+            );
+        }
+        assert!(session.player_state().position()[0] <= 3.71);
+        assert!(last.unwrap().collided_horizontal);
+    }
+
+    #[test]
+    fn gravity_lands_player_and_jump_moves_upward() {
+        let mut session = session_with_flat_floor();
+        let mut player = session.player_state();
+        player.set_position([2.5, 8.0, 2.5]).unwrap();
+        session.set_player_state(player).unwrap();
+
+        let mut outcome = None;
+        for _ in 0..40 {
+            outcome = Some(
+                session
+                    .step_player_movement(crate::PlayerMovementInput::default(), 0.1)
+                    .unwrap(),
+            );
+            if outcome.unwrap().grounded {
+                break;
+            }
+        }
+        assert!(outcome.unwrap().grounded);
+        assert!((session.player_state().position()[1] - 5.0).abs() < 0.001);
+
+        let jump = session
+            .step_player_movement(
+                crate::PlayerMovementInput {
+                    jump: true,
+                    ..crate::PlayerMovementInput::default()
+                },
+                0.1,
+            )
+            .unwrap();
+        assert!(jump.displacement[1] > 0.3);
+        assert!(!jump.grounded);
+    }
+
+    #[test]
+    fn player_movement_rejects_invalid_delta_time() {
+        let mut session = session_with_flat_floor();
+        assert_eq!(
+            session.step_player_movement(crate::PlayerMovementInput::default(), f32::NAN),
+            Err(WorldSessionError::Movement(
+                crate::PlayerMovementError::InvalidDeltaTime
+            ))
+        );
+    }
+
 }
