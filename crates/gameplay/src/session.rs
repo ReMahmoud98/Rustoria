@@ -263,6 +263,29 @@ impl GameSession {
         &self.crafting_grid
     }
 
+    /// Read-only recipe preview for the current 3x3 grid.
+    pub fn matching_crafting_recipe<'a>(&self, items: &'a ItemRegistry) -> Option<&'a Recipe> {
+        items.match_shapeless(&self.crafting_grid)
+    }
+
+    /// Returns every occupied crafting cell to the inventory as one transaction.
+    /// If any stack cannot fit, neither the grid nor inventory is changed.
+    pub fn return_all_crafting_to_inventory(
+        &mut self,
+        items: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        let mut inventory = self
+            .content_inventory
+            .clone()
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        for stack in self.crafting_grid.iter().flatten() {
+            inventory.insert_registered(stack.item.clone(), stack.count, items)?;
+        }
+        self.content_inventory = Some(inventory);
+        self.crafting_grid = std::array::from_fn(|_| None);
+        Ok(())
+    }
+
     /// Swaps two live content-inventory cells without exposing mutable slot storage.
     pub fn swap_inventory_slots(
         &mut self,
@@ -1099,6 +1122,36 @@ mod tests {
         let output = game.content_inventory().unwrap().slot(0).unwrap();
         assert_eq!(output.item.as_str(), "rustoria:planks");
         assert_eq!(output.count, 4);
+    }
+
+    #[test]
+    fn crafting_recipe_preview_and_return_all_are_transactional() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:log").unwrap(),
+                2,
+                &content.items,
+            )
+            .unwrap();
+        game.move_inventory_to_crafting(0, 0, 1, &content.items)
+            .unwrap();
+        assert_eq!(
+            game.matching_crafting_recipe(&content.items)
+                .unwrap()
+                .key
+                .as_str(),
+            "rustoria:recipe_planks_from_log"
+        );
+        game.return_all_crafting_to_inventory(&content.items).unwrap();
+        assert!(game.crafting_grid().iter().all(Option::is_none));
+        assert_eq!(
+            game.content_inventory().unwrap().slot(0).unwrap().count,
+            2
+        );
     }
 
     #[test]
