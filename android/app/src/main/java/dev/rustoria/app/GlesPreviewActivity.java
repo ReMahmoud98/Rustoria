@@ -315,26 +315,6 @@ public final class GlesPreviewActivity extends Activity {
         root.addView(crosshair, params);
     }
 
-    private static String itemLabel(int presentationIndex) {
-        // Stable one-based base-game presentation IDs are frozen in Rust.
-        // Unknown extension IDs remain visible numerically until a generated
-        // presentation-name table replaces this compact starter HUD mapping.
-        switch (presentationIndex) {
-            case 1: return "BED";
-            case 2: return "COAL";
-            case 3: return "DIRT";
-            case 4: return "GRASS";
-            case 5: return "IRON";
-            case 6: return "LEAF";
-            case 7: return "LOG";
-            case 8: return "PLANK";
-            case 9: return "SAND";
-            case 10: return "STICK";
-            case 11: return "STONE";
-            default: return presentationIndex > 0 ? "#" + presentationIndex : "";
-        }
-    }
-
     private void publishHudState(int[] state) {
         if (hotbarViews == null || inventoryViews == null || state == null) return;
         int selected = state[0];
@@ -345,7 +325,7 @@ public final class GlesPreviewActivity extends Activity {
             for (int slot = 0; slot < 9; slot++) {
                 int itemIndex = state[1 + slot * 2];
                 int count = state[2 + slot * 2];
-                String label = itemLabel(itemIndex);
+                String label = HudItemLabels.label(itemIndex);
                 hotbarViews[slot].setText(count > 0
                         ? label + "\n" + count
                         : Integer.toString(slot + 1));
