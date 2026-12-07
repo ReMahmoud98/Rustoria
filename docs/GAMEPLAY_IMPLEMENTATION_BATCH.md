@@ -71,3 +71,12 @@ This checklist tracks implementation work before the next dedicated validation p
 - Added explicit external-world operations to `GameSession` for fixed-step ticking, ray targeting, mining, placement and atomic world/player snapshot construction.
 - Added `GameplayController::frame_with_world` and a regression test proving mining changes the supplied authoritative world rather than the session's legacy embedded copy.
 - This is an integration foundation only. The duplicate `GameSession.world` remains for compatibility, and Android has not yet been wired to the new frame entry point. See `docs/AUTHORITATIVE_WORLD_OWNERSHIP.md` for the required migration and acceptance tests.
+
+
+### First-person input and targeting integration
+
+- Added an allocation-free JNI gameplay-frame result path using one reusable Java direct ByteBuffer. Rust writes player position/orientation, tick, raycast target, interaction result and HUD flags into a fixed 12-float record.
+- The GLES preview now drives its first-person camera from the Rust player transform and recenters terrain streaming from the player's current chunk.
+- Added mobile touch controls for movement, jump, mining, placing, inventory, pause and resume. Touch state is consumed on the GL/session owner thread and cleared when the activity pauses.
+- Added a bounded reusable outline VBO to draw the current Rust raycast target as a wireframe block highlight.
+- These changes are source-integrated, not device-validated. The GLES surface is still a minimal flat-color renderer; textures/material atlas, hand/tool model, polished inventory/pause panels, real device interaction and physical ARMv7 performance tests remain outstanding.
