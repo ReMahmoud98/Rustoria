@@ -788,7 +788,8 @@ Status: the native gameplay path now uses ContentInventory for hotbar, mining, p
 - [x] Add owner-thread Java bridge methods backed by dedicated JNI exports for those bounded Rust operations.
 - [x] Extend both native ABI workflow symbol allowlists so ARMv7 and x86_64 checks verify the new JNI exports and matching Java declarations.
 - [x] Add a native-session regression covering the bridge operations against the session-owned base catalogue.
-- [ ] Android currently has bridge APIs but no player-facing crafting-grid controls. Add the 3x3 panel, recipe preview/output interaction, and inventory drag/tap routing before calling the feature playable end-to-end.
+- [x] Add a 3×3 Android crafting panel with Rust-backed recipe preview/output, tap-to-transfer full stacks into the first empty cell, per-cell return, and return-all. All native calls run on the GL/session owner thread.
+- [ ] Add drag-and-drop/partial-stack gestures, item textures, and save-schema support for an in-progress grid before considering crafting polished or fully persistent.
 
 
 Native crafting preview state: the owner-thread JNI bridge returns nine authoritative crafting-grid item/count pairs plus the matching recipe output pair. Android must render this snapshot rather than infer recipe validity from UI-side state.
