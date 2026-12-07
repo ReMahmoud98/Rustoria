@@ -89,7 +89,9 @@ pub fn encode_stable_chunk(
     for y in 0..CHUNK_HEIGHT {
         for z in 0..CHUNK_DEPTH {
             for x in 0..CHUNK_WIDTH {
-                let block = chunk.get(x, y, z).ok_or(StableChunkError::InvalidBlockCount)?;
+                let block = chunk
+                    .get(x, y, z)
+                    .ok_or(StableChunkError::InvalidBlockCount)?;
                 let key = registry
                     .key_for(block)
                     .ok_or(StableChunkError::UnknownBlockId(block.0))?;
