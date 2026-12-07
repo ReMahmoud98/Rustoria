@@ -14,7 +14,10 @@ impl ItemId {
     pub const AIR: Self = Self(0);
     pub const STONE: Self = Self(1);
     pub const DIRT: Self = Self(2);
-    pub const GRASS: Self = Self(3);\n    pub const OAK_LOG: Self = Self(4);\n    pub const OAK_PLANKS: Self = Self(5);\n    pub const STICK: Self = Self(6);
+    pub const GRASS: Self = Self(3);
+    pub const OAK_LOG: Self = Self(4);
+    pub const OAK_PLANKS: Self = Self(5);
+    pub const STICK: Self = Self(6);
 }
 
 /// Static gameplay metadata for one registered item.
