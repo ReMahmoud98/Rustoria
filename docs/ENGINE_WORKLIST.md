@@ -750,3 +750,17 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [ ] Run Rust format/check/Clippy/tests and Android JVM/native ABI checks after the session integration batch. APK packaging and device tests remain deferred.
 
 Status: these APIs are integration prerequisites only. The live native gameplay session still uses the legacy block inventory until the next batch wires the content inventory end-to-end.
+
+## Authoritative content inventory integration (2026-12-07)
+
+- [x] `GameSession` now owns an optional `ContentInventory`; newly created native sessions initialize it and legacy loaded sessions migrate their block inventory on activation through registered block-item bindings.
+- [x] Native gameplay frames now select hotbar slots from `ContentInventory`, mine blocks into stable item keys, place only items with registered block bindings, and publish renderer item-index/count snapshots from the live inventory.
+- [x] Mining reserves capacity on a cloned content inventory before editing the world; failed or unchanged world edits do not mutate the live inventory.
+- [x] Placement preflights item-to-block resolution and consumption on a clone before editing the world; non-block items are rejected without being consumed.
+- [x] Added RPLY v4 player-state save/load APIs and a committed-generation loader that accepts v4 directly and migrates v2/v3 through the explicit registry/mapping path.
+- [x] Native world snapshot commits now persist the authoritative content inventory as RPLY v4; native world loading restores it into the session.
+- [x] Added regression coverage for live content mining and non-block item preservation through RPLY v4 save/load.
+- [ ] Next integration batch: expose crafting-grid state and recipe execution through `GameSession`, then connect the Android HUD to stable item presentation metadata/textures rather than legacy block slots.
+- [ ] Add end-to-end native committed-generation tests for v2/v3 migration and v4 reload, then run the full Rust/Android JVM/ARMv7/x86_64 verification batch. APK packaging and device tests remain deferred.
+
+Status: the native gameplay path now uses ContentInventory for hotbar, mining, placement, JNI item snapshots, and RPLY v4 persistence. The legacy `Inventory` type remains only for compatibility APIs and older isolated gameplay paths; Android texture rendering still needs the next UI integration pass.
