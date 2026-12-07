@@ -1481,12 +1481,18 @@ mod tests {
         let mut runtime = TerrainRuntime::new(31, compact_config(), 8);
         runtime.mesh_queue = MeshBuildQueue::new(2);
         let expected: Vec<_> = (0..3).map(|x| ChunkPosition { x, z: 0 }).collect();
+        runtime.streaming.set_view_distance(4);
         runtime.streaming.refresh(ChunkPosition::default());
-        let tracked_jobs = runtime.streaming.take_generation_jobs(64);
-        for job in tracked_jobs {
-            let position = job.request.position;
-            assert!(runtime.streaming.complete_generation(&job));
-            assert!(runtime.streaming.mark_resident(position));
+        loop {
+            let tracked_jobs = runtime.streaming.take_generation_jobs(64);
+            if tracked_jobs.is_empty() {
+                break;
+            }
+            for job in tracked_jobs {
+                let position = job.request.position;
+                assert!(runtime.streaming.complete_generation(&job));
+                assert!(runtime.streaming.mark_resident(position));
+            }
         }
         for position in expected.iter().copied() {
             runtime
