@@ -120,10 +120,7 @@ impl WorldSnapshot {
 pub enum SnapshotBuildError {
     TooManyChunks { found: usize, maximum: usize },
     MissingChunk { position: ChunkPosition },
-    TotalChunkBytesExceeded {
-        found: usize,
-        maximum: usize,
-    },
+    TotalChunkBytesExceeded { found: usize, maximum: usize },
 }
 
 #[derive(Debug, PartialEq)]
