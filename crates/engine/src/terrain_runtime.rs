@@ -165,6 +165,8 @@ impl TerrainRuntime {
         config: StreamingConfig,
         mesh_budget: usize,
     ) -> Self {
+        let config = config.normalized();
+        let mesh_capacity = config.max_loaded_chunks.saturating_mul(5);
         Self {
             generation_workers: GenerationWorkerPool::new(generator),
             generation_jobs_in_flight: HashSet::with_capacity(
