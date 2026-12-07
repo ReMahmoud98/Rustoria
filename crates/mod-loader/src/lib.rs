@@ -61,10 +61,7 @@ impl ModRegistry {
     ///
     /// This check is intended to run before lifecycle callbacks are dispatched,
     /// so a package cannot execute under an undeclared or duplicate identity.
-    pub fn validate_instances(
-        &self,
-        mods: &[&dyn RustoriaMod],
-    ) -> Result<(), LoaderError> {
+    pub fn validate_instances(&self, mods: &[&dyn RustoriaMod]) -> Result<(), LoaderError> {
         let mut seen = BTreeSet::new();
         for game_mod in mods {
             let id = game_mod.id().as_str();
