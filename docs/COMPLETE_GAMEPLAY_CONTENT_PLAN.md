@@ -110,3 +110,12 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - Version-1 terrain-only metadata remains readable. Loading a v1 world supplies safe Survival/Normal defaults and the next successful save writes v2.
 - Hardcore configuration cannot be toggled after world creation through the session API. A recorded Hardcore death lock cannot be cleared, and a dead Hardcore player cannot be revived through the player-state update API.
 - Save/reopen and legacy migration regression tests have been added but are not yet run. Android SAF process-death/migration tests remain outstanding.
+
+
+## Player movement foundation
+
+- WorldSession now advances the session-owned player using normalized strafe/forward input, jump, gravity, and terminal velocity.
+- Collision uses a bounded player AABB and sub-stepped axis movement against loaded non-air blocks.
+- Missing chunks are treated as solid boundaries until the streaming/runtime integration supplies them, avoiding falls through ungenerated terrain.
+- Movement updates position/velocity in the same version-2 world metadata record and marks the session dirty for saving.
+- Android touch input, camera look, terrain prefetch/streaming integration, hunger/exhaustion, and entity collision remain future work.
