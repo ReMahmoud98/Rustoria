@@ -150,6 +150,13 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return result == 1 ? gameplayState : null;
     }
 
+    /** Returns nine grid [item index, count] pairs and one recipe-output pair. */
+    public synchronized int[] craftingState() {
+        requireOwnerThread();
+        int[] state = nativeCraftingState(requireHandle());
+        return state != null && state.length == 20 ? state : new int[20];
+    }
+
     /** Moves an inventory stack into the temporary 3x3 crafting grid. */
     public synchronized boolean moveInventoryToCrafting(int inventorySlot, int gridSlot, int amount) {
         requireOwnerThread();
@@ -198,6 +205,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
             float lookDx, float lookDy, boolean jump, boolean mine, boolean place,
             boolean pausePressed, boolean inventoryPressed, boolean resumePressed,
             int hotbarSlot, float deltaSeconds, java.nio.ByteBuffer stateOutput);
+    private static native int[] nativeCraftingState(long handle);
     private static native int nativeMoveInventoryToCrafting(long handle, int inventorySlot, int gridSlot, int amount);
     private static native int nativeReturnCraftingSlot(long handle, int gridSlot);
     private static native int nativeReturnAllCrafting(long handle);
