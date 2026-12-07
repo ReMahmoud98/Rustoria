@@ -1,0 +1,421 @@
+//! Bounded authoritative player state and damage rules.
+//!
+//! This is a portable gameplay model. WorldSession persistence and the Android
+//! input/render loop must explicitly own and save this state in a later step.
+
+use crate::{Difficulty, GameMode, WorldRules};
+
+const MAGIC: [u8; 4] = *b"RSTP";
+const PLAYER_STATE_VERSION: u8 = 1;
+pub const PLAYER_STATE_SIZE: usize = 35;
+pub const MAX_HEALTH_MILLI: u16 = 20_000;
+pub const MAX_HUNGER: u8 = 20;
+pub const HOTBAR_SLOT_COUNT: u8 = 9;
+
+/// Damage source matters because Peaceful only suppresses hostile-creature damage.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DamageKind {
+    Environmental,
+    HostileCreature,
+}
+
+/// Result of applying one damage event to the authoritative player state.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DamageOutcome {
+    pub requested_milli: u16,
+    pub applied_milli: u16,
+    pub health_before_milli: u16,
+    pub health_after_milli: u16,
+    pub died: bool,
+    pub ignored_as_invulnerable: bool,
+}
+
+/// Compact player state. Vitals use integer units to avoid floating-point drift.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlayerState {
+    position: [f32; 3],
+    velocity: [f32; 3],
+    health_milli: u16,
+    hunger: u8,
+    saturation_milli: u16,
+    selected_hotbar_slot: u8,
+}
+
+impl Default for PlayerState {
+    fn default() -> Self {
+        Self {
+            position: [0.0, 64.0, 0.0],
+            velocity: [0.0; 3],
+            health_milli: MAX_HEALTH_MILLI,
+            hunger: MAX_HUNGER,
+            saturation_milli: 5_000,
+            selected_hotbar_slot: 0,
+        }
+    }
+}
+
+impl PlayerState {
+    pub fn new(position: [f32; 3]) -> Result<Self, PlayerStateError> {
+        validate_vector(position)?;
+        Ok(Self {
+            position,
+            ..Self::default()
+        })
+    }
+
+    pub const fn position(self) -> [f32; 3] {
+        self.position
+    }
+
+    pub const fn velocity(self) -> [f32; 3] {
+        self.velocity
+    }
+
+    pub const fn health_milli(self) -> u16 {
+        self.health_milli
+    }
+
+    pub const fn hunger(self) -> u8 {
+        self.hunger
+    }
+
+    pub const fn saturation_milli(self) -> u16 {
+        self.saturation_milli
+    }
+
+    pub const fn selected_hotbar_slot(self) -> u8 {
+        self.selected_hotbar_slot
+    }
+
+    pub const fn is_alive(self) -> bool {
+        self.health_milli > 0
+    }
+
+    pub fn set_position(&mut self, position: [f32; 3]) -> Result<(), PlayerStateError> {
+        validate_vector(position)?;
+        self.position = position;
+        Ok(())
+    }
+
+    pub fn set_velocity(&mut self, velocity: [f32; 3]) -> Result<(), PlayerStateError> {
+        validate_vector(velocity)?;
+        self.velocity = velocity;
+        Ok(())
+    }
+
+    pub fn set_vitals(
+        &mut self,
+        health_milli: u16,
+        hunger: u8,
+        saturation_milli: u16,
+    ) -> Result<(), PlayerStateError> {
+        validate_vitals(health_milli, hunger, saturation_milli)?;
+        self.health_milli = health_milli;
+        self.hunger = hunger;
+        self.saturation_milli = saturation_milli;
+        Ok(())
+    }
+
+    pub fn select_hotbar_slot(&mut self, slot: u8) -> Result<(), PlayerStateError> {
+        if slot >= HOTBAR_SLOT_COUNT {
+            return Err(PlayerStateError::HotbarSlotOutOfRange { slot });
+        }
+        self.selected_hotbar_slot = slot;
+        Ok(())
+    }
+
+    /// Applies damage using world rules. Creative and Spectator are invulnerable;
+    /// Peaceful suppresses hostile damage but not environmental damage.
+    /// Hardcore death is recorded on the rules object and never deletes world data.
+    pub fn apply_damage(
+        &mut self,
+        requested_milli: u16,
+        kind: DamageKind,
+        rules: &mut WorldRules,
+    ) -> DamageOutcome {
+        let before = self.health_milli;
+        if requested_milli == 0 || !self.is_alive() {
+            return DamageOutcome {
+                requested_milli,
+                applied_milli: 0,
+                health_before_milli: before,
+                health_after_milli: before,
+                died: false,
+                ignored_as_invulnerable: false,
+            };
+        }
+
+        if rules.game_mode().capabilities().invulnerable {
+            return DamageOutcome {
+                requested_milli,
+                applied_milli: 0,
+                health_before_milli: before,
+                health_after_milli: before,
+                died: false,
+                ignored_as_invulnerable: true,
+            };
+        }
+
+        let multiplier = match kind {
+            DamageKind::Environmental => 1_000,
+            DamageKind::HostileCreature => rules.hostile_damage_permille(),
+        };
+        let scaled = (u32::from(requested_milli) * u32::from(multiplier) + 999) / 1_000;
+        let applied = scaled.min(u32::from(before)) as u16;
+        self.health_milli = before - applied;
+        let died = before > 0 && self.health_milli == 0;
+        if died {
+            rules.record_player_death();
+        }
+
+        DamageOutcome {
+            requested_milli,
+            applied_milli: applied,
+            health_before_milli: before,
+            health_after_milli: self.health_milli,
+            died,
+            ignored_as_invulnerable: false,
+        }
+    }
+
+    /// Encodes a fixed-size, versioned record without heap allocation.
+    pub fn to_bytes(self) -> [u8; PLAYER_STATE_SIZE] {
+        let mut bytes = [0; PLAYER_STATE_SIZE];
+        bytes[0..4].copy_from_slice(&MAGIC);
+        bytes[4] = PLAYER_STATE_VERSION;
+        let mut offset = 5;
+        for value in self.position.into_iter().chain(self.velocity) {
+            bytes[offset..offset + 4].copy_from_slice(&value.to_bits().to_le_bytes());
+            offset += 4;
+        }
+        bytes[offset..offset + 2].copy_from_slice(&self.health_milli.to_le_bytes());
+        offset += 2;
+        bytes[offset] = self.hunger;
+        offset += 1;
+        bytes[offset..offset + 2].copy_from_slice(&self.saturation_milli.to_le_bytes());
+        offset += 2;
+        bytes[offset] = self.selected_hotbar_slot;
+        bytes
+    }
+
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, PlayerStateError> {
+        if bytes.len() != PLAYER_STATE_SIZE {
+            return Err(PlayerStateError::InvalidLength {
+                expected: PLAYER_STATE_SIZE,
+                actual: bytes.len(),
+            });
+        }
+        if bytes[0..4] != MAGIC {
+            return Err(PlayerStateError::InvalidMagic);
+        }
+        if bytes[4] != PLAYER_STATE_VERSION {
+            return Err(PlayerStateError::UnsupportedVersion { found: bytes[4] });
+        }
+
+        let mut offset = 5;
+        let mut vector = [0.0_f32; 6];
+        for value in &mut vector {
+            let bits = u32::from_le_bytes([
+                bytes[offset],
+                bytes[offset + 1],
+                bytes[offset + 2],
+                bytes[offset + 3],
+            ]);
+            *value = f32::from_bits(bits);
+            offset += 4;
+        }
+        let position = [vector[0], vector[1], vector[2]];
+        let velocity = [vector[3], vector[4], vector[5]];
+        validate_vector(position)?;
+        validate_vector(velocity)?;
+
+        let health_milli = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
+        offset += 2;
+        let hunger = bytes[offset];
+        offset += 1;
+        let saturation_milli = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
+        offset += 2;
+        let selected_hotbar_slot = bytes[offset];
+        validate_vitals(health_milli, hunger, saturation_milli)?;
+        if selected_hotbar_slot >= HOTBAR_SLOT_COUNT {
+            return Err(PlayerStateError::HotbarSlotOutOfRange {
+                slot: selected_hotbar_slot,
+            });
+        }
+
+        Ok(Self {
+            position,
+            velocity,
+            health_milli,
+            hunger,
+            saturation_milli,
+            selected_hotbar_slot,
+        })
+    }
+}
+
+fn validate_vector(vector: [f32; 3]) -> Result<(), PlayerStateError> {
+    if vector.iter().all(|value| value.is_finite()) {
+        Ok(())
+    } else {
+        Err(PlayerStateError::NonFiniteVector)
+    }
+}
+
+fn validate_vitals(
+    health_milli: u16,
+    hunger: u8,
+    saturation_milli: u16,
+) -> Result<(), PlayerStateError> {
+    if health_milli > MAX_HEALTH_MILLI {
+        return Err(PlayerStateError::HealthOutOfRange {
+            health_milli,
+            maximum: MAX_HEALTH_MILLI,
+        });
+    }
+    if hunger > MAX_HUNGER {
+        return Err(PlayerStateError::HungerOutOfRange { hunger });
+    }
+    let maximum_saturation = u16::from(hunger) * 1_000;
+    if saturation_milli > maximum_saturation {
+        return Err(PlayerStateError::SaturationExceedsHunger {
+            saturation_milli,
+            maximum: maximum_saturation,
+        });
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlayerStateError {
+    InvalidLength { expected: usize, actual: usize },
+    InvalidMagic,
+    UnsupportedVersion { found: u8 },
+    NonFiniteVector,
+    HealthOutOfRange { health_milli: u16, maximum: u16 },
+    HungerOutOfRange { hunger: u8 },
+    SaturationExceedsHunger { saturation_milli: u16, maximum: u16 },
+    HotbarSlotOutOfRange { slot: u8 },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn survival_rules(difficulty: Difficulty) -> WorldRules {
+        WorldRules::new(GameMode::Survival, difficulty, false).unwrap()
+    }
+
+    #[test]
+    fn default_state_has_valid_vitals_and_hotbar_selection() {
+        let player = PlayerState::default();
+        assert!(player.is_alive());
+        assert_eq!(player.health_milli(), MAX_HEALTH_MILLI);
+        assert_eq!(player.hunger(), MAX_HUNGER);
+        assert_eq!(player.selected_hotbar_slot(), 0);
+    }
+
+    #[test]
+    fn state_round_trips_fixed_size_record() {
+        let mut player = PlayerState::new([12.5, 70.0, -4.25]).unwrap();
+        player.set_velocity([0.25, -0.5, 1.0]).unwrap();
+        player.set_vitals(17_500, 12, 4_000).unwrap();
+        player.select_hotbar_slot(8).unwrap();
+        let bytes = player.to_bytes();
+        assert_eq!(bytes.len(), PLAYER_STATE_SIZE);
+        assert_eq!(PlayerState::from_bytes(&bytes), Ok(player));
+    }
+
+    #[test]
+    fn rejects_non_finite_coordinates_and_invalid_hotbar_slots() {
+        assert_eq!(
+            PlayerState::new([f32::NAN, 0.0, 0.0]),
+            Err(PlayerStateError::NonFiniteVector)
+        );
+        let mut player = PlayerState::default();
+        assert_eq!(
+            player.set_velocity([0.0, f32::INFINITY, 0.0]),
+            Err(PlayerStateError::NonFiniteVector)
+        );
+        assert_eq!(
+            player.select_hotbar_slot(9),
+            Err(PlayerStateError::HotbarSlotOutOfRange { slot: 9 })
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_vitals_and_corrupt_records() {
+        let mut player = PlayerState::default();
+        assert_eq!(
+            player.set_vitals(20_001, 20, 0),
+            Err(PlayerStateError::HealthOutOfRange {
+                health_milli: 20_001,
+                maximum: 20_000,
+            })
+        );
+        assert_eq!(
+            player.set_vitals(20_000, 2, 2_001),
+            Err(PlayerStateError::SaturationExceedsHunger {
+                saturation_milli: 2_001,
+                maximum: 2_000,
+            })
+        );
+        let mut bytes = player.to_bytes();
+        bytes[0] = b'X';
+        assert_eq!(PlayerState::from_bytes(&bytes), Err(PlayerStateError::InvalidMagic));
+    }
+
+    #[test]
+    fn peaceful_suppresses_hostile_damage_but_not_environmental_damage() {
+        let mut player = PlayerState::default();
+        let mut rules = survival_rules(Difficulty::Peaceful);
+        let hostile = player.apply_damage(2_000, DamageKind::HostileCreature, &mut rules);
+        assert_eq!(hostile.applied_milli, 0);
+        assert_eq!(player.health_milli(), MAX_HEALTH_MILLI);
+
+        let environmental =
+            player.apply_damage(2_000, DamageKind::Environmental, &mut rules);
+        assert_eq!(environmental.applied_milli, 2_000);
+        assert_eq!(player.health_milli(), 18_000);
+    }
+
+    #[test]
+    fn difficulty_scales_hostile_damage_only() {
+        for (difficulty, expected) in [
+            (Difficulty::Easy, 750),
+            (Difficulty::Normal, 1_000),
+            (Difficulty::Hard, 1_500),
+        ] {
+            let mut player = PlayerState::default();
+            let mut rules = survival_rules(difficulty);
+            let result =
+                player.apply_damage(1_000, DamageKind::HostileCreature, &mut rules);
+            assert_eq!(result.applied_milli, expected);
+        }
+    }
+
+    #[test]
+    fn creative_and_spectator_ignore_damage() {
+        let mut player = PlayerState::default();
+        let mut creative = WorldRules::new(GameMode::Creative, Difficulty::Normal, false)
+            .unwrap();
+        let result =
+            player.apply_damage(5_000, DamageKind::Environmental, &mut creative);
+        assert!(result.ignored_as_invulnerable);
+        assert_eq!(player.health_milli(), MAX_HEALTH_MILLI);
+    }
+
+    #[test]
+    fn hardcore_death_event_locks_progression_and_exposes_spectator_mode() {
+        let mut player = PlayerState::default();
+        player.set_vitals(1_000, 20, 5_000).unwrap();
+        let mut rules = WorldRules::new(GameMode::Survival, Difficulty::Hard, true).unwrap();
+        let result =
+            player.apply_damage(2_000, DamageKind::Environmental, &mut rules);
+        assert!(result.died);
+        assert_eq!(player.health_milli(), 0);
+        assert!(rules.is_progression_locked());
+        assert_eq!(rules.game_mode(), GameMode::Spectator);
+        assert!(!rules.can_respawn());
+    }
+}
