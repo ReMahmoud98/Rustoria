@@ -392,7 +392,7 @@ mod tests {
         assert_eq!(second.job.reason, SaveReason::Autosave);
         assert_eq!(second.snapshot.generation, 2);
         assert!(session.world_session().is_dirty());
-        assert!(session.finish_save(second, false).unwrap().succeeded == false);
+        assert!(!session.finish_save(second, false).unwrap().succeeded);
         assert!(session.world_session().is_dirty());
         assert!(session.save_queue.is_idle());
     }
