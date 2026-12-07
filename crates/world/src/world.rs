@@ -478,7 +478,10 @@ mod tests {
         assert_eq!(world.get_block(15, 2, 0), Some(Block::STONE));
         assert_eq!(world.get_block(16, 2, 0), Some(Block::DIRT));
         assert_eq!(world.dirty_chunk_count(), 2);
-        assert_eq!(world.allocated_block_bytes(), 2 * CHUNK_WIDTH * 16 * 64 * 2);
+        assert_eq!(
+            world.allocated_block_bytes(),
+            2 * CHUNK_WIDTH * CHUNK_DEPTH * CHUNK_HEIGHT * std::mem::size_of::<Block>()
+        );
     }
 
     #[test]
