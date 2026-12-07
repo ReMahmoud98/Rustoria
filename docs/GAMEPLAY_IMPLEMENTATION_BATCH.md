@@ -80,3 +80,10 @@ This checklist tracks implementation work before the next dedicated validation p
 - Added mobile touch controls for movement, jump, mining, placing, inventory, pause and resume. Touch state is consumed on the GL/session owner thread and cleared when the activity pauses.
 - Added a bounded reusable outline VBO to draw the current Rust raycast target as a wireframe block highlight.
 - These changes are source-integrated, not device-validated. The GLES surface is still a minimal flat-color renderer; textures/material atlas, hand/tool model, polished inventory/pause panels, real device interaction and physical ARMv7 performance tests remain outstanding.
+
+
+### Runtime-backed validation checkpoint
+
+- `NativeTerrainSession` now exposes `build_gameplay_save_snapshot`, which builds the player/world snapshot from `TerrainRuntime::world()`, not the legacy session copy.
+- The native-session integration test loads a streamed chunk, verifies player gravity/collision against that chunk, mines and places through the runtime edit path, and decodes the resulting snapshot to verify the edited block and player save are both present.
+- CI checkpoint `47773431958` passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM tests and Java compilation, ARMv7/x86_64 native builds, and JNI/ELF export verification. APK packaging was skipped; physical-device behavior is not yet verified.
