@@ -13,9 +13,12 @@ This is a feature-parity direction, not a promise to reproduce Minecraft's propr
 - Explicit display keys/names, stack limits, and optional block mappings.
 - Validated `ItemStack` construction, empty-stack representation, remaining capacity, and safe merge checks.
 - Stable numeric identifiers for Survival, Creative, Adventure, and Spectator, plus baseline capability flags and checked decoding of persisted mode values.
+- Stable difficulty identifiers for Peaceful, Easy, Normal, and Hard, with baseline gameplay capability values.
+- Versioned per-world rules encoding for game mode, difficulty, Hardcore flag, and Hardcore death-lock state.
+- Hardcore creation rules enforce Survival + Hard; after player death, normal progression/respawn/world editing are locked and the effective mode becomes Spectator. The world data is retained and is not deleted.
 - Unit tests added for registry uniqueness, block mapping, stack bounds, stack merging, and mode capability/ID rules.
 
-This is only the first data foundation. It is not yet a complete item set, inventory, crafting system, integrated player-mode runtime, or player-facing interface. The mode capabilities are definitions only until player actions are routed through them. Tests have not been run.
+This is only the first data foundation. It is not yet a complete item set, inventory, crafting system, integrated player-mode runtime, or player-facing interface. Difficulty effects and Hardcore state are definitions only until connected to the player, creature, damage, save, and respawn systems. Tests have not been run.
 
 ## System architecture target
 
@@ -36,6 +39,13 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - Ingredient matching is deterministic and independent of screen layout.
 - Validate missing item IDs, impossible counts, empty outputs, and duplicate recipe identifiers.
 - Crafting UI previews only recipes that the engine confirms can be crafted.
+
+### Difficulty and Hardcore
+- Peaceful: no hostile creature spawning, no hunger, and no incoming damage under the baseline rules.
+- Easy, Normal, Hard: increasing incoming-damage multipliers (0.75x, 1.0x, 1.5x) and hostile creature/hunger systems enabled.
+- Hardcore is a world-creation rule, not a fifth game mode: Survival + Hard are mandatory.
+- On death, Hardcore progression is locked and the effective view mode becomes Spectator. Keep the world files intact; do not silently delete or overwrite the world.
+- Persist and validate the Hardcore lock in the versioned world-rules record. The player-death event and durable world-save integration remain future work.
 
 ### Game modes
 - Survival: resource collection, crafting progression, health/hunger and normal world interaction.
