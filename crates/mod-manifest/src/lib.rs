@@ -10,7 +10,10 @@ use rustoria_mod_api::ModApiVersion;
 pub const MANIFEST_FORMAT_VERSION: u16 = 1;
 pub const MAX_ID_LENGTH: usize = 64;
 pub const MAX_NAME_LENGTH: usize = 96;
+pub const MAX_VERSION_LENGTH: usize = 32;
+pub const MAX_TARGET_LENGTH: usize = 48;
 pub const MAX_LIBRARY_PATH_LENGTH: usize = 160;
+pub const MAX_DEPENDENCIES: usize = 128;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ModManifest {
@@ -29,6 +32,7 @@ pub enum ManifestError {
     FieldTooLong,
     InvalidId,
     InvalidDependencyId,
+    SelfDependency,
     InvalidLibraryPath,
     InvalidTarget,
     TooManyDependencies,
@@ -47,6 +51,8 @@ impl ModManifest {
         }
         if self.id.len() > MAX_ID_LENGTH
             || self.name.len() > MAX_NAME_LENGTH
+            || self.version.len() > MAX_VERSION_LENGTH
+            || self.minecraft_target.len() > MAX_TARGET_LENGTH
             || self.library.len() > MAX_LIBRARY_PATH_LENGTH
         {
             return Err(ManifestError::FieldTooLong);
@@ -59,19 +65,29 @@ impl ModManifest {
         }
         let path = self.library.as_str();
         if path.starts_with('/')
-            || path.contains("..")
             || path.contains('\\')
             || !path.ends_with(".wasm")
-            || path.split('/').any(|part| part.is_empty())
+            || path.split('/').any(|part| {
+                part.is_empty()
+                    || part == "."
+                    || part == ".."
+                    || part.starts_with('.')
+                    || !part
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-' || b == b'.')
+            })
         {
             return Err(ManifestError::InvalidLibraryPath);
         }
-        if self.dependencies.len() > 128 {
+        if self.dependencies.len() > MAX_DEPENDENCIES {
             return Err(ManifestError::TooManyDependencies);
         }
         for (i, dep) in self.dependencies.iter().enumerate() {
             if !is_valid_id(dep) {
                 return Err(ManifestError::InvalidDependencyId);
+            }
+            if dep == &self.id {
+                return Err(ManifestError::SelfDependency);
             }
             if self.dependencies[..i].iter().any(|prior| prior == dep) {
                 return Err(ManifestError::DuplicateDependency);
@@ -115,6 +131,52 @@ mod tests {
         let mut m = valid();
         m.library = "../outside.wasm".into();
         assert_eq!(m.validate(), Err(ManifestError::InvalidLibraryPath));
+    }
+
+    #[test]
+    fn rejects_absolute_and_platform_specific_library_paths() {
+        let mut m = valid();
+        for path in ["/mods/sample.wasm", "C:/mods/sample.wasm", "mods\\sample.wasm"] {
+            m.library = path.into();
+            assert_eq!(m.validate(), Err(ManifestError::InvalidLibraryPath));
+        }
+    }
+
+    #[test]
+    fn rejects_dot_segments_and_empty_library_path_segments() {
+        let mut m = valid();
+        for path in [
+            "mods/./sample.wasm",
+            "mods/../sample.wasm",
+            "mods//sample.wasm",
+            "./sample.wasm",
+        ] {
+            m.library = path.into();
+            assert_eq!(m.validate(), Err(ManifestError::InvalidLibraryPath));
+        }
+    }
+
+    #[test]
+    fn rejects_self_dependency() {
+        let mut m = valid();
+        m.dependencies = vec![m.id.clone()];
+        assert_eq!(m.validate(), Err(ManifestError::SelfDependency));
+    }
+
+    #[test]
+    fn rejects_too_many_dependencies() {
+        let mut m = valid();
+        m.dependencies = (0..=MAX_DEPENDENCIES)
+            .map(|index| format!("dependency_{index}"))
+            .collect();
+        assert_eq!(m.validate(), Err(ManifestError::TooManyDependencies));
+    }
+
+    #[test]
+    fn rejects_oversized_version_field() {
+        let mut m = valid();
+        m.version = "v".repeat(MAX_VERSION_LENGTH + 1);
+        assert_eq!(m.validate(), Err(ManifestError::FieldTooLong));
     }
 
     #[test]
