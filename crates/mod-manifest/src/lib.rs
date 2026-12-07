@@ -6,9 +6,9 @@
 
 #![forbid(unsafe_code)]
 
-use rustoria_mod_api::ModApiVersion;
+use rustoria_mod_api::{ModApiVersion, ModCapabilities};
 
-pub const MANIFEST_FORMAT_VERSION: u16 = 1;
+pub const MANIFEST_FORMAT_VERSION: u16 = 2;
 pub const MAX_ID_LENGTH: usize = 64;
 pub const MAX_NAME_LENGTH: usize = 96;
 pub const MAX_VERSION_LENGTH: usize = 32;
@@ -17,7 +17,8 @@ pub const MAX_LIBRARY_PATH_LENGTH: usize = 160;
 pub const MAX_DEPENDENCIES: usize = 128;
 pub const MAX_MANIFEST_BYTES: usize = 16 * 1024;
 const MAGIC: &[u8; 4] = b"RSMF";
-const HEADER_SIZE: usize = 4 + 2 + 5 + 4 + 2;
+const LEGACY_HEADER_SIZE: usize = 4 + 2 + 5 + 4 + 2;
+const HEADER_SIZE: usize = LEGACY_HEADER_SIZE + 4;
 const CHECKSUM_SIZE: usize = 4;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -29,6 +30,8 @@ pub struct ModManifest {
     pub api: ModApiVersion,
     pub library: String,
     pub dependencies: Vec<String>,
+    /// Host permissions requested by this package; no request is auto-granted.
+    pub requested_capabilities: ModCapabilities,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -47,6 +50,7 @@ pub enum ManifestError {
     UnsupportedVersion,
     InvalidChecksum,
     InvalidEncoding,
+    UnknownCapability,
 }
 
 impl ModManifest {
@@ -72,6 +76,7 @@ impl ModManifest {
                 .map_err(|_| ManifestError::TooManyDependencies)?
                 .to_le_bytes(),
         );
+        bytes.extend_from_slice(&self.requested_capabilities.bits().to_le_bytes());
         for field in [
             self.id.as_bytes(),
             self.name.as_bytes(),
@@ -96,13 +101,14 @@ impl ModManifest {
     /// Decodes a bounded manifest and runs the same path/identifier checks used
     /// by registration. No package library is opened during metadata decoding.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, ManifestError> {
-        if bytes.len() < HEADER_SIZE + CHECKSUM_SIZE || bytes.len() > MAX_MANIFEST_BYTES {
+        if bytes.len() < LEGACY_HEADER_SIZE + CHECKSUM_SIZE || bytes.len() > MAX_MANIFEST_BYTES {
             return Err(ManifestError::InvalidLength);
         }
         if &bytes[..4] != MAGIC {
             return Err(ManifestError::InvalidMagic);
         }
-        if u16::from_le_bytes([bytes[4], bytes[5]]) != MANIFEST_FORMAT_VERSION {
+        let version = u16::from_le_bytes([bytes[4], bytes[5]]);
+        if version != 1 && version != MANIFEST_FORMAT_VERSION {
             return Err(ManifestError::UnsupportedVersion);
         }
         let payload_end = bytes.len() - CHECKSUM_SIZE;
@@ -121,10 +127,16 @@ impl ModManifest {
             minor: u16::from_le_bytes([bytes[13], bytes[14]]),
         };
         let dependency_count = u16::from_le_bytes([bytes[15], bytes[16]]) as usize;
+        let requested_capabilities = if version == 1 {
+            ModCapabilities::NONE
+        } else {
+            let bits = u32::from_le_bytes(bytes[17..21].try_into().map_err(|_| ManifestError::InvalidLength)?);
+            ModCapabilities::from_bits(bits).ok_or(ManifestError::UnknownCapability)?
+        };
         if dependency_count > MAX_DEPENDENCIES {
             return Err(ManifestError::TooManyDependencies);
         }
-        let mut cursor = HEADER_SIZE;
+        let mut cursor = if version == 1 { LEGACY_HEADER_SIZE } else { HEADER_SIZE };
         let mut fields = Vec::with_capacity(5);
         for length in lengths {
             let end = cursor
@@ -166,6 +178,7 @@ impl ModManifest {
             library: fields.remove(0),
             api,
             dependencies,
+            requested_capabilities,
         };
         manifest.validate()?;
         Ok(manifest)
@@ -258,6 +271,7 @@ mod tests {
             api: ModApiVersion::CURRENT,
             library: "bin/sample_mod.wasm".into(),
             dependencies: vec![],
+            requested_capabilities: ModCapabilities::NONE,
         }
     }
 
@@ -289,6 +303,27 @@ mod tests {
             ModManifest::from_bytes(&bytes),
             Err(ManifestError::InvalidLength)
         );
+    }
+
+    #[test]
+    fn v1_manifests_remain_readable_with_no_implicit_permissions() {
+        let mut bytes = valid().to_bytes().unwrap();
+        bytes.drain(17..21);
+        bytes[4..6].copy_from_slice(&1u16.to_le_bytes());
+        let payload_end = bytes.len() - CHECKSUM_SIZE;
+        let checksum = checksum32(&bytes[..payload_end]);
+        bytes[payload_end..].copy_from_slice(&checksum.to_le_bytes());
+        let decoded = ModManifest::from_bytes(&bytes).unwrap();
+        assert_eq!(decoded.requested_capabilities, ModCapabilities::NONE);
+    }
+
+    #[test]
+    fn v2_round_trip_preserves_requested_capabilities() {
+        let mut manifest = valid();
+        manifest.requested_capabilities = ModCapabilities::WORLD_READ
+            .union(ModCapabilities::CONTENT_REGISTER);
+        let decoded = ModManifest::from_bytes(&manifest.to_bytes().unwrap()).unwrap();
+        assert_eq!(decoded, manifest);
     }
 
     #[test]
