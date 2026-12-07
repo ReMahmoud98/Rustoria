@@ -111,7 +111,7 @@ The Rust core now exposes `WorldSession::open`, which implements the rules below
 
 Rust tests now cover manifest precedence, legacy import followed by generation-one commit, unchanged legacy files after import, and refusal to fall back when a present manifest is corrupt.
 
-The Android Java adapter already exposes both legacy and generation-scoped document operations. The Rust JNI layer currently has separate adapter structs for the two traits; implementation should consolidate or coordinate them so one world-scoped transaction lock protects open/migration/save operations without nested-lock deadlocks.
+The Android Java adapter already exposes both legacy and generation-scoped document operations. `JniWorldStorage` now implements both `WorldStorage` and `GenerationWorldStorage`; both transaction hooks use the same Java `beginWorldTransaction` / `endWorldTransaction` lock. `WorldSession::open` holds the generation transaction across manifest inspection and legacy import, calling the unlocked legacy loader to avoid nested-lock deadlocks. The native world-list open/save lifecycle and background save worker are still not wired to this adapter.
 
 ## Save threading and revision acknowledgement
 
