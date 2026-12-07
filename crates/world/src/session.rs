@@ -252,7 +252,6 @@ impl WorldSession {
         Ok(outcome)
     }
 
-
     /// Advances the session-owned player against loaded world blocks and marks
     /// the save generation dirty when position or velocity changes.
     pub fn step_player_movement(
@@ -961,5 +960,4 @@ mod tests {
             ))
         );
     }
-
 }
