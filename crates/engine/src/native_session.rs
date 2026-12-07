@@ -7,8 +7,9 @@
 use std::collections::{HashMap, VecDeque};
 
 use rustoria_gameplay::{
-    GameFrameInput, GameFrameReport, GameplayController, GameSession, Vec3,
+    GameFrameInput, GameFrameReport, GameplayController, Vec3,
 };
+use rustoria_gameplay::session::GameSession;
 use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig, World};
 
 use crate::{
