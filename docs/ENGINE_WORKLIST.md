@@ -687,3 +687,14 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [x] Android JVM storage/SAF tests passed; ARMv7 and x86_64 native ABI/ELF/JNI checks passed; APK packaging remained skipped.
 
 **Remaining integration gate:** GameSession still owns the block-only Inventory, so the new RPLY v4 format is currently a validated save API, not yet the session's automatic save/load format. Next: move session inventory operations to ContentInventory, wire v4 save/load through NativeTerrainSession, and keep v2/v3 loading as explicit backward-compatibility paths.
+
+
+## Session-to-v4 migration bridge (2026-12-07)
+
+- [x] Add an explicit `GameSession::migrate_block_inventory_to_content_save` boundary that converts the current legacy block inventory into the RPLY v4 `ContentPlayerSave` model using caller-supplied block and item registries.
+- [x] Add regression coverage for v4 encode/decode of a registered placeable item, preservation of player/tick/survival/hotbar state, and non-mutating conversion semantics.
+- [x] Add a fail-closed regression for an occupied legacy block with no registered item binding; the live session inventory remains unchanged.
+- [ ] Do not switch NativeTerrainSession's committed save format yet: the live GameSession inventory is still block-only and the committed loader still handles v2/v3 only. The next integration step must add a v4-aware committed load path that can restore all registered item types without coercing non-block items into blocks, while retaining v2/v3 migration.
+- [ ] Run formatting, workspace check, Clippy, and full Rust tests after this implementation batch. Android JVM/native ABI CI remains required after Rust integration; APK packaging and device testing remain deferred.
+
+**Current status:** source bridge committed as `6f611d45e24fe61ffb6ae5cffdd9d2253e7da77d`. This is a tested-in-source candidate pending CI; no test result is claimed yet. RPLY v4 is still not the automatic NativeTerrainSession save/load format.
