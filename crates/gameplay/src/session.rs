@@ -11,8 +11,11 @@ use crate::{
     tick_player, BlockHit, PlayerInput, PlayerState, SimulationClock, Vec3,
     SIMULATION_STEP_SECONDS,
 };
-use rustoria_content_registry::stable_chunk::{decode_stable_chunk, StableChunkError};
-use rustoria_content_registry::{build_stable_world_snapshot, BlockRegistry, StableWorldSnapshotBuildError, FIRST_MOD_BLOCK_ID};
+use rustoria_content_registry::stable_chunk::{
+    build_stable_world_snapshot, decode_stable_chunk, StableChunkError,
+    StableWorldSnapshotBuildError,
+};
+use rustoria_content_registry::{BlockRegistry, FIRST_MOD_BLOCK_ID};
 use rustoria_world::{
     load_committed_snapshot_bytes_with_player, Block, BlockEditError, BlockEditOutcome,
     Chunk, ChunkCodecError, GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError, World,
