@@ -734,7 +734,10 @@ mod tests {
             .migrate_block_inventory_to_content_save(&content.blocks, &content.items)
             .unwrap();
         let bytes = migrated.encode().unwrap();
-        assert_eq!(u16::from_le_bytes([bytes[4], bytes[5]]), ContentPlayerSave::VERSION);
+        assert_eq!(
+            u16::from_le_bytes([bytes[4], bytes[5]]),
+            ContentPlayerSave::VERSION
+        );
         let restored = ContentPlayerSave::decode(&bytes, &content.items).unwrap();
         assert_eq!(restored.player, game.player());
         assert_eq!(restored.tick, game.tick_number());
