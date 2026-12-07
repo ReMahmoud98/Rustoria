@@ -80,7 +80,8 @@ pub use transaction::{
     SnapshotBuildError, SnapshotCommitError, SnapshotLoadError, WorldSnapshot, MAX_SNAPSHOT_CHUNKS,
 };
 pub use world::{
-    BlockEditError, BlockEditImpact, BlockEditOutcome, BlockEditResult, ChunkTopologyImpact, World,
+    BlockEditError, BlockEditImpact, BlockEditOutcome, BlockEditResult, BlockRaycastError,
+    BlockRaycastHit, ChunkTopologyImpact, World,
 };
 pub use world_rules::{
     Difficulty, DifficultyCapabilities, InvalidDifficulty, InvalidWorldLifeState, WorldLifeState,
