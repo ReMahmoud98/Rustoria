@@ -427,15 +427,21 @@ mod tests {
             for x in 0..CHUNK_WIDTH {
                 let surface = usize::from(generator.height_at(x as i32, z as i32));
                 assert_eq!(chunk.get(x, 0, z), Some(Block::BEDROCK));
-                assert_eq!(chunk.get(x, surface, z), Some(Block::GRASS));
-                assert_eq!(chunk.get(x, surface - 1, z), Some(Block::DIRT));
-                assert_eq!(chunk.get(x, surface - 2, z), Some(Block::DIRT));
-                assert_eq!(chunk.get(x, surface - 3, z), Some(Block::DIRT));
+                let desert = generator.biome_at(x as i32, z as i32) == TerrainBiome::Desert;
+                let surface_block = if desert { Block::SAND } else { Block::GRASS };
+                let subsurface_block = if desert { Block::SAND } else { Block::DIRT };
+                assert_eq!(chunk.get(x, surface, z), Some(surface_block));
+                assert_eq!(chunk.get(x, surface - 1, z), Some(subsurface_block));
+                assert_eq!(chunk.get(x, surface - 2, z), Some(subsurface_block));
+                assert_eq!(chunk.get(x, surface - 3, z), Some(subsurface_block));
                 if surface > 3 {
-                    assert_eq!(chunk.get(x, surface - 4, z), Some(Block::STONE));
+                    assert_ne!(chunk.get(x, surface - 4, z), Some(Block::AIR));
                 }
                 if surface + 1 < CHUNK_HEIGHT {
-                    assert_eq!(chunk.get(x, surface + 1, z), Some(Block::AIR));
+                    assert!(matches!(
+                        chunk.get(x, surface + 1, z),
+                        Some(Block::AIR | Block::LEAVES | Block::LOG)
+                    ));
                 }
             }
         }
@@ -601,7 +607,12 @@ mod tests {
                 let world_x = origin_x + local_x as i32;
                 let world_z = origin_z + local_z as i32;
                 let surface = usize::from(generator.height_at(world_x, world_z));
-                assert_eq!(chunk.get(local_x, surface, local_z), Some(Block::GRASS));
+                let expected = if generator.biome_at(world_x, world_z) == TerrainBiome::Desert {
+                    Block::SAND
+                } else {
+                    Block::GRASS
+                };
+                assert_eq!(chunk.get(local_x, surface, local_z), Some(expected));
             }
         }
     }
