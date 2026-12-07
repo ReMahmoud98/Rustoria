@@ -11,9 +11,8 @@ use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{
     commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
-    GenerationWorldStorage,
-    SnapshotCommitError, StreamingConfig, TerrainConfigError, WorldManifest, WorldMetadata,
-    WorldSnapshot,
+    GenerationWorldStorage, SnapshotCommitError, StreamingConfig, TerrainConfigError,
+    WorldManifest, WorldMetadata, WorldSnapshot,
 };
 
 use crate::{
