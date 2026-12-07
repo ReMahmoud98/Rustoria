@@ -47,6 +47,36 @@ impl fmt::Display for ModError {
 
 impl std::error::Error for ModError {}
 
+/// Explicit host capabilities a mod may request. All permissions default to denied.
+///
+/// The bit assignments are part of the manifest/API contract; do not reuse them.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Hash)]
+pub struct ModCapabilities(u32);
+
+impl ModCapabilities {
+    pub const NONE: Self = Self(0);
+    pub const WORLD_READ: Self = Self(1 << 0);
+    pub const WORLD_EDIT: Self = Self(1 << 1);
+    pub const CONTENT_REGISTER: Self = Self(1 << 2);
+    pub const INVENTORY_READ: Self = Self(1 << 3);
+    pub const INVENTORY_EDIT: Self = Self(1 << 4);
+    pub const STORAGE_READ: Self = Self(1 << 5);
+    pub const STORAGE_WRITE: Self = Self(1 << 6);
+    pub const RANDOM: Self = Self(1 << 7);
+    pub const LOG: Self = Self(1 << 8);
+    pub const KNOWN_BITS: u32 = (1 << 9) - 1;
+
+    pub const fn bits(self) -> u32 { self.0 }
+    pub const fn is_empty(self) -> bool { self.0 == 0 }
+    pub const fn contains(self, other: Self) -> bool { self.0 & other.0 == other.0 }
+    pub const fn is_subset_of(self, other: Self) -> bool { other.contains(self) }
+    pub const fn union(self, other: Self) -> Self { Self(self.0 | other.0) }
+    pub const fn intersection(self, other: Self) -> Self { Self(self.0 & other.0) }
+    pub const fn from_bits(bits: u32) -> Option<Self> {
+        if bits & !Self::KNOWN_BITS == 0 { Some(Self(bits)) } else { None }
+    }
+}
+
 /// Lifecycle contract for a mod hosted by the Rustoria runtime.
 pub trait RustoriaMod {
     fn id(&self) -> ModId;
@@ -74,6 +104,17 @@ impl ModApiVersion {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn capabilities_reject_unknown_bits_and_support_safe_intersection() {
+        let requested = ModCapabilities::WORLD_READ.union(ModCapabilities::LOG);
+        let granted = requested.intersection(ModCapabilities::LOG);
+        assert!(requested.contains(granted));
+        assert!(granted.is_subset_of(requested));
+        assert_eq!(granted, ModCapabilities::LOG);
+        assert_eq!(ModCapabilities::from_bits(1 << 31), None);
+        assert_eq!(ModCapabilities::from_bits(0), Some(ModCapabilities::NONE));
+    }
 
     #[test]
     fn api_version_requires_same_major_and_sufficient_minor() {
