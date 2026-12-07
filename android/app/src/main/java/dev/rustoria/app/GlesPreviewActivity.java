@@ -14,6 +14,7 @@ import android.widget.TextView;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
@@ -174,6 +175,10 @@ public final class GlesPreviewActivity extends Activity {
         private int chunkOffsetLocation;
         private volatile float angleX = 24f;
         private volatile float angleY = -32f;
+        // UI-thread touch deltas are accumulated without per-event objects and
+        // consumed by the GL/session owner thread once per rendered frame.
+        private final AtomicInteger pendingLookDxMilli = new AtomicInteger();
+        private final AtomicInteger pendingLookDyMilli = new AtomicInteger();
         private long lastTickNanos;
         private long lastFrameNanos;
         private long frameIntervalNanos = 16_666_667L;
@@ -209,6 +214,8 @@ public final class GlesPreviewActivity extends Activity {
         void rotate(float dx, float dy) {
             angleY += dx;
             angleX = Math.max(-85f, Math.min(85f, angleX + dy));
+            pendingLookDxMilli.addAndGet(Math.round(dx * 1000f));
+            pendingLookDyMilli.addAndGet(Math.round(dy * 1000f));
         }
 
         /** Runs on the GL thread before GLSurfaceView pauses its context. */
@@ -335,6 +342,15 @@ public final class GlesPreviewActivity extends Activity {
             terrain.recordFrameInterval(frameIntervalNanos);
             maxFrameIntervalSinceTick = Math.max(
                     maxFrameIntervalSinceTick, frameIntervalNanos);
+
+            // Forward raw touch look deltas to Rust on the native session owner
+            // thread. Rust applies sensitivity, fixed-step simulation and
+            // authoritative-world ray casting; this path allocates no result array.
+            float lookDx = pendingLookDxMilli.getAndSet(0) / 1000f;
+            float lookDy = pendingLookDyMilli.getAndSet(0) / 1000f;
+            float deltaSeconds = Math.min(frameIntervalNanos / 1_000_000_000f, 0.25f);
+            terrain.gameplayFrame(0f, 0f, lookDx, lookDy,
+                    false, false, false, false, false, false, -1, deltaSeconds);
 
             // Terrain scheduling remains bounded to 30 Hz, while the renderer
             // follows display vsync. Rust adjusts generation, meshing and upload
