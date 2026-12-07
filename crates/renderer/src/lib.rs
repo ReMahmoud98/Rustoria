@@ -168,11 +168,12 @@ impl MeshBuildQueue {
     }
 }
 
-/// Compact GPU-friendly vertex: 3 position bytes + 3 normalized color bytes.
+/// Compact vertex: three 16-bit local coordinates and three normalized color bytes.
+/// The JNI/GLES transfer format packs this as 9 bytes, without the CPU struct's alignment padding.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(C)]
 pub struct PackedMeshVertex {
-    pub position: [u8; 3],
+    pub position: [u16; 3],
     pub color: [u8; 3],
 }
 
@@ -255,9 +256,9 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
                     for corner in corners {
                         mesh.vertices.push(PackedMeshVertex {
                             position: [
-                                x as u8 + corner[0],
-                                y as u8 + corner[1],
-                                z as u8 + corner[2],
+                                x as u16 + u16::from(corner[0]),
+                                y as u16 + u16::from(corner[1]),
+                                z as u16 + u16::from(corner[2]),
                             ],
                             color,
                         });
@@ -452,14 +453,14 @@ fn build_chunk_mesh_greedy_inner(
                     }
 
                     let plane = if face.sign > 0 { slice + 1 } else { slice };
-                    let mut origin = [0u8; 3];
-                    origin[face.normal_axis] = plane as u8;
-                    origin[face.u_axis] = u as u8;
-                    origin[face.v_axis] = v as u8;
-                    let mut du = [0u8; 3];
-                    du[face.u_axis] = width as u8;
-                    let mut dv = [0u8; 3];
-                    dv[face.v_axis] = height as u8;
+                    let mut origin = [0u16; 3];
+                    origin[face.normal_axis] = plane as u16;
+                    origin[face.u_axis] = u as u16;
+                    origin[face.v_axis] = v as u16;
+                    let mut du = [0u16; 3];
+                    du[face.u_axis] = width as u16;
+                    let mut dv = [0u16; 3];
+                    dv[face.v_axis] = height as u16;
                     let corners = [
                         origin,
                         [origin[0] + du[0], origin[1] + du[1], origin[2] + du[2]],
@@ -813,8 +814,13 @@ mod tests {
     }
 
     #[test]
-    fn packed_vertices_use_six_bytes() {
-        assert_eq!(std::mem::size_of::<PackedMeshVertex>(), 6);
+    fn packed_vertices_represent_the_full_vertical_boundary() {
+        let vertex = PackedMeshVertex {
+            position: [16, 256, 16],
+            color: [255, 255, 255],
+        };
+        assert_eq!(vertex.position[1], CHUNK_HEIGHT as u16);
+        assert_eq!(std::mem::size_of::<PackedMeshVertex>(), 10);
     }
 
     #[test]
