@@ -1,8 +1,8 @@
 //! Portable voxel-world primitives for Rustoria.
 
 pub mod block;
-pub mod crafting;
 pub mod chunk;
+pub mod crafting;
 pub mod chunk_codec;
 pub mod game_mode;
 pub mod inventory;
@@ -24,11 +24,11 @@ pub mod world_rules;
 pub mod fs_storage;
 
 pub use block::Block;
+pub use chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
 pub use crafting::{
     craft_once, recipe_definition, CraftingError, RecipeDefinition, RecipeId, RecipeIngredient,
     RECIPE_DEFINITIONS,
 };
-pub use chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
 pub use chunk_codec::{
     ChunkCodecError, CHUNK_BLOCK_COUNT, CHUNK_ENCODED_SIZE, CHUNK_FORMAT_VERSION, CHUNK_HEADER_SIZE,
 };
