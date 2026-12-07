@@ -148,7 +148,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [ ] Implement crafting UI that calls the same recipe matcher used by gameplay; no UI-only recipe results.
 - [x] Persist all four game-mode identifiers and enforce initial Creative/Adventure/Spectator damage and block-edit capabilities in the session API.
 - [ ] Complete runtime mode behavior across movement, inventory UI, entity AI, and the Android gameplay loop.
-- [ ] Implement Creative item catalogue and bounded inventory population without allocating an unbounded item list.
+- [x] Add a Creative catalogue grant API that uses the fixed inventory and returns remainders when full.\n- [ ] Build the player-facing Creative catalogue UI and category/search navigation.
 - [ ] Add original, licensed UI icons and textures with an asset attribution/license inventory; do not copy Minecraft artwork or interface assets.
 - [x] Test duplicate item/recipe IDs, item references, stack bounds, recipe rollback, food behavior, and metadata migration.
 - [ ] Add full-catalog dependency/cycle validation when multi-step recipe graphs are introduced.
