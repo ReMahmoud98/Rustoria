@@ -156,11 +156,9 @@ impl NativeTerrainSession {
         metadata: &WorldMetadata,
         registry: &BlockRegistry,
     ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
-        self.gameplay.session().build_atomic_save_snapshot_from_world(
-            metadata,
-            self.runtime.world(),
-            registry,
-        )
+        self.gameplay
+            .session()
+            .build_atomic_save_snapshot_from_world(metadata, self.runtime.world(), registry)
     }
 
     pub fn gameplay_report_state(&self) -> (u64, rustoria_gameplay::PlayerState) {
