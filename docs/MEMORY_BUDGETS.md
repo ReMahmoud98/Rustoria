@@ -25,7 +25,7 @@ The default runtime CPU payload budget is 64 MiB. Performance settings clamp the
 
 ## GPU memory
 
-The current GLES preview uses a 9-byte packed vertex (three 16-bit coordinates plus RGB) and tracks chunk-mesh VBO payload bytes and caps them at 24 MiB, using least-recently-used eviction on the GLES context thread. Rust is notified when a renderer buffer is evicted so the CPU mesh can be uploaded again later.
+The current GLES preview uses a 10-byte aligned packed vertex (three 16-bit coordinates, RGB, and one padding byte) and tracks chunk-mesh VBO payload bytes and caps them at 24 MiB, using least-recently-used eviction on the GLES context thread. Rust is notified when a renderer buffer is evicted so the CPU mesh can be uploaded again later.
 
 This 24 MiB value accounts only for submitted mesh payload bytes. It excludes driver allocation overhead, shader/program resources, depth buffers, swapchain surfaces, and other GPU allocations. The preview is not yet the production world renderer.
 
