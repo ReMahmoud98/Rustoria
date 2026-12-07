@@ -708,6 +708,23 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void generationChunkSupportsStableCodecBoundsWithoutUnboundedFiles() throws Exception {
+        byte[] stableChunk = filledBytes(40_000, 29);
+        storage.writeGenerationChunk(19L, -8, 5, stableChunk);
+        assertArrayEquals(stableChunk, storage.readGenerationChunk(19L, -8, 5));
+
+        byte[] oversized = filledBytes(2 * 1024 * 1024 + 1, 31);
+        try {
+            storage.writeGenerationChunk(20L, -8, 5, oversized);
+            fail("Expected chunk payload above the stable codec limit to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("size bounds"));
+        }
+        assertFalse("Rejected chunk must not create a generation file",
+                listWorldDocumentNames().contains("g20_chunk_-8_5.rstc"));
+    }
+
+    @Test
     public void providerAccessDenialReturnsAnIoErrorWithoutDeletingData() throws Exception {
         byte[] saved = metadataBytes(41);
         storage.writeMetadata(saved);
