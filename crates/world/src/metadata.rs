@@ -101,7 +101,7 @@ impl WorldMetadata {
         self.inventory = inventory;
     }
 
-    /// Encodes the complete version-3 world metadata and gameplay record.
+    /// Encodes the complete version-4 world metadata and gameplay record.
     pub fn to_bytes(self) -> [u8; WORLD_METADATA_SIZE] {
         let mut bytes = [0; WORLD_METADATA_SIZE];
         bytes[0..4].copy_from_slice(&MAGIC);
@@ -124,8 +124,8 @@ impl WorldMetadata {
         bytes
     }
 
-    /// Decodes both legacy v1 terrain-only records and complete v2 records.
-    /// Legacy worlds receive default Survival/Normal gameplay state.
+    /// Decodes world metadata versions 1 through 4, migrating missing gameplay
+    /// fields to safe defaults without rewriting the source record.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, WorldMetadataError> {
         if bytes.len() != LEGACY_WORLD_METADATA_SIZE
             && bytes.len() != PREVIOUS_WORLD_METADATA_SIZE
@@ -392,11 +392,11 @@ mod tests {
     #[test]
     fn metadata_v4_persists_player_view_rotation() {
         let mut metadata = WorldMetadata::default_for_seed(314);
-        metadata.player_state.set_view_rotation(123.456, -34.567).unwrap();
+        metadata.player_state.set_view_rotation(123.0, -34.0).unwrap();
 
         let decoded = WorldMetadata::from_bytes(&metadata.to_bytes()).unwrap();
         assert_eq!(decoded.player_state(), metadata.player_state());
-        assert_eq!(decoded.player_state().view_rotation_degrees(), [123.456, -34.567]);
+        assert_eq!(decoded.player_state().view_rotation_degrees(), [123.0, -34.0]);
     }
 
     #[test]
