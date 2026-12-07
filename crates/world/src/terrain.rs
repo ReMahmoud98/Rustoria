@@ -494,6 +494,34 @@ mod tests {
     }
 
     #[test]
+    fn legacy_algorithm_keeps_original_surface_and_tree_generation_rules() {
+        let generator = TerrainGenerator::with_config_and_version(
+            0x4C45_4741_4359,
+            TerrainConfig::default(),
+            LEGACY_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
+        let chunk = generator.generate_chunk(ChunkPosition::default()).unwrap();
+        for z in 0..CHUNK_DEPTH {
+            for x in 0..CHUNK_WIDTH {
+                let surface = usize::from(generator.height_at(x as i32, z as i32));
+                assert_eq!(generator.biome_at(x as i32, z as i32), TerrainBiome::Plains);
+                assert_eq!(chunk.get(x, surface, z), Some(Block::GRASS));
+                assert_eq!(chunk.get(x, surface - 1, z), Some(Block::DIRT));
+                assert_eq!(chunk.get(x, surface - 4, z), Some(Block::STONE));
+            }
+        }
+        for y in 0..CHUNK_HEIGHT {
+            for z in 0..CHUNK_DEPTH {
+                for x in 0..CHUNK_WIDTH {
+                    assert_ne!(chunk.get(x, y, z), Some(Block::COAL_ORE));
+                    assert_ne!(chunk.get(x, y, z), Some(Block::IRON_ORE));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn biome_classification_is_deterministic_and_selects_surface_blocks() {
         let generator = TerrainGenerator::new(0x4249_4F4D_455F_5255);
         let mut samples: [Option<(i32, i32)>; 3] = [None, None, None];
