@@ -814,6 +814,14 @@ mod tests {
     }
 
     #[test]
+    fn greedy_mesh_preserves_the_top_face_at_y_256() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert!(chunk.set(4, CHUNK_HEIGHT - 1, 5, Block::STONE));
+        let mesh = build_chunk_mesh_greedy(&chunk);
+        assert!(mesh.vertices.iter().any(|vertex| vertex.position[1] == 256));
+    }
+
+    #[test]
     fn packed_vertices_represent_the_full_vertical_boundary() {
         let vertex = PackedMeshVertex {
             position: [16, 256, 16],
