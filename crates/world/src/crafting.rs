@@ -79,13 +79,17 @@ pub fn recipe_definition(id: RecipeId) -> Option<&'static RecipeDefinition> {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CraftingError {
-    UnknownRecipe { recipe: RecipeId },
+    UnknownRecipe {
+        recipe: RecipeId,
+    },
     MissingIngredient {
         item: ItemId,
         required: u8,
         available: u16,
     },
-    OutputDoesNotFit { output: ItemStack },
+    OutputDoesNotFit {
+        output: ItemStack,
+    },
 }
 
 /// Crafts one recipe atomically. The caller's inventory remains unchanged on
@@ -94,11 +98,15 @@ pub fn craft_once(
     inventory: &mut PlayerInventory,
     recipe_id: RecipeId,
 ) -> Result<ItemStack, CraftingError> {
-    let recipe = recipe_definition(recipe_id)
-        .ok_or(CraftingError::UnknownRecipe { recipe: recipe_id })?;
+    let recipe =
+        recipe_definition(recipe_id).ok_or(CraftingError::UnknownRecipe { recipe: recipe_id })?;
     let mut updated = *inventory;
 
-    for ingredient in recipe.ingredients.iter().take(usize::from(recipe.ingredient_count)) {
+    for ingredient in recipe
+        .ingredients
+        .iter()
+        .take(usize::from(recipe.ingredient_count))
+    {
         let available = updated.count_item(ingredient.item);
         if available < u16::from(ingredient.count) {
             return Err(CraftingError::MissingIngredient {
@@ -209,7 +217,9 @@ mod tests {
         let before = inventory;
         assert_eq!(
             craft_once(&mut inventory, RecipeId(999)),
-            Err(CraftingError::UnknownRecipe { recipe: RecipeId(999) })
+            Err(CraftingError::UnknownRecipe {
+                recipe: RecipeId(999)
+            })
         );
         assert_eq!(inventory, before);
     }
