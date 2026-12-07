@@ -181,3 +181,5 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - Player movement now applies the persisted yaw so forward/strafe movement follows the player's view direction.
 - World metadata v4 embeds the new player record. Metadata v1, v2, and v3 remain readable and receive zero-angle defaults when migrated by the next successful save.
 - This is a Rust gameplay-state foundation; Android touch-look input, camera matrix wiring, and the session/JNI input bridge remain pending.
+
+- Player state exposes a normalized world-space view direction derived from persisted yaw/pitch, with a documented yaw/pitch convention for camera aiming and block targeting.
