@@ -580,10 +580,10 @@ mod tests {
         session.runtime.mesh_revisions.insert(position, 4);
         session.mesh_positions.push(position);
 
-        let mut output = [0u8; 18];
+        let mut output = [0u8; 27];
         assert_eq!(
             session.next_mesh_upload_into(&mut output),
-            Some((position, 18))
+            Some((position, 27))
         );
         // Simulate GLES upload failure: deliberately do not acknowledge.
         session.tick(ChunkPosition::default());
