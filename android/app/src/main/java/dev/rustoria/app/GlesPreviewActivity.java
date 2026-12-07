@@ -595,8 +595,9 @@ public final class GlesPreviewActivity extends Activity {
                         : new NativeTerrainBridge(0x525553544F524941L);
             } catch (RuntimeException error) {
                 terrain = null;
+                String detail = error.getMessage();
                 telemetrySink.accept("Could not open Rustoria world: "
-                        + error.getClass().getSimpleName());
+                        + (detail == null ? error.getClass().getSimpleName() : detail));
                 return;
             }
             lastFrameNanos = 0L;
