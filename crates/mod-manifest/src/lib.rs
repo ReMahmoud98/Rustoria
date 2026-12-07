@@ -1,7 +1,8 @@
 //! Validated metadata model for Rustoria's own mod package format.
 //!
-//! Parsing and signature verification are deliberately separate follow-up
-//! layers. Never load a library based only on an untrusted filename.
+//! The bounded binary manifest codec validates metadata before registration.
+//! Package signatures, archive extraction, and runtime sandboxing remain separate
+//! trust boundaries; never load a library based only on an untrusted filename.
 
 #![forbid(unsafe_code)]
 
