@@ -268,17 +268,30 @@ impl WorldSession {
         z: i32,
         block: Block,
     ) -> Result<BlockEditOutcome, WorldSessionError<()>> {
+        self.edit_block_with_impact(x, y, z, block)
+            .map(|result| result.outcome)
+    }
+
+    /// Edits authoritative world data and returns the exact mesh invalidation
+    /// impact for the changed chunk and any loaded boundary neighbors.
+    pub fn edit_block_with_impact(
+        &mut self,
+        x: i32,
+        y: usize,
+        z: i32,
+        block: Block,
+    ) -> Result<crate::BlockEditResult, WorldSessionError<()>> {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
-        let outcome = self
+        let result = self
             .world
-            .set_block(x, y, z, block)
+            .set_block_with_impact(x, y, z, block)
             .map_err(WorldSessionError::WorldEdit)?;
-        if matches!(outcome, BlockEditOutcome::Changed { .. }) {
+        if matches!(result.outcome, BlockEditOutcome::Changed { .. }) {
             self.snapshot_dirty = true;
         }
-        Ok(outcome)
+        Ok(result)
     }
 
     /// Inserts a stack into the persistent inventory and returns any remainder.
@@ -878,6 +891,43 @@ mod tests {
         assert!(removed.is_some());
         assert_eq!(removal_impact.chunk_to_build, None);
         assert!(removal_impact.neighbors_to_remesh.contains(&Some(neighbor)));
+    }
+
+    #[test]
+    fn block_edit_reports_mesh_impact_from_the_authoritative_session() {
+        let mut session = WorldSession::create(metadata());
+        let edited = ChunkPosition { x: 0, z: 0 };
+        let neighbor = ChunkPosition { x: 1, z: 0 };
+        session.insert_chunk(Chunk::new(edited)).unwrap();
+        session.insert_chunk(Chunk::new(neighbor)).unwrap();
+
+        let result = session
+            .edit_block_with_impact(15, 3, 0, Block::STONE)
+            .unwrap();
+        assert!(matches!(
+            result.outcome,
+            BlockEditOutcome::Changed {
+                previous: Block::AIR,
+                current: Block::STONE,
+                ..
+            }
+        ));
+        assert_eq!(result.impact.changed_chunk, Some(edited));
+        assert!(result
+            .impact
+            .neighbor_chunks_to_remesh
+            .contains(&Some(neighbor)));
+        assert_eq!(session.world().get_block(15, 3, 0), Some(Block::STONE));
+        assert!(session.is_dirty());
+
+        let unchanged = session
+            .edit_block_with_impact(15, 3, 0, Block::STONE)
+            .unwrap();
+        assert_eq!(
+            unchanged.outcome,
+            BlockEditOutcome::Unchanged { block: Block::STONE }
+        );
+        assert_eq!(unchanged.impact.changed_chunk, None);
     }
 
     #[test]
