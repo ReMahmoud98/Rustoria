@@ -57,6 +57,23 @@ pub struct Recipe {
     pub output_count: u16,
 }
 
+/// Tool family used by the mining rules.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ToolKind {
+    Pickaxe,
+    Axe,
+    Shovel,
+}
+
+/// Runtime tool characteristics. Durability is measured in successful uses.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ToolDefinition {
+    pub kind: ToolKind,
+    pub max_durability: u16,
+    pub mining_speed: f32,
+    pub harvest_level: u8,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ItemRegistryError {
     InvalidStackSize,
@@ -74,6 +91,8 @@ pub enum ItemRegistryError {
     InvalidHotbar,
     InvalidSlot,
     NonBlockItem,
+    InvalidTool,
+    DuplicateTool,
 }
 
 /// Stable-key inventory for recipes and future modded items.
@@ -487,6 +506,7 @@ pub struct ItemRegistry {
     items: BTreeMap<ContentKey, ItemDefinition>,
     recipes: BTreeMap<ContentKey, Recipe>,
     block_drops: BTreeMap<ContentKey, ContentKey>,
+    tools: BTreeMap<ContentKey, ToolDefinition>,
 }
 
 impl ItemRegistry {
@@ -516,6 +536,38 @@ impl ItemRegistry {
         }
         self.items.insert(key, definition);
         Ok(())
+    }
+
+    /// Registers tool stats only for a dedicated non-placeable, single-item stack.
+    pub fn register_tool(
+        &mut self,
+        item: ContentKey,
+        definition: ToolDefinition,
+    ) -> Result<(), ItemRegistryError> {
+        let Some(item_definition) = self.items.get(&item) else {
+            return Err(ItemRegistryError::UnknownItem);
+        };
+        if item_definition.block_key.is_some()
+            || item_definition.max_stack != 1
+            || definition.max_durability == 0
+            || !definition.mining_speed.is_finite()
+            || definition.mining_speed <= 0.0
+        {
+            return Err(ItemRegistryError::InvalidTool);
+        }
+        if self.tools.contains_key(&item) {
+            return Err(ItemRegistryError::DuplicateTool);
+        }
+        self.tools.insert(item, definition);
+        Ok(())
+    }
+
+    pub fn tool(&self, item: &ContentKey) -> Option<ToolDefinition> {
+        self.tools.get(item).copied()
+    }
+
+    pub fn tools(&self) -> impl Iterator<Item = (&ContentKey, ToolDefinition)> {
+        self.tools.iter().map(|(key, definition)| (key, *definition))
     }
 
     pub fn register_recipe(&mut self, recipe: Recipe) -> Result<(), ItemRegistryError> {
