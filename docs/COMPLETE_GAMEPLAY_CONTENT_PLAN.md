@@ -151,7 +151,7 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - Added deterministic sparse oak tree candidates based on absolute world coordinates and the world seed.
 - Chunk generation scans a two-block halo so canopies remain consistent when trunks are near chunk borders.
 - Oak trunks and leaves are registered blocks with mesh colors and matching inventory items; breaking them produces their corresponding drops.
-- Tree generation remains sparse and intentionally simple. Other species, leaf decay, saplings, apple drops, biome rules, and larger structures are not implemented yet.
+- Oak leaves now have a deterministic 1-in-16 apple bonus drop while retaining their leaf item drop. Tree generation remains sparse and simple; other species, leaf decay, saplings, biome rules, wheat crops/bread acquisition, and larger structures remain future work.
 
 
 - The terrain algorithm marker is now v2 for deterministic oak vegetation. Existing v1 terrain metadata remains readable; the next metadata save upgrades the marker while preserving already-saved chunk contents. Newly generated chunks use the current generator.
