@@ -5,6 +5,9 @@ use crate::{
     CHUNK_WIDTH,
 };
 
+pub const TERRAIN_ALGORITHM_VERSION: u16 = 2;
+pub const LEGACY_TERRAIN_ALGORITHM_VERSION: u16 = 1;
+
 /// Small integer-noise terrain settings suitable for constrained devices.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainConfig {
@@ -36,6 +39,7 @@ pub enum TerrainBiome {
 pub enum TerrainConfigError {
     CellSizeOutOfRange { cell_size: u8 },
     HeightRangeOutOfBounds { minimum: i16, maximum: i16 },
+    UnsupportedAlgorithmVersion { version: u16 },
 }
 
 /// Why a chunk could not be generated from its coordinate.
@@ -54,6 +58,7 @@ pub enum TerrainGenerationError {
 pub struct TerrainGenerator {
     seed: u64,
     config: TerrainConfig,
+    algorithm_version: u16,
 }
 
 impl TerrainGenerator {
@@ -61,10 +66,27 @@ impl TerrainGenerator {
         Self {
             seed,
             config: TerrainConfig::default(),
+            algorithm_version: TERRAIN_ALGORITHM_VERSION,
         }
     }
 
     pub fn with_config(seed: u64, config: TerrainConfig) -> Result<Self, TerrainConfigError> {
+        Self::with_config_and_version(seed, config, TERRAIN_ALGORITHM_VERSION)
+    }
+
+    /// Creates a generator pinned to a saved terrain algorithm version.
+    pub fn with_config_and_version(
+        seed: u64,
+        config: TerrainConfig,
+        algorithm_version: u16,
+    ) -> Result<Self, TerrainConfigError> {
+        if algorithm_version != LEGACY_TERRAIN_ALGORITHM_VERSION
+            && algorithm_version != TERRAIN_ALGORITHM_VERSION
+        {
+            return Err(TerrainConfigError::UnsupportedAlgorithmVersion {
+                version: algorithm_version,
+            });
+        }
         if !(2..=64).contains(&config.cell_size) {
             return Err(TerrainConfigError::CellSizeOutOfRange {
                 cell_size: config.cell_size,
@@ -77,7 +99,11 @@ impl TerrainGenerator {
             return Err(TerrainConfigError::HeightRangeOutOfBounds { minimum, maximum });
         }
 
-        Ok(Self { seed, config })
+        Ok(Self {
+            seed,
+            config,
+            algorithm_version,
+        })
     }
 
     pub const fn seed(&self) -> u64 {
@@ -88,9 +114,16 @@ impl TerrainGenerator {
         self.config
     }
 
+    pub const fn algorithm_version(&self) -> u16 {
+        self.algorithm_version
+    }
+
     /// Returns a large-scale biome chosen from absolute coordinates and the world seed.
     /// Each biome cell is 96x96 blocks, so classification is independent of chunk load order.
     pub fn biome_at(&self, world_x: i32, world_z: i32) -> TerrainBiome {
+        if self.algorithm_version == LEGACY_TERRAIN_ALGORITHM_VERSION {
+            return TerrainBiome::Plains;
+        }
         let cell_x = world_x.div_euclid(96);
         let cell_z = world_z.div_euclid(96);
         let hash = splitmix64(
@@ -174,6 +207,8 @@ impl TerrainGenerator {
                 let world_x = origin_x + local_x as i32;
                 let surface = usize::from(self.height_at(world_x, world_z));
                 let biome = self.biome_at(world_x, world_z);
+                let modern_generation =
+                    self.algorithm_version == TERRAIN_ALGORITHM_VERSION;
                 let surface_block = if biome == TerrainBiome::Desert {
                     Block::SAND
                 } else {
@@ -191,10 +226,14 @@ impl TerrainGenerator {
                         } else {
                             Block::DIRT
                         }
-                    } else if self.is_cave(world_x, y, world_z, surface) {
+                    } else if modern_generation
+                        && self.is_cave(world_x, y, world_z, surface)
+                    {
                         Block::AIR
-                    } else {
+                    } else if modern_generation {
                         self.ore_at(world_x, y, world_z).unwrap_or(Block::STONE)
+                    } else {
+                        Block::STONE
                     };
                     chunk.set(local_x, y, local_z, block);
                 }
@@ -309,10 +348,14 @@ impl TerrainGenerator {
                     continue;
                 };
                 let biome = self.biome_at(tree_x, tree_z);
-                let tree_chance = match biome {
-                    TerrainBiome::Desert => continue,
-                    TerrainBiome::Forest => 3,
-                    TerrainBiome::Plains => 11,
+                let tree_chance = if self.algorithm_version == LEGACY_TERRAIN_ALGORITHM_VERSION {
+                    7
+                } else {
+                    match biome {
+                        TerrainBiome::Desert => continue,
+                        TerrainBiome::Forest => 3,
+                        TerrainBiome::Plains => 11,
+                    }
                 };
                 if hash % tree_chance != 0 {
                     continue;
