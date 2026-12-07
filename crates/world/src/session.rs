@@ -1479,4 +1479,78 @@ mod tests {
         assert_eq!(session.inventory(), inventory);
         assert_eq!(session.world().get_block(x, 5, z), Some(Block::OAK_LEAVES));
     }
+
+    #[test]
+    fn player_ray_targets_and_breaks_blocks_with_five_block_reach() {
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
+        let mut player = session.player_state();
+        player.set_position([1.5, 4.0, 1.5]).unwrap();
+        session.set_player_state(player).unwrap();
+        session.edit_block(4, 5, 1, Block::STONE).unwrap();
+
+        let hit = session.target_block([1.0, 0.0, 0.0]).unwrap().unwrap();
+        assert_eq!(hit.block_position, [4, 5, 1]);
+        assert_eq!(hit.adjacent_position, Some([3, 5, 1]));
+        assert!(matches!(
+            session.break_targeted_block([1.0, 0.0, 0.0]),
+            Ok(BlockEditOutcome::Changed {
+                previous: Block::STONE,
+                current: Block::AIR,
+                ..
+            })
+        ));
+        assert_eq!(session.inventory().count_item(ItemId::STONE), 1);
+    }
+
+    #[test]
+    fn player_ray_places_blocks_in_the_adjacent_air_cell() {
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
+        let mut player = session.player_state();
+        player.set_position([1.5, 4.0, 1.5]).unwrap();
+        session.set_player_state(player).unwrap();
+        session.edit_block(4, 5, 1, Block::STONE).unwrap();
+        session
+            .insert_items(ItemStack::new(ItemId::DIRT, 1).unwrap())
+            .unwrap();
+
+        assert!(matches!(
+            session.place_targeted_block(0, [1.0, 0.0, 0.0]),
+            Ok(BlockEditOutcome::Changed {
+                current: Block::DIRT,
+                ..
+            })
+        ));
+        assert_eq!(session.world().get_block(3, 5, 1), Some(Block::DIRT));
+        assert_eq!(session.inventory().count_item(ItemId::DIRT), 0);
+    }
+
+    #[test]
+    fn player_ray_rejects_invalid_direction_and_out_of_reach_blocks() {
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
+        let mut player = session.player_state();
+        player.set_position([1.5, 4.0, 1.5]).unwrap();
+        session.set_player_state(player).unwrap();
+        session.edit_block(12, 5, 1, Block::STONE).unwrap();
+
+        assert_eq!(
+            session.target_block([0.0; 3]),
+            Err(WorldSessionError::Raycast(crate::BlockRaycastError::ZeroDirection))
+        );
+        assert_eq!(session.target_block([1.0, 0.0, 0.0]), Ok(None));
+        assert_eq!(
+            session.break_targeted_block([1.0, 0.0, 0.0]),
+            Err(WorldSessionError::NoTargetBlock)
+        );
+    }
+
+
 }
