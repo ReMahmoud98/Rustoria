@@ -28,6 +28,8 @@ pub use block::Block;
 pub use chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
 pub use chunk_codec::{
     ChunkCodecError, CHUNK_BLOCK_COUNT, CHUNK_ENCODED_SIZE, CHUNK_FORMAT_VERSION, CHUNK_HEADER_SIZE,
+    LEGACY_CHUNK_BLOCK_COUNT, LEGACY_CHUNK_ENCODED_SIZE, LEGACY_CHUNK_FORMAT_VERSION,
+    LEGACY_CHUNK_HEIGHT,
 };
 pub use crafting::{
     craft_once, recipe_definition, CraftingError, RecipeDefinition, RecipeId, RecipeIngredient,
