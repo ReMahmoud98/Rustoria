@@ -307,8 +307,14 @@ mod tests {
         assert!(!Difficulty::Peaceful.capabilities().hunger_enabled);
         assert_eq!(Difficulty::Easy.capabilities().hostile_damage_permille, 750);
         assert_eq!(Difficulty::Easy.display_name(), "Easy");
-        assert_eq!(Difficulty::Normal.capabilities().hostile_damage_permille, 1_000);
-        assert_eq!(Difficulty::Hard.capabilities().hostile_damage_permille, 1_500);
+        assert_eq!(
+            Difficulty::Normal.capabilities().hostile_damage_permille,
+            1_000
+        );
+        assert_eq!(
+            Difficulty::Hard.capabilities().hostile_damage_permille,
+            1_500
+        );
         assert_eq!(Difficulty::Hard.display_name(), "Hard");
     }
 
