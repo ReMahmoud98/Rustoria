@@ -163,3 +163,6 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - WorldSession casts from the player's eye position with a five-block reach and uses the hit's adjacent air voxel for placement.
 - Targeted block breaking and placement use the same inventory, game-mode, Hardcore, and dirty-save paths as the direct session APIs.
 - Android camera yaw/pitch, touch-look controls, crosshair feedback, and input wiring remain pending.
+
+
+- Block placement now checks the player's AABB and rejects placements that would intersect the player, without consuming the selected stack.
