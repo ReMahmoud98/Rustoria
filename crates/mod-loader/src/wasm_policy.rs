@@ -5,6 +5,8 @@
 
 #![forbid(unsafe_code)]
 
+use rustoria_mod_api::ModCapabilities;
+
 pub const MAX_WASM_MODULE_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_WASM_MEMORY_PAGES: u32 = 64;
 pub const MAX_WASM_FUNCTION_IMPORTS: u32 = 64;
@@ -40,6 +42,7 @@ pub enum WasmPolicyError {
     TableLimit,
     MemoryLimit,
     StartFunctionNotAllowed,
+    CapabilityRequired,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -53,6 +56,22 @@ pub struct WasmModulePolicy {
 
 /// Applies the initial no-WASI, bounded-memory, no-start-function policy.
 pub fn validate_wasm_module(bytes: &[u8]) -> Result<WasmModulePolicy, WasmPolicyError> {
+    validate_module(bytes, None)
+}
+
+/// Validates module structure and ensures every imported host function was
+/// declared in the package manifest's requested capability set.
+pub fn validate_wasm_module_with_capabilities(
+    bytes: &[u8],
+    capabilities: ModCapabilities,
+) -> Result<WasmModulePolicy, WasmPolicyError> {
+    validate_module(bytes, Some(capabilities))
+}
+
+fn validate_module(
+    bytes: &[u8],
+    capabilities: Option<ModCapabilities>,
+) -> Result<WasmModulePolicy, WasmPolicyError> {
     if bytes.len() > MAX_WASM_MODULE_BYTES {
         return Err(WasmPolicyError::ModuleTooLarge);
     }
@@ -100,7 +119,7 @@ pub fn validate_wasm_module(bytes: &[u8]) -> Result<WasmModulePolicy, WasmPolicy
 
         match section_id {
             0 => validate_custom_section(payload)?,
-            2 => parse_import_section(payload, &mut policy)?,
+            2 => parse_import_section(payload, &mut policy, capabilities)?,
             4 => parse_table_section(payload, &mut policy)?,
             5 => parse_memory_section(payload, &mut policy)?,
             8 => return Err(WasmPolicyError::StartFunctionNotAllowed),
@@ -132,6 +151,7 @@ fn validate_custom_section(payload: &[u8]) -> Result<(), WasmPolicyError> {
 fn parse_import_section(
     payload: &[u8],
     policy: &mut WasmModulePolicy,
+    capabilities: Option<ModCapabilities>,
 ) -> Result<(), WasmPolicyError> {
     let mut cursor = 0;
     let count = read_u32_leb(payload, &mut cursor)?;
@@ -153,6 +173,20 @@ fn parse_import_section(
         let _type_index = read_u32_leb(payload, &mut cursor)?;
         if module != "rustoria" || !ALLOWED_HOST_FUNCTIONS.contains(&name.as_str()) {
             return Err(WasmPolicyError::UnsupportedImport);
+        }
+        if let Some(capabilities) = capabilities {
+            let required = match name.as_str() {
+                "get_tick" => ModCapabilities::GAME_STATE_READ,
+                "log" => ModCapabilities::LOG,
+                "random_u32" => ModCapabilities::RANDOM,
+                "register_block" | "register_item" | "register_recipe" => {
+                    ModCapabilities::CONTENT_REGISTER
+                }
+                _ => return Err(WasmPolicyError::UnsupportedImport),
+            };
+            if !capabilities.contains(required) {
+                return Err(WasmPolicyError::CapabilityRequired);
+            }
         }
         policy.function_imports += 1;
     }
