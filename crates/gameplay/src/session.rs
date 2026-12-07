@@ -1223,6 +1223,30 @@ mod tests {
     }
 
     #[test]
+    fn mining_ores_yields_registered_raw_resources() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.5, 1.0, 2.5));
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        chunk.set(1, 2, 4, Block::COAL_ORE);
+        world.insert_chunk(chunk);
+
+        assert_eq!(
+            game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items),
+            Ok(Block::COAL_ORE)
+        );
+        let drop = game.content_inventory().unwrap().slot(0).unwrap();
+        assert_eq!(drop.item.as_str(), "rustoria:raw_coal");
+        assert_eq!(drop.count, 1);
+        assert_eq!(world.get_block(1, 2, 4), Some(Block::AIR));
+    }
+
+    #[test]
     fn content_player_save_round_trip_preserves_non_block_items() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut game = GameSession::new_without_world(Vec3::new(2.0, 4.0, 3.0));
