@@ -1004,7 +1004,7 @@ mod tests {
             runtime.streaming_lifecycle(ChunkPosition::default()),
             Some(ChunkLifecycle::Resident)
         );
-        assert!(runtime.mesh_queue.len() > 0);
+        assert!(!runtime.mesh_queue.is_empty());
     }
 
     #[test]
