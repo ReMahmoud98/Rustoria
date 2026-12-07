@@ -73,6 +73,79 @@ impl ContentInventory {
         self.slots.get(index).and_then(Option::as_ref)
     }
 
+    pub fn snapshot_slots(&self) -> [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS] {
+        self.slots.clone()
+    }
+
+    pub const fn selected_hotbar(&self) -> usize { self.selected_hotbar as usize }
+
+    pub fn select_hotbar(&mut self, slot: usize) -> bool {
+        if slot >= 9 { return false; }
+        self.selected_hotbar = slot as u8;
+        true
+    }
+
+    pub fn from_snapshot(
+        slots: [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS],
+        selected_hotbar: usize,
+        registry: &ItemRegistry,
+    ) -> Result<Self, ItemRegistryError> {
+        if selected_hotbar >= 9 { return Err(ItemRegistryError::InvalidHotbar); }
+        for stack in slots.iter().flatten() {
+            let definition = registry.item(&stack.item).ok_or(ItemRegistryError::UnknownItem)?;
+            if stack.count == 0 || stack.count > definition.max_stack {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+        }
+        Ok(Self { slots, selected_hotbar: selected_hotbar as u8 })
+    }
+
+    pub fn insert_registered(
+        &mut self, item: ContentKey, count: u16, registry: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        let definition = registry.item(&item).ok_or(ItemRegistryError::UnknownItem)?;
+        self.insert(item, count, definition.max_stack)
+    }
+
+    pub fn from_block_slots(
+        slots: [(Block, u16); CRAFTING_INVENTORY_SLOTS],
+        selected_hotbar: usize,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<Self, ItemRegistryError> {
+        if selected_hotbar >= 9 { return Err(ItemRegistryError::InvalidHotbar); }
+        let mut result = Self::new();
+        result.selected_hotbar = selected_hotbar as u8;
+        for (index, (block, count)) in slots.into_iter().enumerate() {
+            if count == 0 && block.is_air() { continue; }
+            if count == 0 { return Err(ItemRegistryError::InvalidStack); }
+            let block_key = blocks.key_for(block).ok_or(ItemRegistryError::UnknownItem)?;
+            let item_key = items.item_key_for_block(block_key).ok_or(ItemRegistryError::UnknownItem)?;
+            let definition = items.item(item_key).ok_or(ItemRegistryError::UnknownItem)?;
+            if count > definition.max_stack { return Err(ItemRegistryError::InvalidStack); }
+            result.slots[index] = Some(CraftingStack { item: item_key.clone(), count });
+        }
+        Ok(result)
+    }
+
+    pub fn to_block_slots(
+        &self, blocks: &BlockRegistry, items: &ItemRegistry,
+    ) -> Result<([(Block, u16); CRAFTING_INVENTORY_SLOTS], usize), ItemRegistryError> {
+        let mut result = [(Block::AIR, 0); CRAFTING_INVENTORY_SLOTS];
+        for (index, stack) in self.slots.iter().enumerate() {
+            if let Some(stack) = stack {
+                let definition = items.item(&stack.item).ok_or(ItemRegistryError::UnknownItem)?;
+                if stack.count == 0 || stack.count > definition.max_stack {
+                    return Err(ItemRegistryError::InvalidStack);
+                }
+                let block_key = definition.block_key.as_ref().ok_or(ItemRegistryError::NonBlockItem)?;
+                let block = blocks.get(block_key).ok_or(ItemRegistryError::UnknownItem)?;
+                result[index] = (block.runtime_id, stack.count);
+            }
+        }
+        Ok((result, self.selected_hotbar as usize))
+    }
+
     pub fn insert(
         &mut self,
         item: ContentKey,
@@ -253,6 +326,12 @@ impl ItemRegistry {
         Ok(recipe)
     }
 
+    pub fn item_key_for_block(&self, block_key: &ContentKey) -> Option<&ContentKey> {
+        self.items.iter().find_map(|(item_key, definition)| {
+            (definition.block_key.as_ref() == Some(block_key)).then_some(item_key)
+        })
+    }
+
     pub fn item(&self, key: &ContentKey) -> Option<&ItemDefinition> {
         self.items.get(key)
     }
@@ -285,6 +364,7 @@ mod tests {
         ItemDefinition {
             max_stack: 64,
             texture_key: key("rustoria:missing_texture"),
+            block_key: None,
         }
     }
 
