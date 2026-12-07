@@ -24,7 +24,7 @@ pub mod fs_storage;
 
 pub use block::Block;
 pub use chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
-pub use item::{item_definition, ItemDefinition, ItemId, ItemStack, ItemStackError, ITEM_DEFINITIONS};
+pub use item::{item_definition, item_for_block, ItemDefinition, ItemId, ItemStack, ItemStackError, ITEM_DEFINITIONS};
 pub use inventory::{InventoryError, PlayerInventory, PLAYER_HOTBAR_SLOTS, PLAYER_INVENTORY_SIZE, PLAYER_INVENTORY_SLOTS};
 pub use player::{DamageKind, DamageOutcome, PlayerState, PlayerStateError, HOTBAR_SLOT_COUNT, MAX_HEALTH_MILLI, MAX_HUNGER, PLAYER_STATE_SIZE};
 pub use game_mode::{GameMode, GameModeCapabilities, InvalidGameMode};
