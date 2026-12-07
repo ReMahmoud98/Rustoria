@@ -316,8 +316,9 @@ public final class GlesPreviewActivity extends Activity {
     }
 
     private static String itemLabel(int presentationIndex) {
-        // Stable one-based order of the compiled-in Rustoria item registry:
-        // BTreeMap<ContentKey, ItemDefinition> sorted by the namespaced key.
+        // Stable one-based base-game presentation IDs are frozen in Rust.
+        // Unknown extension IDs remain visible numerically until a generated
+        // presentation-name table replaces this compact starter HUD mapping.
         switch (presentationIndex) {
             case 1: return "BED";
             case 2: return "COAL";
@@ -330,7 +331,7 @@ public final class GlesPreviewActivity extends Activity {
             case 9: return "SAND";
             case 10: return "STICK";
             case 11: return "STONE";
-            default: return "";
+            default: return presentationIndex > 0 ? "#" + presentationIndex : "";
         }
     }
 
