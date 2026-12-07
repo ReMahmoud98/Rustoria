@@ -73,6 +73,20 @@ impl MeshBuildQueue {
         self.queued.len() >= self.capacity
     }
 
+    /// Removes one pending position when its transient mesh is evicted.
+    /// In-flight jobs are invalidated separately by the runtime's mesh epoch.
+    pub fn remove(&mut self, position: ChunkPosition) -> bool {
+        if !self.membership.remove(&position) {
+            return false;
+        }
+        if let Some(index) = self.queued.iter().position(|queued| *queued == position) {
+            self.queued.remove(index);
+            true
+        } else {
+            false
+        }
+    }
+
     pub const fn full_rescan_required(&self) -> bool {
         self.full_rescan_required
     }
