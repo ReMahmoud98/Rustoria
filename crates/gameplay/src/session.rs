@@ -770,7 +770,7 @@ impl GameSession {
             ItemRegistryError::UnknownItem,
         ))?;
         let item_key = items
-            .item_key_for_block(block_key)
+            .drop_for_block(block_key)
             .cloned()
             .ok_or(InteractionError::ContentInventory(ItemRegistryError::UnknownItem))?;
         let mut next_inventory = self.content_inventory.as_ref().unwrap().clone();
