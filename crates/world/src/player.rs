@@ -7,8 +7,11 @@ use crate::chunk::CHUNK_HEIGHT;
 use crate::{world::World, WorldRules};
 
 const MAGIC: [u8; 4] = *b"RSTP";
-const PLAYER_STATE_VERSION: u8 = 1;
-pub const PLAYER_STATE_SIZE: usize = 35;
+const PLAYER_STATE_VERSION: u8 = 2;
+const LEGACY_PLAYER_STATE_VERSION: u8 = 1;
+pub const LEGACY_PLAYER_STATE_SIZE: usize = 35;
+pub const PLAYER_STATE_SIZE: usize = 37;
+pub const EXHAUSTION_PER_HUNGER: u16 = 4_000;
 pub const MAX_HEALTH_MILLI: u16 = 20_000;
 pub const MAX_HUNGER: u8 = 20;
 pub const HOTBAR_SLOT_COUNT: u8 = 9;
@@ -117,6 +120,7 @@ pub struct PlayerState {
     health_milli: u16,
     hunger: u8,
     saturation_milli: u16,
+    exhaustion_milli: u16,
     selected_hotbar_slot: u8,
 }
 
@@ -132,6 +136,7 @@ impl Default for PlayerState {
             health_milli: MAX_HEALTH_MILLI,
             hunger: MAX_HUNGER,
             saturation_milli: 5_000,
+            exhaustion_milli: 0,
             selected_hotbar_slot: 0,
         }
     }
@@ -164,6 +169,10 @@ impl PlayerState {
 
     pub const fn saturation_milli(self) -> u16 {
         self.saturation_milli
+    }
+
+    pub const fn exhaustion_milli(self) -> u16 {
+        self.exhaustion_milli
     }
 
     pub const fn selected_hotbar_slot(self) -> u8 {
@@ -205,6 +214,43 @@ impl PlayerState {
         }
         self.selected_hotbar_slot = slot;
         Ok(())
+    }
+
+
+    /// Adds movement exhaustion. Saturation is consumed before hunger, at
+    /// four exhaustion units per hunger/saturation point.
+    pub fn apply_exhaustion(&mut self, amount_milli: u16) -> u8 {
+        if !self.is_alive() || amount_milli == 0 {
+            return 0;
+        }
+        let before = self.hunger;
+        let mut accumulated = u32::from(self.exhaustion_milli) + u32::from(amount_milli);
+        let threshold = u32::from(EXHAUSTION_PER_HUNGER);
+        while accumulated >= threshold {
+            accumulated -= threshold;
+            if self.saturation_milli > 0 {
+                self.saturation_milli = self.saturation_milli.saturating_sub(1_000);
+            } else if self.hunger > 0 {
+                self.hunger -= 1;
+            }
+        }
+        self.exhaustion_milli = accumulated as u16;
+        self.hunger.saturating_sub(before)
+    }
+
+    /// Restores hunger and saturation from a registered food item.
+    /// Returns false when hunger is already full.
+    pub fn restore_food(&mut self, hunger: u8, saturation_milli: u16) -> bool {
+        if !self.is_alive() || self.hunger >= MAX_HUNGER || hunger == 0 {
+            return false;
+        }
+        self.hunger = self.hunger.saturating_add(hunger).min(MAX_HUNGER);
+        let saturation_cap = u16::from(self.hunger) * 1_000;
+        self.saturation_milli = self
+            .saturation_milli
+            .saturating_add(saturation_milli)
+            .min(saturation_cap);
+        true
     }
 
     /// Applies damage using world rules. Creative and Spectator are invulnerable;
@@ -380,11 +426,13 @@ impl PlayerState {
         bytes[offset..offset + 2].copy_from_slice(&self.saturation_milli.to_le_bytes());
         offset += 2;
         bytes[offset] = self.selected_hotbar_slot;
+        offset += 1;
+        bytes[offset..offset + 2].copy_from_slice(&self.exhaustion_milli.to_le_bytes());
         bytes
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, PlayerStateError> {
-        if bytes.len() != PLAYER_STATE_SIZE {
+        if bytes.len() != LEGACY_PLAYER_STATE_SIZE && bytes.len() != PLAYER_STATE_SIZE {
             return Err(PlayerStateError::InvalidLength {
                 expected: PLAYER_STATE_SIZE,
                 actual: bytes.len(),
@@ -393,8 +441,13 @@ impl PlayerState {
         if bytes[0..4] != MAGIC {
             return Err(PlayerStateError::InvalidMagic);
         }
-        if bytes[4] != PLAYER_STATE_VERSION {
-            return Err(PlayerStateError::UnsupportedVersion { found: bytes[4] });
+        let version = bytes[4];
+        if !matches!(
+            (version, bytes.len()),
+            (LEGACY_PLAYER_STATE_VERSION, LEGACY_PLAYER_STATE_SIZE)
+                | (PLAYER_STATE_VERSION, PLAYER_STATE_SIZE)
+        ) {
+            return Err(PlayerStateError::UnsupportedVersion { found: version });
         }
 
         let mut offset = 5;
@@ -421,6 +474,18 @@ impl PlayerState {
         let saturation_milli = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
         offset += 2;
         let selected_hotbar_slot = bytes[offset];
+        offset += 1;
+        let exhaustion_milli = if version == PLAYER_STATE_VERSION {
+            u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
+        } else {
+            0
+        };
+        if exhaustion_milli >= EXHAUSTION_PER_HUNGER {
+            return Err(PlayerStateError::ExhaustionOutOfRange {
+                exhaustion_milli,
+                maximum_exclusive: EXHAUSTION_PER_HUNGER,
+            });
+        }
         validate_vitals(health_milli, hunger, saturation_milli)?;
         if selected_hotbar_slot >= HOTBAR_SLOT_COUNT {
             return Err(PlayerStateError::HotbarSlotOutOfRange {
@@ -434,6 +499,7 @@ impl PlayerState {
             health_milli,
             hunger,
             saturation_milli,
+            exhaustion_milli,
             selected_hotbar_slot,
         })
     }
@@ -507,6 +573,7 @@ pub enum PlayerStateError {
     HealthOutOfRange { health_milli: u16, maximum: u16 },
     HungerOutOfRange { hunger: u8 },
     SaturationExceedsHunger { saturation_milli: u16, maximum: u16 },
+    ExhaustionOutOfRange { exhaustion_milli: u16, maximum_exclusive: u16 },
     HotbarSlotOutOfRange { slot: u8 },
 }
 
