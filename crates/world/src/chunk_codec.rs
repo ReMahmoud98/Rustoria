@@ -18,6 +18,95 @@ pub enum ChunkCodecError {
     InvalidMagic,
     UnsupportedVersion,
     InvalidBlockCount,
+    InvalidDictionary,
+    InvalidDictionaryIndex,
+    InvalidChecksum,
+}
+
+fn validate_stable_chunk_envelope(bytes: &[u8]) -> Result<(), ChunkCodecError> {
+    if bytes.len() < STABLE_CHUNK_HEADER_SIZE + 1 + CHUNK_BLOCK_COUNT * 2 + 4
+        || bytes.len() > MAX_STABLE_CHUNK_ENCODED_SIZE
+    {
+        return Err(ChunkCodecError::InvalidLength);
+    }
+    let dictionary_count = u16::from_le_bytes([bytes[18], bytes[19]]) as usize;
+    if dictionary_count == 0 || dictionary_count > CHUNK_BLOCK_COUNT {
+        return Err(ChunkCodecError::InvalidDictionary);
+    }
+    let payload_end = bytes.len() - 4;
+    let stored_checksum = u32::from_le_bytes(
+        bytes[payload_end..]
+            .try_into()
+            .map_err(|_| ChunkCodecError::InvalidLength)?,
+    );
+    if checksum32(&bytes[..payload_end]) != stored_checksum {
+        return Err(ChunkCodecError::InvalidChecksum);
+    }
+
+    let mut cursor = STABLE_CHUNK_HEADER_SIZE;
+    let mut previous: Option<&[u8]> = None;
+    for _ in 0..dictionary_count {
+        let key_len = *bytes.get(cursor).ok_or(ChunkCodecError::InvalidLength)? as usize;
+        cursor += 1;
+        if key_len == 0
+            || key_len > 96
+            || cursor
+                .checked_add(key_len)
+                .map_or(true, |end| end > payload_end)
+        {
+            return Err(ChunkCodecError::InvalidDictionary);
+        }
+        let key = &bytes[cursor..cursor + key_len];
+        let mut separators = key.iter().enumerate().filter(|(_, byte)| **byte == b':');
+        let Some((separator, _)) = separators.next() else {
+            return Err(ChunkCodecError::InvalidDictionary);
+        };
+        if separators.next().is_some()
+            || separator == 0
+            || separator + 1 >= key.len()
+            || !key.iter().enumerate().all(|(index, byte)| {
+                index == separator
+                    || byte.is_ascii_lowercase()
+                    || byte.is_ascii_digit()
+                    || *byte == b'_'
+                    || *byte == b'-'
+                    || *byte == b'.'
+            })
+            || previous.is_some_and(|prior| prior >= key)
+        {
+            return Err(ChunkCodecError::InvalidDictionary);
+        }
+        previous = Some(key);
+        cursor += key_len;
+    }
+
+    let index_bytes = CHUNK_BLOCK_COUNT
+        .checked_mul(2)
+        .ok_or(ChunkCodecError::InvalidLength)?;
+    if cursor.checked_add(index_bytes) != Some(payload_end) {
+        return Err(ChunkCodecError::InvalidLength);
+    }
+    let mut used = vec![false; dictionary_count];
+    for pair in bytes[cursor..payload_end].chunks_exact(2) {
+        let index = u16::from_le_bytes([pair[0], pair[1]]) as usize;
+        let slot = used
+            .get_mut(index)
+            .ok_or(ChunkCodecError::InvalidDictionaryIndex)?;
+        *slot = true;
+    }
+    if used.iter().any(|used| !used) {
+        return Err(ChunkCodecError::InvalidDictionary);
+    }
+    Ok(())
+}
+
+fn checksum32(bytes: &[u8]) -> u32 {
+    let mut hash = 0x811c9dc5u32;
+    for byte in bytes {
+        hash ^= *byte as u32;
+        hash = hash.wrapping_mul(0x01000193);
+    }
+    hash
 }
 
 impl Chunk {
@@ -61,14 +150,7 @@ impl Chunk {
             return Err(ChunkCodecError::InvalidBlockCount);
         }
         if stable {
-            let minimum = STABLE_CHUNK_HEADER_SIZE
-                .checked_add(1)
-                .and_then(|size| size.checked_add(CHUNK_BLOCK_COUNT * 2))
-                .and_then(|size| size.checked_add(4))
-                .ok_or(ChunkCodecError::InvalidLength)?;
-            if bytes.len() < minimum || bytes.len() > MAX_STABLE_CHUNK_ENCODED_SIZE {
-                return Err(ChunkCodecError::InvalidLength);
-            }
+            validate_stable_chunk_envelope(bytes)?;
         } else if bytes.len() != CHUNK_ENCODED_SIZE {
             return Err(ChunkCodecError::InvalidLength);
         }
