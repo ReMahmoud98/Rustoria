@@ -231,10 +231,10 @@ mod tests {
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
-        bytes[4..6].copy_from_slice(&2_u16.to_le_bytes());
+        bytes[4..6].copy_from_slice(&3_u16.to_le_bytes());
         assert_eq!(
             WorldMetadata::from_bytes(&bytes),
-            Err(WorldMetadataError::UnsupportedFormatVersion { found: 2 })
+            Err(WorldMetadataError::UnsupportedFormatVersion { found: 3 })
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
