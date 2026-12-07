@@ -54,7 +54,8 @@ pub use terrain::{
     TerrainBiome, TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator,
 };
 pub use transaction::{
-    commit_snapshot, load_committed_snapshot, load_committed_snapshot_bytes_with_player,
+    commit_snapshot, commit_next_snapshot, load_committed_snapshot,
+    load_committed_snapshot_bytes_with_player,
     load_committed_snapshot_with_player, load_snapshot_bytes_for_manifest_with_player,
     load_snapshot_for_manifest, load_snapshot_for_manifest_with_player, GenerationWorldStorage,
     LoadedSnapshotBytes, SnapshotBuildError, SnapshotCommitError, SnapshotLoadError, WorldSnapshot,
