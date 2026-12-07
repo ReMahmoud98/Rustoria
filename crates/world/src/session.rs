@@ -12,6 +12,15 @@ use crate::{
     MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
 };
 
+/// Errors returned by manifest-first open and legacy import.
+#[derive(Debug, PartialEq)]
+pub enum WorldSessionOpenError<E> {
+    Transaction(E),
+    Manifest(WorldManifestError),
+    SnapshotLoad(SnapshotLoadError<E>),
+    LegacyLoad(WorldPersistenceError<E>),
+}
+
 #[derive(Debug, PartialEq)]
 pub enum WorldSessionError<E> {
     Closed,
@@ -62,6 +71,58 @@ impl WorldSession {
             committed_generation: 0,
             snapshot_dirty: true,
             closed: false,
+        }
+    }
+
+    /// Opens the committed generation when a manifest exists; otherwise
+    /// imports the legacy per-file world. A present but invalid manifest is
+    /// always a hard error and never falls back to legacy files.
+    ///
+    /// The generation storage transaction lock encloses manifest inspection
+    /// and either load path. Implementations used here must make that lock
+    /// world-scoped and shared by both storage traits.
+    pub fn open<S>(
+        storage: &mut S,
+    ) -> Result<Self, WorldSessionOpenError<<S as GenerationWorldStorage>::Error>>
+    where
+        S: GenerationWorldStorage
+            + WorldStorage<Error = <S as GenerationWorldStorage>::Error>,
+    {
+        let opened = GenerationWorldStorage::with_transaction(storage, |storage| {
+            let manifest_bytes = storage
+                .read_committed_manifest()
+                .map_err(WorldSessionOpenError::Transaction)?;
+            if let Some(manifest_bytes) = manifest_bytes {
+                let manifest = WorldManifest::from_bytes(&manifest_bytes)
+                    .map_err(WorldSessionOpenError::Manifest)?;
+                let (metadata, chunks) = load_snapshot_for_manifest(storage, &manifest)
+                    .map_err(WorldSessionOpenError::SnapshotLoad)?;
+                let mut world = World::with_capacity(chunks.len());
+                for chunk in chunks {
+                    world.insert_chunk(chunk);
+                }
+                Ok(Self {
+                    metadata,
+                    world,
+                    committed_generation: manifest.generation(),
+                    snapshot_dirty: false,
+                    closed: false,
+                })
+            } else {
+                let (metadata, world) = crate::persistence::load_world_inner(storage)
+                    .map_err(WorldSessionOpenError::LegacyLoad)?;
+                Ok(Self {
+                    metadata,
+                    world,
+                    committed_generation: 0,
+                    snapshot_dirty: true,
+                    closed: false,
+                })
+            }
+        });
+        match opened {
+            Ok(result) => result,
+            Err(error) => Err(WorldSessionOpenError::Transaction(error)),
         }
     }
 
