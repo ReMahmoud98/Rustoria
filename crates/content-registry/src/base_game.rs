@@ -74,7 +74,7 @@ mod tests {
     }
 }
 
-/// Complete immutable-at-runtime catalogue compiled into the base game.
+/// Complete catalogue compiled into the base game.
 pub struct BaseGameContent {
     pub blocks: BlockRegistry,
     pub materials: MaterialRegistry,
@@ -128,5 +128,177 @@ mod catalogue_tests {
         for (_, item) in content.items.items() {
             assert!(content.materials.atlas_region(&item.texture_key).is_some());
         }
+    }
+}
+
+
+/// Version of the canonical built-in content schema included in fingerprints.
+pub const BASE_GAME_CONTENT_VERSION: u16 = 1;
+
+/// Deterministic fingerprint of the complete built-in content catalogue.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ContentFingerprint {
+    pub version: u16,
+    pub hash: u64,
+}
+
+impl BaseGameContent {
+    /// Hashes every stable key and gameplay/rendering property in sorted key
+    /// order. This can be embedded in future save metadata to detect content
+    /// catalogue mismatches without persisting transient runtime IDs.
+    pub fn fingerprint(&self) -> ContentFingerprint {
+        let mut hash = FingerprintBuilder::default();
+        hash.write_bytes(b"rustoria:base-game-content");
+        hash.write_u16(BASE_GAME_CONTENT_VERSION);
+
+        for (key, definition) in self.blocks.entries() {
+            hash.write_u8(1);
+            hash.write_key(key);
+            hash.write_u16(definition.runtime_id.0);
+            hash.write_u8(u8::from(definition.solid));
+            hash.write_u8(u8::from(definition.opaque));
+            hash.write_u8(definition.luminance);
+        }
+
+        for (key, region) in self.materials.textures() {
+            hash.write_u8(2);
+            hash.write_key(key);
+            hash.write_u16(region.x);
+            hash.write_u16(region.y);
+            hash.write_u16(region.width);
+            hash.write_u16(region.height);
+        }
+        for (key, material) in self.materials.materials() {
+            hash.write_u8(3);
+            hash.write_key(key);
+            for face in &material.faces {
+                hash.write_key(face);
+            }
+            hash.write_u8(u8::from(material.transparent));
+            hash.write_u8(u8::from(material.emissive));
+        }
+
+        for (key, item) in self.items.items() {
+            hash.write_u8(4);
+            hash.write_key(key);
+            hash.write_u16(item.max_stack);
+            hash.write_key(&item.texture_key);
+        }
+        for recipe in self.items.recipes() {
+            hash.write_u8(5);
+            hash.write_key(&recipe.key);
+            let mut ingredients: Vec<_> = recipe
+                .ingredients
+                .iter()
+                .map(|ingredient| (ingredient.item.as_str(), ingredient.count))
+                .collect();
+            ingredients.sort_unstable();
+            hash.write_u64(ingredients.len() as u64);
+            for (key, count) in ingredients {
+                hash.write_bytes(key.as_bytes());
+                hash.write_u16(count);
+            }
+            hash.write_key(&recipe.output_item);
+            hash.write_u16(recipe.output_count);
+        }
+
+        ContentFingerprint {
+            version: BASE_GAME_CONTENT_VERSION,
+            hash: hash.finish(),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct FingerprintBuilder(u64);
+
+impl Default for FingerprintBuilder {
+    fn default() -> Self {
+        Self(0xcbf2_9ce4_8422_2325)
+    }
+}
+
+impl FingerprintBuilder {
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+
+    fn write_u8(&mut self, value: u8) {
+        self.0 ^= value as u64;
+        self.0 = self.0.wrapping_mul(Self::PRIME);
+    }
+
+    fn write_u16(&mut self, value: u16) {
+        for byte in value.to_le_bytes() {
+            self.write_u8(byte);
+        }
+    }
+
+    fn write_u64(&mut self, value: u64) {
+        for byte in value.to_le_bytes() {
+            self.write_u8(byte);
+        }
+    }
+
+    fn write_bytes(&mut self, bytes: &[u8]) {
+        self.write_u64(bytes.len() as u64);
+        for byte in bytes {
+            self.write_u8(*byte);
+        }
+    }
+
+    fn write_key(&mut self, key: &ContentKey) {
+        self.write_bytes(key.as_str().as_bytes());
+    }
+
+    fn finish(self) -> u64 {
+        self.0
+    }
+}
+
+#[cfg(test)]
+mod fingerprint_tests {
+    use super::*;
+
+    #[test]
+    fn base_content_fingerprint_is_deterministic_and_versioned() {
+        let first = BaseGameContent::new().fingerprint();
+        let second = BaseGameContent::new().fingerprint();
+        assert_eq!(first, second);
+        assert_eq!(first.version, BASE_GAME_CONTENT_VERSION);
+        assert_ne!(first.hash, 0);
+    }
+
+    #[test]
+    fn fingerprint_ignores_registration_order_but_tracks_content_changes() {
+        let mut first = BaseGameContent::new();
+        first.blocks
+            .register_builtin_block(key("copper_ore"), rustoria_world::Block(10), true, true, 0)
+            .unwrap();
+        first.blocks
+            .register_builtin_block(key("gold_ore"), rustoria_world::Block(11), true, true, 0)
+            .unwrap();
+
+        let mut second = BaseGameContent::new();
+        second.blocks
+            .register_builtin_block(key("gold_ore"), rustoria_world::Block(11), true, true, 0)
+            .unwrap();
+        second.blocks
+            .register_builtin_block(key("copper_ore"), rustoria_world::Block(10), true, true, 0)
+            .unwrap();
+        assert_eq!(first.fingerprint(), second.fingerprint());
+
+        second.items
+            .register_item(
+                key("extra_item"),
+                ItemDefinition {
+                    max_stack: 1,
+                    texture_key: key("block_stone"),
+                },
+            )
+            .unwrap();
+        assert_ne!(first.fingerprint(), second.fingerprint());
+    }
+
+    fn key(name: &str) -> ContentKey {
+        ContentKey::new(format!("rustoria:{name}")).unwrap()
     }
 }
