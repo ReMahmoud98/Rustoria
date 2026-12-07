@@ -10,7 +10,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private long handle;
     private Thread ownerThread;
     private final java.nio.ByteBuffer gameplayState = java.nio.ByteBuffer
-            .allocateDirect(12 * Float.BYTES).order(java.nio.ByteOrder.nativeOrder());
+            .allocateDirect(31 * Float.BYTES).order(java.nio.ByteOrder.nativeOrder());
 
     static {
         System.loadLibrary("rustoria_engine");
@@ -117,7 +117,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     /** Advances Rust-owned gameplay and fills the reusable player/target state buffer.
      * Buffer float offsets: position 0..2, yaw 3, pitch 4, tick 5, target 6..9,
-     * interaction 10, HUD flags 11. Call only on the session owner thread.
+     * interaction 10, HUD flags 11, selected hotbar 12, then nine [blockId,count]
+     * pairs at offsets 13..30. Call only on the session owner thread.
      */
     public synchronized java.nio.ByteBuffer gameplayFrame(
             float moveX, float moveY, float lookDx, float lookDy,
