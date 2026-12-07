@@ -87,3 +87,11 @@ This checklist tracks implementation work before the next dedicated validation p
 - `NativeTerrainSession` now exposes `build_gameplay_save_snapshot`, which builds the player/world snapshot from `TerrainRuntime::world()`, not the legacy session copy.
 - The native-session integration test loads a streamed chunk, verifies player gravity/collision against that chunk, mines and places through the runtime edit path, and decodes the resulting snapshot to verify the edited block and player save are both present.
 - CI checkpoint `47773431958` passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM tests and Java compilation, ARMv7/x86_64 native builds, and JNI/ELF export verification. APK packaging was skipped; physical-device behavior is not yet verified.
+
+
+### Generation commit and revision acknowledgement
+
+- Added `NativeTerrainSession::commit_gameplay_save_snapshot` over `GenerationWorldStorage`.
+- The method captures each chunk's live revision before the transaction, commits and verifies the complete generation, then acknowledges only those captured revisions. A newer edit remains dirty because the acknowledgement cannot advance beyond the captured revision.
+- An in-memory generation-store test commits, reloads metadata/chunks/player bytes, verifies the edited runtime block, and confirms the saved chunk is no longer dirty.
+- Android SAF already implements the generation storage contract, but the gameplay save entry point is not yet connected to a background Android save worker. Do not invoke the synchronous commit method on the render thread.
