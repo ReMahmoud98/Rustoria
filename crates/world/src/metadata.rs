@@ -7,7 +7,8 @@
 use crate::{
     Difficulty, GameMode, InventoryError, PlayerInventory, PlayerState, PlayerStateError,
     TerrainConfig, TerrainConfigError, TerrainGenerator, WorldRules, WorldRulesError,
-    LEGACY_PLAYER_STATE_SIZE, PLAYER_INVENTORY_SIZE, PLAYER_STATE_SIZE, WORLD_RULES_SIZE,
+    LEGACY_PLAYER_STATE_SIZE, PLAYER_INVENTORY_SIZE, PLAYER_STATE_SIZE,
+    PREVIOUS_PLAYER_STATE_SIZE, WORLD_RULES_SIZE,
 };
 
 pub const LEGACY_WORLD_METADATA_SIZE: usize = 19;
@@ -15,13 +16,18 @@ pub const PREVIOUS_WORLD_METADATA_SIZE: usize = LEGACY_WORLD_METADATA_SIZE
     + WORLD_RULES_SIZE
     + LEGACY_PLAYER_STATE_SIZE
     + PLAYER_INVENTORY_SIZE;
+pub const WORLD_V3_METADATA_SIZE: usize = LEGACY_WORLD_METADATA_SIZE
+    + WORLD_RULES_SIZE
+    + PREVIOUS_PLAYER_STATE_SIZE
+    + PLAYER_INVENTORY_SIZE;
 pub const WORLD_METADATA_SIZE: usize =
     LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE + PLAYER_STATE_SIZE + PLAYER_INVENTORY_SIZE;
-pub const WORLD_FORMAT_VERSION: u16 = 3;
+pub const WORLD_FORMAT_VERSION: u16 = 4;
 pub const TERRAIN_ALGORITHM_VERSION: u16 = 2;
 const PREVIOUS_TERRAIN_ALGORITHM_VERSION: u16 = 1;
 const LEGACY_WORLD_FORMAT_VERSION: u16 = 1;
 const PREVIOUS_WORLD_FORMAT_VERSION: u16 = 2;
+const THIRD_WORLD_FORMAT_VERSION: u16 = 3;
 const MAGIC: [u8; 4] = *b"RSTW";
 
 /// Metadata and persistent gameplay state for one world generation.
@@ -123,6 +129,7 @@ impl WorldMetadata {
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, WorldMetadataError> {
         if bytes.len() != LEGACY_WORLD_METADATA_SIZE
             && bytes.len() != PREVIOUS_WORLD_METADATA_SIZE
+            && bytes.len() != WORLD_V3_METADATA_SIZE
             && bytes.len() != WORLD_METADATA_SIZE
         {
             return Err(WorldMetadataError::InvalidLength {
@@ -138,6 +145,7 @@ impl WorldMetadata {
         let expected_length = match format_version {
             LEGACY_WORLD_FORMAT_VERSION => LEGACY_WORLD_METADATA_SIZE,
             PREVIOUS_WORLD_FORMAT_VERSION => PREVIOUS_WORLD_METADATA_SIZE,
+            THIRD_WORLD_FORMAT_VERSION => WORLD_V3_METADATA_SIZE,
             WORLD_FORMAT_VERSION => WORLD_METADATA_SIZE,
             found => return Err(WorldMetadataError::UnsupportedFormatVersion { found }),
         };
@@ -172,10 +180,11 @@ impl WorldMetadata {
             metadata.rules = WorldRules::from_bytes(&bytes[offset..offset + WORLD_RULES_SIZE])
                 .map_err(WorldMetadataError::InvalidWorldRules)?;
             offset += WORLD_RULES_SIZE;
-            let player_state_size = if format_version == PREVIOUS_WORLD_FORMAT_VERSION {
-                LEGACY_PLAYER_STATE_SIZE
-            } else {
-                PLAYER_STATE_SIZE
+            let player_state_size = match format_version {
+                PREVIOUS_WORLD_FORMAT_VERSION => LEGACY_PLAYER_STATE_SIZE,
+                THIRD_WORLD_FORMAT_VERSION => PREVIOUS_PLAYER_STATE_SIZE,
+                WORLD_FORMAT_VERSION => PLAYER_STATE_SIZE,
+                _ => unreachable!("validated world metadata version"),
             };
             metadata.player_state =
                 PlayerState::from_bytes(&bytes[offset..offset + player_state_size])
