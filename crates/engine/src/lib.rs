@@ -37,7 +37,7 @@ mod android_storage;
 #[cfg(target_os = "android")]
 use jni::objects::{JByteBuffer, JClass, JIntArray, JObject};
 #[cfg(target_os = "android")]
-use jni::sys::{jbyteArray, jint, jintArray, jfloat, jfloatArray};
+use jni::sys::{jbyteArray, jfloat, jfloatArray, jint, jintArray};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
 #[cfg(target_os = "android")]
@@ -338,7 +338,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSetPlayer
     let Ok(mut session) = (unsafe { &*pointer }).lock() else {
         return 0;
     };
-    session.set_player_view_rotation(yaw_degrees, pitch_degrees).is_ok() as jni::sys::jboolean
+    session
+        .set_player_view_rotation(yaw_degrees, pitch_degrees)
+        .is_ok() as jni::sys::jboolean
 }
 
 /// Returns [x, y, z, yaw, pitch] from the authoritative Rust world session.
@@ -356,7 +358,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerPos
         return std::ptr::null_mut();
     };
     let pose = session.player_pose();
-    let Ok(array) = env.new_float_array(pose.len() as jint) else { return std::ptr::null_mut(); };
+    let Ok(array) = env.new_float_array(pose.len() as jint) else {
+        return std::ptr::null_mut();
+    };
     if env.set_float_array_region(&array, 0, &pose).is_err() {
         return std::ptr::null_mut();
     }
