@@ -338,7 +338,16 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateOrL
         Ok(Ok(session)) => {
             Box::into_raw(Box::new(Mutex::new(session))) as jni::sys::jlong
         }
-        _ => 0,
+        _ => {
+            let _ = env.exception_check().and_then(|pending| {
+                if pending {
+                    env.exception_clear()
+                } else {
+                    Ok(())
+                }
+            });
+            0
+        }
     }
 }
 
@@ -376,7 +385,16 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSave<'loc
     }));
     match result {
         Ok(Ok(generation)) => generation as jni::sys::jlong,
-        _ => 0,
+        _ => {
+            let _ = env.exception_check().and_then(|pending| {
+                if pending {
+                    env.exception_clear()
+                } else {
+                    Ok(())
+                }
+            });
+            0
+        }
     }
 }
 
