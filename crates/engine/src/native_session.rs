@@ -715,5 +715,4 @@ mod tests {
         assert!(direction[1].abs() < 0.001);
         assert!(direction[2].abs() < 0.001);
     }
-
 }
