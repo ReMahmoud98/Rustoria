@@ -166,3 +166,10 @@ This is only the first data foundation. It is not yet a complete item set, inven
 
 
 - Block placement now checks the player's AABB and rejects placements that would intersect the player, without consuming the selected stack.
+
+
+## Respawn policy foundation
+
+- WorldSession allows a dead player to respawn in non-Hardcore worlds at a validated finite position, resetting health, hunger, saturation, velocity, and exhaustion.
+- Respawn preserves inventory for now; item-drop entities and world spawn-point selection are still pending.
+- Hardcore death-lock rejects respawn and continues to preserve the world data for spectator viewing.
