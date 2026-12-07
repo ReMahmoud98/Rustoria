@@ -18,7 +18,7 @@ This is a feature-parity direction, not a promise to reproduce Minecraft's propr
 - Hardcore creation rules enforce Survival + Hard; after player death, normal progression/respawn/world editing are locked and the effective mode becomes Spectator. The world data is retained and is not deleted.
 - Unit tests added for registry uniqueness, block mapping, stack bounds, stack merging, and mode capability/ID rules.
 
-This is only the first data foundation. It is not yet a complete item set, inventory, crafting system, integrated player-mode runtime, or player-facing interface. Difficulty effects and Hardcore state are definitions only until connected to the player, creature, damage, save, and respawn systems. Tests have not been run.
+This is only the first data foundation. It is not yet a complete item set, inventory, crafting system, integrated player-mode runtime, or player-facing interface. Difficulty effects and Hardcore state are definitions only until connected to the player, creature, damage, save, and respawn systems. The rules record has its own versioned codec but is not yet embedded in the committed world snapshot or Android storage lifecycle. Tests have not been run.
 
 ## System architecture target
 
@@ -41,7 +41,9 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - Crafting UI previews only recipes that the engine confirms can be crafted.
 
 ### Difficulty and Hardcore
-- Peaceful: no hostile creature spawning, no hunger, and no incoming damage under the baseline rules.
+- Peaceful: no hostile creature spawning, no hunger, and zero hostile-creature damage. Environmental damage remains a separate gameplay rule and is not globally disabled.
+- Easy, Normal, Hard: hostile-creature damage scales to 0.75x, 1.0x, and 1.5x respectively; hunger and hostile spawning are enabled.
+- Difficulty multipliers are engine data only until creature attacks and player damage are implemented.
 - Easy, Normal, Hard: increasing incoming-damage multipliers (0.75x, 1.0x, 1.5x) and hostile creature/hunger systems enabled.
 - Hardcore is a world-creation rule, not a fifth game mode: Survival + Hard are mandatory.
 - On death, Hardcore progression is locked and the effective view mode becomes Spectator. Keep the world files intact; do not silently delete or overwrite the world.
