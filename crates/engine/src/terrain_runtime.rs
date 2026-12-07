@@ -13,7 +13,8 @@ use rustoria_renderer::{
 use rustoria_world::{
     Block, BlockEditError, BlockEditImpact, BlockEditResult, ChunkLifecycle, ChunkPosition,
     ChunkStreamingManager, ChunkTopologyImpact, GenerationJob, StreamingConfig,
-    TerrainGenerationError, TerrainGenerator, World, WorldPersistenceError, WorldStorage,
+    TerrainGenerationError, TerrainGenerator, World, WorldMetadata, WorldPersistenceError,
+    WorldSession, WorldSessionError, WorldStorage,
 };
 
 use crate::{
@@ -86,6 +87,7 @@ pub struct TerrainMemoryStats {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TerrainEditError {
     Block(BlockEditError),
+    Session(WorldSessionError<()>),
     ChunkNotEditable {
         position: ChunkPosition,
         lifecycle: Option<ChunkLifecycle>,
@@ -113,7 +115,7 @@ pub struct TerrainRuntime {
     generation_workers: GenerationWorkerPool,
     generation_jobs_in_flight: HashSet<ChunkPosition>,
     streaming: ChunkStreamingManager,
-    world: World,
+    session: WorldSession,
     mesh_queue: MeshBuildQueue,
     mesh_workers: MeshWorkerPool,
     mesh_jobs_in_flight: HashMap<ChunkPosition, u64>,
@@ -137,15 +139,32 @@ pub struct TerrainRuntime {
 
 impl TerrainRuntime {
     pub fn new(seed: u64, config: StreamingConfig, mesh_budget: usize) -> Self {
+        Self::from_session(
+            WorldSession::create(WorldMetadata::default_for_seed(seed)),
+            config,
+            mesh_budget,
+        )
+    }
+
+    /// Creates a runtime around an existing authoritative session, including
+    /// a world loaded from the generation-manifest persistence API.
+    pub fn from_session(
+        session: WorldSession,
+        config: StreamingConfig,
+        mesh_budget: usize,
+    ) -> Self {
         let config = config.normalized();
         let mesh_capacity = config.max_loaded_chunks.saturating_mul(5);
+        let metadata = session.metadata();
+        let generator = TerrainGenerator::with_config(metadata.seed, metadata.terrain_config)
+            .expect("WorldSession metadata contains a validated terrain configuration");
         Self {
-            generation_workers: GenerationWorkerPool::new(TerrainGenerator::new(seed)),
+            generation_workers: GenerationWorkerPool::new(generator),
             generation_jobs_in_flight: HashSet::with_capacity(
                 MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS,
             ),
             streaming: ChunkStreamingManager::new(config),
-            world: World::with_capacity(config.max_loaded_chunks),
+            session,
             mesh_queue: MeshBuildQueue::new(mesh_capacity),
             // Two workers limit CPU contention and cloned chunk memory on ARMv7.
             mesh_workers: MeshWorkerPool::new(
@@ -226,7 +245,17 @@ impl TerrainRuntime {
     }
 
     pub fn world(&self) -> &World {
-        &self.world
+        self.session.world()
+    }
+
+    /// Returns the authoritative gameplay and persistence owner.
+    pub fn session(&self) -> &WorldSession {
+        &self.session
+    }
+
+    /// Returns mutable access only to the session facade, never to its World.
+    pub fn session_mut(&mut self) -> &mut WorldSession {
+        &mut self.session
     }
 
     pub fn mesh(&self, position: ChunkPosition) -> Option<&ChunkMesh> {
@@ -317,7 +346,7 @@ impl TerrainRuntime {
         block: Block,
     ) -> Result<BlockEditResult, TerrainEditError> {
         let position = ChunkPosition::from_block(x, z);
-        if self.world.get_chunk(position).is_none() {
+        if self.session.world().get_chunk(position).is_none() {
             return Err(BlockEditError::MissingChunk { position }.into());
         }
 
@@ -334,7 +363,10 @@ impl TerrainRuntime {
             });
         }
 
-        let result = self.world.set_block_with_impact(x, y, z, block)?;
+        let result = self
+            .session
+            .edit_block_with_impact(x, y, z, block)
+            .map_err(TerrainEditError::Session)?;
         if let Some(changed_position) = result.impact.changed_chunk {
             if matches!(
                 lifecycle,
@@ -360,12 +392,12 @@ impl TerrainRuntime {
         &mut self,
         storage: &mut S,
     ) -> Result<usize, WorldPersistenceError<S::Error>> {
-        let result = rustoria_world::save_dirty_chunks(storage, &mut self.world);
+        let result = self.session.save_dirty_chunks_legacy(storage);
 
         // The persistence routine acknowledges each completed file write.
         // Reconcile the streaming lifecycle even when a later write failed.
-        for position in self.world.chunk_positions() {
-            if self.world.chunk_is_dirty(position) == Some(false)
+        for position in self.session.world().chunk_positions() {
+            if self.session.world().chunk_is_dirty(position) == Some(false)
                 && self.streaming.lifecycle(position) == Some(ChunkLifecycle::Dirty)
             {
                 self.streaming.mark_saved(position);
@@ -378,13 +410,10 @@ impl TerrainRuntime {
     /// Acknowledges a revision only after its snapshot has been persisted.
     /// If newer edits exist, the chunk remains dirty and cannot be evicted.
     pub fn mark_chunk_saved(&mut self, position: ChunkPosition, revision: u64) -> bool {
-        let Some(chunk) = self.world.get_chunk_mut(position) else {
-            return false;
-        };
-        if !chunk.mark_saved(revision) {
+        if !self.session.mark_chunk_saved(position, revision) {
             return false;
         }
-        if !chunk.is_dirty() {
+        if self.session.world().chunk_is_dirty(position) == Some(false) {
             self.streaming.mark_saved(position);
         }
         true
@@ -431,7 +460,7 @@ impl TerrainRuntime {
     /// Reports CPU payload capacities and conservative worker estimates.
     /// Runtime scratch, allocator/map overhead, and GPU copies are excluded.
     pub fn memory_stats(&self) -> TerrainMemoryStats {
-        let chunk_payload_bytes = self.world.allocated_block_bytes();
+        let chunk_payload_bytes = self.session.world().allocated_block_bytes();
         let mesh_payload_bytes = self.meshes.values().fold(0usize, |total, mesh| {
             total.saturating_add(mesh.allocated_bytes())
         });
@@ -460,7 +489,7 @@ impl TerrainRuntime {
                 .saturating_add(mesh_payload_bytes)
                 .saturating_add(particle_payload_bytes)
                 .saturating_add(worker_payload_bytes),
-            loaded_chunks: self.world.chunk_count(),
+            loaded_chunks: self.session.world().chunk_count(),
             meshes: self.meshes.len(),
         }
     }
@@ -514,7 +543,7 @@ impl TerrainRuntime {
             return;
         }
         self.full_mesh_rescan_positions.clear();
-        self.world
+        self.session.world()
             .chunk_positions_into(&mut self.full_mesh_rescan_positions);
         self.full_mesh_rescan_positions
             .sort_unstable_by_key(|position| (position.x, position.z));
@@ -543,7 +572,7 @@ impl TerrainRuntime {
             .min(rustoria_world::MAX_STREAM_RADIUS) as u64;
         let radius_squared = radius.saturating_mul(radius);
 
-        self.world
+        self.session.world()
             .chunk_positions_into(&mut self.chunk_position_scratch);
         let candidate_count = self.chunk_position_scratch.len();
         let mut evicted = 0;
@@ -552,7 +581,7 @@ impl TerrainRuntime {
             let dx = u64::from(position.x.abs_diff(center.x));
             let dz = u64::from(position.z.abs_diff(center.z));
             if dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz)) <= radius_squared
-                || self.world.chunk_is_dirty(position) != Some(false)
+                || self.session.world().chunk_is_dirty(position) != Some(false)
                 || !matches!(
                     self.streaming.lifecycle(position),
                     Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
@@ -565,7 +594,7 @@ impl TerrainRuntime {
             }
             self.bump_mesh_epoch(position);
             let had_in_flight_mesh = self.mesh_jobs_in_flight.contains_key(&position);
-            let (_, impact) = self.world.remove_chunk_with_impact(position);
+            let impact = rustoria_world::ChunkTopologyImpact::default();
             self.meshes.remove(&position);
             self.mesh_revisions.remove(&position);
             self.enqueue_topology_impact(impact);
@@ -583,7 +612,7 @@ impl TerrainRuntime {
     fn trim_memory(&mut self, center: ChunkPosition) -> usize {
         let mut evicted = 0;
         while self.memory_stats().total_payload_bytes > self.memory_budget_bytes {
-            self.world
+            self.session.world()
                 .chunk_positions_into(&mut self.chunk_position_scratch);
             let radius = u64::from(self.streaming.config().effective_view_distance());
             let radius_squared = radius.saturating_mul(radius);
@@ -592,7 +621,7 @@ impl TerrainRuntime {
             for index in 0..self.chunk_position_scratch.len() {
                 let position = self.chunk_position_scratch[index];
                 if position == center
-                    || self.world.chunk_is_dirty(position) != Some(false)
+                    || self.session.world().chunk_is_dirty(position) != Some(false)
                     || !matches!(
                         self.streaming.lifecycle(position),
                         Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
@@ -627,7 +656,7 @@ impl TerrainRuntime {
             }
             self.bump_mesh_epoch(position);
             let had_in_flight_mesh = self.mesh_jobs_in_flight.contains_key(&position);
-            let (_, impact) = self.world.remove_chunk_with_impact(position);
+            let (_, impact) = self.session.world().remove_chunk_with_impact(position);
             self.meshes.remove(&position);
             self.mesh_revisions.remove(&position);
             self.enqueue_topology_impact(impact);
@@ -667,7 +696,7 @@ impl TerrainRuntime {
             match completed.result {
                 Ok(chunk) => {
                     if self.streaming.complete_generation(&job) {
-                        let (_, impact) = self.world.insert_chunk_with_impact(chunk);
+                        let impact = self.session.insert_chunk_with_impact(chunk).map_err(TerrainEditError::Session)?;
                         self.enqueue_topology_impact(impact);
                         generated_chunks += 1;
                     } else if self.streaming.lifecycle(position)
@@ -744,7 +773,7 @@ impl TerrainRuntime {
             let current_epoch = self.mesh_epochs.get(&position).copied();
             if submitted_epoch.is_some()
                 && submitted_epoch == current_epoch
-                && result.is_current(&self.world)
+                && result.is_current(self.session.world())
             {
                 self.meshes.insert(position, result.into_mesh());
                 self.next_mesh_revision = self.next_mesh_revision.wrapping_add(1).max(1);
@@ -752,7 +781,7 @@ impl TerrainRuntime {
                     .insert(position, self.next_mesh_revision);
                 self.streaming.mark_resident(position);
                 meshes_built += 1;
-            } else if self.world.get_chunk(position).is_some() {
+            } else if self.session.world().get_chunk(position).is_some() {
                 // Epochs also reject a result from a chunk that was unloaded and
                 // reinserted with a coincidentally identical revision number.
                 self.mesh_queue.enqueue(position);
@@ -789,7 +818,7 @@ impl TerrainRuntime {
                 }
                 break;
             }
-            let Some(input) = MeshBuildInput::capture(&self.world, position) else {
+            let Some(input) = MeshBuildInput::capture(self.session.world(), position) else {
                 continue;
             };
             match self.mesh_workers.try_submit(input) {
@@ -825,7 +854,7 @@ impl TerrainRuntime {
             failed_chunks,
             meshes_built,
             mesh_jobs_submitted,
-            loaded_chunks: self.world.chunk_count(),
+            loaded_chunks: self.session.world().chunk_count(),
             queued_meshes: self.mesh_queue.len().saturating_add(
                 self.full_mesh_rescan_positions
                     .len()
