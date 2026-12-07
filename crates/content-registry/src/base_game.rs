@@ -24,6 +24,8 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         ("iron_ore", "block_iron_ore"),
         ("planks", "block_wood_side"),
         ("stick", "block_wood_side"),
+        ("raw_coal", "block_coal_ore"),
+        ("raw_iron", "block_iron_ore"),
     ];
     for (name, texture) in items {
         registry.register_item(
@@ -57,6 +59,8 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         output_item: key("stick"),
         output_count: 4,
     })?;
+    registry.register_block_drop(key("coal_ore"), key("raw_coal"))?;
+    registry.register_block_drop(key("iron_ore"), key("raw_iron"))?;
     Ok(())
 }
 
@@ -72,7 +76,7 @@ mod tests {
     fn base_game_items_and_recipes_are_registered_deterministically() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
-        assert_eq!(registry.item_count(), 11);
+        assert_eq!(registry.item_count(), 13);
         assert_eq!(registry.recipe_count(), 2);
         assert!(registry.recipe(&key("recipe_planks_from_log")).is_some());
         assert!(registry.recipe(&key("recipe_sticks_from_planks")).is_some());
@@ -137,7 +141,7 @@ mod catalogue_tests {
         assert_eq!(content.blocks.len(), 10);
         assert_eq!(content.materials.texture_count(), 11);
         assert_eq!(content.materials.material_count(), 9);
-        assert_eq!(content.items.item_count(), 11);
+        assert_eq!(content.items.item_count(), 13);
         assert_eq!(content.items.recipe_count(), 2);
         for (_, item) in content.items.items() {
             assert!(content.materials.atlas_region(&item.texture_key).is_some());
@@ -146,7 +150,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 2;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 3;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -203,6 +207,11 @@ impl BaseGameContent {
                 }
                 None => hash.write_u8(0),
             }
+        }
+        for (block_key, drop_item) in self.items.block_drops() {
+            hash.write_u8(6);
+            hash.write_key(block_key);
+            hash.write_key(drop_item);
         }
         for recipe in self.items.recipes() {
             hash.write_u8(5);
