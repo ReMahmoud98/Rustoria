@@ -696,4 +696,48 @@ mod tests {
         assert_eq!(rules.game_mode(), GameMode::Spectator);
         assert!(!rules.can_respawn());
     }
+
+    #[test]
+    fn exhaustion_consumes_saturation_before_hunger_and_round_trips() {
+        let mut player = PlayerState::default();
+        player.set_vitals(20_000, 20, 1_000).unwrap();
+
+        assert_eq!(player.apply_exhaustion(2_000), 0);
+        assert_eq!(player.exhaustion_milli(), 2_000);
+        assert_eq!(player.saturation_milli(), 1_000);
+        assert_eq!(player.hunger(), 20);
+
+        player.apply_exhaustion(2_000);
+        assert_eq!(player.saturation_milli(), 0);
+        assert_eq!(player.hunger(), 20);
+        player.apply_exhaustion(4_000);
+        assert_eq!(player.hunger(), 19);
+
+        let bytes = player.to_bytes();
+        assert_eq!(PlayerState::from_bytes(&bytes), Ok(player));
+    }
+
+    #[test]
+    fn legacy_player_state_records_migrate_with_zero_exhaustion() {
+        let current = PlayerState::default().to_bytes();
+        let mut legacy = current[..LEGACY_PLAYER_STATE_SIZE].to_vec();
+        legacy[4] = LEGACY_PLAYER_STATE_VERSION;
+        assert_eq!(
+            PlayerState::from_bytes(&legacy),
+            Ok(PlayerState::default())
+        );
+    }
+
+    #[test]
+    fn food_restores_hunger_and_caps_saturation_to_hunger_level() {
+        let mut player = PlayerState::default();
+        player.set_vitals(20_000, 17, 0).unwrap();
+        assert!(player.restore_food(5, 3_000));
+        assert_eq!(player.hunger(), 20);
+        assert_eq!(player.saturation_milli(), 3_000);
+        assert!(!player.restore_food(4, 2_000));
+        assert_eq!(player.hunger(), 20);
+    }
+
+
 }
