@@ -337,7 +337,6 @@ impl WorldSession {
         self.set_player_state(player_state)
     }
 
-
     /// Targets the first loaded solid block from the player's eye position.
     /// Camera direction is supplied by the input/render layer; reach is fixed at 5 blocks.
     pub fn target_block(
@@ -349,7 +348,11 @@ impl WorldSession {
         }
         let position = self.metadata.player_state().position();
         self.world
-            .raycast([position[0], position[1] + 1.62, position[2]], direction, 5.0)
+            .raycast(
+                [position[0], position[1] + 1.62, position[2]],
+                direction,
+                5.0,
+            )
             .map_err(WorldSessionError::Raycast)
     }
 
@@ -388,12 +391,7 @@ impl WorldSession {
         {
             return Err(WorldSessionError::TargetCellNotEmpty);
         }
-        self.place_block_from_inventory(
-            slot,
-            adjacent[0],
-            adjacent[1] as usize,
-            adjacent[2],
-        )
+        self.place_block_from_inventory(slot, adjacent[0], adjacent[1] as usize, adjacent[2])
     }
 
     /// Eats one registered food item from an inventory slot.
@@ -1543,7 +1541,9 @@ mod tests {
 
         assert_eq!(
             session.target_block([0.0; 3]),
-            Err(WorldSessionError::Raycast(crate::BlockRaycastError::ZeroDirection))
+            Err(WorldSessionError::Raycast(
+                crate::BlockRaycastError::ZeroDirection
+            ))
         );
         assert_eq!(session.target_block([1.0, 0.0, 0.0]), Ok(None));
         assert_eq!(
@@ -1551,6 +1551,4 @@ mod tests {
             Err(WorldSessionError::NoTargetBlock)
         );
     }
-
-
 }
