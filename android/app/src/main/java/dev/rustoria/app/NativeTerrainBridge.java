@@ -150,6 +150,44 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return result == 1 ? gameplayState : null;
     }
 
+    /** Moves an inventory stack into the temporary 3x3 crafting grid. */
+    public synchronized boolean moveInventoryToCrafting(int inventorySlot, int gridSlot, int amount) {
+        requireOwnerThread();
+        return nativeMoveInventoryToCrafting(requireHandle(), inventorySlot, gridSlot, amount) == 1;
+    }
+
+    public synchronized boolean returnCraftingSlot(int gridSlot) {
+        requireOwnerThread();
+        return nativeReturnCraftingSlot(requireHandle(), gridSlot) == 1;
+    }
+
+    public synchronized boolean returnAllCrafting() {
+        requireOwnerThread();
+        return nativeReturnAllCrafting(requireHandle()) == 1;
+    }
+
+    /** Executes one exact matching shapeless recipe; false means no commit occurred. */
+    public synchronized boolean craftOne() {
+        requireOwnerThread();
+        return nativeCraftOne(requireHandle()) == 1;
+    }
+
+    /** Returns the number of items moved, or zero when no move was possible. */
+    public synchronized int moveInventoryStack(int from, int to) {
+        requireOwnerThread();
+        return nativeMoveInventoryStack(requireHandle(), from, to);
+    }
+
+    public synchronized boolean splitInventoryStack(int from, int to, int amount) {
+        requireOwnerThread();
+        return nativeSplitInventoryStack(requireHandle(), from, to, amount) == 1;
+    }
+
+    public synchronized boolean swapInventorySlots(int first, int second) {
+        requireOwnerThread();
+        return nativeSwapInventorySlots(requireHandle(), first, second) == 1;
+    }
+
     private static native long nativeCreate(long seed);
     private static native long nativeCreateOrLoad(long seed, WorldDocumentStorage storage);
     private static native long nativeSave(long handle, WorldDocumentStorage storage);
@@ -160,6 +198,13 @@ public final class NativeTerrainBridge implements AutoCloseable {
             float lookDx, float lookDy, boolean jump, boolean mine, boolean place,
             boolean pausePressed, boolean inventoryPressed, boolean resumePressed,
             int hotbarSlot, float deltaSeconds, java.nio.ByteBuffer stateOutput);
+    private static native int nativeMoveInventoryToCrafting(long handle, int inventorySlot, int gridSlot, int amount);
+    private static native int nativeReturnCraftingSlot(long handle, int gridSlot);
+    private static native int nativeReturnAllCrafting(long handle);
+    private static native int nativeCraftOne(long handle);
+    private static native int nativeMoveInventoryStack(long handle, int from, int to);
+    private static native int nativeSplitInventoryStack(long handle, int from, int to, int amount);
+    private static native int nativeSwapInventorySlots(long handle, int first, int second);
     private static native int nativeNextMeshUploadInto(long handle, int[] positionOut, java.nio.ByteBuffer output);
     private static native boolean nativeAcknowledgeMeshUpload(long handle, int x, int z);
     private static native boolean nativeReleaseMeshUpload(long handle, int x, int z);
