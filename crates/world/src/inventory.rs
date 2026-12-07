@@ -135,6 +135,43 @@ impl PlayerInventory {
         Ok(())
     }
 
+
+    /// Counts all stacks of an item without allocating.
+    pub fn count_item(&self, item: ItemId) -> u16 {
+        self.slots
+            .iter()
+            .filter(|stack| !stack.is_empty() && stack.item == item)
+            .map(|stack| u16::from(stack.count))
+            .sum()
+    }
+
+    /// Removes an exact item quantity across slots. Returns false and leaves
+    /// the inventory unchanged when the requested quantity is unavailable.
+    pub fn consume_item(&mut self, item: ItemId, count: u16) -> bool {
+        if count == 0 {
+            return true;
+        }
+        if self.count_item(item) < count {
+            return false;
+        }
+        let mut remaining = count;
+        for stack in &mut self.slots {
+            if stack.is_empty() || stack.item != item {
+                continue;
+            }
+            let removed = remaining.min(u16::from(stack.count)) as u8;
+            stack.count -= removed;
+            remaining -= u16::from(removed);
+            if stack.count == 0 {
+                *stack = ItemStack::EMPTY;
+            }
+            if remaining == 0 {
+                break;
+            }
+        }
+        true
+    }
+
     /// Encodes all slots into a fixed-size versioned record.
     pub fn to_bytes(self) -> [u8; PLAYER_INVENTORY_SIZE] {
         let mut bytes = [0; PLAYER_INVENTORY_SIZE];
