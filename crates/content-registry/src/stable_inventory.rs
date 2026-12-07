@@ -445,4 +445,53 @@ mod tests {
             Err(StableInventoryError::InvalidStack)
         );
     }
+
+    #[test]
+    fn stable_item_inventory_round_trips_block_and_non_block_items() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory.insert_registered(
+            ContentKey::new("rustoria:stone").unwrap(), 12, &content.items,
+        ).unwrap();
+        inventory.insert_registered(
+            ContentKey::new("rustoria:stick").unwrap(), 5, &content.items,
+        ).unwrap();
+        inventory.select_hotbar(3);
+
+        let stable = StableItemInventory::from_inventory(&inventory);
+        let bytes = stable.encode().unwrap();
+        assert_eq!(&bytes[..4], b"RITM");
+        let decoded = StableItemInventory::decode(&bytes, &content.items).unwrap();
+        let restored = decoded.to_inventory(&content.items).unwrap();
+        assert_eq!(restored, inventory);
+        assert_eq!(restored.slot(0).unwrap().item.as_str(), "rustoria:stone");
+        assert_eq!(restored.slot(1).unwrap().item.as_str(), "rustoria:stick");
+        assert_eq!(restored.selected_hotbar(), 3);
+    }
+
+    #[test]
+    fn stable_item_inventory_rejects_unknown_items_and_corruption() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory.insert(
+            ContentKey::new("example:missing").unwrap(), 1, 64,
+        ).unwrap();
+        let bytes = StableItemInventory::from_inventory(&inventory).encode().unwrap();
+        assert_eq!(
+            StableItemInventory::decode(&bytes, &content.items),
+            Err(StableInventoryError::UnknownContentKey)
+        );
+
+        let mut valid = ContentInventory::new();
+        valid.insert_registered(
+            ContentKey::new("rustoria:stick").unwrap(), 1, &content.items,
+        ).unwrap();
+        let mut encoded = StableItemInventory::from_inventory(&valid).encode().unwrap();
+        encoded[8] ^= 1;
+        assert_eq!(
+            StableItemInventory::decode(&encoded, &content.items),
+            Err(StableInventoryError::InvalidChecksum)
+        );
+    }
+
 }
