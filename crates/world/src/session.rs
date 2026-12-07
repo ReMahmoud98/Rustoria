@@ -5,10 +5,10 @@
 
 use crate::{
     commit_snapshot, item_definition, item_for_block, load_snapshot_for_manifest, Block,
-    BlockEditError, BlockEditOutcome, Chunk, ChunkPosition, GenerationWorldStorage,
-    InventoryError, ItemId, ItemStack, PlayerInventory, SnapshotBuildError, SnapshotCommitError,
-    SnapshotLoadError, World, WorldManifest, WorldManifestError, WorldMetadata, WorldRules,
-    WorldSnapshot, CHUNK_HEIGHT, MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
+    BlockEditError, BlockEditOutcome, Chunk, ChunkPosition, GenerationWorldStorage, InventoryError,
+    ItemId, ItemStack, PlayerInventory, SnapshotBuildError, SnapshotCommitError, SnapshotLoadError,
+    World, WorldManifest, WorldManifestError, WorldMetadata, WorldRules, WorldSnapshot,
+    CHUNK_HEIGHT, MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
 };
 
 #[derive(Debug, PartialEq)]
@@ -126,9 +126,7 @@ impl WorldSession {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
-        if self.metadata.rules().is_progression_locked()
-            && self.metadata.inventory() != inventory
-        {
+        if self.metadata.rules().is_progression_locked() && self.metadata.inventory() != inventory {
             return Err(WorldSessionError::HardcoreProgressionLocked);
         }
         if self.metadata.inventory() != inventory {
@@ -140,10 +138,7 @@ impl WorldSession {
 
     /// Replaces non-Hardcore rules while preserving the world's original
     /// Hardcore choice and any already-recorded Hardcore death lock.
-    pub fn set_world_rules(
-        &mut self,
-        rules: WorldRules,
-    ) -> Result<(), WorldSessionError<()>> {
+    pub fn set_world_rules(&mut self, rules: WorldRules) -> Result<(), WorldSessionError<()>> {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
@@ -256,7 +251,6 @@ impl WorldSession {
         Ok(outcome)
     }
 
-    
     /// Places a block from the session-owned inventory.
     /// Survival consumes one item only after a successful edit; Creative does
     /// not consume it. The session owns both inventory and world rules.
@@ -320,7 +314,9 @@ impl WorldSession {
             }));
         }
         if y >= CHUNK_HEIGHT {
-            return Err(WorldSessionError::WorldEdit(BlockEditError::YOutOfBounds { y }));
+            return Err(WorldSessionError::WorldEdit(BlockEditError::YOutOfBounds {
+                y,
+            }));
         }
         let block = self
             .world
@@ -333,8 +329,7 @@ impl WorldSession {
         let creative = rules.game_mode().capabilities().unlimited_inventory;
         let mut inventory = self.metadata.inventory();
         if !creative {
-            let item =
-                item_for_block(block).ok_or(WorldSessionError::BlockHasNoItem { block })?;
+            let item = item_for_block(block).ok_or(WorldSessionError::BlockHasNoItem { block })?;
             let drop = ItemStack::new(item, 1).map_err(|source| {
                 WorldSessionError::Inventory(InventoryError::InvalidStack {
                     slot: crate::PLAYER_INVENTORY_SLOTS,
@@ -625,33 +620,53 @@ mod tests {
     #[test]
     fn survival_block_placement_and_breaking_transfer_session_inventory() {
         let mut session = WorldSession::create(survival_metadata());
-        session.insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 })).unwrap();
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
         let mut inventory = PlayerInventory::default();
-        inventory.set(0, ItemStack::new(ItemId::STONE, 2).unwrap()).unwrap();
+        inventory
+            .set(0, ItemStack::new(ItemId::STONE, 2).unwrap())
+            .unwrap();
         session.set_inventory(inventory).unwrap();
 
         assert!(matches!(
             session.place_block_from_inventory(0, 1, 5, 1),
-            Ok(BlockEditOutcome::Changed { current: Block::STONE, .. })
+            Ok(BlockEditOutcome::Changed {
+                current: Block::STONE,
+                ..
+            })
         ));
-        assert_eq!(session.inventory().get(0), Some(ItemStack::new(ItemId::STONE, 1).unwrap()));
+        assert_eq!(
+            session.inventory().get(0),
+            Some(ItemStack::new(ItemId::STONE, 1).unwrap())
+        );
 
         assert!(matches!(
             session.break_block_to_inventory(1, 5, 1),
-            Ok(BlockEditOutcome::Changed { current: Block::AIR, .. })
+            Ok(BlockEditOutcome::Changed {
+                current: Block::AIR,
+                ..
+            })
         ));
-        assert_eq!(session.inventory().get(0), Some(ItemStack::new(ItemId::STONE, 2).unwrap()));
+        assert_eq!(
+            session.inventory().get(0),
+            Some(ItemStack::new(ItemId::STONE, 2).unwrap())
+        );
         assert_eq!(session.world().get_block(1, 5, 1), Some(Block::AIR));
     }
 
     #[test]
     fn full_inventory_prevents_block_break_without_mutating_either_side() {
         let mut session = WorldSession::create(survival_metadata());
-        session.insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 })).unwrap();
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
         session.edit_block(1, 5, 1, Block::STONE).unwrap();
         let mut inventory = PlayerInventory::default();
         for slot in 0..crate::PLAYER_INVENTORY_SLOTS {
-            inventory.set(slot, ItemStack::new(ItemId::STONE, 64).unwrap()).unwrap();
+            inventory
+                .set(slot, ItemStack::new(ItemId::STONE, 64).unwrap())
+                .unwrap();
         }
         session.set_inventory(inventory).unwrap();
 
@@ -665,16 +680,17 @@ mod tests {
 
     #[test]
     fn creative_block_edits_do_not_consume_or_drop_inventory_items() {
-        let rules = WorldRules::new(
-            crate::GameMode::Creative,
-            crate::Difficulty::Normal,
-            false,
-        ).unwrap();
+        let rules =
+            WorldRules::new(crate::GameMode::Creative, crate::Difficulty::Normal, false).unwrap();
         let metadata = WorldMetadata::new_with_rules(123, TerrainConfig::default(), rules).unwrap();
         let mut session = WorldSession::create(metadata);
-        session.insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 })).unwrap();
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
         let mut inventory = PlayerInventory::default();
-        inventory.set(0, ItemStack::new(ItemId::STONE, 1).unwrap()).unwrap();
+        inventory
+            .set(0, ItemStack::new(ItemId::STONE, 1).unwrap())
+            .unwrap();
         session.set_inventory(inventory).unwrap();
 
         session.place_block_from_inventory(0, 1, 5, 1).unwrap();
@@ -690,13 +706,18 @@ mod tests {
             crate::GameMode::Adventure,
             crate::Difficulty::Normal,
             false,
-        ).unwrap();
+        )
+        .unwrap();
         let metadata = WorldMetadata::new_with_rules(123, TerrainConfig::default(), rules).unwrap();
         let mut session = WorldSession::create(metadata);
-        session.insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 })).unwrap();
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
         session.edit_block(1, 5, 1, Block::STONE).unwrap();
         let mut inventory = PlayerInventory::default();
-        inventory.set(0, ItemStack::new(ItemId::STONE, 1).unwrap()).unwrap();
+        inventory
+            .set(0, ItemStack::new(ItemId::STONE, 1).unwrap())
+            .unwrap();
         session.set_inventory(inventory).unwrap();
 
         assert_eq!(
@@ -713,14 +734,13 @@ mod tests {
 
     #[test]
     fn player_state_inventory_difficulty_and_hardcore_lock_survive_save_and_reopen() {
-        let rules = WorldRules::new(
-            crate::GameMode::Survival,
-            crate::Difficulty::Hard,
-            true,
-        ).unwrap();
+        let rules =
+            WorldRules::new(crate::GameMode::Survival, crate::Difficulty::Hard, true).unwrap();
         let metadata = WorldMetadata::new_with_rules(123, TerrainConfig::default(), rules).unwrap();
         let mut session = WorldSession::create(metadata);
-        session.insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 })).unwrap();
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
 
         let mut player = session.player_state();
         player.set_position([12.0, 72.5, -9.0]).unwrap();
@@ -728,10 +748,14 @@ mod tests {
         session.set_player_state(player).unwrap();
 
         let mut inventory = PlayerInventory::default();
-        inventory.set(0, ItemStack::new(ItemId::STONE, 23).unwrap()).unwrap();
+        inventory
+            .set(0, ItemStack::new(ItemId::STONE, 23).unwrap())
+            .unwrap();
         session.set_inventory(inventory).unwrap();
 
-        let outcome = session.apply_player_damage(2_000, crate::DamageKind::Environmental).unwrap();
+        let outcome = session
+            .apply_player_damage(2_000, crate::DamageKind::Environmental)
+            .unwrap();
         assert!(outcome.died);
         assert!(session.rules().is_progression_locked());
         assert!(session.is_dirty());
@@ -741,7 +765,10 @@ mod tests {
         let reopened = WorldSession::load(&mut storage).unwrap();
         assert_eq!(reopened.player_state().position(), [12.0, 72.5, -9.0]);
         assert_eq!(reopened.player_state().health_milli(), 0);
-        assert_eq!(reopened.inventory().get(0), Some(ItemStack::new(ItemId::STONE, 23).unwrap()));
+        assert_eq!(
+            reopened.inventory().get(0),
+            Some(ItemStack::new(ItemId::STONE, 23).unwrap())
+        );
         assert!(reopened.rules().is_progression_locked());
         assert_eq!(reopened.rules().game_mode(), crate::GameMode::Spectator);
         assert!(!reopened.rules().can_respawn());
@@ -749,22 +776,16 @@ mod tests {
 
     #[test]
     fn hardcore_cannot_be_disabled_or_revived_after_death() {
-        let rules = WorldRules::new(
-            crate::GameMode::Survival,
-            crate::Difficulty::Hard,
-            true,
-        ).unwrap();
+        let rules =
+            WorldRules::new(crate::GameMode::Survival, crate::Difficulty::Hard, true).unwrap();
         let metadata = WorldMetadata::new_with_rules(123, TerrainConfig::default(), rules).unwrap();
         let mut session = WorldSession::create(metadata);
         let mut player = session.player_state();
         player.set_vitals(0, 20, 5_000).unwrap();
         session.set_player_state(player).unwrap();
 
-        let non_hardcore = WorldRules::new(
-            crate::GameMode::Survival,
-            crate::Difficulty::Normal,
-            false,
-        ).unwrap();
+        let non_hardcore =
+            WorldRules::new(crate::GameMode::Survival, crate::Difficulty::Normal, false).unwrap();
         assert_eq!(
             session.set_world_rules(non_hardcore),
             Err(WorldSessionError::HardcoreModeImmutable)
@@ -799,7 +820,9 @@ mod tests {
         let mut reopened = WorldSession::load(&mut storage).unwrap();
         assert_eq!(reopened.player_state(), crate::PlayerState::default());
         let mut inventory = PlayerInventory::default();
-        inventory.set(0, ItemStack::new(ItemId::STONE, 11).unwrap()).unwrap();
+        inventory
+            .set(0, ItemStack::new(ItemId::STONE, 11).unwrap())
+            .unwrap();
         reopened.set_inventory(inventory).unwrap();
         assert_eq!(reopened.save(&mut storage), Ok(2));
 
@@ -808,5 +831,4 @@ mod tests {
         assert_eq!(final_session.player_state(), crate::PlayerState::default());
         assert_eq!(final_session.committed_generation(), 2);
     }
-
 }
