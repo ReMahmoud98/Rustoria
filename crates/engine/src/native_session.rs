@@ -156,7 +156,7 @@ impl NativeTerrainSession {
             .map_err(NativeGameplayLoadError::Runtime)?;
 
         let session = Self::from_parts(
-            metadata.clone(),
+            metadata,
             runtime,
             GameplayController::new(gameplay_session),
             config.max_loaded_chunks,
