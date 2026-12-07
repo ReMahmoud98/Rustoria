@@ -375,7 +375,7 @@ fn build_chunk_mesh_greedy_inner(
         indices: Vec::with_capacity(384),
     };
 
-    // The largest face plane is 16 × 64 cells. Reuse one scratch mask
+    // The largest face plane is 16 × 256 cells. Reuse one scratch mask
     // across all six directions instead of allocating a Vec for every face.
     let mut mask = vec![Block::AIR; CHUNK_WIDTH * CHUNK_HEIGHT];
 
