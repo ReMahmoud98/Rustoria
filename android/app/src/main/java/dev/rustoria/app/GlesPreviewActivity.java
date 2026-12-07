@@ -426,12 +426,12 @@ public final class GlesPreviewActivity extends Activity {
                 int item = state[slot * 2];
                 int count = state[slot * 2 + 1];
                 craftingViews[slot].setText(count > 0
-                        ? HudItemLabels.label(item) + "\\n" + count : "·");
+                        ? HudItemLabels.label(item) + "\n" + count : "·");
             }
             int outputItem = state[18];
             int outputCount = state[19];
             craftingOutput.setText(outputCount > 0
-                    ? HudItemLabels.label(outputItem) + "\\n" + outputCount : "OUTPUT");
+                    ? HudItemLabels.label(outputItem) + "\n" + outputCount : "OUTPUT");
             craftingOutput.setAlpha(outputCount > 0 ? 1f : 0.55f);
         });
     }
