@@ -3,7 +3,8 @@
 //! This is a portable gameplay model. WorldSession persistence and the Android
 //! input/render loop must explicitly own and save this state in a later step.
 
-use crate::WorldRules;
+use crate::{WorldRules, world::World};
+use crate::chunk::CHUNK_HEIGHT;
 
 const MAGIC: [u8; 4] = *b"RSTP";
 const PLAYER_STATE_VERSION: u8 = 1;
@@ -28,6 +29,85 @@ pub struct DamageOutcome {
     pub health_after_milli: u16,
     pub died: bool,
     pub ignored_as_invulnerable: bool,
+}
+
+
+/// Per-frame input axes. Values are clamped to [-1, 1] after validation.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlayerMovementInput {
+    pub strafe: f32,
+    pub forward: f32,
+    pub jump: bool,
+}
+
+/// Bounded first-person movement parameters.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlayerMovementConfig {
+    pub walk_speed: f32,
+    pub jump_speed: f32,
+    pub gravity: f32,
+    pub terminal_velocity: f32,
+    pub player_radius: f32,
+    pub player_height: f32,
+    pub max_substep: f32,
+}
+
+impl Default for PlayerMovementConfig {
+    fn default() -> Self {
+        Self {
+            walk_speed: 4.3,
+            jump_speed: 7.0,
+            gravity: 20.0,
+            terminal_velocity: 50.0,
+            player_radius: 0.3,
+            player_height: 1.8,
+            max_substep: 0.25,
+        }
+    }
+}
+
+impl PlayerMovementConfig {
+    fn validate(self) -> Result<(), PlayerMovementError> {
+        let positive_and_finite = [
+            self.walk_speed,
+            self.jump_speed,
+            self.gravity,
+            self.terminal_velocity,
+            self.player_radius,
+            self.player_height,
+            self.max_substep,
+        ];
+        if !positive_and_finite
+            .iter()
+            .all(|value| value.is_finite() && *value > 0.0)
+            || self.walk_speed > 32.0
+            || self.jump_speed > 32.0
+            || self.gravity > 100.0
+            || self.terminal_velocity > 100.0
+            || self.player_radius > 1.0
+            || self.player_height > 4.0
+            || self.player_height <= self.player_radius * 2.0
+            || self.max_substep > 1.0
+        {
+            return Err(PlayerMovementError::InvalidConfig);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlayerMovementOutcome {
+    pub displacement: [f32; 3],
+    pub grounded: bool,
+    pub collided_horizontal: bool,
+    pub collided_vertical: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PlayerMovementError {
+    InvalidDeltaTime,
+    InvalidInput,
+    InvalidConfig,
 }
 
 /// Compact player state. Vitals use integer units to avoid floating-point drift.
@@ -182,6 +262,109 @@ impl PlayerState {
         }
     }
 
+
+    /// Advances bounded player physics against loaded world blocks.
+    /// Missing chunks are treated as solid until streaming supplies them, so
+    /// the player cannot fall through terrain that has not loaded yet.
+    pub fn step_movement(
+        &mut self,
+        input: PlayerMovementInput,
+        delta_seconds: f32,
+        world: &World,
+        config: PlayerMovementConfig,
+    ) -> Result<PlayerMovementOutcome, PlayerMovementError> {
+        config.validate()?;
+        if !delta_seconds.is_finite() || delta_seconds <= 0.0 {
+            return Err(PlayerMovementError::InvalidDeltaTime);
+        }
+        if !input.strafe.is_finite() || !input.forward.is_finite() {
+            return Err(PlayerMovementError::InvalidInput);
+        }
+
+        let delta_seconds = delta_seconds.min(0.1);
+        let mut strafe = input.strafe.clamp(-1.0, 1.0);
+        let mut forward = input.forward.clamp(-1.0, 1.0);
+        let input_length = (strafe * strafe + forward * forward).sqrt();
+        if input_length > 1.0 {
+            strafe /= input_length;
+            forward /= input_length;
+        }
+
+        let before = self.position;
+        let mut grounded = collides(
+            world,
+            [self.position[0], self.position[1] - 0.02, self.position[2]],
+            config,
+        );
+        self.velocity[0] = strafe * config.walk_speed;
+        self.velocity[2] = forward * config.walk_speed;
+        if input.jump && grounded {
+            self.velocity[1] = config.jump_speed;
+            grounded = false;
+        }
+        self.velocity[1] =
+            (self.velocity[1] - config.gravity * delta_seconds).max(-config.terminal_velocity);
+
+        let displacement = [
+            self.velocity[0] * delta_seconds,
+            self.velocity[1] * delta_seconds,
+            self.velocity[2] * delta_seconds,
+        ];
+        let largest_step = displacement
+            .iter()
+            .fold(0.0_f32, |largest, value| largest.max(value.abs()));
+        let steps = (largest_step / config.max_substep).ceil().max(1.0).min(16.0) as usize;
+        let step = [
+            displacement[0] / steps as f32,
+            displacement[1] / steps as f32,
+            displacement[2] / steps as f32,
+        ];
+        let mut collided_horizontal = false;
+        let mut collided_vertical = false;
+
+        for _ in 0..steps {
+            for axis in [0_usize, 2, 1] {
+                let mut candidate = self.position;
+                candidate[axis] += step[axis];
+                if collides(world, candidate, config) {
+                    self.velocity[axis] = 0.0;
+                    if axis == 1 {
+                        collided_vertical = true;
+                        if step[axis] < 0.0 {
+                            grounded = true;
+                        }
+                    } else {
+                        collided_horizontal = true;
+                    }
+                } else {
+                    self.position = candidate;
+                }
+            }
+        }
+
+        if collides(
+            world,
+            [self.position[0], self.position[1] - 0.02, self.position[2]],
+            config,
+        ) {
+            grounded = true;
+            if self.velocity[1] < 0.0 {
+                self.velocity[1] = 0.0;
+            }
+        }
+
+        Ok(PlayerMovementOutcome {
+            displacement: [
+                self.position[0] - before[0],
+                self.position[1] - before[1],
+                self.position[2] - before[2],
+            ],
+            grounded,
+            collided_horizontal,
+            collided_vertical,
+        })
+    }
+
     /// Encodes a fixed-size, versioned record without heap allocation.
     pub fn to_bytes(self) -> [u8; PLAYER_STATE_SIZE] {
         let mut bytes = [0; PLAYER_STATE_SIZE];
@@ -256,6 +439,34 @@ impl PlayerState {
             selected_hotbar_slot,
         })
     }
+}
+
+
+fn collides(world: &World, position: [f32; 3], config: PlayerMovementConfig) -> bool {
+    let min_x = (position[0] - config.player_radius).floor() as i32;
+    let max_x = (position[0] + config.player_radius - 0.0001).floor() as i32;
+    let min_y = position[1].floor() as i32;
+    let max_y = (position[1] + config.player_height - 0.0001).floor() as i32;
+    let min_z = (position[2] - config.player_radius).floor() as i32;
+    let max_z = (position[2] + config.player_radius - 0.0001).floor() as i32;
+
+    for y in min_y..=max_y {
+        if y < 0 {
+            return true;
+        }
+        if y >= CHUNK_HEIGHT as i32 {
+            continue;
+        }
+        for z in min_z..=max_z {
+            for x in min_x..=max_x {
+                match world.get_block(x, y as usize, z) {
+                    Some(block) if block.is_air() => {}
+                    Some(_) | None => return true,
+                }
+            }
+        }
+    }
+    false
 }
 
 fn validate_vector(vector: [f32; 3]) -> Result<(), PlayerStateError> {
