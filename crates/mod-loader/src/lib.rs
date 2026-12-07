@@ -13,8 +13,7 @@ use rustoria_mod_manifest::{ManifestError, ModManifest};
 
 pub mod wasm_policy;
 pub use wasm_policy::{
-    validate_wasm_module, validate_wasm_module_with_capabilities, WasmModulePolicy,
-    WasmPolicyError,
+    validate_wasm_module, validate_wasm_module_with_capabilities, WasmModulePolicy, WasmPolicyError,
 };
 
 pub const MAX_REGISTERED_MODS: usize = 512;
@@ -58,11 +57,9 @@ impl ModRegistry {
     ) -> Result<WasmModulePolicy, LoaderError> {
         let manifest =
             ModManifest::from_bytes(manifest_bytes).map_err(LoaderError::InvalidManifest)?;
-        let policy = validate_wasm_module_with_capabilities(
-            library_bytes,
-            manifest.requested_capabilities,
-        )
-        .map_err(LoaderError::InvalidWasm)?;
+        let policy =
+            validate_wasm_module_with_capabilities(library_bytes, manifest.requested_capabilities)
+                .map_err(LoaderError::InvalidWasm)?;
         self.register_manifest(manifest)?;
         Ok(policy)
     }
@@ -79,7 +76,10 @@ impl ModRegistry {
         if !self.manifests.contains_key(mod_id) {
             return Err(LoaderError::UnknownModInstance);
         }
-        let manifest = self.manifests.get(mod_id).ok_or(LoaderError::UnknownModInstance)?;
+        let manifest = self
+            .manifests
+            .get(mod_id)
+            .ok_or(LoaderError::UnknownModInstance)?;
         validate_wasm_module_with_capabilities(bytes, manifest.requested_capabilities)
             .map_err(LoaderError::InvalidWasm)
     }
@@ -275,20 +275,30 @@ mod tests {
     fn mod_permissions_default_to_denied_and_require_explicit_requested_grants() {
         let mut registry = ModRegistry::new();
         let mut package = manifest("builder", &[]);
-        package.requested_capabilities = ModCapabilities::WORLD_READ
-            .union(ModCapabilities::CONTENT_REGISTER);
+        package.requested_capabilities =
+            ModCapabilities::WORLD_READ.union(ModCapabilities::CONTENT_REGISTER);
         registry.register_manifest(package).unwrap();
 
-        assert_eq!(registry.requested_capabilities("builder").unwrap(),
-            ModCapabilities::WORLD_READ.union(ModCapabilities::CONTENT_REGISTER));
-        assert_eq!(registry.resolve_capabilities("builder", ModCapabilities::NONE),
-            Ok(ModCapabilities::NONE));
-        assert_eq!(registry.resolve_capabilities("builder", ModCapabilities::WORLD_READ),
-            Ok(ModCapabilities::WORLD_READ));
-        assert_eq!(registry.resolve_capabilities("builder", ModCapabilities::STORAGE_WRITE),
-            Err(LoaderError::CapabilityNotRequested));
-        assert_eq!(registry.resolve_capabilities("missing", ModCapabilities::NONE),
-            Err(LoaderError::UnknownMod));
+        assert_eq!(
+            registry.requested_capabilities("builder").unwrap(),
+            ModCapabilities::WORLD_READ.union(ModCapabilities::CONTENT_REGISTER)
+        );
+        assert_eq!(
+            registry.resolve_capabilities("builder", ModCapabilities::NONE),
+            Ok(ModCapabilities::NONE)
+        );
+        assert_eq!(
+            registry.resolve_capabilities("builder", ModCapabilities::WORLD_READ),
+            Ok(ModCapabilities::WORLD_READ)
+        );
+        assert_eq!(
+            registry.resolve_capabilities("builder", ModCapabilities::STORAGE_WRITE),
+            Err(LoaderError::CapabilityNotRequested)
+        );
+        assert_eq!(
+            registry.resolve_capabilities("missing", ModCapabilities::NONE),
+            Err(LoaderError::UnknownMod)
+        );
     }
 
     #[test]
@@ -316,20 +326,32 @@ mod tests {
     fn wasm_imports_must_be_declared_by_the_package_manifest() {
         let import_log = [
             b"\\0asm\\x01\\0\\0\\0".as_slice(),
-            &[2, 16, 1, 8, b'r', b'u', b's', b't', b'o', b'r', b'i', b'a', 3, b'l', b'o', b'g', 0, 0],
-        ].concat();
+            &[
+                2, 16, 1, 8, b'r', b'u', b's', b't', b'o', b'r', b'i', b'a', 3, b'l', b'o', b'g',
+                0, 0,
+            ],
+        ]
+        .concat();
         let mut denied = ModRegistry::new();
         denied.register_manifest(manifest("silent", &[])).unwrap();
         assert_eq!(
             denied.validate_module_binary("silent", &import_log),
-            Err(LoaderError::InvalidWasm(WasmPolicyError::CapabilityRequired))
+            Err(LoaderError::InvalidWasm(
+                WasmPolicyError::CapabilityRequired
+            ))
         );
 
         let mut allowed = ModRegistry::new();
         let mut package = manifest("logger", &[]);
         package.requested_capabilities = ModCapabilities::LOG;
         allowed.register_manifest(package).unwrap();
-        assert_eq!(allowed.validate_module_binary("logger", &import_log).unwrap().function_imports, 1);
+        assert_eq!(
+            allowed
+                .validate_module_binary("logger", &import_log)
+                .unwrap()
+                .function_imports,
+            1
+        );
     }
 
     #[test]
