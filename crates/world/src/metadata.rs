@@ -1,40 +1,80 @@
 //! Versioned metadata for a saved Rustoria world.
 //!
-//! This module defines a stable byte representation only. File I/O and atomic
-//! persistence are deliberately owned by a later storage layer.
+//! Version 2 stores terrain identity, world rules, and the bounded player
+//! profile in one generation-scoped record. Version 1 records are still read;
+//! their missing gameplay state is migrated to safe defaults on the next save.
 
-use crate::{TerrainConfig, TerrainConfigError, TerrainGenerator};
+use crate::{
+    Difficulty, GameMode, InventoryError, PlayerInventory, PlayerState, PlayerStateError,
+    TerrainConfig, TerrainConfigError, TerrainGenerator, WorldRules, WorldRulesError,
+    PLAYER_INVENTORY_SIZE, PLAYER_STATE_SIZE, WORLD_RULES_SIZE,
+};
 
-pub const WORLD_METADATA_SIZE: usize = 19;
-pub const WORLD_FORMAT_VERSION: u16 = 1;
+pub const LEGACY_WORLD_METADATA_SIZE: usize = 19;
+pub const WORLD_METADATA_SIZE: usize =
+    LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE + PLAYER_STATE_SIZE + PLAYER_INVENTORY_SIZE;
+pub const WORLD_FORMAT_VERSION: u16 = 2;
 pub const TERRAIN_ALGORITHM_VERSION: u16 = 1;
+const LEGACY_WORLD_FORMAT_VERSION: u16 = 1;
 const MAGIC: [u8; 4] = *b"RSTW";
 
-/// Metadata required to recreate the world's terrain generator.
+/// Metadata and persistent gameplay state for one world generation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct WorldMetadata {
     pub seed: u64,
     pub terrain_config: TerrainConfig,
+    pub(crate) rules: WorldRules,
+    pub(crate) player_state: PlayerState,
+    pub(crate) inventory: PlayerInventory,
 }
 
 impl WorldMetadata {
     pub fn new(seed: u64, terrain_config: TerrainConfig) -> Result<Self, WorldMetadataError> {
         TerrainGenerator::with_config(seed, terrain_config)
             .map_err(WorldMetadataError::InvalidTerrainConfig)?;
-        Ok(Self {
-            seed,
-            terrain_config,
-        })
+        Ok(Self::with_default_gameplay(seed, terrain_config))
     }
 
-    pub fn default_for_seed(seed: u64) -> Self {
+    fn with_default_gameplay(seed: u64, terrain_config: TerrainConfig) -> Self {
         Self {
             seed,
-            terrain_config: TerrainConfig::default(),
+            terrain_config,
+            rules: WorldRules::new(GameMode::Survival, Difficulty::Normal, false)
+                .expect("default world rules are valid"),
+            player_state: PlayerState::default(),
+            inventory: PlayerInventory::default(),
         }
     }
 
-    /// Encodes metadata as a fixed-size, little-endian byte record.
+    pub fn default_for_seed(seed: u64) -> Self {
+        Self::with_default_gameplay(seed, TerrainConfig::default())
+    }
+
+    pub const fn rules(&self) -> WorldRules {
+        self.rules
+    }
+
+    pub const fn player_state(&self) -> PlayerState {
+        self.player_state
+    }
+
+    pub const fn inventory(&self) -> PlayerInventory {
+        self.inventory
+    }
+
+    pub(crate) fn set_rules(&mut self, rules: WorldRules) {
+        self.rules = rules;
+    }
+
+    pub(crate) fn set_player_state(&mut self, player_state: PlayerState) {
+        self.player_state = player_state;
+    }
+
+    pub(crate) fn set_inventory(&mut self, inventory: PlayerInventory) {
+        self.inventory = inventory;
+    }
+
+    /// Encodes the complete version-2 world metadata and gameplay record.
     pub fn to_bytes(self) -> [u8; WORLD_METADATA_SIZE] {
         let mut bytes = [0; WORLD_METADATA_SIZE];
         bytes[0..4].copy_from_slice(&MAGIC);
@@ -44,12 +84,23 @@ impl WorldMetadata {
         bytes[16] = self.terrain_config.base_height;
         bytes[17] = self.terrain_config.amplitude;
         bytes[18] = self.terrain_config.cell_size;
+
+        let mut offset = LEGACY_WORLD_METADATA_SIZE;
+        let rules = self.rules.to_bytes();
+        bytes[offset..offset + WORLD_RULES_SIZE].copy_from_slice(&rules);
+        offset += WORLD_RULES_SIZE;
+        let player_state = self.player_state.to_bytes();
+        bytes[offset..offset + PLAYER_STATE_SIZE].copy_from_slice(&player_state);
+        offset += PLAYER_STATE_SIZE;
+        let inventory = self.inventory.to_bytes();
+        bytes[offset..offset + PLAYER_INVENTORY_SIZE].copy_from_slice(&inventory);
         bytes
     }
 
-    /// Decodes and validates a metadata record without allocating.
+    /// Decodes both legacy v1 terrain-only records and complete v2 records.
+    /// Legacy worlds receive default Survival/Normal gameplay state.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, WorldMetadataError> {
-        if bytes.len() != WORLD_METADATA_SIZE {
+        if bytes.len() != LEGACY_WORLD_METADATA_SIZE && bytes.len() != WORLD_METADATA_SIZE {
             return Err(WorldMetadataError::InvalidLength {
                 expected: WORLD_METADATA_SIZE,
                 actual: bytes.len(),
@@ -60,9 +111,15 @@ impl WorldMetadata {
         }
 
         let format_version = u16::from_le_bytes([bytes[4], bytes[5]]);
-        if format_version != WORLD_FORMAT_VERSION {
-            return Err(WorldMetadataError::UnsupportedFormatVersion {
-                found: format_version,
+        let expected_length = match format_version {
+            LEGACY_WORLD_FORMAT_VERSION => LEGACY_WORLD_METADATA_SIZE,
+            WORLD_FORMAT_VERSION => WORLD_METADATA_SIZE,
+            found => return Err(WorldMetadataError::UnsupportedFormatVersion { found }),
+        };
+        if bytes.len() != expected_length {
+            return Err(WorldMetadataError::InvalidLength {
+                expected: expected_length,
+                actual: bytes.len(),
             });
         }
 
@@ -81,7 +138,27 @@ impl WorldMetadata {
             amplitude: bytes[17],
             cell_size: bytes[18],
         };
-        Self::new(seed, terrain_config)
+        let mut metadata = Self::new(seed, terrain_config)?;
+
+        if format_version == WORLD_FORMAT_VERSION {
+            let mut offset = LEGACY_WORLD_METADATA_SIZE;
+            metadata.rules = WorldRules::from_bytes(
+                &bytes[offset..offset + WORLD_RULES_SIZE],
+            )
+            .map_err(WorldMetadataError::InvalidWorldRules)?;
+            offset += WORLD_RULES_SIZE;
+            metadata.player_state = PlayerState::from_bytes(
+                &bytes[offset..offset + PLAYER_STATE_SIZE],
+            )
+            .map_err(WorldMetadataError::InvalidPlayerState)?;
+            offset += PLAYER_STATE_SIZE;
+            metadata.inventory = PlayerInventory::from_bytes(
+                &bytes[offset..offset + PLAYER_INVENTORY_SIZE],
+            )
+            .map_err(WorldMetadataError::InvalidInventory)?;
+        }
+
+        Ok(metadata)
     }
 }
 
@@ -93,15 +170,19 @@ pub enum WorldMetadataError {
     UnsupportedFormatVersion { found: u16 },
     UnsupportedTerrainAlgorithm { found: u16 },
     InvalidTerrainConfig(TerrainConfigError),
+    InvalidWorldRules(WorldRulesError),
+    InvalidPlayerState(PlayerStateError),
+    InvalidInventory(InventoryError),
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{ItemId, ItemStack};
 
     #[test]
-    fn metadata_round_trips_seed_and_terrain_settings() {
-        let metadata = WorldMetadata::new(
+    fn metadata_round_trips_seed_terrain_and_gameplay_state() {
+        let mut metadata = WorldMetadata::new(
             0x5255_5354_4F52_4941,
             TerrainConfig {
                 base_height: 28,
@@ -110,10 +191,44 @@ mod tests {
             },
         )
         .unwrap();
+        metadata.player_state.set_vitals(15_000, 12, 3_000).unwrap();
+        metadata.inventory.set(
+            0,
+            ItemStack::new(ItemId::STONE, 17).unwrap(),
+        ).unwrap();
+        let mut rules = metadata.rules;
+        rules.set_difficulty(Difficulty::Hard).unwrap();
+        metadata.rules = rules;
 
         assert_eq!(
             WorldMetadata::from_bytes(&metadata.to_bytes()),
             Ok(metadata)
+        );
+    }
+
+    #[test]
+    fn legacy_v1_world_metadata_loads_with_safe_gameplay_defaults() {
+        let mut bytes = [0; LEGACY_WORLD_METADATA_SIZE];
+        bytes[0..4].copy_from_slice(&MAGIC);
+        bytes[4..6].copy_from_slice(&LEGACY_WORLD_FORMAT_VERSION.to_le_bytes());
+        bytes[6..8].copy_from_slice(&TERRAIN_ALGORITHM_VERSION.to_le_bytes());
+        bytes[8..16].copy_from_slice(&42_u64.to_le_bytes());
+        let terrain = TerrainConfig::default();
+        bytes[16] = terrain.base_height;
+        bytes[17] = terrain.amplitude;
+        bytes[18] = terrain.cell_size;
+
+        let migrated = WorldMetadata::from_bytes(&bytes).unwrap();
+        assert_eq!(migrated.seed, 42);
+        assert_eq!(migrated.terrain_config, terrain);
+        assert_eq!(migrated.rules(), WorldRules::new(
+            GameMode::Survival, Difficulty::Normal, false
+        ).unwrap());
+        assert_eq!(migrated.player_state(), PlayerState::default());
+        assert_eq!(migrated.inventory(), PlayerInventory::default());
+        assert_eq!(
+            u16::from_le_bytes([migrated.to_bytes()[4], migrated.to_bytes()[5]]),
+            WORLD_FORMAT_VERSION
         );
     }
 
@@ -121,10 +236,7 @@ mod tests {
     fn default_metadata_round_trips() {
         let metadata = WorldMetadata::default_for_seed(42);
         assert_eq!(metadata.terrain_config, TerrainConfig::default());
-        assert_eq!(
-            WorldMetadata::from_bytes(&metadata.to_bytes()),
-            Ok(metadata)
-        );
+        assert_eq!(WorldMetadata::from_bytes(&metadata.to_bytes()), Ok(metadata));
     }
 
     #[test]
@@ -132,6 +244,10 @@ mod tests {
         let bytes = WorldMetadata::default_for_seed(1).to_bytes();
         assert_eq!(bytes.len(), WORLD_METADATA_SIZE);
         assert_eq!(&bytes[0..4], b"RSTW");
+        assert_eq!(
+            u16::from_le_bytes([bytes[4], bytes[5]]),
+            WORLD_FORMAT_VERSION
+        );
     }
 
     #[test]
@@ -162,10 +278,10 @@ mod tests {
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
-        bytes[4..6].copy_from_slice(&2_u16.to_le_bytes());
+        bytes[4..6].copy_from_slice(&3_u16.to_le_bytes());
         assert_eq!(
             WorldMetadata::from_bytes(&bytes),
-            Err(WorldMetadataError::UnsupportedFormatVersion { found: 2 })
+            Err(WorldMetadataError::UnsupportedFormatVersion { found: 3 })
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
