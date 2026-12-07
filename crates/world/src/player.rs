@@ -1,7 +1,7 @@
 //! Bounded authoritative player state and damage rules.
 //!
-//! This is a portable gameplay model. WorldSession persistence and the Android
-//! input/render loop must explicitly own and save this state in a later step.
+//! This is a portable gameplay model owned and persisted by WorldSession. The
+//! Android input/render loop still needs to drive it.
 
 use crate::chunk::CHUNK_HEIGHT;
 use crate::{world::World, WorldRules};
