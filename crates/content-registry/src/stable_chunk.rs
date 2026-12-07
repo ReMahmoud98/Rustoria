@@ -40,7 +40,6 @@ pub fn encode_stable_chunk(
     chunk: &Chunk,
     registry: &BlockRegistry,
 ) -> Result<Vec<u8>, StableChunkError> {
-    let mut block_keys = Vec::with_capacity(STABLE_CHUNK_BLOCK_COUNT);
     let mut unique_keys = BTreeSet::new();
 
     for y in 0..CHUNK_HEIGHT {
@@ -51,8 +50,7 @@ pub fn encode_stable_chunk(
                     .key_for(block)
                     .cloned()
                     .ok_or(StableChunkError::UnknownBlockId(block.0))?;
-                unique_keys.insert(key.clone());
-                block_keys.push(key);
+                unique_keys.insert(key);
             }
         }
     }
@@ -61,24 +59,23 @@ pub fn encode_stable_chunk(
         return Err(StableChunkError::InvalidDictionaryCount);
     }
 
-    let dictionary: Vec<ContentKey> = unique_keys.into_iter().collect();
-    let indices: BTreeMap<ContentKey, u16> = dictionary
-        .iter()
+    let indices: BTreeMap<ContentKey, u16> = unique_keys
+        .into_iter()
         .enumerate()
-        .map(|(index, key)| (key.clone(), index as u16))
+        .map(|(index, key)| (key, index as u16))
         .collect();
 
     let mut bytes = Vec::with_capacity(
-        HEADER_SIZE + dictionary.len() * (1 + 16) + STABLE_CHUNK_BLOCK_COUNT * 2 + CHECKSUM_SIZE,
+        HEADER_SIZE + indices.len() * (1 + 16) + STABLE_CHUNK_BLOCK_COUNT * 2 + CHECKSUM_SIZE,
     );
     bytes.extend_from_slice(MAGIC);
     bytes.extend_from_slice(&STABLE_CHUNK_VERSION.to_le_bytes());
     bytes.extend_from_slice(&chunk.position().x.to_le_bytes());
     bytes.extend_from_slice(&chunk.position().z.to_le_bytes());
     bytes.extend_from_slice(&(STABLE_CHUNK_BLOCK_COUNT as u32).to_le_bytes());
-    bytes.extend_from_slice(&(dictionary.len() as u16).to_le_bytes());
+    bytes.extend_from_slice(&(indices.len() as u16).to_le_bytes());
 
-    for key in &dictionary {
+    for key in indices.keys() {
         let raw = key.as_str().as_bytes();
         if raw.is_empty() || raw.len() > MAX_CONTENT_KEY_LENGTH {
             return Err(StableChunkError::InvalidKey);
@@ -87,12 +84,20 @@ pub fn encode_stable_chunk(
         bytes.extend_from_slice(raw);
     }
 
-    for key in block_keys {
-        let index = indices
-            .get(&key)
-            .copied()
-            .ok_or(StableChunkError::InvalidDictionaryIndex)?;
-        bytes.extend_from_slice(&index.to_le_bytes());
+    for y in 0..CHUNK_HEIGHT {
+        for z in 0..CHUNK_DEPTH {
+            for x in 0..CHUNK_WIDTH {
+                let block = chunk.get(x, y, z).ok_or(StableChunkError::InvalidBlockCount)?;
+                let key = registry
+                    .key_for(block)
+                    .ok_or(StableChunkError::UnknownBlockId(block.0))?;
+                let index = indices
+                    .get(key)
+                    .copied()
+                    .ok_or(StableChunkError::InvalidDictionaryIndex)?;
+                bytes.extend_from_slice(&index.to_le_bytes());
+            }
+        }
     }
 
     let checksum = checksum32(&bytes);
