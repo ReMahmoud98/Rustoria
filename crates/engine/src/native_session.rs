@@ -608,16 +608,22 @@ mod tests {
             session.runtime.world().get_block(8, 41, 10),
             Some(Block::AIR)
         );
-        assert_eq!(
-            session
-                .gameplay
-                .session()
-                .inventory()
-                .slot(0)
-                .unwrap()
-                .count,
-            1
-        );
+        let mined_stack = session
+            .gameplay
+            .session()
+            .content_inventory()
+            .unwrap()
+            .slot(0)
+            .unwrap();
+        assert_eq!(mined_stack.item.as_str(), "rustoria:stone");
+        assert_eq!(mined_stack.count, 1);
+        assert!(session
+            .gameplay
+            .session()
+            .inventory()
+            .slot(0)
+            .unwrap()
+            .is_empty());
 
         session.runtime.set_block(8, 41, 10, Block::STONE).unwrap();
         let placed = session.gameplay_frame(
@@ -643,9 +649,10 @@ mod tests {
         assert!(session
             .gameplay
             .session()
-            .inventory()
+            .content_inventory()
+            .unwrap()
             .selected_stack()
-            .is_empty());
+            .is_none());
 
         let metadata = WorldMetadata::default_for_seed(41);
         let registry = BlockRegistry::new();
@@ -683,6 +690,20 @@ mod tests {
             .get_chunk(ChunkPosition::default())
             .is_some());
         session.runtime.set_block(8, 41, 9, Block::STONE).unwrap();
+        // Keep a non-block item in the authoritative inventory to prove that
+        // native generation commits and reloads use the content-key v4 payload.
+        session.gameplay_frame(GameFrameInput::default(), 0.0);
+        session
+            .gameplay
+            .session_mut()
+            .content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                rustoria_content_registry::ContentKey::new("rustoria:stick").unwrap(),
+                5,
+                &session.content.items,
+            )
+            .unwrap();
 
         let metadata = WorldMetadata::default_for_seed(52);
         let registry = BlockRegistry::new();
@@ -690,6 +711,8 @@ mod tests {
         session
             .commit_gameplay_save_snapshot(&mut storage, 1, &metadata, &registry)
             .unwrap();
+        let player_bytes = storage.players.get(&1).unwrap();
+        assert_eq!(u16::from_le_bytes([player_bytes[4], player_bytes[5]]), 4);
 
         assert_eq!(
             session
@@ -711,6 +734,15 @@ mod tests {
             restored.gameplay.session().player().position,
             session.gameplay.session().player().position
         );
+        let restored_item = restored
+            .gameplay
+            .session()
+            .content_inventory()
+            .unwrap()
+            .slot(0)
+            .unwrap();
+        assert_eq!(restored_item.item.as_str(), "rustoria:stick");
+        assert_eq!(restored_item.count, 5);
         assert_eq!(
             restored.runtime.world().get_block(8, 41, 9),
             Some(Block::STONE)
