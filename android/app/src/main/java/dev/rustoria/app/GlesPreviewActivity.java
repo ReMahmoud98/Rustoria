@@ -2,6 +2,7 @@ package dev.rustoria.app;
 
 import android.app.Activity;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
@@ -16,6 +17,7 @@ import android.widget.TextView;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.io.IOException;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -64,7 +66,8 @@ public final class GlesPreviewActivity extends Activity {
             setContentView(unavailable);
             return;
         }
-        renderer = new TerrainRenderer(this::publishTelemetry, this::publishHudState);
+        WorldDocumentStorage storage = createWorldStorage();
+        renderer = new TerrainRenderer(this::publishTelemetry, this::publishHudState, storage);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
@@ -143,6 +146,18 @@ public final class GlesPreviewActivity extends Activity {
         addPausePanel(root);
         addCrosshair(root);
         setContentView(root);
+    }
+
+    private WorldDocumentStorage createWorldStorage() {
+        String tree = getSharedPreferences("rustoria_storage", MODE_PRIVATE)
+                .getString("tree_uri", null);
+        if (tree == null || tree.isEmpty()) return null;
+        try {
+            return new WorldDocumentStorage(this, Uri.parse(tree), "main");
+        } catch (IOException | RuntimeException error) {
+            publishTelemetry("Shared world storage unavailable: " + error.getClass().getSimpleName());
+            return null;
+        }
     }
 
     private int dp(int value) {
@@ -413,6 +428,7 @@ public final class GlesPreviewActivity extends Activity {
         private final int[] positionScratch = new int[2];
         private final int[] glBufferScratch = new int[1];
         private NativeTerrainBridge terrain;
+        private final WorldDocumentStorage storage;
         private int program;
         private int positionLocation;
         private int colorLocation;
@@ -451,9 +467,11 @@ public final class GlesPreviewActivity extends Activity {
 
         TerrainRenderer(
                 java.util.function.Consumer<String> telemetrySink,
-                java.util.function.Consumer<int[]> hudSink) {
+                java.util.function.Consumer<int[]> hudSink,
+                WorldDocumentStorage storage) {
             this.telemetrySink = telemetrySink;
             this.hudSink = hudSink;
+            this.storage = storage;
         }
 
         void onVsync(long frameTimeNanos) {
@@ -512,6 +530,12 @@ public final class GlesPreviewActivity extends Activity {
         /** Runs on the GL thread before GLSurfaceView pauses its context. */
         void pauseSession() {
             if (terrain != null) {
+                if (storage != null) {
+                    long generation = terrain.save(storage);
+                    telemetrySink.accept(generation > 0L
+                            ? "World saved · generation " + generation
+                            : "World save failed · previous committed generation preserved");
+                }
                 terrain.close();
                 terrain = null;
             }
@@ -544,6 +568,7 @@ public final class GlesPreviewActivity extends Activity {
 
         void release() {
             if (terrain != null) {
+                if (storage != null) terrain.save(storage);
                 terrain.close();
                 terrain = null;
             }
@@ -554,7 +579,16 @@ public final class GlesPreviewActivity extends Activity {
         public void onSurfaceCreated(GL10 gl, EGLConfig config) {
             // A recreated EGL context invalidates every old GPU object.
             if (terrain != null) terrain.close();
-            terrain = new NativeTerrainBridge(0x525553544F524941L);
+            try {
+                terrain = storage != null
+                        ? new NativeTerrainBridge(0x525553544F524941L, storage)
+                        : new NativeTerrainBridge(0x525553544F524941L);
+            } catch (RuntimeException error) {
+                terrain = null;
+                telemetrySink.accept("Could not open Rustoria world: "
+                        + error.getClass().getSimpleName());
+                return;
+            }
             lastFrameNanos = 0L;
             maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
             consumedVsyncSequence = vsyncSequence;
