@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 pub mod items;
 pub mod materials;
-pub mod stable_inventory;
 pub mod stable_chunk;
+pub mod stable_inventory;
 
 pub const FIRST_MOD_BLOCK_ID: u16 = 1024;
 pub const MAX_CONTENT_KEY_LENGTH: usize = 96;
