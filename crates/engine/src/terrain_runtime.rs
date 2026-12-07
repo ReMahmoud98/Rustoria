@@ -543,7 +543,8 @@ impl TerrainRuntime {
             return;
         }
         self.full_mesh_rescan_positions.clear();
-        self.session.world()
+        self.session
+            .world()
             .chunk_positions_into(&mut self.full_mesh_rescan_positions);
         self.full_mesh_rescan_positions.retain(|position| {
             matches!(
@@ -622,7 +623,8 @@ impl TerrainRuntime {
     fn trim_memory(&mut self, center: ChunkPosition) -> usize {
         let mut evicted = 0;
         while self.memory_stats().total_payload_bytes > self.memory_budget_bytes {
-            self.session.world()
+            self.session
+                .world()
                 .chunk_positions_into(&mut self.chunk_position_scratch);
             let radius = u64::from(self.streaming.config().effective_view_distance());
             let radius_squared = radius.saturating_mul(radius);
@@ -765,9 +767,7 @@ impl TerrainRuntime {
                     if !self.meshes.contains_key(&position) {
                         self.enqueue_mesh_positions([position]);
                     }
-                } else if self.streaming.lifecycle(position)
-                    == Some(ChunkLifecycle::CancelPending)
-                {
+                } else if self.streaming.lifecycle(position) == Some(ChunkLifecycle::CancelPending) {
                     self.streaming.finish_cancelled_job(&job);
                     cancelled_chunks += 1;
                 }
