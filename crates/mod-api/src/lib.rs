@@ -67,12 +67,24 @@ impl ModCapabilities {
     pub const GAME_STATE_READ: Self = Self(1 << 9);
     pub const KNOWN_BITS: u32 = (1 << 10) - 1;
 
-    pub const fn bits(self) -> u32 { self.0 }
-    pub const fn is_empty(self) -> bool { self.0 == 0 }
-    pub const fn contains(self, other: Self) -> bool { self.0 & other.0 == other.0 }
-    pub const fn is_subset_of(self, other: Self) -> bool { other.contains(self) }
-    pub const fn union(self, other: Self) -> Self { Self(self.0 | other.0) }
-    pub const fn intersection(self, other: Self) -> Self { Self(self.0 & other.0) }
+    pub const fn bits(self) -> u32 {
+        self.0
+    }
+    pub const fn is_empty(self) -> bool {
+        self.0 == 0
+    }
+    pub const fn contains(self, other: Self) -> bool {
+        self.0 & other.0 == other.0
+    }
+    pub const fn is_subset_of(self, other: Self) -> bool {
+        other.contains(self)
+    }
+    pub const fn union(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+    pub const fn intersection(self, other: Self) -> Self {
+        Self(self.0 & other.0)
+    }
     pub const fn from_bits(bits: u32) -> Option<Self> {
         if bits & !Self::KNOWN_BITS == 0 { Some(Self(bits)) } else { None }
     }
