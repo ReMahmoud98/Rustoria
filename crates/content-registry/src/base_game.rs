@@ -73,6 +73,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn ore_blocks_resolve_to_raw_resources_instead_of_placeable_ore_blocks() {
+        let mut registry = ItemRegistry::new();
+        register_base_game_items(&mut registry).unwrap();
+        assert_eq!(
+            registry.drop_for_block(&key("coal_ore")).map(ContentKey::as_str),
+            Some("rustoria:raw_coal")
+        );
+        assert_eq!(
+            registry.drop_for_block(&key("iron_ore")).map(ContentKey::as_str),
+            Some("rustoria:raw_iron")
+        );
+        assert_eq!(
+            registry.drop_for_block(&key("stone")).map(ContentKey::as_str),
+            Some("rustoria:stone")
+        );
+    }
+
+    #[test]
     fn base_game_items_and_recipes_are_registered_deterministically() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
