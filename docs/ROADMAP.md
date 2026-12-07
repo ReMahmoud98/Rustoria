@@ -5,7 +5,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 ## Product rules and non-negotiable constraints
 
 - [x] Keep Rustoria an independent clean-room voxel sandbox. Do not bundle Minecraft/Forge code, assets, branding, or Java mods.
-- [ ] Rust-only application migration: all game, engine, UI, renderer, input, persistence orchestration, and mod runtime logic must live in Rust. Retire Java/Kotlin gameplay and bridge logic in staged replacements; retain only Android packaging/manifest declarations and unavoidable OS entry-point glue.
+- [ ] Rust-only application migration: all game, engine, UI, renderer, input, persistence orchestration, and content logic must live in Rust. External mod runtimes are not part of the product. Retire Java/Kotlin gameplay and bridge logic in staged replacements; retain only Android packaging/manifest declarations and unavoidable OS entry-point glue.
 - [ ] Keep all user worlds and managed game files under shared internal storage: `Internal storage/Rustoria/` via SAF. Never silently use app-private storage or `Android/data`.
 - [ ] Preserve existing worlds through app upgrades, failed saves, permission loss, and interrupted writes.
 - [ ] ARMv7 / `armeabi-v7a` remains a first-class target; test on the Samsung Galaxy M13 4G / Android 14 when device access is available.
@@ -32,7 +32,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ### SAF adapter hardening
 - [x] Folder picker and persistable read/write URI permission.
-- [x] Prepare/reuse `Rustoria/Worlds`, `Mods`, and `Backups` under the selected shared internal-storage tree.
+- [x] Prepare/reuse `Rustoria/Worlds` and `Backups` under the selected shared internal-storage tree.
 - [x] Per-world Java SAF adapter for metadata/chunk read, write, and chunk listing.
 - [x] Temporary-document write, sync, backup/rename replacement, rollback, and backup recovery path.
 - [x] JNI-backed Rust `WorldStorage` adapter and isolated diagnostic round-trip.
@@ -199,20 +199,18 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 **Acceptance gate:** audio/particles remain optional, bounded, and do not cause frame spikes on ARMv7.
 
-## Milestone 8 — Content packs and extension API
+## Milestone 8 — Built-in content and progression
 
-- [ ] Define a versioned Rustoria content-pack manifest and compatibility rules.
-- [ ] Support original textures, block definitions, recipes, and configuration data first.
-- [ ] Validate archive paths, sizes, duplicate entries, checksums, and decompression limits.
-- [ ] Install/update/remove packs transactionally under shared `Rustoria/Mods/`.
-- [ ] Keep per-world enabled-pack lists and deterministic load order.
-- [ ] Add dependency resolution with clear conflict messages.
-- [ ] Do not execute arbitrary native code from packs; document trust boundaries.
-- [ ] Add pack backup/rollback and corruption recovery.
-- [ ] Build a pack browser/library only after the format and installer are stable.
-- [ ] Add test packs made entirely from original/licensed content.
+- [ ] Expand the compiled-in Rust block catalogue with stable IDs, collision, opacity, light, and material properties.
+- [ ] Expand the compiled-in item catalogue and unify item identity, stack limits, equipment, and inventory persistence.
+- [ ] Implement shaped and shapeless recipes, crafting stations, recipe discovery, and transactional output handling.
+- [ ] Add tools, mining tiers, durability, drops, armor, and progression tables.
+- [ ] Add built-in entities, AI, biomes, structures, audio, and environmental systems.
+- [ ] Add a versioned deterministic content-catalogue fingerprint and save compatibility checks.
+- [ ] Keep all gameplay behavior and content definitions in Rust source and compiled into Rustoria.
+- [ ] Consider non-executable schema-validated data packs only if a later product need is demonstrated; they are not an active milestone.
 
-**Acceptance gate:** valid packs install and load; malformed or incompatible packs fail without changing existing files.
+**Acceptance gate:** built-in content initializes deterministically, crafts and persists correctly, and old worlds are migrated without silent content substitution.
 
 ## Milestone 9 — Performance, reliability, and target-device validation
 
@@ -405,21 +403,17 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - No build, CI, device test, GPU timing, or FPS benchmark has been run. This change removes the artificial 30 FPS preview cap but does not establish a measured FPS result.
 
 
-## Milestone 7 — Rustoria standalone game and Rust mod ecosystem
+## Built-in-only product decision — 2026-12-07
 
-- [x] Confirm product pivot: standalone clean-room voxel sandbox, not a Minecraft launcher.
-- [x] Add initial `rustoria-mod-api` lifecycle/version contract.
-- [x] Add `rustoria-mod-manifest` metadata model and validation for IDs, target, safe WASM paths, and duplicate dependencies.
-- [x] Add `rustoria-mod-loader` deterministic dependency ordering, missing-dependency detection, cycle detection, and lifecycle dispatch contract.
-- [ ] Select and validate an embeddable WASM runtime on Android ARMv7; measure binary size, peak memory, execution metering, and license.
-- [ ] Implement bounded TOML manifest parsing and package/archive validation.
-- [ ] Implement mod capability declarations, permissions, fuel/memory limits, and safe host-function boundaries.
-- [ ] Connect mod lifecycle to the authoritative simulation thread.
-- [ ] Expand Rust content registry with stable namespaced IDs for blocks, items, recipes, entities, biomes, and sounds. (Blocks plus initial item/recipe registry are present; persistence/material wiring remains.)
-- [ ] Implement a test WASM mod that registers one custom block and survives world save/reopen.
-- [ ] Build Rust mod templates/SDK and a sample mod repository.
-- [ ] Add in-game mod catalogue and profile-scoped install/enable/disable/log UI.
+- [x] Confirm Rustoria is a standalone clean-room voxel sandbox, not a Minecraft launcher.
+- [x] Retire external mod loading, WASM execution, mod permissions, package installation, and mod-management UI from the product scope.
+- [x] Exclude the former mod API, manifest, and loader crates from the active Cargo workspace.
+- [x] Restrict new block registration to the built-in rustoria: namespace and stable runtime IDs.
+- [x] Preserve the legacy external ID boundary solely for explicit old-save migration.
+- [x] Add the first compiled-in base item/recipe catalogue and construct it with each native game session.
+- [ ] Unify numeric gameplay inventory with the stable content-key item registry and versioned persistence.
+- [ ] Expand all remaining blocks, items, recipes, entities, biomes, structures, and progression as built-in Rust systems.
 
-**Gameplay direction:** target the familiar full-featured block-survival sandbox experience (first-person voxel world, mining/building, crafting, exploration, survival progression, creatures, environmental cycles, and multiplayer as staged milestones) while using Rustoria-owned code, names, art, audio, UI, and world data. See `docs/GAMEPLAY_PARITY_SPEC.md`.
+**Gameplay direction:** deliver a complete original voxel survival sandbox using Rustoria-owned code, assets, audio, UI, and world data. See docs/GAMEPLAY_PARITY_SPEC.md and docs/BUILTIN_CONTENT_ARCHITECTURE.md.
 
-**Acceptance gate:** on the ARMv7 target, install and run a Rust-authored WASM mod that registers a custom block through the versioned API, obeys resource limits, and persists that block in a saved world. Metadata-only loading does not satisfy this gate.
+**Acceptance gate:** no external executable package or mod loader is required for any core gameplay feature; the built-in catalogue initializes, saves, reloads, and behaves deterministically.
