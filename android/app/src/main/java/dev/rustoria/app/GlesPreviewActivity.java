@@ -32,6 +32,8 @@ public final class GlesPreviewActivity extends Activity {
     private TextView telemetry;
     private TextView[] hotbarViews;
     private TextView[] inventoryViews;
+    private TextView[] craftingViews;
+    private TextView craftingOutput;
     private LinearLayout hotbarContainer;
     private LinearLayout inventoryPanel;
     private TextView pausePanel;
@@ -69,7 +71,7 @@ public final class GlesPreviewActivity extends Activity {
         }
         WorldDocumentStorage storage = createWorldStorage();
         renderer = new TerrainRenderer(this::publishTelemetry, this::publishHudState,
-                storage, storageUnavailable);
+                this::publishCraftingState, storage, storageUnavailable);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
@@ -254,7 +256,7 @@ public final class GlesPreviewActivity extends Activity {
         inventoryPanel.setPadding(dp(8), dp(8), dp(8), dp(8));
         inventoryPanel.setBackground(panelBackground());
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
-                dp(324), dp(206), Gravity.CENTER);
+                dp(324), dp(390), Gravity.CENTER);
         root.addView(inventoryPanel, panelParams);
 
         TextView heading = new TextView(this);
@@ -263,6 +265,70 @@ public final class GlesPreviewActivity extends Activity {
         heading.setTextSize(14);
         heading.setGravity(Gravity.CENTER);
         inventoryPanel.addView(heading, new LinearLayout.LayoutParams(-1, dp(28)));
+
+        TextView craftingHeading = new TextView(this);
+        craftingHeading.setText("CRAFTING · 3 × 3");
+        craftingHeading.setTextColor(0xFFF3F7FC);
+        craftingHeading.setTextSize(12);
+        craftingHeading.setGravity(Gravity.CENTER);
+        inventoryPanel.addView(craftingHeading, new LinearLayout.LayoutParams(-1, dp(24)));
+
+        craftingViews = new TextView[9];
+        for (int rowIndex = 0; rowIndex < 3; rowIndex++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER);
+            inventoryPanel.addView(row, new LinearLayout.LayoutParams(-1, dp(36)));
+            for (int column = 0; column < 3; column++) {
+                int gridSlot = rowIndex * 3 + column;
+                TextView cell = new TextView(this);
+                cell.setText("·");
+                cell.setTextColor(0xFFF3F7FC);
+                cell.setTextSize(10);
+                cell.setGravity(Gravity.CENTER);
+                cell.setBackground(controlBackground());
+                LinearLayout.LayoutParams cellParams =
+                        new LinearLayout.LayoutParams(dp(38), dp(32));
+                cellParams.setMargins(dp(2), 0, dp(2), 0);
+                row.addView(cell, cellParams);
+                craftingViews[gridSlot] = cell;
+                cell.setOnClickListener(view -> surface.queueEvent(() -> {
+                    if (renderer != null) renderer.returnCraftingSlot(gridSlot);
+                }));
+            }
+        }
+
+        LinearLayout craftingActions = new LinearLayout(this);
+        craftingActions.setOrientation(LinearLayout.HORIZONTAL);
+        craftingActions.setGravity(Gravity.CENTER);
+        inventoryPanel.addView(craftingActions,
+                new LinearLayout.LayoutParams(-1, dp(38)));
+        craftingOutput = new TextView(this);
+        craftingOutput.setText("OUTPUT");
+        craftingOutput.setTextColor(0xFFF3F7FC);
+        craftingOutput.setTextSize(10);
+        craftingOutput.setGravity(Gravity.CENTER);
+        craftingOutput.setBackground(selectedControlBackground());
+        craftingActions.addView(craftingOutput,
+                new LinearLayout.LayoutParams(dp(76), dp(34)));
+        craftingOutput.setOnClickListener(view ->
+                surface.queueEvent(() -> {
+                    if (renderer != null) renderer.craftOne();
+                }));
+        TextView returnAll = new TextView(this);
+        returnAll.setText("RETURN");
+        returnAll.setTextColor(0xFFF3F7FC);
+        returnAll.setTextSize(10);
+        returnAll.setGravity(Gravity.CENTER);
+        returnAll.setBackground(controlBackground());
+        LinearLayout.LayoutParams returnParams =
+                new LinearLayout.LayoutParams(dp(76), dp(34));
+        returnParams.setMargins(dp(8), 0, 0, 0);
+        craftingActions.addView(returnAll, returnParams);
+        returnAll.setOnClickListener(view ->
+                surface.queueEvent(() -> {
+                    if (renderer != null) renderer.returnAllCrafting();
+                }));
 
         inventoryViews = new TextView[27];
         for (int rowIndex = 0; rowIndex < 3; rowIndex++) {
@@ -286,6 +352,10 @@ public final class GlesPreviewActivity extends Activity {
                 cellParams.setMargins(dp(1), 0, dp(1), 0);
                 row.addView(cell, cellParams);
                 inventoryViews[slot] = cell;
+                cell.setOnClickListener(view ->
+                        surface.queueEvent(() -> {
+                            if (renderer != null) renderer.moveInventoryIntoCrafting(slot);
+                        }));
             }
         }
         inventoryPanel.setVisibility(View.GONE);
@@ -346,6 +416,23 @@ public final class GlesPreviewActivity extends Activity {
             inventoryPanel.setVisibility(inventoryOpen ? View.VISIBLE : View.GONE);
             pausePanel.setVisibility(paused ? View.VISIBLE : View.GONE);
             crosshair.setVisibility(inventoryOpen || paused ? View.GONE : View.VISIBLE);
+        });
+    }
+
+    private void publishCraftingState(int[] state) {
+        if (craftingViews == null || craftingOutput == null || state == null || state.length < 20) return;
+        runOnUiThread(() -> {
+            for (int slot = 0; slot < 9; slot++) {
+                int item = state[slot * 2];
+                int count = state[slot * 2 + 1];
+                craftingViews[slot].setText(count > 0
+                        ? HudItemLabels.label(item) + "\\n" + count : "·");
+            }
+            int outputItem = state[18];
+            int outputCount = state[19];
+            craftingOutput.setText(outputCount > 0
+                    ? HudItemLabels.label(outputItem) + "\\n" + outputCount : "OUTPUT");
+            craftingOutput.setAlpha(outputCount > 0 ? 1f : 0.55f);
         });
     }
 
@@ -471,14 +558,18 @@ public final class GlesPreviewActivity extends Activity {
         private long lastTelemetryNanos;
         private final java.util.function.Consumer<String> telemetrySink;
         private final java.util.function.Consumer<int[]> hudSink;
+        private final java.util.function.Consumer<int[]> craftingSink;
+        private int[] latestHudState = new int[56];
 
         TerrainRenderer(
                 java.util.function.Consumer<String> telemetrySink,
                 java.util.function.Consumer<int[]> hudSink,
+                java.util.function.Consumer<int[]> craftingSink,
                 WorldDocumentStorage storage,
                 boolean storageUnavailable) {
             this.telemetrySink = telemetrySink;
             this.hudSink = hudSink;
+            this.craftingSink = craftingSink;
             this.storage = storage;
             this.storageUnavailable = storageUnavailable;
         }
@@ -500,6 +591,39 @@ public final class GlesPreviewActivity extends Activity {
         void rotate(float dx, float dy) {
             pendingLookDxMilli.addAndGet(Math.round(dx * 1000f));
             pendingLookDyMilli.addAndGet(Math.round(dy * 1000f));
+        }
+
+        void moveInventoryIntoCrafting(int inventorySlot) {
+            if (terrain == null || inventorySlot < 0 || inventorySlot >= 27) return;
+            int count = latestHudState[2 + inventorySlot * 2];
+            if (count <= 0) return;
+            int[] state = terrain.craftingState();
+            for (int gridSlot = 0; gridSlot < 9; gridSlot++) {
+                if (state[gridSlot * 2] == 0) {
+                    if (terrain.moveInventoryToCrafting(inventorySlot, gridSlot, count)) {
+                        craftingSink.accept(terrain.craftingState());
+                    }
+                    return;
+                }
+            }
+        }
+
+        void returnCraftingSlot(int gridSlot) {
+            if (terrain != null && terrain.returnCraftingSlot(gridSlot)) {
+                craftingSink.accept(terrain.craftingState());
+            }
+        }
+
+        void returnAllCrafting() {
+            if (terrain != null && terrain.returnAllCrafting()) {
+                craftingSink.accept(terrain.craftingState());
+            }
+        }
+
+        void craftOne() {
+            if (terrain != null && terrain.craftOne()) {
+                craftingSink.accept(terrain.craftingState());
+            }
         }
 
         void selectHotbar(int slot) {
@@ -730,7 +854,9 @@ public final class GlesPreviewActivity extends Activity {
                 long hotbarNow = System.nanoTime();
                 if (hotbarNow - lastHotbarUiUpdateNanos >= 250_000_000L) {
                     lastHotbarUiUpdateNanos = hotbarNow;
-                    hudSink.accept(readHudState(gameplayState));
+                    latestHudState = readHudState(gameplayState);
+                    hudSink.accept(latestHudState);
+                    craftingSink.accept(terrain.craftingState());
                 }
             }
 
