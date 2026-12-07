@@ -3,7 +3,7 @@
 //! This is a portable gameplay model. WorldSession persistence and the Android
 //! input/render loop must explicitly own and save this state in a later step.
 
-use crate::{Difficulty, GameMode, WorldRules};
+use crate::WorldRules;
 
 const MAGIC: [u8; 4] = *b"RSTP";
 const PLAYER_STATE_VERSION: u8 = 1;
@@ -301,6 +301,7 @@ pub enum PlayerStateError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{Difficulty, GameMode};
 
     fn survival_rules(difficulty: Difficulty) -> WorldRules {
         WorldRules::new(GameMode::Survival, difficulty, false).unwrap()
