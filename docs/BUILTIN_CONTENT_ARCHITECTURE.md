@@ -27,3 +27,9 @@ If user customization becomes necessary, consider schema-validated, non-executab
 ## Current implementation checkpoint
 
 The active workspace excludes the former mod API, manifest, and loader crates. Their directories are retained outside the active workspace as historical source until a dedicated deletion and migration review. The content registry rejects external namespaces for new runtime block registration and contains the compiled-in base item/recipe catalogue. Each native game session constructs and owns the base block, material, and item registries. Native gameplay uses the content-key inventory for hotbar selection, mining, placement, renderer item snapshots, and RPLY v4 player persistence. GameSession also owns an ephemeral 3x3 crafting grid and runs bounded shapeless recipe transactions against the same inventory. The Android HUD displays compact base-item labels/counts and now exposes a Rust-backed 3×3 crafting panel with recipe preview/output and tap-based inventory transfer. Item textures, drag-and-drop, in-progress grid persistence, comprehensive content coverage, and polished UI remain unfinished and must not be represented as complete.
+
+
+## Resource drops
+The base ItemRegistry now owns deterministic block-to-item drop overrides. Ordinary blocks fall back to their registered placeable item, while coal ore and iron ore yield the distinct non-placeable resources `rustoria:raw_coal` and `rustoria:raw_iron`. These mappings are included in base content fingerprint version 3; renderer presentation IDs remain transient and are not saved.
+
+Tool classes, block hardness/mining progress, durability persistence, and furnace processing are still planned work. Durability must be introduced with an explicit compatible save-format migration rather than attached only to transient Android state.
