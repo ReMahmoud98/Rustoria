@@ -297,7 +297,7 @@ mod tests {
 
         let mut storage = FsWorldStorage::new(&directory);
         let bytes = storage.read(WorldFile::Chunk(position)).unwrap().unwrap();
-        let migrated = Chunk::from_bytes(&bytes).unwrap();
+        let migrated = crate::Chunk::from_bytes(&bytes).unwrap();
         assert_eq!(migrated.position(), position);
         assert_eq!(migrated.get(0, 64, 0), Some(crate::Block::AIR));
         assert_eq!(migrated.to_bytes().len(), CHUNK_ENCODED_SIZE);
