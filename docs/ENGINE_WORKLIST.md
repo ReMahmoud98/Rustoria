@@ -1,10 +1,10 @@
 # Rustoria engineering worklist
 
-This is the source-of-truth checklist for the next implementation passes. Work proceeds in small, reviewable changes; each item is checked only after the code has been inspected and the relevant validation has been completed. A checked item does not imply that an Android device build or performance target has been verified.
+This is a supplementary engineering worklist and historical implementation log. The canonical project order and next-task pointer live in `docs/MASTER_EXECUTION_CHECKLIST.md`; if a status here conflicts with the master checklist, the master checklist wins. Work proceeds in coherent batches, and a checked item does not imply that an Android device build or performance target has been verified.
 
 ## Working rules
 
-- [ ] Read the current `main` revision and the complete target files before every edit.
+- [x] Review the current working branch (`rustoria/continuous-world-performance`) and complete target files before each implementation batch.
 - [ ] Keep Rust responsible for portable simulation, scheduling, resource accounting, and state transitions.
 - [ ] Keep Android/Java limited to platform lifecycle, SAF/permissions, JNI ownership, and GLES context-bound calls.
 - [ ] Preserve bounded queues, bounded worker counts, checked arithmetic, cancellation safety, and dirty-world save protection.
@@ -20,8 +20,8 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 | 01 | Rust formatting and compile repair | `cargo fmt --check` and host workspace checks pass | Host checks passed |
 | 02 | World persistence and SAF | Transaction error contract, recovery, bounds, and fault tests reviewed | JNI unlock-failure fix passed host/Android JVM/native CI; SAF device tests pending |
 | 03 | JNI and native ownership | Signatures, duplicate imports, lifetimes, and failure propagation reviewed | Direct-buffer JNI path and unlock handling passed ARMv7/x86_64 compile/export CI; device lifecycle pending |
-| 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Direct-buffer packing tests passed CI; source audit underway; GLES device tests pending |
-| 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Priority-order and backpressure fixes passed host CI; source audit underway; stress/failure tests pending |
+| 04 | GPU and renderer lifecycle | Upload, replacement, eviction, deletion, and context-loss invariants reviewed | Rust packing and 256-high vertex-boundary tests pass CI; GLES device tests pending |
+| 05 | Workers, streaming, and chunks | Queue bounds, cancellation, stale results, and shutdown invariants reviewed | Source audit completed; bounded worker and runtime tests pass CI; large-world disk paging remains open |
 | 06 | ARMv7 compatibility | ARMv7 native compile, JNI exports, and ABI checks pass | ARMv7/x86_64 native build and ELF/JNI checks passed in `47306293751`; device validation pending |
 | 07 | Performance measurement | Repeatable target-device memory and frame-time measurements recorded | Not started |
 | 08 | Final validation | Focused tests, CI, SAF/GLES checks, and documentation reconciled | Not started |
