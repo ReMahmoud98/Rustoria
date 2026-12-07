@@ -58,7 +58,7 @@ pub use transaction::{
     load_committed_snapshot_with_player, load_snapshot_bytes_for_manifest_with_player,
     load_snapshot_for_manifest, load_snapshot_for_manifest_with_player, GenerationWorldStorage,
     LoadedSnapshotBytes, SnapshotBuildError, SnapshotCommitError, SnapshotLoadError, WorldSnapshot,
-    MAX_SNAPSHOT_CHUNKS,
+    MAX_SNAPSHOT_CHUNKS, MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
 };
 pub use world::{
     BlockEditError, BlockEditImpact, BlockEditOutcome, BlockEditResult, ChunkTopologyImpact, World,
