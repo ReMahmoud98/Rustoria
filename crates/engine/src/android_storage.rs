@@ -4,6 +4,7 @@
 //! logical file keys and byte arrays across JNI; it never creates filesystem
 //! paths or uses app-private storage.
 
+use crate::NativeTerrainSession;
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
 use rustoria_content_registry::BlockRegistry;
@@ -11,7 +12,6 @@ use rustoria_world::{
     load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage, TerrainConfig,
     World, WorldFile, WorldMetadata, WorldSession, WorldStorage, MAX_LOADED_CHUNKS,
 };
-use crate::NativeTerrainSession;
 
 struct JniWorldStorage<'env, 'local> {
     env: &'env mut JNIEnv<'local>,
