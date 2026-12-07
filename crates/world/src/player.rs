@@ -3,8 +3,8 @@
 //! This is a portable gameplay model. WorldSession persistence and the Android
 //! input/render loop must explicitly own and save this state in a later step.
 
-use crate::{WorldRules, world::World};
 use crate::chunk::CHUNK_HEIGHT;
+use crate::{world::World, WorldRules};
 
 const MAGIC: [u8; 4] = *b"RSTP";
 const PLAYER_STATE_VERSION: u8 = 1;
@@ -30,7 +30,6 @@ pub struct DamageOutcome {
     pub died: bool,
     pub ignored_as_invulnerable: bool,
 }
-
 
 /// Per-frame input axes. Values are clamped to [-1, 1] after validation.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -262,7 +261,6 @@ impl PlayerState {
         }
     }
 
-
     /// Advances bounded player physics against loaded world blocks.
     /// Missing chunks are treated as solid until streaming supplies them, so
     /// the player cannot fall through terrain that has not loaded yet.
@@ -313,7 +311,10 @@ impl PlayerState {
         let largest_step = displacement
             .iter()
             .fold(0.0_f32, |largest, value| largest.max(value.abs()));
-        let steps = (largest_step / config.max_substep).ceil().max(1.0).min(32.0) as usize;
+        let steps = (largest_step / config.max_substep)
+            .ceil()
+            .max(1.0)
+            .min(32.0) as usize;
         let step = [
             displacement[0] / steps as f32,
             displacement[1] / steps as f32,
@@ -440,7 +441,6 @@ impl PlayerState {
         })
     }
 }
-
 
 fn collides(world: &World, position: [f32; 3], config: PlayerMovementConfig) -> bool {
     let min_x = (position[0] - config.player_radius).floor() as i32;
