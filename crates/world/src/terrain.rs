@@ -23,6 +23,14 @@ impl Default for TerrainConfig {
     }
 }
 
+/// Broad deterministic surface biome classification.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TerrainBiome {
+    Plains,
+    Forest,
+    Desert,
+}
+
 /// Invalid terrain configuration.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TerrainConfigError {
@@ -78,6 +86,23 @@ impl TerrainGenerator {
 
     pub const fn config(&self) -> TerrainConfig {
         self.config
+    }
+
+    /// Returns a large-scale biome chosen from absolute coordinates and the world seed.
+    /// Each biome cell is 96x96 blocks, so classification is independent of chunk load order.
+    pub fn biome_at(&self, world_x: i32, world_z: i32) -> TerrainBiome {
+        let cell_x = world_x.div_euclid(96);
+        let cell_z = world_z.div_euclid(96);
+        let hash = splitmix64(
+            self.seed
+                ^ (cell_x as u64).wrapping_mul(0x9E37_79B1_85EB_CA87)
+                ^ (cell_z as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F),
+        );
+        match hash % 10 {
+            0..=1 => TerrainBiome::Desert,
+            2..=5 => TerrainBiome::Forest,
+            _ => TerrainBiome::Plains,
+        }
     }
 
     /// Returns the deterministic surface height for an absolute world column.
@@ -148,14 +173,24 @@ impl TerrainGenerator {
             for local_x in 0..CHUNK_WIDTH {
                 let world_x = origin_x + local_x as i32;
                 let surface = usize::from(self.height_at(world_x, world_z));
+                let biome = self.biome_at(world_x, world_z);
+                let surface_block = if biome == TerrainBiome::Desert {
+                    Block::SAND
+                } else {
+                    Block::GRASS
+                };
 
                 for y in 0..=surface {
                     let block = if y == 0 {
                         Block::BEDROCK
                     } else if y == surface {
-                        Block::GRASS
+                        surface_block
                     } else if y >= surface.saturating_sub(3) {
-                        Block::DIRT
+                        if biome == TerrainBiome::Desert {
+                            Block::SAND
+                        } else {
+                            Block::DIRT
+                        }
                     } else if self.is_cave(world_x, y, world_z, surface) {
                         Block::AIR
                     } else {
@@ -261,10 +296,6 @@ impl TerrainGenerator {
                     ^ (grid_x as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93)
                     ^ (grid_z as u64).wrapping_mul(0xA5A3_564E_27F8_862B);
                 let hash = splitmix64(mixed);
-                if hash % 7 != 0 {
-                    continue;
-                }
-
                 let Some(tree_x) = grid_x
                     .checked_mul(TREE_CELL)
                     .and_then(|base| base.checked_add(1 + ((hash >> 8) % 6) as i32))
@@ -277,6 +308,15 @@ impl TerrainGenerator {
                 else {
                     continue;
                 };
+                let biome = self.biome_at(tree_x, tree_z);
+                let tree_chance = match biome {
+                    TerrainBiome::Desert => continue,
+                    TerrainBiome::Forest => 3,
+                    TerrainBiome::Plains => 11,
+                };
+                if hash % tree_chance != 0 {
+                    continue;
+                }
                 let surface = usize::from(self.height_at(tree_x, tree_z));
                 if surface + 6 >= CHUNK_HEIGHT {
                     continue;
@@ -402,6 +442,53 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn biome_classification_is_deterministic_and_selects_surface_blocks() {
+        let generator = TerrainGenerator::new(0x4249_4F4D_455F_5255);
+        let mut found_plains = false;
+        let mut found_forest = false;
+        let mut found_desert = false;
+        for z in -192..192 {
+            for x in -192..192 {
+                let biome = generator.biome_at(x, z);
+                found_plains |= biome == TerrainBiome::Plains;
+                found_forest |= biome == TerrainBiome::Forest;
+                found_desert |= biome == TerrainBiome::Desert;
+                assert_eq!(biome, generator.biome_at(x, z));
+            }
+        }
+        assert!(found_plains && found_forest && found_desert);
+
+        let mut found_sand = false;
+        let mut found_grass = false;
+        for chunk_z in -12..12 {
+            for chunk_x in -12..12 {
+                let chunk = generator
+                    .generate_chunk(ChunkPosition {
+                        x: chunk_x,
+                        z: chunk_z,
+                    })
+                    .unwrap();
+                for z in 0..CHUNK_DEPTH {
+                    for x in 0..CHUNK_WIDTH {
+                        let world_x = chunk_x * CHUNK_WIDTH as i32 + x as i32;
+                        let world_z = chunk_z * CHUNK_DEPTH as i32 + z as i32;
+                        let surface = usize::from(generator.height_at(world_x, world_z));
+                        match generator.biome_at(world_x, world_z) {
+                            TerrainBiome::Desert => {
+                                found_sand |= chunk.get(x, surface, z) == Some(Block::SAND);
+                            }
+                            TerrainBiome::Plains | TerrainBiome::Forest => {
+                                found_grass |= chunk.get(x, surface, z) == Some(Block::GRASS);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(found_sand && found_grass);
     }
 
     #[test]
