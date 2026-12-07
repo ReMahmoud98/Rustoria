@@ -432,9 +432,9 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - [x] Add difficulty-aware player damage: hostile-creature damage scaling, independent environmental damage, and Creative/Spectator invulnerability.
 - [x] Connect lethal Hardcore damage to the authoritative world-rules death lock and effective Spectator mode in the gameplay model.
 - [x] Add a fixed 36-slot player inventory with a nine-slot hotbar, deterministic stack insertion, remainder reporting, take, swap, and versioned encoding.\n- [x] Connect Survival and Creative block placement/breaking to inventory consumption and drops; reject Adventure/Spectator edits and prevent block loss when inventory is full.
-- [ ] Own player state, inventory, and world rules inside WorldSession and commit them atomically with world snapshots using a backward-compatible format migration.
+- [x] Own player state, inventory, and world rules inside WorldSession and commit them atomically with world snapshots.\n- [x] Upgrade world metadata to version 2 while retaining version-1 decoding; legacy worlds receive safe default player data and migrate on their next successful save.
 - [ ] Add player movement/controller, collision, hunger drain/regeneration, respawn policy, and actual hostile-entity attack events.
 - [ ] Connect inventory and hotbar intents to Android gameplay UI, item pickup/drop entities, and player camera targeting.\n- [ ] Expand the block/item registry beyond the initial stone/dirt/grass set and add block-specific drops.
-- [ ] Add end-to-end save/close/reopen tests for player state, inventory, difficulty, and Hardcore death lock.
+- [x] Add end-to-end save/reopen tests for player state, inventory, difficulty, and Hardcore death lock.\n- [ ] Add Android SAF integration coverage for metadata v1-to-v2 migration and process-death recovery.
 
-The player and inventory models are now used by WorldSession block placement/breaking operations, but player state, inventory, and world rules are not yet persisted by WorldSession or connected to the Android gameplay loop. No tests, CI, Android build, or device validation have been run for this batch.
+WorldSession now owns player state, inventory, and world rules; these values are serialized atomically with the existing generation metadata. Metadata v1 remains readable and upgrades to v2 on the next save. The Rust tests are written but have not been run; Android SAF migration tests, CI, Android build, and device validation remain pending.
