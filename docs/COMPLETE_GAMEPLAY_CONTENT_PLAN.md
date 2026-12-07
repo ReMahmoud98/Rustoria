@@ -173,3 +173,11 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - WorldSession allows a dead player to respawn in non-Hardcore worlds at a validated finite position, resetting health, hunger, saturation, velocity, and exhaustion.
 - Respawn preserves inventory for now; item-drop entities and world spawn-point selection are still pending.
 - Hardcore death-lock rejects respawn and continues to preserve the world data for spectator viewing.
+
+
+## Persisted first-person view orientation
+
+- Player state v3 stores yaw and pitch as bounded millidegree integers; yaw is normalized and pitch is clamped to a safe first-person range.
+- Player movement now applies the persisted yaw so forward/strafe movement follows the player's view direction.
+- World metadata v4 embeds the new player record. Metadata v1, v2, and v3 remain readable and receive zero-angle defaults when migrated by the next successful save.
+- This is a Rust gameplay-state foundation; Android touch-look input, camera matrix wiring, and the session/JNI input bridge remain pending.
