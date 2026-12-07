@@ -607,3 +607,17 @@ CI run `47788558461` executed after the first permission implementation batch:
 - APK packaging was skipped as required.
 
 The formatting and fixture corrections are now committed after that run. No subsequent CI run is currently associated with the latest HEAD, so Rust compilation and unit-test status for the permission batch remain unverified. The next planned validation should run formatting, workspace check, Clippy, and tests together; no APK/device test is authorized by this checkpoint.
+
+
+## Product direction decision — built-in Rust content only (2026-12-07)
+
+- [x] Retire external mod loading and WASM execution from the Rustoria product scope.
+- [x] Remove mod API, manifest, and loader crates from the active Cargo workspace; keep their source directories excluded as historical reference until a separate deletion review.
+- [x] Restrict runtime block registration to the `rustoria:` namespace and explicit stable built-in IDs. The old external ID range is retained only to recognize legacy save data during migration.
+- [x] Add a compiled-in base item catalogue and starter crafting recipes in `rustoria-content-registry`.
+- [ ] Wire the built-in catalogue into engine/session startup and validate every texture key against the material registry.
+- [ ] Expand blocks, items, recipes, tools, entities, biomes, structures, and progression as native Rust systems.
+- [ ] Define a versioned content-catalogue fingerprint and save compatibility policy before expanding persisted content.
+- [ ] Preserve legacy world/player saves; unknown legacy external-content keys must fail closed and must never be silently replaced.
+
+**Validation status:** source edits are committed but not yet compiled or tested. No APK, emulator, or device test was started. The next validation checkpoint is after the catalogue is wired into engine startup and the active workspace references have been audited.
