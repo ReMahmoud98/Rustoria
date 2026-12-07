@@ -203,10 +203,10 @@ mod tests {
         )
         .unwrap();
         metadata.player_state.set_vitals(15_000, 12, 3_000).unwrap();
-        metadata.inventory.set(
-            0,
-            ItemStack::new(ItemId::STONE, 17).unwrap(),
-        ).unwrap();
+        metadata
+            .inventory
+            .set(0, ItemStack::new(ItemId::STONE, 17).unwrap())
+            .unwrap();
         let mut rules = metadata.rules;
         rules.set_difficulty(Difficulty::Hard).unwrap();
         metadata.rules = rules;
@@ -232,9 +232,10 @@ mod tests {
         let migrated = WorldMetadata::from_bytes(&bytes).unwrap();
         assert_eq!(migrated.seed, 42);
         assert_eq!(migrated.terrain_config, terrain);
-        assert_eq!(migrated.rules(), WorldRules::new(
-            GameMode::Survival, Difficulty::Normal, false
-        ).unwrap());
+        assert_eq!(
+            migrated.rules(),
+            WorldRules::new(GameMode::Survival, Difficulty::Normal, false).unwrap()
+        );
         assert_eq!(migrated.player_state(), PlayerState::default());
         assert_eq!(migrated.inventory(), PlayerInventory::default());
         assert_eq!(
@@ -247,7 +248,10 @@ mod tests {
     fn default_metadata_round_trips() {
         let metadata = WorldMetadata::default_for_seed(42);
         assert_eq!(metadata.terrain_config, TerrainConfig::default());
-        assert_eq!(WorldMetadata::from_bytes(&metadata.to_bytes()), Ok(metadata));
+        assert_eq!(
+            WorldMetadata::from_bytes(&metadata.to_bytes()),
+            Ok(metadata)
+        );
     }
 
     #[test]
