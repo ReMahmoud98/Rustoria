@@ -353,9 +353,9 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 
 ### Rust-first rendering and ARMv7 payload reduction
-- Replaced the preview's six-float-per-vertex JNI payload with a packed six-byte vertex (unsigned normalized XYZ + RGB) generated in Rust.
+- Replaced the preview's original six-float-per-vertex JNI payload with a compact Rust-generated vertex stream. The original six-byte u8 coordinate format was later superseded by a ten-byte aligned u16 XYZ + RGB + padding format to preserve the 256-block vertical boundary.
 - GLES2 now consumes the packed byte layout directly with normalized `GL_UNSIGNED_BYTE` attributes; Java no longer expands each vertex into a direct float buffer.
-- The transfer/storage footprint for this vertex format is one quarter of the former six-float representation (6 bytes rather than 24 bytes per vertex), before considering allocator overhead.
+- The current transfer footprint is ten bytes rather than 24 bytes per vertex (about 58% fewer bytes), before considering allocator overhead.
 - Added a strict 1.5 MB preview payload cap and Rust-side checks for packed coordinate ranges and deterministic output.
 - Configured the Rust release profile for optimized Android hot paths and lower runtime/debug footprint: opt-level 3, thin LTO, one codegen unit, panic abort, symbol stripping, and no incremental release artifacts.
 - This change covers the existing GLES preview path; the production chunk renderer still needs a native session/GPU upload interface before it can use the same zero-expansion path.
@@ -364,7 +364,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ### Reusable Rust mesh-upload bridge
 - Added `TerrainRuntime::mesh_positions_into` to expose a stable, sorted list of ready chunk positions into a caller-owned reusable vector.
-- Added `TerrainRuntime::copy_mesh_vertices_packed` to expand a validated indexed CPU mesh into a caller-owned six-byte-per-vertex triangle stream (XYZ + RGB), ready for GLES2 `glDrawArrays` without Java-side float conversion or index expansion.
+- Added `TerrainRuntime::copy_mesh_vertices_packed` to expand a validated indexed CPU mesh into a caller-owned ten-byte aligned per-vertex triangle stream (XYZ + RGB), ready for GLES2 `glDrawArrays` without Java-side float conversion or index expansion.
 - The API clears stale output on missing/invalid meshes, checks index access, enforces a 1.5 MB per-chunk output cap, and reuses caller capacity between uploads.
 - This is an engine-side production-renderer bridge only. It does not yet create a native session, call JNI, upload GPU buffers, or prove frame-time improvements.
 - Added regression tests for reusable-buffer clearing and deterministic upload ordering. Tests and builds remain intentionally unrun.
@@ -383,7 +383,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - Added an explicit `acknowledge_mesh_upload` step. The session records a mesh revision as GPU-resident only after the GLES owner confirms a successful buffer replacement; failed uploads are offered again on a later tick.
 - Acknowledgements for missing or superseded revisions are rejected, preventing a stale upload from being treated as current.
 - Added `next_gpu_removal` notifications for chunks whose previously uploaded GPU buffers became obsolete after streaming eviction. The Android GLES owner must drain these notifications and delete the corresponding buffers on the GL context thread.
-- The JNI/Java bridge and actual GPU upload/delete calls are still not connected.
+- The JNI/Java bridge and incremental GLES upload/delete calls are connected in the terrain preview; the production gameplay renderer and persisted-world flow are still not connected.
 
 
 ## Native Android terrain bridge
@@ -447,7 +447,7 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - [x] Add a fixed recipe registry for oak logs → planks and planks → sticks, with atomic ingredient consumption/output insertion and session persistence.
 - [x] Connect Survival and Creative block placement/breaking to inventory consumption and drops; reject Adventure/Spectator edits and prevent block loss when inventory is full.
 - [x] Own player state, inventory, and world rules inside WorldSession and commit them atomically with world snapshots.
-- [x] Upgrade world metadata to version 2 while retaining version-1 decoding; legacy worlds receive safe default player data and migrate on their next successful save.
+- [x] Upgrade world metadata through version 4 while retaining versions 1–3 decoding; legacy worlds receive safe default player data and migrate on their next successful save.
 - [ ] Connect camera look and Android touch/controller input to the player movement model.
 - [ ] Connect terrain streaming/prefetch to the session world; currently unloaded chunks are treated as solid collision boundaries.
 - [x] Add persisted exhaustion accumulation, saturation-before-hunger drain from player movement, and registered apple/bread consumption.
