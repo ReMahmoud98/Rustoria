@@ -149,7 +149,9 @@ impl TerrainGenerator {
                 let surface = usize::from(self.height_at(world_x, world_z));
 
                 for y in 0..=surface {
-                    let block = if y == surface {
+                    let block = if y == 0 {
+                        Block::BEDROCK
+                    } else if y == surface {
                         Block::GRASS
                     } else if y >= surface.saturating_sub(3) {
                         Block::DIRT
@@ -229,6 +231,7 @@ mod tests {
         for z in 0..CHUNK_DEPTH {
             for x in 0..CHUNK_WIDTH {
                 let surface = usize::from(generator.height_at(x as i32, z as i32));
+                assert_eq!(chunk.get(x, 0, z), Some(Block::BEDROCK));
                 assert_eq!(chunk.get(x, surface, z), Some(Block::GRASS));
                 assert_eq!(chunk.get(x, surface - 1, z), Some(Block::DIRT));
                 assert_eq!(chunk.get(x, surface - 2, z), Some(Block::DIRT));
