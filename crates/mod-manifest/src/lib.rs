@@ -281,9 +281,12 @@ mod tests {
 
         let mut bytes = valid().to_bytes().unwrap();
         bytes.push(0);
+        let payload_end = bytes.len() - CHECKSUM_SIZE;
+        let checksum = checksum32(&bytes[..payload_end]);
+        bytes[payload_end..].copy_from_slice(&checksum.to_le_bytes());
         assert_eq!(
             ModManifest::from_bytes(&bytes),
-            Err(ManifestError::InvalidChecksum)
+            Err(ManifestError::InvalidLength)
         );
     }
 
