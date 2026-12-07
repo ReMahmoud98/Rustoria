@@ -1323,4 +1323,21 @@ mod tests {
         );
         assert_eq!(session.inventory().count_item(ItemId::STONE), 1);
     }
+
+    #[test]
+    fn breaking_generated_wood_blocks_returns_registered_inventory_items() {
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
+        session.edit_block(1, 5, 1, Block::OAK_LOG).unwrap();
+        session.edit_block(2, 5, 1, Block::OAK_LEAVES).unwrap();
+
+        session.break_block_to_inventory(1, 5, 1).unwrap();
+        session.break_block_to_inventory(2, 5, 1).unwrap();
+        assert_eq!(session.inventory().count_item(ItemId::OAK_LOG), 1);
+        assert_eq!(session.inventory().count_item(ItemId::OAK_LEAVES), 1);
+    }
+
+
 }
