@@ -142,7 +142,10 @@ pub enum SnapshotCommitError<E> {
         found: usize,
         maximum: usize,
     },
-    TotalChunkBytesExceeded { found: usize, maximum: usize },
+    TotalChunkBytesExceeded {
+        found: usize,
+        maximum: usize,
+    },
     GenerationNotIncreasing {
         committed: u64,
         requested: u64,
@@ -176,7 +179,10 @@ pub enum SnapshotLoadError<E> {
         found: usize,
         maximum: usize,
     },
-    TotalChunkBytesExceeded { found: usize, maximum: usize },
+    TotalChunkBytesExceeded {
+        found: usize,
+        maximum: usize,
+    },
     MissingMetadata,
     MetadataDigestMismatch,
     MetadataDecode(WorldMetadataError),
@@ -539,10 +545,12 @@ fn load_snapshot_for_manifest_inner<S: GenerationWorldStorage>(
             .map_err(|_| SnapshotLoadError::ChunkDigestMismatch {
                 position: entry.position,
             })?;
-        total_chunk_bytes = checked_snapshot_chunk_total(total_chunk_bytes, bytes.len())
-            .map_err(|found| SnapshotLoadError::TotalChunkBytesExceeded {
-                found,
-                maximum: MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
+        total_chunk_bytes =
+            checked_snapshot_chunk_total(total_chunk_bytes, bytes.len()).map_err(|found| {
+                SnapshotLoadError::TotalChunkBytesExceeded {
+                    found,
+                    maximum: MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
+                }
             })?;
         let chunk = Chunk::from_bytes(&bytes).map_err(SnapshotLoadError::ChunkDecode)?;
         if chunk.position() != entry.position {
