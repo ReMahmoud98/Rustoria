@@ -254,9 +254,7 @@ impl WorldRules {
         if hardcore && difficulty != Difficulty::Hard {
             return Err(WorldRulesError::HardcoreDifficultyLocked);
         }
-        if hardcore && life_state == WorldLifeState::HardcoreDeathLocked
-            || !hardcore && life_state != WorldLifeState::Active
-        {
+        if !hardcore && life_state != WorldLifeState::Active {
             return Err(WorldRulesError::InvalidLifeStateForRules);
         }
         Ok(Self {
