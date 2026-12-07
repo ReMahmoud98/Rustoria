@@ -311,7 +311,12 @@ mod tests {
     fn native_gameplay_uses_streamed_world_for_collision_mining_and_placement() {
         let mut session = NativeTerrainSession::new(41);
         for _ in 0..10_000 {
-            if session.runtime.world().get_chunk(ChunkPosition::default()).is_some() {
+            if session
+                .runtime
+                .world()
+                .get_chunk(ChunkPosition::default())
+                .is_some()
+            {
                 break;
             }
             session.tick(ChunkPosition::default());
@@ -326,10 +331,7 @@ mod tests {
         let falling = session.gameplay_frame(GameFrameInput::default(), 1.0 / 60.0);
         assert!(falling.player.position.y < 40.0);
 
-        session
-            .runtime
-            .set_block(8, 41, 10, Block::STONE)
-            .unwrap();
+        session.runtime.set_block(8, 41, 10, Block::STONE).unwrap();
         let mined = session.gameplay_frame(
             GameFrameInput {
                 touch: rustoria_gameplay::controls::TouchFrame {
@@ -346,9 +348,18 @@ mod tests {
                 rustoria_gameplay::InteractionOutcome::Mined(Block::STONE)
             ))
         );
-        assert_eq!(session.runtime.world().get_block(8, 41, 10), Some(Block::AIR));
         assert_eq!(
-            session.gameplay.session().inventory().slot(0).unwrap().count,
+            session.runtime.world().get_block(8, 41, 10),
+            Some(Block::AIR)
+        );
+        assert_eq!(
+            session
+                .gameplay
+                .session()
+                .inventory()
+                .slot(0)
+                .unwrap()
+                .count,
             1
         );
 
@@ -372,8 +383,16 @@ mod tests {
                 rustoria_gameplay::InteractionOutcome::Placed([8, 41, 9])
             ))
         );
-        assert_eq!(session.runtime.world().get_block(8, 41, 9), Some(Block::STONE));
-        assert!(session.gameplay.session().inventory().selected_stack().is_empty());
+        assert_eq!(
+            session.runtime.world().get_block(8, 41, 9),
+            Some(Block::STONE)
+        );
+        assert!(session
+            .gameplay
+            .session()
+            .inventory()
+            .selected_stack()
+            .is_empty());
 
         let metadata = WorldMetadata::default_for_seed(41);
         let registry = BlockRegistry::new();
