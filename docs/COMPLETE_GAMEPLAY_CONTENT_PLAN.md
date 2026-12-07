@@ -101,3 +101,12 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - Adventure and Spectator permissions are rejected by world rules before edits.
 - A full inventory prevents breaking a block, leaving both the world and inventory unchanged.
 - Current coverage is intentionally limited to the registered stone, dirt, and grass block items. Camera targeting, touch input, item pickup/drop entities, and persistence of player/inventory/rules remain unimplemented.
+
+
+## Player profile persistence and legacy migration
+
+- WorldSession now owns the player's state, fixed inventory, and world rules.
+- The version-2 world metadata record serializes terrain identity, world rules, player state, and inventory together. The existing generation manifest digest therefore commits this gameplay data atomically with chunk data.
+- Version-1 terrain-only metadata remains readable. Loading a v1 world supplies safe Survival/Normal defaults and the next successful save writes v2.
+- Hardcore configuration cannot be toggled after world creation through the session API. A recorded Hardcore death lock cannot be cleared, and a dead Hardcore player cannot be revived through the player-state update API.
+- Save/reopen and legacy migration regression tests have been added but are not yet run. Android SAF process-death/migration tests remain outstanding.
