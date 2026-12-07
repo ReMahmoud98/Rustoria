@@ -451,7 +451,9 @@ impl ContentPlayerSave {
         }
         let payload_end = bytes.len() - 4;
         let stored = u32::from_le_bytes(
-            bytes[payload_end..].try_into().map_err(|_| PlayerSaveError::InvalidLength)?,
+            bytes[payload_end..]
+                .try_into()
+                .map_err(|_| PlayerSaveError::InvalidLength)?,
         );
         if checksum32(&bytes[..payload_end]) != stored {
             return Err(PlayerSaveError::ChecksumMismatch);
