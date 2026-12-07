@@ -412,7 +412,7 @@ mod tests {
         let player_start = LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE;
         previous[player_start..player_start + PREVIOUS_PLAYER_STATE_SIZE]
             .copy_from_slice(&current[player_start..player_start + PREVIOUS_PLAYER_STATE_SIZE]);
-        previous[player_start + 4] = PREVIOUS_PLAYER_STATE_VERSION;
+        previous[player_start + 4] = 2;
         let inventory_start = player_start + PREVIOUS_PLAYER_STATE_SIZE;
         previous[inventory_start..]
             .copy_from_slice(&current[player_start + PLAYER_STATE_SIZE..]);
