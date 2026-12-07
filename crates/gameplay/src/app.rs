@@ -273,7 +273,7 @@ impl GameplayController {
         }
 
         let content_ready = self.session.activate_content_inventory(blocks, items).is_ok();
-        if content_ready {
+        if content_ready && self.hud.accepts_world_input() {
             if let Some(slot) = input.hotbar_slot {
                 let _ = self.session.select_content_hotbar(slot);
             }
