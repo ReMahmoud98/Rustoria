@@ -38,7 +38,7 @@ The canonical task board is `docs/ROADMAP.md`. The ordered sequence below is man
 9. **Player interaction:** camera, movement, collision, raycast and block edits.
 10. **Functional settings:** only expose options connected to real behavior and verified persistence.
 11. **Target-device validation:** sustained ARMv7 gameplay, storage fault tests, repeatable frame-time/memory benchmarks.
-12. **Content packs/audio/release:** only after the playable core and save-integrity gates pass.
+12. **Built-in content/audio/release:** expand native Rustoria gameplay systems and original/licensed assets only after the playable core and save-integrity gates pass. No modloader, plugin runtime, or external mod installation.
 
 ## Current verified baseline
 
