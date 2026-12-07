@@ -52,6 +52,7 @@ pub enum ItemRegistryError {
     TooManyIngredients,
     InventoryFull,
     EmptyGrid,
+    EmptySlot,
     InvalidHotbar,
     NonBlockItem,
 }
@@ -95,6 +96,25 @@ impl ContentInventory {
         }
         self.selected_hotbar = slot as u8;
         true
+    }
+
+    /// Returns the selected hotbar stack without converting it to a block ID.
+    pub fn selected_stack(&self) -> Option<&CraftingStack> {
+        self.slots[self.selected_hotbar as usize].as_ref()
+    }
+
+    /// Consumes one item from the selected hotbar stack.
+    pub fn consume_selected(&mut self) -> Result<(), ItemRegistryError> {
+        let slot = &mut self.slots[self.selected_hotbar as usize];
+        let stack = slot.as_mut().ok_or(ItemRegistryError::EmptySlot)?;
+        if stack.count == 0 {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        stack.count -= 1;
+        if stack.count == 0 {
+            *slot = None;
+        }
+        Ok(())
     }
 
     pub fn from_snapshot(
@@ -595,6 +615,25 @@ mod tests {
         assert_eq!(
             ContentInventory::from_snapshot(slots, 2, &content.items),
             Err(ItemRegistryError::UnknownItem)
+        );
+    }
+
+
+    #[test]
+    fn selected_content_stack_can_be_consumed_without_block_conversion() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert_registered(key("rustoria:stick"), 2, &content.items)
+            .unwrap();
+        assert_eq!(inventory.selected_stack().unwrap().item.as_str(), "rustoria:stick");
+        inventory.consume_selected().unwrap();
+        assert_eq!(inventory.selected_stack().unwrap().count, 1);
+        inventory.consume_selected().unwrap();
+        assert!(inventory.selected_stack().is_none());
+        assert_eq!(
+            inventory.consume_selected(),
+            Err(ItemRegistryError::EmptySlot)
         );
     }
 
