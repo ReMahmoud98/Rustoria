@@ -564,6 +564,7 @@ mod tests {
     #[test]
     fn native_session_advances_rust_gameplay_through_its_terrain_runtime() {
         let mut session = NativeTerrainSession::new(9);
+        assert!(!session.gameplay.session().has_embedded_world());
         let report = session.gameplay_frame(GameFrameInput::default(), 1.0 / 60.0);
         assert_eq!(report.tick_number, 1);
         assert!(report.simulation_advanced);
