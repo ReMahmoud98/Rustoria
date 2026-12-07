@@ -308,6 +308,9 @@ mod tests {
             )))
         );
         assert_eq!(authoritative.get_block(1, 2, 4), Some(Block::AIR));
+        assert_eq!(report.selected_hotbar, 0);
+        assert_eq!(report.hotbar[0].block, Block::DIRT);
+        assert_eq!(report.hotbar[0].count, 1);
         // The old embedded world is deliberately not consulted or mutated by
         // frame_with_world; the runtime-owned world is the edit authority.
         assert_eq!(
