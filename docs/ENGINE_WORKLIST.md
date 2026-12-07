@@ -781,3 +781,11 @@ Status: the native gameplay path now uses ContentInventory for hotbar, mining, p
 - [ ] Connect the 3x3 crafting grid and inventory transfer actions to Android touch UI; the Rust session API and transactional recipe execution are implemented but not yet exposed as player-facing controls.
 
 - [x] Extract the starter HUD identity labels into a small Android presentation helper and add JVM unit coverage for all frozen base-game IDs plus unknown/empty IDs.
+
+## Native crafting and inventory bridge (2026-12-07)
+
+- [x] Expose crafting-grid insertion/return, return-all, one-recipe crafting, inventory stack movement/splitting, and slot swapping through `NativeTerrainSession`.
+- [x] Add owner-thread Java bridge methods backed by dedicated JNI exports for those bounded Rust operations.
+- [x] Extend both native ABI workflow symbol allowlists so ARMv7 and x86_64 checks verify the new JNI exports and matching Java declarations.
+- [x] Add a native-session regression covering the bridge operations against the session-owned base catalogue.
+- [ ] Android currently has bridge APIs but no player-facing crafting-grid controls. Add the 3x3 panel, recipe preview/output interaction, and inventory drag/tap routing before calling the feature playable end-to-end.
