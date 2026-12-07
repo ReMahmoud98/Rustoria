@@ -62,9 +62,10 @@ pub const ITEM_DEFINITIONS: [ItemDefinition; 4] = [
 
 /// Looks up a registered item without allocating.
 pub fn item_definition(id: ItemId) -> Option<&'static ItemDefinition> {
-    ITEM_DEFINITIONS.iter().find(|definition| definition.id == id)
+    ITEM_DEFINITIONS
+        .iter()
+        .find(|definition| definition.id == id)
 }
-
 
 /// Resolves the registered placeable item for a block without allocating.
 /// Air intentionally has no inventory item.
