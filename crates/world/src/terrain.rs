@@ -207,8 +207,7 @@ impl TerrainGenerator {
                 let world_x = origin_x + local_x as i32;
                 let surface = usize::from(self.height_at(world_x, world_z));
                 let biome = self.biome_at(world_x, world_z);
-                let modern_generation =
-                    self.algorithm_version == TERRAIN_ALGORITHM_VERSION;
+                let modern_generation = self.algorithm_version == TERRAIN_ALGORITHM_VERSION;
                 let surface_block = if biome == TerrainBiome::Desert {
                     Block::SAND
                 } else {
@@ -226,9 +225,7 @@ impl TerrainGenerator {
                         } else {
                             Block::DIRT
                         }
-                    } else if modern_generation
-                        && self.is_cave(world_x, y, world_z, surface)
-                    {
+                    } else if modern_generation && self.is_cave(world_x, y, world_z, surface) {
                         Block::AIR
                     } else if modern_generation {
                         self.ore_at(world_x, y, world_z).unwrap_or(Block::STONE)
