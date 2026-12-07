@@ -157,20 +157,16 @@ impl WorldMetadata {
 
         if format_version == WORLD_FORMAT_VERSION {
             let mut offset = LEGACY_WORLD_METADATA_SIZE;
-            metadata.rules = WorldRules::from_bytes(
-                &bytes[offset..offset + WORLD_RULES_SIZE],
-            )
-            .map_err(WorldMetadataError::InvalidWorldRules)?;
+            metadata.rules = WorldRules::from_bytes(&bytes[offset..offset + WORLD_RULES_SIZE])
+                .map_err(WorldMetadataError::InvalidWorldRules)?;
             offset += WORLD_RULES_SIZE;
-            metadata.player_state = PlayerState::from_bytes(
-                &bytes[offset..offset + PLAYER_STATE_SIZE],
-            )
-            .map_err(WorldMetadataError::InvalidPlayerState)?;
+            metadata.player_state =
+                PlayerState::from_bytes(&bytes[offset..offset + PLAYER_STATE_SIZE])
+                    .map_err(WorldMetadataError::InvalidPlayerState)?;
             offset += PLAYER_STATE_SIZE;
-            metadata.inventory = PlayerInventory::from_bytes(
-                &bytes[offset..offset + PLAYER_INVENTORY_SIZE],
-            )
-            .map_err(WorldMetadataError::InvalidInventory)?;
+            metadata.inventory =
+                PlayerInventory::from_bytes(&bytes[offset..offset + PLAYER_INVENTORY_SIZE])
+                    .map_err(WorldMetadataError::InvalidInventory)?;
         }
 
         Ok(metadata)
