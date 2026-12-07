@@ -16,6 +16,7 @@ use rustoria_world::{
     GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError, World, WorldMetadata,
     WorldSnapshot,
 };
+use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
 
 #[derive(Debug, PartialEq)]
 pub enum CommittedSessionLoadError<E> {
@@ -38,6 +39,7 @@ pub enum InteractionError {
     Inventory(InventoryError),
     PlayerOverlap,
     PlayerDead,
+    WorldNotEditable,
     Save(PlayerSaveError),
 }
 
@@ -124,6 +126,23 @@ impl GameSession {
             .map_err(AtomicSaveBuildError::World)?;
         let player = self
             .save_player_state()
+            .map_err(AtomicSaveBuildError::Player)?;
+        snapshot.player = Some(player);
+        Ok(snapshot)
+    }
+
+    /// Builds the atomic snapshot from an externally owned authoritative world.
+    pub fn build_atomic_save_snapshot_from_world(
+        &self,
+        metadata: &WorldMetadata,
+        world: &World,
+        registry: &BlockRegistry,
+    ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
+        let mut snapshot =
+            WorldSnapshot::from_world(metadata, world).map_err(AtomicSaveBuildError::World)?;
+        let player = PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+            .with_survival(self.survival)
+            .encode_stable(registry)
             .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(player);
         Ok(snapshot)
@@ -221,12 +240,127 @@ impl GameSession {
     }
 
     pub fn target_block(&self, max_distance: f32) -> Option<BlockHit> {
+        self.target_block_in(&self.world, max_distance)
+    }
+
+    /// Finds the target against an explicitly supplied authoritative world.
+    pub fn target_block_in(&self, world: &World, max_distance: f32) -> Option<BlockHit> {
         raycast_blocks(
-            &self.world,
+            world,
             self.player.eye_position(),
             self.player.look_direction(),
             max_distance,
         )
+    }
+
+    /// Advances the session against an externally owned authoritative world.
+    /// This is the engine integration path; the legacy `tick` method remains
+    /// for isolated gameplay tests and migration callers.
+    pub fn tick_in_world(
+        &mut self,
+        input: PlayerInput,
+        frame_delta_seconds: f32,
+        world: &World,
+    ) {
+        if !self.survival.is_alive() {
+            return;
+        }
+        let steps = self.simulation_clock.advance(frame_delta_seconds);
+        for step in 0..steps {
+            let mut step_input = input;
+            if step > 0 {
+                step_input.yaw_delta = 0.0;
+                step_input.pitch_delta = 0.0;
+            }
+            tick_player(
+                &mut self.player,
+                step_input,
+                world,
+                SIMULATION_STEP_SECONDS,
+            );
+            self.survival.tick(SIMULATION_STEP_SECONDS);
+            self.tick = self.tick.wrapping_add(1);
+        }
+    }
+
+    /// Mines a target in the supplied world. Runtime-backed implementations
+    /// retain their own dirty tracking and mesh invalidation behavior.
+    pub fn mine_target_in<W: GameplayWorldAccess>(
+        &mut self,
+        world: &mut W,
+        max_distance: f32,
+    ) -> Result<Block, InteractionError> {
+        if !self.survival.is_alive() {
+            return Err(InteractionError::PlayerDead);
+        }
+        let hit = self
+            .target_block_in(world.world(), max_distance)
+            .ok_or(InteractionError::NoTarget)?;
+        self.inventory
+            .insert(hit.block, 1)
+            .map_err(InteractionError::Inventory)?;
+        match world.edit_block(
+            hit.position[0],
+            hit.position[1] as usize,
+            hit.position[2],
+            Block::AIR,
+        ) {
+            Ok(BlockEditOutcome::Changed { previous, .. }) => Ok(previous),
+            Ok(BlockEditOutcome::Unchanged { .. }) => {
+                let _ = self.inventory.remove_one_of(hit.block);
+                Err(InteractionError::NoTarget)
+            }
+            Err(GameplayWorldEditError::Block(error)) => {
+                let _ = self.inventory.remove_one_of(hit.block);
+                Err(InteractionError::World(error))
+            }
+            Err(GameplayWorldEditError::ChunkNotEditable) => {
+                let _ = self.inventory.remove_one_of(hit.block);
+                Err(InteractionError::WorldNotEditable)
+            }
+        }
+    }
+
+    /// Places the selected inventory block through the supplied world owner.
+    pub fn place_selected_in<W: GameplayWorldAccess>(
+        &mut self,
+        world: &mut W,
+        max_distance: f32,
+    ) -> Result<[i32; 3], InteractionError> {
+        if !self.survival.is_alive() {
+            return Err(InteractionError::PlayerDead);
+        }
+        let hit = self
+            .target_block_in(world.world(), max_distance)
+            .ok_or(InteractionError::NoTarget)?;
+        let position = hit.placement_position;
+        if position[1] < 0 || position[1] as usize >= rustoria_world::CHUNK_HEIGHT {
+            return Err(InteractionError::NotEmpty);
+        }
+        if world
+            .world()
+            .get_block(position[0], position[1] as usize, position[2])
+            .is_some_and(|block| !block.is_air())
+        {
+            return Err(InteractionError::NotEmpty);
+        }
+        let stack = self.inventory.selected_stack();
+        if stack.is_empty() {
+            return Err(InteractionError::Inventory(InventoryError::EmptySlot));
+        }
+        if player_overlaps_block(self.player, position) {
+            return Err(InteractionError::PlayerOverlap);
+        }
+        world
+            .edit_block(position[0], position[1] as usize, position[2], stack.block)
+            .map_err(|error| match error {
+                GameplayWorldEditError::Block(error) => InteractionError::World(error),
+                GameplayWorldEditError::ChunkNotEditable => InteractionError::WorldNotEditable,
+            })?;
+        self.inventory
+            .consume_selected()
+            .map_err(InteractionError::Inventory)?;
+        Ok(position)
     }
 
     /// Removes the targeted block and transfers one matching block into inventory.
