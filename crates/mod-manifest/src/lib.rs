@@ -16,7 +16,7 @@ pub const MAX_LIBRARY_PATH_LENGTH: usize = 160;
 pub const MAX_DEPENDENCIES: usize = 128;
 pub const MAX_MANIFEST_BYTES: usize = 16 * 1024;
 const MAGIC: &[u8; 4] = b"RSMF";
-const HEADER_SIZE: usize = 4 + 2 + 5 + 2 + 2;
+const HEADER_SIZE: usize = 4 + 2 + 5 + 4 + 2;
 const CHECKSUM_SIZE: usize = 4;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
