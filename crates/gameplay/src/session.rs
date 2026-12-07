@@ -12,10 +12,10 @@ use crate::{
     SIMULATION_STEP_SECONDS,
 };
 use rustoria_content_registry::stable_chunk::{
-    build_stable_world_snapshot, decode_stable_chunk, StableChunkError,
-    StableWorldSnapshotBuildError,
+    build_stable_world_snapshot, decode_stable_chunk, encode_legacy_chunk_with_mapping,
+    StableChunkError, StableWorldSnapshotBuildError,
 };
-use rustoria_content_registry::{BlockRegistry, FIRST_MOD_BLOCK_ID};
+use rustoria_content_registry::BlockRegistry;
 use rustoria_world::{
     load_committed_snapshot_bytes_with_player, Block, BlockEditError, BlockEditOutcome, Chunk,
     ChunkCodecError, GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError, World,
@@ -30,10 +30,6 @@ pub enum CommittedSessionLoadError<E> {
     StableChunk {
         position: rustoria_world::ChunkPosition,
         error: StableChunkError,
-    },
-    LegacyModBlocksRequireMapping {
-        position: rustoria_world::ChunkPosition,
-        block_id: u16,
     },
     Player(PlayerSaveError),
 }
@@ -80,12 +76,33 @@ impl GameSession {
         storage: &mut S,
         registry: &BlockRegistry,
     ) -> Result<(WorldMetadata, Self), CommittedSessionLoadError<S::Error>> {
+        Self::load_committed_stable_with_legacy_mapping(storage, registry, &[])
+    }
+
+    /// Loads a committed snapshot and migrates legacy numeric mod-block IDs only
+    /// through caller-supplied mappings. Built-in IDs resolve through the stable
+    /// built-in registry; unknown mod IDs never inherit meaning from load order.
+    pub fn load_committed_stable_with_legacy_mapping<S: GenerationWorldStorage>(
+        storage: &mut S,
+        registry: &BlockRegistry,
+        legacy_mapping: &[(Block, rustoria_content_registry::ContentKey)],
+    ) -> Result<(WorldMetadata, Self), CommittedSessionLoadError<S::Error>> {
         let (metadata, raw_chunks, player_bytes) =
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
-        let saved = PlayerSave::decode_stable(&player_bytes, registry)
+        let player_version = player_bytes
+            .get(4..6)
+            .map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]]));
+        let stable_player = if player_version == Some(3) {
+            player_bytes
+        } else {
+            PlayerSave::migrate_v2_to_stable(&player_bytes, legacy_mapping, registry)
+                .map_err(CommittedSessionLoadError::Player)?
+        };
+        let saved = PlayerSave::decode_stable(&stable_player, registry)
             .map_err(CommittedSessionLoadError::Player)?;
+
         let mut world = World::new();
         for (position, bytes) in raw_chunks {
             let chunk = if bytes.starts_with(b"RSCK") {
@@ -94,35 +111,17 @@ impl GameSession {
             } else {
                 let legacy =
                     Chunk::from_bytes(&bytes).map_err(CommittedSessionLoadError::ChunkCodec)?;
-                for y in 0..rustoria_world::CHUNK_HEIGHT {
-                    for z in 0..rustoria_world::CHUNK_DEPTH {
-                        for x in 0..rustoria_world::CHUNK_WIDTH {
-                            let block = legacy.get(x, y, z).ok_or(
-                                CommittedSessionLoadError::ChunkCodec(
-                                    ChunkCodecError::InvalidBlockCount,
-                                ),
-                            )?;
-                            if block.0 >= FIRST_MOD_BLOCK_ID {
-                                return Err(
-                                    CommittedSessionLoadError::LegacyModBlocksRequireMapping {
-                                        position,
-                                        block_id: block.0,
-                                    },
-                                );
-                            }
-                            if registry.key_for(block).is_none() {
-                                return Err(CommittedSessionLoadError::StableChunk {
-                                    position,
-                                    error: StableChunkError::UnknownBlockId(block.0),
-                                });
-                            }
-                        }
-                    }
-                }
-                legacy
+                let stable_bytes =
+                    encode_legacy_chunk_with_mapping(&legacy, registry, legacy_mapping)
+                        .map_err(|error| {
+                            CommittedSessionLoadError::StableChunk { position, error }
+                        })?;
+                decode_stable_chunk(&stable_bytes, registry)
+                    .map_err(|error| CommittedSessionLoadError::StableChunk { position, error })?
             };
             world.insert_chunk(chunk);
         }
+
         let session = Self {
             world: Some(world),
             player: saved.player,
