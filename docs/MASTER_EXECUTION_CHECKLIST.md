@@ -128,6 +128,9 @@
 
 ## Phase 3 — World streaming, terrain, and rendering completion
 
+- [x] Expand chunks from 16×64×16 to 16×256×16, bump the chunk codec to v2, preserve v1 saves by padding the new upper 192 layers with air, and use 16-bit GPU Y coordinates so the top face at Y=256 is representable.
+- [x] Version the terrain generator as algorithm v3, raise the default surface profile, and retain metadata compatibility with algorithm versions 1 and 2.
+
 - [ ] Finish chunk lifecycle: request, generate, mesh, upload, visibility, unload, and persistence.
 - [ ] Ensure asynchronous workers cannot publish stale results after world changes or chunk unloads.
 - [ ] Add bounded queues, cancellation, backpressure, and memory budgets.
@@ -221,6 +224,14 @@
 
 **Current batch rule:** inspect first, document the ownership/persistence design, then implement a coherent group of Phase 1 tasks. Update this file after each coherent group and run the comprehensive validation suite once at the batch boundary. No intermediate APK packaging.
 
+
+## Latest implementation batch — 256-block vertical world expansion
+
+- Expanded runtime chunks to 16×256×16 while retaining v1 chunk decoding. Legacy chunks are padded with air above Y=63 and only upgrade to v2 bytes when saved.
+- Updated filesystem and Android SAF size bounds for both 32,786-byte v1 chunks and 131,090-byte v2 chunks.
+- Bumped the terrain algorithm marker to v3 while continuing to accept saved metadata using algorithm versions 1 and 2.
+- Updated greedy meshing and the packed GLES transfer from six-byte u8 XYZ/RGB records to nine-byte u16 XYZ/RGB records. The 16-bit Y coordinate preserves the top boundary at Y=256; Java remains a context-bound GLES adapter.
+- Added regression tests for legacy chunk migration, legacy filesystem reads, old metadata versions, and the top-face coordinate. Tests are not being run as a manual batch yet; CI may run automatically on pushes. No APK was packaged.
 
 ## Latest implementation batch — first-person view-state foundation
 
