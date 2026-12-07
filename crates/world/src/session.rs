@@ -972,7 +972,7 @@ mod tests {
         let mut legacy_metadata = [0; crate::LEGACY_WORLD_METADATA_SIZE];
         legacy_metadata[0..4].copy_from_slice(b"RSTW");
         legacy_metadata[4..6].copy_from_slice(&1_u16.to_le_bytes());
-        legacy_metadata[6..8].copy_from_slice(&crate::TERRAIN_ALGORITHM_VERSION.to_le_bytes());
+        legacy_metadata[6..8].copy_from_slice(&1_u16.to_le_bytes());
         legacy_metadata[8..16].copy_from_slice(&123_u64.to_le_bytes());
         let terrain = TerrainConfig::default();
         legacy_metadata[16] = terrain.base_height;
