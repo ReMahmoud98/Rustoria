@@ -367,7 +367,7 @@ final class WorldDocumentStorage {
         }
         if (CHUNK_NAME.matcher(name).matches()
                 || GENERATION_CHUNK_NAME.matcher(name).matches()) {
-            return MAX_CHUNK_FILE_BYTES;
+            return CHUNK_FILE_BYTES;
         }
         throw new IOException("Unsupported world storage file name.");
     }
@@ -380,7 +380,7 @@ final class WorldDocumentStorage {
         }
         if (CHUNK_NAME.matcher(name).matches()
                 || GENERATION_CHUNK_NAME.matcher(name).matches()) {
-            return CHUNK_FILE_BYTES;
+            return MAX_CHUNK_FILE_BYTES;
         }
         throw new IOException("Unsupported world storage file name.");
     }
