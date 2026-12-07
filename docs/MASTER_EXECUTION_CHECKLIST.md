@@ -28,7 +28,7 @@
 - [x] Existing work on continuous-world performance retained; do not replace it with a new implementation.
 - [x] Latest reviewed Rust CI run for baseline commit `12fcb20`: formatting, workspace check, Clippy, and Rust tests passed.
 - [x] Android storage transaction JVM test step passed in that run.
-- [ ] Android ARMv7/x86_64 native ABI job result must be confirmed; at last inspection the NDK/ABI job was still running.
+- [x] Android ARMv7/x86_64 native ABI checks and Android JVM storage tests confirmed successful in CI run `47850033653` (commit `3726d02`).
 - [ ] Inspect remaining source files and tests before modifying the next subsystem.
 - [ ] Reconcile this checklist with the existing `docs/EXECUTION_PLAN.md` and `docs/ENGINE_WORKLIST.md` without discarding useful requirements.
 
@@ -43,14 +43,27 @@
 - Existing `WorldSession` already persists player state, inventory, rules, and chunk snapshots, but its current player movement operates on the session-owned `World`, not automatically on `TerrainRuntime`'s streamed world.
 - No code refactor has been made as part of this audit; the checklist addition is documentation-only.
 
+## Architecture audit update (2026-12-07)
+
+- Current branch HEAD at this update: `7995ae5f0e97fb350a9a56e23add1425ad380d9e` (`Add bounded player respawn state reset`). Open draft PRs observed: #2 (player/gameplay state) and #1 (Android SAF instrumentation).
+- The detailed ownership, data-flow, persistence migration, streaming residency, save-threading, JNI, and test design is recorded in [`docs/WORLD_SESSION_RUNTIME_ARCHITECTURE.md`](WORLD_SESSION_RUNTIME_ARCHITECTURE.md). This is a design document, not an implementation claim.
+- `WorldSession` is the chosen authoritative owner of world blocks/chunks, metadata, player profile, inventory, rules, and generation snapshots. `TerrainRuntime` must become a derived streaming/meshing coordinator that borrows that session; `NativeTerrainSession` will coordinate one session and one runtime.
+- Important streaming constraint: ordinary view-distance eviction must not remove authoritative chunks, because the current generation save writes a complete snapshot. Until disk-backed paging exists, retain chunk data up to the existing 512-chunk snapshot cap and evict only derived meshes/GPU resources and streaming bookkeeping.
+- Both persistence contracts remain: legacy fixed-name `WorldStorage` and generation-scoped `GenerationWorldStorage`. Import legacy data only when the manifest is absent; if a manifest exists but is invalid, fail safely and never silently fall back to legacy files. Retain legacy files and old generations.
+- Reuse the existing `WorldSaveQueue` in `crates/world/src/save_queue.rs` for bounded single-writer scheduling and coalescing; it is a scheduler primitive, not an I/O worker. Do not create a duplicate queue.
+- Android configuration is minSdk 24, compile/target SDK 35, ABI filters `armeabi-v7a` and `x86_64`. `NativeTerrainBridge` currently creates an ephemeral session from a seed only; the GLES preview closes it on pause. The main activity's SAF calls are diagnostics and are not connected to gameplay world open/save/autosave.
+- CI evidence: completed run `47850033653` on commit `3726d02` passed Rust formatting, workspace check, Clippy, Rust tests, Android JVM storage tests, ARMv7 and x86_64 native builds, and JNI/ELF checks; APK packaging was skipped. Run `47850289663` on commit `67b0c84` failed only at Rust formatting while Android JVM and native ABI jobs passed. A subsequent formatting commit `1943e14` and later runs were still in progress at this audit; re-check the latest run before coding or treating CI as green.
+- The latest observed commits after the successful run include gameplay changes for player-safe block placement and respawn state. Preserve and review those changes; do not reset or overwrite the branch.
+- This audit/design batch changed documentation only. No APK was built.
+
 ## Phase 0 — Repository control and architecture audit
 
 - [ ] Re-read the current branch HEAD, open PRs, CI status, and working tree before each implementation batch.
 - [ ] Read all Rust crate manifests, module trees, public APIs, tests, Android Gradle configuration, manifest, JNI bridge, and storage integration.
-- [ ] Map ownership and data flow between world session, world/chunk storage, terrain runtime, renderer, player state, and Android lifecycle.
-- [ ] Identify duplicate sources of truth, stubs, TODOs, unsafe blocks, unbounded allocations, and platform-specific assumptions.
-- [ ] Write/refresh an architecture map and dependency boundaries.
-- [ ] Confirm the supported Android ABIs and actual minimum Android/API requirements from project configuration.
+- [x] Map the main ownership and data flow between world session, chunk storage, terrain runtime, renderer, player state, and Android lifecycle.
+- [ ] Complete the deeper audit of duplicate sources of truth, stubs, TODOs, unsafe blocks, unbounded allocations, and platform-specific assumptions.
+- [x] Write/refresh an architecture map and dependency boundaries in `docs/WORLD_SESSION_RUNTIME_ARCHITECTURE.md`.
+- [x] Confirm Android ABI filters (`armeabi-v7a`, `x86_64`) and minSdk 24 from Gradle configuration.
 
 ## Phase 1 — One authoritative world/session and durable persistence
 
@@ -168,6 +181,6 @@
 
 ## Current execution pointer
 
-**Next exact work:** complete the Phase 0 inventory of remaining crate modules, tests, Android JNI/lifecycle wiring, ABI configuration, and CI results. Then design (before coding) a single authoritative ownership boundary connecting `WorldSession` gameplay/persistence state with `TerrainRuntime` streaming/meshing state. Do not create a third world copy, discard either persistence format, or begin Phase 2 gameplay expansion until the migration strategy and round-trip tests are explicit.
+**Next exact work:** finish the remaining Phase 0 source/test and documentation reconciliation audit, and confirm CI for the latest branch head `7995ae5`. Then implement Phase 1 in this order: add impact-aware chunk insertion to `WorldSession`; refactor `TerrainRuntime` to consume that session instead of owning a second `World`; update `NativeTerrainSession` to own exactly one `WorldSession`; prevent ordinary stream eviction from deleting authoritative chunks; and add same-world edit/mesh/save/reopen tests. After that, implement manifest-first open with legacy import only when no manifest exists, then connect the existing `WorldSaveQueue` to an off-render-thread storage worker. Do not create a third `World`, discard either persistence format, or begin Phase 2 expansion before these tests pass.
 
 **Current batch rule:** inspect first, document the ownership/persistence design, then implement a coherent group of Phase 1 tasks. Update this file after each coherent group and run the comprehensive validation suite once at the batch boundary. No intermediate APK packaging.
