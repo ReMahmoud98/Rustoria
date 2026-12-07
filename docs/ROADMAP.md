@@ -141,7 +141,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Add starter wood materials, oak block items, apple, bread, and food values alongside the initial terrain items.
 - [ ] Expand the registry with tools, equipment, crops, utility items, and the full original content catalog.
 - [x] Add stable item IDs and versioned inventory/player/world metadata records with v1/v2 migration paths.
-- [x] Implement a fixed 36-slot inventory, nine-slot hotbar, stack insertion/remainder, take, swap, and selected-slot persistence.
+- [x] Implement a fixed 36-slot inventory, nine-slot hotbar, stack insertion/remainder, take, swap, selected-slot persistence, and selected-slot block placement/food use.
 - [ ] Add world pickup/drop entities and container slots; cursor stack splitting remains pending.
 - [x] Implement a fixed data-driven starter shapeless recipe registry with ingredient/output counts and atomic inventory crafting.
 - [ ] Add shaped recipes, crafting grids/stations, recipe discovery, and the complete recipe catalog.
