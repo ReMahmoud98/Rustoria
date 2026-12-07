@@ -237,25 +237,28 @@ impl TerrainGenerator {
         dx * dx + dy * dy + dz * dz <= radius * radius
     }
 
-    /// Places one ore block in a sparse deterministic 3D cell to create
-    /// compact deposits without scanning neighboring chunks or shared state.
+    /// Places compact deterministic ore veins in sparse 4x4x4 cells.
+    /// Each vein is a small cluster whose center and material are seed-derived.
     fn ore_at(&self, world_x: i32, y: usize, world_z: i32) -> Option<Block> {
-        let cell_x = world_x.div_euclid(3);
-        let cell_y = (y as i32).div_euclid(3);
-        let cell_z = world_z.div_euclid(3);
+        let cell_x = world_x.div_euclid(4);
+        let cell_y = (y as i32).div_euclid(4);
+        let cell_z = world_z.div_euclid(4);
         let hash = splitmix64(
             self.seed
                 ^ (cell_x as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93)
                 ^ (cell_y as u64).wrapping_mul(0xA5A3_564E_27F8_862B)
                 ^ (cell_z as u64).wrapping_mul(0x94D0_49BB_1331_11EB),
         );
-        if hash % 13 != 0 {
+        if hash % 17 != 0 {
             return None;
         }
-        let ore_x = i64::from(cell_x) * 3 + ((hash >> 8) % 3) as i64;
-        let ore_y = i64::from(cell_y) * 3 + ((hash >> 16) % 3) as i64;
-        let ore_z = i64::from(cell_z) * 3 + ((hash >> 24) % 3) as i64;
-        if i64::from(world_x) != ore_x || y as i64 != ore_y || i64::from(world_z) != ore_z {
+        let center_x = i64::from(cell_x) * 4 + 1 + ((hash >> 8) % 2) as i64;
+        let center_y = i64::from(cell_y) * 4 + 1 + ((hash >> 16) % 2) as i64;
+        let center_z = i64::from(cell_z) * 4 + 1 + ((hash >> 24) % 2) as i64;
+        let dx = i64::from(world_x) - center_x;
+        let dy = y as i64 - center_y;
+        let dz = i64::from(world_z) - center_z;
+        if dx * dx + dy * dy + dz * dz > 1 {
             return None;
         }
         Some(if y < 14 {
