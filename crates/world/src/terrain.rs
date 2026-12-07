@@ -217,10 +217,13 @@ impl TerrainGenerator {
         if hash % 13 != 0 {
             return None;
         }
-        let ore_x = cell_x * 3 + ((hash >> 8) % 3) as i32;
-        let ore_y = cell_y * 3 + ((hash >> 16) % 3) as i32;
-        let ore_z = cell_z * 3 + ((hash >> 24) % 3) as i32;
-        if world_x != ore_x || y as i32 != ore_y || world_z != ore_z {
+        let ore_x = i64::from(cell_x) * 3 + ((hash >> 8) % 3) as i64;
+        let ore_y = i64::from(cell_y) * 3 + ((hash >> 16) % 3) as i64;
+        let ore_z = i64::from(cell_z) * 3 + ((hash >> 24) % 3) as i64;
+        if i64::from(world_x) != ore_x
+            || y as i64 != ore_y
+            || i64::from(world_z) != ore_z
+        {
             return None;
         }
         Some(if y < 14 {
