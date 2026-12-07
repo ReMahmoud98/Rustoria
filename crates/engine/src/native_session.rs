@@ -361,10 +361,7 @@ mod tests {
             1
         );
 
-        session
-            .runtime
-            .set_block(8, 41, 10, Block::STONE)
-            .unwrap();
+        session.runtime.set_block(8, 41, 10, Block::STONE).unwrap();
         let placed = session.gameplay_frame(
             GameFrameInput {
                 touch: rustoria_gameplay::controls::TouchFrame {
