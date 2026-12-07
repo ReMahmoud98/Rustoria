@@ -604,7 +604,9 @@ public final class GlesPreviewActivity extends Activity {
                     true, 6, 3);
             GLES20.glUniform2f(chunkOffsetLocation, chunkX, chunkZ);
             GLES20.glLineWidth(2f);
+            GLES20.glDepthFunc(GLES20.GL_LEQUAL);
             GLES20.glDrawArrays(GLES20.GL_LINES, 0, OUTLINE_VERTEX_COUNT);
+            GLES20.glDepthFunc(GLES20.GL_LESS);
         }
 
         private void publishRuntimeTelemetry() {
