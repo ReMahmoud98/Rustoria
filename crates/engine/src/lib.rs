@@ -557,6 +557,112 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
 
 #[cfg(target_os = "android")]
 #[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryToCrafting(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    inventory_slot: jint,
+    grid_slot: jint,
+    amount: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    if inventory_slot < 0 || grid_slot < 0 || amount <= 0 || amount > u16::MAX as jint {
+        return 0;
+    }
+    session.move_inventory_to_crafting(
+        inventory_slot as usize,
+        grid_slot as usize,
+        amount as u16,
+    ) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnCraftingSlot(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    grid_slot: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    if grid_slot < 0 { return 0; }
+    session.return_crafting_slot(grid_slot as usize) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnAllCrafting(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.return_all_crafting() as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftOne(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.craft_one() as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryStack(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    from: jint,
+    to: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    if from < 0 || to < 0 { return 0; }
+    session.move_inventory_stack(from as usize, to as usize).min(jint::MAX as u16) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSplitInventoryStack(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    from: jint,
+    to: jint,
+    amount: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    if from < 0 || to < 0 || amount <= 0 || amount > u16::MAX as jint { return 0; }
+    session.split_inventory_stack(from as usize, to as usize, amount as u16) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSwapInventorySlots(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    first: jint,
+    second: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    if first < 0 || second < 0 { return 0; }
+    session.swap_inventory_slots(first as usize, second as usize) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUploadInto(
     mut env: JNIEnv,
     _class: JClass,
