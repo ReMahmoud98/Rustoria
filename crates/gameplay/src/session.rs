@@ -17,8 +17,8 @@ use rustoria_content_registry::stable_chunk::{
 };
 use rustoria_content_registry::{BlockRegistry, FIRST_MOD_BLOCK_ID};
 use rustoria_world::{
-    load_committed_snapshot_bytes_with_player, Block, BlockEditError, BlockEditOutcome,
-    Chunk, ChunkCodecError, GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError, World,
+    load_committed_snapshot_bytes_with_player, Block, BlockEditError, BlockEditOutcome, Chunk,
+    ChunkCodecError, GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError, World,
     WorldMetadata, WorldSnapshot,
 };
 
@@ -89,20 +89,19 @@ impl GameSession {
         let mut world = World::new();
         for (position, bytes) in raw_chunks {
             let chunk = if bytes.starts_with(b"RSCK") {
-                decode_stable_chunk(&bytes, registry).map_err(|error| {
-                    CommittedSessionLoadError::StableChunk { position, error }
-                })?
+                decode_stable_chunk(&bytes, registry)
+                    .map_err(|error| CommittedSessionLoadError::StableChunk { position, error })?
             } else {
-                let legacy = Chunk::from_bytes(&bytes)
-                    .map_err(CommittedSessionLoadError::ChunkCodec)?;
+                let legacy =
+                    Chunk::from_bytes(&bytes).map_err(CommittedSessionLoadError::ChunkCodec)?;
                 for y in 0..rustoria_world::CHUNK_HEIGHT {
                     for z in 0..rustoria_world::CHUNK_DEPTH {
                         for x in 0..rustoria_world::CHUNK_WIDTH {
-                            let block = legacy
-                                .get(x, y, z)
-                                .ok_or(CommittedSessionLoadError::ChunkCodec(
+                            let block = legacy.get(x, y, z).ok_or(
+                                CommittedSessionLoadError::ChunkCodec(
                                     ChunkCodecError::InvalidBlockCount,
-                                ))?;
+                                ),
+                            )?;
                             if block.0 >= FIRST_MOD_BLOCK_ID {
                                 return Err(
                                     CommittedSessionLoadError::LegacyModBlocksRequireMapping {
