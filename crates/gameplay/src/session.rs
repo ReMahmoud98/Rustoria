@@ -171,6 +171,12 @@ impl GameSession {
     pub const fn has_embedded_world(&self) -> bool {
         self.world.is_some()
     }
+
+    /// Transfers the compatibility world's ownership to the engine runtime.
+    /// The session becomes worldless and must use explicit world access methods.
+    pub fn take_embedded_world(&mut self) -> Option<World> {
+        self.world.take()
+    }
     pub fn player(&self) -> PlayerState {
         self.player
     }
