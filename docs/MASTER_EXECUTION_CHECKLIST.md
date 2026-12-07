@@ -4,7 +4,7 @@
 >
 > Repository: `ReMahmoud98/Rustoria`  
 > Working branch: `rustoria/continuous-world-performance`  
-> Baseline reviewed: commit `12fcb20b68f7cecc9db040de6e245959a655603e` (2026-12-07)  
+ > Current implementation reviewed through commit `b988104e5eb487e4f57c414f5f71d36b5ef902a3` (2026-12-07)  
 > Product: a playable Minecraft-like voxel sandbox game, not a launcher.
 
 ## Working rules
@@ -32,7 +32,7 @@
 - [ ] Inspect remaining source files and tests before modifying the next subsystem.
 - [ ] Reconcile this checklist with the existing `docs/EXECUTION_PLAN.md` and `docs/ENGINE_WORKLIST.md` without discarding useful requirements.
 
-## First-pass architecture findings (2026-12-07)
+## Historical first-pass architecture findings (superseded by the implementation progress below)
 
 - `WorldSession` in `crates/world/src/session.rs` owns a `World` and already centralizes metadata, player state, inventory, game rules, block edits, and generation-snapshot save/load.
 - `TerrainRuntime` in `crates/engine/src/terrain_runtime.rs` separately owns another `World`; it also owns streaming state, generation/mesh workers, mesh revisions, and render-side chunk lifecycle.
@@ -43,7 +43,7 @@
 - Existing `WorldSession` already persists player state, inventory, rules, and chunk snapshots, but its current player movement operates on the session-owned `World`, not automatically on `TerrainRuntime`'s streamed world.
 - No code refactor has been made as part of this audit; the checklist addition is documentation-only.
 
-## Architecture audit update (2026-12-07)
+## Historical architecture audit update (superseded by the implementation progress below)
 
 - Current branch HEAD at this update: `e7ba8891d709161d2c98f3af131c6436a856c052` (`Add bounded player respawn state reset`). Open draft PRs observed: #2 (player/gameplay state) and #1 (Android SAF instrumentation).
 - The detailed ownership, data-flow, persistence migration, streaming residency, save-threading, JNI, and test design is recorded in [`docs/WORLD_SESSION_RUNTIME_ARCHITECTURE.md`](WORLD_SESSION_RUNTIME_ARCHITECTURE.md). This is a design document, not an implementation claim.
@@ -97,10 +97,14 @@
 - [x] Added regression coverage for session chunk reuse, edit preservation across stream eviction/re-entry, and removal of pending mesh work.
 - [x] Implement manifest-first open in the Rust core with legacy import only when the manifest is absent; a corrupt manifest remains a hard recovery error.
 - [x] Unified `JniWorldStorage` so one adapter implements both `WorldStorage` and `GenerationWorldStorage`; both transaction hooks use the same Java world-scoped lock. Manifest-first open wraps legacy import in that lock without nesting a second transaction.
-- [ ] Connect SAF-backed session open/save and the existing `WorldSaveQueue` to an off-render-thread storage worker. No normal gameplay save is wired to the Android UI yet.
+- [x] Added immutable `WorldSaveSnapshot` capture containing a complete `WorldSnapshot`, next generation, exact chunk revisions, and a session mutation revision.
+- [x] Added completion acknowledgement that rejects stale/duplicate generations, acknowledges only captured chunk revisions, and preserves dirty state when gameplay mutates the session during background persistence.
+- [x] Added regression tests for post-capture edits remaining dirty through generation 1 and being persisted in generation 2, plus duplicate completion rejection.
+- [ ] Connect snapshot capture/acknowledgement and the existing `WorldSaveQueue` to a real off-render-thread SAF worker. Normal gameplay save/open is still not wired to the Android UI.
 
 - Implementation commits for this increment: `29b45a5` (legacy save/acknowledgement through `WorldSession`), `509981f` (runtime session ownership), `985c455` (authoritative chunk retention), `9af7c11` (native session attachment), `2ecaea0` (borrow-safe generation dispatch), `1042851` / `fd41851` (reuse/eviction regression tests), and `f5e1708` (mesh queue removal). Manifest-first open/import commits: `4ed8ea0` (unlocked legacy loader seam), `37e74b6` (manifest-first `WorldSession::open`), `4b0dc7c` (public error export), and `efddfaf` / `d250346` (manifest precedence, legacy import, corrupt-manifest regression tests and formatting).
 - Validation: run `47856311145` on `fd41851` passed Rust formatting, workspace check, Clippy, all Rust tests, Android storage JVM tests, ARMv7/x86_64 native builds, and JNI/ELF checks. Run `47857295623` on `d250346` passed Rust formatting, workspace check, Clippy, all Rust tests (68 engine, 28 renderer, 196 world), Android storage JVM tests, ARMv7/x86_64 native builds, and JNI/ELF checks. Run `47857692910` on `3199937` passed Rust formatting, workspace check, Clippy, all Rust tests, Android storage JVM tests, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging has remained skipped.
+- Async-save capture/ack implementation commits: `568a92a` (immutable snapshot payload and mutation revision), `9df52ec` (background-save race and stale-ack tests), `eda61ce` (public export), `73c4883` (formatting), and `b988104` (initialize mutation revision on manifest and legacy opens). CI run `47863770654` on `b988104` passed Rust formatting, workspace check, Clippy, Rust tests, Android storage JVM tests, Android ARMv7/x86_64 native builds, and JNI/ELF checks. Android smoke APK packaging was skipped; no APK was built.
 ## Phase 2 — Playable runtime loop and interaction
 
 - [ ] Establish a deterministic fixed-step simulation loop separated from rendering.
