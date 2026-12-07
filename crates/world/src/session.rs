@@ -39,6 +39,7 @@ pub enum WorldSessionError<E> {
     TargetCellNotEmpty,
     PlacementIntersectsPlayer,
     PlayerStillAlive,
+    NotCreativeMode,
 }
 
 /// Owns metadata, loaded chunks, and the last committed generation for one world.
@@ -356,6 +357,22 @@ impl WorldSession {
             .select_hotbar_slot(slot)
             .map_err(WorldSessionError::PlayerState)?;
         self.set_player_state(player_state)
+    }
+
+
+    /// Adds a registered item stack through the Creative catalogue path.
+    /// Inventory capacity remains fixed and any remainder is returned.
+    pub fn creative_grant_stack(
+        &mut self,
+        stack: ItemStack,
+    ) -> Result<ItemStack, WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        if self.metadata.rules().game_mode() != crate::GameMode::Creative {
+            return Err(WorldSessionError::NotCreativeMode);
+        }
+        self.insert_items(stack)
     }
 
     /// Respawns a dead non-Hardcore player at the supplied world position.
@@ -1719,4 +1736,47 @@ mod tests {
             Err(WorldSessionError::HardcoreProgressionLocked)
         );
     }
+
+    #[test]
+    fn creative_catalogue_grants_items_without_unbounded_inventory_growth() {
+        let rules =
+            WorldRules::new(crate::GameMode::Creative, crate::Difficulty::Normal, false).unwrap();
+        let metadata = WorldMetadata::new_with_rules(77, TerrainConfig::default(), rules).unwrap();
+        let mut creative = WorldSession::create(metadata);
+        assert_eq!(
+            creative.creative_grant_stack(ItemStack::new(ItemId::STONE, 32).unwrap()),
+            Ok(ItemStack::EMPTY)
+        );
+        assert_eq!(creative.inventory().count_item(ItemId::STONE), 32);
+
+        let mut survival = WorldSession::create(survival_metadata());
+        assert_eq!(
+            survival.creative_grant_stack(ItemStack::new(ItemId::STONE, 1).unwrap()),
+            Err(WorldSessionError::NotCreativeMode)
+        );
+        assert_eq!(survival.inventory().count_item(ItemId::STONE), 0);
+    }
+
+    #[test]
+    fn creative_catalogue_returns_remainder_when_inventory_is_full() {
+        let rules =
+            WorldRules::new(crate::GameMode::Creative, crate::Difficulty::Normal, false).unwrap();
+        let metadata = WorldMetadata::new_with_rules(77, TerrainConfig::default(), rules).unwrap();
+        let mut creative = WorldSession::create(metadata);
+        let mut inventory = PlayerInventory::default();
+        for slot in 0..crate::PLAYER_INVENTORY_SLOTS {
+            inventory
+                .set(slot, ItemStack::new(ItemId::STONE, 64).unwrap())
+                .unwrap();
+        }
+        creative.set_inventory(inventory).unwrap();
+
+        assert_eq!(
+            creative.creative_grant_stack(ItemStack::new(ItemId::DIRT, 5).unwrap()),
+            Ok(ItemStack::new(ItemId::DIRT, 5).unwrap())
+        );
+        assert_eq!(creative.inventory(), inventory);
+    }
+
+
 }
