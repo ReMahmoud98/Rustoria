@@ -129,3 +129,6 @@ This checklist tracks implementation work before the next dedicated validation p
 - [ ] Add committed-generation v2/v3 migration fixtures, then run the consolidated Rust/Android JVM/ARMv7/x86_64 verification batch. APK packaging and device testing remain deferred.
 
 Status: Rust gameplay now owns the crafting transaction and authoritative item inventory. Do not describe crafting as fully playable in the Android UI until grid input, recipe output interaction, and item presentation are connected.
+
+
+Native crafting preview state: the owner-thread JNI bridge returns nine authoritative crafting-grid item/count pairs plus the matching recipe output pair. Android must render this snapshot rather than infer recipe validity from UI-side state.
