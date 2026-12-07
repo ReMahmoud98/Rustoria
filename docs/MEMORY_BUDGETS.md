@@ -49,3 +49,8 @@ The Rust session keeps a rolling window of up to 60 valid GL draw-to-draw frame 
 ## JNI-to-GLES mesh transfer
 
 The renderer owns one reusable 1,500,000-byte direct ByteBuffer, matching the Rust per-chunk packed-mesh ceiling. JNI copies the session's reusable Rust scratch slice directly into that buffer while the session lock is held, then Java submits the same buffer to GLES. This removes the per-mesh Java byte-array allocation and the intermediate ByteBuffer.put(byte[]) copy. The buffer is renderer-local, not GPU memory. Position and GL buffer scratch arrays are also reused on the GLES thread.
+
+
+## Terrain preview visibility
+
+The GLES terrain preview now extracts the six clip-space frustum planes once per rendered frame and tests a conservative bounding sphere for each resident GPU region before issuing its draw call. The test uses reusable plane storage and performs no per-region allocation. Visible and culled region counters are maintained per frame for diagnostics. This is CPU-side visibility culling; it does not imply GPU timer-query support or a measured FPS improvement. Automated unit tests cover inside/outside and clip-plane intersection cases.
