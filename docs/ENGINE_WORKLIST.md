@@ -531,7 +531,8 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - [x] Add `GameplayWorldAccess` as a scoped, simulation-thread contract. The engine implementation routes edits through `TerrainRuntime::set_block`, preserving lifecycle checks, dirty tracking and mesh invalidation.
 - [x] Add `GameSession` entry points for ticking, ray targeting, mining, placing and atomic snapshot construction against an explicitly supplied world.
 - [x] Add `GameplayController::frame_with_world` so a frame can read and edit the supplied runtime-owned world rather than the legacy embedded session copy.
-- [ ] Remove the duplicate live `World` from `GameSession` after every caller and persistence path has migrated.
+- [x] Remove the duplicate live world from the production native path: `NativeTerrainSession` now creates `GameSession::new_without_world`, and a regression test asserts no embedded world exists.
+- [ ] Remove the optional legacy world and old world-owning `GameSession` methods after isolated tests and migration callers move to explicit world access.
 - [x] Integrate the controller and terrain runtime into one native simulation owner. The Android renderer calls this owner through JNI; a runtime-backed test verifies collision uses streamed chunks.
 - [x] Add runtime-backed collision, mining and placement tests through `NativeTerrainSession`, asserting the edited blocks and inventory changes are visible in the runtime world.
 - [ ] Extend runtime-backed tests to cover rejected edits, boundary-neighbor remesh scheduling and dirty-save eviction protection.
