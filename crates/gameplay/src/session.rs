@@ -112,10 +112,9 @@ impl GameSession {
                 let legacy =
                     Chunk::from_bytes(&bytes).map_err(CommittedSessionLoadError::ChunkCodec)?;
                 let stable_bytes =
-                    encode_legacy_chunk_with_mapping(&legacy, registry, legacy_mapping)
-                        .map_err(|error| {
-                            CommittedSessionLoadError::StableChunk { position, error }
-                        })?;
+                    encode_legacy_chunk_with_mapping(&legacy, registry, legacy_mapping).map_err(
+                        |error| CommittedSessionLoadError::StableChunk { position, error },
+                    )?;
                 decode_stable_chunk(&stable_bytes, registry)
                     .map_err(|error| CommittedSessionLoadError::StableChunk { position, error })?
             };
