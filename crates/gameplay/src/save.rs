@@ -403,7 +403,8 @@ mod tests {
     #[test]
     fn player_inventory_round_trip_preserves_state() {
         let mut inventory = Inventory::new();
-        inventory.insert(Block(7), 12).unwrap();
+        let legacy_mod_block = Block(FIRST_MOD_BLOCK_ID);
+        inventory.insert(legacy_mod_block, 12).unwrap();
         inventory.select_hotbar(2);
         let player = PlayerState {
             position: Vec3::new(3.5, 12.0, -4.5),
@@ -525,7 +526,7 @@ mod tests {
             .encode()
             .unwrap();
         let mapping = [(
-            Block(7),
+            legacy_mod_block,
             rustoria_content_registry::ContentKey::new("rustoria:stone").unwrap(),
         )];
 
@@ -543,7 +544,8 @@ mod tests {
     fn legacy_v2_migration_rejects_missing_duplicate_and_unknown_mappings() {
         let registry = BlockRegistry::new();
         let mut inventory = Inventory::new();
-        inventory.insert(Block(7), 1).unwrap();
+        let legacy_mod_block = Block(FIRST_MOD_BLOCK_ID);
+        inventory.insert(legacy_mod_block, 1).unwrap();
         let legacy = PlayerSave::new(PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)), inventory, 0)
             .encode()
             .unwrap();
@@ -552,13 +554,13 @@ mod tests {
             Err(PlayerSaveError::MissingLegacyBlockMapping)
         );
         let key = rustoria_content_registry::ContentKey::new("rustoria:stone").unwrap();
-        let duplicate = [(Block(7), key.clone()), (Block(7), key)];
+        let duplicate = [(legacy_mod_block, key.clone()), (legacy_mod_block, key)];
         assert_eq!(
             PlayerSave::migrate_v2_to_stable(&legacy, &duplicate, &registry),
             Err(PlayerSaveError::DuplicateLegacyBlockMapping)
         );
         let unknown = [(
-            Block(7),
+            legacy_mod_block,
             rustoria_content_registry::ContentKey::new("example:missing").unwrap(),
         )];
         assert_eq!(
