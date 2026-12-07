@@ -41,6 +41,7 @@ pub struct Recipe {
 pub enum ItemRegistryError {
     InvalidStackSize,
     DuplicateItem,
+    DuplicateBlockItem,
     UnknownItem,
     InvalidRecipe,
     InvalidStack,
@@ -222,6 +223,11 @@ impl ItemRegistry {
         }
         if self.items.contains_key(&key) {
             return Err(ItemRegistryError::DuplicateItem);
+        }
+        if let Some(block_key) = definition.block_key.as_ref() {
+            if self.items.values().any(|item| item.block_key.as_ref() == Some(block_key)) {
+                return Err(ItemRegistryError::DuplicateBlockItem);
+            }
         }
         self.items.insert(key, definition);
         Ok(())
