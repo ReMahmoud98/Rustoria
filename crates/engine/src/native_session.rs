@@ -862,7 +862,11 @@ mod tests {
             .unwrap();
 
         assert!(session.move_inventory_to_crafting(0, 4, 1));
+        let preview = session.crafting_state();
+        assert_eq!(&preview[8..10], &[7, 1]);
+        assert_eq!(&preview[18..20], &[8, 4]);
         assert!(session.craft_one());
+        assert_eq!(session.crafting_state(), [0; 20]);
         assert!(session.gameplay.session().crafting_grid().iter().all(Option::is_none));
         let output = session
             .gameplay
