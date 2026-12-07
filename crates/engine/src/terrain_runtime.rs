@@ -7,6 +7,7 @@
 
 use std::collections::{HashMap, HashSet};
 
+use rustoria_gameplay::{GameplayWorldAccess, GameplayWorldEditError};
 use rustoria_renderer::{
     ChunkMesh, MeshBuildQueue, Particle, ParticleSettings, ParticleSystem, ParticleTickReport,
 };
@@ -805,6 +806,29 @@ impl Drop for TerrainRuntime {
     }
 }
 
+impl GameplayWorldAccess for TerrainRuntime {
+    fn world(&self) -> &World {
+        TerrainRuntime::world(self)
+    }
+
+    fn edit_block(
+        &mut self,
+        x: i32,
+        y: usize,
+        z: i32,
+        block: Block,
+    ) -> Result<rustoria_world::BlockEditOutcome, GameplayWorldEditError> {
+        self.set_block(x, y, z, block)
+            .map(|result| result.outcome)
+            .map_err(|error| match error {
+                TerrainEditError::Block(error) => GameplayWorldEditError::Block(error),
+                TerrainEditError::ChunkNotEditable { .. } => {
+                    GameplayWorldEditError::ChunkNotEditable
+                }
+            })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -867,6 +891,41 @@ mod tests {
             runtime.mesh_count() >= target,
             "background mesh result did not arrive"
         );
+    }
+
+    #[test]
+    fn gameplay_world_access_uses_runtime_edits_and_keeps_dirty_tracking() {
+        let mut runtime = TerrainRuntime::new(41, compact_config(), 1);
+        tick_until_chunk_loaded(
+            &mut runtime,
+            ChunkPosition::default(),
+            ChunkPosition::default(),
+        );
+
+        let result = GameplayWorldAccess::edit_block(
+            &mut runtime,
+            1,
+            1,
+            1,
+            Block::BEDROCK,
+        )
+        .unwrap();
+        assert!(matches!(
+            result,
+            rustoria_world::BlockEditOutcome::Changed {
+                current: Block::BEDROCK,
+                ..
+            }
+        ));
+        assert_eq!(
+            GameplayWorldAccess::world(&runtime).get_block(1, 1, 1),
+            Some(Block::BEDROCK)
+        );
+        assert!(runtime
+            .world()
+            .get_chunk(ChunkPosition::default())
+            .unwrap()
+            .is_dirty());
     }
 
     #[test]
