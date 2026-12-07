@@ -615,7 +615,7 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [x] Remove mod API, manifest, and loader crates from the active Cargo workspace; keep their source directories excluded as historical reference until a separate deletion review.
 - [x] Restrict runtime block registration to the `rustoria:` namespace and explicit stable built-in IDs. The old external ID range is retained only to recognize legacy save data during migration.
 - [x] Add a compiled-in base item catalogue and starter crafting recipes in `rustoria-content-registry`.
-- [ ] Wire the built-in catalogue into engine/session startup and validate every texture key against the material registry.
+- [x] Wire the built-in catalogue into native session construction and validate every item texture key against the material atlas.
 - [ ] Expand blocks, items, recipes, tools, entities, biomes, structures, and progression as native Rust systems.
 - [ ] Define a versioned content-catalogue fingerprint and save compatibility policy before expanding persisted content.
 - [ ] Preserve legacy world/player saves; unknown legacy external-content keys must fail closed and must never be silently replaced.
