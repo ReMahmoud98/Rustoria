@@ -135,9 +135,6 @@ mod tests {
 
     #[test]
     fn rejects_unknown_persisted_values() {
-        assert_eq!(
-            GameMode::try_from(255),
-            Err(InvalidGameMode { value: 255 })
-        );
+        assert_eq!(GameMode::try_from(255), Err(InvalidGameMode { value: 255 }));
     }
 }
