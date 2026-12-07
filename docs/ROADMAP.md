@@ -423,3 +423,18 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - CPU memory pressure now includes tracked chunk, mesh, and particle payload capacities plus a conservative estimate for in-flight generation chunks and mesh snapshots (target plus up to four neighbors). Allocator/map overhead, JNI arrays, and GPU driver allocations remain outside that estimate. The preview VBO payload cap remains 24 MiB.
 - Added deterministic controller tests for stable ramp-up, slow-frame backoff, memory pressure, and invalid samples. They have not been run.
 - No build, CI, device test, GPU timing, or FPS benchmark has been run. This change removes the artificial 30 FPS preview cap but does not establish a measured FPS result.
+
+
+## Player state, inventory, difficulty, and Hardcore foundations
+
+- [x] Add a bounded player-state model for position, velocity, health, hunger, saturation, and selected hotbar slot.
+- [x] Add fixed-size, versioned player-state encoding with finite-vector and vital-range validation.
+- [x] Add difficulty-aware player damage: hostile-creature damage scaling, independent environmental damage, and Creative/Spectator invulnerability.
+- [x] Connect lethal Hardcore damage to the authoritative world-rules death lock and effective Spectator mode in the gameplay model.
+- [x] Add a fixed 36-slot player inventory with a nine-slot hotbar, deterministic stack insertion, remainder reporting, take, swap, and versioned encoding.
+- [ ] Own player state, inventory, and world rules inside WorldSession and commit them atomically with world snapshots using a backward-compatible format migration.
+- [ ] Add player movement/controller, collision, hunger drain/regeneration, respawn policy, and actual hostile-entity attack events.
+- [ ] Connect inventory and hotbar intents to block breaking/placement, item pickup/drop, and the Android gameplay UI.
+- [ ] Add end-to-end save/close/reopen tests for player state, inventory, difficulty, and Hardcore death lock.
+
+The current player and inventory modules are engine data models only. They are not yet persisted by WorldSession or connected to the Android gameplay loop. No tests, CI, Android build, or device validation have been run for this batch.
