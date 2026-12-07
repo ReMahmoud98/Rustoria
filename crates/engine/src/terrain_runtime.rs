@@ -1360,7 +1360,7 @@ mod tests {
         }
         let center = ChunkPosition::default();
         tick_until_loaded_chunks(&mut runtime, center, 8);
-        runtime.set_block(1, 63, 1, Block::STONE).unwrap();
+        runtime.set_block(1, 200, 1, Block::STONE).unwrap();
         assert_eq!(
             runtime.streaming_lifecycle(center),
             Some(ChunkLifecycle::Dirty)
@@ -1394,7 +1394,7 @@ mod tests {
         }
         let center = ChunkPosition::default();
         tick_until_chunk_loaded(&mut runtime, center, center);
-        runtime.set_block(1, 63, 1, Block::STONE).unwrap();
+        runtime.set_block(1, 200, 1, Block::STONE).unwrap();
 
         let mut storage = TestStorage {
             fail_writes: true,
@@ -1568,7 +1568,7 @@ mod tests {
         }
         let old_center = ChunkPosition::default();
         tick_until_chunk_loaded(&mut runtime, old_center, old_center);
-        runtime.set_block(1, 63, 1, Block::STONE).unwrap();
+        runtime.set_block(1, 200, 1, Block::STONE).unwrap();
         let mut storage = TestStorage::default();
         runtime.save_dirty_chunks(&mut storage).unwrap();
 
@@ -1631,7 +1631,7 @@ mod tests {
         }
         let old_center = ChunkPosition::default();
         tick_until_chunk_loaded(&mut runtime, old_center, old_center);
-        runtime.set_block(1, 63, 1, Block::STONE).unwrap();
+        runtime.set_block(1, 200, 1, Block::STONE).unwrap();
 
         let moved_center = ChunkPosition { x: 40, z: -20 };
         for _ in 0..3 {
