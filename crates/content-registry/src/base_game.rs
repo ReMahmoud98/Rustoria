@@ -84,6 +84,8 @@ mod tests {
             registry.drop_for_block(&key("iron_ore")).map(ContentKey::as_str),
             Some("rustoria:raw_iron")
         );
+        assert!(registry.item(&key("raw_coal")).unwrap().block_key.is_none());
+        assert!(registry.item(&key("raw_iron")).unwrap().block_key.is_none());
         assert_eq!(
             registry.drop_for_block(&key("stone")).map(ContentKey::as_str),
             Some("rustoria:stone")
