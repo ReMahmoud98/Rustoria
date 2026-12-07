@@ -8,9 +8,8 @@ use std::collections::{HashMap, VecDeque};
 
 use rustoria_world::{
     Block, BlockEditResult, ChunkPosition, PlayerMovementInput, PlayerMovementOutcome,
-    SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason,
-    SaveRequestOutcome, StreamingConfig, WorldSaveKey, WorldSaveQueue, WorldSaveSnapshot,
-    WorldSession, WorldSessionError,
+    SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason, SaveRequestOutcome, StreamingConfig,
+    WorldSaveKey, WorldSaveQueue, WorldSaveSnapshot, WorldSession, WorldSessionError,
 };
 
 use crate::{
@@ -245,7 +244,13 @@ impl NativeTerrainSession {
         let player = self.runtime.session().player_state();
         let position = player.position();
         let rotation = player.view_rotation_degrees();
-        [position[0], position[1], position[2], rotation[0], rotation[1]]
+        [
+            position[0],
+            position[1],
+            position[2],
+            rotation[0],
+            rotation[1],
+        ]
     }
 
     /// Advances player movement against the same authoritative world used by streaming and saves.
@@ -688,6 +693,7 @@ mod tests {
         assert!(upload.capacity() >= 256);
         assert!(!session.acknowledge_mesh_upload(ChunkPosition::default()));
     }
+
     #[test]
     fn native_session_exposes_persisted_player_pose() {
         let mut session = NativeTerrainSession::new(23);
