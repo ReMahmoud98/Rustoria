@@ -466,7 +466,10 @@ impl WorldSession {
     }
 
     /// Places the block selected in the player's hotbar into the targeted air cell.
-    pub fn place_selected_block(&mut self, direction: [f32; 3]) -> Result<BlockEditOutcome, WorldSessionError<()>> {
+    pub fn place_selected_block(
+        &mut self,
+        direction: [f32; 3],
+    ) -> Result<BlockEditOutcome, WorldSessionError<()>> {
         let slot = usize::from(self.metadata.player_state().selected_hotbar_slot());
         self.place_targeted_block(slot, direction)
     }
