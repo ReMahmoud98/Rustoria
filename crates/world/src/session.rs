@@ -4,10 +4,11 @@
 //! and worker queues remain responsibilities of a later application layer.
 
 use crate::{
-    commit_snapshot, load_snapshot_for_manifest, Block, BlockEditError, BlockEditOutcome, Chunk,
-    ChunkPosition, GenerationWorldStorage, SnapshotBuildError, SnapshotCommitError,
-    SnapshotLoadError, World, WorldManifest, WorldManifestError, WorldMetadata, WorldSnapshot,
-    MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
+    commit_snapshot, item_definition, item_for_block, load_snapshot_for_manifest, Block,
+    BlockEditError, BlockEditOutcome, Chunk, ChunkPosition, GenerationWorldStorage,
+    InventoryError, ItemId, ItemStack, PlayerInventory, SnapshotBuildError, SnapshotCommitError,
+    SnapshotLoadError, World, WorldManifest, WorldManifestError, WorldMetadata, WorldRules,
+    WorldSnapshot, CHUNK_HEIGHT, MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
 };
 
 #[derive(Debug, PartialEq)]
@@ -20,6 +21,12 @@ pub enum WorldSessionError<E> {
     SnapshotCommit(SnapshotCommitError<E>),
     SnapshotLoad(SnapshotLoadError<E>),
     WorldEdit(BlockEditError),
+    Inventory(InventoryError),
+    WorldEditNotAllowed,
+    BlockNotPlaceable { item: ItemId },
+    BlockHasNoItem { block: Block },
+    InventoryFull,
+    NoBlockToBreak,
 }
 
 /// Owns metadata, loaded chunks, and the last committed generation for one world.
@@ -146,6 +153,119 @@ impl WorldSession {
             self.snapshot_dirty = true;
         }
         Ok(outcome)
+    }
+
+    
+    /// Places the block represented by one inventory stack.
+    /// Survival consumes one item only after a successful world edit; Creative
+    /// does not consume it. Game-mode permissions are checked by world rules.
+    pub fn place_block_from_inventory(
+        &mut self,
+        inventory: &mut PlayerInventory,
+        slot: usize,
+        x: i32,
+        y: usize,
+        z: i32,
+        rules: &WorldRules,
+    ) -> Result<BlockEditOutcome, WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        if !rules.can_edit_world() {
+            return Err(WorldSessionError::WorldEditNotAllowed);
+        }
+        let stack = inventory.get(slot).ok_or(WorldSessionError::Inventory(
+            InventoryError::SlotOutOfRange { slot },
+        ))?;
+        let block = item_definition(stack.item)
+            .and_then(|definition| definition.block)
+            .filter(|block| !block.is_air())
+            .ok_or(WorldSessionError::BlockNotPlaceable { item: stack.item })?;
+        let creative = rules.game_mode().capabilities().unlimited_inventory;
+        let previous_inventory = *inventory;
+
+        if !creative {
+            inventory
+                .take(slot, 1)
+                .map_err(WorldSessionError::Inventory)?;
+        }
+
+        match self.edit_block(x, y, z, block) {
+            Ok(outcome) => {
+                if matches!(outcome, BlockEditOutcome::Unchanged { .. }) {
+                    *inventory = previous_inventory;
+                }
+                Ok(outcome)
+            }
+            Err(error) => {
+                *inventory = previous_inventory;
+                Err(error)
+            }
+        }
+    }
+
+    /// Breaks a loaded non-air block and stores its registered drop in the
+    /// inventory. If the inventory cannot accept the drop, neither side changes.
+    /// Creative removes blocks without generating an item drop.
+    pub fn break_block_to_inventory(
+        &mut self,
+        inventory: &mut PlayerInventory,
+        x: i32,
+        y: usize,
+        z: i32,
+        rules: &WorldRules,
+    ) -> Result<BlockEditOutcome, WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        if !rules.can_edit_world() {
+            return Err(WorldSessionError::WorldEditNotAllowed);
+        }
+        let block = self.world.get_block(x, y, z).ok_or_else(|| {
+            if y >= CHUNK_HEIGHT {
+                WorldSessionError::WorldEdit(BlockEditError::YOutOfBounds { y })
+            } else {
+                WorldSessionError::WorldEdit(BlockEditError::MissingChunk {
+                    position: ChunkPosition::from_block(x, z),
+                })
+            }
+        })?;
+        if block.is_air() {
+            return Err(WorldSessionError::NoBlockToBreak);
+        }
+
+        let creative = rules.game_mode().capabilities().unlimited_inventory;
+        let previous_inventory = *inventory;
+        if !creative {
+            let item = item_for_block(block)
+                .ok_or(WorldSessionError::BlockHasNoItem { block })?;
+            let drop = ItemStack::new(item, 1).map_err(|source| {
+                WorldSessionError::Inventory(InventoryError::InvalidStack {
+                    slot: PlayerInventory::default().slot_count(),
+                    source,
+                })
+            })?;
+            let remainder = inventory
+                .insert(drop)
+                .map_err(WorldSessionError::Inventory)?;
+            if !remainder.is_empty() {
+                *inventory = previous_inventory;
+                return Err(WorldSessionError::InventoryFull);
+            }
+        }
+
+        match self.edit_block(x, y, z, Block::AIR) {
+            Ok(outcome) => {
+                if matches!(outcome, BlockEditOutcome::Unchanged { .. }) {
+                    *inventory = previous_inventory;
+                }
+                Ok(outcome)
+            }
+            Err(error) => {
+                *inventory = previous_inventory;
+                Err(error)
+            }
+        }
     }
 
     /// Commits a complete immutable generation and acknowledges chunks only after
