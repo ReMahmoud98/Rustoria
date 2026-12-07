@@ -7,7 +7,7 @@
 use crate::NativeTerrainSession;
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
-use rustoria_content_registry::BlockRegistry;
+use rustoria_content_registry::BaseGameContent;
 use rustoria_world::{
     load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage, TerrainConfig,
     World, WorldFile, WorldMetadata, WorldSession, WorldStorage, MAX_LOADED_CHUNKS,
@@ -437,7 +437,7 @@ pub(crate) fn load_or_create_native_session<'local>(
         if !has_manifest {
             return Ok(None);
         }
-        NativeTerrainSession::load_committed_stable(backend, &BlockRegistry::new())
+        NativeTerrainSession::load_committed_stable(backend, &BaseGameContent::new().blocks)
             .map(|(_, session)| Some(session))
             .map_err(|error| format!("{error:?}"))
     })?;
@@ -455,7 +455,7 @@ pub(crate) fn save_native_session<'local>(
 ) -> Result<u64, String> {
     let mut backend = JniGenerationWorldStorage::new(env, storage);
     session
-        .commit_current_world(&mut backend, &BlockRegistry::new())
+        .commit_current_world(&mut backend, &session.content().blocks)
         .map(|manifest| manifest.generation())
         .map_err(|error| format!("{error:?}"))
 }
