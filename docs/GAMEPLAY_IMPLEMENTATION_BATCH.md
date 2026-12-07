@@ -114,3 +114,5 @@ This checklist tracks implementation work before the next dedicated validation p
 - The Rust frame report now carries all nine hotbar slots and selected slot; JNI transports the fixed-size state buffer, and Android displays slot selection and counts. Touch targets use density-independent dimensions.
 - Deterministic terrain generation now includes plains, forest and desert biomes, ore placement and tree canopies. Host tests cover deterministic generation and source bounds; device performance/visual appearance remains unverified.
 - Android SAF save/load still needs a background worker and a real provider round-trip. The hotbar is not a full inventory screen.
+
+- Full no-APK CI checkpoint `47779282727` passed Rust format/check/Clippy/tests, Android JVM and Java compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks. The APK job remained skipped.
