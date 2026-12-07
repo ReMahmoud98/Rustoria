@@ -6,9 +6,12 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use rustoria_gameplay::session::GameSession;
+use rustoria_content_registry::BlockRegistry;
+use rustoria_gameplay::session::{AtomicSaveBuildError, GameSession};
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
-use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig, World};
+use rustoria_world::{
+    Block, BlockEditResult, ChunkPosition, StreamingConfig, World, WorldMetadata, WorldSnapshot,
+};
 
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
@@ -143,6 +146,20 @@ impl NativeTerrainSession {
     pub fn gameplay_frame(&mut self, input: GameFrameInput, delta_seconds: f32) -> GameFrameReport {
         self.gameplay
             .frame_with_world(input, delta_seconds, &mut self.runtime)
+    }
+
+    /// Builds the player/world snapshot from the same streamed world used by
+    /// gameplay and rendering. The caller owns the durable commit operation.
+    pub fn build_gameplay_save_snapshot(
+        &self,
+        metadata: &WorldMetadata,
+        registry: &BlockRegistry,
+    ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
+        self.gameplay.session().build_atomic_save_snapshot_from_world(
+            metadata,
+            self.runtime.world(),
+            registry,
+        )
     }
 
     pub fn gameplay_report_state(&self) -> (u64, rustoria_gameplay::PlayerState) {
