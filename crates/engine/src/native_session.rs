@@ -179,15 +179,22 @@ impl NativeTerrainSession {
         let snapshot = self
             .build_gameplay_save_snapshot(metadata, registry)
             .map_err(NativeGameplaySaveError::Build)?;
+        let saved_revisions: Vec<_> = snapshot
+            .chunks
+            .iter()
+            .filter_map(|(position, _)| {
+                self.runtime
+                    .world()
+                    .get_chunk(*position)
+                    .map(|chunk| (*position, chunk.revision()))
+            })
+            .collect();
         let manifest = commit_snapshot(storage, generation, &snapshot)
             .map_err(NativeGameplaySaveError::Commit)?;
 
-        for (position, bytes) in &snapshot.chunks {
-            if self.runtime.world().chunk_is_dirty(*position) == Some(true) {
-                if let Ok(saved_chunk) = Chunk::from_bytes(bytes) {
-                    self.runtime
-                        .mark_chunk_saved(*position, saved_chunk.revision());
-                }
+        for (position, revision) in saved_revisions {
+            if self.runtime.world().chunk_is_dirty(position) == Some(true) {
+                self.runtime.mark_chunk_saved(position, revision);
             }
         }
         Ok(manifest)
