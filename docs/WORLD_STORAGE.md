@@ -8,8 +8,8 @@ manager: the manager schedules work, while `World` stores completed chunk data.
 
 - Horizontal world coordinates are converted with Euclidean division and
   remainder, so negative positions map consistently.
-- A block read returns `None` when its chunk is not loaded or its Y coordinate
-  is outside the chunk's vertical range.
+- Chunks span Y=0..255. A block read returns `None` when its chunk is not loaded
+  or its Y coordinate is outside that vertical range.
 - A block edit returns a typed error for a missing chunk or invalid Y value.
 - Edits never create or generate chunks implicitly.
 - Edits that do not change the block value are reported as unchanged and do
