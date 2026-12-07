@@ -26,6 +26,7 @@ pub enum WorldSessionError<E> {
     NotFood { item: ItemId },
     HungerFull,
     Movement(crate::PlayerMovementError),
+    Raycast(crate::BlockRaycastError),
     PlayerState(crate::PlayerStateError),
     WorldEditNotAllowed,
     HardcoreModeImmutable,
@@ -34,6 +35,8 @@ pub enum WorldSessionError<E> {
     BlockHasNoItem { block: Block },
     InventoryFull,
     NoBlockToBreak,
+    NoTargetBlock,
+    TargetCellNotEmpty,
 }
 
 /// Owns metadata, loaded chunks, and the last committed generation for one world.
@@ -332,6 +335,65 @@ impl WorldSession {
             .select_hotbar_slot(slot)
             .map_err(WorldSessionError::PlayerState)?;
         self.set_player_state(player_state)
+    }
+
+
+    /// Targets the first loaded solid block from the player's eye position.
+    /// Camera direction is supplied by the input/render layer; reach is fixed at 5 blocks.
+    pub fn target_block(
+        &self,
+        direction: [f32; 3],
+    ) -> Result<Option<crate::BlockRaycastHit>, WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        let position = self.metadata.player_state().position();
+        self.world
+            .raycast([position[0], position[1] + 1.62, position[2]], direction, 5.0)
+            .map_err(WorldSessionError::Raycast)
+    }
+
+    /// Breaks the block currently targeted by the player's view direction.
+    pub fn break_targeted_block(
+        &mut self,
+        direction: [f32; 3],
+    ) -> Result<BlockEditOutcome, WorldSessionError<()>> {
+        let hit = self
+            .target_block(direction)?
+            .ok_or(WorldSessionError::NoTargetBlock)?;
+        self.break_block_to_inventory(
+            hit.block_position[0],
+            hit.block_position[1] as usize,
+            hit.block_position[2],
+        )
+    }
+
+    /// Places the selected inventory block in the air cell adjacent to the hit.
+    pub fn place_targeted_block(
+        &mut self,
+        slot: usize,
+        direction: [f32; 3],
+    ) -> Result<BlockEditOutcome, WorldSessionError<()>> {
+        let hit = self
+            .target_block(direction)?
+            .ok_or(WorldSessionError::NoTargetBlock)?;
+        let adjacent = hit
+            .adjacent_position
+            .ok_or(WorldSessionError::NoTargetBlock)?;
+        if adjacent[1] < 0
+            || self
+                .world
+                .get_block(adjacent[0], adjacent[1] as usize, adjacent[2])
+                != Some(Block::AIR)
+        {
+            return Err(WorldSessionError::TargetCellNotEmpty);
+        }
+        self.place_block_from_inventory(
+            slot,
+            adjacent[0],
+            adjacent[1] as usize,
+            adjacent[2],
+        )
     }
 
     /// Eats one registered food item from an inventory slot.
