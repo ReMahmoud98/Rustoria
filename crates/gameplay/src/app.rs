@@ -266,7 +266,15 @@ mod tests {
     #[test]
     fn external_world_frame_mines_the_supplied_authoritative_world() {
         let mut controller = GameplayController::new(make_session(true));
-        let mut authoritative = make_session(true).world().clone();
+        let mut authoritative = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        chunk.set(1, 2, 4, Block::DIRT);
+        authoritative.insert_chunk(chunk);
         let report = controller.frame_with_world(
             GameFrameInput {
                 touch: TouchFrame {
