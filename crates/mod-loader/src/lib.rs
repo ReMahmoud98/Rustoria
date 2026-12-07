@@ -224,14 +224,14 @@ mod tests {
     fn module_binary_policy_requires_registered_mod_identity() {
         let registry = ModRegistry::new();
         assert_eq!(
-            registry.validate_module_binary("unregistered", b"\\0asm\\x01\\0\\0\\0"),
+            registry.validate_module_binary("unregistered", b"\0asm\x01\0\0\0"),
             Err(LoaderError::UnknownModInstance)
         );
 
         let mut registry = ModRegistry::new();
         registry.register_manifest(manifest("base", &[])).unwrap();
         let report = registry
-            .validate_module_binary("base", b"\\0asm\\x01\\0\\0\\0")
+            .validate_module_binary("base", b"\0asm\x01\0\0\0")
             .unwrap();
         assert_eq!(report.function_imports, 0);
         assert_eq!(report.memory_max_pages, 0);
