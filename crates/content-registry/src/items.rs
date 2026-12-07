@@ -43,6 +43,7 @@ pub enum ItemRegistryError {
     DuplicateItem,
     UnknownItem,
     InvalidRecipe,
+    InvalidStack,
     DuplicateRecipe,
     TooManyIngredients,
     InventoryFull,
@@ -188,7 +189,8 @@ impl ItemRegistry {
     ) -> Option<&Recipe> {
         let mut supplied = BTreeMap::<ContentKey, u32>::new();
         for stack in grid.iter().flatten() {
-            if stack.count == 0 || !self.items.contains_key(&stack.item) {
+            let definition = self.items.get(&stack.item)?;
+            if stack.count == 0 || stack.count > definition.max_stack {
                 return None;
             }
             *supplied.entry(stack.item.clone()).or_default() += stack.count as u32;
@@ -301,6 +303,34 @@ mod tests {
         registry.register_recipe(recipe.clone()).unwrap();
         assert_eq!(registry.recipe(&recipe.key), Some(&recipe));
         assert_eq!(registry.recipe_count(), 1);
+    }
+
+    #[test]
+    fn recipe_matching_rejects_stacks_above_registered_limit() {
+        let mut registry = ItemRegistry::new();
+        let wood = key("rustoria:wood");
+        let plank = key("rustoria:plank");
+        registry.register_item(wood.clone(), item()).unwrap();
+        registry.register_item(plank.clone(), item()).unwrap();
+        registry
+            .register_recipe(Recipe {
+                key: key("rustoria:planks"),
+                ingredients: vec![RecipeIngredient {
+                    item: wood.clone(),
+                    count: 1,
+                }],
+                output_item: plank,
+                output_count: 4,
+            })
+            .unwrap();
+
+        let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] =
+            std::array::from_fn(|_| None);
+        grid[0] = Some(CraftingStack {
+            item: wood,
+            count: MAX_RECIPE_OUTPUT + 1,
+        });
+        assert!(registry.match_shapeless(&grid).is_none());
     }
 
     #[test]
