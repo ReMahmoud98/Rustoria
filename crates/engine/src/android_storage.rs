@@ -455,7 +455,7 @@ pub(crate) fn save_native_session<'local>(
 ) -> Result<u64, String> {
     let mut backend = JniGenerationWorldStorage::new(env, storage);
     session
-        .commit_current_world(&mut backend, &session.content().blocks)
+        .commit_current_world(&mut backend)
         .map(|manifest| manifest.generation())
         .map_err(|error| format!("{error:?}"))
 }
