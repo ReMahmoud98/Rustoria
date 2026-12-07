@@ -373,9 +373,9 @@ public final class GlesPreviewActivity extends Activity {
                 chunk.lastUsedFrame = frameNumber;
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, chunk.buffer);
                 GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_SHORT,
-                        false, 9, 0);
+                        false, 10, 0);
                 GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_UNSIGNED_BYTE,
-                        true, 9, 6);
+                        true, 10, 6);
                 GLES20.glUniform2f(chunkOffsetLocation, chunk.x, chunk.z);
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, chunk.vertexCount);
                 drawCallsThisFrame++;
@@ -404,7 +404,7 @@ public final class GlesPreviewActivity extends Activity {
                 int packedLength = terrain.nextMeshUploadInto(positionScratch, uploadBuffer);
                 if (packedLength <= 0
                         || packedLength > MAX_PACKED_MESH_BYTES
-                        || packedLength % 9 != 0) {
+                        || packedLength % 10 != 0) {
                     break;
                 }
                 uploadBuffer.position(0);
@@ -460,7 +460,7 @@ public final class GlesPreviewActivity extends Activity {
                 final GpuChunk uploaded;
                 try {
                     uploaded = new GpuChunk(positionScratch[0], positionScratch[1],
-                            replacementBuffer, packedLength / 9, packedLength, frameNumber);
+                            replacementBuffer, packedLength / 10, packedLength, frameNumber);
                     chunks.put(key, uploaded);
                 } catch (OutOfMemoryError allocationFailure) {
                     if (existing == null) chunks.remove(key);
