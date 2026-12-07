@@ -737,7 +737,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeFrameMetr
     };
     let metrics = session.frame_metrics();
     // Integer scaling avoids platform-dependent float formatting across JNI.
-    let values: [jint; 6] = [
+    let values: [jint; 7] = [
         metrics.samples.min(i32::MAX as usize) as jint,
         (metrics.average_frame_ms * 1_000.0)
             .round()
@@ -752,6 +752,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeFrameMetr
             .round()
             .clamp(0.0, i32::MAX as f32) as jint,
         (metrics.estimated_fps * 1_000.0)
+            .round()
+            .clamp(0.0, i32::MAX as f32) as jint,
+        (metrics.p99_frame_ms * 1_000.0)
             .round()
             .clamp(0.0, i32::MAX as f32) as jint,
     ];
