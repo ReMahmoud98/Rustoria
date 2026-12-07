@@ -65,6 +65,19 @@ pub fn item_definition(id: ItemId) -> Option<&'static ItemDefinition> {
     ITEM_DEFINITIONS.iter().find(|definition| definition.id == id)
 }
 
+
+/// Resolves the registered placeable item for a block without allocating.
+/// Air intentionally has no inventory item.
+pub fn item_for_block(block: Block) -> Option<ItemId> {
+    if block.is_air() {
+        return None;
+    }
+    ITEM_DEFINITIONS
+        .iter()
+        .find(|definition| definition.block == Some(block) && definition.max_stack > 0)
+        .map(|definition| definition.id)
+}
+
 /// A bounded stack suitable for inventory slots and recipe ingredients.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct ItemStack {
