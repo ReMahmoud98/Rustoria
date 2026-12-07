@@ -1172,7 +1172,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn crafted_items_survive_world_save_and_reopen() {
         let mut storage = MemoryStorage::default();
