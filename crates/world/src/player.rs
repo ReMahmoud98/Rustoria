@@ -381,8 +381,7 @@ mod tests {
         assert_eq!(hostile.applied_milli, 0);
         assert_eq!(player.health_milli(), MAX_HEALTH_MILLI);
 
-        let environmental =
-            player.apply_damage(2_000, DamageKind::Environmental, &mut rules);
+        let environmental = player.apply_damage(2_000, DamageKind::Environmental, &mut rules);
         assert_eq!(environmental.applied_milli, 2_000);
         assert_eq!(player.health_milli(), 18_000);
     }
@@ -396,8 +395,7 @@ mod tests {
         ] {
             let mut player = PlayerState::default();
             let mut rules = survival_rules(difficulty);
-            let result =
-                player.apply_damage(1_000, DamageKind::HostileCreature, &mut rules);
+            let result = player.apply_damage(1_000, DamageKind::HostileCreature, &mut rules);
             assert_eq!(result.applied_milli, expected);
         }
     }
@@ -405,10 +403,8 @@ mod tests {
     #[test]
     fn creative_and_spectator_ignore_damage() {
         let mut player = PlayerState::default();
-        let mut creative = WorldRules::new(GameMode::Creative, Difficulty::Normal, false)
-            .unwrap();
-        let result =
-            player.apply_damage(5_000, DamageKind::Environmental, &mut creative);
+        let mut creative = WorldRules::new(GameMode::Creative, Difficulty::Normal, false).unwrap();
+        let result = player.apply_damage(5_000, DamageKind::Environmental, &mut creative);
         assert!(result.ignored_as_invulnerable);
         assert_eq!(player.health_milli(), MAX_HEALTH_MILLI);
     }
@@ -418,8 +414,7 @@ mod tests {
         let mut player = PlayerState::default();
         player.set_vitals(1_000, 20, 5_000).unwrap();
         let mut rules = WorldRules::new(GameMode::Survival, Difficulty::Hard, true).unwrap();
-        let result =
-            player.apply_damage(2_000, DamageKind::Environmental, &mut rules);
+        let result = player.apply_damage(2_000, DamageKind::Environmental, &mut rules);
         assert!(result.died);
         assert_eq!(player.health_milli(), 0);
         assert!(rules.is_progression_locked());
