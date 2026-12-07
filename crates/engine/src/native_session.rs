@@ -10,7 +10,7 @@ use rustoria_content_registry::BlockRegistry;
 use rustoria_gameplay::session::{AtomicSaveBuildError, GameSession};
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{
-    commit_snapshot, Block, BlockEditResult, Chunk, ChunkPosition, GenerationWorldStorage,
+    commit_snapshot, Block, BlockEditResult, ChunkPosition, GenerationWorldStorage,
     SnapshotCommitError, StreamingConfig, World, WorldManifest, WorldMetadata, WorldSnapshot,
 };
 
