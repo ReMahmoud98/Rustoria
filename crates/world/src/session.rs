@@ -1651,6 +1651,13 @@ mod tests {
         assert_eq!(session.player_state().health_milli(), crate::MAX_HEALTH_MILLI);
         assert_eq!(session.inventory().count_item(ItemId::STONE), 7);
         assert!(session.is_dirty());
+
+        let mut storage = MemoryStorage::default();
+        assert_eq!(session.save(&mut storage), Ok(1));
+        let reopened = WorldSession::load(&mut storage).unwrap();
+        assert!(reopened.player_state().is_alive());
+        assert_eq!(reopened.player_state().position(), [8.5, 24.0, -3.5]);
+        assert_eq!(reopened.inventory().count_item(ItemId::STONE), 7);
     }
 
     #[test]
