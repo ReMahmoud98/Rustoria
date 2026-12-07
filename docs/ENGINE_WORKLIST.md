@@ -617,6 +617,7 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [x] Add a compiled-in base item catalogue and starter crafting recipes in `rustoria-content-registry`.
 - [x] Wire the built-in catalogue into native session construction and validate every item texture key against the material atlas.
 - [ ] Expand blocks, items, recipes, tools, entities, biomes, structures, and progression as native Rust systems.
+- [ ] Unify the current numeric gameplay inventory with the stable content-key item registry and persist both without losing existing worlds.
 - [ ] Define a versioned content-catalogue fingerprint and save compatibility policy before expanding persisted content.
 - [ ] Preserve legacy world/player saves; unknown legacy external-content keys must fail closed and must never be silently replaced.
 
