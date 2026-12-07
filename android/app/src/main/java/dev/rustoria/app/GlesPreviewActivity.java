@@ -493,7 +493,7 @@ public final class GlesPreviewActivity extends Activity {
                 }
             }
 
-            float playerY = gameplayState == null ? 32f : gameplayState.getFloat(4);
+            float playerY = gameplayState == null ? 40f : gameplayState.getFloat(4);
             float yaw = gameplayState == null ? 0f : gameplayState.getFloat(12);
             float pitch = gameplayState == null ? 0f : gameplayState.getFloat(16);
             float eyeX = playerWorldX * 0.28f;
