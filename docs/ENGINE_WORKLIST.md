@@ -764,3 +764,10 @@ Status: these APIs are integration prerequisites only. The live native gameplay 
 - [ ] Add end-to-end native committed-generation tests for v2/v3 migration and v4 reload, then run the full Rust/Android JVM/ARMv7/x86_64 verification batch. APK packaging and device tests remain deferred.
 
 Status: the native gameplay path now uses ContentInventory for hotbar, mining, placement, JNI item snapshots, and RPLY v4 persistence. The legacy `Inventory` type remains only for compatibility APIs and older isolated gameplay paths; Android texture rendering still needs the next UI integration pass.
+
+## Inventory interaction primitives (2026-12-07)
+
+- [x] Add validated slot swapping, partial/full stack movement, exact stack splitting, and arbitrary-slot consumption to `ContentInventory`.
+- [x] Operations reject invalid indices, incompatible destination items, over-capacity moves, and invalid amounts without partial mutation.
+- [x] Add regression tests for stack movement, splitting, consumption, invalid slots, and incompatible item stacks.
+- [ ] Next: connect these primitives to a Rust-owned inventory/crafting UI state model and persist any in-progress crafting grid only after the save schema explicitly supports it.
