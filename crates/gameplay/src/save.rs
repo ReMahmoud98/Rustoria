@@ -510,7 +510,8 @@ mod tests {
     fn legacy_v2_migration_requires_explicit_mapping_and_preserves_player_state() {
         let registry = BlockRegistry::new();
         let mut inventory = Inventory::new();
-        inventory.insert(Block(7), 12).unwrap();
+        let legacy_mod_block = Block(FIRST_MOD_BLOCK_ID);
+        inventory.insert(legacy_mod_block, 12).unwrap();
         inventory.select_hotbar(2);
         let player = PlayerState {
             position: Vec3::new(3.5, 12.0, -4.5),
