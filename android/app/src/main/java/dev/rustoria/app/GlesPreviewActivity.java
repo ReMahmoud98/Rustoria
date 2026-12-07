@@ -118,7 +118,7 @@ public final class GlesPreviewActivity extends Activity {
                 "uniform vec2 uChunkOffset;\n" +
                 "varying vec3 vColor;\n" +
                 "void main(){ vec3 p=vec3((aPosition.x/16.0+uChunkOffset.x)*0.28," +
-                "aPosition.y/64.0*1.35-0.65," +
+                "aPosition.y/256.0*1.35-0.65," +
                 "(aPosition.z/16.0+uChunkOffset.y)*0.28); " +
                 "gl_Position=uMvp*vec4(p,1.0); vColor=aColor; }";
         private static final String FRAGMENT =
@@ -372,10 +372,10 @@ public final class GlesPreviewActivity extends Activity {
                 visibleGpuChunks++;
                 chunk.lastUsedFrame = frameNumber;
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, chunk.buffer);
-                GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_BYTE,
-                        true, 6, 0);
+                GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_SHORT,
+                        false, 9, 0);
                 GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_UNSIGNED_BYTE,
-                        true, 6, 3);
+                        true, 9, 6);
                 GLES20.glUniform2f(chunkOffsetLocation, chunk.x, chunk.z);
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, chunk.vertexCount);
                 drawCallsThisFrame++;
@@ -404,7 +404,7 @@ public final class GlesPreviewActivity extends Activity {
                 int packedLength = terrain.nextMeshUploadInto(positionScratch, uploadBuffer);
                 if (packedLength <= 0
                         || packedLength > MAX_PACKED_MESH_BYTES
-                        || packedLength % 6 != 0) {
+                        || packedLength % 9 != 0) {
                     break;
                 }
                 uploadBuffer.position(0);
