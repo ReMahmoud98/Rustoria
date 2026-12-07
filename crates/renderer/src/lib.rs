@@ -727,7 +727,7 @@ mod tests {
         assert_eq!(mesh.face_count(), 10);
     }
 
-    fn triangle_normal(a: [u8; 3], b: [u8; 3], c: [u8; 3]) -> [i32; 3] {
+    fn triangle_normal(a: [u16; 3], b: [u16; 3], c: [u16; 3]) -> [i32; 3] {
         let ab = [
             b[0] as i32 - a[0] as i32,
             b[1] as i32 - a[1] as i32,
