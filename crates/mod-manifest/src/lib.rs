@@ -14,6 +14,10 @@ pub const MAX_VERSION_LENGTH: usize = 32;
 pub const MAX_TARGET_LENGTH: usize = 48;
 pub const MAX_LIBRARY_PATH_LENGTH: usize = 160;
 pub const MAX_DEPENDENCIES: usize = 128;
+pub const MAX_MANIFEST_BYTES: usize = 16 * 1024;
+const MAGIC: &[u8; 4] = b"RSMF";
+const HEADER_SIZE: usize = 4 + 2 + 5 + 2 + 2;
+const CHECKSUM_SIZE: usize = 4;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ModManifest {
@@ -37,9 +41,135 @@ pub enum ManifestError {
     InvalidTarget,
     TooManyDependencies,
     DuplicateDependency,
+    InvalidLength,
+    InvalidMagic,
+    UnsupportedVersion,
+    InvalidChecksum,
+    InvalidEncoding,
 }
 
 impl ModManifest {
+    /// Encodes a bounded deterministic manifest record for a Rustoria mod package.
+    pub fn to_bytes(&self) -> Result<Vec<u8>, ManifestError> {
+        self.validate()?;
+        let mut bytes = Vec::with_capacity(HEADER_SIZE + 512 + CHECKSUM_SIZE);
+        bytes.extend_from_slice(MAGIC);
+        bytes.extend_from_slice(&MANIFEST_FORMAT_VERSION.to_le_bytes());
+        for field in [
+            self.id.as_bytes(),
+            self.name.as_bytes(),
+            self.version.as_bytes(),
+            self.minecraft_target.as_bytes(),
+            self.library.as_bytes(),
+        ] {
+            bytes.push(u8::try_from(field.len()).map_err(|_| ManifestError::FieldTooLong)?);
+        }
+        bytes.extend_from_slice(&self.api.major.to_le_bytes());
+        bytes.extend_from_slice(&self.api.minor.to_le_bytes());
+        bytes.extend_from_slice(
+            &u16::try_from(self.dependencies.len())
+                .map_err(|_| ManifestError::TooManyDependencies)?
+                .to_le_bytes(),
+        );
+        for field in [
+            self.id.as_bytes(),
+            self.name.as_bytes(),
+            self.version.as_bytes(),
+            self.minecraft_target.as_bytes(),
+            self.library.as_bytes(),
+        ] {
+            bytes.extend_from_slice(field);
+        }
+        for dependency in &self.dependencies {
+            bytes.push(dependency.len() as u8);
+            bytes.extend_from_slice(dependency.as_bytes());
+        }
+        let checksum = checksum32(&bytes);
+        bytes.extend_from_slice(&checksum.to_le_bytes());
+        if bytes.len() > MAX_MANIFEST_BYTES {
+            return Err(ManifestError::InvalidLength);
+        }
+        Ok(bytes)
+    }
+
+    /// Decodes a bounded manifest and runs the same path/identifier checks used
+    /// by registration. No package library is opened during metadata decoding.
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, ManifestError> {
+        if bytes.len() < HEADER_SIZE + CHECKSUM_SIZE || bytes.len() > MAX_MANIFEST_BYTES {
+            return Err(ManifestError::InvalidLength);
+        }
+        if &bytes[..4] != MAGIC {
+            return Err(ManifestError::InvalidMagic);
+        }
+        if u16::from_le_bytes([bytes[4], bytes[5]]) != MANIFEST_FORMAT_VERSION {
+            return Err(ManifestError::UnsupportedVersion);
+        }
+        let payload_end = bytes.len() - CHECKSUM_SIZE;
+        let stored = u32::from_le_bytes(
+            bytes[payload_end..]
+                .try_into()
+                .map_err(|_| ManifestError::InvalidLength)?,
+        );
+        if checksum32(&bytes[..payload_end]) != stored {
+            return Err(ManifestError::InvalidChecksum);
+        }
+
+        let lengths = [bytes[6], bytes[7], bytes[8], bytes[9], bytes[10]];
+        let api = ModApiVersion {
+            major: u16::from_le_bytes([bytes[11], bytes[12]]),
+            minor: u16::from_le_bytes([bytes[13], bytes[14]]),
+        };
+        let dependency_count = u16::from_le_bytes([bytes[15], bytes[16]]) as usize;
+        if dependency_count > MAX_DEPENDENCIES {
+            return Err(ManifestError::TooManyDependencies);
+        }
+        let mut cursor = HEADER_SIZE;
+        let mut fields = Vec::with_capacity(5);
+        for length in lengths {
+            let end = cursor
+                .checked_add(length as usize)
+                .filter(|end| *end <= payload_end)
+                .ok_or(ManifestError::InvalidLength)?;
+            fields.push(
+                std::str::from_utf8(&bytes[cursor..end])
+                    .map_err(|_| ManifestError::InvalidEncoding)?
+                    .to_owned(),
+            );
+            cursor = end;
+        }
+
+        let mut dependencies = Vec::with_capacity(dependency_count);
+        for _ in 0..dependency_count {
+            let length = *bytes.get(cursor).ok_or(ManifestError::InvalidLength)? as usize;
+            cursor += 1;
+            let end = cursor
+                .checked_add(length)
+                .filter(|end| *end <= payload_end)
+                .ok_or(ManifestError::InvalidLength)?;
+            dependencies.push(
+                std::str::from_utf8(&bytes[cursor..end])
+                    .map_err(|_| ManifestError::InvalidEncoding)?
+                    .to_owned(),
+            );
+            cursor = end;
+        }
+        if cursor != payload_end {
+            return Err(ManifestError::InvalidLength);
+        }
+
+        let manifest = Self {
+            id: fields.remove(0),
+            name: fields.remove(0),
+            version: fields.remove(0),
+            minecraft_target: fields.remove(0),
+            library: fields.remove(0),
+            api,
+            dependencies,
+        };
+        manifest.validate()?;
+        Ok(manifest)
+    }
+
     pub fn validate(&self) -> Result<(), ManifestError> {
         if self.id.is_empty()
             || self.name.is_empty()
@@ -97,6 +227,15 @@ impl ModManifest {
     }
 }
 
+fn checksum32(bytes: &[u8]) -> u32 {
+    let mut hash = 0x811c9dc5u32;
+    for byte in bytes {
+        hash ^= *byte as u32;
+        hash = hash.wrapping_mul(0x01000193);
+    }
+    hash
+}
+
 fn is_valid_id(value: &str) -> bool {
     !value.is_empty()
         && value.len() <= MAX_ID_LENGTH
@@ -119,6 +258,33 @@ mod tests {
             library: "bin/sample_mod.wasm".into(),
             dependencies: vec![],
         }
+    }
+
+    #[test]
+    fn manifest_binary_round_trip_is_deterministic() {
+        let mut manifest = valid();
+        manifest.dependencies = vec!["base".into(), "library".into()];
+        let first = manifest.to_bytes().unwrap();
+        let second = manifest.to_bytes().unwrap();
+        assert_eq!(first, second);
+        assert_eq!(ModManifest::from_bytes(&first), Ok(manifest));
+    }
+
+    #[test]
+    fn manifest_binary_decoder_rejects_corruption_and_trailing_bytes() {
+        let mut bytes = valid().to_bytes().unwrap();
+        bytes[8] ^= 1;
+        assert_eq!(
+            ModManifest::from_bytes(&bytes),
+            Err(ManifestError::InvalidChecksum)
+        );
+
+        let mut bytes = valid().to_bytes().unwrap();
+        bytes.push(0);
+        assert_eq!(
+            ModManifest::from_bytes(&bytes),
+            Err(ManifestError::InvalidChecksum)
+        );
     }
 
     #[test]
