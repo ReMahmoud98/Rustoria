@@ -120,7 +120,10 @@ impl WorldSnapshot {
 pub enum SnapshotBuildError {
     TooManyChunks { found: usize, maximum: usize },
     MissingChunk { position: ChunkPosition },
-    TotalChunkBytesExceeded { found: usize, maximum: usize },
+    TotalChunkBytesExceeded {
+        found: usize,
+        maximum: usize,
+    },
 }
 
 #[derive(Debug, PartialEq)]
@@ -229,10 +232,12 @@ fn commit_snapshot_inner<S: GenerationWorldStorage>(
     // Reject every bounded payload before creating generation-scoped files.
     let mut total_chunk_bytes = 0usize;
     for (_, bytes) in &snapshot.chunks {
-        total_chunk_bytes = checked_snapshot_chunk_total(total_chunk_bytes, bytes.len())
-            .map_err(|found| SnapshotCommitError::TotalChunkBytesExceeded {
-                found,
-                maximum: MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
+        total_chunk_bytes =
+            checked_snapshot_chunk_total(total_chunk_bytes, bytes.len()).map_err(|found| {
+                SnapshotCommitError::TotalChunkBytesExceeded {
+                    found,
+                    maximum: MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
+                }
             })?;
     }
     WorldMetadata::from_bytes(&snapshot.metadata).map_err(SnapshotCommitError::InvalidMetadata)?;
@@ -443,10 +448,12 @@ pub fn load_snapshot_bytes_for_manifest_with_player<S: GenerationWorldStorage>(
                 found,
             });
         }
-        total_chunk_bytes = checked_snapshot_chunk_total(total_chunk_bytes, bytes.len())
-            .map_err(|found| SnapshotLoadError::TotalChunkBytesExceeded {
-                found,
-                maximum: MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
+        total_chunk_bytes =
+            checked_snapshot_chunk_total(total_chunk_bytes, bytes.len()).map_err(|found| {
+                SnapshotLoadError::TotalChunkBytesExceeded {
+                    found,
+                    maximum: MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
+                }
             })?;
         chunks.push((entry.position, bytes));
     }
