@@ -239,7 +239,7 @@ mod tests {
         let mut bytes = [0; LEGACY_WORLD_METADATA_SIZE];
         bytes[0..4].copy_from_slice(&MAGIC);
         bytes[4..6].copy_from_slice(&LEGACY_WORLD_FORMAT_VERSION.to_le_bytes());
-        bytes[6..8].copy_from_slice(&TERRAIN_ALGORITHM_VERSION.to_le_bytes());
+        bytes[6..8].copy_from_slice(&PREVIOUS_TERRAIN_ALGORITHM_VERSION.to_le_bytes());
         bytes[8..16].copy_from_slice(&42_u64.to_le_bytes());
         let terrain = TerrainConfig::default();
         bytes[16] = terrain.base_height;
@@ -269,6 +269,7 @@ mod tests {
         previous[..LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE]
             .copy_from_slice(&current[..LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE]);
         previous[4..6].copy_from_slice(&PREVIOUS_WORLD_FORMAT_VERSION.to_le_bytes());
+        previous[6..8].copy_from_slice(&PREVIOUS_TERRAIN_ALGORITHM_VERSION.to_le_bytes());
 
         let player_start = LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE;
         previous[player_start..player_start + LEGACY_PLAYER_STATE_SIZE]
