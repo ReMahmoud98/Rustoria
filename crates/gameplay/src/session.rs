@@ -434,9 +434,13 @@ impl GameSession {
         let Some(world) = self.world.as_mut() else {
             return Err(InteractionError::WorldNotEditable);
         };
-        let hit = self
-            .target_block_in(world, max_distance)
-            .ok_or(InteractionError::NoTarget)?;
+        let hit = raycast_blocks(
+            world,
+            self.player.eye_position(),
+            self.player.look_direction(),
+            max_distance,
+        )
+        .ok_or(InteractionError::NoTarget)?;
         let p = hit.placement_position;
         if p[1] < 0 || p[1] as usize >= rustoria_world::CHUNK_HEIGHT {
             return Err(InteractionError::NotEmpty);
