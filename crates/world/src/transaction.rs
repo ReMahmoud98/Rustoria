@@ -257,8 +257,8 @@ fn commit_snapshot_inner<S: GenerationWorldStorage>(
 
     // Validate payload coordinates before writing any staged bytes.
     for (expected, bytes) in &snapshot.chunks {
-        let found = Chunk::position_from_encoded_bytes(bytes)
-            .map_err(SnapshotCommitError::InvalidChunk)?;
+        let found =
+            Chunk::position_from_encoded_bytes(bytes).map_err(SnapshotCommitError::InvalidChunk)?;
         if found != *expected {
             return Err(SnapshotCommitError::ChunkPositionMismatch {
                 expected: *expected,
@@ -348,7 +348,11 @@ pub fn load_committed_snapshot_with_player<S: GenerationWorldStorage>(
 }
 
 /// Raw chunk payloads returned after manifest digest and coordinate-header validation.
-pub type LoadedSnapshotBytes = (WorldMetadata, Vec<(ChunkPosition, Vec<u8>)>, Option<Vec<u8>>);
+pub type LoadedSnapshotBytes = (
+    WorldMetadata,
+    Vec<(ChunkPosition, Vec<u8>)>,
+    Option<Vec<u8>>,
+);
 
 /// Loads a committed snapshot without assuming a particular chunk content codec.
 ///
@@ -401,8 +405,8 @@ pub fn load_snapshot_bytes_for_manifest_with_player<S: GenerationWorldStorage>(
             .map_err(|_| SnapshotLoadError::ChunkDigestMismatch {
                 position: entry.position,
             })?;
-        let found = Chunk::position_from_encoded_bytes(&bytes)
-            .map_err(SnapshotLoadError::ChunkDecode)?;
+        let found =
+            Chunk::position_from_encoded_bytes(&bytes).map_err(SnapshotLoadError::ChunkDecode)?;
         if found != entry.position {
             return Err(SnapshotLoadError::ChunkPositionMismatch {
                 expected: entry.position,
