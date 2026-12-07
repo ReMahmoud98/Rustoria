@@ -159,9 +159,7 @@ impl ChunkStreamingManager {
     pub fn restore_resident(&mut self, position: ChunkPosition, center: ChunkPosition) -> bool {
         let dx = u64::from(position.x.abs_diff(center.x));
         let dz = u64::from(position.z.abs_diff(center.z));
-        let distance_squared = dx
-            .saturating_mul(dx)
-            .saturating_add(dz.saturating_mul(dz));
+        let distance_squared = dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz));
         let view_radius = u64::from(self.config.effective_view_distance());
         let request = ChunkRequest {
             position,
@@ -601,10 +599,7 @@ mod tests {
         });
         let position = ChunkPosition { x: -3, z: 2 };
         assert!(manager.restore_resident(position, position));
-        assert_eq!(
-            manager.lifecycle(position),
-            Some(ChunkLifecycle::Resident)
-        );
+        assert_eq!(manager.lifecycle(position), Some(ChunkLifecycle::Resident));
         assert_eq!(manager.queued_count(), 0);
         assert!(manager.take_generation_jobs(4).is_empty());
     }
