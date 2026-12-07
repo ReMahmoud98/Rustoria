@@ -5,6 +5,7 @@ pub mod chunk;
 pub mod chunk_codec;
 pub mod item;
 pub mod game_mode;
+pub mod world_rules;
 pub mod manager;
 pub mod manifest;
 pub mod metadata;
@@ -23,6 +24,7 @@ pub use block::Block;
 pub use chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
 pub use item::{item_definition, ItemDefinition, ItemId, ItemStack, ItemStackError, ITEM_DEFINITIONS};
 pub use game_mode::{GameMode, GameModeCapabilities, InvalidGameMode};
+pub use world_rules::{Difficulty, DifficultyCapabilities, InvalidDifficulty, InvalidWorldLifeState, WorldLifeState, WorldRules, WorldRulesError, WORLD_RULES_SIZE};
 pub use chunk_codec::{
     ChunkCodecError, CHUNK_BLOCK_COUNT, CHUNK_ENCODED_SIZE, CHUNK_FORMAT_VERSION, CHUNK_HEADER_SIZE,
 };
