@@ -42,6 +42,22 @@ impl ModRegistry {
     }
 
     /// Parses and registers a bounded binary package manifest.
+    /// Validates a manifest and its supplied WASM library before registry admission.
+    ///
+    /// Archive extraction and signature verification are intentionally outside
+    /// this method; callers must supply the library bytes selected by the manifest.
+    pub fn register_package(
+        &mut self,
+        manifest_bytes: &[u8],
+        library_bytes: &[u8],
+    ) -> Result<WasmModulePolicy, LoaderError> {
+        let manifest =
+            ModManifest::from_bytes(manifest_bytes).map_err(LoaderError::InvalidManifest)?;
+        let policy = validate_wasm_module(library_bytes).map_err(LoaderError::InvalidWasm)?;
+        self.register_manifest(manifest)?;
+        Ok(policy)
+    }
+
     /// Applies the WASM import/memory policy to a module owned by a registered manifest.
     ///
     /// This validates the module envelope and host boundary only; it does not
@@ -218,6 +234,25 @@ mod tests {
             }
             Ok(())
         }
+    }
+
+    #[test]
+    fn package_registration_validates_module_before_admission() {
+        let mut registry = ModRegistry::new();
+        let manifest_bytes = manifest("base", &[]).to_bytes().unwrap();
+        let invalid_library = b"not-wasm";
+        assert!(matches!(
+            registry.register_package(&manifest_bytes, invalid_library),
+            Err(LoaderError::InvalidWasm(WasmPolicyError::InvalidHeader))
+        ));
+        assert_eq!(registry.manifests().count(), 0);
+
+        let valid_library = b"\\0asm\\x01\\0\\0\\0";
+        let policy = registry
+            .register_package(&manifest_bytes, valid_library)
+            .unwrap();
+        assert_eq!(policy.function_imports, 0);
+        assert_eq!(registry.manifests().count(), 1);
     }
 
     #[test]
