@@ -757,7 +757,11 @@ impl TerrainRuntime {
             .take_generation_jobs_into(generation_limit, &mut self.generation_job_scratch);
         // Preserve the manager's nearest-first request order when dispatching.
         // Popping from the end here would reverse the priority of each batch.
-        for job in self.generation_job_scratch.drain(..) {
+        let generation_job_count = self.generation_job_scratch.len();
+        for index in 0..generation_job_count {
+            // Clone only the small request/token handle so the reusable scratch
+            // vector is not mutably borrowed while runtime state is updated.
+            let job = self.generation_job_scratch[index].clone();
             let position = job.request.position;
             // Re-entering a previously visited area reuses its authoritative
             // chunk. Only transient streaming/mesh state was evicted.
@@ -791,6 +795,7 @@ impl TerrainRuntime {
                 }
             }
         }
+        self.generation_job_scratch.clear();
 
         // Commit only completed results whose target and neighbor revisions still
         // match the live world. A stale result is discarded and queued again.
