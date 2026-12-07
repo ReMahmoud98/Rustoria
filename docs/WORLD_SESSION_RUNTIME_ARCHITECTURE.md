@@ -129,6 +129,16 @@ The Android integration must reuse the existing `WorldSaveQueue` in `crates/worl
 
 The existing synchronous `WorldSession::save` remains useful for deterministic Rust tests and non-Android callers. The asynchronous coordinator should reuse the same commit protocol rather than inventing a second format.
 
+### Implemented immutable capture/acknowledgement boundary
+
+- `WorldSession::prepare_save_snapshot` captures an owned `WorldSaveSnapshot` on the session owner thread. It contains the next generation, immutable metadata/chunk bytes, the exact chunk revisions represented by those bytes, and a session mutation revision.
+- The snapshot owns its bytes and contains no references to the live session, so it is suitable for transfer to a background storage worker. The worker must not receive or mutate `WorldSession`.
+- `commit_snapshot` remains the only generation commit protocol: stage generation files, read them back, validate them, and publish the manifest last.
+- After the worker reports a successful manifest commit, `WorldSession::acknowledge_saved_snapshot` accepts only the next expected generation, acknowledges the captured chunk revisions, and compares the session mutation revision. If gameplay changed any state after capture, the session remains dirty and must be queued for another generation.
+- Duplicate/out-of-order completion is rejected. Failed storage commits do not call acknowledgement and therefore cannot clear dirty state.
+- The synchronous `WorldSession::save` now uses this same capture/commit/acknowledgement path, preserving existing behavior and test coverage.
+- This is a core API seam, not a completed Android autosave feature. The JNI snapshot ticket, Java single-threaded SAF executor, pause/close wait policy, and world-list open flow remain outstanding.
+
 ## Android and JNI boundary
 
 - Keep Java responsible for Android lifecycle, SAF permission checks, document operations, and dispatching storage work off the GL thread.
