@@ -4,7 +4,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ## Product rules and non-negotiable constraints
 
-- [ ] Keep Rustoria an independent clean-room voxel sandbox. Do not bundle Minecraft/Forge code, assets, branding, or Java mods.
+- [ ] Keep Rustoria an independent clean-room Minecraft-like voxel game. Do not bundle Minecraft/Forge code, proprietary assets, branding, Java Edition, or external modloaders.
 - [ ] Product identity: Rustoria is a standalone game app, never a Minecraft launcher. Tapping its app icon must enter the game flow directly; do not show version pickers, account managers, install/download dashboards, or launcher-style controls.
 - [ ] Once a valid world exists, app launch resumes the last-played world directly. On first launch, perform only the minimum one-time setup/world creation needed, then enter gameplay; do not require a launcher-style home screen.
 - [ ] Keep developer diagnostics and storage test tools out of the player-facing game flow; expose them only through a deliberate developer-only path or instrumentation.
@@ -34,7 +34,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ### SAF adapter hardening
 - [x] Folder picker and persistable read/write URI permission.
-- [x] Prepare/reuse `Rustoria/Worlds`, `Mods`, and `Backups` under the selected shared internal-storage tree.
+- [x] Prepare/reuse `Rustoria/Worlds` and `Backups` under the selected shared internal-storage tree.
 - [x] Per-world Java SAF adapter for metadata/chunk read, write, and chunk listing.
 - [x] Temporary-document write, sync, backup/rename replacement, rollback, and backup recovery path.
 - [x] JNI-backed Rust `WorldStorage` adapter and isolated diagnostic round-trip.
@@ -229,20 +229,18 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 **Acceptance gate:** audio/particles remain optional, bounded, and do not cause frame spikes on ARMv7.
 
-## Milestone 8 — Content packs and extension API
+## Milestone 8 — Built-in gameplay content and feature parity
 
-- [ ] Define a versioned Rustoria content-pack manifest and compatibility rules.
-- [ ] Support original textures, block definitions, recipes, and configuration data first.
-- [ ] Validate archive paths, sizes, duplicate entries, checksums, and decompression limits.
-- [ ] Install/update/remove packs transactionally under shared `Rustoria/Mods/`.
-- [ ] Keep per-world enabled-pack lists and deterministic load order.
-- [ ] Add dependency resolution with clear conflict messages.
-- [ ] Do not execute arbitrary native code from packs; document trust boundaries.
-- [ ] Add pack backup/rollback and corruption recovery.
-- [ ] Build a pack browser/library only after the format and installer are stable.
-- [ ] Add test packs made entirely from original/licensed content.
+- [ ] Expand Rust-owned block/item registries with stable save-safe IDs, block properties, tools, drops, durability, and equipment.
+- [ ] Implement complete crafting progression, shaped recipes, crafting stations, furnaces, fuel, smelting, and persistent containers.
+- [ ] Implement farming, crops, growth, food acquisition, and survival progression.
+- [ ] Implement built-in mechanisms, signals, automation, and interactive blocks as native simulation features.
+- [ ] Expand biomes, caves, ores, structures, vegetation, and deterministic world-generation passes.
+- [ ] Expand built-in passive/hostile entities, AI, combat, drops, day/night, and world events.
+- [ ] Integrate every included feature with the Rust simulation, renderer, UI, and versioned world persistence.
+- [ ] Keep all content in the shipped game; do not introduce external mod installation, a modloader, plugin runtime, or per-world mod profiles.
 
-**Acceptance gate:** valid packs install and load; malformed or incompatible packs fail without changing existing files.
+**Acceptance gate:** included built-in content is playable, saved/reloaded, bounded for ARMv7, and covered by registry and gameplay tests.
 
 ## Milestone 9 — Performance, reliability, and target-device validation
 
@@ -304,7 +302,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 8. Add player movement, collision, and block interaction.
 9. Add settings UI only as each setting becomes functional.
 10. Validate sustained gameplay and persistence on the target ARMv7 phone.
-11. Add content packs/audio and release polish after the playable core is stable.
+11. Expand built-in game content and audio, then complete release polish after the playable core is stable.
 
 ## Definition of done for every implementation batch
 
