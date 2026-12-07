@@ -131,8 +131,11 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 - [x] Add stable item identifiers, an initial item-definition registry, block-item mappings, and validated stack limits for the existing starter blocks.
 - [x] Define stable Survival, Creative, Adventure, and Spectator identifiers with baseline engine capability rules; runtime player/session enforcement remains pending.
-- [x] Add Peaceful, Easy, Normal, and Hard difficulty identifiers with baseline gameplay capability values.
+- [x] Add Peaceful, Easy, Normal, and Hard difficulty identifiers with baseline gameplay capability values (Peaceful suppresses hostile damage/spawning and hunger; environmental damage remains separate; Easy/Normal/Hard hostile damage scales 0.75x/1.0x/1.5x).
 - [x] Add versioned per-world Hardcore rules: Survival + Hard only, death-lock state, spectator viewing after death, and no world deletion; player/death/save integration remains pending.
+- [ ] Embed world rules in the committed world snapshot and Android SAF persistence with backward-compatible migration before Hardcore can be enabled in a playable build.
+- [ ] Connect difficulty capabilities to hunger, hostile spawning, hostile attack damage, and player damage events.
+- [ ] Connect Hardcore death-lock to the authoritative player-death event and verify it survives process death/reopen without deleting world data.
 - [ ] Expand the item registry with tools, equipment, resources, food, utility items, and original content definitions.
 - [ ] Add versioned content identifiers and save compatibility rules before persisted inventories ship.
 - [ ] Implement player inventory, hotbar selection, stack splitting/merging, pickup/drop, and container slots.
