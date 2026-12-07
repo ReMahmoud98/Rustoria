@@ -133,18 +133,18 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Define stable Survival, Creative, Adventure, and Spectator identifiers with baseline engine capability rules; runtime player/session enforcement remains pending.
 - [x] Add Peaceful, Easy, Normal, and Hard difficulty identifiers with baseline gameplay capability values (Peaceful suppresses hostile damage/spawning and hunger; environmental damage remains separate; Easy/Normal/Hard hostile damage scales 0.75x/1.0x/1.5x).
 - [x] Add versioned per-world Hardcore rules: Survival + Hard only, death-lock state, spectator viewing after death, and no world deletion; player/death/save integration remains pending.
-- [ ] Embed world rules in the committed world snapshot and Android SAF persistence with backward-compatible migration before Hardcore can be enabled in a playable build.
-- [ ] Connect difficulty capabilities to hunger, hostile spawning, hostile attack damage, and player damage events.
-- [ ] Connect Hardcore death-lock to the authoritative player-death event and verify it survives process death/reopen without deleting world data.
-- [ ] Expand the item registry with tools, equipment, resources, food, utility items, and original content definitions.
-- [ ] Add versioned content identifiers and save compatibility rules before persisted inventories ship.
-- [ ] Implement player inventory, hotbar selection, stack splitting/merging, pickup/drop, and container slots.
-- [ ] Implement a data-driven recipe registry with shaped/shapeless recipes, ingredient counts, output counts, and deterministic matching.
+- [x] Embed world rules, player state, and the fixed inventory in committed generation snapshots with backward-compatible world/player metadata migrations.\n- [ ] Connect the committed snapshot adapter to Android SAF lifecycle and autosave scheduling.
+- [x] Connect difficulty capabilities to movement hunger exhaustion and hostile-damage scaling; Peaceful disables movement hunger costs.\n- [ ] Connect difficulty capabilities to hostile spawning and timed health regeneration/starvation when entity/tick systems exist.
+- [x] Connect Hardcore death-lock to authoritative player damage/death state and verify the lock survives world save/reopen without deleting world data.
+- [x] Add starter wood materials, oak block items, apple, bread, and food values alongside the initial terrain items.\n- [ ] Expand the registry with tools, equipment, crops, utility items, and the full original content catalog.
+- [x] Add stable item IDs and versioned inventory/player/world metadata records with v1/v2 migration paths.\n
+- [x] Implement a fixed 36-slot inventory, nine-slot hotbar, stack insertion/remainder, take, swap, and selected-slot persistence.\n- [ ] Add world pickup/drop entities, cursor stack splitting, and container slots.
+- [x] Implement a fixed data-driven starter shapeless recipe registry with ingredient/output counts and atomic inventory crafting.\n- [ ] Add shaped recipes, crafting grids/stations, recipe discovery, and the complete recipe catalog.
 - [ ] Implement crafting UI that calls the same recipe matcher used by gameplay; no UI-only recipe results.
-- [ ] Implement Survival, Creative, Adventure, and Spectator as runtime game modes with explicit capability rules and save/load behavior.
+- [x] Persist all four game-mode identifiers and enforce initial Creative/Adventure/Spectator damage and block-edit capabilities in the session API.\n- [ ] Complete runtime mode behavior across movement, inventory UI, entity AI, and the Android gameplay loop.
 - [ ] Implement Creative item catalogue and bounded inventory population without allocating an unbounded item list.
 - [ ] Add original, licensed UI icons and textures with an asset attribution/license inventory; do not copy Minecraft artwork or interface assets.
-- [ ] Add content validation tests for duplicate IDs, missing item references, invalid stack sizes, recipe cycles/outputs, and save compatibility.
+- [x] Test duplicate item/recipe IDs, item references, stack bounds, recipe rollback, food behavior, and metadata migration.\n- [ ] Add full-catalog dependency/cycle validation when multi-step recipe graphs are introduced.
 
 **Acceptance gate:** items can be acquired, stored, moved, crafted, consumed or placed through the real gameplay runtime; mode rules are enforced by the engine and persist across save/reopen. A visual inventory alone does not pass this gate.
 
@@ -172,15 +172,15 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ## Milestone 5 — Player, input, collision, and interaction
 
-- [ ] Define player state and coordinate conventions.
+- [x] Define bounded persistent player state and world-space position/velocity conventions.
 - [ ] Implement camera yaw/pitch and touch-look with configurable sensitivity.
 - [ ] Add virtual joystick or touch movement controls with adjustable layout.
-- [ ] Add jump, gravity, grounded detection, and configurable movement speed.
-- [ ] Implement collision against solid blocks with swept/step-safe movement.
-- [ ] Prevent tunneling through terrain at low frame rates.
+- [x] Add bounded jump, gravity, grounded detection, configurable movement speed, and sub-stepped block collision.
+- [x] Implement sub-stepped player AABB collision against loaded solid blocks; unloaded chunks are temporary solid boundaries.
+- [x] Bound movement substeps to reduce tunneling through blocks at low frame rates.
 - [ ] Add raycast targeting with reach limit.
-- [ ] Add block selection, placement, and removal through the engine edit API.
-- [ ] Ensure edits trigger dirty state, neighbor remeshing, and autosave.
+- [x] Add session-owned inventory-backed block placement/removal and registered drops.\n- [ ] Add camera raycast selection, reach limits, and interaction feedback.
+- [x] Ensure session block edits mark world/chunk state dirty for the generation snapshot.\n- [ ] Connect player edits to Android autosave scheduling and renderer neighbor-remesh queue.
 - [ ] Add pause/resume lifecycle and input focus handling.
 - [ ] Add keyboard/controller support only where reliable and testable.
 - [ ] Add control layout editor with reset-to-default.
