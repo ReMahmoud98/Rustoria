@@ -130,21 +130,29 @@ This is the canonical task board for the project. Work proceeds in dependency or
 ## Milestone 5 — Complete gameplay content systems
 
 - [x] Add stable item identifiers, an initial item-definition registry, block-item mappings, and validated stack limits for the existing starter blocks.
-- [x] Define stable Survival, Creative, Adventure, and Spectator identifiers with baseline engine capability rules; runtime player/session enforcement remains pending.
+- [x] Define stable Survival, Creative, Adventure, and Spectator identifiers with baseline engine capability rules; session damage/edit policies and non-Hardcore respawn are implemented, while Android input wiring remains pending.
 - [x] Add Peaceful, Easy, Normal, and Hard difficulty identifiers with baseline gameplay capability values (Peaceful suppresses hostile damage/spawning and hunger; environmental damage remains separate; Easy/Normal/Hard hostile damage scales 0.75x/1.0x/1.5x).
-- [x] Add versioned per-world Hardcore rules: Survival + Hard only, death-lock state, spectator viewing after death, and no world deletion; player/death/save integration remains pending.
-- [x] Embed world rules, player state, and the fixed inventory in committed generation snapshots with backward-compatible world/player metadata migrations.\n- [ ] Connect the committed snapshot adapter to Android SAF lifecycle and autosave scheduling.
-- [x] Connect difficulty capabilities to movement hunger exhaustion and hostile-damage scaling; Peaceful disables movement hunger costs.\n- [ ] Connect difficulty capabilities to hostile spawning and timed health regeneration/starvation when entity/tick systems exist.
-- [x] Connect Hardcore death-lock to authoritative player damage/death state and verify the lock survives world save/reopen without deleting world data.
-- [x] Add starter wood materials, oak block items, apple, bread, and food values alongside the initial terrain items.\n- [ ] Expand the registry with tools, equipment, crops, utility items, and the full original content catalog.
-- [x] Add stable item IDs and versioned inventory/player/world metadata records with v1/v2 migration paths.\n
-- [x] Implement a fixed 36-slot inventory, nine-slot hotbar, stack insertion/remainder, take, swap, and selected-slot persistence.\n- [ ] Add world pickup/drop entities, cursor stack splitting, and container slots.
-- [x] Implement a fixed data-driven starter shapeless recipe registry with ingredient/output counts and atomic inventory crafting.\n- [ ] Add shaped recipes, crafting grids/stations, recipe discovery, and the complete recipe catalog.
+- [x] Add versioned per-world Hardcore rules: Survival + Hard only, death-lock state, spectator viewing after death, and no world deletion; death locking and save/reopen behavior are implemented, while Android UI integration remains pending.
+- [x] Embed world rules, player state, and the fixed inventory in committed generation snapshots with backward-compatible world/player metadata migrations.
+- [ ] Connect the committed snapshot adapter to Android SAF lifecycle and autosave scheduling.
+- [x] Connect difficulty capabilities to movement hunger exhaustion and hostile-damage scaling; Peaceful disables movement hunger costs.
+- [ ] Connect difficulty capabilities to hostile spawning and timed health regeneration/starvation when entity/tick systems exist.
+- [x] Connect Hardcore death-lock to authoritative player damage/death state, block progression and respawn, and verify persistence across world save/reopen.
+- [x] Add starter wood materials, oak block items, apple, bread, and food values alongside the initial terrain items.
+- [ ] Expand the registry with tools, equipment, crops, utility items, and the full original content catalog.
+- [x] Add stable item IDs and versioned inventory/player/world metadata records with v1/v2 migration paths.
+
+- [x] Implement a fixed 36-slot inventory, nine-slot hotbar, stack insertion/remainder, take, swap, and selected-slot persistence.
+- [ ] Add world pickup/drop entities and container slots; cursor stack splitting remains pending.
+- [x] Implement a fixed data-driven starter shapeless recipe registry with ingredient/output counts and atomic inventory crafting.
+- [ ] Add shaped recipes, crafting grids/stations, recipe discovery, and the complete recipe catalog.
 - [ ] Implement crafting UI that calls the same recipe matcher used by gameplay; no UI-only recipe results.
-- [x] Persist all four game-mode identifiers and enforce initial Creative/Adventure/Spectator damage and block-edit capabilities in the session API.\n- [ ] Complete runtime mode behavior across movement, inventory UI, entity AI, and the Android gameplay loop.
+- [x] Persist all four game-mode identifiers and enforce initial Creative/Adventure/Spectator damage and block-edit capabilities in the session API.
+- [ ] Complete runtime mode behavior across movement, inventory UI, entity AI, and the Android gameplay loop.
 - [ ] Implement Creative item catalogue and bounded inventory population without allocating an unbounded item list.
 - [ ] Add original, licensed UI icons and textures with an asset attribution/license inventory; do not copy Minecraft artwork or interface assets.
-- [x] Test duplicate item/recipe IDs, item references, stack bounds, recipe rollback, food behavior, and metadata migration.\n- [ ] Add full-catalog dependency/cycle validation when multi-step recipe graphs are introduced.
+- [x] Test duplicate item/recipe IDs, item references, stack bounds, recipe rollback, food behavior, and metadata migration.
+- [ ] Add full-catalog dependency/cycle validation when multi-step recipe graphs are introduced.
 
 **Acceptance gate:** items can be acquired, stored, moved, crafted, consumed or placed through the real gameplay runtime; mode rules are enforced by the engine and persist across save/reopen. A visual inventory alone does not pass this gate.
 
@@ -175,12 +183,15 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Define bounded persistent player state and world-space position/velocity conventions.
 - [ ] Implement camera yaw/pitch and touch-look with configurable sensitivity.
 - [ ] Add virtual joystick or touch movement controls with adjustable layout.
-- [x] Add bounded jump, gravity, grounded detection, configurable movement speed, and sub-stepped block collision.
+- [x] Add bounded jump, gravity, grounded detection, configurable movement speed, sub-stepped block collision, and player-safe block placement.
 - [x] Implement sub-stepped player AABB collision against loaded solid blocks; unloaded chunks are temporary solid boundaries.
 - [x] Bound movement substeps to reduce tunneling through blocks at low frame rates.
 - [ ] Add raycast targeting with reach limit.
-- [x] Add session-owned inventory-backed block placement/removal and registered drops.\n- [x] Add bounded 3D DDA block targeting, a five-block player reach limit, and adjacent-cell placement through the session API.\n- [ ] Connect camera yaw/pitch and Android touch-look direction to the raycast API, with interaction feedback.
-- [x] Ensure session block edits mark world/chunk state dirty for the generation snapshot.\n- [ ] Connect player edits to Android autosave scheduling and renderer neighbor-remesh queue.
+- [x] Add session-owned inventory-backed block placement/removal and registered drops.
+- [x] Add bounded 3D DDA block targeting, a five-block player reach limit, and adjacent-cell placement through the session API.
+- [ ] Connect camera yaw/pitch and Android touch-look direction to the raycast API, with interaction feedback.
+- [x] Ensure session block edits mark world/chunk state dirty for the generation snapshot.
+- [ ] Connect player edits to Android autosave scheduling and renderer neighbor-remesh queue.
 - [ ] Add pause/resume lifecycle and input focus handling.
 - [ ] Add keyboard/controller support only where reliable and testable.
 - [ ] Add control layout editor with reset-to-default.
@@ -427,14 +438,25 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 
 ## Player state, inventory, difficulty, and Hardcore foundations
 
-- [x] Add a bounded player-state model for position, velocity, health, hunger, saturation, and selected hotbar slot.\n- [x] Add first-person movement physics with normalized movement input, jump, gravity, terminal velocity, sub-stepped AABB collision, and save-dirty tracking.
+- [x] Add a bounded player-state model for position, velocity, health, hunger, saturation, and selected hotbar slot.
+- [x] Add first-person movement physics with normalized movement input, jump, gravity, terminal velocity, sub-stepped AABB collision, and save-dirty tracking.
 - [x] Add fixed-size, versioned player-state encoding with finite-vector and vital-range validation.
 - [x] Add difficulty-aware player damage: hostile-creature damage scaling, independent environmental damage, and Creative/Spectator invulnerability.
 - [x] Connect lethal Hardcore damage to the authoritative world-rules death lock and effective Spectator mode in the gameplay model.
-- [x] Add a fixed 36-slot player inventory with a nine-slot hotbar, deterministic stack insertion, remainder reporting, take, swap, and versioned encoding.\n- [x] Expose session-owned inventory insert/take/swap and selected-hotbar APIs with Hardcore mutation locks.\n- [x] Add a fixed recipe registry for oak logs → planks and planks → sticks, with atomic ingredient consumption/output insertion and session persistence.\n- [x] Connect Survival and Creative block placement/breaking to inventory consumption and drops; reject Adventure/Spectator edits and prevent block loss when inventory is full.
-- [x] Own player state, inventory, and world rules inside WorldSession and commit them atomically with world snapshots.\n- [x] Upgrade world metadata to version 2 while retaining version-1 decoding; legacy worlds receive safe default player data and migrate on their next successful save.
-- [ ] Connect camera look and Android touch/controller input to the player movement model.\n- [ ] Connect terrain streaming/prefetch to the session world; currently unloaded chunks are treated as solid collision boundaries.\n- [x] Add persisted exhaustion accumulation, saturation-before-hunger drain from player movement, and registered apple/bread consumption.\n- [x] Add non-Hardcore respawn with health/vitals reset, position reset, inventory preservation, and Hardcore respawn rejection.\n- [ ] Add timed starvation damage, natural health regeneration, and actual hostile-entity attack events.
-- [ ] Connect inventory and hotbar intents to Android gameplay UI, item pickup/drop entities, and player camera targeting.\n- [ ] Expand the block/item registry beyond the initial stone/dirt/grass set and add block-specific drops.
-- [x] Add end-to-end save/reopen tests for player state, inventory, difficulty, and Hardcore death lock.\n- [ ] Add Android SAF integration coverage for metadata v1-to-v2 migration and process-death recovery.
+- [x] Add a fixed 36-slot player inventory with a nine-slot hotbar, deterministic stack insertion, remainder reporting, take, swap, and versioned encoding.
+- [x] Expose session-owned inventory insert/take/swap and selected-hotbar APIs with Hardcore mutation locks.
+- [x] Add a fixed recipe registry for oak logs → planks and planks → sticks, with atomic ingredient consumption/output insertion and session persistence.
+- [x] Connect Survival and Creative block placement/breaking to inventory consumption and drops; reject Adventure/Spectator edits and prevent block loss when inventory is full.
+- [x] Own player state, inventory, and world rules inside WorldSession and commit them atomically with world snapshots.
+- [x] Upgrade world metadata to version 2 while retaining version-1 decoding; legacy worlds receive safe default player data and migrate on their next successful save.
+- [ ] Connect camera look and Android touch/controller input to the player movement model.
+- [ ] Connect terrain streaming/prefetch to the session world; currently unloaded chunks are treated as solid collision boundaries.
+- [x] Add persisted exhaustion accumulation, saturation-before-hunger drain from player movement, and registered apple/bread consumption.
+- [x] Add non-Hardcore respawn with health/vitals reset, position reset, inventory preservation, and Hardcore respawn rejection.
+- [ ] Add timed starvation damage, natural health regeneration, and actual hostile-entity attack events.
+- [ ] Connect inventory and hotbar intents to Android gameplay UI, item pickup/drop entities, and player camera targeting.
+- [ ] Expand the block/item registry beyond the initial stone/dirt/grass set and add block-specific drops.
+- [x] Add end-to-end save/reopen tests for player state, inventory, difficulty, and Hardcore death lock.
+- [ ] Add Android SAF integration coverage for metadata v1-to-v2 migration and process-death recovery.
 
 WorldSession now owns player state, inventory, and world rules; these values are serialized atomically with the existing generation metadata. Metadata v1 remains readable and upgrades to v2 on the next save. The Rust tests are written but have not been run; Android SAF migration tests, CI, Android build, and device validation remain pending.
