@@ -32,7 +32,10 @@ pub use manifest::{
     WORLD_MANIFEST_HEADER_SIZE, WORLD_MANIFEST_TRAILER_SIZE, WORLD_MANIFEST_V1_HEADER_SIZE,
     WORLD_MANIFEST_V1_VERSION, WORLD_MANIFEST_VERSION,
 };
-pub use metadata::{WorldMetadata, WorldMetadataError, WORLD_FORMAT_VERSION, WORLD_METADATA_SIZE};
+pub use metadata::{
+    WorldMetadata, WorldMetadataError, WORLD_FORMAT_VERSION, WORLD_FORMAT_VERSION_WITH_CONTENT,
+    WORLD_METADATA_SIZE, WORLD_METADATA_WITH_CONTENT_SIZE,
+};
 pub use persistence::{
     load_chunk, load_metadata, load_world, save_chunk, save_dirty_chunks, save_metadata,
     save_world, WorldFile, WorldPersistenceError, WorldStorage,
