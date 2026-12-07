@@ -916,7 +916,7 @@ impl Drop for TerrainRuntime {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustoria_world::WorldFile;
+    use rustoria_world::{WorldFile, WorldMetadata, WorldSession};
 
     fn compact_config() -> StreamingConfig {
         StreamingConfig {
@@ -1479,8 +1479,9 @@ mod tests {
         let expected: Vec<_> = (0..5).map(|x| ChunkPosition { x, z: 0 }).collect();
         for position in expected.iter().copied() {
             runtime
-                .world
-                .insert_chunk(rustoria_world::Chunk::new(position));
+                .session_mut()
+                .insert_chunk(rustoria_world::Chunk::new(position))
+                .unwrap();
         }
 
         assert!(runtime.mesh_queue.enqueue(ChunkPosition { x: 90, z: 0 }));
@@ -1539,6 +1540,7 @@ mod tests {
         }
         let old_center = ChunkPosition::default();
         tick_until_chunk_loaded(&mut runtime, old_center, old_center);
+        runtime.set_block(1, 63, 1, Block::STONE).unwrap();
         let mut storage = TestStorage::default();
         runtime.save_dirty_chunks(&mut storage).unwrap();
 
@@ -1546,10 +1548,51 @@ mod tests {
         runtime.tick(moved_center);
         tick_until_chunk_loaded(&mut runtime, moved_center, moved_center);
 
-        assert!(runtime.world().get_chunk(old_center).is_none());
-        assert!(runtime.world().get_chunk(old_center).is_none());
+        // Only transient mesh/streaming state is evicted; the authoritative
+        // chunk and its saved edit remain in the session.
+        assert!(runtime.world().get_chunk(old_center).is_some());
+        assert!(runtime.mesh(old_center).is_none());
         assert!(runtime.world().get_chunk(moved_center).is_some());
-        assert!(runtime.streaming_lifecycle(old_center).is_none());
+        assert_eq!(runtime.streaming_lifecycle(old_center), None);
+
+        // Returning to the old area reuses its existing chunk and rebuilds
+        // its mesh without generating over the saved edit.
+        for _ in 0..10_000 {
+            runtime.tick(old_center);
+            if runtime.mesh(old_center).is_some() {
+                break;
+            }
+            std::thread::yield_now();
+        }
+        assert!(runtime.mesh(old_center).is_some());
+        assert_eq!(runtime.world().get_block(1, 63, 1), Some(Block::STONE));
+    }
+
+    #[test]
+    fn runtime_reuses_existing_session_chunks_instead_of_regenerating_them() {
+        let position = ChunkPosition::default();
+        let mut session = WorldSession::create(WorldMetadata::default_for_seed(77));
+        session
+            .insert_chunk(rustoria_world::Chunk::new(position))
+            .unwrap();
+        session.edit_block(1, 63, 1, Block::STONE).unwrap();
+        let mut runtime = TerrainRuntime::from_session(session, compact_config(), 8);
+
+        for _ in 0..10_000 {
+            runtime.tick(position);
+            if runtime.mesh(position).is_some() {
+                break;
+            }
+            std::thread::yield_now();
+        }
+
+        assert!(runtime.mesh(position).is_some());
+        assert_eq!(runtime.world().get_block(1, 63, 1), Some(Block::STONE));
+        assert_eq!(
+            runtime.world().get_chunk(position).unwrap().revision(),
+            1,
+            "the existing edited chunk must not be replaced by a generated chunk"
+        );
     }
 
     #[test]
