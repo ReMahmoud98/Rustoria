@@ -639,3 +639,6 @@ Commits: `1212ce3`, `2ad5110`, `bfbaa72`, `2da9e24`, `b81501b`, `b33efe8`, and `
 ## Mod permission contract implementation — 2026-12-07
 
 The mod API now defines a stable nine-bit capability set with unknown-bit rejection and deny-by-default semantics. Manifest format v2 serializes requested capabilities while the reader remains compatible with v1 manifests (v1 maps to no requested capabilities). The loader exposes requested capabilities and accepts only explicit grants that are a subset of the package request. This does not yet enforce permissions at runtime because no WASM engine or host-call bridge has been selected. Treat this as an implemented source contract pending the next batch validation, not as a completed sandbox.
+
+
+The WASM static policy gate now maps imported host functions to manifest-requested capabilities and rejects imports without the corresponding declaration. The capability set includes a dedicated game-state-read bit. This is not runtime authorization: the future WASM host must still enforce the user's granted subset on every host call and apply execution metering.
