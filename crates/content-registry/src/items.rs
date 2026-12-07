@@ -54,6 +54,7 @@ pub enum ItemRegistryError {
     EmptyGrid,
     EmptySlot,
     InvalidHotbar,
+    InvalidSlot,
     NonBlockItem,
 }
 
@@ -212,6 +213,133 @@ impl ContentInventory {
     ) -> Result<(), ItemRegistryError> {
         let definition = registry.item(&item).ok_or(ItemRegistryError::UnknownItem)?;
         self.insert(item, count, definition.max_stack)
+    }
+
+    /// Swaps two inventory slots after validating both indices.
+    pub fn swap_slots(&mut self, first: usize, second: usize) -> Result<(), ItemRegistryError> {
+        if first >= CRAFTING_INVENTORY_SLOTS || second >= CRAFTING_INVENTORY_SLOTS {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        self.slots.swap(first, second);
+        Ok(())
+    }
+
+    /// Moves as much as possible from one slot into an empty or matching slot.
+    /// Returns the number of items moved; no mutation occurs for invalid stacks.
+    pub fn move_stack(
+        &mut self,
+        from: usize,
+        to: usize,
+        registry: &ItemRegistry,
+    ) -> Result<u16, ItemRegistryError> {
+        if from >= CRAFTING_INVENTORY_SLOTS || to >= CRAFTING_INVENTORY_SLOTS || from == to {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        let Some(source) = self.slots[from].as_ref() else {
+            return Err(ItemRegistryError::EmptySlot);
+        };
+        let definition = registry
+            .item(&source.item)
+            .ok_or(ItemRegistryError::UnknownItem)?;
+        if source.count == 0 || source.count > definition.max_stack {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let destination_count = match self.slots[to].as_ref() {
+            Some(destination) if destination.item != source.item => {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            Some(destination) => {
+                if destination.count == 0 || destination.count > definition.max_stack {
+                    return Err(ItemRegistryError::InvalidStack);
+                }
+                destination.count
+            }
+            None => 0,
+        };
+        let moved = source.count.min(definition.max_stack - destination_count);
+        if moved == 0 {
+            return Ok(0);
+        }
+        let mut next_source = source.clone();
+        next_source.count -= moved;
+        let next_destination = match self.slots[to].as_ref() {
+            Some(destination) => Some(CraftingStack {
+                item: destination.item.clone(),
+                count: destination.count + moved,
+            }),
+            None => Some(CraftingStack {
+                item: source.item.clone(),
+                count: moved,
+            }),
+        };
+        self.slots[from] = (next_source.count != 0).then_some(next_source);
+        self.slots[to] = next_destination;
+        Ok(moved)
+    }
+
+    /// Splits an exact amount from a source slot into an empty or matching slot.
+    /// The operation is all-or-nothing and never exceeds the registered stack cap.
+    pub fn split_stack(
+        &mut self,
+        from: usize,
+        to: usize,
+        amount: u16,
+        registry: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        if from >= CRAFTING_INVENTORY_SLOTS || to >= CRAFTING_INVENTORY_SLOTS || from == to {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        if amount == 0 {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let source = self.slots[from]
+            .as_ref()
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        let definition = registry
+            .item(&source.item)
+            .ok_or(ItemRegistryError::UnknownItem)?;
+        if source.count == 0 || source.count > definition.max_stack || amount > source.count {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let destination_count = match self.slots[to].as_ref() {
+            Some(destination) if destination.item != source.item => {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            Some(destination) => destination.count,
+            None => 0,
+        };
+        if destination_count.saturating_add(amount) > definition.max_stack {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let mut next_source = source.clone();
+        next_source.count -= amount;
+        self.slots[from] = (next_source.count != 0).then_some(next_source);
+        self.slots[to] = Some(CraftingStack {
+            item: source.item.clone(),
+            count: destination_count + amount,
+        });
+        Ok(())
+    }
+
+    /// Consumes an exact amount from any slot, clearing it when empty.
+    pub fn consume_slot(&mut self, slot: usize, amount: u16) -> Result<(), ItemRegistryError> {
+        if slot >= CRAFTING_INVENTORY_SLOTS {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        if amount == 0 {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let stack = self.slots[slot]
+            .as_mut()
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        if amount > stack.count {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        stack.count -= amount;
+        if stack.count == 0 {
+            self.slots[slot] = None;
+        }
+        Ok(())
     }
 
     pub fn from_block_slots(
@@ -696,6 +824,48 @@ mod tests {
             ContentInventory::from_snapshot(slots, 2, &content.items),
             Err(ItemRegistryError::UnknownItem)
         );
+    }
+
+    #[test]
+    fn inventory_stack_moves_and_splits_are_bounded_and_atomic() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        let stick = key("rustoria:stick");
+        inventory
+            .insert_registered(stick.clone(), 20, &content.items)
+            .unwrap();
+
+        assert_eq!(inventory.move_stack(0, 1, &content.items), Ok(20));
+        assert!(inventory.slot(0).is_none());
+        assert_eq!(inventory.slot(1).unwrap().count, 20);
+        inventory.split_stack(1, 2, 7, &content.items).unwrap();
+        assert_eq!(inventory.slot(1).unwrap().count, 13);
+        assert_eq!(inventory.slot(2).unwrap().count, 7);
+        assert_eq!(inventory.consume_slot(2, 7), Ok(()));
+        assert!(inventory.slot(2).is_none());
+        assert_eq!(
+            inventory.move_stack(1, CRAFTING_INVENTORY_SLOTS, &content.items),
+            Err(ItemRegistryError::InvalidSlot)
+        );
+    }
+
+    #[test]
+    fn inventory_move_refuses_different_items_without_swapping_or_mutating() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert_registered(key("rustoria:stick"), 3, &content.items)
+            .unwrap();
+        inventory
+            .insert_registered(key("rustoria:dirt"), 4, &content.items)
+            .unwrap();
+        let before = inventory.snapshot_slots();
+
+        assert_eq!(
+            inventory.move_stack(0, 1, &content.items),
+            Err(ItemRegistryError::InvalidStack)
+        );
+        assert_eq!(inventory.snapshot_slots(), before);
     }
 
     #[test]
