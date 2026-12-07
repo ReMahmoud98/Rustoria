@@ -186,7 +186,10 @@ public final class GlesPreviewActivity extends Activity {
         framePumpActive = false;
         Choreographer.getInstance().removeFrameCallback(framePump);
         if (surface != null) {
-            if (renderer != null) surface.queueEvent(renderer::pauseSession);
+            if (renderer != null) {
+                renderer.clearInput();
+                surface.queueEvent(renderer::pauseSession);
+            }
             surface.onPause();
         }
         super.onPause();
@@ -305,6 +308,18 @@ public final class GlesPreviewActivity extends Activity {
                 case 5: if (pressed) resumePressed.set(true); break;
                 default: break;
             }
+        }
+
+        void clearInput() {
+            setMovement(0f, 0f);
+            pendingLookDxMilli.set(0);
+            pendingLookDyMilli.set(0);
+            jumpHeld.set(false);
+            mineHeld.set(false);
+            placeHeld.set(false);
+            pausePressed.set(false);
+            inventoryPressed.set(false);
+            resumePressed.set(false);
         }
 
         /** Runs on the GL thread before GLSurfaceView pauses its context. */
