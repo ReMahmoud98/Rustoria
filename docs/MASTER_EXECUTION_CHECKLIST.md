@@ -11,7 +11,7 @@
 
 1. Continue from the current working branch and inspect the current implementation before changing anything.
 2. Preserve existing working code, save formats, world data, tests, and attribution/license notices.
-3. Implement the game, simulation, world systems, rendering support, content registry, and mod engine in Rust. Keep Android Java/Kotlin limited to platform lifecycle, permissions, document picker/SAF, and the smallest JNI bridge that Android requires.
+3. Implement the game, simulation, world systems, rendering support, and built-in content systems in Rust. Keep Android Java/Kotlin limited to platform lifecycle, permissions, document picker/SAF, and the smallest JNI bridge that Android requires.
 4. Do not claim a feature is complete because a type, stub, preview, or isolated unit test exists. Completion requires integration into the playable game and relevant tests.
 5. Prefer small coherent commits grouped into large planned task batches. Do not rebuild an existing subsystem from scratch.
 6. Do not package an APK during intermediate implementation batches. Run the agreed comprehensive checks at the end of a batch; package an APK only after those checks pass and packaging is explicitly the next step.
@@ -174,23 +174,22 @@
 - [ ] Add projectiles and other entity systems only after core combat and entity lifecycle are stable.
 - [ ] Test entity persistence, chunk boundaries, unload/reload, and deterministic behavior where required.
 
-## Phase 7 — Rustoria Mod Engine
+## Phase 7 — Built-in gameplay systems and Minecraft-like content parity
 
-- [ ] Specify a versioned mod manifest, namespaced IDs, dependency constraints, and compatibility policy.
-- [ ] Choose a safe extension boundary (data-driven packs first; sandboxed executable extensions only with a defined security model).
-- [ ] Implement mod discovery, validation, dependency resolution, ordering, and conflict reporting.
-- [ ] Allow mods to register blocks, items, recipes, entities, assets, and configuration through stable Rust APIs/data schemas.
-- [ ] Add resource-pack and asset override rules with deterministic precedence.
-- [ ] Add save compatibility checks and clear warnings when a world depends on missing mods.
-- [ ] Implement mod profiles per world and reproducible mod lists.
-- [ ] Add install/remove/update flows with staging, integrity checks, rollback, and no partial writes.
-- [ ] Build sample mods and compatibility tests before exposing the system as stable.
+- [ ] Expand the native Rust block/item registries with stable IDs, properties, textures/material keys, drops, hardness, tool requirements, and placement rules.
+- [ ] Implement tools, durability, armor/equipment, weapon/combat item behavior, and material progression as built-in systems.
+- [ ] Expand shaped/shapeless recipes, crafting tables, furnaces, fuel, smelting, storage blocks, and container persistence.
+- [ ] Implement farming, crops, plant growth, animal products, breeding, and food progression.
+- [ ] Implement redstone-like signals, switches, wiring, mechanisms, and automation as native simulation systems where included in the agreed feature scope.
+- [ ] Implement built-in structures, biomes, caves, ores, dimensions, and world-generation features with deterministic versioned generation.
+- [ ] Implement built-in entities, AI, combat, drops, status effects, day/night, and world events.
+- [ ] Store all built-in content definitions and behavior data in Rustoria-owned versioned registries; no external mod manifests, loaders, plugin runtime, or mod profiles.
 
 ## Phase 8 — Android product integration and UI
 
 - [ ] Keep platform glue minimal and route game logic through Rust/JNI.
 - [ ] Complete Android surface, input, lifecycle, storage, permissions, and audio integration.
-- [ ] Build original Rustoria menus: title, world list/create, settings, pause, inventory, crafting, and mod management.
+- [ ] Build original Rustoria menus: title, world list/create, settings, pause, inventory, crafting, and built-in content catalogues.
 - [ ] Implement touch HUD, hotbar, buttons, gestures, and configurable layouts.
 - [ ] Add localization foundations, accessibility sizing, and UI scaling.
 - [ ] Add audio engine integration, music/SFX controls, and focus/lifecycle handling.
@@ -211,7 +210,7 @@
 
 - [ ] Confirm all core gameplay paths work without debug-only shortcuts.
 - [ ] Confirm fresh install, upgrade install, data preservation, world migration, and uninstall/reinstall expectations.
-- [ ] Confirm mod failure recovery and world safety.
+- [ ] Confirm built-in content registry validation, save migration, and world safety.
 - [ ] Audit licenses, notices, original assets, and third-party dependencies.
 - [ ] Produce release build artifacts only after the full validation batch passes.
 - [ ] Publish release notes listing implemented features and known limitations accurately.
