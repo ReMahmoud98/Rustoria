@@ -361,7 +361,10 @@ impl WorldSession {
 
     /// Adds a registered item stack through the Creative catalogue path.
     /// Inventory capacity remains fixed and any remainder is returned.
-    pub fn creative_grant_stack(&mut self, stack: ItemStack) -> Result<ItemStack, WorldSessionError<()>> {
+    pub fn creative_grant_stack(
+        &mut self,
+        stack: ItemStack,
+    ) -> Result<ItemStack, WorldSessionError<()>> {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
