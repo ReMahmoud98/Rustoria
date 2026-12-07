@@ -199,7 +199,7 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 
 ## Current checkpoint
 
-- [x] Reusable bounded direct-buffer mesh transfer is present; Rust packs directly into the Java-owned direct buffer under the session lock with no intermediate full-size Rust upload buffer, and the 1,500,000-byte limit is shared across Rust, JNI, and Java.
+- [x] Reusable bounded direct-buffer mesh transfer is present; Rust packs ten-byte aligned u16 XYZ/RGB records directly into the Java-owned direct buffer under the session lock with no intermediate full-size Rust upload buffer, and the 1,500,000-byte limit is shared across Rust, JNI, and Java.
 - [x] GPU preview residency is limited to the 15 nearest chunks under a 24 MiB VBO budget, with one full replacement slot, transactional deletion, and bounded retired-handle retries.
 - [x] Worker shutdown is cooperative for generation and greedy-mesh work; worker results are backpressured, and mesh-queue overflow triggers a batched authoritative rescan instead of dropping work.
 - [x] Streaming, particle, mesh-queue, save-queue, snapshot, manifest, filesystem, JNI, and SAF input/allocation limits have explicit bounds; SAF snapshot writes are serialized across storage instances.
@@ -209,6 +209,13 @@ This is the source-of-truth checklist for the next implementation passes. Work p
 - [x] CI run `47306293751` also passed formatting, workspace check, Clippy, all Rust tests, Android JVM unit tests, ARMv7/x86_64 native builds, and ELF/JNI export verification after direct-buffer packing changes. APK packaging remained skipped.
 - [ ] No real DocumentsProvider integration, GLES instrumentation, target-device profiling, FPS/RAM measurement, or thermal test has been performed.
 
+
+## Phase F follow-up: 256-high world and packed renderer migration (2026-12-07)
+
+- Expanded chunk data from 16×64×16 to 16×256×16. Chunk codec v2 writes 131,090-byte records and continues to read v1 64-high records by preserving the lower 64 layers and filling the upper 192 layers with air.
+- Bumped terrain algorithm marker to v3 while accepting metadata algorithm versions 1 and 2. Default terrain profile now centers at Y=64 with amplitude16.
+- Greedy meshing uses u16 vertex coordinates, preserving the top-face coordinate Y=256. The GLES upload stream is ten bytes per vertex (six coordinate bytes, three color bytes, one alignment byte) so u16 values remain naturally aligned on ARMv7.
+- Updated SAF/filesystem size guards, worker-memory estimates, and migration regression coverage. Android JVM and native ABI jobs passed on the previous code revision; host Rust CI then stopped at rustfmt-only diffs, which were corrected in the latest commits. Full compile/test results for the 256-high batch are pending the current CI run. No APK packaging was requested or performed.
 
 ## Phase F follow-up: EGL lifecycle source audit (2026-12-04)
 
