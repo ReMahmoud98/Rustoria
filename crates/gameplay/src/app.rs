@@ -264,6 +264,37 @@ mod tests {
     }
 
     #[test]
+    fn external_world_frame_mines_the_supplied_authoritative_world() {
+        let mut controller = GameplayController::new(make_session(true));
+        let mut authoritative = make_session(true).world().clone();
+        let report = controller.frame_with_world(
+            GameFrameInput {
+                touch: TouchFrame {
+                    mine: true,
+                    ..TouchFrame::default()
+                },
+                ..GameFrameInput::default()
+            },
+            0.0,
+            &mut authoritative,
+        );
+
+        assert_eq!(
+            report.interaction,
+            Some(InteractionResult::Success(InteractionOutcome::Mined(
+                Block::DIRT
+            )))
+        );
+        assert_eq!(authoritative.get_block(1, 2, 4), Some(Block::AIR));
+        // The old embedded world is deliberately not consulted or mutated by
+        // frame_with_world; the runtime-owned world is the edit authority.
+        assert_eq!(
+            controller.session().world().get_block(1, 2, 4),
+            Some(Block::DIRT)
+        );
+    }
+
+    #[test]
     fn touch_look_and_movement_are_applied_by_rust_controller() {
         let mut controller = GameplayController::new(make_session(false));
         let report = controller.frame(
