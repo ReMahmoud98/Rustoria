@@ -201,7 +201,7 @@ mod catalogue_tests {
     fn complete_base_catalogue_has_resolved_textures_and_stable_content() {
         let content = BaseGameContent::new();
         assert_eq!(content.blocks.len(), 10);
-        assert_eq!(content.materials.texture_count(), 11);
+        assert_eq!(content.materials.texture_count(), 14);
         assert_eq!(content.materials.material_count(), 9);
         assert_eq!(content.items.item_count(), 16);
         assert_eq!(content.items.recipe_count(), 5);
@@ -212,7 +212,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 3;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 4;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -293,6 +293,19 @@ impl BaseGameContent {
             hash.write_u16(recipe.output_count);
         }
 
+        for (key, tool) in self.items.tools() {
+            hash.write_u8(7);
+            hash.write_key(key);
+            hash.write_u8(match tool.kind {
+                ToolKind::Pickaxe => 1,
+                ToolKind::Axe => 2,
+                ToolKind::Shovel => 3,
+            });
+            hash.write_u16(tool.max_durability);
+            hash.write_u32(tool.mining_speed.to_bits());
+            hash.write_u8(tool.harvest_level);
+        }
+
         ContentFingerprint {
             version: BASE_GAME_CONTENT_VERSION,
             hash: hash.finish(),
@@ -315,6 +328,12 @@ impl FingerprintBuilder {
     fn write_u8(&mut self, value: u8) {
         self.0 ^= value as u64;
         self.0 = self.0.wrapping_mul(Self::PRIME);
+    }
+
+    fn write_u32(&mut self, value: u32) {
+        for byte in value.to_le_bytes() {
+            self.write_u8(byte);
+        }
     }
 
     fn write_u16(&mut self, value: u16) {
