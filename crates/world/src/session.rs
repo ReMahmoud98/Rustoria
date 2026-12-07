@@ -23,6 +23,8 @@ pub enum WorldSessionError<E> {
     WorldEdit(BlockEditError),
     Inventory(InventoryError),
     WorldEditNotAllowed,
+    HardcoreModeImmutable,
+    HardcoreProgressionLocked,
     BlockNotPlaceable { item: ItemId },
     BlockHasNoItem { block: Block },
     InventoryFull,
@@ -79,6 +81,97 @@ impl WorldSession {
 
     pub const fn metadata(&self) -> WorldMetadata {
         self.metadata
+    }
+
+    pub const fn player_state(&self) -> crate::PlayerState {
+        self.metadata.player_state()
+    }
+
+    pub const fn inventory(&self) -> PlayerInventory {
+        self.metadata.inventory()
+    }
+
+    pub const fn rules(&self) -> WorldRules {
+        self.metadata.rules()
+    }
+
+    pub fn set_player_state(
+        &mut self,
+        player_state: crate::PlayerState,
+    ) -> Result<(), WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        let previous = self.metadata.player_state();
+        if previous == player_state {
+            return Ok(());
+        }
+        let mut rules = self.metadata.rules();
+        if previous.is_alive() && !player_state.is_alive() {
+            rules.record_player_death();
+        }
+        self.metadata.set_player_state(player_state);
+        self.metadata.set_rules(rules);
+        self.snapshot_dirty = true;
+        Ok(())
+    }
+
+    pub fn set_inventory(
+        &mut self,
+        inventory: PlayerInventory,
+    ) -> Result<(), WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        if self.metadata.inventory() != inventory {
+            self.metadata.set_inventory(inventory);
+            self.snapshot_dirty = true;
+        }
+        Ok(())
+    }
+
+    /// Replaces non-Hardcore rules while preserving the world's original
+    /// Hardcore choice and any already-recorded Hardcore death lock.
+    pub fn set_world_rules(
+        &mut self,
+        rules: WorldRules,
+    ) -> Result<(), WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        let current = self.metadata.rules();
+        if current.is_hardcore() != rules.is_hardcore() {
+            return Err(WorldSessionError::HardcoreModeImmutable);
+        }
+        if current.is_progression_locked() && !rules.is_progression_locked() {
+            return Err(WorldSessionError::HardcoreProgressionLocked);
+        }
+        if current != rules {
+            self.metadata.set_rules(rules);
+            self.snapshot_dirty = true;
+        }
+        Ok(())
+    }
+
+    /// Applies a player damage event and commits its resulting health/Hardcore
+    /// state with the next world snapshot.
+    pub fn apply_player_damage(
+        &mut self,
+        requested_milli: u16,
+        kind: crate::DamageKind,
+    ) -> Result<crate::DamageOutcome, WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        let mut player_state = self.metadata.player_state();
+        let mut rules = self.metadata.rules();
+        let outcome = player_state.apply_damage(requested_milli, kind, &mut rules);
+        if player_state != self.metadata.player_state() || rules != self.metadata.rules() {
+            self.metadata.set_player_state(player_state);
+            self.metadata.set_rules(rules);
+            self.snapshot_dirty = true;
+        }
+        Ok(outcome)
     }
 
     pub const fn committed_generation(&self) -> u64 {
@@ -156,24 +249,24 @@ impl WorldSession {
     }
 
     
-    /// Places the block represented by one inventory stack.
-    /// Survival consumes one item only after a successful world edit; Creative
-    /// does not consume it. Game-mode permissions are checked by world rules.
+    /// Places a block from the session-owned inventory.
+    /// Survival consumes one item only after a successful edit; Creative does
+    /// not consume it. The session owns both inventory and world rules.
     pub fn place_block_from_inventory(
         &mut self,
-        inventory: &mut PlayerInventory,
         slot: usize,
         x: i32,
         y: usize,
         z: i32,
-        rules: &WorldRules,
     ) -> Result<BlockEditOutcome, WorldSessionError<()>> {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
+        let rules = self.metadata.rules();
         if !rules.can_edit_world() {
             return Err(WorldSessionError::WorldEditNotAllowed);
         }
+        let mut inventory = self.metadata.inventory();
         let stack = inventory.get(slot).ok_or(WorldSessionError::Inventory(
             InventoryError::SlotOutOfRange { slot },
         ))?;
@@ -182,42 +275,33 @@ impl WorldSession {
             .filter(|block| !block.is_air())
             .ok_or(WorldSessionError::BlockNotPlaceable { item: stack.item })?;
         let creative = rules.game_mode().capabilities().unlimited_inventory;
-        let previous_inventory = *inventory;
-
         if !creative {
             inventory
                 .take(slot, 1)
                 .map_err(WorldSessionError::Inventory)?;
         }
 
-        match self.edit_block(x, y, z, block) {
-            Ok(outcome) => {
-                if matches!(outcome, BlockEditOutcome::Unchanged { .. }) {
-                    *inventory = previous_inventory;
-                }
-                Ok(outcome)
-            }
-            Err(error) => {
-                *inventory = previous_inventory;
-                Err(error)
-            }
+        let outcome = self.edit_block(x, y, z, block)?;
+        if matches!(outcome, BlockEditOutcome::Changed { .. }) && !creative {
+            self.metadata.set_inventory(inventory);
+            self.snapshot_dirty = true;
         }
+        Ok(outcome)
     }
 
     /// Breaks a loaded non-air block and stores its registered drop in the
-    /// inventory. If the inventory cannot accept the drop, neither side changes.
-    /// Creative removes blocks without generating an item drop.
+    /// session-owned inventory. A full inventory leaves the block untouched.
+    /// Creative removes blocks without generating a drop.
     pub fn break_block_to_inventory(
         &mut self,
-        inventory: &mut PlayerInventory,
         x: i32,
         y: usize,
         z: i32,
-        rules: &WorldRules,
     ) -> Result<BlockEditOutcome, WorldSessionError<()>> {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
+        let rules = self.metadata.rules();
         if !rules.can_edit_world() {
             return Err(WorldSessionError::WorldEditNotAllowed);
         }
@@ -239,10 +323,10 @@ impl WorldSession {
         }
 
         let creative = rules.game_mode().capabilities().unlimited_inventory;
-        let previous_inventory = *inventory;
+        let mut inventory = self.metadata.inventory();
         if !creative {
-            let item = item_for_block(block)
-                .ok_or(WorldSessionError::BlockHasNoItem { block })?;
+            let item =
+                item_for_block(block).ok_or(WorldSessionError::BlockHasNoItem { block })?;
             let drop = ItemStack::new(item, 1).map_err(|source| {
                 WorldSessionError::Inventory(InventoryError::InvalidStack {
                     slot: crate::PLAYER_INVENTORY_SLOTS,
@@ -253,23 +337,16 @@ impl WorldSession {
                 .insert(drop)
                 .map_err(WorldSessionError::Inventory)?;
             if !remainder.is_empty() {
-                *inventory = previous_inventory;
                 return Err(WorldSessionError::InventoryFull);
             }
         }
 
-        match self.edit_block(x, y, z, Block::AIR) {
-            Ok(outcome) => {
-                if matches!(outcome, BlockEditOutcome::Unchanged { .. }) {
-                    *inventory = previous_inventory;
-                }
-                Ok(outcome)
-            }
-            Err(error) => {
-                *inventory = previous_inventory;
-                Err(error)
-            }
+        let outcome = self.edit_block(x, y, z, Block::AIR)?;
+        if matches!(outcome, BlockEditOutcome::Changed { .. }) && !creative {
+            self.metadata.set_inventory(inventory);
+            self.snapshot_dirty = true;
         }
+        Ok(outcome)
     }
 
     /// Commits a complete immutable generation and acknowledges chunks only after
