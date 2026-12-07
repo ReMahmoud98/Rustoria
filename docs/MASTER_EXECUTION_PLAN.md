@@ -525,3 +525,16 @@ Commits: `aefd67b`, `0dbcf66`, `29fc226`, `714c2b8`, `07920e6`.
 Source commits include `613d54b`, `1896e38`, `2b804f0`, `4c2ab63`, `82f472e`, `161fa27`, `5f27a24`, `1a269f7`, `c26c532`, `f2a4439`, `1cd9c69`, `fe366dc`, `8a8bb5c`, `df50259`, `43c3962`, `6464b73`, `c28a363`, and `5cdc6c5`.
 
 No formatter, compiler, Clippy, Rust tests, Android tests, emulator, device, or APK build was run in this batch. The stable format is now wired through the generation snapshot and gameplay restore path at source level; validation remains deliberately deferred until the project source tasks are complete.
+
+
+### Native runtime committed-world reopen path — 2026-12-07
+
+- Added a bounded restore path to the streaming manager so chunks loaded from persistence enter the normal resident lifecycle without being scheduled for terrain regeneration.
+- Added `TerrainRuntime::restore_world`: it enforces the configured resident-chunk cap, attaches the decoded world before the first tick, and queues initial meshes for restored chunks and loaded neighbors.
+- Added runtime construction from the saved terrain configuration, rather than silently reverting custom worlds to default terrain generation settings.
+- Added `NativeTerrainSession::load_committed_stable` and an explicit legacy-mapping variant. The load path restores player/inventory state, transfers world ownership out of the compatibility session, and installs that world into the authoritative engine runtime.
+- Updated the native generation-save source coverage to reopen the committed stable-key generation through the actual native runtime path. Added source tests for restored resident state and over-capacity rejection.
+
+Source commits: `653c939`, `fe612a3`, `e91051f`, `6d18ada`, `dcea169`, `a8de432`, `e595e38`, `019d41a`, `cb12cfd`, and `d7e1bc1`.
+
+This is source implementation and authored test coverage only. No test/build/check commands have been run, in accordance with the current work order.
