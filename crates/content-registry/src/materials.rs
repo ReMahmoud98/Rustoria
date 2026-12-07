@@ -90,6 +90,8 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
         "rustoria:block_wood_side",
         "rustoria:block_wood_top",
         "rustoria:block_leaves",
+        "rustoria:block_coal_ore",
+        "rustoria:block_iron_ore",
     ];
     for value in texture_keys {
         let key = ContentKey::new(value).map_err(|_| MaterialError::UnknownTexture)?;
@@ -111,6 +113,10 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
         ContentKey::new("rustoria:block_wood_top").map_err(|_| MaterialError::UnknownTexture)?;
     let leaves =
         ContentKey::new("rustoria:block_leaves").map_err(|_| MaterialError::UnknownTexture)?;
+    let coal_ore =
+        ContentKey::new("rustoria:block_coal_ore").map_err(|_| MaterialError::UnknownTexture)?;
+    let iron_ore =
+        ContentKey::new("rustoria:block_iron_ore").map_err(|_| MaterialError::UnknownTexture)?;
 
     registry.register_block_material(
         ContentKey::new("rustoria:stone").map_err(|_| MaterialError::UnknownTexture)?,
@@ -165,6 +171,14 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
             transparent: true,
             emissive: false,
         },
+    )?;
+    registry.register_block_material(
+        ContentKey::new("rustoria:coal_ore").map_err(|_| MaterialError::UnknownTexture)?,
+        BlockMaterial::uniform(coal_ore),
+    )?;
+    registry.register_block_material(
+        ContentKey::new("rustoria:iron_ore").map_err(|_| MaterialError::UnknownTexture)?,
+        BlockMaterial::uniform(iron_ore),
     )?;
     registry.rebuild_atlas()
 }
