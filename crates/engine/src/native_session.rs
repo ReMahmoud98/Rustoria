@@ -57,6 +57,7 @@ pub struct NativeTerrainSession {
     frame_budget: FrameBudgetController,
     frame_metrics: FrameTimeWindow,
     gameplay: GameplayController,
+    metadata: WorldMetadata,
 }
 
 impl NativeTerrainSession {
@@ -79,6 +80,7 @@ impl NativeTerrainSession {
     }
 
     fn from_parts(
+        metadata: WorldMetadata,
         runtime: TerrainRuntime,
         gameplay: GameplayController,
         max_loaded_chunks: usize,
@@ -94,6 +96,7 @@ impl NativeTerrainSession {
             frame_budget: FrameBudgetController::default(),
             frame_metrics: FrameTimeWindow::default(),
             gameplay,
+            metadata,
         }
     }
 
@@ -149,6 +152,7 @@ impl NativeTerrainSession {
             .map_err(NativeGameplayLoadError::Runtime)?;
 
         let session = Self::from_parts(
+            metadata.clone(),
             runtime,
             GameplayController::new(gameplay_session),
             config.max_loaded_chunks,
@@ -274,6 +278,22 @@ impl NativeTerrainSession {
             }
         }
         Ok(manifest)
+    }
+
+    /// Metadata pinned to the currently open world generation.
+    pub fn world_metadata(&self) -> &WorldMetadata {
+        &self.metadata
+    }
+
+    /// Commits the current authoritative runtime world and player state using
+    /// the metadata loaded with this session.
+    pub fn commit_current_world<S: GenerationWorldStorage>(
+        &mut self,
+        storage: &mut S,
+        generation: u64,
+        registry: &BlockRegistry,
+    ) -> Result<WorldManifest, NativeGameplaySaveError<S::Error>> {
+        self.commit_gameplay_save_snapshot(storage, generation, &self.metadata.clone(), registry)
     }
 
     pub fn gameplay_report_state(&self) -> (u64, rustoria_gameplay::PlayerState) {
