@@ -559,3 +559,13 @@ No tests or build checks were run.
 - Added source coverage for cave/ore presence and repeatable output across generated chunks. No test execution or build was performed.
 
 Commits: `cf2a19c`, `19b394a`, `342ddb7`, `243c8e8`, `dce3fb8`, and `edcaab1`.
+
+
+### Deterministic biome layers — 2026-12-07
+
+- Added seed- and coordinate-derived Plains, Forest, and Desert biome regions with a fixed 96-block biome cell size.
+- Desert surfaces and their shallow subsurface use sand; Plains and Forest use grass/dirt. Tree placement is biome-aware: deserts suppress trees, forests use denser placement, and plains use sparse placement.
+- Exported the biome classification API and adjusted terrain source coverage for biome-specific surfaces and canopy/ore variation.
+- Biome classification and placement remain deterministic across chunk generation order; this is source-authored coverage only, not a test result.
+
+Commits: `822f1fe`, `fc4329d`, `ffd5b98`, and `93b06fa`.
