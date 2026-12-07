@@ -743,4 +743,106 @@ mod tests {
             Err(PlayerSaveError::UnsupportedVersion)
         ));
     }
+
+    #[test]
+    fn content_player_save_v4_preserves_block_and_non_block_items() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert_registered(
+                rustoria_content_registry::ContentKey::new("rustoria:stone").unwrap(),
+                12,
+                &content.items,
+            )
+            .unwrap();
+        inventory
+            .insert_registered(
+                rustoria_content_registry::ContentKey::new("rustoria:stick").unwrap(),
+                5,
+                &content.items,
+            )
+            .unwrap();
+        inventory.select_hotbar(3);
+        let player = PlayerState::spawn(Vec3::new(2.5, 8.0, 3.5));
+        let mut survival = SurvivalState::new();
+        survival.apply_damage(3);
+        let save = ContentPlayerSave::new(player, inventory.clone(), 456, survival);
+        let encoded = save.encode().unwrap();
+        assert_eq!(u16::from_le_bytes([encoded[4], encoded[5]]), ContentPlayerSave::VERSION);
+        let restored = ContentPlayerSave::decode(&encoded, &content.items).unwrap();
+        assert_eq!(restored.player, player);
+        assert_eq!(restored.inventory, inventory);
+        assert_eq!(restored.tick, 456);
+        assert_eq!(restored.survival, survival);
+    }
+
+    #[test]
+    fn content_player_save_rejects_unknown_items_and_checksum_damage() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert(
+                rustoria_content_registry::ContentKey::new("example:missing").unwrap(),
+                1,
+                64,
+            )
+            .unwrap();
+        let save = ContentPlayerSave::new(
+            PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)),
+            inventory,
+            0,
+            SurvivalState::new(),
+        );
+        let encoded = save.encode().unwrap();
+        assert_eq!(
+            ContentPlayerSave::decode(&encoded, &content.items),
+            Err(PlayerSaveError::StableInventory(StableInventoryError::UnknownContentKey))
+        );
+
+        let mut valid_inventory = ContentInventory::new();
+        valid_inventory
+            .insert_registered(
+                rustoria_content_registry::ContentKey::new("rustoria:stick").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
+        let mut damaged = ContentPlayerSave::new(
+            PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)),
+            valid_inventory,
+            0,
+            SurvivalState::new(),
+        )
+        .encode()
+        .unwrap();
+        let last = damaged.len() - 5;
+        damaged[last] ^= 0x20;
+        assert_eq!(
+            ContentPlayerSave::decode(&damaged, &content.items),
+            Err(PlayerSaveError::ChecksumMismatch)
+        );
+    }
+
+    #[test]
+    fn content_player_save_converts_only_explicitly_bound_legacy_blocks() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut legacy_inventory = Inventory::new();
+        legacy_inventory.insert(Block::STONE, 7).unwrap();
+        legacy_inventory.select_hotbar(2);
+        let legacy = PlayerSave::new(
+            PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)),
+            legacy_inventory,
+            19,
+        );
+        let migrated = ContentPlayerSave::from_legacy(
+            legacy,
+            &content.blocks,
+            &content.items,
+        )
+        .unwrap();
+        assert_eq!(migrated.inventory.slot(0).unwrap().item.as_str(), "rustoria:stone");
+        assert_eq!(migrated.inventory.selected_hotbar(), 2);
+        assert_eq!(migrated.tick, 19);
+    }
+
 }
