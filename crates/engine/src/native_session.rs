@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig};
+use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig, WorldSession};
 
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
@@ -47,7 +47,27 @@ impl NativeTerrainSession {
             max_loaded_chunks: 96,
             max_generation_jobs: settings.generation_budget_per_tick,
         };
-        let mut runtime = TerrainRuntime::new(seed, config, settings.mesh_budget_per_tick);
+        let runtime = TerrainRuntime::new(seed, config, settings.mesh_budget_per_tick);
+        Self::from_runtime(runtime, config)
+    }
+
+    /// Opens a native terrain view over an already loaded authoritative session.
+    /// The runtime owns that single session; no second World is created.
+    pub fn from_session(session: WorldSession) -> Self {
+        let settings = PerformanceSettings::default();
+        let config = StreamingConfig {
+            view_distance_chunks: settings.render_distance_chunks,
+            preload_margin_chunks: 1,
+            max_loaded_chunks: 96,
+            max_generation_jobs: settings.generation_budget_per_tick,
+        };
+        let runtime =
+            TerrainRuntime::from_session(session, config, settings.mesh_budget_per_tick);
+        Self::from_runtime(runtime, config)
+    }
+
+    fn from_runtime(mut runtime: TerrainRuntime, config: StreamingConfig) -> Self {
+        let settings = PerformanceSettings::default();
         runtime.apply_performance_settings(settings);
         Self {
             runtime,
@@ -61,6 +81,16 @@ impl NativeTerrainSession {
             frame_budget: FrameBudgetController::default(),
             frame_metrics: FrameTimeWindow::default(),
         }
+    }
+
+    /// Read-only access to gameplay state and persistence metadata.
+    pub fn world_session(&self) -> &WorldSession {
+        self.runtime.session()
+    }
+
+    /// Owner-thread mutable access to gameplay operations on the one session.
+    pub fn world_session_mut(&mut self) -> &mut WorldSession {
+        self.runtime.session_mut()
     }
 
     /// Advances streaming, generation, meshing and eviction by one bounded tick.
