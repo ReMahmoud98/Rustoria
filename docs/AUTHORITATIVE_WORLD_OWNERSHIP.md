@@ -51,4 +51,13 @@ The engine coordinator will serialize world access on the simulation owner threa
 
 ## Current implementation status
 
-The decision is recorded, but the refactor is not yet implemented. `GameplayController` currently wraps the old world-owning `GameSession`; it is not yet connected to `TerrainRuntime`. The diagnostic GLES preview is not a playable renderer.
+The first integration slice is now implemented:
+
+- `GameplayWorldAccess` provides scoped reads and owner-routed edits; `TerrainRuntime` implements it through its validated edit API.
+- `GameSession` exposes external-world tick, raycast, mine, place and snapshot methods.
+- `GameplayController::frame_with_world` runs a frame against the supplied world owner.
+- `NativeTerrainSession` owns both the controller and `TerrainRuntime`; its frame path passes the runtime as the authoritative world.
+- Android JNI forwards touch state to that Rust owner and returns player/target state through a reusable direct buffer. The GLES prototype uses the Rust player transform for its camera and draws the raycast target outline.
+- Runtime-backed tests cover streamed-world collision, mining, placement and snapshot construction from the same runtime world.
+
+The migration is not complete. `GameSession` still retains its legacy embedded `World` for compatibility, and old methods can still use it. The snapshot is constructed from the authoritative world, but the native session does not yet commit it through the generation store and verify close/reopen. Rejected edits, neighbor remesh scheduling and dirty-save eviction protection still need dedicated runtime-backed tests. The GLES renderer remains a flat-color prototype with minimal UI, and no physical ARMv7 device test has been performed.
