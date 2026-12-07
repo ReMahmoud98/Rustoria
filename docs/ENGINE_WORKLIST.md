@@ -713,3 +713,16 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [ ] APK, emulator instrumentation execution, physical ARMv7 gameplay, and performance/thermal validation remain separate gates.
 
 **Current status:** the migration utility and inventory stack primitives are CI-validated, but RPLY v4 is not yet the authoritative live gameplay inventory/save path. Do not mark the inventory integration complete until the native session and HUD consume the same ContentInventory.
+
+
+## Content inventory presentation bridge (2026-12-07)
+
+- [x] Added deterministic one-based renderer indices for registered item keys. Index zero is reserved for empty slots; indices are derived from sorted registry keys and are not persisted.
+- [x] Added reverse lookup from renderer index to the active item definition.
+- [x] Added a validated 27-slot presentation snapshot containing item index and count; unknown items and invalid stack counts fail closed.
+- [x] Added tests for deterministic indices across independently constructed catalogues, reverse lookup, empty slots, and unknown-item rejection.
+- [x] Run 1452 / commit 824c691: Rust formatting, workspace check, Clippy, full Rust tests, Android JVM storage/SAF tests, ARMv7/x86_64 native builds, and ELF/JNI export checks passed. APK packaging remained skipped.
+- [ ] Next: carry the content-item index/count snapshot through GameSession and GameplayController, then extend the JNI frame payload and Android HUD to render item identity/texture without falling back to numeric block IDs.
+- [ ] After HUD transport is ready, make ContentInventory authoritative for mining, placing, hotbar selection, crafting, and RPLY v4 save/load in NativeTerrainSession.
+
+**Current status:** renderer identity data is now available as a validated Rust-side snapshot, but the live frame/JNI/HUD still uses the legacy block-ID payload. The v4 inventory migration and renderer bridge are foundations, not yet a completed end-to-end inventory integration.
