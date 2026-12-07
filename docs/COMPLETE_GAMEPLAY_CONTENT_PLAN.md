@@ -1,0 +1,71 @@
+# Rustoria complete gameplay content plan
+
+## Product target
+
+Rustoria is a standalone voxel sandbox game, not a launcher. The long-term goal is a complete, playable survival/creative sandbox with familiar categories of gameplay systems: blocks, items, tools, recipes, inventory, containers, game modes, creatures, world generation, and polished interfaces.
+
+This is a feature-parity direction, not a promise to reproduce Minecraft's proprietary code, art, sounds, names, UI artwork, or other protected assets. Rustoria must use original implementations and original or properly licensed assets. Content definitions should be data-driven so the game can grow without hard-coding UI behavior.
+
+## Implemented foundation in this batch
+
+- Stable `ItemId(u16)` identifiers.
+- A small initial registry for the block types that already exist in the world model: air, stone, dirt, and grass.
+- Explicit display keys/names, stack limits, and optional block mappings.
+- Validated `ItemStack` construction, empty-stack representation, remaining capacity, and safe merge checks.
+- Unit tests added for registry uniqueness, block mapping, stack bounds, and merging.
+
+This is only the first data foundation. It is not yet a complete item set, inventory, crafting system, or player-facing interface. Tests have not been run.
+
+## System architecture target
+
+### Content registry
+- Stable IDs must never be silently reassigned after save files are released.
+- Definitions include localization key, icon/texture asset key, category, maximum stack size, and behavior hooks/data.
+- Block items refer to block definitions; items that are not blocks remain valid inventory objects.
+- Validate all cross-references at load time and reject invalid content safely.
+
+### Inventory and containers
+- Fixed-size player inventory and hotbar slots with bounded storage.
+- Stack split, merge, transfer, pickup, drop, and container interaction are engine operations.
+- UI renders inventory state and sends intents; it must not own a second copy of game rules.
+- Persist item IDs and counts with an explicit inventory format version.
+
+### Recipes and crafting
+- Data-driven shaped and shapeless recipes.
+- Ingredient matching is deterministic and independent of screen layout.
+- Validate missing item IDs, impossible counts, empty outputs, and duplicate recipe identifiers.
+- Crafting UI previews only recipes that the engine confirms can be crafted.
+
+### Game modes
+- Survival: resource collection, crafting progression, health/hunger and normal world interaction.
+- Creative: controlled flight, block placement/removal, and a searchable bounded item catalogue.
+- Adventure: interaction constrained by world-defined permissions and item/tool rules.
+- Spectator: read-only world observation with a dedicated movement policy.
+- Mode permissions are enforced in the engine, not only by hiding UI buttons.
+
+### Presentation and assets
+- Create an original Rustoria visual identity and icon family.
+- Use original or licensed textures, icons, fonts, and audio, with license and attribution records.
+- Keep UI assets compact and atlas-friendly for the ARMv7 memory budget.
+- Support touch controls and readable scaling on small phone displays.
+
+## Delivery order
+
+1. Complete the world session and playable renderer.
+2. Add player controller, collision, block targeting, and block edits.
+3. Expand stable block/item definitions and persistence compatibility.
+4. Implement inventory and hotbar engine logic.
+5. Implement recipe matching, crafting, and container logic.
+6. Implement game-mode capability enforcement and save/load.
+7. Add creatures, survival progression, and additional world content.
+8. Build original UI, icons, textures, and audio around working engine systems.
+9. Validate the full gameplay/save/reopen loop and sustained ARMv7 performance.
+
+## Quality gates
+
+- No UI control may claim an action the engine does not implement.
+- No content ID may change meaning once persisted in user worlds.
+- All registries and inventories must have explicit size and memory bounds.
+- All item, recipe, and mode rules require automated tests.
+- No performance claims without repeatable device measurements.
+- Do not build a release APK until core gameplay, save integrity, and device acceptance gates pass.
