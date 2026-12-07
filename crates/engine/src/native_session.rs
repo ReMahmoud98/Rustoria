@@ -6,7 +6,11 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig, WorldSession};
+use rustoria_world::{
+    Block, BlockEditResult, ChunkPosition, SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason,
+    SaveRequestOutcome, StreamingConfig, WorldSaveKey, WorldSaveQueue, WorldSaveSnapshot,
+    WorldSession, WorldSessionError,
+};
 
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
@@ -23,6 +27,13 @@ const MAX_PENDING_GPU_REMOVALS: usize = MAX_GPU_RESIDENT_CHUNKS;
 const _: () =
     assert!((MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK <= MAX_GPU_MESH_BYTES);
 
+/// Immutable payload and scheduler ticket for one background save.
+#[derive(Debug)]
+pub struct NativeSaveTicket {
+    pub job: SaveJob,
+    pub snapshot: WorldSaveSnapshot,
+}
+
 /// One native world session. All methods require exclusive mutable access,
 /// which makes the owning-thread rule explicit and avoids cross-thread world
 /// mutation from Java or GLES callbacks.
@@ -35,6 +46,7 @@ pub struct NativeTerrainSession {
     pending_gpu_removals: VecDeque<ChunkPosition>,
     frame_budget: FrameBudgetController,
     frame_metrics: FrameTimeWindow,
+    save_queue: WorldSaveQueue,
 }
 
 impl NativeTerrainSession {
@@ -79,6 +91,9 @@ impl NativeTerrainSession {
             pending_gpu_removals: VecDeque::with_capacity(MAX_PENDING_GPU_REMOVALS),
             frame_budget: FrameBudgetController::default(),
             frame_metrics: FrameTimeWindow::default(),
+            // Each native session currently owns one world. The app-level
+            // storage executor serializes commits across sessions.
+            save_queue: WorldSaveQueue::new(1),
         }
     }
 
@@ -90,6 +105,59 @@ impl NativeTerrainSession {
     /// Owner-thread mutable access to gameplay operations on the one session.
     pub fn world_session_mut(&mut self) -> &mut WorldSession {
         self.runtime.session_mut()
+    }
+
+    /// Requests a bounded save for this native session's single world.
+    /// Repeated requests coalesce and higher-priority Pause/Close requests win.
+    pub fn request_save(
+        &mut self,
+        reason: SaveReason,
+    ) -> Result<SaveRequestOutcome, SaveQueueError> {
+        self.save_queue.request(WorldSaveKey(1), reason)
+    }
+
+    /// Reserves the next save and captures its immutable payload on the owner thread.
+    pub fn prepare_next_save(
+        &mut self,
+    ) -> Result<Option<NativeSaveTicket>, WorldSessionError<()>> {
+        let Some(job) = self.save_queue.take_next() else {
+            return Ok(None);
+        };
+        match self.runtime.session().prepare_save_snapshot() {
+            Ok(Some(snapshot)) => Ok(Some(NativeSaveTicket { job, snapshot })),
+            Ok(None) => {
+                let _ = self.save_queue.finish(job, true);
+                Ok(None)
+            }
+            Err(error) => {
+                let _ = self.save_queue.finish(job, false);
+                Err(error)
+            }
+        }
+    }
+
+    /// Completes a background commit on the owner thread. Successful snapshots
+    /// are acknowledged only after the worker reports manifest publication.
+    /// If gameplay changed during I/O, a coalesced follow-up autosave is queued.
+    pub fn finish_save(
+        &mut self,
+        ticket: NativeSaveTicket,
+        succeeded: bool,
+    ) -> Result<SaveFinishOutcome, SaveQueueError> {
+        if succeeded
+            && !self
+                .runtime
+                .session_mut()
+                .acknowledge_saved_snapshot(&ticket.snapshot)
+        {
+            let _ = self.save_queue.finish(ticket.job, false);
+            return Err(SaveQueueError::StaleCompletion);
+        }
+        if succeeded && self.runtime.session().is_dirty() {
+            self.save_queue
+                .request(WorldSaveKey(1), SaveReason::Autosave)?;
+        }
+        self.save_queue.finish(ticket.job, succeeded)
     }
 
     /// Advances streaming, generation, meshing and eviction by one bounded tick.
@@ -296,6 +364,38 @@ impl NativeTerrainSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_save_queue_upgrades_priority_and_preserves_edits_during_io() {
+        let mut session = NativeTerrainSession::new(31);
+        let position = ChunkPosition { x: 0, z: 0 };
+        session
+            .world_session_mut()
+            .insert_chunk(crate::world::Chunk::new(position))
+            .unwrap();
+        session.request_save(SaveReason::Autosave).unwrap();
+        session.request_save(SaveReason::Close).unwrap();
+
+        let first = session.prepare_next_save().unwrap().unwrap();
+        assert_eq!(first.job.reason, SaveReason::Close);
+        assert_eq!(first.snapshot.generation, 1);
+
+        // This edit happens after capture, while the worker would be committing.
+        session
+            .world_session_mut()
+            .edit_block(1, 4, 1, Block::STONE)
+            .unwrap();
+        let finished = session.finish_save(first, true).unwrap();
+        assert!(finished.follow_up_queued);
+
+        let second = session.prepare_next_save().unwrap().unwrap();
+        assert_eq!(second.job.reason, SaveReason::Autosave);
+        assert_eq!(second.snapshot.generation, 2);
+        assert!(session.world_session().is_dirty());
+        assert!(session.finish_save(second, false).unwrap().succeeded == false);
+        assert!(session.world_session().is_dirty());
+        assert!(session.save_queue.is_idle());
+    }
 
     #[test]
     fn records_valid_rendered_frame_intervals_and_ignores_invalid_ones() {
