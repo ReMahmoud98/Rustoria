@@ -279,6 +279,33 @@ mod tests {
         assert_eq!(storage.list_chunks().unwrap(), Vec::<ChunkPosition>::new());
     }
     #[test]
+    fn filesystem_adapter_reads_legacy_chunk_for_height_migration() {
+        let directory = temporary_world_directory();
+        fs::create_dir_all(directory.join("chunks")).unwrap();
+        let position = ChunkPosition { x: -1, z: 2 };
+        let mut legacy = vec![0_u8; LEGACY_CHUNK_ENCODED_SIZE];
+        legacy[0..4].copy_from_slice(b"RSTC");
+        legacy[4..6].copy_from_slice(&1_u16.to_le_bytes());
+        legacy[6..10].copy_from_slice(&position.x.to_le_bytes());
+        legacy[10..14].copy_from_slice(&position.z.to_le_bytes());
+        legacy[14..18].copy_from_slice(&(crate::LEGACY_CHUNK_BLOCK_COUNT as u32).to_le_bytes());
+        fs::write(
+            directory.join("chunks").join("chunk_-1_2.rstc"),
+            legacy,
+        )
+        .unwrap();
+
+        let mut storage = FsWorldStorage::new(&directory);
+        let bytes = storage.read(WorldFile::Chunk(position)).unwrap().unwrap();
+        let migrated = Chunk::from_bytes(&bytes).unwrap();
+        assert_eq!(migrated.position(), position);
+        assert_eq!(migrated.get(0, 64, 0), Some(crate::Block::AIR));
+        assert_eq!(migrated.to_bytes().len(), CHUNK_ENCODED_SIZE);
+
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
     fn filesystem_adapter_reads_legacy_metadata_for_safe_migration() {
         let directory = temporary_world_directory();
         fs::create_dir_all(&directory).unwrap();
