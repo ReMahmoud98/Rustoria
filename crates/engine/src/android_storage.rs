@@ -432,16 +432,16 @@ pub(crate) fn load_or_create_native_session<'local>(
     seed: u64,
 ) -> Result<NativeTerrainSession, String> {
     let mut backend = JniGenerationWorldStorage::new(env, storage);
-    let has_manifest = backend
-        .read_committed_manifest()
-        .map_err(|error| error.to_string())?
-        .is_some();
-    if !has_manifest {
-        return Ok(NativeTerrainSession::new(seed));
-    }
-    NativeTerrainSession::load_committed_stable(&mut backend, &BlockRegistry::new())
-        .map(|(_, session)| session)
-        .map_err(|error| format!("{error:?}"))
+    let loaded = backend.with_transaction(|backend| {
+        let has_manifest = backend.read_committed_manifest()?.is_some();
+        if !has_manifest {
+            return Ok(None);
+        }
+        NativeTerrainSession::load_committed_stable(backend, &BlockRegistry::new())
+            .map(|(_, session)| Some(session))
+            .map_err(|error| format!("{error:?}"))
+    })?;
+    loaded.map_or_else(|| Ok(NativeTerrainSession::new(seed)), Ok)
 }
 
 /// Commits the current native session through the SAF generation transaction.
