@@ -4,7 +4,7 @@
 >
 > Repository: `ReMahmoud98/Rustoria`  
 > Working branch: `rustoria/continuous-world-performance`  
-> Current implementation reviewed through commit `b988104e5eb487e4f57c414f5f71d36b5ef902a3` (2026-12-07)  
+> Current implementation reviewed through commit `a32b6932cfc726fcd246d00a32784eb43703125d` (2026-12-07)  
 > Product: a playable Minecraft-like voxel sandbox game, not a launcher.
 
 ## Working rules
