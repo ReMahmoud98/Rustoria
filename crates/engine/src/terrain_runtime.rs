@@ -433,7 +433,8 @@ impl TerrainRuntime {
         // worker may also hold one result blocked on publication. Reserve for
         // both bounded groups, not for every queued input job.
         let mesh_jobs = self.mesh_jobs_in_flight.len();
-        let mesh_snapshot_bytes = mesh_jobs.saturating_mul(ESTIMATED_CHUNK_PAYLOAD_BYTES.saturating_mul(5));
+        let mesh_snapshot_bytes = mesh_jobs
+            .saturating_mul(ESTIMATED_CHUNK_PAYLOAD_BYTES.saturating_mul(5));
         let active_mesh_results = mesh_jobs.min(MOBILE_MESH_WORKERS.saturating_mul(2));
         let mesh_result_bytes = active_mesh_results.saturating_mul(ESTIMATED_MESH_RESULT_BYTES);
         let worker_payload_bytes = self
