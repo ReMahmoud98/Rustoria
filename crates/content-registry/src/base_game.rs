@@ -5,7 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::items::{ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient, ToolDefinition, ToolKind};
+use crate::items::{CraftingStack, ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient, ToolDefinition, ToolKind};
 use crate::materials::{register_base_materials, MaterialRegistry};
 use crate::BlockRegistry;
 use crate::ContentKey;
@@ -126,6 +126,22 @@ mod tests {
             registry.drop_for_block(&key("stone")).map(ContentKey::as_str),
             Some("rustoria:stone")
         );
+    }
+
+    #[test]
+    fn pickaxe_recipes_resolve_to_non_stackable_tools_with_tiered_stats() {
+        let mut registry = ItemRegistry::new();
+        register_base_game_items(&mut registry).unwrap();
+        for (material, expected) in [("planks", "wooden_pickaxe"), ("stone", "stone_pickaxe"), ("raw_iron", "iron_pickaxe")] {
+            let mut grid: [Option<CraftingStack>; 9] = std::array::from_fn(|_| None);
+            grid[0] = Some(CraftingStack { item: key(material), count: 3 });
+            grid[1] = Some(CraftingStack { item: key("stick"), count: 2 });
+            let recipe = registry.match_shapeless(&grid).unwrap();
+            assert_eq!(recipe.output_item.as_str(), format!("rustoria:{expected}"));
+            assert_eq!(recipe.output_count, 1);
+            assert_eq!(registry.item(&recipe.output_item).unwrap().max_stack, 1);
+            assert_eq!(registry.tool(&recipe.output_item).unwrap().kind, ToolKind::Pickaxe);
+        }
     }
 
     #[test]
