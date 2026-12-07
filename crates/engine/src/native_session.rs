@@ -9,7 +9,9 @@ use std::collections::{HashMap, VecDeque};
 use rustoria_content_registry::BlockRegistry;
 use rustoria_gameplay::session::{AtomicSaveBuildError, GameSession};
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
-use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig, World, WorldMetadata, WorldSnapshot};
+use rustoria_world::{
+    Block, BlockEditResult, ChunkPosition, StreamingConfig, World, WorldMetadata, WorldSnapshot,
+};
 
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
