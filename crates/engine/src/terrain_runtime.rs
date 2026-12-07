@@ -902,14 +902,8 @@ mod tests {
             ChunkPosition::default(),
         );
 
-        let result = GameplayWorldAccess::edit_block(
-            &mut runtime,
-            1,
-            1,
-            1,
-            Block::GRASS,
-        )
-        .unwrap();
+        let result =
+            GameplayWorldAccess::edit_block(&mut runtime, 1, 1, 1, Block::GRASS).unwrap();
         assert!(matches!(
             result,
             rustoria_world::BlockEditOutcome::Changed {
