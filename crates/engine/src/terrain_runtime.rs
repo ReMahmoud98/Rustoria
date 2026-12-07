@@ -574,7 +574,9 @@ impl TerrainRuntime {
             && !self.mesh_queue.is_full()
         {
             let position = self.full_mesh_rescan_positions[self.full_mesh_rescan_cursor];
-            self.mesh_queue.enqueue(position);
+            if self.streaming.lifecycle(position).is_some() {
+                self.mesh_queue.enqueue(position);
+            }
             self.full_mesh_rescan_cursor += 1;
         }
         if self.full_mesh_rescan_cursor >= self.full_mesh_rescan_positions.len() {
