@@ -9,9 +9,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rustoria_mod_api::{ModApiVersion, ModError, ModPhase, RustoriaMod};
+use rustoria_mod_manifest::{ManifestError, ModManifest};
 
 pub const MAX_REGISTERED_MODS: usize = 512;
-use rustoria_mod_manifest::{ManifestError, ModManifest};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LoaderError {
@@ -20,6 +20,7 @@ pub enum LoaderError {
     TooManyMods,
     UnknownModInstance,
     DuplicateModInstance,
+    MissingModInstance,
     MissingDependency,
     DependencyCycle,
     ApiMismatch,
@@ -71,6 +72,37 @@ impl ModRegistry {
             if !seen.insert(id) {
                 return Err(LoaderError::DuplicateModInstance);
             }
+        }
+        if self.manifests.keys().any(|id| !seen.contains(id.as_str())) {
+            return Err(LoaderError::MissingModInstance);
+        }
+        Ok(())
+    }
+
+    /// Dispatches a lifecycle phase in deterministic dependency-first order.
+    ///
+    /// The supplied instances must match the registered manifests exactly:
+    /// unknown, duplicate, or absent runtime instances are rejected before
+    /// the first callback runs.
+    pub fn dispatch_registered_phase(
+        &self,
+        mods: &mut [&mut dyn RustoriaMod],
+        phase: ModPhase,
+    ) -> Result<(), LoaderError> {
+        let identities: Vec<&dyn RustoriaMod> = mods
+            .iter()
+            .map(|game_mod| &**game_mod as &dyn RustoriaMod)
+            .collect();
+        self.validate_instances(&identities)?;
+
+        for id in self.dependency_order()? {
+            let index = mods
+                .iter()
+                .position(|game_mod| game_mod.id().as_str() == id)
+                .ok_or(LoaderError::MissingModInstance)?;
+            mods[index]
+                .on_phase(phase)
+                .map_err(LoaderError::ModCallback)?;
         }
         Ok(())
     }
@@ -144,7 +176,7 @@ mod tests {
         }
     }
 
-    struct TestMod(&'static str);
+    struct TestMod(&'static str, Option<std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>>);
 
     impl RustoriaMod for TestMod {
         fn id(&self) -> rustoria_mod_api::ModId {
@@ -152,6 +184,9 @@ mod tests {
         }
 
         fn on_phase(&mut self, _phase: ModPhase) -> Result<(), ModError> {
+            if let Some(order) = &self.1 {
+                order.borrow_mut().push(self.0);
+            }
             Ok(())
         }
     }
@@ -159,7 +194,7 @@ mod tests {
     #[test]
     fn rejects_runtime_instance_without_registered_manifest() {
         let registry = ModRegistry::new();
-        let game_mod = TestMod("unregistered");
+        let game_mod = TestMod("unregistered", None);
         let instances: [&dyn RustoriaMod; 1] = [&game_mod];
         assert_eq!(
             registry.validate_instances(&instances),
@@ -171,13 +206,41 @@ mod tests {
     fn rejects_duplicate_runtime_instances() {
         let mut registry = ModRegistry::new();
         registry.register_manifest(manifest("base", &[])).unwrap();
-        let first = TestMod("base");
-        let second = TestMod("base");
+        let first = TestMod("base", None);
+        let second = TestMod("base", None);
         let instances: [&dyn RustoriaMod; 2] = [&first, &second];
         assert_eq!(
             registry.validate_instances(&instances),
             Err(LoaderError::DuplicateModInstance)
         );
+    }
+
+    #[test]
+    fn rejects_missing_runtime_instance() {
+        let mut registry = ModRegistry::new();
+        registry.register_manifest(manifest("base", &[])).unwrap();
+        let instances: [&dyn RustoriaMod; 0] = [];
+        assert_eq!(
+            registry.validate_instances(&instances),
+            Err(LoaderError::MissingModInstance)
+        );
+    }
+
+    #[test]
+    fn lifecycle_dispatch_uses_dependency_order_not_input_order() {
+        let mut registry = ModRegistry::new();
+        registry.register_manifest(manifest("addon", &["base"])).unwrap();
+        registry.register_manifest(manifest("base", &[])).unwrap();
+
+        let order = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let mut addon = TestMod("addon", Some(order.clone()));
+        let mut base = TestMod("base", Some(order.clone()));
+        let mut instances: [&mut dyn RustoriaMod; 2] = [&mut addon, &mut base];
+
+        registry
+            .dispatch_registered_phase(&mut instances, ModPhase::Init)
+            .unwrap();
+        assert_eq!(*order.borrow(), vec!["base", "addon"]);
     }
 
     #[test]
