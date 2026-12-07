@@ -99,6 +99,7 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
             Java_dev_rustoria_app_NativeTerrainBridge_nativeSetPlayerViewRotation
             Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerPose
+            Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerViewDirection
             Java_dev_rustoria_app_NativeTerrainBridge_nativeStepPlayerMovement
             Java_dev_rustoria_app_NativeTerrainBridge_nativePrepareSave
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitSaveSnapshot
@@ -180,6 +181,7 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
             Java_dev_rustoria_app_NativeTerrainBridge_nativeSetPlayerViewRotation
             Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerPose
+            Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerViewDirection
             Java_dev_rustoria_app_NativeTerrainBridge_nativeStepPlayerMovement
             Java_dev_rustoria_app_NativeTerrainBridge_nativePrepareSave
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitSaveSnapshot
