@@ -163,10 +163,91 @@ impl TerrainGenerator {
             }
         }
 
+        self.generate_trees(&mut chunk, position, origin_x, origin_z);
+
         if cancellation.is_some_and(GenerationCancellationToken::is_cancelled) {
             return Err(TerrainGenerationError::Cancelled);
         }
         Ok(chunk)
+    }
+
+    /// Places deterministic trees from absolute world coordinates. Candidate
+    /// cells are scanned beyond chunk edges so trunks and canopies are identical
+    /// regardless of which neighboring chunk is generated first.
+    fn generate_trees(
+        &self,
+        chunk: &mut Chunk,
+        position: ChunkPosition,
+        origin_x: i32,
+        origin_z: i32,
+    ) {
+        const TREE_CELL: i32 = 8;
+        let min_grid_x = origin_x.saturating_sub(TREE_CELL).div_euclid(TREE_CELL);
+        let max_grid_x = origin_x
+            .saturating_add(CHUNK_WIDTH as i32)
+            .saturating_add(TREE_CELL)
+            .div_euclid(TREE_CELL);
+        let min_grid_z = origin_z.saturating_sub(TREE_CELL).div_euclid(TREE_CELL);
+        let max_grid_z = origin_z
+            .saturating_add(CHUNK_DEPTH as i32)
+            .saturating_add(TREE_CELL)
+            .div_euclid(TREE_CELL);
+
+        for grid_z in min_grid_z..=max_grid_z {
+            for grid_x in min_grid_x..=max_grid_x {
+                let mixed = self.seed
+                    ^ (grid_x as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93)
+                    ^ (grid_z as u64).wrapping_mul(0xA5A3_564E_27F8_862B);
+                let hash = splitmix64(mixed);
+                if hash % 7 != 0 {
+                    continue;
+                }
+
+                let Some(tree_x) = grid_x
+                    .checked_mul(TREE_CELL)
+                    .and_then(|base| base.checked_add(1 + ((hash >> 8) % 6) as i32))
+                else {
+                    continue;
+                };
+                let Some(tree_z) = grid_z
+                    .checked_mul(TREE_CELL)
+                    .and_then(|base| base.checked_add(1 + ((hash >> 16) % 6) as i32))
+                else {
+                    continue;
+                };
+                let surface = usize::from(self.height_at(tree_x, tree_z));
+                if surface + 6 >= CHUNK_HEIGHT {
+                    continue;
+                }
+
+                for y in surface + 1..=surface + 4 {
+                    set_chunk_world_block(chunk, position, tree_x, y, tree_z, Block::LOG);
+                }
+
+                for dy in [3usize, 4, 5] {
+                    let radius = if dy == 3 { 2 } else if dy == 4 { 2 } else { 1 };
+                    for dz in -(radius as i32)..=radius as i32 {
+                        for dx in -(radius as i32)..=radius as i32 {
+                            if radius == 2 && dx.abs() == 2 && dz.abs() == 2 {
+                                continue;
+                            }
+                            let Some(x) = tree_x.checked_add(dx) else {
+                                continue;
+                            };
+                            let Some(z) = tree_z.checked_add(dz) else {
+                                continue;
+                            };
+                            let y = surface + dy;
+                            if ChunkPosition::from_block(x, z) == position
+                                && chunk.get_world(x, y, z).is_some_and(Block::is_air)
+                            {
+                                set_chunk_world_block(chunk, position, x, y, z, Block::LEAVES);
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     fn lattice_value(&self, grid_x: i32, grid_z: i32) -> i32 {
@@ -178,6 +259,21 @@ impl TerrainGenerator {
         let hashed = splitmix64(mixed);
         ((hashed >> 53) as i32) - 1024
     }
+}
+
+fn set_chunk_world_block(
+    chunk: &mut Chunk,
+    position: ChunkPosition,
+    world_x: i32,
+    y: usize,
+    world_z: i32,
+    block: Block,
+) {
+    if ChunkPosition::from_block(world_x, world_z) != position {
+        return;
+    }
+    let (local_x, local_z) = ChunkPosition::local_block(world_x, world_z);
+    chunk.set(local_x, y, local_z, block);
 }
 
 fn splitmix64(mut value: u64) -> u64 {
@@ -244,6 +340,35 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn generated_tree_features_are_deterministic_and_use_registered_blocks() {
+        let generator = TerrainGenerator::new(0x5452_4545_535F_5255);
+        let mut found_log = false;
+        let mut found_leaves = false;
+        for chunk_z in -4..4 {
+            for chunk_x in -4..4 {
+                let position = ChunkPosition {
+                    x: chunk_x,
+                    z: chunk_z,
+                };
+                let first = generator.generate_chunk(position).unwrap();
+                let second = generator.generate_chunk(position).unwrap();
+                for y in 0..CHUNK_HEIGHT {
+                    for z in 0..CHUNK_DEPTH {
+                        for x in 0..CHUNK_WIDTH {
+                            let block = first.get(x, y, z);
+                            assert_eq!(block, second.get(x, y, z));
+                            found_log |= block == Some(Block::LOG);
+                            found_leaves |= block == Some(Block::LEAVES);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(found_log);
+        assert!(found_leaves);
     }
 
     #[test]
