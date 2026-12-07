@@ -99,6 +99,7 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
             Java_dev_rustoria_app_NativeTerrainBridge_nativeTick
             Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayFrame
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingState
             Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryToCrafting
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnCraftingSlot
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnAllCrafting
@@ -196,7 +197,8 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
             Java_dev_rustoria_app_NativeTerrainBridge_nativeTick
-            Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryToCrafting
+
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingState            Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryToCrafting
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnCraftingSlot
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnAllCrafting
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftOne
