@@ -55,6 +55,7 @@ A practical API shape for the integration is:
 
 - `TerrainRuntime::tick(&mut self, session: &mut WorldSession, center)`
 - `TerrainRuntime::set_block(&mut self, session: &mut WorldSession, ...)` or an equivalent orchestration method that delegates the edit to `WorldSession`
+- `WorldSession::edit_block_with_impact(...)` returns the authoritative `BlockEditResult`; `TerrainRuntime` must enqueue that result's changed chunk and loaded-neighbor remesh positions without editing a second world.
 - `NativeTerrainSession { session: WorldSession, terrain: TerrainRuntime, ... }`
 
 Exact signatures may change after implementation-level borrow checking; the ownership invariant must not.
