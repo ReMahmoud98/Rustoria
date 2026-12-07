@@ -549,3 +549,13 @@ This is source implementation and authored test coverage only. No test/build/che
 Commits: `0bece97`, `38313e7`, `4ade0b5`, `9f7ee9c`, `741d02b`.
 
 No tests or build checks were run.
+
+
+### Underground terrain and resource deposits — 2026-12-07
+
+- Added stable built-in block IDs and registry entries for coal ore and iron ore, with original Rustoria material identifiers and renderer palette entries.
+- Terrain generation now carves deterministic underground chambers using sparse integer-only 3D cellular noise while protecting the bedrock floor and surface/dirt layers.
+- Added deterministic sparse coal and iron deposits based on absolute world coordinates and seed, so generation order and chunk boundaries do not affect placement.
+- Added source coverage for cave/ore presence and repeatable output across generated chunks. No test execution or build was performed.
+
+Commits: `cf2a19c`, `19b394a`, `342ddb7`, `243c8e8`, `dce3fb8`, and `edcaab1`.
