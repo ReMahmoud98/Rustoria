@@ -594,3 +594,16 @@ This is a permission-contract milestone only. No WASM runtime is linked and no m
 ## WASM import permission enforcement (2026-12-07)
 
 Extended the mod permission batch so the declared manifest request is checked against each imported Rustoria host function before a package is admitted or its module binary is revalidated. `get_tick`, `log`, `random_u32`, and content registration imports map to explicit capability bits; missing capability requests fail closed. Added a dedicated game-state-read capability. This remains static import validation only: it does not meter instructions, enforce grants at runtime, or execute WASM. Source tests were added but intentionally deferred to the next batch validation.
+
+
+## Batch validation checkpoint — mod permissions (2026-12-07)
+
+CI run `47788558461` executed after the first permission implementation batch:
+
+- `cargo fmt --check` failed only on formatting in the three new/modified mod API, manifest, and loader files. Those exact rustfmt changes were applied, and the follow-up test fixture was corrected to contain the actual WASM magic/version bytes rather than escaped backslash characters.
+- Android JVM storage/SAF unit tests passed in that run.
+- Android ARMv7 and x86_64 native ABI/ELF/JNI checks passed in that run.
+- Workspace check, Clippy, and Rust tests were skipped because the formatting step failed first.
+- APK packaging was skipped as required.
+
+The formatting and fixture corrections are now committed after that run. No subsequent CI run is currently associated with the latest HEAD, so Rust compilation and unit-test status for the permission batch remain unverified. The next planned validation should run formatting, workspace check, Clippy, and tests together; no APK/device test is authorized by this checkpoint.
