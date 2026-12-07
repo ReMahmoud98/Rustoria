@@ -219,5 +219,4 @@ mod tests {
             CHUNK_FORMAT_VERSION
         );
     }
-
 }
