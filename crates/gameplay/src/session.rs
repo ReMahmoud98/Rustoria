@@ -616,7 +616,7 @@ mod tests {
         let mut game = session();
         assert_eq!(game.target_block(5.0).unwrap().position, [1, 2, 4]);
         assert_eq!(game.mine_target(5.0), Ok(Block::DIRT));
-        assert_eq!(game.world.get_block(1, 2, 4), Some(Block::AIR));
+        assert_eq!(game.world().get_block(1, 2, 4), Some(Block::AIR));
         assert_eq!(game.inventory.slot(0).unwrap().block, Block::DIRT);
     }
 
@@ -814,7 +814,7 @@ mod tests {
         game.player.position.x = 1.0;
         let placed = game.place_selected(5.0).unwrap();
         assert_eq!(placed, [1, 2, 3]);
-        assert_eq!(game.world.get_block(1, 2, 3), Some(Block::DIRT));
+        assert_eq!(game.world().get_block(1, 2, 3), Some(Block::DIRT));
         assert!(game.inventory.selected_stack().is_empty());
     }
 }
