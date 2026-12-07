@@ -30,6 +30,6 @@ The active workspace excludes the former mod API, manifest, and loader crates. T
 
 
 ## Resource drops
-The base ItemRegistry now owns deterministic block-to-item drop overrides. Ordinary blocks fall back to their registered placeable item, while coal ore and iron ore yield the distinct non-placeable resources `rustoria:raw_coal` and `rustoria:raw_iron`. These mappings are included in base content fingerprint version 3; renderer presentation IDs remain transient and are not saved.
+The base ItemRegistry now owns deterministic block-to-item drop overrides. Ordinary blocks fall back to their registered placeable item, while coal ore and iron ore yield the distinct non-placeable resources `rustoria:raw_coal` and `rustoria:raw_iron`. These mappings and the built-in pickaxe tool statistics are included in base content fingerprint version 4; renderer presentation IDs remain transient and are not saved.
 
-Tool classes, block hardness/mining progress, durability persistence, and furnace processing are still planned work. Durability must be introduced with an explicit compatible save-format migration rather than attached only to transient Android state.
+Wooden, stone, and iron pickaxe definitions and starter recipes now live in the Rust item registry, including mining-speed, harvest-level, and maximum-durability metadata. Actual per-instance wear, block hardness/mining progress, and durability persistence remain planned; durability must be introduced with an explicit compatible save-format migration rather than attached only to transient Android state.
