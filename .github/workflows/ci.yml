@@ -47,7 +47,7 @@ jobs:
           gradle-version: "8.9"
 
       - name: Run Android storage transaction unit tests and compile SAF instrumentation
-        run: gradle --no-daemon :android:app:testDebugUnitTest :android:app:compileDebugAndroidTestJavaWithJavac
+        run: gradle --no-daemon :android:app:testDebugUnitTest :android:app:compileDebugJavaWithJavac :android:app:compileDebugAndroidTestJavaWithJavac
 
   android-native-check:
     name: Android ARMv7 and x86_64 native ABI checks (no APK)
@@ -98,6 +98,7 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
             Java_dev_rustoria_app_NativeTerrainBridge_nativeTick
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayFrame
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUploadInto
             Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeMeshUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseMeshUpload
