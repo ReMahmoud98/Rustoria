@@ -32,10 +32,7 @@ pub use manifest::{
     WORLD_MANIFEST_HEADER_SIZE, WORLD_MANIFEST_TRAILER_SIZE, WORLD_MANIFEST_V1_HEADER_SIZE,
     WORLD_MANIFEST_V1_VERSION, WORLD_MANIFEST_VERSION,
 };
-pub use metadata::{
-    WorldMetadata, WorldMetadataError, TERRAIN_ALGORITHM_VERSION, WORLD_FORMAT_VERSION,
-    WORLD_METADATA_SIZE,
-};
+pub use metadata::{WorldMetadata, WorldMetadataError, WORLD_FORMAT_VERSION, WORLD_METADATA_SIZE};
 pub use persistence::{
     load_chunk, load_metadata, load_world, save_chunk, save_dirty_chunks, save_metadata,
     save_world, WorldFile, WorldPersistenceError, WorldStorage,
@@ -52,6 +49,7 @@ pub use streaming::{
 };
 pub use terrain::{
     TerrainBiome, TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator,
+    LEGACY_TERRAIN_ALGORITHM_VERSION, TERRAIN_ALGORITHM_VERSION,
 };
 pub use transaction::{
     commit_snapshot, commit_next_snapshot, load_committed_snapshot,
