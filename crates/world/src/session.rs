@@ -221,15 +221,19 @@ impl WorldSession {
         if !rules.can_edit_world() {
             return Err(WorldSessionError::WorldEditNotAllowed);
         }
-        let block = self.world.get_block(x, y, z).ok_or_else(|| {
-            if y >= CHUNK_HEIGHT {
-                WorldSessionError::WorldEdit(BlockEditError::YOutOfBounds { y })
-            } else {
-                WorldSessionError::WorldEdit(BlockEditError::MissingChunk {
-                    position: ChunkPosition::from_block(x, z),
-                })
-            }
-        })?;
+        let position = ChunkPosition::from_block(x, z);
+        if self.world.get_chunk(position).is_none() {
+            return Err(WorldSessionError::WorldEdit(BlockEditError::MissingChunk {
+                position,
+            }));
+        }
+        if y >= CHUNK_HEIGHT {
+            return Err(WorldSessionError::WorldEdit(BlockEditError::YOutOfBounds { y }));
+        }
+        let block = self
+            .world
+            .get_block(x, y, z)
+            .ok_or(WorldSessionError::NoBlockToBreak)?;
         if block.is_air() {
             return Err(WorldSessionError::NoBlockToBreak);
         }
@@ -241,7 +245,7 @@ impl WorldSession {
                 .ok_or(WorldSessionError::BlockHasNoItem { block })?;
             let drop = ItemStack::new(item, 1).map_err(|source| {
                 WorldSessionError::Inventory(InventoryError::InvalidStack {
-                    slot: PlayerInventory::default().slot_count(),
+                    slot: crate::PLAYER_INVENTORY_SLOTS,
                     source,
                 })
             })?;
