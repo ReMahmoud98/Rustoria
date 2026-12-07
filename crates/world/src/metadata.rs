@@ -23,8 +23,9 @@ pub const WORLD_V3_METADATA_SIZE: usize = LEGACY_WORLD_METADATA_SIZE
 pub const WORLD_METADATA_SIZE: usize =
     LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE + PLAYER_STATE_SIZE + PLAYER_INVENTORY_SIZE;
 pub const WORLD_FORMAT_VERSION: u16 = 4;
-pub const TERRAIN_ALGORITHM_VERSION: u16 = 2;
-const PREVIOUS_TERRAIN_ALGORITHM_VERSION: u16 = 1;
+pub const TERRAIN_ALGORITHM_VERSION: u16 = 3;
+const LEGACY_TERRAIN_ALGORITHM_VERSION: u16 = 1;
+const PREVIOUS_TERRAIN_ALGORITHM_VERSION: u16 = 2;
 const LEGACY_WORLD_FORMAT_VERSION: u16 = 1;
 const PREVIOUS_WORLD_FORMAT_VERSION: u16 = 2;
 const THIRD_WORLD_FORMAT_VERSION: u16 = 3;
@@ -157,7 +158,8 @@ impl WorldMetadata {
         }
 
         let terrain_version = u16::from_le_bytes([bytes[6], bytes[7]]);
-        if terrain_version != PREVIOUS_TERRAIN_ALGORITHM_VERSION
+        if terrain_version != LEGACY_TERRAIN_ALGORITHM_VERSION
+            && terrain_version != PREVIOUS_TERRAIN_ALGORITHM_VERSION
             && terrain_version != TERRAIN_ALGORITHM_VERSION
         {
             return Err(WorldMetadataError::UnsupportedTerrainAlgorithm {
@@ -248,7 +250,7 @@ mod tests {
         let mut bytes = [0; LEGACY_WORLD_METADATA_SIZE];
         bytes[0..4].copy_from_slice(&MAGIC);
         bytes[4..6].copy_from_slice(&LEGACY_WORLD_FORMAT_VERSION.to_le_bytes());
-        bytes[6..8].copy_from_slice(&PREVIOUS_TERRAIN_ALGORITHM_VERSION.to_le_bytes());
+        bytes[6..8].copy_from_slice(&LEGACY_TERRAIN_ALGORITHM_VERSION.to_le_bytes());
         bytes[8..16].copy_from_slice(&42_u64.to_le_bytes());
         let terrain = TerrainConfig::default();
         bytes[16] = terrain.base_height;
