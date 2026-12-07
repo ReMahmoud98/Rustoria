@@ -37,6 +37,12 @@ impl ModRegistry {
         Self::default()
     }
 
+    /// Parses and registers a bounded binary package manifest.
+    pub fn register_manifest_bytes(&mut self, bytes: &[u8]) -> Result<(), LoaderError> {
+        let manifest = ModManifest::from_bytes(bytes).map_err(LoaderError::InvalidManifest)?;
+        self.register_manifest(manifest)
+    }
+
     pub fn register_manifest(&mut self, manifest: ModManifest) -> Result<(), LoaderError> {
         manifest.validate().map_err(LoaderError::InvalidManifest)?;
         if manifest.api.major != ModApiVersion::CURRENT.major
@@ -193,6 +199,21 @@ mod tests {
             }
             Ok(())
         }
+    }
+
+    #[test]
+    fn registers_only_valid_binary_manifest_bytes() {
+        let mut registry = ModRegistry::new();
+        let bytes = manifest("base", &[]).to_bytes().unwrap();
+        registry.register_manifest_bytes(&bytes).unwrap();
+        assert_eq!(registry.manifests().count(), 1);
+
+        let mut corrupt = bytes;
+        corrupt[0] ^= 0xFF;
+        assert_eq!(
+            registry.register_manifest_bytes(&corrupt),
+            Err(LoaderError::InvalidManifest(ManifestError::InvalidMagic))
+        );
     }
 
     #[test]
