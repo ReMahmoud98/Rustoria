@@ -11,6 +11,23 @@ pub const MAX_RECIPE_OUTPUT: u16 = 64;
 pub const CRAFTING_GRID_SLOTS: usize = 9;
 pub const CRAFTING_INVENTORY_SLOTS: usize = 27;
 
+/// Frozen one-based base-game HUD identities. Never reorder or reuse these
+/// indices: Android's compact HUD maps them to short labels, while saves keep
+/// stable namespaced keys and never persist these presentation values.
+pub const BASE_PRESENTATION_ITEM_KEYS: [&str; 11] = [
+    "rustoria:bedrock",
+    "rustoria:coal_ore",
+    "rustoria:dirt",
+    "rustoria:grass",
+    "rustoria:iron_ore",
+    "rustoria:leaves",
+    "rustoria:log",
+    "rustoria:planks",
+    "rustoria:sand",
+    "rustoria:stick",
+    "rustoria:stone",
+];
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ItemDefinition {
     pub max_stack: u16,
@@ -611,16 +628,35 @@ impl ItemRegistry {
     /// Returns a deterministic, non-persistent renderer index for a stable item key.
     /// The index is one-based so zero can represent an empty slot.
     pub fn presentation_index(&self, key: &ContentKey) -> Option<u16> {
-        self.items
+        self.items.get(key)?;
+        if let Some(index) = BASE_PRESENTATION_ITEM_KEYS
+            .iter()
+            .position(|candidate| *candidate == key.as_str())
+        {
+            return u16::try_from(index + 1).ok();
+        }
+        let extra_index = self
+            .items
             .keys()
-            .position(|candidate| candidate == key)
-            .and_then(|index| u16::try_from(index + 1).ok())
+            .filter(|candidate| {
+                !BASE_PRESENTATION_ITEM_KEYS.contains(&candidate.as_str())
+                    && *candidate < key
+            })
+            .count();
+        u16::try_from(BASE_PRESENTATION_ITEM_KEYS.len() + extra_index + 1).ok()
     }
 
     /// Resolves a renderer index produced by presentation_index in this registry.
     pub fn item_at_presentation_index(&self, index: u16) -> Option<(&ContentKey, &ItemDefinition)> {
         let zero_based = usize::from(index.checked_sub(1)?);
-        self.items.iter().nth(zero_based)
+        if zero_based < BASE_PRESENTATION_ITEM_KEYS.len() {
+            let key = ContentKey::new(BASE_PRESENTATION_ITEM_KEYS[zero_based]).ok()?;
+            return self.items.get_key_value(&key);
+        }
+        self.items
+            .iter()
+            .filter(|(key, _)| !BASE_PRESENTATION_ITEM_KEYS.contains(&key.as_str()))
+            .nth(zero_based - BASE_PRESENTATION_ITEM_KEYS.len())
     }
     pub fn recipe(&self, key: &ContentKey) -> Option<&Recipe> {
         self.recipes.get(key)
@@ -827,6 +863,45 @@ mod tests {
         assert_eq!(
             ContentInventory::from_snapshot(slots, 2, &content.items),
             Err(ItemRegistryError::UnknownItem)
+        );
+    }
+
+    #[test]
+    fn base_game_presentation_indices_are_frozen_and_reverse_resolvable() {
+        let content = crate::BaseGameContent::new();
+        for (offset, stable_key) in BASE_PRESENTATION_ITEM_KEYS.iter().enumerate() {
+            let key = ContentKey::new(*stable_key).unwrap();
+            let index = u16::try_from(offset + 1).unwrap();
+            assert_eq!(content.items.presentation_index(&key), Some(index));
+            let (resolved, _) = content.items.item_at_presentation_index(index).unwrap();
+            assert_eq!(resolved, &key);
+        }
+
+        let extra_key = key("rustoria:zinc_ingot");
+        let mut registry = ItemRegistry::new();
+        for (stable_key, definition) in content.items.items() {
+            registry.register_item(stable_key.clone(), definition.clone()).unwrap();
+        }
+        registry
+            .register_item(
+                extra_key.clone(),
+                ItemDefinition {
+                    max_stack: 64,
+                    texture_key: key("rustoria:block_stone"),
+                    block_key: None,
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            registry.presentation_index(&extra_key),
+            Some((BASE_PRESENTATION_ITEM_KEYS.len() + 1) as u16)
+        );
+        assert_eq!(
+            registry
+                .item_at_presentation_index((BASE_PRESENTATION_ITEM_KEYS.len() + 1) as u16)
+                .unwrap()
+                .0,
+            &extra_key
         );
     }
 
