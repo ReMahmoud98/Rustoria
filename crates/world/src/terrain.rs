@@ -16,8 +16,8 @@ pub struct TerrainConfig {
 impl Default for TerrainConfig {
     fn default() -> Self {
         Self {
-            base_height: 24,
-            amplitude: 8,
+            base_height: 64,
+            amplitude: 16,
             cell_size: 24,
         }
     }
@@ -333,7 +333,7 @@ mod tests {
         let generator = TerrainGenerator::new(99);
         for (x, z) in [(-1, -1), (-16, -32), (-17, 15), (0, -24)] {
             let height = generator.height_at(x, z);
-            assert!((16..=32).contains(&height));
+            assert!((48..=80).contains(&height));
         }
     }
 
@@ -352,15 +352,15 @@ mod tests {
     #[test]
     fn terrain_height_must_fit_inside_chunk() {
         let config = TerrainConfig {
-            base_height: 60,
+            base_height: 250,
             amplitude: 8,
             ..TerrainConfig::default()
         };
         assert_eq!(
             TerrainGenerator::with_config(1, config),
             Err(TerrainConfigError::HeightRangeOutOfBounds {
-                minimum: 52,
-                maximum: 68,
+                minimum: 242,
+                maximum: 258,
             })
         );
     }
