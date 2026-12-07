@@ -130,13 +130,21 @@ impl ModManifest {
         let requested_capabilities = if version == 1 {
             ModCapabilities::NONE
         } else {
-            let bits = u32::from_le_bytes(bytes[17..21].try_into().map_err(|_| ManifestError::InvalidLength)?);
+            let bits = u32::from_le_bytes(
+                bytes[17..21]
+                    .try_into()
+                    .map_err(|_| ManifestError::InvalidLength)?,
+            );
             ModCapabilities::from_bits(bits).ok_or(ManifestError::UnknownCapability)?
         };
         if dependency_count > MAX_DEPENDENCIES {
             return Err(ManifestError::TooManyDependencies);
         }
-        let mut cursor = if version == 1 { LEGACY_HEADER_SIZE } else { HEADER_SIZE };
+        let mut cursor = if version == 1 {
+            LEGACY_HEADER_SIZE
+        } else {
+            HEADER_SIZE
+        };
         let mut fields = Vec::with_capacity(5);
         for length in lengths {
             let end = cursor
@@ -320,8 +328,8 @@ mod tests {
     #[test]
     fn v2_round_trip_preserves_requested_capabilities() {
         let mut manifest = valid();
-        manifest.requested_capabilities = ModCapabilities::WORLD_READ
-            .union(ModCapabilities::CONTENT_REGISTER);
+        manifest.requested_capabilities =
+            ModCapabilities::WORLD_READ.union(ModCapabilities::CONTENT_REGISTER);
         let decoded = ModManifest::from_bytes(&manifest.to_bytes().unwrap()).unwrap();
         assert_eq!(decoded, manifest);
     }
