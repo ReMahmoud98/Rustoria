@@ -523,3 +523,18 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - The next full workspace test run exposed four gameplay regressions. Corrected the block-placement test fixture to provide a backing face after mining, so placement is tested against a real target. Tightened voxel AABB maximum-face checks so exact face contact is not treated as overlap, and corrected collision assertions to verify bounded movement up to (but not through) walls/streaming boundaries rather than incorrectly requiring zero movement.
 - Latest source commit: `dfcf915ec1b1045408957963e9c985734a61b903`. CI run `47675407926` passed Rust formatting, workspace check, Clippy, all workspace tests, Android JVM storage tests, SAF instrumentation-source compilation, ARMv7 and x86_64 native builds, and ELF/JNI export checks. The APK job was skipped as intended for a pull-request event.
 - No APK was packaged, no emulator/device instrumentation was executed, and no performance or GLES runtime result is claimed. The manual diagnostic APK workflow remains a separate gate; physical ARMv7 SAF-provider, EGL/context-loss, JNI lifecycle, worker stress, and performance/thermal checks remain outstanding.
+
+
+## Phase G — authoritative gameplay world integration (active)
+
+- [x] Record the single-authoritative-world decision and migration acceptance gates in `docs/AUTHORITATIVE_WORLD_OWNERSHIP.md`.
+- [x] Add `GameplayWorldAccess` as a scoped, simulation-thread contract. The engine implementation routes edits through `TerrainRuntime::set_block`, preserving lifecycle checks, dirty tracking and mesh invalidation.
+- [x] Add `GameSession` entry points for ticking, ray targeting, mining, placing and atomic snapshot construction against an explicitly supplied world.
+- [x] Add `GameplayController::frame_with_world` so a frame can read and edit the supplied runtime-owned world rather than the legacy embedded session copy.
+- [ ] Remove the duplicate live `World` from `GameSession` after every caller and persistence path has migrated.
+- [ ] Integrate the controller and terrain runtime into one native simulation owner; prove that streamed chunks are immediately visible to player collision/raycasting.
+- [ ] Add end-to-end runtime-backed mining/placing tests, including rejected edits, boundary-neighbor remesh scheduling and dirty-save eviction protection.
+- [ ] Build the atomic save snapshot from the same runtime world used by rendering and verify close/reopen.
+- [ ] Run formatting, workspace check, Clippy, all Rust tests and Android ARMv7/x86_64 native CI. APK and device validation remain separate gates.
+
+**Current caveat:** the external-world frame API is an integration seam, not yet the final single-owner architecture. The legacy `GameSession` still contains its original `World` for compatibility, and the Android renderer does not yet call `frame_with_world`. Do not mark the gameplay loop playable until the remaining gates above pass.
