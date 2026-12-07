@@ -1,12 +1,12 @@
-//! Stable-key chunk codec for worlds containing mod-provided blocks.
+//! Stable-key chunk codec for Rustoria base-game worlds.
 //!
 //! Each chunk stores a sorted content-key dictionary plus compact u16 indices.
-//! Runtime block IDs are never persisted, so mod registration order cannot
+//! Runtime block IDs are never persisted, so source registration order cannot
 //! silently change the meaning of saved terrain.
 
 #![forbid(unsafe_code)]
 
-use crate::{BlockRegistry, ContentKey, FIRST_MOD_BLOCK_ID, MAX_CONTENT_KEY_LENGTH};
+use crate::{BlockRegistry, ContentKey, LEGACY_EXTERNAL_BLOCK_ID_START, MAX_CONTENT_KEY_LENGTH};
 use rustoria_world::{
     Block, Chunk, ChunkPosition, SnapshotBuildError, World, WorldMetadata, WorldSnapshot,
     CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH, MAX_SNAPSHOT_CHUNKS,
@@ -106,17 +106,17 @@ pub fn encode_stable_chunk(
     })
 }
 
-/// Migrates a legacy numeric-ID chunk using explicit mappings for mod block IDs.
+/// Migrates a legacy numeric-ID chunk using explicit mappings for legacy external-content block IDs.
 ///
-/// Built-in IDs below FIRST_MOD_BLOCK_ID resolve through their stable built-in
-/// registry entries. Mod-range IDs never infer meaning from their numeric order.
+/// Built-in IDs below LEGACY_EXTERNAL_BLOCK_ID_START resolve through their stable built-in
+/// registry entries. Legacy external-content IDs never infer meaning from their numeric order.
 pub fn encode_legacy_chunk_with_mapping(
     chunk: &Chunk,
     registry: &BlockRegistry,
     legacy_mapping: &[(Block, ContentKey)],
 ) -> Result<Vec<u8>, StableChunkError> {
     encode_stable_chunk_with(chunk, |block| {
-        if block.0 < FIRST_MOD_BLOCK_ID {
+        if block.0 < LEGACY_EXTERNAL_BLOCK_ID_START {
             return registry
                 .key_for(block)
                 .cloned()
@@ -329,12 +329,18 @@ mod tests {
     use super::*;
     use rustoria_world::Block;
 
-    fn registry_with_mods(order: &[&str]) -> BlockRegistry {
+    fn registry_with_builtin_content(order: &[&str]) -> BlockRegistry {
         let mut registry = BlockRegistry::new();
         for name in order {
+            let id = match *name {
+                "ruby" => 10,
+                "sapphire" => 11,
+                _ => unreachable!(),
+            };
             registry
-                .register_mod_block(
-                    ContentKey::new(format!("example:{name}")).unwrap(),
+                .register_builtin_block(
+                    ContentKey::new(format!("rustoria:{name}")).unwrap(),
+                    Block(id),
                     true,
                     true,
                     0,
@@ -358,10 +364,10 @@ mod tests {
     }
 
     #[test]
-    fn stable_chunk_round_trip_preserves_world_position_and_mod_blocks() {
-        let registry = registry_with_mods(&["ruby", "sapphire"]);
+    fn stable_chunk_round_trip_preserves_world_position_and_builtin_content() {
+        let registry = registry_with_builtin_content(&["ruby", "sapphire"]);
         let ruby = registry
-            .get(&ContentKey::new("example:ruby").unwrap())
+            .get(&ContentKey::new("rustoria:ruby").unwrap())
             .unwrap()
             .runtime_id;
         let mut chunk = Chunk::new(ChunkPosition { x: -7, z: 12 });
@@ -377,11 +383,11 @@ mod tests {
     }
 
     #[test]
-    fn stable_chunk_bytes_do_not_depend_on_mod_registration_order() {
-        let first_registry = registry_with_mods(&["ruby", "sapphire"]);
-        let second_registry = registry_with_mods(&["sapphire", "ruby"]);
-        let ruby_key = ContentKey::new("example:ruby").unwrap();
-        let sapphire_key = ContentKey::new("example:sapphire").unwrap();
+    fn stable_chunk_bytes_do_not_depend_on_content_registration_order() {
+        let first_registry = registry_with_builtin_content(&["ruby", "sapphire"]);
+        let second_registry = registry_with_builtin_content(&["sapphire", "ruby"]);
+        let ruby_key = ContentKey::new("rustoria:ruby").unwrap();
+        let sapphire_key = ContentKey::new("rustoria:sapphire").unwrap();
         let first_ruby = first_registry.get(&ruby_key).unwrap().runtime_id;
         let first_sapphire = first_registry.get(&sapphire_key).unwrap().runtime_id;
         let second_ruby = second_registry.get(&ruby_key).unwrap().runtime_id;
@@ -402,7 +408,7 @@ mod tests {
 
     #[test]
     fn stable_chunk_rejects_unknown_runtime_ids_and_content_keys() {
-        let source_registry = registry_with_mods(&["ruby"]);
+        let source_registry = registry_with_builtin_content(&["ruby"]);
         let mut chunk = Chunk::new(ChunkPosition::default());
         chunk.set(0, 0, 0, Block(60_000));
         assert_eq!(
@@ -411,7 +417,7 @@ mod tests {
         );
 
         let ruby = source_registry
-            .get(&ContentKey::new("example:ruby").unwrap())
+            .get(&ContentKey::new("rustoria:ruby").unwrap())
             .unwrap()
             .runtime_id;
         chunk.set(0, 0, 0, ruby);
