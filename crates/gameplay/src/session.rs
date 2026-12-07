@@ -201,7 +201,7 @@ impl GameSession {
             world,
             player: PlayerState::spawn(spawn),
             inventory: Inventory::new(),
-            content_inventory: Some(ContentInventory::new()),
+            content_inventory: None,
             tick: 0,
             survival: SurvivalState::new(),
             simulation_clock: SimulationClock::new(),
@@ -935,6 +935,8 @@ mod tests {
     fn content_player_save_round_trip_preserves_non_block_items() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut game = GameSession::new_without_world(Vec3::new(2.0, 4.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
         game.content_inventory_mut()
             .unwrap()
             .insert_registered(
