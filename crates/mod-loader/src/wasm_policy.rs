@@ -8,6 +8,7 @@
 pub const MAX_WASM_MODULE_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_WASM_MEMORY_PAGES: u32 = 64;
 pub const MAX_WASM_FUNCTION_IMPORTS: u32 = 64;
+pub const MAX_WASM_TABLE_ELEMENTS: u32 = 1_024;
 const MAX_SECTIONS: usize = 32;
 const MAX_IMPORT_NAME_BYTES: usize = 128;
 const WASM_MAGIC: &[u8; 4] = b"\0asm";
@@ -36,6 +37,7 @@ pub enum WasmPolicyError {
     UnsupportedImport,
     TooManyImports,
     UnsupportedTable,
+    TableLimit,
     MemoryLimit,
     StartFunctionNotAllowed,
 }
@@ -45,6 +47,8 @@ pub struct WasmModulePolicy {
     pub function_imports: u32,
     pub memory_min_pages: u32,
     pub memory_max_pages: u32,
+    pub table_min_elements: u32,
+    pub table_max_elements: u32,
 }
 
 /// Applies the initial no-WASI, bounded-memory, no-start-function policy.
@@ -97,7 +101,7 @@ pub fn validate_wasm_module(bytes: &[u8]) -> Result<WasmModulePolicy, WasmPolicy
         match section_id {
             0 => validate_custom_section(payload)?,
             2 => parse_import_section(payload, &mut policy)?,
-            4 => parse_table_section(payload)?,
+            4 => parse_table_section(payload, &mut policy)?,
             5 => parse_memory_section(payload, &mut policy)?,
             8 => return Err(WasmPolicyError::StartFunctionNotAllowed),
             _ => {}
@@ -156,11 +160,32 @@ fn parse_import_section(
     Ok(())
 }
 
-fn parse_table_section(payload: &[u8]) -> Result<(), WasmPolicyError> {
+fn parse_table_section(
+    payload: &[u8],
+    policy: &mut WasmModulePolicy,
+) -> Result<(), WasmPolicyError> {
     let mut cursor = 0;
     let count = read_u32_leb(payload, &mut cursor)?;
-    if count != 0 {
+    if count > 1 {
         return Err(WasmPolicyError::UnsupportedTable);
+    }
+    if count == 1 {
+        let element_type = *payload.get(cursor).ok_or(WasmPolicyError::MalformedSection)?;
+        cursor += 1;
+        if element_type != 0x70 {
+            return Err(WasmPolicyError::UnsupportedTable);
+        }
+        let flags = read_u32_leb(payload, &mut cursor)?;
+        if flags != 1 {
+            return Err(WasmPolicyError::TableLimit);
+        }
+        let minimum = read_u32_leb(payload, &mut cursor)?;
+        let maximum = read_u32_leb(payload, &mut cursor)?;
+        if minimum > maximum || maximum > MAX_WASM_TABLE_ELEMENTS {
+            return Err(WasmPolicyError::TableLimit);
+        }
+        policy.table_min_elements = minimum;
+        policy.table_max_elements = maximum;
     }
     if cursor != payload.len() {
         return Err(WasmPolicyError::MalformedSection);
@@ -294,7 +319,14 @@ mod tests {
         );
         assert_eq!(
             validate_wasm_module(&module(&[section(4, &[1])])),
-            Err(WasmPolicyError::UnsupportedTable)
+            Err(WasmPolicyError::MalformedSection)
+        );
+        let table = validate_wasm_module(&module(&[section(4, &[1, 0x70, 1, 1, 128, 8])]))
+            .unwrap();
+        assert_eq!(table.table_max_elements, 1_024);
+        assert_eq!(
+            validate_wasm_module(&module(&[section(4, &[1, 0x70, 1, 1, 129, 8])])),
+            Err(WasmPolicyError::TableLimit)
         );
     }
 
