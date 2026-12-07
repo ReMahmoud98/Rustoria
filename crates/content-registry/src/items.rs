@@ -103,6 +103,31 @@ impl ContentInventory {
         self.slots[self.selected_hotbar as usize].as_ref()
     }
 
+    /// Produces a compact renderer-facing item-index/count snapshot.
+    /// Index zero is reserved for an empty slot; indices are deterministic
+    /// within the active compiled-in registry and are never persisted.
+    pub fn presentation_snapshot(
+        &self,
+        registry: &ItemRegistry,
+    ) -> Result<[(u16, u16); CRAFTING_INVENTORY_SLOTS], ItemRegistryError> {
+        let mut result = [(0, 0); CRAFTING_INVENTORY_SLOTS];
+        for (index, stack) in self.slots.iter().enumerate() {
+            if let Some(stack) = stack {
+                let definition = registry
+                    .item(&stack.item)
+                    .ok_or(ItemRegistryError::UnknownItem)?;
+                if stack.count == 0 || stack.count > definition.max_stack {
+                    return Err(ItemRegistryError::InvalidStack);
+                }
+                let item_index = registry
+                    .presentation_index(&stack.item)
+                    .ok_or(ItemRegistryError::UnknownItem)?;
+                result[index] = (item_index, stack.count);
+            }
+        }
+        Ok(result)
+    }
+
     /// Consumes one item from the selected hotbar stack.
     pub fn consume_selected(&mut self) -> Result<(), ItemRegistryError> {
         let slot = &mut self.slots[self.selected_hotbar as usize];
@@ -410,6 +435,24 @@ impl ItemRegistry {
     pub fn item(&self, key: &ContentKey) -> Option<&ItemDefinition> {
         self.items.get(key)
     }
+
+    /// Returns a deterministic, non-persistent renderer index for a stable item key.
+    /// The index is one-based so zero can represent an empty slot.
+    pub fn presentation_index(&self, key: &ContentKey) -> Option<u16> {
+        self.items
+            .keys()
+            .position(|candidate| candidate == key)
+            .and_then(|index| u16::try_from(index + 1).ok())
+    }
+
+    /// Resolves a renderer index produced by presentation_index in this registry.
+    pub fn item_at_presentation_index(
+        &self,
+        index: u16,
+    ) -> Option<(&ContentKey, &ItemDefinition)> {
+        let zero_based = usize::from(index.checked_sub(1)?);
+        self.items.iter().nth(zero_based)
+    }
     pub fn recipe(&self, key: &ContentKey) -> Option<&Recipe> {
         self.recipes.get(key)
     }
@@ -636,6 +679,46 @@ mod tests {
         assert_eq!(
             inventory.consume_selected(),
             Err(ItemRegistryError::EmptySlot)
+        );
+    }
+
+
+    #[test]
+    fn presentation_snapshot_uses_deterministic_registry_indices() {
+        let first = crate::BaseGameContent::new();
+        let second = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert_registered(key("rustoria:stick"), 5, &first.items)
+            .unwrap();
+        inventory
+            .insert_registered(key("rustoria:stone"), 8, &first.items)
+            .unwrap();
+        let snapshot = inventory.presentation_snapshot(&first.items).unwrap();
+        assert_eq!(snapshot[0].1, 5);
+        assert_eq!(snapshot[1].1, 8);
+        assert_eq!(
+            first.items.presentation_index(&key("rustoria:stick")),
+            second.items.presentation_index(&key("rustoria:stick"))
+        );
+        let (resolved, _) = first
+            .items
+            .item_at_presentation_index(snapshot[0].0)
+            .unwrap();
+        assert_eq!(resolved.as_str(), "rustoria:stick");
+        assert_eq!(first.items.item_at_presentation_index(0), None);
+    }
+
+    #[test]
+    fn presentation_snapshot_rejects_unregistered_item_keys() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert(key("example:missing"), 1, 64)
+            .unwrap();
+        assert_eq!(
+            inventory.presentation_snapshot(&content.items),
+            Err(ItemRegistryError::UnknownItem)
         );
     }
 
