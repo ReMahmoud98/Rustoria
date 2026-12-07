@@ -66,6 +66,7 @@ pub enum ItemRegistryError {
     InvalidRecipe,
     InvalidStack,
     DuplicateRecipe,
+    DuplicateBlockDrop,
     TooManyIngredients,
     InventoryFull,
     EmptyGrid,
@@ -485,6 +486,7 @@ impl ContentInventory {
 pub struct ItemRegistry {
     items: BTreeMap<ContentKey, ItemDefinition>,
     recipes: BTreeMap<ContentKey, Recipe>,
+    block_drops: BTreeMap<ContentKey, ContentKey>,
 }
 
 impl ItemRegistry {
@@ -613,6 +615,31 @@ impl ItemRegistry {
         *inventory = next_inventory;
         *grid = next_grid;
         Ok(recipe)
+    }
+
+    /// Registers an explicit mining drop for a stable block key. Unmapped blocks
+    /// retain the default one-block-item drop when such an item exists.
+    pub fn register_block_drop(
+        &mut self,
+        block_key: ContentKey,
+        drop_item: ContentKey,
+    ) -> Result<(), ItemRegistryError> {
+        if !self.items.contains_key(&drop_item) {
+            return Err(ItemRegistryError::UnknownItem);
+        }
+        if self.block_drops.contains_key(&block_key) {
+            return Err(ItemRegistryError::DuplicateBlockDrop);
+        }
+        self.block_drops.insert(block_key, drop_item);
+        Ok(())
+    }
+
+    /// Resolves an explicit block drop, falling back to the matching placeable
+    /// block item for ordinary terrain blocks.
+    pub fn drop_for_block(&self, block_key: &ContentKey) -> Option<&ContentKey> {
+        self.block_drops
+            .get(block_key)
+            .or_else(|| self.item_key_for_block(block_key))
     }
 
     pub fn item_key_for_block(&self, block_key: &ContentKey) -> Option<&ContentKey> {
