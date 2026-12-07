@@ -627,3 +627,10 @@ Commit: `4a33f54`.
 - Added source coverage for legacy metadata round-trip and legacy terrain behavior. No tests/builds were run.
 
 Commits: `1212ce3`, `2ad5110`, `bfbaa72`, `2da9e24`, `b81501b`, `b33efe8`, and `24e5284`.
+
+## Performance implementation log — 2026-12-07
+
+- The mobile terrain baseline now uses one terrain-generation worker alongside two bounded mesh workers. This intentionally reserves more CPU headroom for the render and gameplay threads; it is a stability-first scheduling choice, not a measured FPS claim.
+- Frame-budget smoothing now resets its baseline after a display target interval changes by more than 20%, avoiding decisions based on a stale 60/90/120 Hz cadence.
+- Rolling frame telemetry now includes nearest-rank p99 in addition to average, p50, p95, worst interval, and estimated FPS. The GLES overlay exposes p99 so rare long frames are visible instead of being hidden by average FPS.
+- These are source changes only. No build, test, benchmark, CI run, or device measurement was started for this batch. The next performance gates remain CPU/GPU frame-time separation, thermal sustained-load profiling, and controlled comparison of worker counts and upload budgets on target hardware.
