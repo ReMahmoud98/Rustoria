@@ -300,7 +300,7 @@ mod tests {
     }
 
     #[test]
-    fn oak_tree_canopies/_are_consistent_across_chunk_boundaries() {
+    fn oak_tree_canopies_are_consistent_across_chunk_boundaries() {
         let (seed, center) = (0..10_000_u64)
             .find_map(|seed| {
                 (0..CHUNK_DEPTH as i32)
