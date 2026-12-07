@@ -576,3 +576,16 @@ The first CI run on commit `52a0a4343fcb7b5826b3fd366942d8f74ce583b9` was `47783
 - Rust formatting: applied the exact rustfmt changes reported by the failed CI log across the affected engine/world source files, including the new import grouping.
 
 Corrections were committed on the existing Draft PR branch. No APK packaging, emulator run, device test, or manual validation was started. These source corrections are not marked validated until a subsequent CI run provides observed results.
+
+
+## Mod capability-permission foundation (2026-12-07)
+
+Implemented on the active Draft PR branch:
+
+- Added a stable, bounded `ModCapabilities` bitset to `rustoria-mod-api`. Unknown permission bits are rejected; the default set is empty/deny-all.
+- Upgraded the binary mod manifest writer to format v2 with an explicit requested-capabilities field.
+- Kept a compatibility reader for format v1. Legacy manifests decode with no requested permissions, so the migration cannot silently grant new host access.
+- Added loader APIs to inspect requested permissions and resolve explicit grants. A caller cannot grant a capability the package did not request; an unknown package is rejected.
+- Added source-level unit cases for bit validation, v1 compatibility, v2 round-trip, deny-by-default, and grant-subset enforcement.
+
+This is a permission-contract milestone only. No WASM runtime is linked and no mod code is executed. Runtime host-call enforcement, user-facing permission prompts, package signature verification, archive extraction, fuel metering, and Android ARMv7 runtime validation remain open. The batch is intentionally queued for the next planned validation pass; no tests were run during this implementation batch.
