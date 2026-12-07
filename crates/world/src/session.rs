@@ -528,4 +528,88 @@ mod tests {
         let manifest = WorldManifest::from_bytes(storage.manifest.as_ref().unwrap()).unwrap();
         assert_eq!(manifest.generation(), 1);
     }
+
+    fn survival_rules() -> WorldRules {
+        WorldRules::new(crate::GameMode::Survival, crate::Difficulty::Normal, false).unwrap()
+    }
+
+    #[test]
+    fn survival_block_placement_and_breaking_transfer_inventory_items() {
+        let mut session = WorldSession::create(metadata());
+        session.insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 })).unwrap();
+        let mut inventory = PlayerInventory::default();
+        inventory.set(0, ItemStack::new(ItemId::STONE, 2).unwrap()).unwrap();
+        let rules = survival_rules();
+
+        assert!(matches!(
+            session.place_block_from_inventory(&mut inventory, 0, 1, 5, 1, &rules),
+            Ok(BlockEditOutcome::Changed { current: Block::STONE, .. })
+        ));
+        assert_eq!(inventory.get(0), Some(ItemStack::new(ItemId::STONE, 1).unwrap()));
+
+        assert!(matches!(
+            session.break_block_to_inventory(&mut inventory, 1, 5, 1, &rules),
+            Ok(BlockEditOutcome::Changed { current: Block::AIR, .. })
+        ));
+        assert_eq!(inventory.get(0), Some(ItemStack::new(ItemId::STONE, 2).unwrap()));
+        assert_eq!(session.world().get_block(1, 5, 1), Some(Block::AIR));
+    }
+
+    #[test]
+    fn full_inventory_prevents_block_break_without_mutating_either_side() {
+        let mut session = WorldSession::create(metadata());
+        session.insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 })).unwrap();
+        session.edit_block(1, 5, 1, Block::STONE).unwrap();
+        let mut inventory = PlayerInventory::default();
+        for slot in 0..crate::PLAYER_INVENTORY_SLOTS {
+            inventory.set(slot, ItemStack::new(ItemId::STONE, 64).unwrap()).unwrap();
+        }
+        let before = inventory;
+        let rules = survival_rules();
+
+        assert_eq!(
+            session.break_block_to_inventory(&mut inventory, 1, 5, 1, &rules),
+            Err(WorldSessionError::InventoryFull)
+        );
+        assert_eq!(inventory, before);
+        assert_eq!(session.world().get_block(1, 5, 1), Some(Block::STONE));
+    }
+
+    #[test]
+    fn creative_block_edits_do_not_consume_or_drop_inventory_items() {
+        let mut session = WorldSession::create(metadata());
+        session.insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 })).unwrap();
+        let mut inventory = PlayerInventory::default();
+        inventory.set(0, ItemStack::new(ItemId::STONE, 1).unwrap()).unwrap();
+        let before = inventory;
+        let rules = WorldRules::new(crate::GameMode::Creative, crate::Difficulty::Normal, false).unwrap();
+
+        session.place_block_from_inventory(&mut inventory, 0, 1, 5, 1, &rules).unwrap();
+        assert_eq!(inventory, before);
+        session.break_block_to_inventory(&mut inventory, 1, 5, 1, &rules).unwrap();
+        assert_eq!(inventory, before);
+        assert_eq!(session.world().get_block(1, 5, 1), Some(Block::AIR));
+    }
+
+    #[test]
+    fn adventure_mode_cannot_place_or_break_blocks() {
+        let mut session = WorldSession::create(metadata());
+        session.insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 })).unwrap();
+        session.edit_block(1, 5, 1, Block::STONE).unwrap();
+        let mut inventory = PlayerInventory::default();
+        inventory.set(0, ItemStack::new(ItemId::STONE, 1).unwrap()).unwrap();
+        let rules = WorldRules::new(crate::GameMode::Adventure, crate::Difficulty::Normal, false).unwrap();
+
+        assert_eq!(
+            session.place_block_from_inventory(&mut inventory, 0, 2, 5, 1, &rules),
+            Err(WorldSessionError::WorldEditNotAllowed)
+        );
+        assert_eq!(
+            session.break_block_to_inventory(&mut inventory, 1, 5, 1, &rules),
+            Err(WorldSessionError::WorldEditNotAllowed)
+        );
+        assert_eq!(inventory.get(0), Some(ItemStack::new(ItemId::STONE, 1).unwrap()));
+        assert_eq!(session.world().get_block(1, 5, 1), Some(Block::STONE));
+    }
+
 }
