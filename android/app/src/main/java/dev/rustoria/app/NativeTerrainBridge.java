@@ -1,5 +1,7 @@
 package dev.rustoria.app;
 
+import java.util.HashSet;
+
 /**
  * Serialized Java owner for one Rust terrain session.
  * Call tick and drain events from the engine owner thread. GLES uploads and
@@ -9,6 +11,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int MAX_PACKED_MESH_BYTES_PER_CHUNK = 1_500_000;
     private long handle;
     private Thread ownerThread;
+    private final HashSet<Long> activeSaveTickets = new HashSet<>();
 
     static {
         System.loadLibrary("rustoria_engine");
@@ -79,6 +82,39 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeMemoryStats(requireHandle());
     }
 
+    /**
+     * Captures an immutable world snapshot on the engine owner thread.
+     * Reasons: 0 autosave, 1 pause, 2 close. Returns zero when already clean
+     * or when a coalesced request is waiting for the current writer.
+     */
+    public synchronized long prepareSave(int reason) {
+        requireOwnerThread();
+        long ticket = nativePrepareSave(requireHandle(), reason);
+        if (ticket == -1L) {
+            throw new IllegalStateException("Could not prepare world save snapshot");
+        }
+        if (ticket > 0L && !activeSaveTickets.add(ticket)) {
+            throw new IllegalStateException("Native save ticket was unexpectedly reused");
+        }
+        return ticket;
+    }
+
+    /** Called by the single background storage executor, never by the GL thread. */
+    static int commitSaveSnapshot(long ticket, WorldDocumentStorage storage) {
+        if (ticket <= 0L || storage == null) return -1;
+        return nativeCommitSaveSnapshot(ticket, storage);
+    }
+
+    /**
+     * Completes a worker result on the same owner thread that calls tick().
+     * A failed commit leaves the session dirty and retryable.
+     */
+    public synchronized boolean completeSave(long ticket, boolean succeeded) {
+        requireOwnerThread();
+        if (!activeSaveTickets.remove(ticket)) return false;
+        return nativeCompleteSave(requireHandle(), ticket, succeeded);
+    }
+
     private static void checkPosition(int[] positionOut) {
         if (positionOut == null || positionOut.length < 2)
             throw new IllegalArgumentException("positionOut must contain chunk X and Z");
@@ -101,6 +137,9 @@ public final class NativeTerrainBridge implements AutoCloseable {
     @Override
     public synchronized void close() {
         requireOwnerThread();
+        if (!activeSaveTickets.isEmpty()) {
+            throw new IllegalStateException("World storage must finish before closing the native session");
+        }
         if (handle != 0L) {
             long closing = handle;
             handle = 0L;
@@ -110,6 +149,9 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     private static native long nativeCreate(long seed);
     private static native void nativeDestroy(long handle);
+    private static native long nativePrepareSave(long handle, int reason);
+    private static native int nativeCommitSaveSnapshot(long ticket, WorldDocumentStorage storage);
+    private static native boolean nativeCompleteSave(long handle, long ticket, boolean succeeded);
     private static native int nativeTick(long handle, int centerX, int centerZ,
             long frameIntervalNanos, long targetFrameNanos);
     private static native int nativeNextMeshUploadInto(long handle, int[] positionOut, java.nio.ByteBuffer output);
