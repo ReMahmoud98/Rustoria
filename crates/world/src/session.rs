@@ -359,7 +359,6 @@ impl WorldSession {
         self.set_player_state(player_state)
     }
 
-
     /// Adds a registered item stack through the Creative catalogue path.
     /// Inventory capacity remains fixed and any remainder is returned.
     pub fn creative_grant_stack(
@@ -863,9 +862,7 @@ mod tests {
         assert_eq!(neighbor_impact.chunk_to_build, Some(neighbor));
         assert!(neighbor_impact.neighbors_to_remesh.contains(&Some(first)));
 
-        let (removed, removal_impact) = session
-            .remove_chunk_with_impact(first)
-            .unwrap();
+        let (removed, removal_impact) = session.remove_chunk_with_impact(first).unwrap();
         assert!(removed.is_some());
         assert_eq!(removal_impact.chunk_to_build, None);
         assert!(removal_impact.neighbors_to_remesh.contains(&Some(neighbor)));
@@ -1777,6 +1774,4 @@ mod tests {
         );
         assert_eq!(creative.inventory(), inventory);
     }
-
-
 }
