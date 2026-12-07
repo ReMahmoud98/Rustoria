@@ -929,11 +929,8 @@ mod tests {
         player.set_view_rotation(0.0, 30.0).unwrap();
         let upward = player.view_direction();
         assert!((upward[1] - 0.5).abs() < 0.001);
-        let length = (upward[0] * upward[0]
-            + upward[1] * upward[1]
-            + upward[2] * upward[2])
-            .sqrt();
+        let length =
+            (upward[0] * upward[0] + upward[1] * upward[1] + upward[2] * upward[2]).sqrt();
         assert!((length - 1.0).abs() < 0.001);
     }
-
 }
