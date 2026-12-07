@@ -8,7 +8,8 @@ use crate::{
     BlockEditError, BlockEditOutcome, Chunk, ChunkPosition, CraftingError, GenerationWorldStorage,
     InventoryError, ItemId, ItemStack, PlayerInventory, SnapshotBuildError, SnapshotCommitError,
     SnapshotLoadError, World, WorldManifest, WorldManifestError, WorldMetadata, WorldRules,
-    WorldSnapshot, CHUNK_HEIGHT, MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
+    WorldSnapshot, WorldPersistenceError, WorldStorage, CHUNK_HEIGHT, MAX_SNAPSHOT_CHUNKS,
+    MAX_WORLD_GENERATION,
 };
 
 #[derive(Debug, PartialEq)]
@@ -202,6 +203,33 @@ impl WorldSession {
 
     pub fn dirty_chunk_count(&self) -> usize {
         self.world.dirty_chunk_count()
+    }
+
+    /// Acknowledges a chunk revision after a durable per-file legacy write.
+    /// The generation snapshot remains dirty so a later manifest commit still
+    /// captures the complete authoritative world and gameplay metadata.
+    pub fn mark_chunk_saved(&mut self, position: ChunkPosition, revision: u64) -> bool {
+        let Some(chunk) = self.world.get_chunk_mut(position) else {
+            return false;
+        };
+        chunk.mark_saved(revision)
+    }
+
+    /// Compatibility path for existing per-file storage integrations.
+    ///
+    /// This does not replace the generation-manifest save API. Any successful
+    /// legacy chunk write keeps the complete generation snapshot dirty, so the
+    /// next normal save still publishes one consistent world generation.
+    pub fn save_dirty_chunks_legacy<S: WorldStorage>(
+        &mut self,
+        storage: &mut S,
+    ) -> Result<usize, WorldPersistenceError<S::Error>> {
+        let dirty_before = self.world.dirty_chunk_count();
+        let result = crate::save_dirty_chunks(storage, &mut self.world);
+        if self.world.dirty_chunk_count() < dirty_before {
+            self.snapshot_dirty = true;
+        }
+        result
     }
 
     pub fn is_dirty(&self) -> bool {
