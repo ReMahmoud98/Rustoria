@@ -7,15 +7,18 @@
 use crate::{
     Difficulty, GameMode, InventoryError, PlayerInventory, PlayerState, PlayerStateError,
     TerrainConfig, TerrainConfigError, TerrainGenerator, WorldRules, WorldRulesError,
-    PLAYER_INVENTORY_SIZE, PLAYER_STATE_SIZE, WORLD_RULES_SIZE,
+    LEGACY_PLAYER_STATE_SIZE, PLAYER_INVENTORY_SIZE, PLAYER_STATE_SIZE, WORLD_RULES_SIZE,
 };
 
 pub const LEGACY_WORLD_METADATA_SIZE: usize = 19;
+pub const PREVIOUS_WORLD_METADATA_SIZE: usize =
+    LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE + LEGACY_PLAYER_STATE_SIZE + PLAYER_INVENTORY_SIZE;
 pub const WORLD_METADATA_SIZE: usize =
     LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE + PLAYER_STATE_SIZE + PLAYER_INVENTORY_SIZE;
-pub const WORLD_FORMAT_VERSION: u16 = 2;
+pub const WORLD_FORMAT_VERSION: u16 = 3;
 pub const TERRAIN_ALGORITHM_VERSION: u16 = 1;
 const LEGACY_WORLD_FORMAT_VERSION: u16 = 1;
+const PREVIOUS_WORLD_FORMAT_VERSION: u16 = 2;
 const MAGIC: [u8; 4] = *b"RSTW";
 
 /// Metadata and persistent gameplay state for one world generation.
@@ -89,7 +92,7 @@ impl WorldMetadata {
         self.inventory = inventory;
     }
 
-    /// Encodes the complete version-2 world metadata and gameplay record.
+    /// Encodes the complete version-3 world metadata and gameplay record.
     pub fn to_bytes(self) -> [u8; WORLD_METADATA_SIZE] {
         let mut bytes = [0; WORLD_METADATA_SIZE];
         bytes[0..4].copy_from_slice(&MAGIC);
@@ -115,7 +118,10 @@ impl WorldMetadata {
     /// Decodes both legacy v1 terrain-only records and complete v2 records.
     /// Legacy worlds receive default Survival/Normal gameplay state.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, WorldMetadataError> {
-        if bytes.len() != LEGACY_WORLD_METADATA_SIZE && bytes.len() != WORLD_METADATA_SIZE {
+        if bytes.len() != LEGACY_WORLD_METADATA_SIZE
+            && bytes.len() != PREVIOUS_WORLD_METADATA_SIZE
+            && bytes.len() != WORLD_METADATA_SIZE
+        {
             return Err(WorldMetadataError::InvalidLength {
                 expected: WORLD_METADATA_SIZE,
                 actual: bytes.len(),
@@ -128,6 +134,7 @@ impl WorldMetadata {
         let format_version = u16::from_le_bytes([bytes[4], bytes[5]]);
         let expected_length = match format_version {
             LEGACY_WORLD_FORMAT_VERSION => LEGACY_WORLD_METADATA_SIZE,
+            PREVIOUS_WORLD_FORMAT_VERSION => PREVIOUS_WORLD_METADATA_SIZE,
             WORLD_FORMAT_VERSION => WORLD_METADATA_SIZE,
             found => return Err(WorldMetadataError::UnsupportedFormatVersion { found }),
         };
@@ -155,15 +162,20 @@ impl WorldMetadata {
         };
         let mut metadata = Self::new(seed, terrain_config)?;
 
-        if format_version == WORLD_FORMAT_VERSION {
+        if format_version >= PREVIOUS_WORLD_FORMAT_VERSION {
             let mut offset = LEGACY_WORLD_METADATA_SIZE;
             metadata.rules = WorldRules::from_bytes(&bytes[offset..offset + WORLD_RULES_SIZE])
                 .map_err(WorldMetadataError::InvalidWorldRules)?;
             offset += WORLD_RULES_SIZE;
+            let player_state_size = if format_version == PREVIOUS_WORLD_FORMAT_VERSION {
+                LEGACY_PLAYER_STATE_SIZE
+            } else {
+                PLAYER_STATE_SIZE
+            };
             metadata.player_state =
-                PlayerState::from_bytes(&bytes[offset..offset + PLAYER_STATE_SIZE])
+                PlayerState::from_bytes(&bytes[offset..offset + player_state_size])
                     .map_err(WorldMetadataError::InvalidPlayerState)?;
-            offset += PLAYER_STATE_SIZE;
+            offset += player_state_size;
             metadata.inventory =
                 PlayerInventory::from_bytes(&bytes[offset..offset + PLAYER_INVENTORY_SIZE])
                     .map_err(WorldMetadataError::InvalidInventory)?;
@@ -244,6 +256,33 @@ mod tests {
         );
     }
 
+
+    #[test]
+    fn previous_v2_metadata_migrates_player_exhaustion_to_zero() {
+        let metadata = WorldMetadata::default_for_seed(77);
+        let current = metadata.to_bytes();
+        let mut previous = vec![0; PREVIOUS_WORLD_METADATA_SIZE];
+        previous[..LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE]
+            .copy_from_slice(&current[..LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE]);
+        previous[4..6].copy_from_slice(&PREVIOUS_WORLD_FORMAT_VERSION.to_le_bytes());
+
+        let player_start = LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE;
+        previous[player_start..player_start + LEGACY_PLAYER_STATE_SIZE]
+            .copy_from_slice(&current[player_start..player_start + LEGACY_PLAYER_STATE_SIZE]);
+        previous[player_start + 4] = 1;
+        let inventory_start = player_start + LEGACY_PLAYER_STATE_SIZE;
+        previous[inventory_start..]
+            .copy_from_slice(&current[player_start + PLAYER_STATE_SIZE..]);
+
+        let migrated = WorldMetadata::from_bytes(&previous).unwrap();
+        assert_eq!(migrated.player_state().exhaustion_milli(), 0);
+        assert_eq!(migrated.seed, 77);
+        assert_eq!(
+            u16::from_le_bytes([migrated.to_bytes()[4], migrated.to_bytes()[5]]),
+            WORLD_FORMAT_VERSION
+        );
+    }
+
     #[test]
     fn default_metadata_round_trips() {
         let metadata = WorldMetadata::default_for_seed(42);
@@ -293,10 +332,10 @@ mod tests {
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
-        bytes[4..6].copy_from_slice(&3_u16.to_le_bytes());
+        bytes[4..6].copy_from_slice(&4_u16.to_le_bytes());
         assert_eq!(
             WorldMetadata::from_bytes(&bytes),
-            Err(WorldMetadataError::UnsupportedFormatVersion { found: 3 })
+            Err(WorldMetadataError::UnsupportedFormatVersion { found: 4 })
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
