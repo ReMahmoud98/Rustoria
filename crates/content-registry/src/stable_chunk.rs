@@ -292,6 +292,19 @@ mod tests {
     }
 
     #[test]
+    fn stable_world_snapshot_uses_stable_chunk_envelopes() {
+        let registry = BlockRegistry::new();
+        let metadata = WorldMetadata::default_for_seed(91);
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(ChunkPosition { x: -2, z: 5 }));
+
+        let snapshot = build_stable_world_snapshot(&metadata, &world, &registry).unwrap();
+        assert_eq!(snapshot.metadata, metadata.to_bytes());
+        assert_eq!(snapshot.chunks.len(), 1);
+        assert!(snapshot.chunks[0].1.starts_with(MAGIC));
+    }
+
+    #[test]
     fn stable_chunk_round_trip_preserves_world_position_and_mod_blocks() {
         let registry = registry_with_mods(&["ruby", "sapphire"]);
         let ruby = registry
