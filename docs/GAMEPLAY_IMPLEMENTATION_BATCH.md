@@ -102,3 +102,5 @@ This checklist tracks implementation work before the next dedicated validation p
 
 - `GameSession` now supports a worldless production constructor, `new_without_world`. The native session uses it, so it no longer allocates a second gameplay `World`; all live reads and edits flow through `TerrainRuntime`.
 - The optional embedded world remains only for legacy isolated tests and migration APIs. It will be removed after those callers migrate to explicit world access.
+
+- Worldless production-session validation checkpoint `47775049815` passed all Rust, Android Java/JVM, ARMv7/x86_64 and JNI/ELF checks; APK packaging was skipped.
