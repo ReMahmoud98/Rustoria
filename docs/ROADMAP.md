@@ -131,6 +131,8 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 - [x] Add stable item identifiers, an initial item-definition registry, block-item mappings, and validated stack limits for the existing starter blocks.
 - [x] Define stable Survival, Creative, Adventure, and Spectator identifiers with baseline engine capability rules; runtime player/session enforcement remains pending.
+- [x] Add Peaceful, Easy, Normal, and Hard difficulty identifiers with baseline gameplay capability values.
+- [x] Add versioned per-world Hardcore rules: Survival + Hard only, death-lock state, spectator viewing after death, and no world deletion; player/death/save integration remains pending.
 - [ ] Expand the item registry with tools, equipment, resources, food, utility items, and original content definitions.
 - [ ] Add versioned content identifiers and save compatibility rules before persisted inventories ship.
 - [ ] Implement player inventory, hotbar selection, stack splitting/merging, pickup/drop, and container slots.
