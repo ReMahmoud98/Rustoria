@@ -1,12 +1,12 @@
 # Rustoria — Master Ordered Execution Plan
 
-This is the single source of truth for implementation order. It consolidates earlier gameplay, persistence, Rust-only, rendering, modding, and ARMv7 performance tasks. Do not silently drop an unfinished item when adding new work.
+This is the single source of truth for implementation order. It consolidates gameplay, persistence, Rust-only, rendering, built-in content, and ARMv7 performance tasks. Do not silently drop an unfinished item when adding new work.
 
 ## Product and engineering invariants
 
 - Rustoria is an independent voxel sandbox game, not a Minecraft launcher or compatibility layer.
 - Target broad feature depth and familiar block-survival gameplay, implemented clean-room in Rust.
-- All application-owned logic belongs in Rust: simulation, world, content, inventory, crafting, UI state, input mapping, persistence orchestration, rendering policy, frame scheduling, mods, diagnostics.
+- All application-owned logic belongs in Rust: simulation, world, content, inventory, crafting, UI state, input mapping, persistence orchestration, rendering policy, frame scheduling, built-in content catalogues, diagnostics.
 - Android Java/Kotlin is limited to OS entry points and forwarding lifecycle, SAF/document-picker, and graphics-surface events until equivalent Rust-owned paths are proven. Gradle, manifest, resources, and signing remain packaging metadata.
 - Never copy Minecraft source, proprietary textures, sounds, fonts, names, logos, branded UI, or world data. Rustoria uses original content and identity.
 - ARMv7 / 32-bit Android and bounded memory are first-class constraints. Do not trade stable frame pacing for unlimited background work.
@@ -15,9 +15,9 @@ This is the single source of truth for implementation order. It consolidates ear
 
 ## Current baseline — foundations only, not a playable game
 
-- Rust workspace and crates exist for engine, world, renderer, gameplay, content registry, and mod API/manifest/loader.
+- The active Rust workspace contains engine, world, renderer, gameplay, and content-registry crates. External mod API/manifest/loader crates are retired from the active workspace.
 - Basic player movement/collision, DDA block targeting, mining/placement, 27-slot block inventory, hotbar, survival state, player save v2, item/recipe registry, stable content keys, material metadata, terrain generation/meshing workers, native terrain session, packed mesh bridge, GLES preview, GPU residency safeguards, and adaptive frame-work scheduling have been started.
-- A metadata-only mod API/loader exists; it does not execute WASM.
+- External mod execution is not part of the product. All game content and gameplay systems are compiled into Rustoria.
 - The GLES preview is not the complete player-camera renderer.
 - World chunks and player state are not yet one atomic committed save generation.
 - Stable content-key inventory is not yet unified with gameplay's numeric block inventory or chunk persistence.
@@ -44,7 +44,7 @@ This is the single source of truth for implementation order. It consolidates ear
 - [ ] Add recovery for abandoned staging generations and interrupted publication.
 - [ ] Keep compatibility readers for existing worlds; never silently overwrite or discard user data.
 - [ ] Integrate stable namespaced block/item keys into persisted palettes; runtime numeric IDs must be remapped on load.
-- [ ] Unify ContentInventory and gameplay inventory without losing stack counts, selected hotbar, or unknown-mod content.
+- [ ] Unify ContentInventory and gameplay inventory without losing stack counts, selected hotbar, or unknown content keys without destructive data loss.
 - [ ] Add world creation metadata, spawn point, world options, and save migration versions.
 - [ ] Add deterministic tests for corruption, interrupted writes, missing files, duplicate coordinates, old-version migration, and recovery.
 - [ ] Integrate save scheduling with Rust-owned session lifecycle and Android SAF bridge; Android only forwards picker/URI operations.
@@ -96,7 +96,7 @@ This is the single source of truth for implementation order. It consolidates ear
 - [ ] Add lighting in stages: directional sunlight, block light, ambient occlusion approximation, then optional effects.
 - [ ] Add sky, fog, clouds, weather visuals, and particles with scalable quality levels.
 - [ ] Add dynamic resolution/render scale only if measurements show it helps the target device.
-- [ ] Never block the render thread on disk, world generation, mesh building, network, or mod execution.
+- [ ] Never block the render thread on disk, world generation, mesh building, network, or external code execution.
 
 ### Frame-time and performance engineering gates
 
@@ -117,7 +117,7 @@ This is the single source of truth for implementation order. It consolidates ear
 
 ## Phase 5 — Rust-owned UI, input, and Android boundary
 
-- [ ] Complete Rust screen/navigation state models for title, world list, create world, pause, settings, inventory, crafting, and mod management.
+- [ ] Complete Rust screen/navigation state models for title, world list, create world, pause, settings, inventory, crafting, and built-in content catalogue.
 - [ ] Complete touch controls, look sensitivity, invert-Y, button layout, hotbar selection, and interaction gating in Rust.
 - [ ] Add keyboard, mouse, and controller input abstraction without duplicating gameplay logic.
 - [ ] Add accessibility options: UI scale, readable contrast, configurable controls, and text localization foundations.
@@ -148,19 +148,17 @@ This is the single source of truth for implementation order. It consolidates ear
 - [ ] Add audio quality and voice/effect controls, focus handling, and lifecycle-safe audio shutdown.
 - [ ] Profile lighting and audio CPU/memory cost on ARMv7 before enabling expensive effects by default.
 
-## Phase 8 — Mod runtime and content ecosystem
+## Phase 8 — Built-in content and progression
 
-- [ ] Review WASM runtime candidates for Android ARMv7 support, binary size, license, memory, and execution metering before selecting one.
-- [ ] Implement a runtime adapter behind a feature boundary; do not couple gameplay crates to a specific engine.
-- [ ] Parse bounded manifests and validate archive paths, sizes, checksums, and duplicate entries.
-- [ ] Add mod capabilities, explicit permissions, deterministic host APIs, fuel limits, memory limits, and execution time budgets.
-- [ ] Run mods away from render-critical work; define deterministic simulation-thread scheduling.
-- [ ] Add stable registries for blocks, items, recipes, entities, biomes, sounds, and structures.
-- [ ] Persist stable namespaced IDs and support missing-mod content recovery without destructive data loss.
-- [ ] Build a sample Rust/WASM mod that registers a block, places it, saves, closes, reopens, and verifies identity.
-- [ ] Add Rust mod SDK/templates, API version policy, compatibility validation, and developer docs.
-- [ ] Add in-game mod catalogue, profile-scoped enable/disable, dependency resolution, permissions, and logs.
-- [ ] Test malicious/invalid packages, runaway execution, memory exhaustion, and API boundary violations.
+- [ ] Expand the compiled-in Rust block catalogue with stable IDs, collision/opacity/light properties, and original material references.
+- [ ] Expand the compiled-in Rust item catalogue and unify item/block identity, stack limits, inventory, and save formats.
+- [ ] Add complete shaped/shapeless recipes, recipe categories, discovery, and crafting-station rules.
+- [ ] Add built-in tools, mining tiers, durability, drops, equipment, and progression tables.
+- [ ] Add built-in entities, biomes, structures, sounds, and world features as Rust-owned registries.
+- [ ] Version and hash the compiled-in content catalogue so saves can identify the exact content schema used.
+- [ ] Add non-executable, schema-validated data packs only if later required; they may configure approved data but never load external code.
+- [ ] Add deterministic catalogue tests and save/reload compatibility tests for every content expansion.
+- [ ] Keep all content definitions and behavior in the Rust workspace; do not add an external mod runtime or package loader.
 
 ## Phase 9 — Multiplayer and shared worlds
 
@@ -170,7 +168,7 @@ This is the single source of truth for implementation order. It consolidates ear
 - [ ] Add bounded packet sizes, rate limits, input validation, and disconnect/recovery rules.
 - [ ] Add chunk streaming, entity replication, inventory transactions, and conflict-safe block edits.
 - [ ] Add host/local-network discovery as an optional transport, with explicit Android permission/lifecycle handling.
-- [ ] Add server-side mod/content compatibility checks and deterministic content hashes.
+- [ ] Add server-side base-game content version/hash compatibility checks.
 - [ ] Add abuse prevention, moderation controls, and safe defaults for public sessions.
 - [ ] Test latency, packet loss, reconnect, version mismatch, and malicious packet handling.
 
@@ -196,7 +194,7 @@ The following are confirmed by reading the current branch source; they are not c
 - `WorldSnapshot` and `WorldManifest` currently cover metadata and chunk payloads only. The manifest has no player-state digest or content-registry identity field.
 - The older `WorldStorage::save_world` path writes metadata and chunks as individually atomic files, but its own API documentation correctly states that the multi-file save is not crash-atomic.
 - `GenerationWorldStorage` is a separate generation-based protocol; it stages and verifies metadata/chunks before manifest publication. Its trait currently has no generation-scoped player-state read/write methods.
-- `PlayerSave` version 2 persists runtime `Block(u16)` values. Those IDs are not a durable cross-mod/content identity; stable namespaced keys must replace or supplement them before modded content is considered safely persistent.
+- `PlayerSave` version 2 persists runtime `Block(u16)` values. Those IDs are not a durable content identity; stable namespaced keys must replace or supplement them before future content expansion is considered safely persistent.
 - `ContentInventory` uses `ContentKey`, but it is currently separate from `GameSession`'s gameplay inventory. Crafting is registry-level logic and is not yet connected to the in-world session/HUD.
 - `SurvivalState::tick` caps each call's delta at one second. The planned fixed-step simulation must call it with fixed bounded steps; passing a large frame delta directly would discard elapsed survival time.
 - The current session permits movement/ticking after health reaches zero; a coherent death/respawn state machine remains unfinished.
@@ -229,7 +227,7 @@ A detailed byte-layout and transaction contract is now recorded in [ATOMIC_WORLD
 
 ## Work log
 
-- 2026-12-06: Consolidated the previously tracked Rust-only policy, gameplay parity, persistence, renderer, ARMv7 frame pacing, WASM mods, and future multiplayer tasks into this ordered master plan.
+- 2026-12-06: Consolidated the previously tracked Rust-only policy, gameplay parity, persistence, renderer, ARMv7 frame pacing, external mod runtime (now retired), and future multiplayer tasks into this ordered master plan.
 - 2026-12-06: Source inspection reconfirmed that player save v2 is separate from world chunk persistence and that recent changes have not yet been validated. The immediate batch remains source audit, meaningful validation, then atomic world/player persistence.
 
 ## Persistence design artifact
@@ -303,8 +301,8 @@ Pushed a first bounded stable-key inventory snapshot layer:
 - Added `crates/content-registry/src/stable_inventory.rs` and exported it from the crate.
 - The `RINV` v1 format stores up to 27 inventory slots as namespaced `ContentKey` strings, stack counts, and selected hotbar index; it does not serialize runtime numeric block IDs.
 - Decoder enforces total size, exact slot count, key length/UTF-8/namespace validation, stack limits, hotbar bounds, checksum, and registry membership.
-- Restore resolves each stable key through the currently loaded `BlockRegistry`; unknown/missing mod content is rejected rather than silently remapped.
-- Added tests for built-in round-trip, mod content resolution, unknown key rejection, checksum corruption, and invalid stack state.
+- Restore resolves each stable key through the currently loaded `BlockRegistry`; unknown/missing content is rejected rather than silently remapped.
+- Added tests for built-in round-trip, built-in content resolution, unknown key rejection, checksum corruption, and invalid stack state.
 
 Commits pushed:
 - `6b0dc18` — add stable-key block inventory snapshot format.
@@ -321,7 +319,7 @@ Pushed the first gameplay integration of the stable inventory codec:
 - Existing `PlayerSave::encode/decode` remain v2 for compatibility and explicit legacy migration; v3 is a separate API and does not silently reinterpret v2 numeric IDs.
 - `GameSession::build_atomic_save_snapshot_stable` now packages v3 player bytes with world chunks in one `WorldSnapshot`.
 - `GameSession::load_player_state_stable` decodes completely before assigning any session fields, so an unknown/missing mod key cannot partially mutate the live session.
-- Added tests for stable v3 round-trip, unknown runtime IDs, missing mod content, checksum rejection, legacy v2 decode preservation, atomic snapshot creation and failed restore non-mutation.
+- Added tests for stable v3 round-trip, unknown runtime IDs, missing content, checksum rejection, legacy v2 decode preservation, atomic snapshot creation and failed restore non-mutation.
 
 Commits pushed for this batch:
 - `213b4ad` — add stable-key player save format v3.
@@ -388,7 +386,7 @@ This checklist is the active order of work. Items are not marked complete merely
    - [ ] Run `cargo fmt --all -- --check`, `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace`.
    - [ ] Fix every compile, lint, formatting, and test failure before extending persistence.
 2. **Persistence failure matrix — NOT VALIDATED**
-   - [ ] Corrupt/missing v3 player payload, unknown mod key, invalid stable key, bad length/checksum.
+   - [ ] Corrupt/missing v3 player payload, unknown content key, invalid stable key, bad length/checksum.
    - [ ] Interrupted metadata/chunk/player staging and manifest publication.
    - [ ] Verify previous committed generation remains readable after every failed commit stage.
    - [ ] Verify legacy v1 world-only load remains available only through explicit legacy APIs.
@@ -518,9 +516,9 @@ Commits: `aefd67b`, `0dbcf66`, `29fc226`, `714c2b8`, `07920e6`.
 - Added a stable chunk codec (`RSCK`) using a sorted namespaced content-key dictionary and compact per-block dictionary indices. The encoded bytes are independent of mod registration order; unknown IDs/keys, malformed dictionaries, invalid indices, and checksum failures are rejected.
 - Added stable world snapshot construction and a raw committed-snapshot loader. The transaction layer validates chunk framing, coordinate headers, dictionary ordering/keys, index bounds, checksums, manifest digests, and read-back bytes before publishing a generation. Gameplay resolves stable content keys against the active registry before inserting chunks into a live world.
 - New gameplay saves now write stable-key chunk payloads and stable-key player inventory payloads together in one generation transaction.
-- Legacy numeric chunk and v2 player migration now uses built-in stable registry mappings for built-in IDs and requires explicit caller-provided `(old Block ID, ContentKey)` mappings for mod-range IDs. No mod meaning is inferred from registration order; missing, duplicate, or unknown mappings fail closed.
+- Legacy numeric chunk and v2 player migration now uses built-in stable registry mappings for built-in IDs and requires explicit caller-provided `(old Block ID, ContentKey)` mappings for legacy external-content IDs. No mod meaning is inferred from registration order; missing, duplicate, or unknown mappings fail closed.
 - Android SAF chunk storage bounds now allow stable chunk payloads up to 2 MiB while retaining the legacy minimum size; source instrumentation coverage was added for accepted and rejected size boundaries.
-- Added source tests for registration-order-independent chunk bytes, stable world snapshot creation, world/player restore under a different mod registration order, and explicit legacy world/player migration.
+- Added source tests for registration-order-independent chunk bytes, stable world snapshot creation, world/player restore under a different built-in registration order, and explicit legacy world/player migration.
 
 Source commits include `613d54b`, `1896e38`, `2b804f0`, `4c2ab63`, `82f472e`, `161fa27`, `5f27a24`, `1a269f7`, `c26c532`, `f2a4439`, `1cd9c69`, `fe366dc`, `8a8bb5c`, `df50259`, `43c3962`, `6464b73`, `c28a363`, and `5cdc6c5`.
 
