@@ -1248,7 +1248,7 @@ mod tests {
         let center = ChunkPosition::default();
         tick_until_loaded_chunks(&mut runtime, center, 8);
         assert!(runtime.world().get_chunk(center).is_some());
-        let edit = runtime.set_block(1, 63, 1, Block::STONE).unwrap();
+        let edit = runtime.set_block(1, 200, 1, Block::STONE).unwrap();
         assert!(matches!(
             edit.outcome,
             rustoria_world::BlockEditOutcome::Changed { .. }
@@ -1301,7 +1301,7 @@ mod tests {
         tick_until_chunk_loaded(&mut runtime, remote_center, remote_center);
 
         let world_x = remote_center.x * 16 + 1;
-        runtime.set_block(world_x, 63, 1, Block::STONE).unwrap();
+        runtime.set_block(world_x, 200, 1, Block::STONE).unwrap();
         runtime.apply_performance_settings(PerformanceSettings {
             memory_budget_bytes: 64 * 1024,
             ..PerformanceSettings::default()
@@ -1593,7 +1593,7 @@ mod tests {
             std::thread::yield_now();
         }
         assert!(runtime.mesh(old_center).is_some());
-        assert_eq!(runtime.world().get_block(1, 63, 1), Some(Block::STONE));
+        assert_eq!(runtime.world().get_block(1, 200, 1), Some(Block::STONE));
     }
 
     #[test]
