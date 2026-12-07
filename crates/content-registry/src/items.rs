@@ -642,6 +642,11 @@ impl ItemRegistry {
             .or_else(|| self.item_key_for_block(block_key))
     }
 
+    /// Iterates explicit stable block-to-drop overrides in key order.
+    pub fn block_drops(&self) -> impl Iterator<Item = (&ContentKey, &ContentKey)> {
+        self.block_drops.iter()
+    }
+
     pub fn item_key_for_block(&self, block_key: &ContentKey) -> Option<&ContentKey> {
         self.items.iter().find_map(|(item_key, definition)| {
             (definition.block_key.as_ref() == Some(block_key)).then_some(item_key)
