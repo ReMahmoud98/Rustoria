@@ -196,10 +196,10 @@ mod tests {
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
-        bytes[6..8].copy_from_slice(&2_u16.to_le_bytes());
+        bytes[6..8].copy_from_slice(&u16::MAX.to_le_bytes());
         assert_eq!(
             WorldMetadata::from_bytes(&bytes),
-            Err(WorldMetadataError::UnsupportedTerrainAlgorithm { found: 2 })
+            Err(WorldMetadataError::UnsupportedTerrainAlgorithm { found: u16::MAX })
         );
     }
 
