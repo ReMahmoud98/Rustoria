@@ -537,7 +537,8 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - [ ] Extend runtime-backed tests to cover rejected edits, boundary-neighbor remesh scheduling and dirty-save eviction protection.
 - [x] Build the player/world snapshot from the same runtime world used by rendering and test that runtime block edits plus player data are included.
 - [ ] Commit that snapshot through the generation store and verify close/reopen restores both world and player.
-- [ ] Run formatting, workspace check, Clippy, all Rust tests and Android ARMv7/x86_64 native CI. APK and device validation remain separate gates.
+- [x] Run formatting, workspace check, Clippy, all Rust tests and Android ARMv7/x86_64 native CI. CI run `47773431958` passed all these gates, including Android Java compilation and JNI/ELF export verification. The APK job was skipped intentionally.
+- [ ] Physical ARMv7 device validation, save commit/reopen, GPU/EGL lifecycle stress and performance/thermal measurements remain separate gates.
 
 **Current caveat:** the Android/native frame path now calls `frame_with_world` through `NativeTerrainSession`, and runtime-backed tests cover collision, mining, placing and snapshot construction. The legacy `GameSession` still contains its original `World` for compatibility, so that duplicate must be removed after all callers and durable persistence paths migrate. The renderer remains a minimal flat-color prototype and has not been tested on a physical ARMv7 device. Do not mark the gameplay loop playable until the remaining gates above pass.
 
@@ -547,3 +548,6 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - [x] Replace the diagnostic terrain orbit with a first-person camera driven by Rust player position/yaw/pitch through one reusable direct ByteBuffer; update the terrain streaming center from the player's chunk.
 - [x] Draw a targeted-block wireframe outline from Rust raycast hit coordinates using a reusable bounded GLES VBO.
 - [ ] Render the player hand/tool and finish real inventory/pause HUD panels; the current controls forward actions but the visual UI remains a minimal diagnostic overlay.
+
+
+**Validated source checkpoint:** `6082c5b8808e6284b76f9c1d65b6127321faaa2e` — CI run `47773431958` succeeded for Rust formatting/check/Clippy/tests, Android JVM tests and Java compilation, ARMv7 and x86_64 native builds, and JNI/ELF export checks. No APK was built and no physical device test was performed.
