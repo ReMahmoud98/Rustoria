@@ -4,8 +4,8 @@
 #![forbid(unsafe_code)]
 
 pub mod app;
-pub mod controls;
 pub mod content_save_migration;
+pub mod controls;
 pub mod inventory;
 pub mod save;
 pub mod session;

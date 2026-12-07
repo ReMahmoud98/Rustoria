@@ -53,18 +53,13 @@ mod tests {
         let mut inventory = Inventory::new();
         inventory.insert(legacy_block, 6).unwrap();
         inventory.select_hotbar(2);
-        let bytes = PlayerSave::new(
-            PlayerState::spawn(Vec3::new(2.0, 4.0, 3.0)),
-            inventory,
-            71,
-        )
-        .encode()
-        .unwrap();
+        let bytes = PlayerSave::new(PlayerState::spawn(Vec3::new(2.0, 4.0, 3.0)), inventory, 71)
+            .encode()
+            .unwrap();
         let mapping = [(legacy_block, ContentKey::new("rustoria:stone").unwrap())];
 
         let migrated =
-            decode_content_player_save(&bytes, &content.blocks, &content.items, &mapping)
-                .unwrap();
+            decode_content_player_save(&bytes, &content.blocks, &content.items, &mapping).unwrap();
         assert_eq!(migrated.tick, 71);
         assert_eq!(migrated.inventory.selected_hotbar(), 2);
         let stack = migrated.inventory.slot(0).unwrap();
@@ -79,13 +74,9 @@ mod tests {
         inventory
             .insert(Block(LEGACY_EXTERNAL_BLOCK_ID_START), 1)
             .unwrap();
-        let bytes = PlayerSave::new(
-            PlayerState::spawn(Vec3::new(2.0, 4.0, 3.0)),
-            inventory,
-            0,
-        )
-        .encode()
-        .unwrap();
+        let bytes = PlayerSave::new(PlayerState::spawn(Vec3::new(2.0, 4.0, 3.0)), inventory, 0)
+            .encode()
+            .unwrap();
         assert_eq!(
             decode_content_player_save(&bytes, &content.blocks, &content.items, &[]),
             Err(PlayerSaveError::MissingLegacyBlockMapping)
@@ -97,18 +88,17 @@ mod tests {
         let content = BaseGameContent::new();
         let mut inventory = Inventory::new();
         inventory.insert(Block::STONE, 9).unwrap();
-        let bytes = PlayerSave::new(
-            PlayerState::spawn(Vec3::new(2.0, 4.0, 3.0)),
-            inventory,
-            88,
-        )
-        .encode_stable(&content.blocks)
-        .unwrap();
+        let bytes = PlayerSave::new(PlayerState::spawn(Vec3::new(2.0, 4.0, 3.0)), inventory, 88)
+            .encode_stable(&content.blocks)
+            .unwrap();
 
         let migrated =
             decode_content_player_save(&bytes, &content.blocks, &content.items, &[]).unwrap();
         assert_eq!(migrated.tick, 88);
-        assert_eq!(migrated.inventory.slot(0).unwrap().item.as_str(), "rustoria:stone");
+        assert_eq!(
+            migrated.inventory.slot(0).unwrap().item.as_str(),
+            "rustoria:stone"
+        );
         assert_eq!(migrated.inventory.slot(0).unwrap().count, 9);
     }
 
@@ -135,7 +125,10 @@ mod tests {
         let restored =
             decode_content_player_save(&bytes, &content.blocks, &content.items, &[]).unwrap();
         assert_eq!(restored.tick, 99);
-        assert_eq!(restored.inventory.slot(0).unwrap().item.as_str(), "rustoria:stick");
+        assert_eq!(
+            restored.inventory.slot(0).unwrap().item.as_str(),
+            "rustoria:stick"
+        );
         assert_eq!(restored.inventory.slot(0).unwrap().count, 5);
     }
 }
