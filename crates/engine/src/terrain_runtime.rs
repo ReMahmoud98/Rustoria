@@ -397,6 +397,14 @@ impl TerrainRuntime {
         stats.total_payload_bytes >= self.memory_budget_bytes.saturating_mul(4) / 5
     }
 
+    /// Number of additional generation jobs whose chunk payload reservations
+    /// fit within the remaining CPU payload budget.
+    fn available_generation_memory_slots(&self) -> usize {
+        self.memory_budget_bytes
+            .saturating_sub(self.memory_stats().total_payload_bytes)
+            / ESTIMATED_CHUNK_PAYLOAD_BYTES
+    }
+
     /// Returns whether one more immutable mesh snapshot and its bounded
     /// result allowance fit inside the runtime CPU payload budget.
     ///
@@ -696,7 +704,10 @@ impl TerrainRuntime {
         let generation_capacity = MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS;
         let available_generation_slots =
             generation_capacity.saturating_sub(self.generation_jobs_in_flight.len());
-        let generation_limit = self.generation_budget.min(available_generation_slots);
+        let generation_limit = self
+            .generation_budget
+            .min(available_generation_slots)
+            .min(self.available_generation_memory_slots());
         self.streaming
             .take_generation_jobs_into(generation_limit, &mut self.generation_job_scratch);
         // Preserve the manager's nearest-first request order when dispatching.
@@ -1340,6 +1351,16 @@ mod tests {
                 + stats.particle_payload_bytes
                 + stats.worker_payload_bytes
         );
+    }
+
+    #[test]
+    fn generation_dispatch_respects_remaining_chunk_memory_budget() {
+        let mut runtime = TerrainRuntime::new(7, compact_config(), 1);
+        runtime.memory_budget_bytes = ESTIMATED_CHUNK_PAYLOAD_BYTES;
+        let report = runtime.tick(ChunkPosition::default());
+
+        assert_eq!(report.generation_jobs_submitted, 1);
+        assert_eq!(runtime.available_generation_memory_slots(), 0);
     }
 
     #[test]
