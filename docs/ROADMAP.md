@@ -427,13 +427,13 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 
 ## Player state, inventory, difficulty, and Hardcore foundations
 
-- [x] Add a bounded player-state model for position, velocity, health, hunger, saturation, and selected hotbar slot.
+- [x] Add a bounded player-state model for position, velocity, health, hunger, saturation, and selected hotbar slot.\n- [x] Add first-person movement physics with normalized movement input, jump, gravity, terminal velocity, sub-stepped AABB collision, and save-dirty tracking.
 - [x] Add fixed-size, versioned player-state encoding with finite-vector and vital-range validation.
 - [x] Add difficulty-aware player damage: hostile-creature damage scaling, independent environmental damage, and Creative/Spectator invulnerability.
 - [x] Connect lethal Hardcore damage to the authoritative world-rules death lock and effective Spectator mode in the gameplay model.
 - [x] Add a fixed 36-slot player inventory with a nine-slot hotbar, deterministic stack insertion, remainder reporting, take, swap, and versioned encoding.\n- [x] Connect Survival and Creative block placement/breaking to inventory consumption and drops; reject Adventure/Spectator edits and prevent block loss when inventory is full.
 - [x] Own player state, inventory, and world rules inside WorldSession and commit them atomically with world snapshots.\n- [x] Upgrade world metadata to version 2 while retaining version-1 decoding; legacy worlds receive safe default player data and migrate on their next successful save.
-- [ ] Add player movement/controller, collision, hunger drain/regeneration, respawn policy, and actual hostile-entity attack events.
+- [ ] Connect camera look and Android touch/controller input to the player movement model.\n- [ ] Connect terrain streaming/prefetch to the session world; currently unloaded chunks are treated as solid collision boundaries.\n- [ ] Add hunger drain/regeneration, non-Hardcore respawn policy, and actual hostile-entity attack events.
 - [ ] Connect inventory and hotbar intents to Android gameplay UI, item pickup/drop entities, and player camera targeting.\n- [ ] Expand the block/item registry beyond the initial stone/dirt/grass set and add block-specific drops.
 - [x] Add end-to-end save/reopen tests for player state, inventory, difficulty, and Hardcore death lock.\n- [ ] Add Android SAF integration coverage for metadata v1-to-v2 migration and process-death recovery.
 
