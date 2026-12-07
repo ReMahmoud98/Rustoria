@@ -15,7 +15,7 @@ use rustoria_content_registry::stable_chunk::{
     build_stable_world_snapshot, decode_stable_chunk, encode_legacy_chunk_with_mapping,
     StableChunkError, StableWorldSnapshotBuildError,
 };
-use rustoria_content_registry::BlockRegistry;
+use rustoria_content_registry::{items::{ContentInventory, ItemRegistry, ItemRegistryError}, BlockRegistry, ContentKey};
 use rustoria_world::{
     load_committed_snapshot_bytes_with_player, Block, BlockEditError, BlockEditOutcome, Chunk,
     ChunkCodecError, GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError, World,
@@ -51,6 +51,7 @@ pub enum InteractionError {
     NotEmpty,
     World(BlockEditError),
     Inventory(InventoryError),
+    ContentInventory(ItemRegistryError),
     PlayerOverlap,
     PlayerDead,
     WorldNotEditable,
@@ -63,6 +64,7 @@ pub struct GameSession {
     world: Option<World>,
     player: PlayerState,
     inventory: Inventory,
+    content_inventory: Option<ContentInventory>,
     tick: u64,
     survival: SurvivalState,
     simulation_clock: SimulationClock,
@@ -125,6 +127,7 @@ impl GameSession {
             world: Some(world),
             player: saved.player,
             inventory: saved.inventory,
+            content_inventory: None,
             tick: saved.tick,
             survival: saved.survival,
             simulation_clock: SimulationClock::new(),
@@ -148,6 +151,7 @@ impl GameSession {
             world,
             player: PlayerState::spawn(spawn),
             inventory: Inventory::new(),
+            content_inventory: Some(ContentInventory::new()),
             tick: 0,
             survival: SurvivalState::new(),
             simulation_clock: SimulationClock::new(),
@@ -185,6 +189,72 @@ impl GameSession {
     }
     pub fn inventory_mut(&mut self) -> &mut Inventory {
         &mut self.inventory
+    }
+    pub fn content_inventory(&self) -> Option<&ContentInventory> {
+        self.content_inventory.as_ref()
+    }
+    pub fn content_inventory_mut(&mut self) -> Option<&mut ContentInventory> {
+        self.content_inventory.as_mut()
+    }
+
+    /// Converts the compatibility block inventory once and then keeps the
+    /// content-key inventory authoritative for native gameplay.
+    pub fn activate_content_inventory(
+        &mut self,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<(), PlayerSaveError> {
+        if self.content_inventory.is_none() {
+            let legacy = PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+                .with_survival(self.survival);
+            let migrated = ContentPlayerSave::from_legacy(legacy, blocks, items)?;
+            self.content_inventory = Some(migrated.inventory);
+        }
+        Ok(())
+    }
+
+    pub fn selected_hotbar(&self) -> usize {
+        self.content_inventory
+            .as_ref()
+            .map_or_else(|| self.inventory.selected_hotbar(), ContentInventory::selected_hotbar)
+    }
+
+    pub fn select_content_hotbar(&mut self, slot: usize) -> bool {
+        self.content_inventory
+            .as_mut()
+            .is_some_and(|inventory| inventory.select_hotbar(slot))
+    }
+
+    /// Encodes the authoritative content inventory as RPLY v4.
+    pub fn save_content_player_state(
+        &self,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<Vec<u8>, PlayerSaveError> {
+        let inventory = match self.content_inventory.as_ref() {
+            Some(inventory) => inventory.clone(),
+            None => {
+                let legacy = PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+                    .with_survival(self.survival);
+                ContentPlayerSave::from_legacy(legacy, blocks, items)?.inventory
+            }
+        };
+        ContentPlayerSave::new(self.player, inventory, self.tick, self.survival).encode()
+    }
+
+    /// Restores RPLY v4 atomically after validating every stable item key.
+    pub fn load_content_player_state(
+        &mut self,
+        bytes: &[u8],
+        items: &ItemRegistry,
+    ) -> Result<(), InteractionError> {
+        let saved = ContentPlayerSave::decode(bytes, items).map_err(InteractionError::Save)?;
+        self.player = saved.player;
+        self.content_inventory = Some(saved.inventory);
+        self.tick = saved.tick;
+        self.survival = saved.survival;
+        self.simulation_clock = SimulationClock::new();
+        Ok(())
     }
     pub const fn tick_number(&self) -> u64 {
         self.tick
@@ -233,10 +303,16 @@ impl GameSession {
                 }
             },
         )?;
-        let player = PlayerSave::new(self.player, self.inventory.clone(), self.tick)
-            .with_survival(self.survival)
-            .encode_stable(registry)
-            .map_err(AtomicSaveBuildError::Player)?;
+        let player = if let Some(inventory) = self.content_inventory.as_ref() {
+            ContentPlayerSave::new(self.player, inventory.clone(), self.tick, self.survival)
+                .encode()
+                .map_err(AtomicSaveBuildError::Player)?
+        } else {
+            PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+                .with_survival(self.survival)
+                .encode_stable(registry)
+                .map_err(AtomicSaveBuildError::Player)?
+        };
         snapshot.player = Some(player);
         Ok(snapshot)
     }
@@ -426,6 +502,101 @@ impl GameSession {
                 Err(InteractionError::WorldNotEditable)
             }
         }
+    }
+
+    /// Mines a block into the stable-key inventory. Inventory capacity is
+    /// reserved on a clone before the world is edited, so failures leave both
+    /// world and inventory unchanged.
+    pub fn mine_target_content_in<W: GameplayWorldAccess>(
+        &mut self,
+        world: &mut W,
+        max_distance: f32,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<Block, InteractionError> {
+        if !self.survival.is_alive() {
+            return Err(InteractionError::PlayerDead);
+        }
+        self.activate_content_inventory(blocks, items)
+            .map_err(InteractionError::Save)?;
+        let hit = self
+            .target_block_in(world.world(), max_distance)
+            .ok_or(InteractionError::NoTarget)?;
+        let block_key = blocks.key_for(hit.block).ok_or(InteractionError::ContentInventory(
+            ItemRegistryError::UnknownItem,
+        ))?;
+        let item_key = items
+            .item_key_for_block(block_key)
+            .cloned()
+            .ok_or(InteractionError::ContentInventory(ItemRegistryError::UnknownItem))?;
+        let mut next_inventory = self.content_inventory.as_ref().unwrap().clone();
+        next_inventory
+            .insert_registered(item_key, 1, items)
+            .map_err(InteractionError::ContentInventory)?;
+        match world.edit_block(
+            hit.position[0],
+            hit.position[1] as usize,
+            hit.position[2],
+            Block::AIR,
+        ) {
+            Ok(BlockEditOutcome::Changed { previous, .. }) => {
+                self.content_inventory = Some(next_inventory);
+                Ok(previous)
+            }
+            Ok(BlockEditOutcome::Unchanged { .. }) => Err(InteractionError::NoTarget),
+            Err(GameplayWorldEditError::Block(error)) => Err(InteractionError::World(error)),
+            Err(GameplayWorldEditError::ChunkNotEditable) => {
+                Err(InteractionError::WorldNotEditable)
+            }
+        }
+    }
+
+    /// Places the selected content item only when it has a registered block
+    /// binding. Consumption is preflighted on a clone before the world edit.
+    pub fn place_selected_content_in<W: GameplayWorldAccess>(
+        &mut self,
+        world: &mut W,
+        max_distance: f32,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<[i32; 3], InteractionError> {
+        if !self.survival.is_alive() {
+            return Err(InteractionError::PlayerDead);
+        }
+        self.activate_content_inventory(blocks, items)
+            .map_err(InteractionError::Save)?;
+        let hit = self
+            .target_block_in(world.world(), max_distance)
+            .ok_or(InteractionError::NoTarget)?;
+        let position = hit.placement_position;
+        if position[1] < 0 || position[1] as usize >= rustoria_world::CHUNK_HEIGHT {
+            return Err(InteractionError::NotEmpty);
+        }
+        if world
+            .world()
+            .get_block(position[0], position[1] as usize, position[2])
+            .is_some_and(|block| !block.is_air())
+        {
+            return Err(InteractionError::NotEmpty);
+        }
+        if player_overlaps_block(self.player, position) {
+            return Err(InteractionError::PlayerOverlap);
+        }
+        let mut next_inventory = self.content_inventory.as_ref().unwrap().clone();
+        let block = next_inventory
+            .selected_block(blocks, items)
+            .map_err(InteractionError::ContentInventory)?;
+        next_inventory
+            .consume_selected()
+            .map_err(InteractionError::ContentInventory)?;
+        world
+            .edit_block(position[0], position[1] as usize, position[2], block)
+            .map_err(|error| match error {
+                GameplayWorldEditError::Block(error) => InteractionError::World(error),
+                GameplayWorldEditError::ChunkNotEditable => InteractionError::WorldNotEditable,
+            })?;
+        self.content_inventory = Some(next_inventory);
+        Ok(position)
     }
 
     /// Places the selected inventory block through the supplied world owner.
