@@ -63,8 +63,7 @@ impl FrameBudgetController {
         // the target changes by more than 20%, so tiny timing jitter does not
         // cause the scheduler to oscillate.
         if self.target_frame_ns != 0
-            && self.target_frame_ns.abs_diff(target_frame_ns)
-                > self.target_frame_ns / 5
+            && self.target_frame_ns.abs_diff(target_frame_ns) > self.target_frame_ns / 5
         {
             self.smoothed_frame_ns = 0;
             self.overloaded_frames = 0;
