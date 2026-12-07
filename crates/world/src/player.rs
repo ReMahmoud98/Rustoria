@@ -367,7 +367,10 @@ mod tests {
         );
         let mut bytes = player.to_bytes();
         bytes[0] = b'X';
-        assert_eq!(PlayerState::from_bytes(&bytes), Err(PlayerStateError::InvalidMagic));
+        assert_eq!(
+            PlayerState::from_bytes(&bytes),
+            Err(PlayerStateError::InvalidMagic)
+        );
     }
 
     #[test]
