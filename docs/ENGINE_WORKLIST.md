@@ -552,3 +552,6 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 
 
 **Validated source checkpoint:** `6082c5b8808e6284b76f9c1d65b6127321faaa2e` — CI run `47773431958` succeeded for Rust formatting/check/Clippy/tests, Android JVM tests and Java compilation, ARMv7 and x86_64 native builds, and JNI/ELF export checks. No APK was built and no physical device test was performed.
+
+
+**Latest save-commit checkpoint:** `40cf330695be94b594bd8d3fa55397337f308b8c` — CI run `47774188666` passed Rust formatting, workspace check, Clippy, all Rust tests (including generation commit/reopen and dirty-revision acknowledgement), Android Java/JVM compilation, ARMv7/x86_64 native builds and JNI/ELF export checks. APK packaging remained skipped.
