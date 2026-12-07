@@ -7,8 +7,8 @@
 use crate::{
     Difficulty, GameMode, InventoryError, PlayerInventory, PlayerState, PlayerStateError,
     TerrainConfig, TerrainConfigError, TerrainGenerator, WorldRules, WorldRulesError,
-    LEGACY_PLAYER_STATE_SIZE, PLAYER_INVENTORY_SIZE, PLAYER_STATE_SIZE,
-    PREVIOUS_PLAYER_STATE_SIZE, WORLD_RULES_SIZE,
+    LEGACY_PLAYER_STATE_SIZE, PLAYER_INVENTORY_SIZE, PLAYER_STATE_SIZE, PREVIOUS_PLAYER_STATE_SIZE,
+    WORLD_RULES_SIZE,
 };
 
 pub const LEGACY_WORLD_METADATA_SIZE: usize = 19;
@@ -392,11 +392,17 @@ mod tests {
     #[test]
     fn metadata_v4_persists_player_view_rotation() {
         let mut metadata = WorldMetadata::default_for_seed(314);
-        metadata.player_state.set_view_rotation(123.0, -34.0).unwrap();
+        metadata
+            .player_state
+            .set_view_rotation(123.0, -34.0)
+            .unwrap();
 
         let decoded = WorldMetadata::from_bytes(&metadata.to_bytes()).unwrap();
         assert_eq!(decoded.player_state(), metadata.player_state());
-        assert_eq!(decoded.player_state().view_rotation_degrees(), [123.0, -34.0]);
+        assert_eq!(
+            decoded.player_state().view_rotation_degrees(),
+            [123.0, -34.0]
+        );
     }
 
     #[test]
@@ -414,8 +420,7 @@ mod tests {
             .copy_from_slice(&current[player_start..player_start + PREVIOUS_PLAYER_STATE_SIZE]);
         previous[player_start + 4] = 2;
         let inventory_start = player_start + PREVIOUS_PLAYER_STATE_SIZE;
-        previous[inventory_start..]
-            .copy_from_slice(&current[player_start + PLAYER_STATE_SIZE..]);
+        previous[inventory_start..].copy_from_slice(&current[player_start + PLAYER_STATE_SIZE..]);
 
         let migrated = WorldMetadata::from_bytes(&previous).unwrap();
         assert_eq!(migrated.player_state().view_rotation_degrees(), [0.0, 0.0]);
