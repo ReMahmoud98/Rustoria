@@ -12,9 +12,10 @@ This is a feature-parity direction, not a promise to reproduce Minecraft's propr
 - A small initial registry for the block types that already exist in the world model: air, stone, dirt, and grass.
 - Explicit display keys/names, stack limits, and optional block mappings.
 - Validated `ItemStack` construction, empty-stack representation, remaining capacity, and safe merge checks.
-- Unit tests added for registry uniqueness, block mapping, stack bounds, and merging.
+- Stable numeric identifiers for Survival, Creative, Adventure, and Spectator, plus baseline capability flags and checked decoding of persisted mode values.
+- Unit tests added for registry uniqueness, block mapping, stack bounds, stack merging, and mode capability/ID rules.
 
-This is only the first data foundation. It is not yet a complete item set, inventory, crafting system, or player-facing interface. Tests have not been run.
+This is only the first data foundation. It is not yet a complete item set, inventory, crafting system, integrated player-mode runtime, or player-facing interface. The mode capabilities are definitions only until player actions are routed through them. Tests have not been run.
 
 ## System architecture target
 
