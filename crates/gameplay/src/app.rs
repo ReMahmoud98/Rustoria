@@ -341,7 +341,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn content_frame_reports_stable_item_indices_for_mined_blocks() {
         let content = rustoria_content_registry::BaseGameContent::new();
@@ -371,7 +370,10 @@ mod tests {
         assert!(report.item_inventory_valid);
         let (item_index, count) = report.item_inventory[0];
         assert_eq!(count, 1);
-        let (key, _) = content.items.item_at_presentation_index(item_index).unwrap();
+        let (key, _) = content
+            .items
+            .item_at_presentation_index(item_index)
+            .unwrap();
         assert_eq!(key.as_str(), "rustoria:dirt");
     }
 
