@@ -716,6 +716,50 @@ mod tests {
     }
 
     #[test]
+    fn mining_with_external_world_updates_runtime_world_and_inventory() {
+        let mut game = session();
+        let mut authoritative = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        chunk.set(1, 2, 4, Block::DIRT);
+        authoritative.insert_chunk(chunk);
+
+        assert_eq!(
+            game.mine_target_in(&mut authoritative, 5.0),
+            Ok(Block::DIRT)
+        );
+        assert_eq!(authoritative.get_block(1, 2, 4), Some(Block::AIR));
+        assert_eq!(game.inventory().slot(0).unwrap().count, 1);
+    }
+
+    #[test]
+    fn placing_with_external_world_consumes_inventory_after_runtime_edit() {
+        let mut game = session();
+        game.inventory_mut().insert(Block::DIRT, 1).unwrap();
+        game.player.position.x = 1.0;
+        let mut authoritative = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        chunk.set(1, 2, 4, Block::STONE);
+        authoritative.insert_chunk(chunk);
+
+        assert_eq!(
+            game.place_selected_in(&mut authoritative, 5.0),
+            Ok([1, 2, 3])
+        );
+        assert_eq!(authoritative.get_block(1, 2, 3), Some(Block::DIRT));
+        assert!(game.inventory().selected_stack().is_empty());
+    }
+
+    #[test]
     fn placing_selected_block_consumes_one_item() {
         let mut game = session();
         assert_eq!(game.mine_target(5.0), Ok(Block::DIRT));
