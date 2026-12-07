@@ -41,6 +41,10 @@ pub struct PlayerState {
     selected_hotbar_slot: u8,
 }
 
+// All construction and mutation paths reject non-finite floats, so equality
+// remains reflexive for every valid PlayerState value.
+impl Eq for PlayerState {}
+
 impl Default for PlayerState {
     fn default() -> Self {
         Self {
