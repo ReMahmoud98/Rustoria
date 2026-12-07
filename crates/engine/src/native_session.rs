@@ -694,10 +694,8 @@ mod tests {
         let expected_fingerprint = session.content.fingerprint();
         assert_eq!(
             loaded_metadata,
-            metadata.with_content_fingerprint(
-                expected_fingerprint.version,
-                expected_fingerprint.hash,
-            )
+            metadata
+                .with_content_fingerprint(expected_fingerprint.version, expected_fingerprint.hash,)
         );
         assert!(!restored.gameplay.session().has_embedded_world());
         assert_eq!(
