@@ -296,7 +296,7 @@ impl NativeTerrainSession {
         registry: &BlockRegistry,
     ) -> Result<WorldManifest, NativeGameplaySaveError<S::Error>> {
         let snapshot = self
-            .build_gameplay_save_snapshot(registry)
+            .build_gameplay_save_snapshot(&self.metadata, registry)
             .map_err(NativeGameplaySaveError::Build)?;
         let saved_revisions: Vec<_> = snapshot
             .chunks
@@ -311,7 +311,7 @@ impl NativeTerrainSession {
         let manifest =
             commit_next_snapshot(storage, &snapshot).map_err(NativeGameplaySaveError::Commit)?;
         for (position, revision) in saved_revisions {
-            self.runtime.mark_chunk_saved_if_revision_matches(position, revision);
+            self.runtime.mark_chunk_saved(position, revision);
         }
         Ok(manifest)
     }
