@@ -726,3 +726,17 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [ ] After HUD transport is ready, make ContentInventory authoritative for mining, placing, hotbar selection, crafting, and RPLY v4 save/load in NativeTerrainSession.
 
 **Current status:** renderer identity data is now available as a validated Rust-side snapshot, but the live frame/JNI/HUD still uses the legacy block-ID payload. The v4 inventory migration and renderer bridge are foundations, not yet a completed end-to-end inventory integration.
+
+
+## Native gameplay HUD item-identity transport (2026-12-07)
+
+- [x] Extended GameFrameReport with a renderer-facing 27-slot stable item-index/count snapshot and an explicit validity flag.
+- [x] Added a content-aware frame wrapper that derives the snapshot through the built-in block/item registries without mutating the live legacy inventory; unmapped content remains invalid rather than receiving a guessed key.
+- [x] Routed NativeTerrainSession gameplay frames through the content-aware wrapper.
+- [x] Updated the JNI gameplay-frame payload to transport stable item presentation indices plus counts instead of raw numeric block IDs. The payload remains 67 floats and retains its existing selected-hotbar and count offsets, so the Android HUD count reader remains compatible.
+- [x] Run 1456 / commit 0b6d6e2: Rust formatting, workspace check, Clippy, full Rust tests, ARMv7/x86_64 native builds, and ELF/JNI export checks passed.
+- [ ] Android JVM storage/SAF job was blocked by Maven Central HTTP 429 rate limiting while downloading Kotlin/Guava dependencies. This is an external dependency-fetch failure, not a Rust or JNI compile failure; rerun when the repository endpoint is available.
+- [ ] The current content-aware frame still derives item identities from the legacy block-only inventory. Next: move ContentInventory into GameSession as the authoritative live inventory and route mining, placement, selection, crafting, HUD and RPLY v4 persistence through it.
+- [ ] Update the Java HUD to display item texture identity, not just counts; keep Android limited to input/rendering and platform storage.
+
+**Current status:** stable item identities now cross the Rust gameplay-frame/JNI boundary, but non-block items are not yet live gameplay inventory. RPLY v4 is still not the automatic native-session save format. No APK was packaged and no device test was run.
