@@ -5,12 +5,12 @@
 Rustoria is to be implemented in Rust. All application-owned behavior belongs in Rust:
 - game rules, simulation, physics, collision, world/chunk management and persistence orchestration;
 - gameplay state, inventory, items, crafting, entities and content registries;
-- mod API, package validation, dependency resolution and sandbox runtime;
+- compiled-in content catalogues, gameplay rules, inventory, crafting, and progression;
 - UI state, navigation, HUD, touch/keyboard/controller input mapping;
 - rendering decisions, mesh generation, GPU resource ownership policy and frame scheduling;
 - diagnostics, telemetry, configuration and migration logic.
 
-Do not add new Java/Kotlin implementations of game rules, gameplay screens, renderer logic, inventory, world management, save scheduling, mod handling or input interpretation.
+Do not add new Java/Kotlin implementations of game rules, gameplay screens, renderer logic, inventory, world management, save scheduling, external package loading or input interpretation.
 
 ## Android platform boundary
 
