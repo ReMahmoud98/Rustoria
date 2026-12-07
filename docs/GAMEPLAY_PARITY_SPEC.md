@@ -16,7 +16,7 @@ The target is a comparable *genre experience and feature breadth*, not a byte-fo
 6. **World life** — passive and hostile creature AI, spawning rules, drops, pathfinding and bounded entity simulation.
 7. **World time and environment** — day/night cycle, lighting, weather and ambient effects with low-cost ARMv7 quality settings.
 8. **Multiplayer** — authoritative server simulation, protocol versioning, validation, moderation and safe world synchronization; planned after stable single-player persistence.
-9. **Extensibility** — Rust-authored WASM mods and content packs with stable namespaced IDs, deterministic ordering, capabilities and strict resource limits.
+9. **Built-in content depth** — a complete Rust-authored catalogue of blocks, items, recipes, tools, entities, biomes, structures, and progression, versioned with the game.
 
 ## Visual direction
 
