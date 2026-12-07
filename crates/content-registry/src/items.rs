@@ -142,6 +142,46 @@ impl ContentInventory {
         Ok(())
     }
 
+    /// Removes one matching item from any inventory slot.
+    /// Used to roll back a reserved drop when the corresponding world edit fails.
+    pub fn remove_one_of(&mut self, item: &ContentKey) -> Result<(), ItemRegistryError> {
+        let slot = self
+            .slots
+            .iter_mut()
+            .find(|slot| slot.as_ref().is_some_and(|stack| &stack.item == item))
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        let stack = slot.as_mut().ok_or(ItemRegistryError::EmptySlot)?;
+        if stack.count == 0 {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        stack.count -= 1;
+        if stack.count == 0 {
+            *slot = None;
+        }
+        Ok(())
+    }
+
+    /// Resolves the selected item to a placeable runtime block.
+    /// Non-block items are rejected rather than being coerced into a block ID.
+    pub fn selected_block(
+        &self,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<Block, ItemRegistryError> {
+        let stack = self.selected_stack().ok_or(ItemRegistryError::EmptySlot)?;
+        let definition = items
+            .item(&stack.item)
+            .ok_or(ItemRegistryError::UnknownItem)?;
+        let block_key = definition
+            .block_key
+            .as_ref()
+            .ok_or(ItemRegistryError::NonBlockItem)?;
+        blocks
+            .get(block_key)
+            .map(|definition| definition.runtime_id)
+            .ok_or(ItemRegistryError::UnknownItem)
+    }
+
     pub fn from_snapshot(
         slots: [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS],
         selected_hotbar: usize,
@@ -655,6 +695,50 @@ mod tests {
         assert_eq!(
             ContentInventory::from_snapshot(slots, 2, &content.items),
             Err(ItemRegistryError::UnknownItem)
+        );
+    }
+
+    #[test]
+    fn remove_one_of_rolls_back_the_matching_item_without_touching_other_stacks() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        let stick = key("rustoria:stick");
+        let dirt = key("rustoria:dirt");
+        inventory.insert_registered(stick.clone(), 2, &content.items).unwrap();
+        inventory.insert_registered(dirt.clone(), 3, &content.items).unwrap();
+
+        inventory.remove_one_of(&stick).unwrap();
+
+        assert_eq!(inventory.slot(0).unwrap().item, stick);
+        assert_eq!(inventory.slot(0).unwrap().count, 1);
+        assert_eq!(inventory.slot(1).unwrap().item, dirt);
+        assert_eq!(inventory.slot(1).unwrap().count, 3);
+        inventory.remove_one_of(&stick).unwrap();
+        assert!(inventory.slot(0).is_none());
+        assert_eq!(
+            inventory.remove_one_of(&stick),
+            Err(ItemRegistryError::EmptySlot)
+        );
+    }
+
+    #[test]
+    fn selected_block_rejects_non_block_items_and_resolves_placeable_items() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert_registered(key("rustoria:stick"), 1, &content.items)
+            .unwrap();
+        assert_eq!(
+            inventory.selected_block(&content.blocks, &content.items),
+            Err(ItemRegistryError::NonBlockItem)
+        );
+        inventory.remove_one_of(&key("rustoria:stick")).unwrap();
+        inventory
+            .insert_registered(key("rustoria:stone"), 1, &content.items)
+            .unwrap();
+        assert_eq!(
+            inventory.selected_block(&content.blocks, &content.items),
+            Ok(Block::STONE)
         );
     }
 
