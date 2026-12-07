@@ -315,7 +315,7 @@ impl TerrainRuntime {
         output: &mut [u8],
     ) -> Option<usize> {
         let mesh = self.meshes.get(&position)?;
-        let required = mesh.indices.len().checked_mul(6)?;
+        let required = mesh.indices.len().checked_mul(9)?;
         if required == 0 || required > MAX_PACKED_MESH_BYTES_PER_CHUNK || required > output.len() {
             return None;
         }
