@@ -255,7 +255,7 @@ impl PlayerState {
 
     /// Restores a dead player to a supplied spawn position without changing
     /// world inventory. WorldSession enforces the world's respawn policy.
-    pub fn respawn(&mut self, position: [f32; 3]) -> Result<(), PlayerStateError> {
+    pub(crate) fn respawn(&mut self, position: [f32; 3]) -> Result<(), PlayerStateError> {
         validate_vector(position)?;
         self.position = position;
         self.velocity = [0.0; 3];
