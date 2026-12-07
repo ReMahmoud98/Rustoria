@@ -50,7 +50,9 @@ pub use streaming::{
     MAX_GENERATION_JOBS, MAX_LOADED_CHUNKS, MAX_STREAM_RADIUS, MAX_VIEW_DISTANCE,
     MIN_VIEW_DISTANCE,
 };
-pub use terrain::{TerrainBiome, TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator};
+pub use terrain::{
+    TerrainBiome, TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator,
+};
 pub use transaction::{
     commit_snapshot, load_committed_snapshot, load_committed_snapshot_bytes_with_player,
     load_committed_snapshot_with_player, load_snapshot_bytes_for_manifest_with_player,
