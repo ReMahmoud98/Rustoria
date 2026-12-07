@@ -163,16 +163,28 @@ mod tests {
 
     #[test]
     fn placeable_items_resolve_to_their_block_ids() {
-        assert_eq!(item_definition(ItemId::STONE).unwrap().block, Some(Block::STONE));
-        assert_eq!(item_definition(ItemId::DIRT).unwrap().block, Some(Block::DIRT));
-        assert_eq!(item_definition(ItemId::GRASS).unwrap().block, Some(Block::GRASS));
+        assert_eq!(
+            item_definition(ItemId::STONE).unwrap().block,
+            Some(Block::STONE)
+        );
+        assert_eq!(
+            item_definition(ItemId::DIRT).unwrap().block,
+            Some(Block::DIRT)
+        );
+        assert_eq!(
+            item_definition(ItemId::GRASS).unwrap().block,
+            Some(Block::GRASS)
+        );
     }
 
     #[test]
     fn stack_creation_enforces_item_and_count_limits() {
         assert_eq!(
             ItemStack::new(ItemId::STONE, 64),
-            Ok(ItemStack { item: ItemId::STONE, count: 64 })
+            Ok(ItemStack {
+                item: ItemId::STONE,
+                count: 64
+            })
         );
         assert_eq!(
             ItemStack::new(ItemId::STONE, 65),
@@ -182,8 +194,14 @@ mod tests {
                 maximum: 64,
             })
         );
-        assert_eq!(ItemStack::new(ItemId::AIR, 1), Err(ItemStackError::EmptyStack));
-        assert_eq!(ItemStack::new(ItemId(999), 1), Err(ItemStackError::UnknownItem { item: ItemId(999) }));
+        assert_eq!(
+            ItemStack::new(ItemId::AIR, 1),
+            Err(ItemStackError::EmptyStack)
+        );
+        assert_eq!(
+            ItemStack::new(ItemId(999), 1),
+            Err(ItemStackError::UnknownItem { item: ItemId(999) })
+        );
     }
 
     #[test]
@@ -192,7 +210,10 @@ mod tests {
         let second = ItemStack::new(ItemId::DIRT, 12).unwrap();
         assert_eq!(
             first.merged_with(second),
-            Some(ItemStack { item: ItemId::DIRT, count: 32 })
+            Some(ItemStack {
+                item: ItemId::DIRT,
+                count: 32
+            })
         );
         assert_eq!(
             first.merged_with(ItemStack::new(ItemId::DIRT, 50).unwrap()),
