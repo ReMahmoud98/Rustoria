@@ -315,27 +315,50 @@ public final class GlesPreviewActivity extends Activity {
         root.addView(crosshair, params);
     }
 
+    private static String itemLabel(int presentationIndex) {
+        // Stable one-based order of the compiled-in Rustoria item registry:
+        // BTreeMap<ContentKey, ItemDefinition> sorted by the namespaced key.
+        switch (presentationIndex) {
+            case 1: return "BED";
+            case 2: return "COAL";
+            case 3: return "DIRT";
+            case 4: return "GRASS";
+            case 5: return "IRON";
+            case 6: return "LEAF";
+            case 7: return "LOG";
+            case 8: return "PLANK";
+            case 9: return "SAND";
+            case 10: return "STICK";
+            case 11: return "STONE";
+            default: return "";
+        }
+    }
+
     private void publishHudState(int[] state) {
         if (hotbarViews == null || inventoryViews == null || state == null) return;
         int selected = state[0];
-        int flags = state[28];
+        int flags = state[55];
         boolean paused = (flags & 1) != 0;
         boolean inventoryOpen = (flags & 2) != 0;
         runOnUiThread(() -> {
             for (int slot = 0; slot < 9; slot++) {
-                int count = state[slot + 1];
+                int itemIndex = state[1 + slot * 2];
+                int count = state[2 + slot * 2];
+                String label = itemLabel(itemIndex);
                 hotbarViews[slot].setText(count > 0
-                        ? (slot + 1) + "\n" + count
+                        ? label + "\n" + count
                         : Integer.toString(slot + 1));
                 hotbarViews[slot].setBackground(slot == selected
                         ? selectedControlBackground() : controlBackground());
             }
             for (int slot = 0; slot < 27; slot++) {
-                int count = state[slot + 1];
+                int itemIndex = state[1 + slot * 2];
+                int count = state[2 + slot * 2];
+                String label = itemLabel(itemIndex);
                 inventoryViews[slot].setText(count > 0
-                        ? (slot + 1) + "\n" + count
+                        ? label + "\n" + count
                         : Integer.toString(slot + 1));
-                inventoryViews[slot].setBackground(slot == selected
+                inventoryViews[slot].setBackground(slot < 9 && slot == selected
                         ? selectedControlBackground() : controlBackground());
             }
             hotbarContainer.setVisibility(inventoryOpen || paused ? View.GONE : View.VISIBLE);
@@ -798,12 +821,15 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         private static int[] readHudState(ByteBuffer state) {
-            int[] values = new int[29];
+            // [selected, 27 * (stable presentation item index, stack count), HUD flags]
+            int[] values = new int[56];
             values[0] = Math.max(0, Math.min(8, (int) state.getFloat(48)));
             for (int slot = 0; slot < 27; slot++) {
-                values[slot + 1] = (int) state.getFloat(56 + slot * 8);
+                int sourceOffset = 52 + slot * 8;
+                values[1 + slot * 2] = (int) state.getFloat(sourceOffset);
+                values[2 + slot * 2] = (int) state.getFloat(sourceOffset + 4);
             }
-            values[28] = (int) state.getFloat(44);
+            values[55] = (int) state.getFloat(44);
             return values;
         }
 
