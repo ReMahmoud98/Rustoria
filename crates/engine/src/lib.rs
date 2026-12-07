@@ -122,7 +122,7 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeGenerationStorag
 #[cfg(any(target_os = "android", test))]
 /// Builds a compact, non-indexed 3×3 terrain window for GLES2.
 ///
-/// Each emitted vertex is nine bytes: native-endian u16 XYZ plus RGB. This
+/// Each emitted vertex is ten bytes: native-endian u16 XYZ, RGB, and one padding byte. This
 /// preserves the Y=256 top boundary while keeping transfers compact.
 fn preview_terrain_packed_vertices(seed: u64, center_x: i32, center_z: i32) -> Vec<i8> {
     const MAX_PREVIEW_BYTES: usize = 1_500_000;
@@ -186,6 +186,7 @@ fn preview_terrain_packed_vertices(seed: u64, center_x: i32, center_z: i32) -> V
                 vertices.extend(coordinate.to_ne_bytes().map(|byte| byte as i8));
             }
             vertices.extend(vertex.color.map(|byte| byte as i8));
+            vertices.push(0);
             if vertices.len() > MAX_PREVIEW_BYTES {
                 return Vec::new();
             }
@@ -230,10 +231,10 @@ mod preview_tests {
     fn packed_terrain_window_has_valid_compact_vertices() {
         let vertices = preview_terrain_packed_vertices(0x5255_5354_4F52_4941, 0, 0);
         assert!(!vertices.is_empty());
-        assert_eq!(vertices.len() % 9, 0);
+        assert_eq!(vertices.len() % 10, 0);
         assert!(vertices.len() <= 1_500_000);
         // X/Z occupy the 3×3 window and Y remains within the chunk height.
-        assert!(vertices.chunks_exact(9).all(|v| {
+        assert!(vertices.chunks_exact(10).all(|v| {
             let x = u16::from_ne_bytes([v[0] as u8, v[1] as u8]);
             let y = u16::from_ne_bytes([v[2] as u8, v[3] as u8]);
             let z = u16::from_ne_bytes([v[4] as u8, v[5] as u8]);
@@ -256,7 +257,7 @@ mod preview_tests {
 
     #[test]
     fn packed_vertices_preserve_256_height_with_less_than_half_float_payload() {
-        let packed_bytes_per_vertex = 9;
+        let packed_bytes_per_vertex = 10;
         let previous_float_bytes_per_vertex = 6 * std::mem::size_of::<f32>();
         assert!(packed_bytes_per_vertex * 2 < previous_float_bytes_per_vertex);
     }
