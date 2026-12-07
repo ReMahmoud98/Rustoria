@@ -9,7 +9,8 @@ use crate::{
     PlayerState, Vec3,
 };
 use rustoria_content_registry::{
-    stable_inventory::{StableBlockInventory, StableInventoryError},
+    items::{ContentInventory, ItemRegistry},
+    stable_inventory::{StableBlockInventory, StableInventoryError, StableItemInventory},
     BlockRegistry, LEGACY_EXTERNAL_BLOCK_ID_START,
 };
 use rustoria_world::Block;
@@ -365,6 +366,151 @@ impl PlayerSave {
             inventory,
             tick,
             survival,
+        })
+    }
+}
+
+
+/// Content-key player snapshot. Unlike PlayerSave v2/v3, this format can retain
+/// non-block items such as planks and sticks without coercing them into blocks.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ContentPlayerSave {
+    pub player: PlayerState,
+    pub inventory: ContentInventory,
+    pub tick: u64,
+    pub survival: SurvivalState,
+}
+
+impl ContentPlayerSave {
+    pub const VERSION: u16 = 4;
+
+    pub fn new(
+        player: PlayerState,
+        inventory: ContentInventory,
+        tick: u64,
+        survival: SurvivalState,
+    ) -> Self {
+        Self { player, inventory, tick, survival }
+    }
+
+    pub fn encode(&self) -> Result<Vec<u8>, PlayerSaveError> {
+        if !valid_player(self.player) {
+            return Err(PlayerSaveError::InvalidPlayerState);
+        }
+        let mut legacy_inventory = Inventory::new();
+        legacy_inventory.select_hotbar(self.inventory.selected_hotbar());
+        let legacy_prefix = PlayerSave::new(self.player, legacy_inventory, self.tick)
+            .with_survival(self.survival)
+            .encode()?;
+        let stable = StableItemInventory::from_inventory(&self.inventory)
+            .encode()
+            .map_err(PlayerSaveError::StableInventory)?;
+
+        let mut bytes = Vec::with_capacity(HEADER_SIZE + PLAYER_SIZE + 2 + stable.len() + 4);
+        bytes.extend_from_slice(MAGIC);
+        bytes.extend_from_slice(&Self::VERSION.to_le_bytes());
+        let declared_offset = bytes.len();
+        bytes.extend_from_slice(&0u32.to_le_bytes());
+        bytes.extend_from_slice(&legacy_prefix[HEADER_SIZE..HEADER_SIZE + PLAYER_SIZE]);
+        bytes.extend_from_slice(&(stable.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(&stable);
+        let declared = bytes.len() + 4;
+        bytes[declared_offset..declared_offset + 4]
+            .copy_from_slice(&(declared as u32).to_le_bytes());
+        let checksum = checksum32(&bytes);
+        bytes.extend_from_slice(&checksum.to_le_bytes());
+        if bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE {
+            return Err(PlayerSaveError::InvalidLength);
+        }
+        Ok(bytes)
+    }
+
+    pub fn decode(bytes: &[u8], registry: &ItemRegistry) -> Result<Self, PlayerSaveError> {
+        if bytes.len() < HEADER_SIZE + PLAYER_SIZE + 2 + 4
+            || bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE
+        {
+            return Err(PlayerSaveError::InvalidLength);
+        }
+        if &bytes[..4] != MAGIC {
+            return Err(PlayerSaveError::InvalidMagic);
+        }
+        if u16::from_le_bytes([bytes[4], bytes[5]]) != Self::VERSION {
+            return Err(PlayerSaveError::UnsupportedVersion);
+        }
+        let declared = u32::from_le_bytes(
+            bytes[6..10].try_into().map_err(|_| PlayerSaveError::InvalidLength)?,
+        ) as usize;
+        if declared != bytes.len() {
+            return Err(PlayerSaveError::InvalidLength);
+        }
+        let payload_end = bytes.len() - 4;
+        let stored = u32::from_le_bytes(
+            bytes[payload_end..].try_into().map_err(|_| PlayerSaveError::InvalidLength)?,
+        );
+        if checksum32(&bytes[..payload_end]) != stored {
+            return Err(PlayerSaveError::ChecksumMismatch);
+        }
+
+        let stable_len_offset = HEADER_SIZE + PLAYER_SIZE;
+        let stable_len = u16::from_le_bytes([
+            bytes[stable_len_offset],
+            bytes[stable_len_offset + 1],
+        ]) as usize;
+        let stable_start = stable_len_offset + 2;
+        if stable_start.checked_add(stable_len) != Some(payload_end) {
+            return Err(PlayerSaveError::InvalidLength);
+        }
+        let stable = StableItemInventory::decode(&bytes[stable_start..payload_end], registry)
+            .map_err(PlayerSaveError::StableInventory)?;
+
+        // Reuse the established v2 player/survival validator with an empty
+        // legacy block inventory; the RITM payload remains authoritative.
+        let mut legacy = Vec::with_capacity(PLAYER_SAVE_SIZE);
+        legacy.extend_from_slice(MAGIC);
+        legacy.extend_from_slice(&PLAYER_SAVE_VERSION.to_le_bytes());
+        legacy.extend_from_slice(&(PLAYER_SAVE_SIZE as u32).to_le_bytes());
+        legacy.extend_from_slice(&bytes[HEADER_SIZE..HEADER_SIZE + PLAYER_SIZE]);
+        legacy.extend(std::iter::repeat(0).take(INVENTORY_SLOTS * STACK_SIZE));
+        let legacy_checksum = checksum32(&legacy);
+        legacy.extend_from_slice(&legacy_checksum.to_le_bytes());
+        let player_state = PlayerSave::decode(&legacy)?;
+        if stable.selected_hotbar() != player_state.inventory.selected_hotbar() {
+            return Err(PlayerSaveError::InvalidInventory);
+        }
+        let inventory = stable
+            .to_inventory(registry)
+            .map_err(PlayerSaveError::StableInventory)?;
+        Ok(Self {
+            player: player_state.player,
+            inventory,
+            tick: player_state.tick,
+            survival: player_state.survival,
+        })
+    }
+
+    /// Converts an existing block-only save only when every occupied block has
+    /// an explicit registered placeable-item binding.
+    pub fn from_legacy(
+        legacy: PlayerSave,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<Self, PlayerSaveError> {
+        let slots = legacy
+            .inventory
+            .snapshot_slots()
+            .map(|stack| (stack.block, stack.count));
+        let inventory = ContentInventory::from_block_slots(
+            slots,
+            legacy.inventory.selected_hotbar(),
+            blocks,
+            items,
+        )
+        .map_err(|_| PlayerSaveError::InvalidInventory)?;
+        Ok(Self {
+            player: legacy.player,
+            inventory,
+            tick: legacy.tick,
+            survival: legacy.survival,
         })
     }
 }
