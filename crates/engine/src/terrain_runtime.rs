@@ -1173,8 +1173,8 @@ mod tests {
         let generator = TerrainGenerator::new(123);
         for neighbor in neighbors {
             let chunk = generator.generate_chunk(neighbor).unwrap();
-            first.world.insert_chunk(chunk.clone());
-            second.world.insert_chunk(chunk);
+            first.session_mut().insert_chunk(chunk.clone()).unwrap();
+            second.session_mut().insert_chunk(chunk).unwrap();
         }
 
         let first_mesh = MeshBuildInput::capture(first.world(), position)
