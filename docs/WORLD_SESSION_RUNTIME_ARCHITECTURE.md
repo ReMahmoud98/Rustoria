@@ -137,7 +137,11 @@ The existing synchronous `WorldSession::save` remains useful for deterministic R
 - After the worker reports a successful manifest commit, `WorldSession::acknowledge_saved_snapshot` accepts only the next expected generation, acknowledges the captured chunk revisions, and compares the session mutation revision. If gameplay changed any state after capture, the session remains dirty and must be queued for another generation.
 - Duplicate/out-of-order completion is rejected. Failed storage commits do not call acknowledgement and therefore cannot clear dirty state.
 - The synchronous `WorldSession::save` now uses this same capture/commit/acknowledgement path, preserving existing behavior and test coverage.
-- This is a core API seam, not a completed Android autosave feature. The JNI snapshot ticket, Java single-threaded SAF executor, pause/close wait policy, and world-list open flow remain outstanding.
+- `NativeTerrainSession` now reuses the existing `WorldSaveQueue` for one active world: requests coalesce, Pause/Close upgrades take priority, and a successful completion queues a follow-up Autosave if gameplay changed after capture.
+- `NativeSaveTicket` carries the queue ticket and immutable snapshot. JNI capture and completion run on the native owner thread; `nativeCommitSaveSnapshot` runs separately on the storage worker and receives that worker thread's own `JNIEnv`. No `JNIEnv` is moved between threads.
+- The unified `JniWorldStorage` adapter performs the existing stage/read-back/manifest transaction on the worker thread. Java's `WorldSaveWorker` uses one bounded writer thread and a one-entry pending queue. Its completion callback runs on the worker thread and must be marshalled back to the native owner thread before calling `NativeTerrainBridge.completeSave`.
+- `NativeTerrainBridge.close` refuses to destroy a session while tracked save tickets remain active, preventing the renderer from releasing the native session during a storage commit.
+- The worker/ticket path is now implemented and CI-compiled, but it is not yet wired into the Android world-list/create/open or pause/close UI. The current GLES preview still creates an ephemeral seeded session; there is no normal gameplay autosave, save-error UI, or world selection yet.
 
 ## Android and JNI boundary
 
