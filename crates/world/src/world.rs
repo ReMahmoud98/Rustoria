@@ -659,7 +659,7 @@ mod tests {
         assert_eq!(horizontal.adjacent_position, Some([3, 5, 2]));
 
         let vertical = world
-            .raycast([2.5, 66.0, 2.5], [0.0, -1.0, 0.0], 5.0)
+            .raycast([2.5, 66.0, 2.5], [0.0, -1.0, 0.0], 64.0)
             .unwrap()
             .unwrap();
         assert_eq!(vertical.block_position, [2, 5, 2]);
