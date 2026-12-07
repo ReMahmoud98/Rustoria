@@ -10,7 +10,7 @@ use rustoria_content_registry::BlockRegistry;
 use rustoria_gameplay::session::{AtomicSaveBuildError, GameSession};
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{
-    Block, BlockEditResult, Chunk, ChunkPosition, StreamingConfig, World, WorldMetadata,
+    Block, BlockEditResult, ChunkPosition, StreamingConfig, World, WorldMetadata,
     WorldSnapshot,
 };
 
@@ -304,6 +304,7 @@ impl NativeTerrainSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rustoria_world::Chunk;
 
     #[test]
     fn native_gameplay_uses_streamed_world_for_collision_mining_and_placement() {
