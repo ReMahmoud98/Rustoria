@@ -1033,6 +1033,40 @@ mod tests {
     }
 
     #[test]
+    fn async_snapshot_ack_keeps_mutations_after_capture_dirty_for_follow_up() {
+        let mut session = session_with_edited_chunk();
+        let saved = session.prepare_save_snapshot().unwrap().unwrap();
+        assert_eq!(saved.generation, 1);
+
+        // Simulate gameplay continuing while the immutable bytes are on a
+        // background storage worker.
+        session.edit_block(-1, 3, 33, Block::DIRT).unwrap();
+        let mut storage = MemoryStorage::default();
+        crate::commit_snapshot(&mut storage, saved.generation, &saved.snapshot).unwrap();
+
+        assert!(session.acknowledge_saved_snapshot(&saved));
+        assert_eq!(session.committed_generation(), 1);
+        assert!(session.is_dirty(), "post-capture gameplay must remain dirty");
+
+        assert_eq!(session.save(&mut storage), Ok(2));
+        let reopened = WorldSession::open(&mut storage).unwrap();
+        assert_eq!(reopened.world().get_block(-1, 3, 33), Some(Block::DIRT));
+        assert!(!reopened.is_dirty());
+    }
+
+    #[test]
+    fn async_snapshot_ack_rejects_duplicate_or_out_of_order_completion() {
+        let mut session = session_with_edited_chunk();
+        let saved = session.prepare_save_snapshot().unwrap().unwrap();
+        let mut storage = MemoryStorage::default();
+        crate::commit_snapshot(&mut storage, saved.generation, &saved.snapshot).unwrap();
+
+        assert!(session.acknowledge_saved_snapshot(&saved));
+        assert!(!session.acknowledge_saved_snapshot(&saved));
+        assert_eq!(session.committed_generation(), 1);
+    }
+
+    #[test]
     fn chunk_insert_and_remove_report_topology_impacts() {
         let mut session = WorldSession::create(metadata());
         let first = ChunkPosition { x: 0, z: 0 };
