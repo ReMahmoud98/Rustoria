@@ -384,7 +384,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
     delta_seconds: jfloat,
     state_output: JObject,
 ) -> jint {
-    const STATE_FLOATS: usize = 12;
+    const STATE_FLOATS: usize = 31;
     const STATE_BYTES: usize = STATE_FLOATS * std::mem::size_of::<f32>();
     let Some(pointer) = native_session_ptr(handle) else {
         return 0;
@@ -454,7 +454,8 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
     };
     let hud_flags = (report.hud.pause_open as u8) | ((report.hud.inventory_open as u8) << 1);
     let player = report.player;
-    let values = [
+    let mut values = [0.0f32; STATE_FLOATS];
+    values[..12].copy_from_slice(&[
         player.position.x,
         player.position.y,
         player.position.z,
@@ -467,7 +468,13 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
         target_z,
         interaction_code,
         hud_flags as f32,
-    ];
+    ]);
+    values[12] = report.selected_hotbar as f32;
+    for (slot, stack) in report.hotbar.iter().enumerate() {
+        let offset = 13 + slot * 2;
+        values[offset] = stack.block.0 as f32;
+        values[offset + 1] = stack.count as f32;
+    }
     let output =
         unsafe { std::slice::from_raw_parts_mut(output_address as *mut f32, STATE_FLOATS) };
     output.copy_from_slice(&values);
