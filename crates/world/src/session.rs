@@ -702,12 +702,8 @@ mod tests {
 
     #[test]
     fn adventure_mode_cannot_place_or_break_blocks() {
-        let rules = WorldRules::new(
-            crate::GameMode::Adventure,
-            crate::Difficulty::Normal,
-            false,
-        )
-        .unwrap();
+        let rules =
+            WorldRules::new(crate::GameMode::Adventure, crate::Difficulty::Normal, false).unwrap();
         let metadata = WorldMetadata::new_with_rules(123, TerrainConfig::default(), rules).unwrap();
         let mut session = WorldSession::create(metadata);
         session
