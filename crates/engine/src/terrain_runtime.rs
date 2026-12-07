@@ -284,10 +284,22 @@ impl TerrainRuntime {
         for position in &positions {
             self.mesh_queue.enqueue(*position);
             for neighbor in [
-                position.x.checked_sub(1).map(|x| ChunkPosition { x, z: position.z }),
-                position.x.checked_add(1).map(|x| ChunkPosition { x, z: position.z }),
-                position.z.checked_sub(1).map(|z| ChunkPosition { x: position.x, z }),
-                position.z.checked_add(1).map(|z| ChunkPosition { x: position.x, z }),
+                position
+                    .x
+                    .checked_sub(1)
+                    .map(|x| ChunkPosition { x, z: position.z }),
+                position
+                    .x
+                    .checked_add(1)
+                    .map(|x| ChunkPosition { x, z: position.z }),
+                position
+                    .z
+                    .checked_sub(1)
+                    .map(|z| ChunkPosition { x: position.x, z }),
+                position
+                    .z
+                    .checked_add(1)
+                    .map(|z| ChunkPosition { x: position.x, z }),
             ]
             .into_iter()
             .flatten()
