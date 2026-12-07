@@ -108,14 +108,14 @@ The Android Java adapter already exposes both legacy and generation-scoped docum
 
 `WorldSession::save` currently performs snapshot creation and storage I/O synchronously. This must not be called on the GLES render thread.
 
-The Android integration must use a serialized save coordinator:
+The Android integration must reuse the existing `WorldSaveQueue` in `crates/world/src/save_queue.rs` for bounded single-writer scheduling, per-world coalescing, Pause/Close priority upgrades, and stale-ticket rejection. That queue is scheduling-only; it does not perform I/O or spawn threads. Add the application-owned worker and immutable snapshot/completion messages around it rather than creating a competing queue.
 
 1. On the native owner/simulation thread, capture an immutable complete snapshot, generation number, and the exact chunk revisions represented by it.
 2. Submit that immutable save job to a bounded storage worker. The worker performs SAF staging, read-back verification, and manifest commit; it does not mutate the live session.
 3. Return a completion result to the native owner thread.
 4. Only after successful manifest commit, acknowledge the captured revisions and advance the committed generation. If a chunk changed while the save was in flight, the newer revision remains dirty.
 5. Permit at most one manifest commit in flight per world. Coalesce redundant save requests rather than allowing unbounded queued full snapshots.
-6. On failure, preserve the previous committed manifest and keep the session dirty/retryable. Surface the failure to the UI; do not mark the world clean.
+6. Complete the matching `WorldSaveQueue` ticket only after the worker has stopped using the session/storage handle. On failure, preserve the previous committed manifest and keep the session dirty/retryable. Surface the failure to the UI; do not mark the world clean.
 7. Pause/close must request a final save and wait for its completion away from the render thread before releasing the session. A timeout or failure must leave recoverable data and a clear error state.
 
 The existing synchronous `WorldSession::save` remains useful for deterministic Rust tests and non-Android callers. The asynchronous coordinator should reuse the same commit protocol rather than inventing a second format.
