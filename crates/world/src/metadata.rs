@@ -63,11 +63,14 @@ impl WorldMetadata {
     /// Encodes metadata as a little-endian record. Unbound worlds retain the
     /// original 19-byte v1 representation; bound worlds use the 29-byte v2 form.
     pub fn to_bytes(self) -> Vec<u8> {
-        let mut bytes = vec![0; if self.content_fingerprint.is_some() {
-            WORLD_METADATA_WITH_CONTENT_SIZE
-        } else {
-            WORLD_METADATA_SIZE
-        }];
+        let mut bytes = vec![
+            0;
+            if self.content_fingerprint.is_some() {
+                WORLD_METADATA_WITH_CONTENT_SIZE
+            } else {
+                WORLD_METADATA_SIZE
+            }
+        ];
         bytes[0..4].copy_from_slice(&MAGIC);
         let format_version = if self.content_fingerprint.is_some() {
             WORLD_FORMAT_VERSION_WITH_CONTENT
@@ -270,7 +273,7 @@ mod tests {
         ));
     }
 
- 
+
     #[test]
     fn content_fingerprint_uses_v2_and_round_trips_without_changing_legacy_v1() {
         let legacy = WorldMetadata::default_for_seed(7);
@@ -281,7 +284,9 @@ mod tests {
         let encoded = bound.to_bytes();
         assert_eq!(encoded.len(), WORLD_METADATA_WITH_CONTENT_SIZE);
         assert_eq!(
-            WorldMetadata::from_bytes(&encoded).unwrap().content_fingerprint,
+            WorldMetadata::from_bytes(&encoded)
+                .unwrap()
+                .content_fingerprint,
             Some((3, 0x1234_5678_9abc_def0))
         );
     }
