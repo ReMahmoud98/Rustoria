@@ -325,7 +325,7 @@ mod tests {
     #[test]
     fn wasm_imports_must_be_declared_by_the_package_manifest() {
         let import_log = [
-            b"\\0asm\\x01\\0\\0\\0".as_slice(),
+            b"\0asm\x01\0\0\0".as_slice(),
             &[
                 2, 16, 1, 8, b'r', b'u', b's', b't', b'o', b'r', b'i', b'a', 3, b'l', b'o', b'g',
                 0, 0,
