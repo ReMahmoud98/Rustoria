@@ -11,8 +11,10 @@ use crate::{
 };
 
 pub const LEGACY_WORLD_METADATA_SIZE: usize = 19;
-pub const PREVIOUS_WORLD_METADATA_SIZE: usize =
-    LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE + LEGACY_PLAYER_STATE_SIZE + PLAYER_INVENTORY_SIZE;
+pub const PREVIOUS_WORLD_METADATA_SIZE: usize = LEGACY_WORLD_METADATA_SIZE
+    + WORLD_RULES_SIZE
+    + LEGACY_PLAYER_STATE_SIZE
+    + PLAYER_INVENTORY_SIZE;
 pub const WORLD_METADATA_SIZE: usize =
     LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE + PLAYER_STATE_SIZE + PLAYER_INVENTORY_SIZE;
 pub const WORLD_FORMAT_VERSION: u16 = 3;
@@ -256,7 +258,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn previous_v2_metadata_migrates_player_exhaustion_to_zero() {
         let metadata = WorldMetadata::default_for_seed(77);
@@ -271,8 +272,7 @@ mod tests {
             .copy_from_slice(&current[player_start..player_start + LEGACY_PLAYER_STATE_SIZE]);
         previous[player_start + 4] = 1;
         let inventory_start = player_start + LEGACY_PLAYER_STATE_SIZE;
-        previous[inventory_start..]
-            .copy_from_slice(&current[player_start + PLAYER_STATE_SIZE..]);
+        previous[inventory_start..].copy_from_slice(&current[player_start + PLAYER_STATE_SIZE..]);
 
         let migrated = WorldMetadata::from_bytes(&previous).unwrap();
         assert_eq!(migrated.player_state().exhaustion_milli(), 0);
