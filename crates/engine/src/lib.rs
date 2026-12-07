@@ -557,6 +557,25 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
 
 #[cfg(target_os = "android")]
 #[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingState(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jni::sys::jintArray {
+    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
+    let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let values = session.crafting_state();
+    let Ok(output) = env.new_int_array(values.len() as i32) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&output, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
+    output.into_raw()
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryToCrafting(
     _env: JNIEnv,
     _class: JClass,
