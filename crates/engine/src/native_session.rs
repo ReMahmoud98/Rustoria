@@ -6,10 +6,8 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use rustoria_gameplay::{
-    GameFrameInput, GameFrameReport, GameplayController, Vec3,
-};
 use rustoria_gameplay::session::GameSession;
+use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig, World};
 
 use crate::{
@@ -142,11 +140,7 @@ impl NativeTerrainSession {
 
     /// Advances player simulation and interactions against the same streamed
     /// world that supplies terrain meshes. Call on the native session owner thread.
-    pub fn gameplay_frame(
-        &mut self,
-        input: GameFrameInput,
-        delta_seconds: f32,
-    ) -> GameFrameReport {
+    pub fn gameplay_frame(&mut self, input: GameFrameInput, delta_seconds: f32) -> GameFrameReport {
         self.gameplay
             .frame_with_world(input, delta_seconds, &mut self.runtime)
     }
