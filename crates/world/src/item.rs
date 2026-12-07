@@ -223,6 +223,14 @@ mod tests {
             item_definition(ItemId::GRASS).unwrap().block,
             Some(Block::GRASS)
         );
+        assert_eq!(
+            item_definition(ItemId::OAK_LOG).unwrap().block,
+            Some(Block::OAK_LOG)
+        );
+        assert_eq!(
+            item_definition(ItemId::OAK_LEAVES).unwrap().block,
+            Some(Block::OAK_LEAVES)
+        );
     }
 
     #[test]
