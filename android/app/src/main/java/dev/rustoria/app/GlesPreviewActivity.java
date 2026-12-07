@@ -59,7 +59,7 @@ public final class GlesPreviewActivity extends Activity {
             setContentView(unavailable);
             return;
         }
-        renderer = new TerrainRenderer(this::publishTelemetry);
+        renderer = new TerrainRenderer(this::publishTelemetry, this::publishHotbarState);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
@@ -207,18 +207,13 @@ public final class GlesPreviewActivity extends Activity {
         return cells;
     }
 
-    private void publishHotbarState(ByteBuffer state) {
-        if (hotbarViews == null || state == null) return;
-        int[] countsAndSelection = new int[10];
-        countsAndSelection[0] = Math.max(0, Math.min(8, (int) state.getFloat(48)));
-        for (int slot = 0; slot < 9; slot++) {
-            countsAndSelection[slot + 1] = (int) state.getFloat(56 + slot * 8);
-        }
+    private void publishHotbarState(int[] countsAndSelection) {
+        if (hotbarViews == null || countsAndSelection == null) return;
         runOnUiThread(() -> {
             for (int slot = 0; slot < 9; slot++) {
                 int count = countsAndSelection[slot + 1];
                 hotbarViews[slot].setText(count > 0
-                        ? (slot + 1) + "\\n" + count
+                        ? (slot + 1) + "\n" + count
                         : Integer.toString(slot + 1));
                 hotbarViews[slot].setBackground(slot == countsAndSelection[0]
                         ? selectedControlBackground() : controlBackground());
@@ -345,9 +340,13 @@ public final class GlesPreviewActivity extends Activity {
         private long consumedVsyncSequence;
         private long lastTelemetryNanos;
         private final java.util.function.Consumer<String> telemetrySink;
+        private final java.util.function.Consumer<int[]> hotbarSink;
 
-        TerrainRenderer(java.util.function.Consumer<String> telemetrySink) {
+        TerrainRenderer(
+                java.util.function.Consumer<String> telemetrySink,
+                java.util.function.Consumer<int[]> hotbarSink) {
             this.telemetrySink = telemetrySink;
+            this.hotbarSink = hotbarSink;
         }
 
         void onVsync(long frameTimeNanos) {
@@ -571,7 +570,7 @@ public final class GlesPreviewActivity extends Activity {
                 long hotbarNow = System.nanoTime();
                 if (hotbarNow - lastHotbarUiUpdateNanos >= 250_000_000L) {
                     lastHotbarUiUpdateNanos = hotbarNow;
-                    publishHotbarState(gameplayState);
+                    hotbarSink.accept(readHotbarState(gameplayState));
                 }
             }
 
@@ -640,6 +639,15 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glDisableVertexAttribArray(positionLocation);
             GLES20.glDisableVertexAttribArray(colorLocation);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        }
+
+        private static int[] readHotbarState(ByteBuffer state) {
+            int[] values = new int[10];
+            values[0] = Math.max(0, Math.min(8, (int) state.getFloat(48)));
+            for (int slot = 0; slot < 9; slot++) {
+                values[slot + 1] = (int) state.getFloat(56 + slot * 8);
+            }
+            return values;
         }
 
         private void drawTargetOutline(ByteBuffer gameplayState) {
