@@ -33,7 +33,7 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
             ItemDefinition {
                 max_stack: 64,
                 texture_key: key(texture),
-                block_key: if name == "planks" || name == "stick" {
+                block_key: if matches!(name, "planks" | "stick" | "raw_coal" | "raw_iron") {
                     None
                 } else {
                     Some(key(name))
