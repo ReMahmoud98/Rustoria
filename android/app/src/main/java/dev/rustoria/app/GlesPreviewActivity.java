@@ -1,6 +1,7 @@
 package dev.rustoria.app;
 
 import android.app.Activity;
+import android.graphics.drawable.GradientDrawable;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
@@ -8,12 +9,14 @@ import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.microedition.khronos.egl.EGLConfig;
@@ -97,7 +100,67 @@ public final class GlesPreviewActivity extends Activity {
         FrameLayout.LayoutParams telemetryParams = new FrameLayout.LayoutParams(
                 -1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         root.addView(telemetry, telemetryParams);
+
+        TextView movementPad = new TextView(this);
+        movementPad.setText("MOVE");
+        movementPad.setTextColor(0xFFEAF2FA);
+        movementPad.setTextSize(12);
+        movementPad.setGravity(Gravity.CENTER);
+        movementPad.setBackground(controlBackground());
+        FrameLayout.LayoutParams padParams = new FrameLayout.LayoutParams(
+                132, 132, Gravity.BOTTOM | Gravity.LEFT);
+        padParams.setMargins(20, 0, 0, 28);
+        root.addView(movementPad, padParams);
+        movementPad.setOnTouchListener((view, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+                float radiusX = Math.max(1f, view.getWidth() * 0.5f);
+                float radiusY = Math.max(1f, view.getHeight() * 0.5f);
+                float moveX = (event.getX() - radiusX) / radiusX;
+                float moveY = (radiusY - event.getY()) / radiusY;
+                renderer.setMovement(moveX, moveY);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                renderer.setMovement(0f, 0f);
+            }
+            return true;
+        });
+
+        addActionControl(root, renderer, "JUMP", 0, Gravity.BOTTOM | Gravity.RIGHT, 20, 28, 0);
+        addActionControl(root, renderer, "MINE", 1, Gravity.BOTTOM | Gravity.RIGHT, 100, 28, 0);
+        addActionControl(root, renderer, "PLACE", 2, Gravity.BOTTOM | Gravity.RIGHT, 180, 28, 0);
+        addActionControl(root, renderer, "BAG", 4, Gravity.TOP | Gravity.RIGHT, 20, 0, 82);
+        addActionControl(root, renderer, "PAUSE", 3, Gravity.TOP | Gravity.RIGHT, 100, 0, 82);
         setContentView(root);
+    }
+
+    private static GradientDrawable controlBackground() {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xAA182435);
+        background.setCornerRadius(28f);
+        background.setStroke(2, 0xFF71859A);
+        return background;
+    }
+
+    private void addActionControl(FrameLayout root, TerrainRenderer target, String label,
+            int action, int gravity, int rightMargin, int bottomMargin, int topMargin) {
+        TextView control = new TextView(this);
+        control.setText(label);
+        control.setTextColor(0xFFF3F7FC);
+        control.setTextSize(11);
+        control.setGravity(Gravity.CENTER);
+        control.setBackground(controlBackground());
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(68, 68, gravity);
+        params.setMargins(0, topMargin, rightMargin, bottomMargin);
+        root.addView(control, params);
+        control.setOnTouchListener((view, event) -> {
+            int type = event.getActionMasked();
+            if (type == MotionEvent.ACTION_DOWN || type == MotionEvent.ACTION_MOVE) {
+                target.setActionState(action, true);
+            } else if (type == MotionEvent.ACTION_UP || type == MotionEvent.ACTION_CANCEL) {
+                target.setActionState(action, false);
+            }
+            return true;
+        });
     }
 
     private void publishTelemetry(String value) {
@@ -179,6 +242,13 @@ public final class GlesPreviewActivity extends Activity {
         // consumed by the GL/session owner thread once per rendered frame.
         private final AtomicInteger pendingLookDxMilli = new AtomicInteger();
         private final AtomicInteger pendingLookDyMilli = new AtomicInteger();
+        private final AtomicInteger movementXMilli = new AtomicInteger();
+        private final AtomicInteger movementYMilli = new AtomicInteger();
+        private final AtomicBoolean jumpHeld = new AtomicBoolean();
+        private final AtomicBoolean mineHeld = new AtomicBoolean();
+        private final AtomicBoolean placeHeld = new AtomicBoolean();
+        private final AtomicBoolean pausePressed = new AtomicBoolean();
+        private final AtomicBoolean inventoryPressed = new AtomicBoolean();
         private long lastTickNanos;
         private long lastFrameNanos;
         private long frameIntervalNanos = 16_666_667L;
@@ -216,6 +286,22 @@ public final class GlesPreviewActivity extends Activity {
             angleX = Math.max(-85f, Math.min(85f, angleX + dy));
             pendingLookDxMilli.addAndGet(Math.round(dx * 1000f));
             pendingLookDyMilli.addAndGet(Math.round(dy * 1000f));
+        }
+
+        void setMovement(float x, float y) {
+            movementXMilli.set(Math.round(Math.max(-1f, Math.min(1f, x)) * 1000f));
+            movementYMilli.set(Math.round(Math.max(-1f, Math.min(1f, y)) * 1000f));
+        }
+
+        void setActionState(int action, boolean pressed) {
+            switch (action) {
+                case 0: jumpHeld.set(pressed); break;
+                case 1: mineHeld.set(pressed); break;
+                case 2: placeHeld.set(pressed); break;
+                case 3: if (pressed) pausePressed.set(true); break;
+                case 4: if (pressed) inventoryPressed.set(true); break;
+                default: break;
+            }
         }
 
         /** Runs on the GL thread before GLSurfaceView pauses its context. */
@@ -349,8 +435,19 @@ public final class GlesPreviewActivity extends Activity {
             float lookDx = pendingLookDxMilli.getAndSet(0) / 1000f;
             float lookDy = pendingLookDyMilli.getAndSet(0) / 1000f;
             float deltaSeconds = Math.min(frameIntervalNanos / 1_000_000_000f, 0.25f);
-            terrain.gameplayFrame(0f, 0f, lookDx, lookDy,
-                    false, false, false, false, false, false, -1, deltaSeconds);
+            terrain.gameplayFrame(
+                    movementXMilli.get() / 1000f,
+                    movementYMilli.get() / 1000f,
+                    lookDx,
+                    lookDy,
+                    jumpHeld.get(),
+                    mineHeld.get(),
+                    placeHeld.get(),
+                    pausePressed.getAndSet(false),
+                    inventoryPressed.getAndSet(false),
+                    false,
+                    -1,
+                    deltaSeconds);
 
             // Terrain scheduling remains bounded to 30 Hz, while the renderer
             // follows display vsync. Rust adjusts generation, meshing and upload
