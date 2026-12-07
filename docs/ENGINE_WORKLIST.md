@@ -541,4 +541,5 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 
 - [x] Make `NativeTerrainSession` own the Rust gameplay controller beside its `TerrainRuntime`; its gameplay frame uses the runtime as the supplied world authority.
 - [x] Add an allocation-free JNI gameplay-frame entry point and owner-thread Java wrapper. The diagnostic GLES preview now forwards accumulated touch-look deltas from the UI thread to Rust on the GL/session thread.
-- [ ] Forward movement, jump, mine/place and HUD actions from actual gameplay controls; expose bounded player/HUD state to the renderer without per-frame heap arrays.
+- [x] Add a basic touch movement pad, jump/mine/place buttons, inventory/pause/resume controls, and forward their state to Rust on the GL/session owner thread.
+- [ ] Drive the view/camera and rendered player position from bounded Rust player/HUD state; replace the diagnostic terrain orbit with the first-person gameplay camera.
