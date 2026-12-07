@@ -902,6 +902,67 @@ mod tests {
     }
 
     #[test]
+    fn native_content_inventory_mining_is_authoritative_and_transactional() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.5, 1.0, 2.5));
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        chunk.set(1, 2, 4, Block::DIRT);
+        world.insert_chunk(chunk);
+
+        assert_eq!(
+            game.mine_target_content_in(
+                &mut world,
+                6.0,
+                &content.blocks,
+                &content.items,
+            ),
+            Ok(Block::DIRT)
+        );
+        assert_eq!(world.get_block(1, 2, 4), Some(Block::AIR));
+        assert!(game.inventory().slot(0).unwrap().is_empty());
+        let stack = game.content_inventory().unwrap().slot(0).unwrap();
+        assert_eq!(stack.item.as_str(), "rustoria:dirt");
+        assert_eq!(stack.count, 1);
+    }
+
+    #[test]
+    fn content_player_save_round_trip_preserves_non_block_items() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(2.0, 4.0, 3.0));
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:stick").unwrap(),
+                7,
+                &content.items,
+            )
+            .unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .select_hotbar(2);
+
+        let bytes = game
+            .save_content_player_state(&content.blocks, &content.items)
+            .unwrap();
+        assert_eq!(u16::from_le_bytes([bytes[4], bytes[5]]), 4);
+
+        let mut restored = GameSession::new_without_world(Vec3::new(0.0, 1.0, 0.0));
+        restored
+            .load_content_player_state(&bytes, &content.items)
+            .unwrap();
+        assert_eq!(restored.selected_hotbar(), 2);
+        let stack = restored.content_inventory().unwrap().slot(0).unwrap();
+        assert_eq!(stack.item.as_str(), "rustoria:stick");
+        assert_eq!(stack.count, 7);
+    }
+
+    #[test]
     fn session_uses_fixed_steps_and_accumulates_short_frames() {
         let mut game = session();
         game.tick(PlayerInput::default(), 1.0 / 120.0);
