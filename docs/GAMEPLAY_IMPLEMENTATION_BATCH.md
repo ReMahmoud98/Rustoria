@@ -104,3 +104,13 @@ This checklist tracks implementation work before the next dedicated validation p
 - The optional embedded world remains only for legacy isolated tests and migration APIs. It will be removed after those callers migrate to explicit world access.
 
 - Worldless production-session validation checkpoint `47775049815` passed all Rust, Android Java/JVM, ARMv7/x86_64 and JNI/ELF checks; APK packaging was skipped.
+
+
+### Stable-key restore, legacy migration and hotbar
+
+- World chunks and player inventories are persisted by namespaced content keys rather than transient numeric mod IDs. Legacy v2 numeric IDs are migrated only with explicit mappings; missing, duplicate and unknown mappings are rejected.
+- `NativeTerrainSession::load_committed_stable` restores metadata, stable chunks and player state into a fresh `TerrainRuntime`. It moves the loaded world out of the temporary loader session so the production `GameSession` remains worldless.
+- The generation commit/reopen regression test verifies the restored block, player transform, resident chunk lifecycle and worldless gameplay ownership.
+- The Rust frame report now carries all nine hotbar slots and selected slot; JNI transports the fixed-size state buffer, and Android displays slot selection and counts. Touch targets use density-independent dimensions.
+- Deterministic terrain generation now includes plains, forest and desert biomes, ore placement and tree canopies. Host tests cover deterministic generation and source bounds; device performance/visual appearance remains unverified.
+- Android SAF save/load still needs a background worker and a real provider round-trip. The hotbar is not a full inventory screen.
