@@ -228,6 +228,7 @@
 - Added persistent yaw/pitch in millidegrees to `PlayerState` v3 and bumped the enclosing world metadata record to v4. Yaw is normalized, pitch is clamped to ±89.9°, and player horizontal movement now follows yaw.
 - Kept player-state v1/v2 and world metadata v1/v2/v3 readers; older saves receive a zero-angle view and are upgraded only on their next successful save.
 - Raised the Android SAF metadata upper bound while retaining Rust-side exact format validation.
-- Added regression coverage for rotation normalization, invalid angles, yaw-relative movement, v2 player migration, and v3 metadata migration. Tests have intentionally not been run yet; the full batch validation is deferred until the implementation batch is complete. No APK has been packaged.
+- Added regression coverage for rotation normalization, invalid angles, yaw-relative movement, view-direction conventions, v2 player migration, and v3 metadata migration.
+- Fixed the desktop filesystem adapter to accept all supported legacy metadata lengths on read while requiring the current encoded length on write. Tests have intentionally not been run yet; the full batch validation is deferred until the implementation batch is complete. No APK has been packaged.
 - [x] Expose player pose, yaw-relative movement, and persisted view rotation through `NativeTerrainSession` and the owner-thread JNI bridge; add CI checks for the JNI exports.
 - Next: implement the actual session-backed gameplay surface, connect touch-look/camera matrices and fixed-step input to this bridge, and add SAF-backed world creation/open/resume with lifecycle-safe save completion.
