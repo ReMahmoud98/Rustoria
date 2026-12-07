@@ -208,7 +208,7 @@ pub fn load_world<S: WorldStorage>(
         .map_err(WorldPersistenceError::Storage)?
 }
 
-fn load_world_inner<S: WorldStorage>(
+pub(crate) fn load_world_inner<S: WorldStorage>(
     storage: &mut S,
 ) -> Result<(WorldMetadata, World), WorldPersistenceError<S::Error>> {
     let metadata = load_metadata(storage)?;
