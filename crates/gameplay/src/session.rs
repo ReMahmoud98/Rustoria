@@ -734,31 +734,20 @@ mod tests {
     }
 
     #[test]
-    fn stable_world_restore_survives_different_mod_registration_order() {
+    fn stable_world_restore_uses_builtin_keys_independent_of_registration_order() {
         let mut source_registry = BlockRegistry::new();
-        let source_ruby = source_registry
-            .register_mod_block(
-                rustoria_content_registry::ContentKey::new("example:ruby").unwrap(),
-                true,
-                true,
-                0,
-            )
+        let ruby_key = rustoria_content_registry::ContentKey::new("rustoria:ruby").unwrap();
+        let sapphire_key = rustoria_content_registry::ContentKey::new("rustoria:sapphire").unwrap();
+        source_registry
+            .register_builtin_block(ruby_key.clone(), Block(10), true, true, 0)
             .unwrap();
         source_registry
-            .register_mod_block(
-                rustoria_content_registry::ContentKey::new("example:sapphire").unwrap(),
-                true,
-                true,
-                0,
-            )
+            .register_builtin_block(sapphire_key.clone(), Block(11), true, true, 0)
             .unwrap();
 
         let mut original = session();
-        original
-            .world_mut()
-            .set_block(6, 12, 6, source_ruby)
-            .unwrap();
-        original.inventory_mut().insert(source_ruby, 3).unwrap();
+        original.world_mut().set_block(6, 12, 6, Block(10)).unwrap();
+        original.inventory_mut().insert(Block(10), 3).unwrap();
         let metadata = WorldMetadata::default_for_seed(44);
         let snapshot = original
             .build_atomic_save_snapshot_stable(&metadata, &source_registry)
@@ -768,56 +757,28 @@ mod tests {
 
         let mut target_registry = BlockRegistry::new();
         target_registry
-            .register_mod_block(
-                rustoria_content_registry::ContentKey::new("example:sapphire").unwrap(),
-                true,
-                true,
-                0,
-            )
+            .register_builtin_block(sapphire_key, Block(11), true, true, 0)
             .unwrap();
-        let target_ruby = target_registry
-            .register_mod_block(
-                rustoria_content_registry::ContentKey::new("example:ruby").unwrap(),
-                true,
-                true,
-                0,
-            )
+        target_registry
+            .register_builtin_block(ruby_key, Block(10), true, true, 0)
             .unwrap();
 
         let (_, restored) =
             GameSession::load_committed_stable(&mut storage, &target_registry).unwrap();
-        assert_eq!(restored.world().get_block(6, 12, 6), Some(target_ruby));
-        assert_eq!(restored.inventory().slot(0).unwrap().block, target_ruby);
+        assert_eq!(restored.world().get_block(6, 12, 6), Some(Block(10)));
+        assert_eq!(restored.inventory().slot(0).unwrap().block, Block(10));
         assert_eq!(restored.inventory().slot(0).unwrap().count, 3);
     }
 
     #[test]
-    fn legacy_world_with_numeric_mod_blocks_requires_explicit_mapping() {
-        let mut registry = BlockRegistry::new();
-        let legacy_mod_block = registry
-            .register_mod_block(
-                rustoria_content_registry::ContentKey::new("example:old_ore").unwrap(),
-                true,
-                true,
-                0,
-            )
-            .unwrap();
+    fn legacy_world_with_external_numeric_ids_requires_explicit_mapping() {
+        let registry = BlockRegistry::new();
+        let legacy_block = Block(rustoria_content_registry::LEGACY_EXTERNAL_BLOCK_ID_START);
         let mut original = session();
-        original
-            .world_mut()
-            .set_block(6, 12, 6, legacy_mod_block)
-            .unwrap();
+        original.world_mut().set_block(6, 12, 6, legacy_block).unwrap();
         let metadata = WorldMetadata::default_for_seed(45);
         let mut snapshot = WorldSnapshot::from_world(&metadata, original.world()).unwrap();
-        snapshot.player = Some(
-            PlayerSave::new(
-                original.player(),
-                original.inventory().clone(),
-                original.tick_number(),
-            )
-            .encode_stable(&registry)
-            .unwrap(),
-        );
+        snapshot.player = Some(original.save_player_state().unwrap());
         let mut storage = SessionStorage::default();
         rustoria_world::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
 
@@ -826,26 +787,15 @@ mod tests {
             Err(CommittedSessionLoadError::StableChunk {
                 error: StableChunkError::MissingLegacyMapping(block_id),
                 ..
-            }) if block_id == legacy_mod_block.0
+            }) if block_id == legacy_block.0
         ));
     }
 
     #[test]
-    fn explicit_legacy_mapping_migrates_world_and_player_mod_blocks() {
-        let mut source_registry = BlockRegistry::new();
-        let legacy_ore = source_registry
-            .register_mod_block(
-                rustoria_content_registry::ContentKey::new("example:old_ore").unwrap(),
-                true,
-                true,
-                0,
-            )
-            .unwrap();
+    fn explicit_legacy_mapping_migrates_external_ids_to_builtin_content() {
+        let legacy_ore = Block(rustoria_content_registry::LEGACY_EXTERNAL_BLOCK_ID_START);
         let mut original = session();
-        original
-            .world_mut()
-            .set_block(6, 12, 6, legacy_ore)
-            .unwrap();
+        original.world_mut().set_block(6, 12, 6, legacy_ore).unwrap();
         original.inventory_mut().insert(Block::DIRT, 5).unwrap();
         original.inventory_mut().insert(legacy_ore, 2).unwrap();
 
@@ -856,26 +806,11 @@ mod tests {
         rustoria_world::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
 
         let mut target_registry = BlockRegistry::new();
+        let legacy_key = rustoria_content_registry::ContentKey::new("rustoria:old_ore").unwrap();
         target_registry
-            .register_mod_block(
-                rustoria_content_registry::ContentKey::new("example:other").unwrap(),
-                true,
-                true,
-                0,
-            )
+            .register_builtin_block(legacy_key.clone(), Block(10), true, true, 0)
             .unwrap();
-        let restored_ore = target_registry
-            .register_mod_block(
-                rustoria_content_registry::ContentKey::new("example:old_ore").unwrap(),
-                true,
-                true,
-                0,
-            )
-            .unwrap();
-        let mapping = [(
-            legacy_ore,
-            rustoria_content_registry::ContentKey::new("example:old_ore").unwrap(),
-        )];
+        let mapping = [(legacy_ore, legacy_key)];
 
         let (_, restored) = GameSession::load_committed_stable_with_legacy_mapping(
             &mut storage,
@@ -883,10 +818,10 @@ mod tests {
             &mapping,
         )
         .unwrap();
-        assert_eq!(restored.world().get_block(6, 12, 6), Some(restored_ore));
+        assert_eq!(restored.world().get_block(6, 12, 6), Some(Block(10)));
         assert_eq!(restored.inventory().slot(0).unwrap().block, Block::DIRT);
         assert_eq!(restored.inventory().slot(0).unwrap().count, 5);
-        assert_eq!(restored.inventory().slot(1).unwrap().block, restored_ore);
+        assert_eq!(restored.inventory().slot(1).unwrap().block, Block(10));
         assert_eq!(restored.inventory().slot(1).unwrap().count, 2);
     }
 
@@ -930,9 +865,11 @@ mod tests {
     fn stable_restore_failure_does_not_mutate_live_session() {
         let mut source_registry = BlockRegistry::new();
         let mut source = session();
-        let block = source_registry
-            .register_mod_block(
-                rustoria_content_registry::ContentKey::new("example:missing").unwrap(),
+        let block = Block(10);
+        source_registry
+            .register_builtin_block(
+                rustoria_content_registry::ContentKey::new("rustoria:missing").unwrap(),
+                block,
                 true,
                 true,
                 0,
