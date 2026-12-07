@@ -339,7 +339,6 @@ impl WorldSession {
         self.set_player_state(player_state)
     }
 
-
     /// Respawns a dead non-Hardcore player at the supplied world position.
     /// Inventory is preserved until death-drop entities are implemented.
     pub fn respawn_player(&mut self, position: [f32; 3]) -> Result<(), WorldSessionError<()>> {
