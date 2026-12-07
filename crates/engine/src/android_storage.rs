@@ -6,10 +6,12 @@
 
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
+use rustoria_content_registry::BlockRegistry;
 use rustoria_world::{
     load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage, TerrainConfig,
     World, WorldFile, WorldMetadata, WorldSession, WorldStorage, MAX_LOADED_CHUNKS,
 };
+use crate::NativeTerrainSession;
 
 struct JniWorldStorage<'env, 'local> {
     env: &'env mut JNIEnv<'local>,
@@ -423,6 +425,39 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
 }
 
 /// Exercises the generation commit point and verified load through the real SAF adapter.
+/// Opens the committed stable world when present, otherwise creates a new session.
+pub(crate) fn load_or_create_native_session<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+    seed: u64,
+) -> Result<NativeTerrainSession, String> {
+    let mut backend = JniGenerationWorldStorage::new(env, storage);
+    let has_manifest = backend
+        .read_committed_manifest()
+        .map_err(|error| error.to_string())?
+        .is_some();
+    if !has_manifest {
+        return Ok(NativeTerrainSession::new(seed));
+    }
+    NativeTerrainSession::load_committed_stable(&mut backend, &BlockRegistry::new())
+        .map(|(_, session)| session)
+        .map_err(|error| format!("{error:?}"))
+}
+
+/// Commits the current native session through the SAF generation transaction.
+pub(crate) fn save_native_session<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+    session: &mut NativeTerrainSession,
+    generation: u64,
+) -> Result<(), String> {
+    let mut backend = JniGenerationWorldStorage::new(env, storage);
+    session
+        .commit_current_world(&mut backend, generation, &BlockRegistry::new())
+        .map(|_| ())
+        .map_err(|error| format!("{error:?}"))
+}
+
 pub(crate) fn verify_generation_snapshot_round_trip<'local>(
     env: &mut JNIEnv<'local>,
     storage: JObject<'local>,
