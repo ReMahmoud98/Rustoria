@@ -1,0 +1,193 @@
+//! Stable gameplay item identifiers and the initial clean-room item registry.
+//!
+//! This is a data foundation for inventory, crafting, and creative mode. It is
+//! intentionally independent from rendering and Android UI code.
+
+use crate::Block;
+
+/// Stable numeric item identifier stored in inventories and save data.
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]
+#[repr(transparent)]
+pub struct ItemId(pub u16);
+
+impl ItemId {
+    pub const AIR: Self = Self(0);
+    pub const STONE: Self = Self(1);
+    pub const DIRT: Self = Self(2);
+    pub const GRASS: Self = Self(3);
+}
+
+/// Static gameplay metadata for one registered item.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ItemDefinition {
+    pub id: ItemId,
+    pub key: &'static str,
+    pub display_name: &'static str,
+    pub max_stack: u8,
+    pub block: Option<Block>,
+}
+
+/// Initial block-item definitions. Additional tools, materials, food, and
+/// equipment are added through later gameplay-content milestones.
+pub const ITEM_DEFINITIONS: [ItemDefinition; 4] = [
+    ItemDefinition {
+        id: ItemId::AIR,
+        key: "air",
+        display_name: "Air",
+        max_stack: 0,
+        block: Some(Block::AIR),
+    },
+    ItemDefinition {
+        id: ItemId::STONE,
+        key: "stone",
+        display_name: "Stone",
+        max_stack: 64,
+        block: Some(Block::STONE),
+    },
+    ItemDefinition {
+        id: ItemId::DIRT,
+        key: "dirt",
+        display_name: "Dirt",
+        max_stack: 64,
+        block: Some(Block::DIRT),
+    },
+    ItemDefinition {
+        id: ItemId::GRASS,
+        key: "grass",
+        display_name: "Grass Block",
+        max_stack: 64,
+        block: Some(Block::GRASS),
+    },
+];
+
+/// Looks up a registered item without allocating.
+pub fn item_definition(id: ItemId) -> Option<&'static ItemDefinition> {
+    ITEM_DEFINITIONS.iter().find(|definition| definition.id == id)
+}
+
+/// A bounded stack suitable for inventory slots and recipe ingredients.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct ItemStack {
+    pub item: ItemId,
+    pub count: u8,
+}
+
+impl ItemStack {
+    pub const EMPTY: Self = Self {
+        item: ItemId::AIR,
+        count: 0,
+    };
+
+    /// Creates a non-empty stack only when the item exists and its stack limit
+    /// is respected. Zero-count stacks use EMPTY instead.
+    pub fn new(item: ItemId, count: u8) -> Result<Self, ItemStackError> {
+        let definition = item_definition(item).ok_or(ItemStackError::UnknownItem { item })?;
+        if count == 0 || item == ItemId::AIR {
+            return Err(ItemStackError::EmptyStack);
+        }
+        if count > definition.max_stack {
+            return Err(ItemStackError::CountExceedsLimit {
+                item,
+                count,
+                maximum: definition.max_stack,
+            });
+        }
+        Ok(Self { item, count })
+    }
+
+    pub const fn is_empty(self) -> bool {
+        self.count == 0 || self.item.0 == 0
+    }
+
+    pub fn remaining_capacity(self) -> u8 {
+        if self.is_empty() {
+            return 0;
+        }
+        item_definition(self.item)
+            .map(|definition| definition.max_stack.saturating_sub(self.count))
+            .unwrap_or(0)
+    }
+
+    /// Returns the combined stack when both stacks match and fit in one slot.
+    pub fn merged_with(self, other: Self) -> Option<Self> {
+        if self.is_empty() || other.is_empty() || self.item != other.item {
+            return None;
+        }
+        let count = self.count.checked_add(other.count)?;
+        Self::new(self.item, count).ok()
+    }
+}
+
+/// Reasons an item stack failed validation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ItemStackError {
+    UnknownItem {
+        item: ItemId,
+    },
+    EmptyStack,
+    CountExceedsLimit {
+        item: ItemId,
+        count: u8,
+        maximum: u8,
+    },
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn registry_ids_are_unique_and_keys_are_non_empty() {
+        for (index, definition) in ITEM_DEFINITIONS.iter().enumerate() {
+            assert!(!definition.key.is_empty());
+            assert!(!definition.display_name.is_empty());
+            assert!(ITEM_DEFINITIONS[index + 1..]
+                .iter()
+                .all(|other| other.id != definition.id));
+        }
+    }
+
+    #[test]
+    fn placeable_items_resolve_to_their_block_ids() {
+        assert_eq!(item_definition(ItemId::STONE).unwrap().block, Some(Block::STONE));
+        assert_eq!(item_definition(ItemId::DIRT).unwrap().block, Some(Block::DIRT));
+        assert_eq!(item_definition(ItemId::GRASS).unwrap().block, Some(Block::GRASS));
+    }
+
+    #[test]
+    fn stack_creation_enforces_item_and_count_limits() {
+        assert_eq!(
+            ItemStack::new(ItemId::STONE, 64),
+            Ok(ItemStack { item: ItemId::STONE, count: 64 })
+        );
+        assert_eq!(
+            ItemStack::new(ItemId::STONE, 65),
+            Err(ItemStackError::CountExceedsLimit {
+                item: ItemId::STONE,
+                count: 65,
+                maximum: 64,
+            })
+        );
+        assert_eq!(ItemStack::new(ItemId::AIR, 1), Err(ItemStackError::EmptyStack));
+        assert_eq!(ItemStack::new(ItemId(999), 1), Err(ItemStackError::UnknownItem { item: ItemId(999) }));
+    }
+
+    #[test]
+    fn stacks_merge_only_when_the_result_fits() {
+        let first = ItemStack::new(ItemId::DIRT, 20).unwrap();
+        let second = ItemStack::new(ItemId::DIRT, 12).unwrap();
+        assert_eq!(
+            first.merged_with(second),
+            Some(ItemStack { item: ItemId::DIRT, count: 32 })
+        );
+        assert_eq!(
+            first.merged_with(ItemStack::new(ItemId::DIRT, 50).unwrap()),
+            None
+        );
+        assert_eq!(
+            first.merged_with(ItemStack::new(ItemId::STONE, 1).unwrap()),
+            None
+        );
+        assert_eq!(ItemStack::EMPTY.remaining_capacity(), 0);
+    }
+}
