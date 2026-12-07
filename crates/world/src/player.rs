@@ -175,6 +175,16 @@ impl PlayerState {
         ]
     }
 
+    /// Returns the normalized first-person look direction in world coordinates.
+    /// Yaw zero faces +Z; positive yaw turns toward -X; positive pitch looks upward.
+    pub fn view_direction(self) -> [f32; 3] {
+        let yaw = self.yaw_millidegrees as f32 * (std::f32::consts::PI / 180_000.0);
+        let pitch = self.pitch_millidegrees as f32 * (std::f32::consts::PI / 180_000.0);
+        let (sin_yaw, cos_yaw) = yaw.sin_cos();
+        let (sin_pitch, cos_pitch) = pitch.sin_cos();
+        [-sin_yaw * cos_pitch, sin_pitch, cos_yaw * cos_pitch]
+    }
+
     pub const fn health_milli(self) -> u16 {
         self.health_milli
     }
@@ -905,4 +915,25 @@ mod tests {
         assert!(player.position()[0] < 8.5);
         assert!((player.position()[2] - 8.5).abs() < 0.001);
     }
+    #[test]
+    fn view_direction_matches_yaw_and_pitch_conventions() {
+        let mut player = PlayerState::default();
+        assert_eq!(player.view_direction(), [0.0, 0.0, 1.0]);
+
+        player.set_view_rotation(90.0, 0.0).unwrap();
+        let right_angle = player.view_direction();
+        assert!((right_angle[0] + 1.0).abs() < 0.001);
+        assert!(right_angle[1].abs() < 0.001);
+        assert!(right_angle[2].abs() < 0.001);
+
+        player.set_view_rotation(0.0, 30.0).unwrap();
+        let upward = player.view_direction();
+        assert!((upward[1] - 0.5).abs() < 0.001);
+        let length = (upward[0] * upward[0]
+            + upward[1] * upward[1]
+            + upward[2] * upward[2])
+            .sqrt();
+        assert!((length - 1.0).abs() < 0.001);
+    }
+
 }
