@@ -54,3 +54,8 @@ The renderer owns one reusable 1,500,000-byte direct ByteBuffer, matching the Ru
 ## Terrain preview visibility
 
 The GLES terrain preview now extracts the six clip-space frustum planes once per rendered frame and tests a conservative bounding sphere for each resident GPU region before issuing its draw call. The test uses reusable plane storage and performs no per-region allocation. Visible/culled region counts, draw-call count, uploaded bytes per frame, and current VBO payload bytes are maintained by the preview renderer and exposed through renderer-local diagnostic accessors. This is CPU-side visibility culling; it does not imply GPU timer-query support or a measured FPS improvement. Automated unit tests cover inside/outside and clip-plane intersection cases.
+
+
+## Preflight mesh-worker reservation
+
+Before capturing a mesh job, the runtime now checks whether the projected CPU payload fits the configured budget. The reservation includes up to five cloned chunk snapshots and an additional conservative 8 MiB mesh-result allowance while the bounded result slots are not yet fully reserved. If the reservation would exceed the budget, pending mesh positions are returned to the bounded queue without cloning their chunk data; they are retried on a later tick. This remains an estimate of engine-owned payloads, not a process-RAM guarantee.
