@@ -116,3 +116,16 @@ This checklist tracks implementation work before the next dedicated validation p
 - Android SAF save/load still needs a background worker and a real provider round-trip. The hotbar is not a full inventory screen.
 
 - Full no-APK CI checkpoint `47779282727` passed Rust format/check/Clippy/tests, Android JVM and Java compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks. The APK job remained skipped.
+
+### Authoritative inventory and crafting-session integration (2026-12-07)
+
+- [x] Make the stable-key `ContentInventory` the active native `GameSession` inventory for hotbar selection, mining drops, block placement, renderer item snapshots, and RPLY v4 persistence.
+- [x] Add bounded inventory swap/move/split/consume operations and expose session-level operations without exposing mutable slot storage.
+- [x] Add a session-owned 3x3 crafting grid with exact item transfer from inventory, recipe preview, atomic shapeless crafting, single-cell return, and all-grid return.
+- [x] Keep crafting output and inventory updates transactional: failed recipe matching or insufficient output capacity preserves both the grid and inventory.
+- [x] Add gameplay regression coverage for recipe execution, failed-craft rollback, recipe preview, grid return, and inventory transfer operations.
+- [ ] The crafting grid is currently session-local and intentionally clears on reload; only completed crafting outputs are part of the RPLY v4 player inventory. Persisting an in-progress grid requires a versioned save-schema change.
+- [ ] Android HUD currently displays item counts but not resolved item identities/textures and does not yet expose crafting-grid controls. JNI/UI interaction wiring and actual item icon rendering remain a separate integration milestone.
+- [ ] Add committed-generation v2/v3 migration fixtures, then run the consolidated Rust/Android JVM/ARMv7/x86_64 verification batch. APK packaging and device testing remain deferred.
+
+Status: Rust gameplay now owns the crafting transaction and authoritative item inventory. Do not describe crafting as fully playable in the Android UI until grid input, recipe output interaction, and item presentation are connected.
