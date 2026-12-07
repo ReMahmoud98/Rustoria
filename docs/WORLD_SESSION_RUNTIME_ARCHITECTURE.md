@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation status updated on 2026-12-07. The first single-world integration increment is implemented and covered by Rust tests; manifest-first open, Android SAF wiring for full sessions, and off-render-thread generation saves remain outstanding.
+Implementation status updated on 2026-12-07. The single-world runtime integration and Rust-core manifest-first open/legacy import are implemented and covered by tests. Android SAF composite-adapter wiring for full sessions and off-render-thread generation saves remain outstanding.
 
 `WorldSession` is the sole gameplay and persistence owner. `TerrainRuntime` now owns exactly one `WorldSession` and no independent `World`; its streaming, generation, meshing, and render caches operate against that session. `NativeTerrainSession` owns the runtime and exposes the same session through `world_session()` / `world_session_mut()`. This owner chain keeps one mutable world on the existing native owner thread without introducing a third copy.
 
@@ -98,14 +98,18 @@ Two existing formats must remain supported:
 
 ### Required open/migration behavior
 
+The Rust core now exposes `WorldSession::open`, which implements the rules below. It requires one storage adapter type to implement both `GenerationWorldStorage` and `WorldStorage` with the same error type. The generation transaction hook encloses manifest inspection and either load path; the adapter must use one world-scoped lock shared by both storage formats. The current Android JNI code still has separate adapter structs, so it must be consolidated or wrapped before the app can call this API.
+
 1. Check whether a committed `world.manifest` exists.
 2. If it exists, load only the referenced generation and validate the manifest, metadata, every chunk digest, and every decoded coordinate.
 3. If a manifest exists but is corrupt, incomplete, or references invalid data, return a recovery error. **Never fall back to legacy files** in this case; doing so could silently open an older or unrelated world.
 4. Only when the manifest is genuinely absent may the loader attempt the legacy `WorldStorage` path.
-5. A successfully imported legacy world starts with committed generation zero and is marked as needing a generation snapshot. The first successful save commits generation one.
+5. A successfully imported legacy world starts with committed generation zero and is marked as needing a generation snapshot. `WorldSession::open` now enforces this; the first successful save commits generation one.
 6. The legacy files are retained unchanged after migration. Do not rename, overwrite, or delete them during import or the first generation commit.
 7. Once a valid manifest exists, it is authoritative. Keep legacy diagnostic support available, but do not mix legacy per-file writes into normal gameplay saves.
 8. Do not add old-generation or legacy-file garbage collection until a separate recovery-aware retention policy and tests exist.
+
+Rust tests now cover manifest precedence, legacy import followed by generation-one commit, unchanged legacy files after import, and refusal to fall back when a present manifest is corrupt.
 
 The Android Java adapter already exposes both legacy and generation-scoped document operations. The Rust JNI layer currently has separate adapter structs for the two traits; implementation should consolidate or coordinate them so one world-scoped transaction lock protects open/migration/save operations without nested-lock deadlocks.
 
