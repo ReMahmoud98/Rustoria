@@ -225,7 +225,7 @@ impl TerrainGenerator {
                 }
 
                 for dy in [3usize, 4, 5] {
-                    let radius = if dy == 3 || dy == 4 { 2 } else { 1 };
+                    let radius: i32 = if dy == 3 || dy == 4 { 2 } else { 1 };
                     for dz in -radius..=radius {
                         for dx in -radius..=radius {
                             if radius == 2 && dx.abs() == 2 && dz.abs() == 2 {
