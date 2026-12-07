@@ -1,5 +1,5 @@
 //! Versioned, bounded player/inventory save data.
-//! World chunks remain in rustoria-world's transactional snapshot format.
+//! Player state and inventory are versioned separately from stable-key world chunks.
 
 #![forbid(unsafe_code)]
 
