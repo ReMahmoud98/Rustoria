@@ -6,7 +6,10 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig};
+use rustoria_gameplay::{
+    GameFrameInput, GameFrameReport, GameplayController, GameSession, Vec3,
+};
+use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig, World};
 
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
@@ -35,6 +38,7 @@ pub struct NativeTerrainSession {
     pending_gpu_removals: VecDeque<ChunkPosition>,
     frame_budget: FrameBudgetController,
     frame_metrics: FrameTimeWindow,
+    gameplay: GameplayController,
 }
 
 impl NativeTerrainSession {
@@ -60,6 +64,10 @@ impl NativeTerrainSession {
             pending_gpu_removals: VecDeque::with_capacity(MAX_PENDING_GPU_REMOVALS),
             frame_budget: FrameBudgetController::default(),
             frame_metrics: FrameTimeWindow::default(),
+            gameplay: GameplayController::new(GameSession::new(
+                World::new(),
+                Vec3::new(8.5, 32.0, 8.5),
+            )),
         }
     }
 
@@ -129,6 +137,24 @@ impl NativeTerrainSession {
         } else {
             budget.mesh_uploads
         }
+    }
+
+    /// Advances player simulation and interactions against the same streamed
+    /// world that supplies terrain meshes. Call on the native session owner thread.
+    pub fn gameplay_frame(
+        &mut self,
+        input: GameFrameInput,
+        delta_seconds: f32,
+    ) -> GameFrameReport {
+        self.gameplay
+            .frame_with_world(input, delta_seconds, &mut self.runtime)
+    }
+
+    pub fn gameplay_report_state(&self) -> (u64, rustoria_gameplay::PlayerState) {
+        (
+            self.gameplay.session().tick_number(),
+            self.gameplay.session().player(),
+        )
     }
 
     /// Applies a block edit on the session's owner thread.
