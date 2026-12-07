@@ -511,3 +511,17 @@ These changes are source work only. Per the project execution rule, no formattin
 - Added source coverage for deterministic tree output and bedrock foundations. This remains authored source coverage only; no tests or builds have been run.
 
 Commits: `aefd67b`, `0dbcf66`, `29fc226`, `714c2b8`, `07920e6`.
+
+
+### Stable-key world chunk persistence and explicit legacy migration — 2026-12-07
+
+- Added a stable chunk codec (`RSCK`) using a sorted namespaced content-key dictionary and compact per-block dictionary indices. The encoded bytes are independent of mod registration order; unknown IDs/keys, malformed dictionaries, invalid indices, and checksum failures are rejected.
+- Added stable world snapshot construction and a raw committed-snapshot loader. The transaction layer validates chunk framing, coordinate headers, dictionary ordering/keys, index bounds, checksums, manifest digests, and read-back bytes before publishing a generation. Gameplay resolves stable content keys against the active registry before inserting chunks into a live world.
+- New gameplay saves now write stable-key chunk payloads and stable-key player inventory payloads together in one generation transaction.
+- Legacy numeric chunk and v2 player migration now uses built-in stable registry mappings for built-in IDs and requires explicit caller-provided `(old Block ID, ContentKey)` mappings for mod-range IDs. No mod meaning is inferred from registration order; missing, duplicate, or unknown mappings fail closed.
+- Android SAF chunk storage bounds now allow stable chunk payloads up to 2 MiB while retaining the legacy minimum size; source instrumentation coverage was added for accepted and rejected size boundaries.
+- Added source tests for registration-order-independent chunk bytes, stable world snapshot creation, world/player restore under a different mod registration order, and explicit legacy world/player migration.
+
+Source commits include `613d54b`, `1896e38`, `2b804f0`, `4c2ab63`, `82f472e`, `161fa27`, `5f27a24`, `1a269f7`, `c26c532`, `f2a4439`, `1cd9c69`, `fe366dc`, `8a8bb5c`, `df50259`, `43c3962`, `6464b73`, `c28a363`, and `5cdc6c5`.
+
+No formatter, compiler, Clippy, Rust tests, Android tests, emulator, device, or APK build was run in this batch. The stable format is now wired through the generation snapshot and gameplay restore path at source level; validation remains deliberately deferred until the project source tasks are complete.
