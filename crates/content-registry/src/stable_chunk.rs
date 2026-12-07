@@ -179,7 +179,9 @@ fn encode_stable_chunk_with(
     for y in 0..CHUNK_HEIGHT {
         for z in 0..CHUNK_DEPTH {
             for x in 0..CHUNK_WIDTH {
-                let block = chunk.get(x, y, z).ok_or(StableChunkError::InvalidBlockCount)?;
+                let block = chunk
+                    .get(x, y, z)
+                    .ok_or(StableChunkError::InvalidBlockCount)?;
                 let key = resolve_key(block)?;
                 let index = indices
                     .get(&key)
