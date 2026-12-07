@@ -779,6 +779,36 @@ mod tests {
     }
 
     #[test]
+    fn tool_registry_requires_single_item_stacks_and_valid_runtime_stats() {
+        let mut registry = ItemRegistry::new();
+        let tool = key("rustoria:pickaxe");
+        registry.register_item(tool.clone(), ItemDefinition {
+            max_stack: 1,
+            texture_key: key("rustoria:tool_texture"),
+            block_key: None,
+        }).unwrap();
+        let definition = ToolDefinition {
+            kind: ToolKind::Pickaxe,
+            max_durability: 80,
+            mining_speed: 2.5,
+            harvest_level: 1,
+        };
+        registry.register_tool(tool.clone(), definition).unwrap();
+        assert_eq!(registry.tool(&tool), Some(definition));
+        assert_eq!(registry.register_tool(tool.clone(), definition), Err(ItemRegistryError::DuplicateTool));
+
+        let mut invalid = ItemRegistry::new();
+        let stackable = key("rustoria:stackable_pickaxe");
+        invalid.register_item(stackable.clone(), ItemDefinition {
+            max_stack: 64,
+            texture_key: key("rustoria:tool_texture"),
+            block_key: None,
+        }).unwrap();
+        assert_eq!(invalid.register_tool(stackable, definition), Err(ItemRegistryError::InvalidTool));
+        assert_eq!(invalid.register_tool(key("rustoria:missing"), definition), Err(ItemRegistryError::UnknownItem));
+    }
+
+    #[test]
     fn recipe_registration_is_validated_and_deterministic() {
         let mut registry = ItemRegistry::new();
         let wood = key("rustoria:wood");
