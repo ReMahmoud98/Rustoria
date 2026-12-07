@@ -538,3 +538,14 @@ No formatter, compiler, Clippy, Rust tests, Android tests, emulator, device, or 
 Source commits: `653c939`, `fe612a3`, `e91051f`, `6d18ada`, `dcea169`, `a8de432`, `e595e38`, `019d41a`, `cb12cfd`, and `d7e1bc1`.
 
 This is source implementation and authored test coverage only. No test/build/check commands have been run, in accordance with the current work order.
+
+
+### Binary mod manifest ingestion — 2026-12-07
+
+- Implemented the bounded deterministic `RSMF` binary manifest format with fixed versioning, bounded field lengths, bounded dependency count, UTF-8 validation, checksum verification, and strict trailing-byte rejection.
+- Added `ModManifest::to_bytes` / `from_bytes` and `ModRegistry::register_manifest_bytes`. Binary metadata is validated before registry admission; no library file is opened by the parser.
+- Signature verification, archive extraction/path confinement, actual WASM execution, host-call permissions, and Android runtime compatibility remain open work and are not claimed as implemented.
+
+Commits: `0bece97`, `38313e7`, `4ade0b5`, `9f7ee9c`, `741d02b`.
+
+No tests or build checks were run.
