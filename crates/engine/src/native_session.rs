@@ -65,7 +65,7 @@ impl NativeTerrainSession {
             frame_metrics: FrameTimeWindow::default(),
             gameplay: GameplayController::new(GameSession::new(
                 World::new(),
-                Vec3::new(8.5, 32.0, 8.5),
+                Vec3::new(8.5, 40.0, 8.5),
             )),
         }
     }
