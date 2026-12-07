@@ -145,6 +145,10 @@ public final class GlesPreviewActivity extends Activity {
         private final float[] model = new float[16];
         private final float[] viewModel = new float[16];
         private final float[] mvp = new float[16];
+        // Reused six-plane frustum; avoids per-frame/per-chunk allocations.
+        private final TerrainFrustum frustum = new TerrainFrustum();
+        private int visibleGpuChunks;
+        private int culledGpuChunks;
         // One bounded reusable transfer buffer avoids a new JNI byte[] and a second copy per mesh.
         private ByteBuffer uploadBuffer;
         private final int[] positionScratch = new int[2];
@@ -330,14 +334,28 @@ public final class GlesPreviewActivity extends Activity {
             Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f);
             Matrix.multiplyMM(viewModel, 0, view, 0, model, 0);
             Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0);
+            frustum.update(mvp);
 
             frameNumber++;
+            visibleGpuChunks = 0;
+            culledGpuChunks = 0;
             GLES20.glUseProgram(program);
             GLES20.glUniformMatrix4fv(matrixLocation, 1, false, mvp, 0);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
             GLES20.glEnableVertexAttribArray(positionLocation);
             GLES20.glEnableVertexAttribArray(colorLocation);
             for (GpuChunk chunk : chunks.values()) {
+                // The preview's region geometry spans 0.28 world units in X/Z
+                // and 1.35 units vertically. A conservative sphere avoids
+                // false negatives while skipping regions outside the camera.
+                float centerX = (chunk.x + 0.5f) * 0.28f;
+                float centerY = 0.025f;
+                float centerZ = (chunk.z + 0.5f) * 0.28f;
+                if (!frustum.isSphereVisible(centerX, centerY, centerZ, 0.72f)) {
+                    culledGpuChunks++;
+                    continue;
+                }
+                visibleGpuChunks++;
                 chunk.lastUsedFrame = frameNumber;
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, chunk.buffer);
                 GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_BYTE,
