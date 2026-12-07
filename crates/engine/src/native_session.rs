@@ -7,7 +7,8 @@
 use std::collections::{HashMap, VecDeque};
 
 use rustoria_world::{
-    Block, BlockEditResult, ChunkPosition, SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason,
+    Block, BlockEditResult, ChunkPosition, PlayerMovementInput, PlayerMovementOutcome,
+    SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason,
     SaveRequestOutcome, StreamingConfig, WorldSaveKey, WorldSaveQueue, WorldSaveSnapshot,
     WorldSession, WorldSessionError,
 };
@@ -224,6 +225,38 @@ impl NativeTerrainSession {
         } else {
             budget.mesh_uploads
         }
+    }
+
+    /// Updates the persisted first-person view rotation on the world owner thread.
+    pub fn set_player_view_rotation(
+        &mut self,
+        yaw_degrees: f32,
+        pitch_degrees: f32,
+    ) -> Result<(), WorldSessionError<()>> {
+        let mut player = self.runtime.session().player_state();
+        player
+            .set_view_rotation(yaw_degrees, pitch_degrees)
+            .map_err(WorldSessionError::PlayerState)?;
+        self.runtime.session_mut().set_player_state(player)
+    }
+
+    /// Returns [x, y, z, yaw_degrees, pitch_degrees] from the authoritative session.
+    pub fn player_pose(&self) -> [f32; 5] {
+        let player = self.runtime.session().player_state();
+        let position = player.position();
+        let rotation = player.view_rotation_degrees();
+        [position[0], position[1], position[2], rotation[0], rotation[1]]
+    }
+
+    /// Advances player movement against the same authoritative world used by streaming and saves.
+    pub fn step_player_movement(
+        &mut self,
+        input: PlayerMovementInput,
+        delta_seconds: f32,
+    ) -> Result<PlayerMovementOutcome, WorldSessionError<()>> {
+        self.runtime
+            .session_mut()
+            .step_player_movement(input, delta_seconds)
     }
 
     /// Applies a block edit on the session's owner thread.
@@ -655,4 +688,12 @@ mod tests {
         assert!(upload.capacity() >= 256);
         assert!(!session.acknowledge_mesh_upload(ChunkPosition::default()));
     }
+    #[test]
+    fn native_session_exposes_persisted_player_pose() {
+        let mut session = NativeTerrainSession::new(23);
+        session.set_player_view_rotation(45.0, -20.0).unwrap();
+        let pose = session.player_pose();
+        assert_eq!(&pose[3..], &[45.0, -20.0]);
+    }
+
 }
