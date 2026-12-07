@@ -155,3 +155,11 @@ This is only the first data foundation. It is not yet a complete item set, inven
 
 
 - The terrain algorithm marker is now v2 for deterministic oak vegetation. Existing v1 terrain metadata remains readable; the next metadata save upgrades the marker while preserving already-saved chunk contents. Newly generated chunks use the current generator.
+
+
+## Player block targeting
+
+- Added a bounded 3D DDA ray traversal over loaded world voxels. The ray normalizes its direction, respects a maximum distance, and stops at unloaded chunks instead of selecting through missing data.
+- WorldSession casts from the player's eye position with a five-block reach and uses the hit's adjacent air voxel for placement.
+- Targeted block breaking and placement use the same inventory, game-mode, Hardcore, and dirty-save paths as the direct session APIs.
+- Android camera yaw/pitch, touch-look controls, crosshair feedback, and input wiring remain pending.
