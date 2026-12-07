@@ -10,7 +10,7 @@ use crate::{
 };
 use rustoria_content_registry::{
     stable_inventory::{StableBlockInventory, StableInventoryError},
-    BlockRegistry, FIRST_MOD_BLOCK_ID,
+    BlockRegistry, LEGACY_EXTERNAL_BLOCK_ID_START,
 };
 use rustoria_world::Block;
 
