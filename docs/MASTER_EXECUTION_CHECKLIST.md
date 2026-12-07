@@ -4,7 +4,7 @@
 >
 > Repository: `ReMahmoud98/Rustoria`  
 > Working branch: `rustoria/continuous-world-performance`  
-> Current implementation extended through the player view-state/JNI bridge batch (2026-12-07)  
+> Current implementation extended through the 256-block world-height and aligned GLES vertex migration batch (2026-12-07)  
 > Product: a playable Minecraft-like voxel sandbox game, not a launcher.
 
 ## Working rules
@@ -29,8 +29,8 @@
 - [x] Latest reviewed Rust CI run for baseline commit `12fcb20`: formatting, workspace check, Clippy, and Rust tests passed.
 - [x] Android storage transaction JVM test step passed in that run.
 - [x] Android ARMv7/x86_64 native ABI checks and Android JVM storage tests confirmed successful in CI run `47850033653` (commit `3726d02`).
-- [ ] Inspect remaining source files and tests before modifying the next subsystem.
-- [ ] Reconcile this checklist with the existing `docs/EXECUTION_PLAN.md` and `docs/ENGINE_WORKLIST.md` without discarding useful requirements.
+- [x] Inventory and review all 79 tracked repository files (33 Rust modules, Android app/SAF/JNI/test files, build configuration, and project documentation) before the next subsystem.
+- [x] Reconcile the current execution pointer with `docs/EXECUTION_PLAN.md`, `docs/ENGINE_WORKLIST.md`, and the architecture documents; historical notes are labeled/superseded rather than treated as current.
 
 ## Historical first-pass architecture findings (superseded by the implementation progress below)
 
@@ -68,9 +68,9 @@
 ## Phase 0 — Repository control and architecture audit
 
 - [ ] Re-read the current branch HEAD, open PRs, CI status, and working tree before each implementation batch.
-- [ ] Read all Rust crate manifests, module trees, public APIs, tests, Android Gradle configuration, manifest, JNI bridge, and storage integration.
+- [x] Read all Rust crate manifests, module trees, public APIs/tests, Android Gradle configuration, manifests, JNI bridge, and storage integration.
 - [x] Map the main ownership and data flow between world session, chunk storage, terrain runtime, renderer, player state, and Android lifecycle.
-- [ ] Complete the deeper audit of duplicate sources of truth, stubs, TODOs, unsafe blocks, unbounded allocations, and platform-specific assumptions.
+- [x] Complete the deeper audit of duplicate sources of truth, stubs, TODOs, JNI unsafe boundaries, bounded allocations, and platform-specific assumptions. Findings: one authoritative `WorldSession` is now used; no TODO/unimplemented markers remain in Rust source; unsafe pointer/JNI operations are localized in the Android engine bridge and rely on the synchronized Java handle/ticket lifetime contract; full-snapshot chunk residency remains the main memory-scaling limitation.
 - [x] Write/refresh an architecture map and dependency boundaries in `docs/WORLD_SESSION_RUNTIME_ARCHITECTURE.md`.
 - [x] Confirm Android ABI filters (`armeabi-v7a`, `x86_64`) and minSdk 24 from Gradle configuration.
 
@@ -78,13 +78,13 @@
 
 - [x] Define one authoritative world/session state; rendering, simulation, and persistence must consume the same state.
 - [x] Connect generated/edited chunks to the authoritative world manager rather than maintaining disconnected render-only and save-only copies.
-- [ ] Define stable world identity, metadata, seed, generator version, game mode, difficulty, and world format version.
-- [ ] Implement transactional chunk/world writes and safe recovery from interrupted writes.
+- [ ] Define a stable validated world ID/name and catalogue contract. Seed, terrain generator version, game mode, difficulty, and world-format metadata are already persisted.
+- [x] Implement generation-scoped transactional chunk/world writes, read-back verification, manifest-last commit, and fail-closed recovery in Rust and the SAF adapter; Android provider instrumentation still needs emulator/device execution.
 - [ ] Persist player position, rotation, health, hunger, inventory, selected hotbar slot, game rules, and world time.
-- [ ] Load and validate saved worlds; handle missing, corrupt, older, and unsupported data safely.
-- [ ] Preserve backward compatibility or provide explicit, tested migrations for existing save data.
+- [x] Implement manifest-first saved-world validation, legacy import only when the manifest is absent, corrupt-manifest no-fallback behavior, and metadata/chunk migrations in the Rust core.
+- [x] Preserve metadata v1–v3 and 64-high chunk v1 compatibility with explicit migration to metadata v4 and 256-high chunk v2.
 - [ ] Integrate Android SAF/document-tree access without blocking the render thread.
-- [ ] Add round-trip, interrupted-write, corruption, migration, and Android storage tests.
+- [x] Add Rust round-trip/interrupted-write/corruption/migration tests and Android JVM storage tests. [ ] Run the Android DocumentsProvider instrumentation matrix and target-device SAF recovery tests.
 
 ### Phase 1 implementation progress
 
@@ -120,9 +120,9 @@
 - [ ] Establish a deterministic fixed-step simulation loop separated from rendering.
 - [ ] Connect Android lifecycle pause/resume, surface recreation, and app backgrounding to the Rust runtime safely.
 - [ ] Complete camera orientation, movement input, touch controls, and configurable sensitivity.
-- [ ] Implement player collision, gravity, jumping, ground detection, and safe spawn resolution.
-- [ ] Implement ray selection against world blocks.
-- [ ] Implement block breaking, placement, reach limits, and correct world/chunk dirty marking.
+- [x] Implement Rust player collision, gravity, jumping, and bounded sub-step movement against loaded chunks. [ ] Add terrain-aware spawn resolution and streamed-chunk collision handoff.
+- [x] Implement Rust 3D DDA block targeting with a five-block reach; Android camera/input integration remains pending.
+- [x] Implement Rust session-owned block breaking/placement, game-mode/inventory checks, player-AABB placement protection, and dirty-state propagation.
 - [ ] Connect block drops and pickup collection to player inventory.
 - [ ] Add a functional in-game HUD and pause/menu flow; launch directly into game/world selection, not a launcher workflow.
 - [ ] Add end-to-end tests for create world → enter world → edit blocks → save → exit → reload.
@@ -243,3 +243,12 @@
 - Fixed the desktop filesystem adapter to accept all supported legacy metadata lengths on read while requiring the current encoded length on write. Tests have intentionally not been run yet; the full batch validation is deferred until the implementation batch is complete. No APK has been packaged.
 - [x] Expose player pose, yaw-relative movement, and persisted view rotation through `NativeTerrainSession` and the owner-thread JNI bridge; add CI checks for the JNI exports.
 - Next: implement the actual session-backed gameplay surface, connect touch-look/camera matrices and fixed-step input to this bridge, and add SAF-backed world creation/open/resume with lifecycle-safe save completion.
+
+
+## Latest validation checkpoint — 2026-12-07
+
+- Current branch HEAD: `235497b8a807ad3fbec62ac177e5535006ff8506`.
+- GitHub Actions run [47877318249](https://github.com/ReMahmoud98/Rustoria/actions/runs/47877318249) passed on this exact code revision: Rust formatting/workspace checks/Clippy and all Rust tests (71 engine, 29 renderer, 209 world), Android JVM unit tests, and ARMv7 + x86_64 native ABI/JNI checks.
+- Android ARMv7 smoke APK packaging was explicitly skipped. No APK was packaged or installed. Android DocumentsProvider instrumentation and target-device gameplay/SAF validation remain pending.
+- The run immediately before this success exposed and led to fixes for legacy vertex-length assertions, terrain-edit fixtures that accidentally targeted already-generated stone after the surface moved to Y≈64, and a hard-coded 64-high chunk-memory expectation. These are now covered by the passing run.
+- The 256-high chunk codec, renderer transfer, Rust tests, Android Java compilation/unit tests, and ARMv7/x86_64 native compilation are validated by CI. Do not interpret this as a playable-game or device-GLES acceptance result.
