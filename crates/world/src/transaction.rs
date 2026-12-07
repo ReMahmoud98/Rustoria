@@ -207,6 +207,39 @@ fn checked_snapshot_chunk_total(current: usize, additional: usize) -> Result<usi
     }
 }
 
+/// Commits a snapshot using the next generation number while holding the
+/// storage transaction lock, preventing concurrent sessions from choosing the
+/// same generation.
+pub fn commit_next_snapshot<S: GenerationWorldStorage>(
+    storage: &mut S,
+    snapshot: &WorldSnapshot,
+) -> Result<WorldManifest, SnapshotCommitError<S::Error>> {
+    storage
+        .with_transaction(|storage| {
+            let previous = storage
+                .read_committed_manifest()
+                .map_err(SnapshotCommitError::Storage)?
+                .map(|bytes| WorldManifest::from_bytes(&bytes))
+                .transpose()
+                .map_err(SnapshotCommitError::Manifest)?;
+            let generation = match previous {
+                Some(manifest) => manifest.generation().checked_add(1).ok_or(
+                    SnapshotCommitError::GenerationOutOfRange {
+                        requested: u64::MAX,
+                    },
+                )?,
+                None => 1,
+            };
+            if generation > MAX_WORLD_GENERATION {
+                return Err(SnapshotCommitError::GenerationOutOfRange {
+                    requested: generation,
+                });
+            }
+            commit_snapshot_inner(storage, generation, snapshot)
+        })
+        .map_err(SnapshotCommitError::Storage)?
+}
+
 /// Stage and verify a complete generation, then publish its manifest as commit point.
 ///
 /// No old-generation data is deleted here. A failed stage or manifest replacement
