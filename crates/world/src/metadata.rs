@@ -18,7 +18,8 @@ pub const PREVIOUS_WORLD_METADATA_SIZE: usize = LEGACY_WORLD_METADATA_SIZE
 pub const WORLD_METADATA_SIZE: usize =
     LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE + PLAYER_STATE_SIZE + PLAYER_INVENTORY_SIZE;
 pub const WORLD_FORMAT_VERSION: u16 = 3;
-pub const TERRAIN_ALGORITHM_VERSION: u16 = 1;
+pub const TERRAIN_ALGORITHM_VERSION: u16 = 2;
+const PREVIOUS_TERRAIN_ALGORITHM_VERSION: u16 = 1;
 const LEGACY_WORLD_FORMAT_VERSION: u16 = 1;
 const PREVIOUS_WORLD_FORMAT_VERSION: u16 = 2;
 const MAGIC: [u8; 4] = *b"RSTW";
@@ -148,7 +149,9 @@ impl WorldMetadata {
         }
 
         let terrain_version = u16::from_le_bytes([bytes[6], bytes[7]]);
-        if terrain_version != TERRAIN_ALGORITHM_VERSION {
+        if terrain_version != PREVIOUS_TERRAIN_ALGORITHM_VERSION
+            && terrain_version != TERRAIN_ALGORITHM_VERSION
+        {
             return Err(WorldMetadataError::UnsupportedTerrainAlgorithm {
                 found: terrain_version,
             });
@@ -339,10 +342,10 @@ mod tests {
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
-        bytes[6..8].copy_from_slice(&2_u16.to_le_bytes());
+        bytes[6..8].copy_from_slice(&3_u16.to_le_bytes());
         assert_eq!(
             WorldMetadata::from_bytes(&bytes),
-            Err(WorldMetadataError::UnsupportedTerrainAlgorithm { found: 2 })
+            Err(WorldMetadataError::UnsupportedTerrainAlgorithm { found: 3 })
         );
     }
 
