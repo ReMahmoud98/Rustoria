@@ -7,7 +7,9 @@
 use std::collections::{HashMap, VecDeque};
 
 use rustoria_content_registry::BlockRegistry;
-use rustoria_gameplay::session::{AtomicSaveBuildError, GameSession};
+use rustoria_gameplay::session::{
+    AtomicSaveBuildError, CommittedSessionLoadError, GameSession,
+};
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{
     commit_snapshot, Block, BlockEditResult, ChunkPosition, GenerationWorldStorage,
@@ -16,7 +18,8 @@ use rustoria_world::{
 
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
-    TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
+    TerrainConfigError, TerrainEditError, TerrainMemoryStats, TerrainRestoreError, TerrainRuntime,
+    TerrainTickReport,
     MAX_PACKED_MESH_BYTES_PER_CHUNK,
 };
 
@@ -36,6 +39,14 @@ const _: () =
 pub enum NativeGameplaySaveError<E> {
     Build(AtomicSaveBuildError),
     Commit(SnapshotCommitError<E>),
+}
+
+#[derive(Debug, PartialEq)]
+pub enum NativeGameplayLoadError<E> {
+    Load(CommittedSessionLoadError<E>),
+    TerrainConfig(TerrainConfigError),
+    Runtime(TerrainRestoreError),
+    MissingEmbeddedWorld,
 }
 
 pub struct NativeTerrainSession {
@@ -62,21 +73,91 @@ impl NativeTerrainSession {
         };
         let mut runtime = TerrainRuntime::new(seed, config, settings.mesh_budget_per_tick);
         runtime.apply_performance_settings(settings);
+        Self::from_parts(
+            runtime,
+            GameplayController::new(GameSession::new_without_world(Vec3::new(
+                8.5, 40.0, 8.5,
+            ))),
+            config.max_loaded_chunks,
+        )
+    }
+
+    fn from_parts(
+        runtime: TerrainRuntime,
+        gameplay: GameplayController,
+        max_loaded_chunks: usize,
+    ) -> Self {
         Self {
             runtime,
             // The CPU mesh set can cover every loaded chunk, not only GPU residents.
-            // Reserve its full bounded size so tick() never grows this vector on the GL thread.
-            mesh_positions: Vec::with_capacity(config.max_loaded_chunks),
+            mesh_positions: Vec::with_capacity(max_loaded_chunks),
             upload_cursor: 0,
             uploaded_mesh_revisions: HashMap::with_capacity(MAX_GPU_RESIDENT_CHUNKS),
             pending_mesh_uploads: HashMap::with_capacity(MAX_GPU_RESIDENT_CHUNKS),
             pending_gpu_removals: VecDeque::with_capacity(MAX_PENDING_GPU_REMOVALS),
             frame_budget: FrameBudgetController::default(),
             frame_metrics: FrameTimeWindow::default(),
-            gameplay: GameplayController::new(GameSession::new_without_world(Vec3::new(
-                8.5, 40.0, 8.5,
-            ))),
+            gameplay,
         }
+    }
+
+    /// Opens a committed world/player generation using stable content keys.
+    /// Legacy numeric mod IDs are rejected unless an explicit mapping is supplied.
+    pub fn load_committed_stable<S: GenerationWorldStorage>(
+        storage: &mut S,
+        registry: &BlockRegistry,
+    ) -> Result<(WorldMetadata, Self), NativeGameplayLoadError<S::Error>> {
+        Self::load_committed_stable_with_legacy_mapping(storage, registry, &[])
+    }
+
+    /// Loads a generation, migrates any explicitly mapped legacy mod IDs, and
+    /// transfers the restored world into the authoritative TerrainRuntime.
+    pub fn load_committed_stable_with_legacy_mapping<S: GenerationWorldStorage>(
+        storage: &mut S,
+        registry: &BlockRegistry,
+        legacy_mapping: &[(Block, rustoria_content_registry::ContentKey)],
+    ) -> Result<(WorldMetadata, Self), NativeGameplayLoadError<S::Error>> {
+        let (metadata, mut gameplay_session) =
+            GameSession::load_committed_stable_with_legacy_mapping(
+                storage,
+                registry,
+                legacy_mapping,
+            )
+            .map_err(NativeGameplayLoadError::Load)?;
+        let world = gameplay_session
+            .take_embedded_world()
+            .ok_or(NativeGameplayLoadError::MissingEmbeddedWorld)?;
+        let player = gameplay_session.player();
+        let center = ChunkPosition::from_block(
+            player.position.x.floor() as i32,
+            player.position.z.floor() as i32,
+        );
+
+        let settings = PerformanceSettings::default();
+        let config = StreamingConfig {
+            view_distance_chunks: settings.render_distance_chunks,
+            preload_margin_chunks: 1,
+            max_loaded_chunks: 96,
+            max_generation_jobs: settings.generation_budget_per_tick,
+        };
+        let mut runtime = TerrainRuntime::new_with_terrain_config(
+            metadata.seed,
+            metadata.terrain_config,
+            config,
+            settings.mesh_budget_per_tick,
+        )
+        .map_err(NativeGameplayLoadError::TerrainConfig)?;
+        runtime.apply_performance_settings(settings);
+        runtime
+            .restore_world(world, center)
+            .map_err(NativeGameplayLoadError::Runtime)?;
+
+        let session = Self::from_parts(
+            runtime,
+            GameplayController::new(gameplay_session),
+            config.max_loaded_chunks,
+        );
+        Ok((metadata, session))
     }
 
     /// Advances streaming, generation, meshing and eviction by one bounded tick.
