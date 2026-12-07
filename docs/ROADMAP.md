@@ -101,6 +101,8 @@ This is the canonical task board for the project. Work proceeds in dependency or
 **Acceptance gate:** create two worlds, switch between them, close/reopen each, and verify they remain isolated and intact.
 
 ## Milestone 3 — Runtime scheduling and streaming
+- [x] Use 16×256×16 world chunks for the initial Minecraft 1.10.2-era vertical range.
+- [x] Migrate legacy 16×64×16 chunk records without data loss and represent Y=256 mesh vertices with 16-bit coordinates.
 
 - [x] Deterministic terrain generation foundation.
 - [x] Bounded chunk request queue and request deduplication.
