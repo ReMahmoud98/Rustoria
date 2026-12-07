@@ -907,19 +907,19 @@ mod tests {
             1,
             1,
             1,
-            Block::BEDROCK,
+            Block::GRASS,
         )
         .unwrap();
         assert!(matches!(
             result,
             rustoria_world::BlockEditOutcome::Changed {
-                current: Block::BEDROCK,
+                current: Block::GRASS,
                 ..
             }
         ));
         assert_eq!(
             GameplayWorldAccess::world(&runtime).get_block(1, 1, 1),
-            Some(Block::BEDROCK)
+            Some(Block::GRASS)
         );
         assert!(runtime
             .world()
