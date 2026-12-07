@@ -38,6 +38,7 @@ pub enum WorldSessionError<E> {
     NoTargetBlock,
     TargetCellNotEmpty,
     PlacementIntersectsPlayer,
+    PlayerStillAlive,
 }
 
 /// Owns metadata, loaded chunks, and the last committed generation for one world.
@@ -336,6 +337,31 @@ impl WorldSession {
             .select_hotbar_slot(slot)
             .map_err(WorldSessionError::PlayerState)?;
         self.set_player_state(player_state)
+    }
+
+
+    /// Respawns a dead non-Hardcore player at the supplied world position.
+    /// Inventory is preserved until death-drop entities are implemented.
+    pub fn respawn_player(
+        &mut self,
+        position: [f32; 3],
+    ) -> Result<(), WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        if !self.metadata.rules().can_respawn() {
+            return Err(WorldSessionError::HardcoreProgressionLocked);
+        }
+        let mut player_state = self.metadata.player_state();
+        if player_state.is_alive() {
+            return Err(WorldSessionError::PlayerStillAlive);
+        }
+        player_state
+            .respawn(position)
+            .map_err(WorldSessionError::PlayerState)?;
+        self.metadata.set_player_state(player_state);
+        self.snapshot_dirty = true;
+        Ok(())
     }
 
     /// Targets the first loaded solid block from the player's eye position.
@@ -1605,4 +1631,48 @@ mod tests {
         assert_eq!(session.inventory(), before);
         assert_eq!(session.world().get_block(1, 4, 1), Some(Block::AIR));
     }
+
+    #[test]
+    fn non_hardcore_player_can_respawn_and_keep_inventory() {
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_items(ItemStack::new(ItemId::STONE, 7).unwrap())
+            .unwrap();
+        let outcome = session
+            .apply_player_damage(20_000, crate::DamageKind::Environmental)
+            .unwrap();
+        assert!(outcome.died);
+        assert_eq!(
+            session.respawn_player([8.5, 24.0, -3.5]),
+            Ok(())
+        );
+        assert!(session.player_state().is_alive());
+        assert_eq!(session.player_state().position(), [8.5, 24.0, -3.5]);
+        assert_eq!(session.player_state().health_milli(), crate::MAX_HEALTH_MILLI);
+        assert_eq!(session.inventory().count_item(ItemId::STONE), 7);
+        assert!(session.is_dirty());
+    }
+
+    #[test]
+    fn respawn_rejects_living_players_and_hardcore_death_lock() {
+        let mut normal = WorldSession::create(survival_metadata());
+        assert_eq!(
+            normal.respawn_player([1.0, 2.0, 3.0]),
+            Err(WorldSessionError::PlayerStillAlive)
+        );
+
+        let rules =
+            WorldRules::new(crate::GameMode::Survival, crate::Difficulty::Hard, true).unwrap();
+        let metadata = WorldMetadata::new_with_rules(123, TerrainConfig::default(), rules).unwrap();
+        let mut hardcore = WorldSession::create(metadata);
+        hardcore
+            .apply_player_damage(20_000, crate::DamageKind::Environmental)
+            .unwrap();
+        assert_eq!(
+            hardcore.respawn_player([1.0, 2.0, 3.0]),
+            Err(WorldSessionError::HardcoreProgressionLocked)
+        );
+    }
+
+
 }
