@@ -39,8 +39,9 @@ pub enum TerrainGenerationError {
 
 /// Generates reproducible rolling terrain using integer-only value noise.
 ///
-/// This first generator intentionally creates only a surface, dirt layer, and
-/// stone below it. Caves, ores, biomes, and structures are later systems.
+/// Generates a deterministic grass/dirt/stone landscape with bedrock, cave
+/// pockets, ore deposits, and tree structures. Biomes, fluids, and larger
+/// structures remain separate generation layers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainGenerator {
     seed: u64,
@@ -155,8 +156,10 @@ impl TerrainGenerator {
                         Block::GRASS
                     } else if y >= surface.saturating_sub(3) {
                         Block::DIRT
+                    } else if self.is_cave(world_x, y, world_z, surface) {
+                        Block::AIR
                     } else {
-                        Block::STONE
+                        self.ore_at(world_x, y, world_z).unwrap_or(Block::STONE)
                     };
                     chunk.set(local_x, y, local_z, block);
                 }
@@ -169,6 +172,62 @@ impl TerrainGenerator {
             return Err(TerrainGenerationError::Cancelled);
         }
         Ok(chunk)
+    }
+
+    /// Carves deterministic underground chambers from sparse 3D cellular noise.
+    /// The surface and its supporting dirt layers are never carved.
+    fn is_cave(&self, world_x: i32, y: usize, world_z: i32, surface: usize) -> bool {
+        if y < 5 || y.saturating_add(4) >= surface {
+            return false;
+        }
+        let cell_x = world_x.div_euclid(8);
+        let cell_y = (y as i32).div_euclid(6);
+        let cell_z = world_z.div_euclid(8);
+        let hash = splitmix64(
+            self.seed
+                ^ (cell_x as u64).wrapping_mul(0x9E37_79B1_85EB_CA87)
+                ^ (cell_y as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
+                ^ (cell_z as u64).wrapping_mul(0x1656_67B1_9E37_79F9),
+        );
+        if hash % 5 != 0 {
+            return false;
+        }
+        let center_x = cell_x * 8 + 2 + ((hash >> 8) % 4) as i32;
+        let center_y = cell_y * 6 + 1 + ((hash >> 16) % 4) as i32;
+        let center_z = cell_z * 8 + 2 + ((hash >> 24) % 4) as i32;
+        let dx = i64::from(world_x) - i64::from(center_x);
+        let dy = y as i64 - i64::from(center_y);
+        let dz = i64::from(world_z) - i64::from(center_z);
+        let radius = 2 + ((hash >> 32) % 2) as i64;
+        dx * dx + dy * dy + dz * dz <= radius * radius
+    }
+
+    /// Places one ore block in a sparse deterministic 3D cell to create
+    /// compact deposits without scanning neighboring chunks or shared state.
+    fn ore_at(&self, world_x: i32, y: usize, world_z: i32) -> Option<Block> {
+        let cell_x = world_x.div_euclid(3);
+        let cell_y = (y as i32).div_euclid(3);
+        let cell_z = world_z.div_euclid(3);
+        let hash = splitmix64(
+            self.seed
+                ^ (cell_x as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93)
+                ^ (cell_y as u64).wrapping_mul(0xA5A3_564E_27F8_862B)
+                ^ (cell_z as u64).wrapping_mul(0x94D0_49BB_1331_11EB),
+        );
+        if hash % 13 != 0 {
+            return None;
+        }
+        let ore_x = cell_x * 3 + ((hash >> 8) % 3) as i32;
+        let ore_y = cell_y * 3 + ((hash >> 16) % 3) as i32;
+        let ore_z = cell_z * 3 + ((hash >> 24) % 3) as i32;
+        if world_x != ore_x || y as i32 != ore_y || world_z != ore_z {
+            return None;
+        }
+        Some(if y < 14 {
+            Block::IRON_ORE
+        } else {
+            Block::COAL_ORE
+        })
     }
 
     /// Places deterministic trees from absolute world coordinates. Candidate
@@ -340,6 +399,43 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn caves_and_ores_are_seed_deterministic() {
+        let generator = TerrainGenerator::new(0x4341_5645_5F4F_5245);
+        let mut found_cave = false;
+        let mut found_coal = false;
+        let mut found_iron = false;
+        for chunk_z in -4..4 {
+            for chunk_x in -4..4 {
+                let position = ChunkPosition {
+                    x: chunk_x,
+                    z: chunk_z,
+                };
+                let first = generator.generate_chunk(position).unwrap();
+                let second = generator.generate_chunk(position).unwrap();
+                for y in 0..CHUNK_HEIGHT {
+                    for z in 0..CHUNK_DEPTH {
+                        for x in 0..CHUNK_WIDTH {
+                            let block = first.get(x, y, z);
+                            assert_eq!(block, second.get(x, y, z));
+                            found_coal |= block == Some(Block::COAL_ORE);
+                            found_iron |= block == Some(Block::IRON_ORE);
+                            let world_x = chunk_x * CHUNK_WIDTH as i32 + x as i32;
+                            let world_z = chunk_z * CHUNK_DEPTH as i32 + z as i32;
+                            let surface = usize::from(generator.height_at(world_x, world_z));
+                            found_cave |= y >= 5
+                                && y.saturating_add(4) < surface
+                                && block == Some(Block::AIR);
+                        }
+                    }
+                }
+            }
+        }
+        assert!(found_cave);
+        assert!(found_coal);
+        assert!(found_iron);
     }
 
     #[test]
