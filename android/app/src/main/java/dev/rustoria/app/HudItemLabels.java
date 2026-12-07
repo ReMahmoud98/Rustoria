@@ -19,6 +19,9 @@ final class HudItemLabels {
             case 11: return "STONE";
             case 12: return "RAW COAL";
             case 13: return "RAW IRON";
+            case 14: return "IRON PICK";
+            case 15: return "STONE PICK";
+            case 16: return "WOOD PICK";
             default: return presentationIndex > 0 ? "#" + presentationIndex : "";
         }
     }
