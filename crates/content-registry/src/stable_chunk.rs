@@ -8,8 +8,8 @@
 
 use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH, FIRST_MOD_BLOCK_ID};
 use rustoria_world::{
-    Chunk, ChunkPosition, SnapshotBuildError, World, WorldMetadata, WorldSnapshot,
-    CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH, MAX_SNAPSHOT_CHUNKS,
+    Chunk, ChunkPosition, SnapshotBuildError, World, WorldMetadata, WorldSnapshot, CHUNK_DEPTH,
+    CHUNK_HEIGHT, CHUNK_WIDTH, MAX_SNAPSHOT_CHUNKS,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
