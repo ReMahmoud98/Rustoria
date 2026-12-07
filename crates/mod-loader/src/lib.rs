@@ -9,12 +9,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use rustoria_mod_api::{ModApiVersion, ModError, ModPhase, RustoriaMod};
+
+pub const MAX_REGISTERED_MODS: usize = 512;
 use rustoria_mod_manifest::{ManifestError, ModManifest};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LoaderError {
     InvalidManifest(ManifestError),
     DuplicateMod,
+    TooManyMods,
+    UnknownModInstance,
+    DuplicateModInstance,
     MissingDependency,
     DependencyCycle,
     ApiMismatch,
@@ -41,12 +46,36 @@ impl ModRegistry {
         if self.manifests.contains_key(&manifest.id) {
             return Err(LoaderError::DuplicateMod);
         }
+        if self.manifests.len() >= MAX_REGISTERED_MODS {
+            return Err(LoaderError::TooManyMods);
+        }
         self.manifests.insert(manifest.id.clone(), manifest);
         Ok(())
     }
 
     pub fn manifests(&self) -> impl Iterator<Item = &ModManifest> {
         self.manifests.values()
+    }
+
+    /// Verifies that every runtime instance is declared exactly once.
+    ///
+    /// This check is intended to run before lifecycle callbacks are dispatched,
+    /// so a package cannot execute under an undeclared or duplicate identity.
+    pub fn validate_instances(
+        &self,
+        mods: &[&dyn RustoriaMod],
+    ) -> Result<(), LoaderError> {
+        let mut seen = BTreeSet::new();
+        for game_mod in mods {
+            let id = game_mod.id().as_str();
+            if !self.manifests.contains_key(id) {
+                return Err(LoaderError::UnknownModInstance);
+            }
+            if !seen.insert(id) {
+                return Err(LoaderError::DuplicateModInstance);
+            }
+        }
+        Ok(())
     }
 
     /// Returns a deterministic dependency-first order or a precise graph error.
@@ -116,6 +145,56 @@ mod tests {
             library: format!("mods/{id}.wasm"),
             dependencies: dependencies.iter().map(|s| (*s).into()).collect(),
         }
+    }
+
+    struct TestMod(&'static str);
+
+    impl RustoriaMod for TestMod {
+        fn id(&self) -> rustoria_mod_api::ModId {
+            rustoria_mod_api::ModId::new(self.0)
+        }
+
+        fn on_phase(&mut self, _phase: ModPhase) -> Result<(), ModError> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn rejects_runtime_instance_without_registered_manifest() {
+        let registry = ModRegistry::new();
+        let game_mod = TestMod("unregistered");
+        let instances: [&dyn RustoriaMod; 1] = [&game_mod];
+        assert_eq!(
+            registry.validate_instances(&instances),
+            Err(LoaderError::UnknownModInstance)
+        );
+    }
+
+    #[test]
+    fn rejects_duplicate_runtime_instances() {
+        let mut registry = ModRegistry::new();
+        registry.register_manifest(manifest("base", &[])).unwrap();
+        let first = TestMod("base");
+        let second = TestMod("base");
+        let instances: [&dyn RustoriaMod; 2] = [&first, &second];
+        assert_eq!(
+            registry.validate_instances(&instances),
+            Err(LoaderError::DuplicateModInstance)
+        );
+    }
+
+    #[test]
+    fn rejects_mod_count_above_runtime_limit() {
+        let mut registry = ModRegistry::new();
+        for index in 0..MAX_REGISTERED_MODS {
+            registry
+                .register_manifest(manifest(&format!("mod_{index}"), &[]))
+                .unwrap();
+        }
+        assert_eq!(
+            registry.register_manifest(manifest("one_too_many", &[])),
+            Err(LoaderError::TooManyMods)
+        );
     }
 
     #[test]
