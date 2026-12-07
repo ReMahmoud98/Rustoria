@@ -313,8 +313,7 @@ impl PlayerState {
             .fold(0.0_f32, |largest, value| largest.max(value.abs()));
         let steps = (largest_step / config.max_substep)
             .ceil()
-            .max(1.0)
-            .min(32.0) as usize;
+            .clamp(1.0, 32.0) as usize;
         let step = [
             displacement[0] / steps as f32,
             displacement[1] / steps as f32,
