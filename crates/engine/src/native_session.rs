@@ -117,9 +117,7 @@ impl NativeTerrainSession {
     }
 
     /// Reserves the next save and captures its immutable payload on the owner thread.
-    pub fn prepare_next_save(
-        &mut self,
-    ) -> Result<Option<NativeSaveTicket>, WorldSessionError<()>> {
+    pub fn prepare_next_save(&mut self) -> Result<Option<NativeSaveTicket>, WorldSessionError<()>> {
         let Some(job) = self.save_queue.take_next() else {
             return Ok(None);
         };
