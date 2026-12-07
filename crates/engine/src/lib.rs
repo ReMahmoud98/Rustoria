@@ -33,9 +33,9 @@ use rustoria_world::{ChunkPosition, TerrainGenerator};
 mod android_storage;
 
 #[cfg(target_os = "android")]
-use jni::objects::{JByteBuffer, JClass, JIntArray, JObject};
+use jni::objects::{JByteBuffer, JClass, JFloatArray, JIntArray, JObject};
 #[cfg(target_os = "android")]
-use jni::sys::{jbyteArray, jint, jintArray};
+use jni::sys::{jbyteArray, jfloat, jfloatArray, jint, jintArray};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
 #[cfg(target_os = "android")]
@@ -360,6 +360,102 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
         frame_interval_ns.max(0) as u64,
         target_frame_ns.max(0) as u64,
     ) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayFrame(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    move_x: jfloat,
+    move_y: jfloat,
+    look_dx: jfloat,
+    look_dy: jfloat,
+    jump: jni::sys::jboolean,
+    mine: jni::sys::jboolean,
+    place: jni::sys::jboolean,
+    pause_pressed: jni::sys::jboolean,
+    inventory_pressed: jni::sys::jboolean,
+    resume_pressed: jni::sys::jboolean,
+    hotbar_slot: jint,
+    delta_seconds: jfloat,
+) -> jfloatArray {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
+
+    let report = session.gameplay_frame(
+        rustoria_gameplay::GameFrameInput {
+            touch: rustoria_gameplay::controls::TouchFrame {
+                move_x,
+                move_y,
+                look_dx,
+                look_dy,
+                jump: jump != 0,
+                mine: mine != 0,
+                place: place != 0,
+            },
+            pause_pressed: pause_pressed != 0,
+            inventory_pressed: inventory_pressed != 0,
+            resume_pressed: resume_pressed != 0,
+            hotbar_slot: (hotbar_slot >= 0).then_some(hotbar_slot as usize),
+        },
+        delta_seconds,
+    );
+
+    let target = report.target;
+    let (target_present, target_x, target_y, target_z) = target.map_or(
+        (0.0, 0.0, 0.0, 0.0),
+        |hit| (
+            1.0,
+            hit.position[0] as f32,
+            hit.position[1] as f32,
+            hit.position[2] as f32,
+        ),
+    );
+    let interaction_code = match report.interaction {
+        None => 0.0,
+        Some(rustoria_gameplay::InteractionResult::Success(
+            rustoria_gameplay::InteractionOutcome::Mined(_),
+        )) => 1.0,
+        Some(rustoria_gameplay::InteractionResult::Success(
+            rustoria_gameplay::InteractionOutcome::Placed(_),
+        )) => 2.0,
+        Some(rustoria_gameplay::InteractionResult::Failed(
+            rustoria_gameplay::InteractionFailure::Mine(_),
+        )) => -1.0,
+        Some(rustoria_gameplay::InteractionResult::Failed(
+            rustoria_gameplay::InteractionFailure::Place(_),
+        )) => -2.0,
+    };
+    let hud_flags = (report.hud.pause_open as u8)
+        | ((report.hud.inventory_open as u8) << 1);
+    let player = report.player;
+    let values = [
+        player.position.x,
+        player.position.y,
+        player.position.z,
+        player.yaw,
+        player.pitch,
+        report.tick_number as f32,
+        target_present,
+        target_x,
+        target_y,
+        target_z,
+        interaction_code,
+        hud_flags as f32,
+    ];
+    let Ok(array) = env.new_float_array(values.len() as i32) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_float_array_region(&array, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
+    JFloatArray::into_raw(array)
 }
 
 #[cfg(target_os = "android")]
