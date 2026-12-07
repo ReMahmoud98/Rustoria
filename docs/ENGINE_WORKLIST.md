@@ -536,7 +536,8 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - [x] Add runtime-backed collision, mining and placement tests through `NativeTerrainSession`, asserting the edited blocks and inventory changes are visible in the runtime world.
 - [ ] Extend runtime-backed tests to cover rejected edits, boundary-neighbor remesh scheduling and dirty-save eviction protection.
 - [x] Build the player/world snapshot from the same runtime world used by rendering and test that runtime block edits plus player data are included.
-- [ ] Commit that snapshot through the generation store and verify close/reopen restores both world and player.
+- [x] Add a generation-store commit path for the authoritative runtime snapshot; capture chunk revisions before commit and acknowledge them only after the manifest commit succeeds. An in-memory generation-store test reopens the committed world and player payload.
+- [ ] Wire the commit path to the Android SAF adapter through a background save worker; verify real provider close/reopen without blocking the render thread.
 - [x] Run formatting, workspace check, Clippy, all Rust tests and Android ARMv7/x86_64 native CI. CI run `47773431958` passed all these gates, including Android Java compilation and JNI/ELF export verification. The APK job was skipped intentionally.
 - [ ] Physical ARMv7 device validation, save commit/reopen, GPU/EGL lifecycle stress and performance/thermal measurements remain separate gates.
 
