@@ -245,6 +245,28 @@ impl NativeTerrainSession {
         )
     }
 
+    /// Returns a compact renderer snapshot: nine [item index, count] pairs,
+    /// followed by the matching recipe output [item index, count].
+    pub fn crafting_state(&self) -> [i32; 20] {
+        let mut state = [0i32; 20];
+        let session = self.gameplay.session();
+        for (slot, stack) in session.crafting_grid().iter().enumerate() {
+            if let Some(stack) = stack {
+                if let Some(index) = self.content.items.presentation_index(&stack.item) {
+                    state[slot * 2] = i32::from(index);
+                    state[slot * 2 + 1] = i32::from(stack.count);
+                }
+            }
+        }
+        if let Some(recipe) = session.matching_crafting_recipe(&self.content.items) {
+            if let Some(index) = self.content.items.presentation_index(&recipe.output_item) {
+                state[18] = i32::from(index);
+                state[19] = i32::from(recipe.output_count);
+            }
+        }
+        state
+    }
+
     /// Moves an inventory stack into the temporary 3x3 crafting grid.
     pub fn move_inventory_to_crafting(
         &mut self,
