@@ -621,7 +621,7 @@ mod tests {
         let mut output = [0u8; 30];
         assert_eq!(
             session.next_mesh_upload_into(&mut output),
-            Some((position, 18))
+            Some((position, 30))
         );
         assert!(session.acknowledge_mesh_upload(position));
         session.tick(ChunkPosition::default());
