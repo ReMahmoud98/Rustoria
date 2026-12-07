@@ -335,9 +335,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateOrL
         android_storage::load_or_create_native_session(&mut env, storage, seed as u64)
     }));
     match result {
-        Ok(Ok(session)) => {
-            Box::into_raw(Box::new(Mutex::new(session))) as jni::sys::jlong
-        }
+        Ok(Ok(session)) => Box::into_raw(Box::new(Mutex::new(session))) as jni::sys::jlong,
         Ok(Err(error)) => {
             let _ = env.exception_check().and_then(|pending| {
                 if pending {
