@@ -7,7 +7,10 @@
 #![forbid(unsafe_code)]
 
 use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH};
-use rustoria_world::{Block, Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
+use rustoria_world::{
+    Block, Chunk, ChunkPosition, SnapshotBuildError, World, WorldMetadata, WorldSnapshot,
+    CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH, MAX_SNAPSHOT_CHUNKS,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const STABLE_CHUNK_VERSION: u16 = 1;
@@ -33,6 +36,49 @@ pub enum StableChunkError {
     UnknownContentKey,
     UnknownBlockId(u16),
     InvalidChecksum,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StableWorldSnapshotBuildError {
+    Snapshot(SnapshotBuildError),
+    Chunk {
+        position: ChunkPosition,
+        error: StableChunkError,
+    },
+}
+
+/// Builds a generation snapshot whose chunk payloads use stable content keys.
+pub fn build_stable_world_snapshot(
+    metadata: &WorldMetadata,
+    world: &World,
+    registry: &BlockRegistry,
+) -> Result<WorldSnapshot, StableWorldSnapshotBuildError> {
+    if world.chunk_count() > MAX_SNAPSHOT_CHUNKS {
+        return Err(StableWorldSnapshotBuildError::Snapshot(
+            SnapshotBuildError::TooManyChunks {
+                found: world.chunk_count(),
+                maximum: MAX_SNAPSHOT_CHUNKS,
+            },
+        ));
+    }
+
+    let mut chunks = Vec::with_capacity(world.chunk_count());
+    for position in world.chunk_positions() {
+        let chunk = world
+            .get_chunk(position)
+            .ok_or(StableWorldSnapshotBuildError::Snapshot(
+                SnapshotBuildError::MissingChunk { position },
+            ))?;
+        let bytes = encode_stable_chunk(chunk, registry)
+            .map_err(|error| StableWorldSnapshotBuildError::Chunk { position, error })?;
+        chunks.push((position, bytes));
+    }
+
+    Ok(WorldSnapshot {
+        metadata: metadata.to_bytes().to_vec(),
+        chunks,
+        player: None,
+    })
 }
 
 /// Encodes a chunk using stable content keys, independent of runtime ID order.
