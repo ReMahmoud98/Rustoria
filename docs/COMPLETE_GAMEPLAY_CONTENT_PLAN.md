@@ -82,3 +82,12 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - All item, recipe, and mode rules require automated tests.
 - No performance claims without repeatable device measurements.
 - Do not build a release APK until core gameplay, save integrity, and device acceptance gates pass.
+
+
+## Implemented gameplay data foundations (not yet session-integrated)
+
+- Added a fixed-size player state record for position, velocity, health, hunger, saturation, and selected hotbar slot. Values are validated and the record has an explicit version.
+- Added a fixed 36-slot player inventory; slots 0–8 are the hotbar. Insert, partial remainder, take, swap, and fixed-size versioned serialization are implemented without dynamic allocation.
+- Player damage now uses world difficulty rules: hostile damage is scaled, environmental damage is independent, and Creative/Spectator invulnerability is enforced in the model.
+- A lethal Hardcore damage event updates the world-rules life state and locks progression without deleting world data.
+- These models are not yet owned by WorldSession, included in committed generation snapshots, wired to Android input/UI, or saved through Android storage. Existing world save formats have not been changed.
