@@ -97,3 +97,8 @@ This checklist tracks implementation work before the next dedicated validation p
 - Android SAF already implements the generation storage contract, but the gameplay save entry point is not yet connected to a background Android save worker. Do not invoke the synchronous commit method on the render thread.
 
 - Validation checkpoint `47774188666` passed the complete Rust and Android no-APK CI gates, including the generation commit/reopen test and JNI export checks.
+
+### Production world de-duplication
+
+- `GameSession` now supports a worldless production constructor, `new_without_world`. The native session uses it, so it no longer allocates a second gameplay `World`; all live reads and edits flow through `TerrainRuntime`.
+- The optional embedded world remains only for legacy isolated tests and migration APIs. It will be removed after those callers migrate to explicit world access.
