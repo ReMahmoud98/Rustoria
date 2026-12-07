@@ -455,7 +455,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
     if env.set_float_array_region(&array, 0, &values).is_err() {
         return std::ptr::null_mut();
     }
-    JFloatArray::into_raw(array)
+    array.into_raw()
 }
 
 #[cfg(target_os = "android")]
