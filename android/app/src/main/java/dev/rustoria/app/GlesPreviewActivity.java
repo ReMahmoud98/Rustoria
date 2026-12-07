@@ -460,7 +460,7 @@ public final class GlesPreviewActivity extends Activity {
                 final GpuChunk uploaded;
                 try {
                     uploaded = new GpuChunk(positionScratch[0], positionScratch[1],
-                            replacementBuffer, packedLength / 6, packedLength, frameNumber);
+                            replacementBuffer, packedLength / 9, packedLength, frameNumber);
                     chunks.put(key, uploaded);
                 } catch (OutOfMemoryError allocationFailure) {
                     if (existing == null) chunks.remove(key);
