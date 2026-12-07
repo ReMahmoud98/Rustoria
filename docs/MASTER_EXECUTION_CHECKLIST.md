@@ -32,6 +32,17 @@
 - [ ] Inspect remaining source files and tests before modifying the next subsystem.
 - [ ] Reconcile this checklist with the existing `docs/EXECUTION_PLAN.md` and `docs/ENGINE_WORKLIST.md` without discarding useful requirements.
 
+## First-pass architecture findings (2026-12-07)
+
+- `WorldSession` in `crates/world/src/session.rs` owns a `World` and already centralizes metadata, player state, inventory, game rules, block edits, and generation-snapshot save/load.
+- `TerrainRuntime` in `crates/engine/src/terrain_runtime.rs` separately owns another `World`; it also owns streaming state, generation/mesh workers, mesh revisions, and render-side chunk lifecycle.
+- `NativeTerrainSession` currently owns `TerrainRuntime` only; it does not yet own or coordinate a `WorldSession`.
+- This confirms the Phase 1 integration risk: gameplay/save state and streamed/rendered terrain can become separate world copies unless their ownership boundary is deliberately unified.
+- There are two persistence paths: the generation-manifest snapshot API used by `WorldSession`, and the older per-file `WorldStorage` path used by `TerrainRuntime::save_dirty_chunks`. Do not combine or delete either path until the intended migration and compatibility behavior is proven by tests.
+- `WorldDocumentStorage.java` contains the Android SAF adapter and transaction locking; keep this platform-specific layer narrow while Rust owns world/session decisions.
+- Existing `WorldSession` already persists player state, inventory, rules, and chunk snapshots, but its current player movement operates on the session-owned `World`, not automatically on `TerrainRuntime`'s streamed world.
+- No code refactor has been made as part of this audit; the checklist addition is documentation-only.
+
 ## Phase 0 — Repository control and architecture audit
 
 - [ ] Re-read the current branch HEAD, open PRs, CI status, and working tree before each implementation batch.
@@ -157,6 +168,6 @@
 
 ## Current execution pointer
 
-**Next exact work:** finish Phase 0 audit against the current HEAD, then Phase 1 authoritative world/session ownership and persistence integration. Do not start Phase 2 gameplay feature expansion until Phase 1 save/load and ownership tests pass.
+**Next exact work:** complete the Phase 0 inventory of remaining crate modules, tests, Android JNI/lifecycle wiring, ABI configuration, and CI results. Then design (before coding) a single authoritative ownership boundary connecting `WorldSession` gameplay/persistence state with `TerrainRuntime` streaming/meshing state. Do not create a third world copy, discard either persistence format, or begin Phase 2 gameplay expansion until the migration strategy and round-trip tests are explicit.
 
-**Current batch rule:** inspect first, implement a coherent group of Phase 1 tasks, update this file, then run the comprehensive validation suite once at the batch boundary. No intermediate APK packaging.
+**Current batch rule:** inspect first, document the ownership/persistence design, then implement a coherent group of Phase 1 tasks. Update this file after each coherent group and run the comprehensive validation suite once at the batch boundary. No intermediate APK packaging.
