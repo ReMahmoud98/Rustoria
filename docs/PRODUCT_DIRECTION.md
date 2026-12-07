@@ -2,7 +2,7 @@
 
 ## Product identity
 
-Rustoria is a standalone voxel sandbox game for Android. It is not a Minecraft launcher and must not behave like one.
+Rustoria is a standalone Minecraft-like voxel sandbox game for Android, targeting 1.10.2-era gameplay conventions with its own clean-room Rust implementation. It is not a Minecraft launcher and must not behave like one. Rust owns the world, simulation, block/item behavior, generation, player controller, gameplay rules, and renderer core; Java/Kotlin are limited to Android platform and UI/GLES glue.
 
 The Android app icon is the game's entry point. Opening the app should take the player directly into the game flow, not to a version selector, account manager, installer, download dashboard, or developer status page.
 
@@ -18,7 +18,7 @@ The Android app icon is the game's entry point. Opening the app should take the 
 - Gameplay is the primary app experience.
 - A small in-game pause menu may provide Resume, Save/Exit, and essential settings once those actions are truly implemented.
 - A world catalogue or create-world screen is allowed only when the player explicitly needs to create, switch, or recover a world; it must not become a launcher dashboard.
-- Version management, external game installation, launcher accounts, and mod-installer workflows are out of scope for Rustoria's player-facing app.
+- Version management, external game installation, launcher accounts, Modloaders, plugin runtimes, and external mod-installation workflows are out of scope. Features the player previously wanted from mods must ship as built-in Rust gameplay systems.
 
 ## Developer and diagnostic tools
 
