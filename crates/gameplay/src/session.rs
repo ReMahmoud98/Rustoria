@@ -15,7 +15,13 @@ use rustoria_content_registry::stable_chunk::{
     build_stable_world_snapshot, decode_stable_chunk, encode_legacy_chunk_with_mapping,
     StableChunkError, StableWorldSnapshotBuildError,
 };
-use rustoria_content_registry::{items::{ContentInventory, ItemRegistry, ItemRegistryError}, BlockRegistry, ContentKey};
+use rustoria_content_registry::{
+    items::{
+        ContentInventory, CraftingStack, ItemRegistry, ItemRegistryError, Recipe,
+        CRAFTING_GRID_SLOTS, CRAFTING_INVENTORY_SLOTS,
+    },
+    BlockRegistry, ContentKey,
+};
 use rustoria_world::{
     load_committed_snapshot_bytes_with_player, Block, BlockEditError, BlockEditOutcome, Chunk,
     ChunkCodecError, GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError, World,
@@ -65,6 +71,9 @@ pub struct GameSession {
     player: PlayerState,
     inventory: Inventory,
     content_inventory: Option<ContentInventory>,
+    /// Temporary 3x3 crafting grid. It is intentionally session-local and
+    /// cleared on reload; only completed outputs enter the persisted inventory.
+    crafting_grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS],
     tick: u64,
     survival: SurvivalState,
     simulation_clock: SimulationClock,
@@ -128,6 +137,7 @@ impl GameSession {
             player: saved.player,
             inventory: saved.inventory,
             content_inventory: None,
+            crafting_grid: std::array::from_fn(|_| None),
             tick: saved.tick,
             survival: saved.survival,
             simulation_clock: SimulationClock::new(),
@@ -178,6 +188,7 @@ impl GameSession {
             player: saved.player,
             inventory: Inventory::new(),
             content_inventory: Some(saved.inventory),
+            crafting_grid: std::array::from_fn(|_| None),
             tick: saved.tick,
             survival: saved.survival,
             simulation_clock: SimulationClock::new(),
@@ -202,6 +213,7 @@ impl GameSession {
             player: PlayerState::spawn(spawn),
             inventory: Inventory::new(),
             content_inventory: None,
+            crafting_grid: std::array::from_fn(|_| None),
             tick: 0,
             survival: SurvivalState::new(),
             simulation_clock: SimulationClock::new(),
@@ -246,6 +258,102 @@ impl GameSession {
     pub fn content_inventory_mut(&mut self) -> Option<&mut ContentInventory> {
         self.content_inventory.as_mut()
     }
+
+    pub fn crafting_grid(&self) -> &[Option<CraftingStack>; CRAFTING_GRID_SLOTS] {
+        &self.crafting_grid
+    }
+
+    /// Moves an exact amount from the player inventory into one crafting cell.
+    /// Both sides are preflighted on clones, so a failed move changes nothing.
+    pub fn move_inventory_to_crafting(
+        &mut self,
+        inventory_slot: usize,
+        grid_slot: usize,
+        amount: u16,
+        items: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        if inventory_slot >= CRAFTING_INVENTORY_SLOTS || grid_slot >= CRAFTING_GRID_SLOTS {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        if amount == 0 {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let mut inventory = self
+            .content_inventory
+            .clone()
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        let source = inventory
+            .slot(inventory_slot)
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .clone();
+        let definition = items.item(&source.item).ok_or(ItemRegistryError::UnknownItem)?;
+        if amount > source.count {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let destination_count = match self.crafting_grid[grid_slot].as_ref() {
+            Some(destination) if destination.item != source.item => {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            Some(destination) => destination.count,
+            None => 0,
+        };
+        if destination_count.saturating_add(amount) > definition.max_stack {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        inventory.consume_slot(inventory_slot, amount)?;
+        let mut grid = self.crafting_grid.clone();
+        grid[grid_slot] = Some(CraftingStack {
+            item: source.item,
+            count: destination_count + amount,
+        });
+        self.content_inventory = Some(inventory);
+        self.crafting_grid = grid;
+        Ok(())
+    }
+
+    /// Returns one crafting cell to the inventory. Capacity is checked before
+    /// either the grid or inventory is changed.
+    pub fn return_crafting_to_inventory(
+        &mut self,
+        grid_slot: usize,
+        items: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        if grid_slot >= CRAFTING_GRID_SLOTS {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        let stack = self.crafting_grid[grid_slot]
+            .as_ref()
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .clone();
+        let mut inventory = self
+            .content_inventory
+            .clone()
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        inventory.insert_registered(stack.item, stack.count, items)?;
+        let mut grid = self.crafting_grid.clone();
+        grid[grid_slot] = None;
+        self.content_inventory = Some(inventory);
+        self.crafting_grid = grid;
+        Ok(())
+    }
+
+    /// Crafts one exact shapeless recipe. Recipe consumption and output insertion
+    /// are committed together; failed output capacity leaves all state unchanged.
+    pub fn craft_one(
+        &mut self,
+        items: &ItemRegistry,
+    ) -> Result<Recipe, ItemRegistryError> {
+        let mut inventory = self
+            .content_inventory
+            .clone()
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        let mut grid = self.crafting_grid.clone();
+        let recipe = items.craft_shapeless(&mut grid, &mut inventory)?;
+        self.content_inventory = Some(inventory);
+        self.crafting_grid = grid;
+        Ok(recipe)
+    }
+
 
     /// Converts the compatibility block inventory once and then keeps the
     /// content-key inventory authoritative for native gameplay.
@@ -899,6 +1007,73 @@ mod tests {
         game.player.yaw = 0.0;
         game.player.pitch = 0.0;
         game
+    }
+
+    #[test]
+    fn session_crafting_moves_items_and_commits_recipe_atomically() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:log").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
+
+        game.move_inventory_to_crafting(0, 4, 1, &content.items)
+            .unwrap();
+        assert!(game.content_inventory().unwrap().slot(0).is_none());
+        assert_eq!(
+            game.crafting_grid()[4].as_ref().unwrap().item.as_str(),
+            "rustoria:log"
+        );
+        let recipe = game.craft_one(&content.items).unwrap();
+        assert_eq!(recipe.key.as_str(), "rustoria:recipe_planks_from_log");
+        assert!(game.crafting_grid().iter().all(Option::is_none));
+        let output = game.content_inventory().unwrap().slot(0).unwrap();
+        assert_eq!(output.item.as_str(), "rustoria:planks");
+        assert_eq!(output.count, 4);
+    }
+
+    #[test]
+    fn failed_session_craft_preserves_grid_and_inventory() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:log").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
+        game.move_inventory_to_crafting(0, 0, 1, &content.items)
+            .unwrap();
+        for slot in 0..CRAFTING_INVENTORY_SLOTS {
+            game.content_inventory_mut()
+                .unwrap()
+                .insert(
+                    ContentKey::new(format!("rustoria:test_item_{slot}")).unwrap(),
+                    64,
+                    64,
+                )
+                .unwrap();
+        }
+        let grid_before = game.crafting_grid().clone();
+        let inventory_before = game.content_inventory().unwrap().snapshot_slots();
+        assert_eq!(
+            game.craft_one(&content.items),
+            Err(ItemRegistryError::InventoryFull)
+        );
+        assert_eq!(game.crafting_grid(), &grid_before);
+        assert_eq!(
+            game.content_inventory().unwrap().snapshot_slots(),
+            inventory_before
+        );
     }
 
     #[test]
