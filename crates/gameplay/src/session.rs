@@ -818,11 +818,71 @@ mod tests {
 
         assert!(matches!(
             GameSession::load_committed_stable(&mut storage, &registry),
-            Err(CommittedSessionLoadError::LegacyModBlocksRequireMapping {
-                block_id,
+            Err(CommittedSessionLoadError::StableChunk {
+                error: StableChunkError::MissingLegacyMapping(block_id),
                 ..
             }) if block_id == legacy_mod_block.0
         ));
+    }
+
+    #[test]
+    fn explicit_legacy_mapping_migrates_world_and_player_mod_blocks() {
+        let mut source_registry = BlockRegistry::new();
+        let legacy_ore = source_registry
+            .register_mod_block(
+                rustoria_content_registry::ContentKey::new("example:old_ore").unwrap(),
+                true,
+                true,
+                0,
+            )
+            .unwrap();
+        let mut original = session();
+        original
+            .world_mut()
+            .set_block(6, 12, 6, legacy_ore)
+            .unwrap();
+        original.inventory_mut().insert(Block::DIRT, 5).unwrap();
+        original.inventory_mut().insert(legacy_ore, 2).unwrap();
+
+        let metadata = WorldMetadata::default_for_seed(46);
+        let mut snapshot = WorldSnapshot::from_world(&metadata, original.world()).unwrap();
+        snapshot.player = Some(original.save_player_state().unwrap());
+        let mut storage = SessionStorage::default();
+        rustoria_world::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
+
+        let mut target_registry = BlockRegistry::new();
+        target_registry
+            .register_mod_block(
+                rustoria_content_registry::ContentKey::new("example:other").unwrap(),
+                true,
+                true,
+                0,
+            )
+            .unwrap();
+        let restored_ore = target_registry
+            .register_mod_block(
+                rustoria_content_registry::ContentKey::new("example:old_ore").unwrap(),
+                true,
+                true,
+                0,
+            )
+            .unwrap();
+        let mapping = [(
+            legacy_ore,
+            rustoria_content_registry::ContentKey::new("example:old_ore").unwrap(),
+        )];
+
+        let (_, restored) = GameSession::load_committed_stable_with_legacy_mapping(
+            &mut storage,
+            &target_registry,
+            &mapping,
+        )
+        .unwrap();
+        assert_eq!(restored.world().get_block(6, 12, 6), Some(restored_ore));
+        assert_eq!(restored.inventory().slot(0).unwrap().block, Block::DIRT);
+        assert_eq!(restored.inventory().slot(0).unwrap().count, 5);
+        assert_eq!(restored.inventory().slot(1).unwrap().block, restored_ore);
+        assert_eq!(restored.inventory().slot(1).unwrap().count, 2);
     }
 
     #[test]
