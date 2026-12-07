@@ -610,7 +610,6 @@ impl WorldSession {
     }
 }
 
-
 fn oak_leaf_drops_apple(seed: u64, x: i32, y: usize, z: i32) -> bool {
     let mixed = seed
         ^ u64::from(x as u32).wrapping_mul(0xD6E8_FEB8_6659_FD93)
@@ -1374,7 +1373,8 @@ mod tests {
             .unwrap();
         let rules =
             WorldRules::new(crate::GameMode::Survival, crate::Difficulty::Normal, false).unwrap();
-        let metadata = WorldMetadata::new_with_rules(seed, TerrainConfig::default(), rules).unwrap();
+        let metadata =
+            WorldMetadata::new_with_rules(seed, TerrainConfig::default(), rules).unwrap();
         let mut session = WorldSession::create(metadata);
         session
             .insert_chunk(Chunk::new(ChunkPosition::from_block(x, z)))
@@ -1393,7 +1393,8 @@ mod tests {
             .map(|x| (x, 2))
             .find(|(x, z)| oak_leaf_drops_apple(seed, *x, 5, *z))
             .unwrap();
-        let mut session = WorldSession::create(WorldMetadata::new(seed, TerrainConfig::default()).unwrap());
+        let mut session =
+            WorldSession::create(WorldMetadata::new(seed, TerrainConfig::default()).unwrap());
         session
             .insert_chunk(Chunk::new(ChunkPosition::from_block(x, z)))
             .unwrap();
@@ -1416,6 +1417,4 @@ mod tests {
         assert_eq!(session.inventory(), inventory);
         assert_eq!(session.world().get_block(x, 5, z), Some(Block::OAK_LEAVES));
     }
-
-
 }
