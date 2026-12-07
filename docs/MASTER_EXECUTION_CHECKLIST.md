@@ -230,7 +230,7 @@
 - Expanded runtime chunks to 16×256×16 while retaining v1 chunk decoding. Legacy chunks are padded with air above Y=63 and only upgrade to v2 bytes when saved.
 - Updated filesystem and Android SAF size bounds for both 32,786-byte v1 chunks and 131,090-byte v2 chunks.
 - Bumped the terrain algorithm marker to v3 while continuing to accept saved metadata using algorithm versions 1 and 2.
-- Updated greedy meshing and the packed GLES transfer from six-byte u8 XYZ/RGB records to nine-byte u16 XYZ/RGB records. The 16-bit Y coordinate preserves the top boundary at Y=256; Java remains a context-bound GLES adapter.
+- Updated greedy meshing and the packed GLES transfer from six-byte u8 XYZ/RGB records to ten-byte aligned u16 XYZ/RGB records. The 16-bit Y coordinate preserves the top boundary at Y=256; Java remains a context-bound GLES adapter.
 - Added regression tests for legacy chunk migration, legacy filesystem reads, old metadata versions, and the top-face coordinate. Tests are not being run as a manual batch yet; CI may run automatically on pushes. No APK was packaged.
 
 ## Latest implementation batch — first-person view-state foundation
