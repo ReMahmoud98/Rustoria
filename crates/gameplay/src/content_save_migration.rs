@@ -20,7 +20,7 @@ pub fn decode_content_player_save(
     if bytes.len() < 6 {
         return Err(PlayerSaveError::InvalidLength);
     }
-    if bytes.get(..4) != Some(b"RPLY") {
+    if bytes.get(..4) != Some(&b"RPLY"[..]) {
         return Err(PlayerSaveError::InvalidMagic);
     }
     let version = u16::from_le_bytes([bytes[4], bytes[5]]);
