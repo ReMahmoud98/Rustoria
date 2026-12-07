@@ -295,6 +295,15 @@ mod tests {
     use super::*;
 
     #[test]
+    fn native_session_advances_rust_gameplay_through_its_terrain_runtime() {
+        let mut session = NativeTerrainSession::new(9);
+        let report = session.gameplay_frame(GameFrameInput::default(), 1.0 / 60.0);
+        assert_eq!(report.tick_number, 1);
+        assert!(report.simulation_advanced);
+        assert_eq!(session.gameplay_report_state().0, 1);
+    }
+
+    #[test]
     fn records_valid_rendered_frame_intervals_and_ignores_invalid_ones() {
         let mut session = NativeTerrainSession::new(9);
         assert!(session.record_frame_interval_ns(16_666_667));
