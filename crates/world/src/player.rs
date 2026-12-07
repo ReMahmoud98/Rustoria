@@ -216,7 +216,6 @@ impl PlayerState {
         Ok(())
     }
 
-
     /// Adds movement exhaustion. Saturation is consumed before hunger, at
     /// four exhaustion units per hunger/saturation point.
     pub fn apply_exhaustion(&mut self, amount_milli: u16) -> u8 {
@@ -566,15 +565,33 @@ fn validate_vitals(
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlayerStateError {
-    InvalidLength { expected: usize, actual: usize },
+    InvalidLength {
+        expected: usize,
+        actual: usize,
+    },
     InvalidMagic,
-    UnsupportedVersion { found: u8 },
+    UnsupportedVersion {
+        found: u8,
+    },
     NonFiniteVector,
-    HealthOutOfRange { health_milli: u16, maximum: u16 },
-    HungerOutOfRange { hunger: u8 },
-    SaturationExceedsHunger { saturation_milli: u16, maximum: u16 },
-    ExhaustionOutOfRange { exhaustion_milli: u16, maximum_exclusive: u16 },
-    HotbarSlotOutOfRange { slot: u8 },
+    HealthOutOfRange {
+        health_milli: u16,
+        maximum: u16,
+    },
+    HungerOutOfRange {
+        hunger: u8,
+    },
+    SaturationExceedsHunger {
+        saturation_milli: u16,
+        maximum: u16,
+    },
+    ExhaustionOutOfRange {
+        exhaustion_milli: u16,
+        maximum_exclusive: u16,
+    },
+    HotbarSlotOutOfRange {
+        slot: u8,
+    },
 }
 
 #[cfg(test)]
@@ -722,10 +739,7 @@ mod tests {
         let current = PlayerState::default().to_bytes();
         let mut legacy = current[..LEGACY_PLAYER_STATE_SIZE].to_vec();
         legacy[4] = LEGACY_PLAYER_STATE_VERSION;
-        assert_eq!(
-            PlayerState::from_bytes(&legacy),
-            Ok(PlayerState::default())
-        );
+        assert_eq!(PlayerState::from_bytes(&legacy), Ok(PlayerState::default()));
     }
 
     #[test]
@@ -738,6 +752,4 @@ mod tests {
         assert!(!player.restore_food(4, 2_000));
         assert_eq!(player.hunger(), 20);
     }
-
-
 }
