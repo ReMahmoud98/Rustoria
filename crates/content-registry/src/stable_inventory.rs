@@ -257,7 +257,7 @@ mod tests {
     }
 
     #[test]
-    fn unknown_mod_content_is_rejected_without_substitution() {
+    fn unknown_external_content_is_rejected_without_substitution() {
         let registry = BlockRegistry::new();
         let mut inventory = StableBlockInventory::new();
         inventory.slots[0] = Some(StableBlockStack {
@@ -272,11 +272,12 @@ mod tests {
     }
 
     #[test]
-    fn registered_mod_content_resolves_by_key_not_numeric_order() {
+    fn registered_builtin_content_resolves_by_stable_key() {
         let mut registry = BlockRegistry::new();
-        let key = ContentKey::new("example:ruby_ore").unwrap();
-        let block = registry
-            .register_mod_block(key.clone(), true, true, 0)
+        let key = ContentKey::new("rustoria:ruby_ore").unwrap();
+        let block = Block(10);
+        registry
+            .register_builtin_block(key.clone(), block, true, true, 0)
             .unwrap();
         let mut inventory = StableBlockInventory::new();
         inventory.slots[3] = Some(StableBlockStack { key, count: 2 });
