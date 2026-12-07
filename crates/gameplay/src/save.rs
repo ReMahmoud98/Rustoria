@@ -151,7 +151,7 @@ impl PlayerSave {
             if stack.is_empty() {
                 continue;
             }
-            let key = if stack.block.0 < FIRST_MOD_BLOCK_ID {
+            let key = if stack.block.0 < LEGACY_EXTERNAL_BLOCK_ID_START {
                 registry
                     .key_for(stack.block)
                     .cloned()
@@ -403,8 +403,8 @@ mod tests {
     #[test]
     fn player_inventory_round_trip_preserves_state() {
         let mut inventory = Inventory::new();
-        let legacy_mod_block = Block(FIRST_MOD_BLOCK_ID);
-        inventory.insert(legacy_mod_block, 12).unwrap();
+        let legacy_external_block = Block(LEGACY_EXTERNAL_BLOCK_ID_START);
+        inventory.insert(legacy_external_block, 12).unwrap();
         inventory.select_hotbar(2);
         let player = PlayerState {
             position: Vec3::new(3.5, 12.0, -4.5),
@@ -419,7 +419,7 @@ mod tests {
         let decoded = PlayerSave::decode(&encoded).unwrap();
         assert_eq!(decoded.player, player);
         assert_eq!(decoded.inventory.selected_hotbar(), 2);
-        assert_eq!(decoded.inventory.slot(0).unwrap().block, legacy_mod_block);
+        assert_eq!(decoded.inventory.slot(0).unwrap().block, legacy_external_block);
         assert_eq!(decoded.inventory.slot(0).unwrap().count, 12);
         assert_eq!(decoded.tick, 987);
         assert_eq!(decoded.survival, save.survival);
@@ -450,7 +450,7 @@ mod tests {
     }
 
     #[test]
-    fn stable_v3_rejects_unknown_runtime_and_missing_mod_content() {
+    fn stable_v3_rejects_unknown_runtime_and_missing_content() {
         let empty_registry = BlockRegistry::new();
         let mut inventory = Inventory::new();
         inventory.insert(Block(777), 1).unwrap();
@@ -462,23 +462,24 @@ mod tests {
             ))
         ));
 
-        let mut with_mod = BlockRegistry::new();
-        let mod_block = with_mod
-            .register_mod_block(
-                rustoria_content_registry::ContentKey::new("example:ruby").unwrap(),
+        let mut with_content = BlockRegistry::new();
+        with_content
+            .register_builtin_block(
+                rustoria_content_registry::ContentKey::new("rustoria:ruby").unwrap(),
+                Block(10),
                 true,
                 true,
                 0,
             )
             .unwrap();
-        let mut mod_inventory = Inventory::new();
-        mod_inventory.insert(mod_block, 3).unwrap();
-        let mod_save = PlayerSave::new(
+        let mut content_inventory = Inventory::new();
+        content_inventory.insert(Block(10), 3).unwrap();
+        let content_save = PlayerSave::new(
             PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)),
-            mod_inventory,
+            content_inventory,
             0,
         );
-        let bytes = mod_save.encode_stable(&with_mod).unwrap();
+        let bytes = content_save.encode_stable(&with_content).unwrap();
         assert!(matches!(
             PlayerSave::decode_stable(&bytes, &empty_registry),
             Err(PlayerSaveError::StableInventory(
@@ -510,8 +511,8 @@ mod tests {
     fn legacy_v2_migration_requires_explicit_mapping_and_preserves_player_state() {
         let registry = BlockRegistry::new();
         let mut inventory = Inventory::new();
-        let legacy_mod_block = Block(FIRST_MOD_BLOCK_ID);
-        inventory.insert(legacy_mod_block, 12).unwrap();
+        let legacy_external_block = Block(LEGACY_EXTERNAL_BLOCK_ID_START);
+        inventory.insert(legacy_external_block, 12).unwrap();
         inventory.select_hotbar(2);
         let player = PlayerState {
             position: Vec3::new(3.5, 12.0, -4.5),
@@ -527,7 +528,7 @@ mod tests {
             .encode()
             .unwrap();
         let mapping = [(
-            legacy_mod_block,
+            legacy_external_block,
             rustoria_content_registry::ContentKey::new("rustoria:stone").unwrap(),
         )];
 
@@ -545,8 +546,8 @@ mod tests {
     fn legacy_v2_migration_rejects_missing_duplicate_and_unknown_mappings() {
         let registry = BlockRegistry::new();
         let mut inventory = Inventory::new();
-        let legacy_mod_block = Block(FIRST_MOD_BLOCK_ID);
-        inventory.insert(legacy_mod_block, 1).unwrap();
+        let legacy_external_block = Block(LEGACY_EXTERNAL_BLOCK_ID_START);
+        inventory.insert(legacy_external_block, 1).unwrap();
         let legacy = PlayerSave::new(PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)), inventory, 0)
             .encode()
             .unwrap();
@@ -555,13 +556,13 @@ mod tests {
             Err(PlayerSaveError::MissingLegacyBlockMapping)
         );
         let key = rustoria_content_registry::ContentKey::new("rustoria:stone").unwrap();
-        let duplicate = [(legacy_mod_block, key.clone()), (legacy_mod_block, key)];
+        let duplicate = [(legacy_external_block, key.clone()), (legacy_external_block, key)];
         assert_eq!(
             PlayerSave::migrate_v2_to_stable(&legacy, &duplicate, &registry),
             Err(PlayerSaveError::DuplicateLegacyBlockMapping)
         );
         let unknown = [(
-            legacy_mod_block,
+            legacy_external_block,
             rustoria_content_registry::ContentKey::new("example:missing").unwrap(),
         )];
         assert_eq!(
