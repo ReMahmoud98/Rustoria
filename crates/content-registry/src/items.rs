@@ -294,7 +294,8 @@ impl ContentInventory {
         }
         let source = self.slots[from]
             .as_ref()
-            .ok_or(ItemRegistryError::EmptySlot)?;
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .clone();
         let definition = registry
             .item(&source.item)
             .ok_or(ItemRegistryError::UnknownItem)?;
@@ -315,7 +316,7 @@ impl ContentInventory {
         next_source.count -= amount;
         self.slots[from] = (next_source.count != 0).then_some(next_source);
         self.slots[to] = Some(CraftingStack {
-            item: source.item.clone(),
+            item: source.item,
             count: destination_count + amount,
         });
         Ok(())
