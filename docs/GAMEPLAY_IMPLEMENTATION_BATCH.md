@@ -63,3 +63,11 @@ This checklist tracks implementation work before the next dedicated validation p
 - Added GameSession::save_player_state and load_player_state; malformed input is rejected before mutating session state.
 - World chunks are still persisted by the separate transactional world subsystem. Player data is not yet part of the same atomic world generation/manifest; that is the next persistence integration task.
 - Regression tests were added for successful craft, failed craft rollback, player/survival save round-trip and malformed-save non-mutation. They have intentionally not been run; no CI or APK build was started.
+
+
+### Authoritative-world integration foundation
+
+- Added `GameplayWorldAccess`, a scoped contract that exposes reads from the authoritative world and routes edits through its owner. `TerrainRuntime` implements it by calling `TerrainRuntime::set_block`, retaining chunk lifecycle checks, dirty tracking and remesh invalidation.
+- Added explicit external-world operations to `GameSession` for fixed-step ticking, ray targeting, mining, placement and atomic world/player snapshot construction.
+- Added `GameplayController::frame_with_world` and a regression test proving mining changes the supplied authoritative world rather than the session's legacy embedded copy.
+- This is an integration foundation only. The duplicate `GameSession.world` remains for compatibility, and Android has not yet been wired to the new frame entry point. See `docs/AUTHORITATIVE_WORLD_OWNERSHIP.md` for the required migration and acceptance tests.
