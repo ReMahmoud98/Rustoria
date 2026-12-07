@@ -589,7 +589,7 @@ mod tests {
         session.tick(ChunkPosition::default());
         assert_eq!(
             session.next_mesh_upload_into(&mut output),
-            Some((position, 18))
+            Some((position, 30))
         );
     }
 
@@ -618,7 +618,7 @@ mod tests {
         session.runtime.mesh_revisions.insert(position, 9);
         session.mesh_positions.push(position);
 
-        let mut output = [0u8; 18];
+        let mut output = [0u8; 30];
         assert_eq!(
             session.next_mesh_upload_into(&mut output),
             Some((position, 18))
