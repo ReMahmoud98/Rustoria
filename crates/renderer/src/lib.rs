@@ -488,6 +488,8 @@ fn block_color(block: Block) -> [u8; 3] {
         Block::STONE => [133, 140, 150],
         Block::DIRT => [122, 77, 46],
         Block::GRASS => [64, 158, 71],
+        Block::OAK_LOG => [112, 83, 52],
+        Block::OAK_LEAVES => [58, 133, 62],
         _ => [191, 191, 191],
     }
 }
