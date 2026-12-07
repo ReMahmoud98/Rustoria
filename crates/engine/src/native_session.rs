@@ -10,7 +10,8 @@ use rustoria_content_registry::BlockRegistry;
 use rustoria_gameplay::session::{AtomicSaveBuildError, GameSession};
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{
-    Block, BlockEditResult, ChunkPosition, StreamingConfig, World, WorldMetadata, WorldSnapshot,
+    commit_snapshot, Block, BlockEditResult, Chunk, ChunkPosition, GenerationWorldStorage,
+    SnapshotCommitError, StreamingConfig, World, WorldManifest, WorldMetadata, WorldSnapshot,
 };
 
 use crate::{
@@ -31,6 +32,12 @@ const _: () =
 /// One native world session. All methods require exclusive mutable access,
 /// which makes the owning-thread rule explicit and avoids cross-thread world
 /// mutation from Java or GLES callbacks.
+#[derive(Debug, PartialEq)]
+pub enum NativeGameplaySaveError<E> {
+    Build(AtomicSaveBuildError),
+    Commit(SnapshotCommitError<E>),
+}
+
 pub struct NativeTerrainSession {
     runtime: TerrainRuntime,
     mesh_positions: Vec<ChunkPosition>,
@@ -158,6 +165,32 @@ impl NativeTerrainSession {
         self.gameplay
             .session()
             .build_atomic_save_snapshot_from_world(metadata, self.runtime.world(), registry)
+    }
+
+    /// Commits one complete generation from the authoritative runtime world.
+    /// Dirty chunk revisions are acknowledged only after the manifest commit succeeds.
+    pub fn commit_gameplay_save_snapshot<S: GenerationWorldStorage>(
+        &mut self,
+        storage: &mut S,
+        generation: u64,
+        metadata: &WorldMetadata,
+        registry: &BlockRegistry,
+    ) -> Result<WorldManifest, NativeGameplaySaveError<S::Error>> {
+        let snapshot = self
+            .build_gameplay_save_snapshot(metadata, registry)
+            .map_err(NativeGameplaySaveError::Build)?;
+        let manifest = commit_snapshot(storage, generation, &snapshot)
+            .map_err(NativeGameplaySaveError::Commit)?;
+
+        for (position, bytes) in &snapshot.chunks {
+            if self.runtime.world().chunk_is_dirty(*position) == Some(true) {
+                if let Ok(saved_chunk) = Chunk::from_bytes(bytes) {
+                    self.runtime
+                        .mark_chunk_saved(*position, saved_chunk.revision());
+                }
+            }
+        }
+        Ok(manifest)
     }
 
     pub fn gameplay_report_state(&self) -> (u64, rustoria_gameplay::PlayerState) {
