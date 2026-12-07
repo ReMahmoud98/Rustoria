@@ -156,7 +156,28 @@ impl TerrainRuntime {
         config: StreamingConfig,
         mesh_budget: usize,
     ) -> Result<Self, TerrainConfigError> {
-        let generator = TerrainGenerator::with_config(seed, terrain_config)?;
+        Self::new_with_terrain_config_and_version(
+            seed,
+            terrain_config,
+            rustoria_world::TERRAIN_ALGORITHM_VERSION,
+            config,
+            mesh_budget,
+        )
+    }
+
+    /// Creates a runtime pinned to the terrain algorithm version stored in a world.
+    pub fn new_with_terrain_config_and_version(
+        seed: u64,
+        terrain_config: TerrainConfig,
+        algorithm_version: u16,
+        config: StreamingConfig,
+        mesh_budget: usize,
+    ) -> Result<Self, TerrainConfigError> {
+        let generator = TerrainGenerator::with_config_and_version(
+            seed,
+            terrain_config,
+            algorithm_version,
+        )?;
         Ok(Self::with_generator(generator, config, mesh_budget))
     }
 
