@@ -263,6 +263,46 @@ impl GameSession {
         &self.crafting_grid
     }
 
+    /// Swaps two live content-inventory cells without exposing mutable slot storage.
+    pub fn swap_inventory_slots(
+        &mut self,
+        first: usize,
+        second: usize,
+    ) -> Result<(), ItemRegistryError> {
+        self.content_inventory
+            .as_mut()
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .swap_slots(first, second)
+    }
+
+    /// Moves as much as possible between two registered inventory stacks.
+    pub fn move_inventory_stack(
+        &mut self,
+        from: usize,
+        to: usize,
+        items: &ItemRegistry,
+    ) -> Result<u16, ItemRegistryError> {
+        self.content_inventory
+            .as_mut()
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .move_stack(from, to, items)
+    }
+
+    /// Splits an exact count into another inventory cell.
+    pub fn split_inventory_stack(
+        &mut self,
+        from: usize,
+        to: usize,
+        amount: u16,
+        items: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        self.content_inventory
+            .as_mut()
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .split_stack(from, to, amount, items)
+    }
+
+
     /// Moves an exact amount from the player inventory into one crafting cell.
     /// Both sides are preflighted on clones, so a failed move changes nothing.
     pub fn move_inventory_to_crafting(
@@ -1007,6 +1047,29 @@ mod tests {
         game.player.yaw = 0.0;
         game.player.pitch = 0.0;
         game
+    }
+
+    #[test]
+    fn session_inventory_stack_operations_are_available_to_gameplay() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:stick").unwrap(),
+                20,
+                &content.items,
+            )
+            .unwrap();
+
+        assert_eq!(game.move_inventory_stack(0, 1, &content.items), Ok(20));
+        game.split_inventory_stack(1, 2, 5, &content.items).unwrap();
+        assert_eq!(game.content_inventory().unwrap().slot(1).unwrap().count, 15);
+        assert_eq!(game.content_inventory().unwrap().slot(2).unwrap().count, 5);
+        game.swap_inventory_slots(1, 2).unwrap();
+        assert_eq!(game.content_inventory().unwrap().slot(1).unwrap().count, 5);
+        assert_eq!(game.content_inventory().unwrap().slot(2).unwrap().count, 15);
     }
 
     #[test]
