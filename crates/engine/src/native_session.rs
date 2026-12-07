@@ -634,6 +634,11 @@ mod tests {
         let (loaded_metadata, restored) =
             NativeTerrainSession::load_committed_stable(&mut storage, &registry).unwrap();
         assert_eq!(loaded_metadata, metadata);
+        assert!(!restored.gameplay.session().has_embedded_world());
+        assert_eq!(
+            restored.gameplay.session().player().position,
+            session.gameplay.session().player().position
+        );
         assert_eq!(
             restored.runtime.world().get_block(8, 41, 9),
             Some(Block::STONE)
