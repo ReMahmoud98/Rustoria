@@ -74,6 +74,7 @@ impl NativeTerrainSession {
         let mut runtime = TerrainRuntime::new(seed, config, settings.mesh_budget_per_tick);
         runtime.apply_performance_settings(settings);
         Self::from_parts(
+            WorldMetadata::default_for_seed(seed),
             runtime,
             GameplayController::new(GameSession::new_without_world(Vec3::new(8.5, 40.0, 8.5))),
             config.max_loaded_chunks,
