@@ -28,6 +28,7 @@ pub enum ManifestError {
     EmptyField,
     FieldTooLong,
     InvalidId,
+    InvalidDependencyId,
     InvalidLibraryPath,
     InvalidTarget,
     TooManyDependencies,
@@ -50,11 +51,7 @@ impl ModManifest {
         {
             return Err(ManifestError::FieldTooLong);
         }
-        if !self
-            .id
-            .bytes()
-            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
-        {
+        if !is_valid_id(&self.id) {
             return Err(ManifestError::InvalidId);
         }
         if self.minecraft_target != "rustoria-voxel-1" {
@@ -73,12 +70,23 @@ impl ModManifest {
             return Err(ManifestError::TooManyDependencies);
         }
         for (i, dep) in self.dependencies.iter().enumerate() {
+            if !is_valid_id(dep) {
+                return Err(ManifestError::InvalidDependencyId);
+            }
             if self.dependencies[..i].iter().any(|prior| prior == dep) {
                 return Err(ManifestError::DuplicateDependency);
             }
         }
         Ok(())
     }
+}
+
+fn is_valid_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= MAX_ID_LENGTH
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
 }
 
 #[cfg(test)]
@@ -114,5 +122,19 @@ mod tests {
         let mut m = valid();
         m.dependencies = vec!["core".into(), "core".into()];
         assert_eq!(m.validate(), Err(ManifestError::DuplicateDependency));
+    }
+
+    #[test]
+    fn rejects_invalid_dependency_ids() {
+        let mut m = valid();
+        m.dependencies = vec!["../outside".into()];
+        assert_eq!(m.validate(), Err(ManifestError::InvalidDependencyId));
+    }
+
+    #[test]
+    fn rejects_overlong_dependency_ids() {
+        let mut m = valid();
+        m.dependencies = vec!["a".repeat(MAX_ID_LENGTH + 1)];
+        assert_eq!(m.validate(), Err(ManifestError::InvalidDependencyId));
     }
 }
