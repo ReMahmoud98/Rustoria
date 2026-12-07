@@ -179,7 +179,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Implement sub-stepped player AABB collision against loaded solid blocks; unloaded chunks are temporary solid boundaries.
 - [x] Bound movement substeps to reduce tunneling through blocks at low frame rates.
 - [ ] Add raycast targeting with reach limit.
-- [x] Add session-owned inventory-backed block placement/removal and registered drops.\n- [ ] Add camera raycast selection, reach limits, and interaction feedback.
+- [x] Add session-owned inventory-backed block placement/removal and registered drops.\n- [x] Add bounded 3D DDA block targeting, a five-block player reach limit, and adjacent-cell placement through the session API.\n- [ ] Connect camera yaw/pitch and Android touch-look direction to the raycast API, with interaction feedback.
 - [x] Ensure session block edits mark world/chunk state dirty for the generation snapshot.\n- [ ] Connect player edits to Android autosave scheduling and renderer neighbor-remesh queue.
 - [ ] Add pause/resume lifecycle and input focus handling.
 - [ ] Add keyboard/controller support only where reliable and testable.
