@@ -387,6 +387,7 @@ public final class GlesPreviewActivity extends Activity {
             chunks.clear();
             retiredBufferCount = 0;
             gpuMeshBytes = 0;
+            outlineBufferId = 0;
             program = 0;
             GLES20.glClearColor(0.04f, 0.06f, 0.10f, 1f);
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
