@@ -11,6 +11,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.nio.ByteBuffer;
@@ -27,6 +28,7 @@ public final class GlesPreviewActivity extends Activity {
     private GLSurfaceView surface;
     private TerrainRenderer renderer;
     private TextView telemetry;
+    private TextView[] hotbarViews;
     private boolean framePumpActive;
     private float lastX;
     private float lastY;
@@ -131,6 +133,7 @@ public final class GlesPreviewActivity extends Activity {
         addActionControl(root, renderer, "BAG", 4, Gravity.TOP | Gravity.RIGHT, 20, 0, 82);
         addActionControl(root, renderer, "PAUSE", 3, Gravity.TOP | Gravity.RIGHT, 100, 0, 82);
         addActionControl(root, renderer, "PLAY", 5, Gravity.TOP | Gravity.RIGHT, 180, 0, 82);
+        hotbarViews = addHotbarControls(root, renderer);
         setContentView(root);
     }
 
@@ -161,6 +164,65 @@ public final class GlesPreviewActivity extends Activity {
                 target.setActionState(action, false);
             }
             return true;
+        });
+    }
+
+    private static GradientDrawable selectedControlBackground() {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xDD315F83);
+        background.setCornerRadius(10f);
+        background.setStroke(3, 0xFFF4F8FC);
+        return background;
+    }
+
+    private TextView[] addHotbarControls(FrameLayout root, TerrainRenderer target) {
+        LinearLayout hotbar = new LinearLayout(this);
+        hotbar.setOrientation(LinearLayout.HORIZONTAL);
+        hotbar.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                -2, 48, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        params.setMargins(0, 0, 0, 112);
+        root.addView(hotbar, params);
+        TextView[] cells = new TextView[9];
+        for (int slot = 0; slot < cells.length; slot++) {
+            final int selectedSlot = slot;
+            TextView cell = new TextView(this);
+            cell.setText(Integer.toString(slot + 1));
+            cell.setTextColor(0xFFF3F7FC);
+            cell.setTextSize(12);
+            cell.setGravity(Gravity.CENTER);
+            cell.setBackground(slot == 0 ? selectedControlBackground() : controlBackground());
+            LinearLayout.LayoutParams cellParams = new LinearLayout.LayoutParams(34, 44);
+            cellParams.setMargins(1, 0, 1, 0);
+            hotbar.addView(cell, cellParams);
+            cell.setOnClickListener(view -> {
+                target.selectHotbar(selectedSlot);
+                for (int index = 0; index < cells.length; index++) {
+                    cells[index].setBackground(index == selectedSlot
+                            ? selectedControlBackground() : controlBackground());
+                }
+            });
+            cells[slot] = cell;
+        }
+        return cells;
+    }
+
+    private void publishHotbarState(ByteBuffer state) {
+        if (hotbarViews == null || state == null) return;
+        int[] countsAndSelection = new int[10];
+        countsAndSelection[0] = Math.max(0, Math.min(8, (int) state.getFloat(48)));
+        for (int slot = 0; slot < 9; slot++) {
+            countsAndSelection[slot + 1] = (int) state.getFloat(56 + slot * 8);
+        }
+        runOnUiThread(() -> {
+            for (int slot = 0; slot < 9; slot++) {
+                int count = countsAndSelection[slot + 1];
+                hotbarViews[slot].setText(count > 0
+                        ? (slot + 1) + "\\n" + count
+                        : Integer.toString(slot + 1));
+                hotbarViews[slot].setBackground(slot == countsAndSelection[0]
+                        ? selectedControlBackground() : controlBackground());
+            }
         });
     }
 
@@ -262,6 +324,8 @@ public final class GlesPreviewActivity extends Activity {
         private final AtomicInteger pendingLookDyMilli = new AtomicInteger();
         private final AtomicInteger movementXMilli = new AtomicInteger();
         private final AtomicInteger movementYMilli = new AtomicInteger();
+        private final AtomicInteger pendingHotbarSlot = new AtomicInteger(-1);
+        private long lastHotbarUiUpdateNanos;
         private final AtomicBoolean jumpHeld = new AtomicBoolean();
         private final AtomicBoolean mineHeld = new AtomicBoolean();
         private final AtomicBoolean placeHeld = new AtomicBoolean();
@@ -303,6 +367,10 @@ public final class GlesPreviewActivity extends Activity {
         void rotate(float dx, float dy) {
             pendingLookDxMilli.addAndGet(Math.round(dx * 1000f));
             pendingLookDyMilli.addAndGet(Math.round(dy * 1000f));
+        }
+
+        void selectHotbar(int slot) {
+            if (slot >= 0 && slot < 9) pendingHotbarSlot.set(slot);
         }
 
         void setMovement(float x, float y) {
@@ -495,11 +563,16 @@ public final class GlesPreviewActivity extends Activity {
                     pausePressed.getAndSet(false),
                     inventoryPressed.getAndSet(false),
                     resumePressed.getAndSet(false),
-                    -1,
+                    pendingHotbarSlot.getAndSet(-1),
                     deltaSeconds);
             if (gameplayState != null) {
                 playerWorldX = gameplayState.getFloat(0);
                 playerWorldZ = gameplayState.getFloat(8);
+                long hotbarNow = System.nanoTime();
+                if (hotbarNow - lastHotbarUiUpdateNanos >= 250_000_000L) {
+                    lastHotbarUiUpdateNanos = hotbarNow;
+                    publishHotbarState(gameplayState);
+                }
             }
 
             // Terrain scheduling remains bounded to 30 Hz, while the renderer
