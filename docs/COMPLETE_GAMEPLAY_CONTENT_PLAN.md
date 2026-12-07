@@ -126,3 +126,12 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - WorldSession exposes item insertion with remainder reporting, bounded slot extraction, slot swaps between hotbar and main inventory, and selected-hotbar updates.
 - Inventory mutations mark the save generation dirty and are rejected after a Hardcore death lock.
 - These APIs are ready for future pickup/drop entities and Android inventory UI; those integrations are not yet present.
+
+
+## Initial crafting implementation
+
+- Added stable Oak Log, Oak Planks, and Stick item IDs without changing the existing block IDs.
+- Added fixed recipes for 1 Oak Log → 4 Oak Planks and 2 Oak Planks → 4 Sticks.
+- Crafting consumes ingredients across inventory slots and inserts the full output atomically. Missing ingredients or insufficient output space leave the original inventory unchanged.
+- WorldSession owns recipe execution, marks the world snapshot dirty after successful crafting, and rejects crafting after a Hardcore death lock.
+- These are starter shapeless recipes only. Recipe discovery, shaped grids, crafting stations, the full material/tool/food catalog, and the player-facing crafting UI remain unimplemented.
