@@ -79,9 +79,9 @@ impl GameSession {
         Self::load_committed_stable_with_legacy_mapping(storage, registry, &[])
     }
 
-    /// Loads a committed snapshot and migrates legacy numeric mod-block IDs only
+    /// Loads a committed snapshot and migrates legacy numeric external-content IDs only
     /// through caller-supplied mappings. Built-in IDs resolve through the stable
-    /// built-in registry; unknown mod IDs never inherit meaning from load order.
+    /// built-in registry; unknown legacy IDs never inherit meaning from load order.
     pub fn load_committed_stable_with_legacy_mapping<S: GenerationWorldStorage>(
         storage: &mut S,
         registry: &BlockRegistry,
