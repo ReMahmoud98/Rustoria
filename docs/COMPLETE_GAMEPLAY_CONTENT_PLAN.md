@@ -144,3 +144,11 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - Survival/Adventure movement accumulates small deterministic exhaustion; saturation is consumed before hunger. Peaceful disables movement hunger costs, and Creative/Spectator do not accumulate them.
 - Added Apple and Bread food definitions and session-owned eating from inventory. Eating restores hunger/saturation and consumes exactly one item only when the player can benefit.
 - Timed starvation damage, natural health regeneration, passive food acquisition, and player-facing hunger/food UI remain future work.
+
+
+## First world vegetation
+
+- Added deterministic sparse oak tree candidates based on absolute world coordinates and the world seed.
+- Chunk generation scans a two-block halo so canopies remain consistent when trunks are near chunk borders.
+- Oak trunks and leaves are registered blocks with mesh colors and matching inventory items; breaking them produces their corresponding drops.
+- Tree generation remains sparse and intentionally simple. Other species, leaf decay, saplings, apple drops, biome rules, and larger structures are not implemented yet.
