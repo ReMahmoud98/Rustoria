@@ -394,9 +394,13 @@ impl GameSession {
         let Some(world) = self.world.as_mut() else {
             return Err(InteractionError::WorldNotEditable);
         };
-        let hit = self
-            .target_block_in(world, max_distance)
-            .ok_or(InteractionError::NoTarget)?;
+        let hit = raycast_blocks(
+            world,
+            self.player.eye_position(),
+            self.player.look_direction(),
+            max_distance,
+        )
+        .ok_or(InteractionError::NoTarget)?;
         // Reserve inventory capacity before mutating the world. Insert then roll
         // back if the world edit unexpectedly fails.
         self.inventory
