@@ -141,7 +141,6 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Add starter wood materials, oak block items, apple, bread, and food values alongside the initial terrain items.
 - [ ] Expand the registry with tools, equipment, crops, utility items, and the full original content catalog.
 - [x] Add stable item IDs and versioned inventory/player/world metadata records with v1/v2 migration paths.
-
 - [x] Implement a fixed 36-slot inventory, nine-slot hotbar, stack insertion/remainder, take, swap, and selected-slot persistence.
 - [ ] Add world pickup/drop entities and container slots; cursor stack splitting remains pending.
 - [x] Implement a fixed data-driven starter shapeless recipe registry with ingredient/output counts and atomic inventory crafting.
@@ -186,9 +185,9 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Add bounded jump, gravity, grounded detection, configurable movement speed, sub-stepped block collision, and player-safe block placement.
 - [x] Implement sub-stepped player AABB collision against loaded solid blocks; unloaded chunks are temporary solid boundaries.
 - [x] Bound movement substeps to reduce tunneling through blocks at low frame rates.
-- [ ] Add raycast targeting with reach limit.
+- [x] Add bounded 3D DDA raycast targeting with a five-block reach; camera yaw/pitch and touch-look integration remain pending.
 - [x] Add session-owned inventory-backed block placement/removal and registered drops.
-- [x] Add bounded 3D DDA block targeting, a five-block player reach limit, and adjacent-cell placement through the session API.
+- [x] Stop ray traversal at unloaded chunks and place only into the hit-adjacent air cell.
 - [ ] Connect camera yaw/pitch and Android touch-look direction to the raycast API, with interaction feedback.
 - [x] Ensure session block edits mark world/chunk state dirty for the generation snapshot.
 - [ ] Connect player edits to Android autosave scheduling and renderer neighbor-remesh queue.
