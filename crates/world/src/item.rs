@@ -14,7 +14,7 @@ impl ItemId {
     pub const AIR: Self = Self(0);
     pub const STONE: Self = Self(1);
     pub const DIRT: Self = Self(2);
-    pub const GRASS: Self = Self(3);
+    pub const GRASS: Self = Self(3);\n    pub const OAK_LOG: Self = Self(4);\n    pub const OAK_PLANKS: Self = Self(5);\n    pub const STICK: Self = Self(6);
 }
 
 /// Static gameplay metadata for one registered item.
@@ -29,7 +29,7 @@ pub struct ItemDefinition {
 
 /// Initial block-item definitions. Additional tools, materials, food, and
 /// equipment are added through later gameplay-content milestones.
-pub const ITEM_DEFINITIONS: [ItemDefinition; 4] = [
+pub const ITEM_DEFINITIONS: [ItemDefinition; 7] = [
     ItemDefinition {
         id: ItemId::AIR,
         key: "air",
@@ -57,6 +57,27 @@ pub const ITEM_DEFINITIONS: [ItemDefinition; 4] = [
         display_name: "Grass Block",
         max_stack: 64,
         block: Some(Block::GRASS),
+    },
+    ItemDefinition {
+        id: ItemId::OAK_LOG,
+        key: "oak_log",
+        display_name: "Oak Log",
+        max_stack: 64,
+        block: None,
+    },
+    ItemDefinition {
+        id: ItemId::OAK_PLANKS,
+        key: "oak_planks",
+        display_name: "Oak Planks",
+        max_stack: 64,
+        block: None,
+    },
+    ItemDefinition {
+        id: ItemId::STICK,
+        key: "stick",
+        display_name: "Stick",
+        max_stack: 64,
+        block: None,
     },
 ];
 
