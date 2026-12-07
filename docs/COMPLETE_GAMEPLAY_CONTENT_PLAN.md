@@ -135,3 +135,12 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - Crafting consumes ingredients across inventory slots and inserts the full output atomically. Missing ingredients or insufficient output space leave the original inventory unchanged.
 - WorldSession owns recipe execution, marks the world snapshot dirty after successful crafting, and rejects crafting after a Hardcore death lock.
 - These are starter shapeless recipes only. Recipe discovery, shaped grids, crafting stations, the full material/tool/food catalog, and the player-facing crafting UI remain unimplemented.
+
+
+## Hunger, exhaustion, and food foundation
+
+- Player-state format v2 adds a bounded exhaustion accumulator; world metadata format v3 persists it.
+- Player-state v1 and world metadata v1/v2 records remain readable and migrate to zero exhaustion on the next save.
+- Survival/Adventure movement accumulates small deterministic exhaustion; saturation is consumed before hunger. Peaceful disables movement hunger costs, and Creative/Spectator do not accumulate them.
+- Added Apple and Bread food definitions and session-owned eating from inventory. Eating restores hunger/saturation and consumes exactly one item only when the player can benefit.
+- Timed starvation damage, natural health regeneration, passive food acquisition, and player-facing hunger/food UI remain future work.
