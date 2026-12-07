@@ -119,3 +119,10 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - Missing chunks are treated as solid boundaries until the streaming/runtime integration supplies them, avoiding falls through ungenerated terrain.
 - Movement updates position/velocity in the same version-2 world metadata record and marks the session dirty for saving.
 - Android touch input, camera look, terrain prefetch/streaming integration, hunger/exhaustion, and entity collision remain future work.
+
+
+## Inventory session API
+
+- WorldSession exposes item insertion with remainder reporting, bounded slot extraction, slot swaps between hotbar and main inventory, and selected-hotbar updates.
+- Inventory mutations mark the save generation dirty and are rejected after a Hardcore death lock.
+- These APIs are ready for future pickup/drop entities and Android inventory UI; those integrations are not yet present.
