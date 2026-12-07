@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
 use crate::{
     inventory::{Inventory, InventoryError},
     raycast_blocks,
@@ -16,7 +17,6 @@ use rustoria_world::{
     GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError, World, WorldMetadata,
     WorldSnapshot,
 };
-use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
 
 #[derive(Debug, PartialEq)]
 pub enum CommittedSessionLoadError<E> {
@@ -256,12 +256,7 @@ impl GameSession {
     /// Advances the session against an externally owned authoritative world.
     /// This is the engine integration path; the legacy `tick` method remains
     /// for isolated gameplay tests and migration callers.
-    pub fn tick_in_world(
-        &mut self,
-        input: PlayerInput,
-        frame_delta_seconds: f32,
-        world: &World,
-    ) {
+    pub fn tick_in_world(&mut self, input: PlayerInput, frame_delta_seconds: f32, world: &World) {
         if !self.survival.is_alive() {
             return;
         }
@@ -272,12 +267,7 @@ impl GameSession {
                 step_input.yaw_delta = 0.0;
                 step_input.pitch_delta = 0.0;
             }
-            tick_player(
-                &mut self.player,
-                step_input,
-                world,
-                SIMULATION_STEP_SECONDS,
-            );
+            tick_player(&mut self.player, step_input, world, SIMULATION_STEP_SECONDS);
             self.survival.tick(SIMULATION_STEP_SECONDS);
             self.tick = self.tick.wrapping_add(1);
         }
