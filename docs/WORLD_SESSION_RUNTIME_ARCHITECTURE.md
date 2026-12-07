@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation status updated on 2026-12-07. The single-world runtime integration, Rust-core manifest-first open/legacy import, and unified Android SAF adapter implementing both storage traits are implemented and covered by CI. The adapter is not yet connected to the native world-list open/save lifecycle, and off-render-thread generation saves remain outstanding.
+Implementation status updated on 2026-12-07. The single-world runtime integration, Rust-core manifest-first open/legacy import, and unified Android SAF adapter implementing both storage traits are implemented and covered by CI. The adapter and off-render-thread save worker are implemented and CI-compiled; they are not yet connected to the production native world-list open/save lifecycle.
 
 `WorldSession` is the sole gameplay and persistence owner. `TerrainRuntime` now owns exactly one `WorldSession` and no independent `World`; its streaming, generation, meshing, and render caches operate against that session. `NativeTerrainSession` owns the runtime and exposes the same session through `world_session()` / `world_session_mut()`. This owner chain keeps one mutable world on the existing native owner thread without introducing a third copy.
 
