@@ -253,6 +253,11 @@ impl NativeTerrainSession {
         ]
     }
 
+    /// Returns the normalized look direction used by block targeting.
+    pub fn player_view_direction(&self) -> [f32; 3] {
+        self.runtime.session().player_state().view_direction()
+    }
+
     /// Advances player movement against the same authoritative world used by streaming and saves.
     pub fn step_player_movement(
         &mut self,
@@ -701,4 +706,14 @@ mod tests {
         let pose = session.player_pose();
         assert_eq!(&pose[3..], &[45.0, -20.0]);
     }
+    #[test]
+    fn native_session_exposes_player_view_direction() {
+        let mut session = NativeTerrainSession::new(29);
+        session.set_player_view_rotation(90.0, 0.0).unwrap();
+        let direction = session.player_view_direction();
+        assert!((direction[0] + 1.0).abs() < 0.001);
+        assert!(direction[1].abs() < 0.001);
+        assert!(direction[2].abs() < 0.001);
+    }
+
 }
