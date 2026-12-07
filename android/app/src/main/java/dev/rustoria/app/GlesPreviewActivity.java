@@ -149,6 +149,8 @@ public final class GlesPreviewActivity extends Activity {
         private final TerrainFrustum frustum = new TerrainFrustum();
         private int visibleGpuChunks;
         private int culledGpuChunks;
+        private int drawCallsThisFrame;
+        private long uploadedBytesThisFrame;
         // One bounded reusable transfer buffer avoids a new JNI byte[] and a second copy per mesh.
         private ByteBuffer uploadBuffer;
         private final int[] positionScratch = new int[2];
@@ -180,6 +182,16 @@ public final class GlesPreviewActivity extends Activity {
             lastVsyncFrameTimeNanos = frameTimeNanos;
             vsyncSequence++;
         }
+
+        int visibleGpuChunkCount() { return visibleGpuChunks; }
+
+        int culledGpuChunkCount() { return culledGpuChunks; }
+
+        int drawCallsThisFrame() { return drawCallsThisFrame; }
+
+        long uploadedBytesThisFrame() { return uploadedBytesThisFrame; }
+
+        int gpuMeshBytes() { return gpuMeshBytes; }
 
         void rotate(float dx, float dy) {
             angleY += dx;
@@ -286,6 +298,7 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
             if (program == 0) return;
             if (terrain == null) terrain = new NativeTerrainBridge(0x525553544F524941L);
+            uploadedBytesThisFrame = 0L;
 
             long now = System.nanoTime();
             long currentVsyncSequence = vsyncSequence;
@@ -339,6 +352,7 @@ public final class GlesPreviewActivity extends Activity {
             frameNumber++;
             visibleGpuChunks = 0;
             culledGpuChunks = 0;
+            drawCallsThisFrame = 0;
             GLES20.glUseProgram(program);
             GLES20.glUniformMatrix4fv(matrixLocation, 1, false, mvp, 0);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
@@ -364,6 +378,7 @@ public final class GlesPreviewActivity extends Activity {
                         true, 6, 3);
                 GLES20.glUniform2f(chunkOffsetLocation, chunk.x, chunk.z);
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, chunk.vertexCount);
+                drawCallsThisFrame++;
             }
             GLES20.glDisableVertexAttribArray(positionLocation);
             GLES20.glDisableVertexAttribArray(colorLocation);
@@ -465,6 +480,7 @@ public final class GlesPreviewActivity extends Activity {
                 }
 
                 gpuMeshBytes += packedLength;
+                uploadedBytesThisFrame += packedLength;
                 // Delete the old VBO only after Rust and GLES both accepted
                 // the replacement. If deletion fails, retain its handle and
                 // payload charge until a later GL-thread retry succeeds.
