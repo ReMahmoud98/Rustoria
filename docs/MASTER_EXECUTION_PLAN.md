@@ -501,3 +501,13 @@ Source commits:
 - `7866c3b` — reject oversized crafting input stacks.
 
 These changes are source work only. Per the project execution rule, no formatting, compilation, Clippy, Rust tests, Android checks, emulator runs, device runs, or APK packaging were started during this work batch. The new source must be reviewed and integrated with the later full validation phase; WASM execution and Android sandboxing remain unimplemented.
+
+
+### Base block catalog and deterministic tree features — 2026-12-07
+
+- Added built-in block IDs and stable registry definitions for bedrock, sand, logs, and leaves. The material registry already contains corresponding original Rustoria texture keys; the renderer now assigns distinct base colors to these blocks.
+- Terrain generation now places a bedrock foundation at Y=0.
+- Added seed- and absolute-coordinate-based tree placement. Candidate regions are scanned beyond chunk borders, so trunk/canopy placement is independent of generation order and supports trees crossing chunk seams.
+- Added source coverage for deterministic tree output and bedrock foundations. This remains authored source coverage only; no tests or builds have been run.
+
+Commits: `aefd67b`, `0dbcf66`, `29fc226`, `714c2b8`, `07920e6`.
