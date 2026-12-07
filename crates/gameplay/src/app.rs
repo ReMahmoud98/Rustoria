@@ -440,6 +440,7 @@ mod tests {
                     mine: true,
                     ..TouchFrame::default()
                 },
+                hotbar_slot: Some(3),
                 ..GameFrameInput::default()
             },
             0.0,
@@ -448,6 +449,10 @@ mod tests {
             &content.items,
         );
         assert!(report.item_inventory_valid);
+        assert_eq!(report.selected_hotbar, 3);
+        assert!(controller.session().inventory().slot(0).unwrap().is_empty());
+        let live_stack = controller.session().content_inventory().unwrap().slot(0).unwrap();
+        assert_eq!(live_stack.item.as_str(), "rustoria:dirt");
         let (item_index, count) = report.item_inventory[0];
         assert_eq!(count, 1);
         let (key, _) = content
