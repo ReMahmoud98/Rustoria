@@ -37,6 +37,7 @@ pub enum WorldSessionError<E> {
     NoBlockToBreak,
     NoTargetBlock,
     TargetCellNotEmpty,
+    PlacementIntersectsPlayer,
 }
 
 /// Owns metadata, loaded chunks, and the last committed generation for one world.
@@ -508,6 +509,15 @@ impl WorldSession {
             .and_then(|definition| definition.block)
             .filter(|block| !block.is_air())
             .ok_or(WorldSessionError::BlockNotPlaceable { item: stack.item })?;
+        if block_intersects_player(
+            x,
+            y,
+            z,
+            self.metadata.player_state().position(),
+            crate::PlayerMovementConfig::default(),
+        ) {
+            return Err(WorldSessionError::PlacementIntersectsPlayer);
+        }
         let creative = rules.game_mode().capabilities().unlimited_inventory;
         if !creative {
             inventory
@@ -668,6 +678,29 @@ impl WorldSession {
         self.closed = true;
         Ok(generation)
     }
+}
+
+
+fn block_intersects_player(
+    block_x: i32,
+    block_y: usize,
+    block_z: i32,
+    player_position: [f32; 3],
+    config: crate::PlayerMovementConfig,
+) -> bool {
+    let block_min = [block_x as f32, block_y as f32, block_z as f32];
+    let block_max = [block_min[0] + 1.0, block_min[1] + 1.0, block_min[2] + 1.0];
+    let player_min = [
+        player_position[0] - config.player_radius,
+        player_position[1],
+        player_position[2] - config.player_radius,
+    ];
+    let player_max = [
+        player_position[0] + config.player_radius,
+        player_position[1] + config.player_height,
+        player_position[2] + config.player_radius,
+    ];
+    (0..3).all(|axis| block_min[axis] < player_max[axis] && block_max[axis] > player_min[axis])
 }
 
 fn oak_leaf_drops_apple(seed: u64, x: i32, y: usize, z: i32) -> bool {
@@ -1551,4 +1584,28 @@ mod tests {
             Err(WorldSessionError::NoTargetBlock)
         );
     }
+
+    #[test]
+    fn block_placement_cannot_intersect_player_and_does_not_consume_item() {
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
+        let mut player = session.player_state();
+        player.set_position([1.5, 4.0, 1.5]).unwrap();
+        session.set_player_state(player).unwrap();
+        session
+            .insert_items(ItemStack::new(ItemId::STONE, 1).unwrap())
+            .unwrap();
+        let before = session.inventory();
+
+        assert_eq!(
+            session.place_block_from_inventory(0, 1, 4, 1),
+            Err(WorldSessionError::PlacementIntersectsPlayer)
+        );
+        assert_eq!(session.inventory(), before);
+        assert_eq!(session.world().get_block(1, 4, 1), Some(Block::AIR));
+    }
+
+
 }
