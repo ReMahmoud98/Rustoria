@@ -18,11 +18,13 @@ public final class HudItemLabelsTest {
         assertEquals("SAND", HudItemLabels.label(9));
         assertEquals("STICK", HudItemLabels.label(10));
         assertEquals("STONE", HudItemLabels.label(11));
+        assertEquals("RAW COAL", HudItemLabels.label(12));
+        assertEquals("RAW IRON", HudItemLabels.label(13));
     }
 
     @Test
     public void unknownAndEmptyPresentationIdsRemainUnambiguous() {
         assertEquals("", HudItemLabels.label(0));
-        assertEquals("#12", HudItemLabels.label(12));
+        assertEquals("#14", HudItemLabels.label(14));
     }
 }
