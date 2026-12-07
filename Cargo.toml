@@ -4,11 +4,13 @@ members = [
     "crates/engine",
     "crates/world",
     "crates/renderer",
+    "crates/gameplay",
+    "crates/content-registry",
+]
+exclude = [
     "crates/mod-api",
     "crates/mod-manifest",
     "crates/mod-loader",
-    "crates/gameplay",
-    "crates/content-registry",
 ]
 
 [workspace.package]
@@ -19,8 +21,6 @@ rust-version = "1.75"
 [workspace.dependencies]
 rustoria-world = { path = "crates/world" }
 rustoria-renderer = { path = "crates/renderer" }
-rustoria-mod-api = { path = "crates/mod-api" }
-rustoria-mod-manifest = { path = "crates/mod-manifest" }
 rustoria-gameplay = { path = "crates/gameplay" }
 rustoria-content-registry = { path = "crates/content-registry" }
 
