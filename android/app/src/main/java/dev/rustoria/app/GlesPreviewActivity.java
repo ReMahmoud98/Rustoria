@@ -358,7 +358,6 @@ public final class GlesPreviewActivity extends Activity {
                 GLES20.glDeleteBuffers(buffers.length, buffers, 0);
             }
             outlineBufferId = 0;
-            }
             chunks.clear();
             retiredBufferCount = 0;
             gpuMeshBytes = 0;
