@@ -247,7 +247,7 @@
 
 ## Latest validation checkpoint — 2026-12-07
 
-- Current branch HEAD: `88753c6172a2a02f5948078430ec84b2b202109d` (documentation-only commits after the validated code revision `235497b8a807ad3fbec62ac177e5535006ff8506`).
+- Current branch HEAD: `d290a7e64f1222b7cf5da4e0fef45e0ef3439e17` (documentation-only commits after the validated code revision `235497b8a807ad3fbec62ac177e5535006ff8506`).
 - GitHub Actions run [47877318249](https://github.com/ReMahmoud98/Rustoria/actions/runs/47877318249) passed on this exact code revision: Rust formatting/workspace checks/Clippy and all Rust tests (71 engine, 29 renderer, 209 world), Android JVM unit tests, and ARMv7 + x86_64 native ABI/JNI checks.
 - Android ARMv7 smoke APK packaging was explicitly skipped. No APK was packaged or installed. Android DocumentsProvider instrumentation and target-device gameplay/SAF validation remain pending.
 - The run immediately before this success exposed and led to fixes for legacy vertex-length assertions, terrain-edit fixtures that accidentally targeted already-generated stone after the surface moved to Y≈64, and a hard-coded 64-high chunk-memory expectation. These are now covered by the passing run.
