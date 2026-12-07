@@ -599,3 +599,16 @@ Commits: `7ecd167` and `2fc4d59`.
 Commits: `c51620f`, `78678bb`, `f40b85f`, and `83c6e6b`.
 
 No tests or builds were run.
+
+
+### Android native world open/save bridge — 2026-12-07
+
+- The native session now retains the world's metadata and exposes a current-world commit path. Save generation numbers are allocated transactionally from the committed manifest, so Java callers cannot accidentally reuse or skip a generation.
+- Added JNI-backed SAF helpers to open the last committed stable world (or create a new session only when no manifest exists) and save the current authoritative Rust world/player state.
+- Added Java `NativeTerrainBridge(seed, storage)` and `save(storage)` entry points. The save method returns the committed generation number, or zero on failure.
+- Invalid/corrupt committed data does not silently fall back to a new world. A present but unreadable manifest causes open to fail, preserving user data.
+- The bridge currently loads the built-in content registry. Modded saves with legacy numeric IDs still require explicit migration mappings; dynamic mod package loading and UI/game-screen wiring remain open.
+
+Commits: `9277e4b`, `d2711ab`, `239dc2f`, `e23cef8`, `b2a8bf2`, `b607824`, `546d39e`, `555609f`, `59810b2`, `6c3c4a7`, `4caab60`, and `72e75a8`.
+
+No build, test, or device validation was run.
