@@ -2,9 +2,10 @@
 
 The current chunk stores one `u16` block identifier per voxel.
 
-- Dimensions: 16 × 64 × 16 blocks.
-- Block count: 16,384.
-- Block-vector payload: 32,768 bytes (32 KiB) per chunk.
+- Dimensions: 16 × 256 × 16 blocks.
+- Block count: 65,536.
+- Block-vector payload: 131,072 bytes (128 KiB) per chunk.
+- Legacy v1 chunks remain 16 × 64 × 16 and are padded with air on decode.
 - `Chunk::allocated_block_bytes()` reports the actual block-vector capacity multiplied by the size of a block identifier. This excludes the `Chunk` struct, vector header, allocator bookkeeping, and future metadata/lighting.
 
 ## Current CPU payload accounting
@@ -15,8 +16,8 @@ The current chunk stores one `u16` block identifier per voxel.
 - Installed CPU mesh vertex/index capacities.
 - Particle-system payload capacity.
 - A conservative estimate for in-flight generation and meshing work:
-  - one 32 KiB chunk allowance per generation job;
-  - up to five 32 KiB chunk snapshots per mesh job (target plus four horizontal neighbors).
+  - one 128 KiB chunk allowance per generation job;
+  - up to five 128 KiB chunk snapshots per mesh job (target plus four horizontal neighbors).
 
 The worker estimate intentionally overcounts missing/shared neighbor snapshots. It helps avoid ignoring bounded worker memory, but it is not a process-RAM measurement and does not include allocator/map overhead, JVM objects, temporary JNI byte arrays, thread stacks, or all completed-result overhead.
 
@@ -24,7 +25,7 @@ The default runtime CPU payload budget is 64 MiB. Performance settings clamp the
 
 ## GPU memory
 
-The current GLES preview tracks chunk-mesh VBO payload bytes and caps them at 24 MiB, using least-recently-used eviction on the GLES context thread. Rust is notified when a renderer buffer is evicted so the CPU mesh can be uploaded again later.
+The current GLES preview uses a 9-byte packed vertex (three 16-bit coordinates plus RGB) and tracks chunk-mesh VBO payload bytes and caps them at 24 MiB, using least-recently-used eviction on the GLES context thread. Rust is notified when a renderer buffer is evicted so the CPU mesh can be uploaded again later.
 
 This 24 MiB value accounts only for submitted mesh payload bytes. It excludes driver allocation overhead, shader/program resources, depth buffers, swapchain surfaces, and other GPU allocations. The preview is not yet the production world renderer.
 
