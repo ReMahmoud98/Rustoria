@@ -137,11 +137,15 @@ public final class GlesPreviewActivity extends Activity {
         setContentView(root);
     }
 
-    private static GradientDrawable controlBackground() {
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private GradientDrawable controlBackground() {
         GradientDrawable background = new GradientDrawable();
         background.setColor(0xAA182435);
-        background.setCornerRadius(28f);
-        background.setStroke(2, 0xFF71859A);
+        background.setCornerRadius(dp(28));
+        background.setStroke(dp(2), 0xFF71859A);
         return background;
     }
 
@@ -168,11 +172,11 @@ public final class GlesPreviewActivity extends Activity {
         });
     }
 
-    private static GradientDrawable selectedControlBackground() {
+    private GradientDrawable selectedControlBackground() {
         GradientDrawable background = new GradientDrawable();
         background.setColor(0xDD315F83);
-        background.setCornerRadius(10f);
-        background.setStroke(3, 0xFFF4F8FC);
+        background.setCornerRadius(dp(10));
+        background.setStroke(dp(3), 0xFFF4F8FC);
         return background;
     }
 
