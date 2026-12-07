@@ -292,5 +292,4 @@ mod tests {
 
         fs::remove_dir_all(directory).unwrap();
     }
-
 }
