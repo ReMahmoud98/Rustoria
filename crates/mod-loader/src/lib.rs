@@ -176,7 +176,10 @@ mod tests {
         }
     }
 
-    struct TestMod(&'static str, Option<std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>>);
+    struct TestMod(
+        &'static str,
+        Option<std::rc::Rc<std::cell::RefCell<Vec<&'static str>>>>,
+    );
 
     impl RustoriaMod for TestMod {
         fn id(&self) -> rustoria_mod_api::ModId {
@@ -229,7 +232,9 @@ mod tests {
     #[test]
     fn lifecycle_dispatch_uses_dependency_order_not_input_order() {
         let mut registry = ModRegistry::new();
-        registry.register_manifest(manifest("addon", &["base"])).unwrap();
+        registry
+            .register_manifest(manifest("addon", &["base"]))
+            .unwrap();
         registry.register_manifest(manifest("base", &[])).unwrap();
 
         let order = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
