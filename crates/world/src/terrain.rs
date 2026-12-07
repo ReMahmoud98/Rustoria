@@ -167,7 +167,6 @@ impl TerrainGenerator {
             }
         }
 
-
         // Scan a two-block halo so tree canopies are generated identically
         // when their trunks sit just across a chunk boundary.
         for center_z in origin_z.saturating_sub(2)..=max_z.saturating_add(2) {
@@ -233,9 +232,8 @@ impl TerrainGenerator {
 fn is_oak_tree_candidate(seed: u64, world_x: i32, world_z: i32) -> bool {
     let x = u64::from(world_x as u32);
     let z = u64::from(world_z as u32);
-    let mixed = seed
-        ^ x.wrapping_mul(0xD6E8_FEB8_6659_FD93)
-        ^ z.wrapping_mul(0xA5A3_56E4_27F8_862B);
+    let mixed =
+        seed ^ x.wrapping_mul(0xD6E8_FEB8_6659_FD93) ^ z.wrapping_mul(0xA5A3_56E4_27F8_862B);
     splitmix64(mixed) % 997 == 0
 }
 
@@ -301,9 +299,8 @@ mod tests {
         }
     }
 
-
     #[test]
-    fn oak_tree_canopies_are_consistent_across_chunk_boundaries() {
+    fn oak_tree_canopies/_are_consistent_across_chunk_boundaries() {
         let (seed, center) = (0..10_000_u64)
             .find_map(|seed| {
                 (0..CHUNK_DEPTH as i32)
