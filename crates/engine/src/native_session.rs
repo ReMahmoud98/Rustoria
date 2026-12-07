@@ -246,9 +246,16 @@ impl NativeTerrainSession {
         metadata: &WorldMetadata,
         registry: &BlockRegistry,
     ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
+        let metadata = match metadata.content_fingerprint {
+            Some(_) => *metadata,
+            None => {
+                let fingerprint = self.content.fingerprint();
+                metadata.with_content_fingerprint(fingerprint.version, fingerprint.hash)
+            }
+        };
         self.gameplay
             .session()
-            .build_atomic_save_snapshot_from_world(metadata, self.runtime.world(), registry)
+            .build_atomic_save_snapshot_from_world(&metadata, self.runtime.world(), registry)
     }
 
     /// Commits one complete generation from the authoritative runtime world.
@@ -292,6 +299,16 @@ impl NativeTerrainSession {
     /// Metadata pinned to the currently open world generation.
     pub fn world_metadata(&self) -> &WorldMetadata {
         &self.metadata
+    }
+
+    /// Returns None for legacy/unbound worlds, otherwise whether the saved
+    /// catalogue fingerprint matches this build. A mismatch is informational:
+    /// loading remains allowed so callers can present a compatibility warning.
+    pub fn content_fingerprint_matches(&self) -> Option<bool> {
+        self.metadata.content_fingerprint.map(|(version, hash)| {
+            let current = self.content.fingerprint();
+            (version, hash) == (current.version, current.hash)
+        })
     }
 
     /// Commits the current authoritative runtime world and player state using
