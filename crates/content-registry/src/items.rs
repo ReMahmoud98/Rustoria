@@ -262,6 +262,10 @@ impl ItemRegistry {
     pub fn recipes(&self) -> impl Iterator<Item = &Recipe> {
         self.recipes.values()
     }
+    pub fn items(&self) -> impl Iterator<Item = (&ContentKey, &ItemDefinition)> {
+        self.items.iter()
+    }
+
     pub fn item_count(&self) -> usize {
         self.items.len()
     }
