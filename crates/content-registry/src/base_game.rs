@@ -113,7 +113,11 @@ impl BaseGameContent {
                 );
             }
         }
-        Self { blocks, materials, items }
+        Self {
+            blocks,
+            materials,
+            items,
+        }
     }
 }
 
