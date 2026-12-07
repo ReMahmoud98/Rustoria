@@ -771,3 +771,11 @@ Status: the native gameplay path now uses ContentInventory for hotbar, mining, p
 - [x] Operations reject invalid indices, incompatible destination items, over-capacity moves, and invalid amounts without partial mutation.
 - [x] Add regression tests for stack movement, splitting, consumption, invalid slots, and incompatible item stacks.
 - [ ] Next: connect these primitives to a Rust-owned inventory/crafting UI state model and persist any in-progress crafting grid only after the save schema explicitly supports it.
+
+## HUD item identity presentation (2026-12-07)
+
+- [x] Freeze one-based base-game item presentation indices independently of BTreeMap registration order; reverse lookup uses the same frozen table and appends non-base items deterministically.
+- [x] Update the Android HUD JNI decoder to read both item identity and stack count from the existing 67-float payload.
+- [x] Display short base-game item labels in hotbar/inventory cells instead of counts without item identity.
+- [ ] Replace the temporary Android label switch with a generated/versioned presentation table or texture metadata transport before expanding the base catalogue; the current renderer still uses text labels, not item sprites.
+- [ ] Connect the 3x3 crafting grid and inventory transfer actions to Android touch UI; the Rust session API and transactional recipe execution are implemented but not yet exposed as player-facing controls.
