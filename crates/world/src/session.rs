@@ -452,7 +452,6 @@ impl WorldSession {
         self.place_block_from_inventory(slot, adjacent[0], adjacent[1] as usize, adjacent[2])
     }
 
-
     /// Places the block selected in the player's hotbar into the targeted air cell.
     pub fn place_selected_block(
         &mut self,
@@ -1810,7 +1809,10 @@ mod tests {
 
         session.place_selected_block([1.0, 0.0, 0.0]).unwrap();
         assert_eq!(session.world().get_block(3, 5, 1), Some(Block::DIRT));
-        assert_eq!(session.inventory().get(4), Some(ItemStack::new(ItemId::DIRT, 1).unwrap()));
+        assert_eq!(
+            session.inventory().get(4),
+            Some(ItemStack::new(ItemId::DIRT, 1).unwrap())
+        );
         assert_eq!(session.inventory().get(0), Some(ItemStack::EMPTY));
     }
 
@@ -1831,6 +1833,4 @@ mod tests {
         assert_eq!(session.player_state().hunger(), 14);
         assert_eq!(session.inventory().count_item(ItemId::APPLE), 0);
     }
-
-
 }
