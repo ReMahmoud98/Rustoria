@@ -618,7 +618,8 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [x] Wire the built-in catalogue into native session construction and validate every item texture key against the material atlas.
 - [ ] Expand blocks, items, recipes, tools, entities, biomes, structures, and progression as native Rust systems.
 - [ ] Unify the current numeric gameplay inventory with the stable content-key item registry and persist both without losing existing worlds.
-- [ ] Define a versioned content-catalogue fingerprint and save compatibility policy before expanding persisted content.
+- [x] Add a deterministic, versioned fingerprint over built-in blocks, textures, materials, items, and recipes.
+- [ ] Embed the fingerprint in world metadata and define mismatch/upgrade policy before expanding persisted content.
 - [ ] Preserve legacy world/player saves; unknown legacy external-content keys must fail closed and must never be silently replaced.
 
 **Validation status:** source edits are committed but not yet compiled or tested. No APK, emulator, or device test was started. The next validation checkpoint is after the catalogue is wired into engine startup and the active workspace references have been audited.
