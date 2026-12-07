@@ -81,7 +81,6 @@ impl TryFrom<u8> for Difficulty {
 pub struct DifficultyCapabilities {
     pub hostile_mobs_spawn: bool,
     pub hunger_enabled: bool,
-    /// Incoming damage multiplier in thousandths; 1_000 means 1.0x.
     /// Hostile-creature damage multiplier in thousandths; 1_000 means 1.0x.
     /// Environmental damage is handled separately and is not disabled by Peaceful.
     pub hostile_damage_permille: u16,
