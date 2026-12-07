@@ -35,7 +35,7 @@ use rustoria_world::{ChunkPosition, TerrainGenerator};
 mod android_storage;
 
 #[cfg(target_os = "android")]
-use jni::objects::{JByteBuffer, JClass, JFloatArray, JIntArray, JObject};
+use jni::objects::{JByteBuffer, JClass, JIntArray, JObject};
 #[cfg(target_os = "android")]
 use jni::sys::{jbyteArray, jint, jintArray, jfloat, jfloatArray};
 #[cfg(target_os = "android")]
