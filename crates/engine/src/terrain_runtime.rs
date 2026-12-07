@@ -1356,7 +1356,9 @@ mod tests {
     #[test]
     fn generation_dispatch_respects_remaining_chunk_memory_budget() {
         let mut runtime = TerrainRuntime::new(7, compact_config(), 1);
-        runtime.memory_budget_bytes = ESTIMATED_CHUNK_PAYLOAD_BYTES;
+        let baseline_payload_bytes = runtime.memory_stats().total_payload_bytes;
+        runtime.memory_budget_bytes =
+            baseline_payload_bytes.saturating_add(ESTIMATED_CHUNK_PAYLOAD_BYTES);
         let report = runtime.tick(ChunkPosition::default());
 
         assert_eq!(report.generation_jobs_submitted, 1);
