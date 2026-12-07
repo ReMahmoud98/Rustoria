@@ -99,7 +99,7 @@ Adapt background work gradually. On frame misses or memory pressure, reduce gene
 ### Batch B — Bounded memory and scheduling — in progress
 - [x] Preflight generation dispatch against remaining chunk-payload budget.
 - [x] Preflight mesh snapshot/result reservation against the CPU payload budget before cloning worker inputs; defer and requeue work when the reservation does not fit.
-- [ ] Make all worker submission paths respect a byte budget as well as a job-count budget.
+- [x] Make generation and mesh worker submission respect estimated byte reservations as well as job-count limits.
 - Reduce redundant region cloning where safe.
 - Add hysteresis to memory trimming and prevent repeated load/evict churn.
 - Verify cancellation, stale result rejection, and dirty-data protection.
