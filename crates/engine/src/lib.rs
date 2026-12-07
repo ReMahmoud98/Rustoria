@@ -325,6 +325,25 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate(
 
 #[cfg(target_os = "android")]
 #[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateOrLoad<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    seed: jni::sys::jlong,
+    storage: JObject<'local>,
+) -> jni::sys::jlong {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        android_storage::load_or_create_native_session(&mut env, storage, seed as u64)
+    }));
+    match result {
+        Ok(Ok(session)) => {
+            Box::into_raw(Box::new(Mutex::new(session))) as jni::sys::jlong
+        }
+        _ => 0,
+    }
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy(
     _env: JNIEnv,
     _class: JClass,
@@ -335,6 +354,38 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy(
         unsafe {
             drop(Box::from_raw(pointer));
         }
+    }
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSave<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jni::sys::jlong,
+    storage: JObject<'local>,
+    generation: jni::sys::jlong,
+) -> jint {
+    if generation <= 0 {
+        return 0;
+    }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        android_storage::save_native_session(
+            &mut env,
+            storage,
+            &mut session,
+            generation as u64,
+        )
+    }));
+    match result {
+        Ok(Ok(())) => 1,
+        _ => 0,
     }
 }
 
