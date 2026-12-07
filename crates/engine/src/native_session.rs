@@ -73,9 +73,9 @@ impl NativeTerrainSession {
             pending_gpu_removals: VecDeque::with_capacity(MAX_PENDING_GPU_REMOVALS),
             frame_budget: FrameBudgetController::default(),
             frame_metrics: FrameTimeWindow::default(),
-            gameplay: GameplayController::new(GameSession::new_without_world(
-                Vec3::new(8.5, 40.0, 8.5),
-            )),
+            gameplay: GameplayController::new(GameSession::new_without_world(Vec3::new(
+                8.5, 40.0, 8.5,
+            ))),
         }
     }
 
