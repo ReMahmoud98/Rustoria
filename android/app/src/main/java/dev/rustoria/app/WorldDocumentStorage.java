@@ -40,7 +40,8 @@ final class WorldDocumentStorage {
     private static final int MIN_WORLD_METADATA_BYTES = 19;
     // Rust validates exact versioned lengths; Java only enforces a conservative upper bound.
     private static final int MAX_WORLD_METADATA_BYTES = 512;
-    private static final int CHUNK_FILE_BYTES = 18 + 16 * 64 * 16 * 2;
+    private static final int LEGACY_CHUNK_FILE_BYTES = 18 + 16 * 64 * 16 * 2;
+    private static final int CHUNK_FILE_BYTES = 18 + 16 * 256 * 16 * 2;
     private static final int MAX_MANIFEST_FILE_BYTES = 28 + 65_536 * 16 + 8;
     // Keep provider listings and the JNI coordinate array bounded on low-memory devices.
     private static final int MAX_WORLD_CHUNKS = 1_024;
@@ -333,7 +334,7 @@ final class WorldDocumentStorage {
         }
         if (CHUNK_NAME.matcher(name).matches()
                 || GENERATION_CHUNK_NAME.matcher(name).matches()) {
-            return CHUNK_FILE_BYTES;
+            return LEGACY_CHUNK_FILE_BYTES;
         }
         throw new IOException("Unsupported world storage file name.");
     }
