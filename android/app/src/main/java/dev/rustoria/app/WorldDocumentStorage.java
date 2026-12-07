@@ -39,6 +39,8 @@ final class WorldDocumentStorage {
     private static final String FILE_MIME = "application/octet-stream";
     private static final int WORLD_METADATA_BYTES = 19;
     private static final int CHUNK_FILE_BYTES = 18 + 16 * 64 * 16 * 2;
+    // Stable-key chunk dictionaries can exceed the legacy fixed-width record.
+    private static final int MAX_CHUNK_FILE_BYTES = 2 * 1024 * 1024;
     private static final int MAX_MANIFEST_FILE_BYTES = 36 + 65_536 * 16 + 8;
     private static final int MAX_PLAYER_SNAPSHOT_BYTES = 4_096;
     // Keep provider listings and the JNI coordinate array bounded on low-memory devices.
@@ -365,7 +367,7 @@ final class WorldDocumentStorage {
         }
         if (CHUNK_NAME.matcher(name).matches()
                 || GENERATION_CHUNK_NAME.matcher(name).matches()) {
-            return CHUNK_FILE_BYTES;
+            return MAX_CHUNK_FILE_BYTES;
         }
         throw new IOException("Unsupported world storage file name.");
     }
