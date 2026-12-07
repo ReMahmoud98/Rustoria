@@ -208,6 +208,15 @@ impl WorldSession {
     }
 
     pub fn insert_chunk(&mut self, chunk: Chunk) -> Result<(), WorldSessionError<()>> {
+        self.insert_chunk_with_impact(chunk).map(|_| ())
+    }
+
+    /// Inserts authoritative chunk data and reports the mesh invalidation work
+    /// caused by the topology change.
+    pub fn insert_chunk_with_impact(
+        &mut self,
+        chunk: Chunk,
+    ) -> Result<crate::ChunkTopologyImpact, WorldSessionError<()>> {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
@@ -222,23 +231,33 @@ impl WorldSession {
                 },
             ));
         }
-        self.world.insert_chunk(chunk);
+        let (_, impact) = self.world.insert_chunk_with_impact(chunk);
         self.snapshot_dirty = true;
-        Ok(())
+        Ok(impact)
     }
 
     pub fn remove_chunk(
         &mut self,
         position: ChunkPosition,
     ) -> Result<Option<Chunk>, WorldSessionError<()>> {
+        self.remove_chunk_with_impact(position)
+            .map(|(removed, _)| removed)
+    }
+
+    /// Removes authoritative chunk data and reports which remaining neighbors
+    /// must rebuild their boundary meshes.
+    pub fn remove_chunk_with_impact(
+        &mut self,
+        position: ChunkPosition,
+    ) -> Result<(Option<Chunk>, crate::ChunkTopologyImpact), WorldSessionError<()>> {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
-        let removed = self.world.remove_chunk(position);
+        let (removed, impact) = self.world.remove_chunk_with_impact(position);
         if removed.is_some() {
             self.snapshot_dirty = true;
         }
-        Ok(removed)
+        Ok((removed, impact))
     }
 
     pub fn edit_block(
@@ -809,6 +828,34 @@ mod tests {
         session.insert_chunk(Chunk::new(position)).unwrap();
         session.edit_block(-1, 3, 33, Block::STONE).unwrap();
         session
+    }
+
+    #[test]
+    fn chunk_insert_and_remove_report_topology_impacts() {
+        let mut session = WorldSession::create(metadata());
+        let first = ChunkPosition { x: 0, z: 0 };
+        let neighbor = ChunkPosition { x: 1, z: 0 };
+
+        let first_impact = session
+            .insert_chunk_with_impact(Chunk::new(first))
+            .unwrap();
+        assert_eq!(first_impact.chunk_to_build, Some(first));
+        assert_eq!(first_impact.neighbors_to_remesh, [None; 4]);
+
+        let neighbor_impact = session
+            .insert_chunk_with_impact(Chunk::new(neighbor))
+            .unwrap();
+        assert_eq!(neighbor_impact.chunk_to_build, Some(neighbor));
+        assert!(neighbor_impact
+            .neighbors_to_remesh
+            .contains(&Some(first)));
+
+        let (removed, removal_impact) = session.remove_chunk_with_impact(first).unwrap();
+        assert!(removed.is_some());
+        assert_eq!(removal_impact.chunk_to_build, None);
+        assert!(removal_impact
+            .neighbors_to_remesh
+            .contains(&Some(neighbor)));
     }
 
     #[test]
