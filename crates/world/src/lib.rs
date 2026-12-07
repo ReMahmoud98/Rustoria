@@ -20,7 +20,8 @@ pub mod fs_storage;
 pub use block::Block;
 pub use chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
 pub use chunk_codec::{
-    ChunkCodecError, CHUNK_BLOCK_COUNT, CHUNK_ENCODED_SIZE, CHUNK_FORMAT_VERSION, CHUNK_HEADER_SIZE,
+    ChunkCodecError, CHUNK_BLOCK_COUNT, CHUNK_ENCODED_SIZE, CHUNK_FORMAT_VERSION,
+    CHUNK_HEADER_SIZE, MAX_STABLE_CHUNK_ENCODED_SIZE,
 };
 pub use manager::{
     ChunkLifecycle, ChunkStreamingManager, GenerationCancellationToken, GenerationJob, TrackedChunk,
@@ -52,8 +53,10 @@ pub use streaming::{
 pub use terrain::{TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator};
 pub use transaction::{
     commit_snapshot, load_committed_snapshot, load_committed_snapshot_with_player,
+    load_committed_snapshot_bytes_with_player, load_snapshot_bytes_for_manifest_with_player,
     load_snapshot_for_manifest, load_snapshot_for_manifest_with_player, GenerationWorldStorage,
-    SnapshotBuildError, SnapshotCommitError, SnapshotLoadError, WorldSnapshot, MAX_SNAPSHOT_CHUNKS,
+    LoadedSnapshotBytes, SnapshotBuildError, SnapshotCommitError, SnapshotLoadError, WorldSnapshot,
+    MAX_SNAPSHOT_CHUNKS,
 };
 pub use world::{
     BlockEditError, BlockEditImpact, BlockEditOutcome, BlockEditResult, ChunkTopologyImpact, World,
