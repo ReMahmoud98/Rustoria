@@ -1043,4 +1043,70 @@ mod tests {
             ))
         );
     }
+
+    #[test]
+    fn session_inventory_api_handles_partial_insert_take_swap_and_hotbar_selection() {
+        let mut session = WorldSession::create(survival_metadata());
+        let mut inventory = PlayerInventory::default();
+        inventory
+            .set(0, ItemStack::new(ItemId::STONE, 60).unwrap())
+            .unwrap();
+        session.set_inventory(inventory).unwrap();
+
+        assert_eq!(
+            session.insert_items(ItemStack::new(ItemId::STONE, 10).unwrap()),
+            Ok(ItemStack::EMPTY)
+        );
+        assert_eq!(
+            session.inventory().get(0),
+            Some(ItemStack::new(ItemId::STONE, 64).unwrap())
+        );
+        assert_eq!(
+            session.inventory().get(1),
+            Some(ItemStack::new(ItemId::STONE, 6).unwrap())
+        );
+        assert_eq!(
+            session.take_inventory_items(1, 2),
+            Ok(ItemStack::new(ItemId::STONE, 2).unwrap())
+        );
+        session.swap_inventory_slots(1, 10).unwrap();
+        session.select_hotbar_slot(8).unwrap();
+
+        assert_eq!(
+            session.player_state().selected_hotbar_slot(),
+            8
+        );
+        assert_eq!(
+            session.inventory().get(10),
+            Some(ItemStack::new(ItemId::STONE, 4).unwrap())
+        );
+    }
+
+    #[test]
+    fn hardcore_death_lock_blocks_inventory_mutations() {
+        let rules = WorldRules::new(
+            crate::GameMode::Survival,
+            crate::Difficulty::Hard,
+            true,
+        ).unwrap();
+        let metadata = WorldMetadata::new_with_rules(123, TerrainConfig::default(), rules).unwrap();
+        let mut session = WorldSession::create(metadata);
+        let mut player = session.player_state();
+        player.set_vitals(0, 20, 5_000).unwrap();
+        session.set_player_state(player).unwrap();
+
+        assert_eq!(
+            session.insert_items(ItemStack::new(ItemId::STONE, 1).unwrap()),
+            Err(WorldSessionError::HardcoreProgressionLocked)
+        );
+        assert_eq!(
+            session.take_inventory_items(0, 1),
+            Err(WorldSessionError::HardcoreProgressionLocked)
+        );
+        assert_eq!(
+            session.swap_inventory_slots(0, 1),
+            Err(WorldSessionError::HardcoreProgressionLocked)
+        );
+    }
+
 }
