@@ -6,7 +6,9 @@
 
 #![forbid(unsafe_code)]
 
-use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH};
+use crate::{
+    BlockRegistry, ContentInventory, ContentKey, CraftingStack, ItemRegistry, MAX_CONTENT_KEY_LENGTH,
+};
 use rustoria_world::Block;
 
 pub const STABLE_INVENTORY_VERSION: u16 = 1;
@@ -225,6 +227,143 @@ impl StableBlockInventory {
         Ok(result)
     }
 }
+
+
+/// Stable-key serializer for the complete item inventory, including non-block items.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StableItemInventory {
+    slots: [Option<CraftingStack>; STABLE_INVENTORY_SLOTS],
+    selected_hotbar: u8,
+}
+
+impl StableItemInventory {
+    pub fn from_inventory(inventory: &ContentInventory) -> Self {
+        Self {
+            slots: inventory.snapshot_slots(),
+            selected_hotbar: inventory.selected_hotbar() as u8,
+        }
+    }
+
+    pub fn to_inventory(
+        &self,
+        registry: &ItemRegistry,
+    ) -> Result<ContentInventory, StableInventoryError> {
+        ContentInventory::from_snapshot(
+            self.slots.clone(),
+            self.selected_hotbar as usize,
+            registry,
+        )
+        .map_err(|error| match error {
+            crate::items::ItemRegistryError::UnknownItem => StableInventoryError::UnknownContentKey,
+            crate::items::ItemRegistryError::InvalidHotbar => StableInventoryError::InvalidHotbar,
+            _ => StableInventoryError::InvalidStack,
+        })
+    }
+
+    pub fn encode(&self) -> Result<Vec<u8>, StableInventoryError> {
+        if self.selected_hotbar >= 9 {
+            return Err(StableInventoryError::InvalidHotbar);
+        }
+        let mut bytes = Vec::with_capacity(MAX_STABLE_INVENTORY_SIZE);
+        bytes.extend_from_slice(b"RITM");
+        bytes.extend_from_slice(&STABLE_INVENTORY_VERSION.to_le_bytes());
+        bytes.push(STABLE_INVENTORY_SLOTS as u8);
+        bytes.push(self.selected_hotbar);
+        for stack in &self.slots {
+            match stack {
+                None => bytes.push(0),
+                Some(stack) => {
+                    let key = stack.item.as_str().as_bytes();
+                    if stack.count == 0 || stack.count > STABLE_INVENTORY_STACK_LIMIT
+                        || key.is_empty() || key.len() > MAX_CONTENT_KEY_LENGTH {
+                        return Err(StableInventoryError::InvalidStack);
+                    }
+                    bytes.push(1);
+                    bytes.extend_from_slice(&stack.count.to_le_bytes());
+                    bytes.push(key.len() as u8);
+                    bytes.extend_from_slice(key);
+                }
+            }
+        }
+        let checksum = checksum32(&bytes);
+        bytes.extend_from_slice(&checksum.to_le_bytes());
+        if bytes.len() > MAX_STABLE_INVENTORY_SIZE {
+            return Err(StableInventoryError::InvalidLength);
+        }
+        Ok(bytes)
+    }
+
+    pub fn decode(
+        bytes: &[u8],
+        registry: &ItemRegistry,
+    ) -> Result<Self, StableInventoryError> {
+        if bytes.len() < HEADER_SIZE + CHECKSUM_SIZE || bytes.len() > MAX_STABLE_INVENTORY_SIZE {
+            return Err(StableInventoryError::InvalidLength);
+        }
+        if &bytes[..4] != b"RITM" {
+            return Err(StableInventoryError::InvalidMagic);
+        }
+        if u16::from_le_bytes([bytes[4], bytes[5]]) != STABLE_INVENTORY_VERSION {
+            return Err(StableInventoryError::UnsupportedVersion);
+        }
+        if bytes[6] as usize != STABLE_INVENTORY_SLOTS {
+            return Err(StableInventoryError::InvalidSlotCount);
+        }
+        if bytes[7] >= 9 {
+            return Err(StableInventoryError::InvalidHotbar);
+        }
+        let payload_end = bytes.len() - CHECKSUM_SIZE;
+        let stored = u32::from_le_bytes(
+            bytes[payload_end..].try_into().map_err(|_| StableInventoryError::InvalidLength)?,
+        );
+        if checksum32(&bytes[..payload_end]) != stored {
+            return Err(StableInventoryError::InvalidChecksum);
+        }
+
+        let mut result = Self {
+            slots: std::array::from_fn(|_| None),
+            selected_hotbar: bytes[7],
+        };
+        let mut cursor = HEADER_SIZE;
+        for slot in &mut result.slots {
+            let present = *bytes.get(cursor).ok_or(StableInventoryError::InvalidLength)?;
+            cursor += 1;
+            match present {
+                0 => {}
+                1 => {
+                    let count = u16::from_le_bytes([
+                        *bytes.get(cursor).ok_or(StableInventoryError::InvalidLength)?,
+                        *bytes.get(cursor + 1).ok_or(StableInventoryError::InvalidLength)?,
+                    ]);
+                    cursor += 2;
+                    let key_len = *bytes.get(cursor).ok_or(StableInventoryError::InvalidLength)? as usize;
+                    cursor += 1;
+                    if count == 0 || count > STABLE_INVENTORY_STACK_LIMIT
+                        || key_len == 0 || key_len > MAX_CONTENT_KEY_LENGTH
+                        || cursor.checked_add(key_len).map_or(true, |end| end > payload_end) {
+                        return Err(StableInventoryError::InvalidStack);
+                    }
+                    let raw = std::str::from_utf8(&bytes[cursor..cursor + key_len])
+                        .map_err(|_| StableInventoryError::InvalidKey)?;
+                    cursor += key_len;
+                    let key = ContentKey::new(raw.to_owned())
+                        .map_err(|_| StableInventoryError::InvalidKey)?;
+                    let definition = registry.item(&key).ok_or(StableInventoryError::UnknownContentKey)?;
+                    if count > definition.max_stack {
+                        return Err(StableInventoryError::InvalidStack);
+                    }
+                    *slot = Some(CraftingStack { item: key, count });
+                }
+                _ => return Err(StableInventoryError::InvalidPresence),
+            }
+        }
+        if cursor != payload_end {
+            return Err(StableInventoryError::InvalidLength);
+        }
+        Ok(result)
+    }
+}
+
 
 fn checksum32(bytes: &[u8]) -> u32 {
     let mut hash = 0x811c9dc5u32;
