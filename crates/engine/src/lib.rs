@@ -546,8 +546,8 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
     values[12] = report.selected_hotbar as f32;
     for (slot, stack) in report.inventory.iter().enumerate() {
         let offset = 13 + slot * 2;
-        values[offset] = stack.block.0 as f32;
-        values[offset + 1] = stack.count as f32;
+        values[offset] = report.item_inventory[slot].0 as f32;
+        values[offset + 1] = report.item_inventory[slot].1 as f32;
     }
     let output =
         unsafe { std::slice::from_raw_parts_mut(output_address as *mut f32, STATE_FLOATS) };

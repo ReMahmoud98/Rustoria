@@ -51,6 +51,10 @@ pub struct GameFrameReport {
     pub interaction: Option<InteractionResult>,
     pub selected_hotbar: usize,
     pub inventory: [ItemStack; INVENTORY_SLOTS],
+    /// Renderer-facing stable item index/count pairs; index zero denotes an empty slot.
+    pub item_inventory: [(u16, u16); INVENTORY_SLOTS],
+    /// False when a legacy inventory contains content without a safe built-in item binding.
+    pub item_inventory_valid: bool,
 }
 
 /// Coordinates one authoritative local gameplay session on the Rust owner thread.
@@ -159,6 +163,8 @@ impl GameplayController {
             interaction,
             selected_hotbar: self.session.inventory().selected_hotbar(),
             inventory: self.session.inventory().snapshot_slots(),
+            item_inventory: [(0, 0); INVENTORY_SLOTS],
+            item_inventory_valid: false,
         }
     }
 
@@ -242,7 +248,33 @@ impl GameplayController {
             interaction,
             selected_hotbar: self.session.inventory().selected_hotbar(),
             inventory: self.session.inventory().snapshot_slots(),
+            item_inventory: [(0, 0); INVENTORY_SLOTS],
+            item_inventory_valid: false,
         }
+    }
+
+    /// Builds a renderer-safe item identity snapshot from the built-in registries.
+    /// Legacy block-only inventory is converted without mutating the live session;
+    /// unmapped content is reported as invalid rather than assigned a guessed item.
+    pub fn frame_with_content_world<W: GameplayWorldAccess>(
+        &mut self,
+        input: GameFrameInput,
+        delta_seconds: f32,
+        world: &mut W,
+        blocks: &rustoria_content_registry::BlockRegistry,
+        items: &rustoria_content_registry::items::ItemRegistry,
+    ) -> GameFrameReport {
+        let mut report = self.frame_with_world(input, delta_seconds, world);
+        if let Ok(saved) = self
+            .session
+            .migrate_block_inventory_to_content_save(blocks, items)
+        {
+            if let Ok(snapshot) = saved.inventory.presentation_snapshot(items) {
+                report.item_inventory = snapshot;
+                report.item_inventory_valid = true;
+            }
+        }
+        report
     }
 }
 
@@ -307,6 +339,40 @@ mod tests {
             controller.session().world().get_block(1, 2, 4),
             Some(Block::DIRT)
         );
+    }
+
+
+    #[test]
+    fn content_frame_reports_stable_item_indices_for_mined_blocks() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut controller = GameplayController::new(make_session(true));
+        let mut authoritative = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        chunk.set(1, 2, 4, Block::DIRT);
+        authoritative.insert_chunk(chunk);
+        let report = controller.frame_with_content_world(
+            GameFrameInput {
+                touch: TouchFrame {
+                    mine: true,
+                    ..TouchFrame::default()
+                },
+                ..GameFrameInput::default()
+            },
+            0.0,
+            &mut authoritative,
+            &content.blocks,
+            &content.items,
+        );
+        assert!(report.item_inventory_valid);
+        let (item_index, count) = report.item_inventory[0];
+        assert_eq!(count, 1);
+        let (key, _) = content.items.item_at_presentation_index(item_index).unwrap();
+        assert_eq!(key.as_str(), "rustoria:dirt");
     }
 
     #[test]
