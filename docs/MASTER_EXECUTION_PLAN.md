@@ -588,3 +588,14 @@ No tests or builds were run.
 - Added source coverage asserting that a rejected library leaves the registry unchanged.
 
 Commits: `7ecd167` and `2fc4d59`.
+
+
+### Aggregate world snapshot memory bound — 2026-12-07
+
+- Added a 32 MiB aggregate encoded-chunk budget in addition to the per-chunk 2 MiB ceiling and 512-chunk count limit.
+- The cap is enforced during legacy/stable snapshot construction, commit preflight before storage writes, and both raw stable and legacy snapshot loading paths. Overflow is handled with checked arithmetic.
+- Added source coverage for aggregate-bound arithmetic without allocating a large test payload.
+
+Commits: `c51620f`, `78678bb`, `f40b85f`, and `83c6e6b`.
+
+No tests or builds were run.
