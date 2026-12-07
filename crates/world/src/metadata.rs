@@ -1,8 +1,8 @@
 //! Versioned metadata for a saved Rustoria world.
 //!
-//! Version 2 stores terrain identity, world rules, and the bounded player
-//! profile in one generation-scoped record. Version 1 records are still read;
-//! their missing gameplay state is migrated to safe defaults on the next save.
+//! Version 4 stores terrain identity, world rules, and the bounded player
+//! profile (including view orientation) in one generation-scoped record.
+//! Versions 1–3 remain readable and migrate missing player fields to defaults.
 
 use crate::{
     Difficulty, GameMode, InventoryError, PlayerInventory, PlayerState, PlayerStateError,
@@ -345,10 +345,10 @@ mod tests {
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
-        bytes[4..6].copy_from_slice(&4_u16.to_le_bytes());
+        bytes[4..6].copy_from_slice(&5_u16.to_le_bytes());
         assert_eq!(
             WorldMetadata::from_bytes(&bytes),
-            Err(WorldMetadataError::UnsupportedFormatVersion { found: 4 })
+            Err(WorldMetadataError::UnsupportedFormatVersion { found: 5 })
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
@@ -389,4 +389,38 @@ mod tests {
         let bytes = WorldMetadata::default_for_seed(0x0102_0304_0506_0708).to_bytes();
         assert_eq!(&bytes[8..16], &[8, 7, 6, 5, 4, 3, 2, 1]);
     }
+    #[test]
+    fn metadata_v4_persists_player_view_rotation() {
+        let mut metadata = WorldMetadata::default_for_seed(314);
+        metadata.player_state.set_view_rotation(123.456, -34.567).unwrap();
+
+        let decoded = WorldMetadata::from_bytes(&metadata.to_bytes()).unwrap();
+        assert_eq!(decoded.player_state(), metadata.player_state());
+        assert_eq!(decoded.player_state().view_rotation_degrees(), [123.456, -34.567]);
+    }
+
+    #[test]
+    fn previous_v3_metadata_migrates_view_rotation_to_default() {
+        let mut metadata = WorldMetadata::default_for_seed(2718);
+        metadata.player_state.set_view_rotation(75.0, 25.0).unwrap();
+        let current = metadata.to_bytes();
+        let mut previous = vec![0; WORLD_V3_METADATA_SIZE];
+        previous[..LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE]
+            .copy_from_slice(&current[..LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE]);
+        previous[4..6].copy_from_slice(&THIRD_WORLD_FORMAT_VERSION.to_le_bytes());
+
+        let player_start = LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE;
+        previous[player_start..player_start + PREVIOUS_PLAYER_STATE_SIZE]
+            .copy_from_slice(&current[player_start..player_start + PREVIOUS_PLAYER_STATE_SIZE]);
+        previous[player_start + 4] = PREVIOUS_PLAYER_STATE_VERSION;
+        let inventory_start = player_start + PREVIOUS_PLAYER_STATE_SIZE;
+        previous[inventory_start..]
+            .copy_from_slice(&current[player_start + PLAYER_STATE_SIZE..]);
+
+        let migrated = WorldMetadata::from_bytes(&previous).unwrap();
+        assert_eq!(migrated.player_state().view_rotation_degrees(), [0.0, 0.0]);
+        assert_eq!(migrated.player_state().exhaustion_milli(), 0);
+        assert_eq!(migrated.seed, 2718);
+    }
+
 }
