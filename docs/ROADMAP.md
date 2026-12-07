@@ -5,6 +5,9 @@ This is the canonical task board for the project. Work proceeds in dependency or
 ## Product rules and non-negotiable constraints
 
 - [ ] Keep Rustoria an independent clean-room voxel sandbox. Do not bundle Minecraft/Forge code, assets, branding, or Java mods.
+- [ ] Product identity: Rustoria is a standalone game app, never a Minecraft launcher. Tapping its app icon must enter the game flow directly; do not show version pickers, account managers, install/download dashboards, or launcher-style controls.
+- [ ] Once a valid world exists, app launch resumes the last-played world directly. On first launch, perform only the minimum one-time setup/world creation needed, then enter gameplay; do not require a launcher-style home screen.
+- [ ] Keep developer diagnostics and storage test tools out of the player-facing game flow; expose them only through a deliberate developer-only path or instrumentation.
 - [ ] Keep all user worlds and managed game files under shared internal storage: `Internal storage/Rustoria/` via SAF. Never silently use app-private storage or `Android/data`.
 - [ ] Preserve existing worlds through app upgrades, failed saves, permission loss, and interrupted writes.
 - [ ] ARMv7 / `armeabi-v7a` remains a first-class target; test on the Samsung Galaxy M13 4G / Android 14 when device access is available.
@@ -87,7 +90,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [ ] Create-world flow: name validation, seed entry/random seed, world options, progress, cancel.
 - [ ] Prevent duplicate/unsafe world IDs; separate display name from storage ID.
 - [ ] Show existing worlds, last-played timestamp, seed, and recoverable backup/corruption state.
-- [ ] Add resume-last-world behavior from the launcher icon/home action.
+- [ ] Add direct resume-last-world behavior from the Rustoria app icon; do not insert a launcher/home dashboard between app launch and gameplay.
 - [ ] First launch or no saved world: guide user to storage setup, then create a world.
 - [ ] Add loading screen with cancellable stages and clear error reporting.
 - [ ] Add world close/dispose path that stops workers, flushes saves, releases renderer resources, and returns to menu.
