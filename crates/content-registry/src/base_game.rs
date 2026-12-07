@@ -104,11 +104,16 @@ impl BaseGameContent {
             );
         }
 
-        Self {
-            blocks: BlockRegistry::new(),
-            materials,
-            items,
+        let blocks = BlockRegistry::new();
+        for (_, item) in items.items() {
+            if let Some(block_key) = item.block_key.as_ref() {
+                assert!(
+                    blocks.get(block_key).is_some(),
+                    "every placeable base-game item must reference a registered block"
+                );
+            }
         }
+        Self { blocks, materials, items }
     }
 }
 
@@ -137,7 +142,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 1;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 2;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
