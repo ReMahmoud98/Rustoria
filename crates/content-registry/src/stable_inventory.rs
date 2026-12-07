@@ -6,10 +6,8 @@
 
 #![forbid(unsafe_code)]
 
-use crate::{
-    BlockRegistry, ContentInventory, ContentKey, CraftingStack, ItemRegistry,
-    MAX_CONTENT_KEY_LENGTH,
-};
+use crate::items::{ContentInventory, CraftingStack, ItemRegistry};
+use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH};
 use rustoria_world::Block;
 
 pub const STABLE_INVENTORY_VERSION: u16 = 1;
