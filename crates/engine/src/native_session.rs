@@ -13,13 +13,13 @@ use rustoria_gameplay::session::{
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{
     commit_snapshot, Block, BlockEditResult, ChunkPosition, GenerationWorldStorage,
-    SnapshotCommitError, StreamingConfig, WorldManifest, WorldMetadata, WorldSnapshot,
+    SnapshotCommitError, StreamingConfig, TerrainConfigError, WorldManifest, WorldMetadata,
+    WorldSnapshot,
 };
 
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
-    TerrainConfigError, TerrainEditError, TerrainMemoryStats, TerrainRestoreError, TerrainRuntime,
-    TerrainTickReport,
+    TerrainEditError, TerrainMemoryStats, TerrainRestoreError, TerrainRuntime, TerrainTickReport,
     MAX_PACKED_MESH_BYTES_PER_CHUNK,
 };
 
