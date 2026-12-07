@@ -10,7 +10,8 @@ use rustoria_content_registry::BlockRegistry;
 use rustoria_gameplay::session::{AtomicSaveBuildError, GameSession};
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{
-    Block, BlockEditResult, ChunkPosition, StreamingConfig, World, WorldMetadata, WorldSnapshot,
+    Block, BlockEditResult, Chunk, ChunkPosition, StreamingConfig, World, WorldMetadata,
+    WorldSnapshot,
 };
 
 use crate::{
@@ -373,6 +374,20 @@ mod tests {
         );
         assert_eq!(session.runtime.world().get_block(8, 41, 9), Some(Block::STONE));
         assert!(session.gameplay.session().inventory().selected_stack().is_empty());
+
+        let metadata = WorldMetadata::default_for_seed(41);
+        let registry = BlockRegistry::new();
+        let snapshot = session
+            .build_gameplay_save_snapshot(&metadata, &registry)
+            .unwrap();
+        assert!(snapshot.player.is_some());
+        let saved_chunk = snapshot
+            .chunks
+            .iter()
+            .find(|(position, _)| *position == ChunkPosition::default())
+            .map(|(_, bytes)| Chunk::from_bytes(bytes).unwrap())
+            .unwrap();
+        assert_eq!(saved_chunk.get(8, 41, 9), Some(Block::STONE));
     }
 
     #[test]
