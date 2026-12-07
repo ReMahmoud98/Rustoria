@@ -61,8 +61,7 @@ impl NativeTerrainSession {
             max_loaded_chunks: 96,
             max_generation_jobs: settings.generation_budget_per_tick,
         };
-        let runtime =
-            TerrainRuntime::from_session(session, config, settings.mesh_budget_per_tick);
+        let runtime = TerrainRuntime::from_session(session, config, settings.mesh_budget_per_tick);
         Self::from_runtime(runtime, config)
     }
 
