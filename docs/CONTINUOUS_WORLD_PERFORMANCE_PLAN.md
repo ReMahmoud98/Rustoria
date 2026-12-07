@@ -91,7 +91,8 @@ Adapt background work gradually. On frame misses or memory pressure, reduce gene
 - [ ] Map remaining less-visible allocation paths and expose useful counters for diagnostics.
 - [x] Identify the preview draw path, GL resource lifetime, culling point, and upload limits.
 - [ ] Add complete counters for resident region bytes, CPU mesh bytes, worker snapshots/results, transfer buffers, GPU buffers, draw calls, and upload bytes.
-- [x] Track visible and culled GPU region counts per rendered frame in the preview renderer.
+- [x] Track visible and culled GPU region counts, draw calls, uploaded bytes, and current VBO payload bytes in the preview renderer.
+- Note: this culling is limited to the existing GLES preview. The production/playable world renderer does not exist yet, so its visibility pipeline remains future work.
 - Establish baseline frame-time percentiles and memory measurements on the target ARMv7 device when available.
 - Do not change worker counts or claim performance gains in this batch.
 
@@ -114,7 +115,7 @@ Adapt background work gradually. On frame misses or memory pressure, reduce gene
 - Add caves and structures as separately budgeted passes after the surface pipeline is stable.
 
 ### Batch E — Renderer efficiency
-- Add frustum culling and visibility prioritization.
+- Add frustum culling and visibility prioritization to the eventual production world renderer (the current preview implementation is not a substitute).
 - Add distance-tiered terrain representation and bounded mesh uploads.
 - Measure draw calls, vertex/index counts, GPU buffer bytes, and frame-time percentiles.
 - Ensure LOD transitions do not create holes or visible seams.
