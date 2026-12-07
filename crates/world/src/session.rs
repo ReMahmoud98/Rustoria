@@ -1037,6 +1037,7 @@ mod tests {
         assert!(outcome.displacement[0] > 0.3);
         assert!(outcome.grounded);
         assert!(session.player_state().position()[0] > 2.8);
+        assert!(session.player_state().exhaustion_milli() > 0);
         assert!(session.is_dirty());
     }
 
@@ -1238,4 +1239,92 @@ mod tests {
         assert_eq!(reopened.inventory().count_item(ItemId::OAK_PLANKS), 4);
         assert!(!reopened.is_dirty());
     }
+
+    #[test]
+    fn peaceful_movement_does_not_accumulate_hunger_exhaustion() {
+        let rules =
+            WorldRules::new(crate::GameMode::Survival, crate::Difficulty::Peaceful, false)
+                .unwrap();
+        let metadata =
+            WorldMetadata::new_with_rules(123, TerrainConfig::default(), rules).unwrap();
+        let mut session = WorldSession::create(metadata);
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
+        for x in 1..=6 {
+            for z in 1..=6 {
+                session.edit_block(x, 4, z, Block::STONE).unwrap();
+            }
+        }
+        let mut player = session.player_state();
+        player.set_position([2.5, 5.0, 2.5]).unwrap();
+        session.set_player_state(player).unwrap();
+
+        session
+            .step_player_movement(
+                crate::PlayerMovementInput {
+                    strafe: 1.0,
+                    ..crate::PlayerMovementInput::default()
+                },
+                0.1,
+            )
+            .unwrap();
+        assert_eq!(session.player_state().exhaustion_milli(), 0);
+        assert_eq!(session.player_state().hunger(), crate::MAX_HUNGER);
+    }
+
+    #[test]
+    fn food_consumption_restores_vitals_and_persists_both_changes() {
+        let mut storage = MemoryStorage::default();
+        let mut session = WorldSession::create(survival_metadata());
+        let mut player = session.player_state();
+        player.set_vitals(20_000, 10, 1_000).unwrap();
+        session.set_player_state(player).unwrap();
+        session
+            .insert_items(ItemStack::new(ItemId::APPLE, 2).unwrap())
+            .unwrap();
+
+        session.consume_food_from_slot(0).unwrap();
+        assert_eq!(session.player_state().hunger(), 14);
+        assert_eq!(session.player_state().saturation_milli(), 3_400);
+        assert_eq!(session.inventory().count_item(ItemId::APPLE), 1);
+        assert_eq!(session.save(&mut storage), Ok(1));
+
+        let reopened = WorldSession::load(&mut storage).unwrap();
+        assert_eq!(reopened.player_state().hunger(), 14);
+        assert_eq!(reopened.player_state().saturation_milli(), 3_400);
+        assert_eq!(reopened.inventory().count_item(ItemId::APPLE), 1);
+    }
+
+    #[test]
+    fn full_hunger_does_not_consume_food() {
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_items(ItemStack::new(ItemId::BREAD, 1).unwrap())
+            .unwrap();
+        let before = session.inventory();
+
+        assert_eq!(
+            session.consume_food_from_slot(0),
+            Err(WorldSessionError::HungerFull)
+        );
+        assert_eq!(session.inventory(), before);
+    }
+
+    #[test]
+    fn non_food_items_cannot_be_eaten() {
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_items(ItemStack::new(ItemId::STONE, 1).unwrap())
+            .unwrap();
+        assert_eq!(
+            session.consume_food_from_slot(0),
+            Err(WorldSessionError::NotFood {
+                item: ItemId::STONE
+            })
+        );
+        assert_eq!(session.inventory().count_item(ItemId::STONE), 1);
+    }
+
+
 }
