@@ -675,3 +675,15 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [x] APK packaging remained skipped.
 
 **Important remaining integration:** GameSession still uses the legacy numeric block inventory and PlayerSave v3 still writes StableBlockInventory. The new stable item inventory codec is implemented and validated but is not yet the authoritative gameplay/save path. Next: introduce the content-aware player-save format and migrate session operations to ContentInventory without breaking v2/v3 saves.
+
+
+## CI checkpoint — content-aware player save format (2026-12-07)
+
+- [x] Added RPLY v4 ContentPlayerSave with the stable RITM item-inventory payload, preserving player motion, tick, survival state, and selected hotbar.
+- [x] V4 decoding validates the outer checksum and declared lengths, validates the stable item inventory against the active ItemRegistry, and reuses the established v2 player/survival validator.
+- [x] Added a strict v2/v3 block-inventory conversion helper for v4 migration. It succeeds only for blocks with explicit built-in item bindings; unsupported legacy content fails without substitution.
+- [x] Added round-trip tests containing both placeable blocks and non-block items, plus unknown-key, checksum, and legacy conversion tests.
+- [x] Run 1440 / commit 8b1d8a63: rustfmt, workspace check, Clippy with warnings denied, and all Rust workspace tests passed.
+- [x] Android JVM storage/SAF tests passed; ARMv7 and x86_64 native ABI/ELF/JNI checks passed; APK packaging remained skipped.
+
+**Remaining integration gate:** GameSession still owns the block-only Inventory, so the new RPLY v4 format is currently a validated save API, not yet the session's automatic save/load format. Next: move session inventory operations to ContentInventory, wire v4 save/load through NativeTerrainSession, and keep v2/v3 loading as explicit backward-compatibility paths.
