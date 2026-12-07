@@ -370,7 +370,6 @@ impl PlayerSave {
     }
 }
 
-
 /// Content-key player snapshot. Unlike PlayerSave v2/v3, this format can retain
 /// non-block items such as planks and sticks without coercing them into blocks.
 #[derive(Clone, Debug, PartialEq)]
@@ -390,7 +389,12 @@ impl ContentPlayerSave {
         tick: u64,
         survival: SurvivalState,
     ) -> Self {
-        Self { player, inventory, tick, survival }
+        Self {
+            player,
+            inventory,
+            tick,
+            survival,
+        }
     }
 
     pub fn encode(&self) -> Result<Vec<u8>, PlayerSaveError> {
@@ -438,7 +442,9 @@ impl ContentPlayerSave {
             return Err(PlayerSaveError::UnsupportedVersion);
         }
         let declared = u32::from_le_bytes(
-            bytes[6..10].try_into().map_err(|_| PlayerSaveError::InvalidLength)?,
+            bytes[6..10]
+                .try_into()
+                .map_err(|_| PlayerSaveError::InvalidLength)?,
         ) as usize;
         if declared != bytes.len() {
             return Err(PlayerSaveError::InvalidLength);
@@ -452,10 +458,8 @@ impl ContentPlayerSave {
         }
 
         let stable_len_offset = HEADER_SIZE + PLAYER_SIZE;
-        let stable_len = u16::from_le_bytes([
-            bytes[stable_len_offset],
-            bytes[stable_len_offset + 1],
-        ]) as usize;
+        let stable_len =
+            u16::from_le_bytes([bytes[stable_len_offset], bytes[stable_len_offset + 1]]) as usize;
         let stable_start = stable_len_offset + 2;
         if stable_start.checked_add(stable_len) != Some(payload_end) {
             return Err(PlayerSaveError::InvalidLength);
@@ -768,7 +772,10 @@ mod tests {
         survival.apply_damage(3);
         let save = ContentPlayerSave::new(player, inventory.clone(), 456, survival);
         let encoded = save.encode().unwrap();
-        assert_eq!(u16::from_le_bytes([encoded[4], encoded[5]]), ContentPlayerSave::VERSION);
+        assert_eq!(
+            u16::from_le_bytes([encoded[4], encoded[5]]),
+            ContentPlayerSave::VERSION
+        );
         let restored = ContentPlayerSave::decode(&encoded, &content.items).unwrap();
         assert_eq!(restored.player, player);
         assert_eq!(restored.inventory, inventory);
@@ -796,7 +803,9 @@ mod tests {
         let encoded = save.encode().unwrap();
         assert_eq!(
             ContentPlayerSave::decode(&encoded, &content.items),
-            Err(PlayerSaveError::StableInventory(StableInventoryError::UnknownContentKey))
+            Err(PlayerSaveError::StableInventory(
+                StableInventoryError::UnknownContentKey
+            ))
         );
 
         let mut valid_inventory = ContentInventory::new();
@@ -834,15 +843,13 @@ mod tests {
             legacy_inventory,
             19,
         );
-        let migrated = ContentPlayerSave::from_legacy(
-            legacy,
-            &content.blocks,
-            &content.items,
-        )
-        .unwrap();
-        assert_eq!(migrated.inventory.slot(0).unwrap().item.as_str(), "rustoria:stone");
+        let migrated =
+            ContentPlayerSave::from_legacy(legacy, &content.blocks, &content.items).unwrap();
+        assert_eq!(
+            migrated.inventory.slot(0).unwrap().item.as_str(),
+            "rustoria:stone"
+        );
         assert_eq!(migrated.inventory.selected_hotbar(), 2);
         assert_eq!(migrated.tick, 19);
     }
-
 }
