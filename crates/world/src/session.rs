@@ -928,7 +928,9 @@ mod tests {
             .unwrap();
         assert_eq!(
             unchanged.outcome,
-            BlockEditOutcome::Unchanged { block: Block::STONE }
+            BlockEditOutcome::Unchanged {
+                block: Block::STONE
+            }
         );
         assert_eq!(unchanged.impact.changed_chunk, None);
     }
