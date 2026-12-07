@@ -536,20 +536,23 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - [x] Integrate the controller and terrain runtime into one native simulation owner. The Android renderer calls this owner through JNI; a runtime-backed test verifies collision uses streamed chunks.
 - [x] Add runtime-backed collision, mining and placement tests through `NativeTerrainSession`, asserting the edited blocks and inventory changes are visible in the runtime world.
 - [ ] Extend runtime-backed tests to cover rejected edits, boundary-neighbor remesh scheduling and dirty-save eviction protection.
-- [x] Build the player/world snapshot from the same runtime world used by rendering and test that runtime block edits plus player data are included.
-- [x] Add a generation-store commit path for the authoritative runtime snapshot; capture chunk revisions before commit and acknowledge them only after the manifest commit succeeds. An in-memory generation-store test reopens the committed world and player payload.
-- [ ] Wire the commit path to the Android SAF adapter through a background save worker; verify real provider close/reopen without blocking the render thread.
+- [x] Build stable-key player/world snapshots from the same runtime world used by rendering; tests verify runtime block edits and player data are included without persisting transient mod IDs.
+- [x] Add a generation-store commit path for the authoritative runtime snapshot; capture chunk revisions before commit and acknowledge them only after the manifest commit succeeds.
+- [x] Restore committed stable chunks and player state into a fresh `TerrainRuntime`; tests verify the world block, player transform, resident lifecycle and worldless session after reopen.
+- [x] Add explicit legacy numeric-ID mappings for old world chunks and player inventories; missing, duplicate and unknown mappings fail closed.
+- [ ] Wire stable save/load to the Android SAF adapter through a background worker; verify real provider close/reopen without blocking the render thread.
 - [x] Run formatting, workspace check, Clippy, all Rust tests and Android ARMv7/x86_64 native CI. CI run `47773431958` passed all these gates, including Android Java compilation and JNI/ELF export verification. The APK job was skipped intentionally.
-- [ ] Physical ARMv7 device validation, save commit/reopen, GPU/EGL lifecycle stress and performance/thermal measurements remain separate gates.
+- [ ] Physical ARMv7 device validation, real Android SAF provider close/reopen, GPU/EGL lifecycle stress and performance/thermal measurements remain separate gates.
 
-**Current caveat:** the Android/native frame path now calls `frame_with_world` through `NativeTerrainSession`, and runtime-backed tests cover collision, mining, placing and snapshot construction. The legacy `GameSession` still contains its original `World` for compatibility, so that duplicate must be removed after all callers and durable persistence paths migrate. The renderer remains a minimal flat-color prototype and has not been tested on a physical ARMv7 device. Do not mark the gameplay loop playable until the remaining gates above pass.
+**Current caveat:** the native production path uses a worldless `GameSession`; `TerrainRuntime` is the single live world owner. Stable-key generation commit and restore are covered by Rust tests, including legacy numeric-ID mapping. The optional legacy embedded-world API remains for compatibility and must be removed after its callers migrate. Android SAF save/load is not yet wired to a background worker, and the renderer remains a flat-color prototype without hand/tool or full inventory/pause panels. No physical ARMv7 device test has been performed.
 
 - [x] Make `NativeTerrainSession` own the Rust gameplay controller beside its `TerrainRuntime`; its gameplay frame uses the runtime as the supplied world authority.
 - [x] Add an allocation-free JNI gameplay-frame entry point and owner-thread Java wrapper. The diagnostic GLES preview now forwards accumulated touch-look deltas from the UI thread to Rust on the GL/session thread.
 - [x] Add a basic touch movement pad, jump/mine/place buttons, inventory/pause/resume controls, and forward their state to Rust on the GL/session owner thread.
 - [x] Replace the diagnostic terrain orbit with a first-person camera driven by Rust player position/yaw/pitch through one reusable direct ByteBuffer; update the terrain streaming center from the player's chunk.
 - [x] Draw a targeted-block wireframe outline from Rust raycast hit coordinates using a reusable bounded GLES VBO.
-- [ ] Render the player hand/tool and finish real inventory/pause HUD panels; the current controls forward actions but the visual UI remains a minimal diagnostic overlay.
+- [x] Add a nine-slot hotbar UI with Rust-driven selection and item counts, transported through the reusable direct buffer.
+- [ ] Render the player hand/tool and finish the full inventory/pause HUD panels; the current interface is still a gameplay prototype.
 
 
 **Validated source checkpoint:** `6082c5b8808e6284b76f9c1d65b6127321faaa2e` — CI run `47773431958` succeeded for Rust formatting/check/Clippy/tests, Android JVM tests and Java compilation, ARMv7 and x86_64 native builds, and JNI/ELF export checks. No APK was built and no physical device test was performed.
@@ -559,3 +562,6 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 
 
 **Worldless native-session checkpoint:** `284d0ff5f9ef9b621916b83945dce7c53e9f4820` — CI run `47775049815` passed Rust format/check/Clippy/tests, Android JVM and app Java compilation, ARMv7/x86_64 native builds, and JNI/ELF exports. The native session test verifies that production `GameSession` has no embedded world. APK packaging was skipped.
+
+
+**Latest integrated gameplay/world checkpoint:** CI run `47779282727` passed Rust formatting, workspace check, Clippy and all tests, including worldless native sessions, stable-key chunk/player save/restore, legacy numeric-ID migration, hotbar reporting, biome/ore/tree generation and runtime world restoration. Android JVM/Java compilation also passed; ARMv7/x86_64 native ABI and JNI checks are still running for this checkpoint. APK packaging was skipped.
