@@ -334,7 +334,6 @@ impl WorldSession {
         self.set_player_state(player_state)
     }
 
-
     /// Eats one registered food item from an inventory slot.
     /// The item is consumed only when the player can gain hunger.
     pub fn consume_food_from_slot(&mut self, slot: usize) -> Result<(), WorldSessionError<()>> {
