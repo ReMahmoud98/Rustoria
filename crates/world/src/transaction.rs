@@ -1010,6 +1010,16 @@ mod tests {
         ));
     }
     #[test]
+    fn next_snapshot_generation_is_allocated_inside_each_transaction() {
+        let mut storage = MemoryGenerationStorage::default();
+        let first = commit_next_snapshot(&mut storage, &snapshot(Block::STONE)).unwrap();
+        let second = commit_next_snapshot(&mut storage, &snapshot(Block::DIRT)).unwrap();
+        assert_eq!(first.generation(), 1);
+        assert_eq!(second.generation(), 2);
+        assert_eq!(storage.transactions_started, 2);
+    }
+
+    #[test]
     fn pinned_manifest_load_is_not_redirected_by_a_later_commit() {
         let mut storage = MemoryGenerationStorage::default();
         commit_snapshot(&mut storage, 1, &snapshot(Block::STONE)).unwrap();
