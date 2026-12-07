@@ -10,9 +10,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::{
-    ChunkPosition, WorldFile, WorldStorage, CHUNK_ENCODED_SIZE, LEGACY_WORLD_METADATA_SIZE,
-    MAX_LOADED_CHUNKS, PREVIOUS_WORLD_METADATA_SIZE, WORLD_METADATA_SIZE, WORLD_V3_METADATA_SIZE,
-    LEGACY_CHUNK_ENCODED_SIZE,
+    ChunkPosition, WorldFile, WorldStorage, CHUNK_ENCODED_SIZE, LEGACY_CHUNK_ENCODED_SIZE,
+    LEGACY_WORLD_METADATA_SIZE, MAX_LOADED_CHUNKS, PREVIOUS_WORLD_METADATA_SIZE,
+    WORLD_METADATA_SIZE, WORLD_V3_METADATA_SIZE,
 };
 
 static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -76,7 +76,7 @@ impl WorldStorage for FsWorldStorage {
             ),
             WorldFile::Chunk(_) => {
                 bytes.len() == LEGACY_CHUNK_ENCODED_SIZE || bytes.len() == maximum
-            },
+            }
         };
         if !valid_length {
             return Err(io::Error::new(
@@ -289,11 +289,7 @@ mod tests {
         legacy[6..10].copy_from_slice(&position.x.to_le_bytes());
         legacy[10..14].copy_from_slice(&position.z.to_le_bytes());
         legacy[14..18].copy_from_slice(&(crate::LEGACY_CHUNK_BLOCK_COUNT as u32).to_le_bytes());
-        fs::write(
-            directory.join("chunks").join("chunk_-1_2.rstc"),
-            legacy,
-        )
-        .unwrap();
+        fs::write(directory.join("chunks").join("chunk_-1_2.rstc"), legacy).unwrap();
 
         let mut storage = FsWorldStorage::new(&directory);
         let bytes = storage.read(WorldFile::Chunk(position)).unwrap().unwrap();
