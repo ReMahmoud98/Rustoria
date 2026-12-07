@@ -86,7 +86,11 @@ impl ModCapabilities {
         Self(self.0 & other.0)
     }
     pub const fn from_bits(bits: u32) -> Option<Self> {
-        if bits & !Self::KNOWN_BITS == 0 { Some(Self(bits)) } else { None }
+        if bits & !Self::KNOWN_BITS == 0 {
+            Some(Self(bits))
+        } else {
+            None
+        }
     }
 }
 
