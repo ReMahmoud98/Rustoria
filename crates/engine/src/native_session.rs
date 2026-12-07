@@ -293,7 +293,8 @@ impl NativeTerrainSession {
         generation: u64,
         registry: &BlockRegistry,
     ) -> Result<WorldManifest, NativeGameplaySaveError<S::Error>> {
-        self.commit_gameplay_save_snapshot(storage, generation, &self.metadata.clone(), registry)
+        let metadata = self.metadata.clone();
+        self.commit_gameplay_save_snapshot(storage, generation, &metadata, registry)
     }
 
     pub fn gameplay_report_state(&self) -> (u64, rustoria_gameplay::PlayerState) {
