@@ -661,3 +661,17 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [x] APK packaging remained skipped; no APK or device test was started.
 
 **Next implementation batch:** unify the numeric gameplay inventory with the stable ContentKey item catalogue. The current StableBlockInventory persists block keys, while ItemRegistry and ContentInventory are still a separate item-and-recipe layer; do not describe them as unified until the bridge and save migration are implemented and tested.
+
+
+## CI checkpoint — stable item inventory foundation (2026-12-07)
+
+- [x] Added explicit optional block bindings to compiled-in item definitions; each block has at most one canonical placeable item.
+- [x] Added a stable-key inventory snapshot with selected-hotbar state, registry validation, and registered-stack insertion.
+- [x] Added strict adapters between the legacy block-only runtime slots and stable item keys. Unknown blocks fail closed, and non-block items cannot be coerced into blocks.
+- [x] Added the bounded, checksummed RITM stable item-inventory codec. It resolves item keys against the active ItemRegistry and enforces each item's registered stack limit.
+- [x] Bumped the built-in content schema/fingerprint version to 2 so block-item binding changes are represented in save compatibility checks.
+- [x] Run 1433 / commit c4b407bf: rustfmt, workspace check, Clippy with warnings denied, and full Rust workspace tests passed.
+- [x] Android JVM storage/SAF checks passed; Android ARMv7 and x86_64 native ABI and ELF/JNI checks passed.
+- [x] APK packaging remained skipped.
+
+**Important remaining integration:** GameSession still uses the legacy numeric block inventory and PlayerSave v3 still writes StableBlockInventory. The new stable item inventory codec is implemented and validated but is not yet the authoritative gameplay/save path. Next: introduce the content-aware player-save format and migrate session operations to ContentInventory without breaking v2/v3 saves.
