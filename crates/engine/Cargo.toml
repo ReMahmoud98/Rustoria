@@ -12,3 +12,4 @@ jni = "0.21.1"
 rustoria-world.workspace = true
 rustoria-renderer.workspace = true
 rustoria-gameplay.workspace = true
+rustoria-content-registry.workspace = true
