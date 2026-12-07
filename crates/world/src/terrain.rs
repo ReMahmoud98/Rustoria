@@ -39,8 +39,8 @@ pub enum TerrainGenerationError {
 
 /// Generates reproducible rolling terrain using integer-only value noise.
 ///
-/// This first generator intentionally creates only a surface, dirt layer, and
-/// stone below it. Caves, ores, biomes, and structures are later systems.
+/// The current generator creates a grass/dirt/stone surface and sparse
+/// deterministic oak trees. Caves, ores, biomes, and larger structures remain later systems.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainGenerator {
     seed: u64,
