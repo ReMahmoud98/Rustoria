@@ -364,11 +364,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSave<'loc
     _class: JClass<'local>,
     handle: jni::sys::jlong,
     storage: JObject<'local>,
-    generation: jni::sys::jlong,
-) -> jint {
-    if generation <= 0 {
-        return 0;
-    }
+) -> jni::sys::jlong {
     let Some(pointer) = native_session_ptr(handle) else {
         return 0;
     };
@@ -376,15 +372,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSave<'loc
         return 0;
     };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        android_storage::save_native_session(
-            &mut env,
-            storage,
-            &mut session,
-            generation as u64,
-        )
+        android_storage::save_native_session(&mut env, storage, &mut session)
     }));
     match result {
-        Ok(Ok(())) => 1,
+        Ok(Ok(generation)) => generation as jni::sys::jlong,
         _ => 0,
     }
 }
