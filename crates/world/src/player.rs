@@ -846,4 +846,60 @@ mod tests {
         assert_eq!(player.saturation_milli(), 5_000);
         assert_eq!(player.exhaustion_milli(), 0);
     }
+    #[test]
+    fn view_rotation_normalizes_yaw_clamps_pitch_and_round_trips() {
+        let mut player = PlayerState::default();
+        player.set_view_rotation(270.0, 120.0).unwrap();
+        assert_eq!(player.view_rotation_degrees(), [-90.0, 89.9]);
+        let bytes = player.to_bytes();
+        assert_eq!(PlayerState::from_bytes(&bytes), Ok(player));
+    }
+
+    #[test]
+    fn view_rotation_rejects_non_finite_values() {
+        let mut player = PlayerState::default();
+        assert_eq!(
+            player.set_view_rotation(f32::NAN, 0.0),
+            Err(PlayerStateError::InvalidViewRotation)
+        );
+        assert_eq!(
+            player.set_view_rotation(0.0, f32::INFINITY),
+            Err(PlayerStateError::InvalidViewRotation)
+        );
+    }
+
+    #[test]
+    fn previous_player_state_v2_migrates_with_zero_view_rotation() {
+        let current = PlayerState::default().to_bytes();
+        let mut previous = current[..PREVIOUS_PLAYER_STATE_SIZE].to_vec();
+        previous[4] = PREVIOUS_PLAYER_STATE_VERSION;
+        assert_eq!(
+            PlayerState::from_bytes(&previous),
+            Ok(PlayerState::default())
+        );
+    }
+
+    #[test]
+    fn forward_movement_follows_persisted_yaw() {
+        let mut world = World::new();
+        world.insert_chunk(crate::Chunk::new(crate::ChunkPosition { x: 0, z: 0 }));
+        let mut player = PlayerState::new([8.5, 10.0, 8.5]).unwrap();
+        player.set_view_rotation(90.0, 0.0).unwrap();
+
+        player
+            .step_movement(
+                PlayerMovementInput {
+                    forward: 1.0,
+                    ..PlayerMovementInput::default()
+                },
+                0.1,
+                &world,
+                PlayerMovementConfig::default(),
+            )
+            .unwrap();
+
+        assert!(player.position()[0] < 8.5);
+        assert!((player.position()[2] - 8.5).abs() < 0.001);
+    }
+
 }
