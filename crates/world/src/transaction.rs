@@ -95,20 +95,17 @@ impl WorldSnapshot {
             });
         }
         let mut chunks = Vec::with_capacity(world.chunk_count());
+        let mut total_chunk_bytes = 0usize;
         for position in world.chunk_positions() {
             let chunk = world
                 .get_chunk(position)
                 .ok_or(SnapshotBuildError::MissingChunk { position })?;
             let bytes = chunk.to_bytes();
-            let total = checked_snapshot_chunk_total(
-                chunks.iter().map(|(_, bytes)| bytes.len()).sum(),
-                bytes.len(),
-            )
-            .map_err(|found| SnapshotBuildError::TotalChunkBytesExceeded {
-                found,
-                maximum: MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
-            })?;
-            let _ = total;
+            total_chunk_bytes = checked_snapshot_chunk_total(total_chunk_bytes, bytes.len())
+                .map_err(|found| SnapshotBuildError::TotalChunkBytesExceeded {
+                    found,
+                    maximum: MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
+                })?;
             chunks.push((position, bytes));
         }
         Ok(Self {
