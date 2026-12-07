@@ -619,7 +619,9 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [ ] Expand blocks, items, recipes, tools, entities, biomes, structures, and progression as native Rust systems.
 - [ ] Unify the current numeric gameplay inventory with the stable content-key item registry and persist both without losing existing worlds.
 - [x] Add a deterministic, versioned fingerprint over built-in blocks, textures, materials, items, and recipes.
-- [ ] Embed the fingerprint in world metadata and define mismatch/upgrade policy before expanding persisted content.
+- [x] Embed the fingerprint in a backward-compatible v2 world-metadata record while retaining v1 decoding.
+- [x] Expose legacy/unknown versus matching/mismatching fingerprint status; do not reject a world solely because its fingerprint differs.
+- [x] Bind newly committed snapshots to the current built-in fingerprint only when no fingerprint is already stored; preserve an existing mismatch for explicit compatibility handling.
 - [ ] Preserve legacy world/player saves; unknown legacy external-content keys must fail closed and must never be silently replaced.
 
 **Validation status:** source edits are committed but not yet compiled or tested. No APK, emulator, or device test was started. The next validation checkpoint is after the catalogue is wired into engine startup and the active workspace references have been audited.
@@ -645,3 +647,17 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [x] The built-in catalogue fingerprint is deterministic across registration order and changes when registered content changes.
 
 **Remaining save-compatibility work:** embed the fingerprint/version in world metadata, define mismatch and migration policy, then unify numeric gameplay inventory with the stable content-key item registry before expanding persisted item families.
+
+
+## CI checkpoint — world content fingerprint persistence (2026-12-07)
+
+- [x] World metadata v1 remains readable and retains its original 19-byte encoding when no content fingerprint is present.
+- [x] World metadata v2 stores the built-in content schema version and 64-bit fingerprint in a bounded 29-byte record.
+- [x] Stable snapshot creation adds the current fingerprint to legacy/unbound metadata, while preserving any already-recorded fingerprint.
+- [x] Native sessions expose an optional compatibility result: legacy/unbound is unknown, matching is true, and mismatch is false. A mismatch does not prevent loading.
+- [x] Run 1418 / commit 68084417: Rust formatting, workspace check, Clippy, and full Rust tests passed.
+- [x] Android JVM storage transaction tests and SAF instrumentation-source compilation passed.
+- [x] Android ARMv7 and x86_64 native builds plus ELF/JNI export checks passed.
+- [x] APK packaging remained skipped; no APK or device test was started.
+
+**Next implementation batch:** unify the numeric gameplay inventory with the stable ContentKey item catalogue. The current StableBlockInventory persists block keys, while ItemRegistry and ContentInventory are still a separate item-and-recipe layer; do not describe them as unified until the bridge and save migration are implemented and tested.
