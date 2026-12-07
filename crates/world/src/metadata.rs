@@ -30,12 +30,8 @@ impl WorldMetadata {
         terrain_config: TerrainConfig,
         terrain_algorithm_version: u16,
     ) -> Result<Self, WorldMetadataError> {
-        TerrainGenerator::with_config_and_version(
-            seed,
-            terrain_config,
-            terrain_algorithm_version,
-        )
-        .map_err(WorldMetadataError::InvalidTerrainConfig)?;
+        TerrainGenerator::with_config_and_version(seed, terrain_config, terrain_algorithm_version)
+            .map_err(WorldMetadataError::InvalidTerrainConfig)?;
         Ok(Self {
             seed,
             terrain_config,
@@ -149,17 +145,13 @@ mod tests {
     #[test]
     fn legacy_terrain_algorithm_metadata_remains_decodable() {
         let mut bytes = WorldMetadata::default_for_seed(42).to_bytes();
-        bytes[6..8]
-            .copy_from_slice(&LEGACY_TERRAIN_ALGORITHM_VERSION.to_le_bytes());
+        bytes[6..8].copy_from_slice(&LEGACY_TERRAIN_ALGORITHM_VERSION.to_le_bytes());
         let decoded = WorldMetadata::from_bytes(&bytes).unwrap();
         assert_eq!(
             decoded.terrain_algorithm_version,
             LEGACY_TERRAIN_ALGORITHM_VERSION
         );
-        assert_eq!(
-            WorldMetadata::from_bytes(&decoded.to_bytes()),
-            Ok(decoded)
-        );
+        assert_eq!(WorldMetadata::from_bytes(&decoded.to_bytes()), Ok(decoded));
     }
 
     #[test]
