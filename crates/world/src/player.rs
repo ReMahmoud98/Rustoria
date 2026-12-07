@@ -905,5 +905,4 @@ mod tests {
         assert!(player.position()[0] < 8.5);
         assert!((player.position()[2] - 8.5).abs() < 0.001);
     }
-
 }
