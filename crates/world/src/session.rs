@@ -836,9 +836,7 @@ mod tests {
         let first = ChunkPosition { x: 0, z: 0 };
         let neighbor = ChunkPosition { x: 1, z: 0 };
 
-        let first_impact = session
-            .insert_chunk_with_impact(Chunk::new(first))
-            .unwrap();
+        let first_impact = session.insert_chunk_with_impact(Chunk::new(first)).unwrap();
         assert_eq!(first_impact.chunk_to_build, Some(first));
         assert_eq!(first_impact.neighbors_to_remesh, [None; 4]);
 
@@ -846,18 +844,14 @@ mod tests {
             .insert_chunk_with_impact(Chunk::new(neighbor))
             .unwrap();
         assert_eq!(neighbor_impact.chunk_to_build, Some(neighbor));
-        assert!(neighbor_impact
-            .neighbors_to_remesh
-            .contains(&Some(first)));
+        assert!(neighbor_impact.neighbors_to_remesh.contains(&Some(first)));
 
         let (removed, removal_impact) = session
             .remove_chunk_with_impact(first)
             .unwrap();
         assert!(removed.is_some());
         assert_eq!(removal_impact.chunk_to_build, None);
-        assert!(removal_impact
-            .neighbors_to_remesh
-            .contains(&Some(neighbor)));
+        assert!(removal_impact.neighbors_to_remesh.contains(&Some(neighbor)));
     }
 
     #[test]
