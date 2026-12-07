@@ -4,6 +4,7 @@ pub mod block;
 pub mod chunk;
 pub mod chunk_codec;
 pub mod item;
+pub mod game_mode;
 pub mod manager;
 pub mod manifest;
 pub mod metadata;
@@ -21,6 +22,7 @@ pub mod fs_storage;
 pub use block::Block;
 pub use chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
 pub use item::{item_definition, ItemDefinition, ItemId, ItemStack, ItemStackError, ITEM_DEFINITIONS};
+pub use game_mode::{GameMode, GameModeCapabilities, InvalidGameMode};
 pub use chunk_codec::{
     ChunkCodecError, CHUNK_BLOCK_COUNT, CHUNK_ENCODED_SIZE, CHUNK_FORMAT_VERSION, CHUNK_HEADER_SIZE,
 };
