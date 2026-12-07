@@ -236,8 +236,8 @@ impl GameSession {
         Ok(snapshot)
     }
 
-    /// Builds an atomic world snapshot using stable content keys for inventory.
-    /// Use this path for all new saves; the legacy method remains for v2 migration.
+    /// Builds an atomic world snapshot using stable content keys for chunks and inventory.
+    /// Use this path for all new saves; the legacy method remains for explicit migration.
     pub fn build_atomic_save_snapshot_stable(
         &self,
         metadata: &WorldMetadata,
