@@ -496,6 +496,42 @@ mod tests {
         assert_eq!(inventory, original_inventory);
     }
 
+
+    #[test]
+    fn block_inventory_bridge_uses_stable_item_keys_and_preserves_hotbar() {
+        let content = crate::BaseGameContent::new();
+        let mut slots = [(Block::AIR, 0); CRAFTING_INVENTORY_SLOTS];
+        slots[0] = (Block::STONE, 12);
+        slots[4] = (Block::DIRT, 3);
+        let inventory = ContentInventory::from_block_slots(slots, 4, &content.blocks, &content.items).unwrap();
+        assert_eq!(inventory.slot(0).unwrap().item.as_str(), "rustoria:stone");
+        assert_eq!(inventory.slot(4).unwrap().item.as_str(), "rustoria:dirt");
+        assert_eq!(inventory.selected_hotbar(), 4);
+        let (restored, selected) = inventory.to_block_slots(&content.blocks, &content.items).unwrap();
+        assert_eq!(restored, slots);
+        assert_eq!(selected, 4);
+    }
+
+    #[test]
+    fn block_inventory_bridge_rejects_non_block_items_without_data_loss() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory.insert_registered(key("rustoria:stick"), 2, &content.items).unwrap();
+        assert_eq!(inventory.to_block_slots(&content.blocks, &content.items), Err(ItemRegistryError::NonBlockItem));
+    }
+
+    #[test]
+    fn content_inventory_snapshot_validates_registry_and_stack_limits() {
+        let content = crate::BaseGameContent::new();
+        let mut slots: [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS] = std::array::from_fn(|_| None);
+        slots[0] = Some(CraftingStack { item: key("rustoria:stick"), count: 4 });
+        let restored = ContentInventory::from_snapshot(slots.clone(), 2, &content.items).unwrap();
+        assert_eq!(restored.slot(0).unwrap().count, 4);
+        assert_eq!(restored.selected_hotbar(), 2);
+        slots[0] = Some(CraftingStack { item: key("rustoria:missing"), count: 1 });
+        assert_eq!(ContentInventory::from_snapshot(slots, 2, &content.items), Err(ItemRegistryError::UnknownItem));
+    }
+
     #[test]
     fn recipes_reject_unknown_items_and_unbounded_ingredients() {
         let mut registry = ItemRegistry::new();
