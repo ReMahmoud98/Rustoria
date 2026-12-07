@@ -37,6 +37,7 @@ public final class GlesPreviewActivity extends Activity {
     private TextView pausePanel;
     private TextView crosshair;
     private boolean framePumpActive;
+    private boolean storageUnavailable;
     private float lastX;
     private float lastY;
     private final Choreographer.FrameCallback framePump = new Choreographer.FrameCallback() {
@@ -155,6 +156,7 @@ public final class GlesPreviewActivity extends Activity {
         try {
             return new WorldDocumentStorage(this, Uri.parse(tree), "main");
         } catch (IOException | RuntimeException error) {
+            storageUnavailable = true;
             publishTelemetry("Shared world storage unavailable: " + error.getClass().getSimpleName());
             return null;
         }
@@ -579,6 +581,15 @@ public final class GlesPreviewActivity extends Activity {
         public void onSurfaceCreated(GL10 gl, EGLConfig config) {
             // A recreated EGL context invalidates every old GPU object.
             if (terrain != null) terrain.close();
+            program = 0;
+            if (storageUnavailable) {
+                terrain = null;
+                telemetrySink.accept("Choose a valid shared storage folder before opening a saved world.");
+                return;
+            }
+            if (storage == null) {
+                telemetrySink.accept("No shared storage selected · this session is temporary and will not persist.");
+            }
             try {
                 terrain = storage != null
                         ? new NativeTerrainBridge(0x525553544F524941L, storage)
@@ -660,8 +671,7 @@ public final class GlesPreviewActivity extends Activity {
         @Override
         public void onDrawFrame(GL10 gl) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
-            if (program == 0) return;
-            if (terrain == null) terrain = new NativeTerrainBridge(0x525553544F524941L);
+            if (program == 0 || terrain == null) return;
 
             long now = System.nanoTime();
             long currentVsyncSequence = vsyncSequence;
