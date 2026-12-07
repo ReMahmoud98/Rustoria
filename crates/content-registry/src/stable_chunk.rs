@@ -1,0 +1,304 @@
+//! Stable-key chunk codec for worlds containing mod-provided blocks.
+//!
+//! Each chunk stores a sorted content-key dictionary plus compact u16 indices.
+//! Runtime block IDs are never persisted, so mod registration order cannot
+//! silently change the meaning of saved terrain.
+
+#![forbid(unsafe_code)]
+
+use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH};
+use rustoria_world::{Block, Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub const STABLE_CHUNK_VERSION: u16 = 1;
+pub const STABLE_CHUNK_BLOCK_COUNT: usize = CHUNK_WIDTH * CHUNK_HEIGHT * CHUNK_DEPTH;
+const MAGIC: &[u8; 4] = b"RSCK";
+const HEADER_SIZE: usize = 4 + 2 + 4 + 4 + 4 + 2;
+const CHECKSUM_SIZE: usize = 4;
+pub const MAX_STABLE_CHUNK_SIZE: usize = HEADER_SIZE
+    + STABLE_CHUNK_BLOCK_COUNT * (1 + MAX_CONTENT_KEY_LENGTH)
+    + STABLE_CHUNK_BLOCK_COUNT * 2
+    + CHECKSUM_SIZE;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StableChunkError {
+    InvalidLength,
+    InvalidMagic,
+    UnsupportedVersion,
+    InvalidBlockCount,
+    InvalidDictionaryCount,
+    InvalidKey,
+    InvalidDictionaryOrder,
+    InvalidDictionaryIndex,
+    UnknownContentKey,
+    UnknownBlockId(u16),
+    InvalidChecksum,
+}
+
+/// Encodes a chunk using stable content keys, independent of runtime ID order.
+pub fn encode_stable_chunk(
+    chunk: &Chunk,
+    registry: &BlockRegistry,
+) -> Result<Vec<u8>, StableChunkError> {
+    let mut block_keys = Vec::with_capacity(STABLE_CHUNK_BLOCK_COUNT);
+    let mut unique_keys = BTreeSet::new();
+
+    for y in 0..CHUNK_HEIGHT {
+        for z in 0..CHUNK_DEPTH {
+            for x in 0..CHUNK_WIDTH {
+                let block = chunk.get(x, y, z).ok_or(StableChunkError::InvalidBlockCount)?;
+                let key = registry
+                    .key_for(block)
+                    .cloned()
+                    .ok_or(StableChunkError::UnknownBlockId(block.0))?;
+                unique_keys.insert(key.clone());
+                block_keys.push(key);
+            }
+        }
+    }
+
+    if unique_keys.is_empty() || unique_keys.len() > u16::MAX as usize {
+        return Err(StableChunkError::InvalidDictionaryCount);
+    }
+
+    let dictionary: Vec<ContentKey> = unique_keys.into_iter().collect();
+    let indices: BTreeMap<ContentKey, u16> = dictionary
+        .iter()
+        .enumerate()
+        .map(|(index, key)| (key.clone(), index as u16))
+        .collect();
+
+    let mut bytes = Vec::with_capacity(
+        HEADER_SIZE + dictionary.len() * (1 + 16) + STABLE_CHUNK_BLOCK_COUNT * 2 + CHECKSUM_SIZE,
+    );
+    bytes.extend_from_slice(MAGIC);
+    bytes.extend_from_slice(&STABLE_CHUNK_VERSION.to_le_bytes());
+    bytes.extend_from_slice(&chunk.position().x.to_le_bytes());
+    bytes.extend_from_slice(&chunk.position().z.to_le_bytes());
+    bytes.extend_from_slice(&(STABLE_CHUNK_BLOCK_COUNT as u32).to_le_bytes());
+    bytes.extend_from_slice(&(dictionary.len() as u16).to_le_bytes());
+
+    for key in &dictionary {
+        let raw = key.as_str().as_bytes();
+        if raw.is_empty() || raw.len() > MAX_CONTENT_KEY_LENGTH {
+            return Err(StableChunkError::InvalidKey);
+        }
+        bytes.push(raw.len() as u8);
+        bytes.extend_from_slice(raw);
+    }
+
+    for key in block_keys {
+        let index = indices
+            .get(&key)
+            .copied()
+            .ok_or(StableChunkError::InvalidDictionaryIndex)?;
+        bytes.extend_from_slice(&index.to_le_bytes());
+    }
+
+    let checksum = checksum32(&bytes);
+    bytes.extend_from_slice(&checksum.to_le_bytes());
+    if bytes.len() > MAX_STABLE_CHUNK_SIZE {
+        return Err(StableChunkError::InvalidLength);
+    }
+    Ok(bytes)
+}
+
+/// Decodes a stable-key chunk against the active registry.
+///
+/// Unknown keys fail closed; no numeric-ID fallback or substitution is used.
+pub fn decode_stable_chunk(
+    bytes: &[u8],
+    registry: &BlockRegistry,
+) -> Result<Chunk, StableChunkError> {
+    if bytes.len() < HEADER_SIZE + 1 + STABLE_CHUNK_BLOCK_COUNT * 2 + CHECKSUM_SIZE
+        || bytes.len() > MAX_STABLE_CHUNK_SIZE
+    {
+        return Err(StableChunkError::InvalidLength);
+    }
+    if &bytes[..4] != MAGIC {
+        return Err(StableChunkError::InvalidMagic);
+    }
+    let version = u16::from_le_bytes([bytes[4], bytes[5]]);
+    if version != STABLE_CHUNK_VERSION {
+        return Err(StableChunkError::UnsupportedVersion);
+    }
+
+    let position = ChunkPosition {
+        x: i32::from_le_bytes(bytes[6..10].try_into().map_err(|_| StableChunkError::InvalidLength)?),
+        z: i32::from_le_bytes(bytes[10..14].try_into().map_err(|_| StableChunkError::InvalidLength)?),
+    };
+    let block_count = u32::from_le_bytes(
+        bytes[14..18]
+            .try_into()
+            .map_err(|_| StableChunkError::InvalidLength)?,
+    ) as usize;
+    if block_count != STABLE_CHUNK_BLOCK_COUNT {
+        return Err(StableChunkError::InvalidBlockCount);
+    }
+    let dictionary_count = u16::from_le_bytes([bytes[18], bytes[19]]) as usize;
+    if dictionary_count == 0 || dictionary_count > STABLE_CHUNK_BLOCK_COUNT {
+        return Err(StableChunkError::InvalidDictionaryCount);
+    }
+
+    let payload_end = bytes.len() - CHECKSUM_SIZE;
+    let stored_checksum = u32::from_le_bytes(
+        bytes[payload_end..]
+            .try_into()
+            .map_err(|_| StableChunkError::InvalidLength)?,
+    );
+    if checksum32(&bytes[..payload_end]) != stored_checksum {
+        return Err(StableChunkError::InvalidChecksum);
+    }
+
+    let mut cursor = HEADER_SIZE;
+    let mut dictionary = Vec::with_capacity(dictionary_count);
+    let mut previous: Option<ContentKey> = None;
+    for _ in 0..dictionary_count {
+        let key_len = *bytes.get(cursor).ok_or(StableChunkError::InvalidLength)? as usize;
+        cursor += 1;
+        if key_len == 0
+            || key_len > MAX_CONTENT_KEY_LENGTH
+            || cursor
+                .checked_add(key_len)
+                .map_or(true, |end| end > payload_end)
+        {
+            return Err(StableChunkError::InvalidKey);
+        }
+        let raw = std::str::from_utf8(&bytes[cursor..cursor + key_len])
+            .map_err(|_| StableChunkError::InvalidKey)?;
+        cursor += key_len;
+        let key = ContentKey::new(raw.to_owned()).map_err(|_| StableChunkError::InvalidKey)?;
+        if previous.as_ref().is_some_and(|prior| prior >= &key) {
+            return Err(StableChunkError::InvalidDictionaryOrder);
+        }
+        if registry.get(&key).is_none() {
+            return Err(StableChunkError::UnknownContentKey);
+        }
+        previous = Some(key.clone());
+        dictionary.push(key);
+    }
+
+    let expected_indices_size = block_count
+        .checked_mul(2)
+        .ok_or(StableChunkError::InvalidLength)?;
+    if cursor.checked_add(expected_indices_size) != Some(payload_end) {
+        return Err(StableChunkError::InvalidLength);
+    }
+
+    let mut blocks = Vec::with_capacity(STABLE_CHUNK_BLOCK_COUNT);
+    for pair in bytes[cursor..payload_end].chunks_exact(2) {
+        let index = u16::from_le_bytes([pair[0], pair[1]]) as usize;
+        let key = dictionary
+            .get(index)
+            .ok_or(StableChunkError::InvalidDictionaryIndex)?;
+        let definition = registry
+            .get(key)
+            .ok_or(StableChunkError::UnknownContentKey)?;
+        blocks.push(definition.runtime_id);
+    }
+
+    Chunk::from_blocks(position, blocks).ok_or(StableChunkError::InvalidBlockCount)
+}
+
+fn checksum32(bytes: &[u8]) -> u32 {
+    let mut hash = 0x811c9dc5u32;
+    for byte in bytes {
+        hash ^= *byte as u32;
+        hash = hash.wrapping_mul(0x01000193);
+    }
+    hash
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn registry_with_mods(order: &[&str]) -> BlockRegistry {
+        let mut registry = BlockRegistry::new();
+        for name in order {
+            registry
+                .register_mod_block(
+                    ContentKey::new(format!("example:{name}")).unwrap(),
+                    true,
+                    true,
+                    0,
+                )
+                .unwrap();
+        }
+        registry
+    }
+
+    #[test]
+    fn stable_chunk_round_trip_preserves_world_position_and_mod_blocks() {
+        let registry = registry_with_mods(&["ruby", "sapphire"]);
+        let ruby = registry
+            .get(&ContentKey::new("example:ruby").unwrap())
+            .unwrap()
+            .runtime_id;
+        let mut chunk = Chunk::new(ChunkPosition { x: -7, z: 12 });
+        chunk.set(0, 0, 0, Block::BEDROCK);
+        chunk.set(2, 10, 3, ruby);
+
+        let bytes = encode_stable_chunk(&chunk, &registry).unwrap();
+        let decoded = decode_stable_chunk(&bytes, &registry).unwrap();
+        assert_eq!(decoded.position(), chunk.position());
+        assert_eq!(decoded.get(0, 0, 0), Some(Block::BEDROCK));
+        assert_eq!(decoded.get(2, 10, 3), Some(ruby));
+        assert!(!decoded.is_dirty());
+    }
+
+    #[test]
+    fn stable_chunk_bytes_do_not_depend_on_mod_registration_order() {
+        let first_registry = registry_with_mods(&["ruby", "sapphire"]);
+        let second_registry = registry_with_mods(&["sapphire", "ruby"]);
+        let ruby_key = ContentKey::new("example:ruby").unwrap();
+        let sapphire_key = ContentKey::new("example:sapphire").unwrap();
+        let first_ruby = first_registry.get(&ruby_key).unwrap().runtime_id;
+        let first_sapphire = first_registry.get(&sapphire_key).unwrap().runtime_id;
+        let second_ruby = second_registry.get(&ruby_key).unwrap().runtime_id;
+        let second_sapphire = second_registry.get(&sapphire_key).unwrap().runtime_id;
+
+        let mut first = Chunk::new(ChunkPosition { x: 3, z: -4 });
+        first.set(1, 5, 2, first_ruby);
+        first.set(8, 9, 7, first_sapphire);
+        let mut second = Chunk::new(ChunkPosition { x: 3, z: -4 });
+        second.set(1, 5, 2, second_ruby);
+        second.set(8, 9, 7, second_sapphire);
+
+        assert_eq!(
+            encode_stable_chunk(&first, &first_registry).unwrap(),
+            encode_stable_chunk(&second, &second_registry).unwrap()
+        );
+    }
+
+    #[test]
+    fn stable_chunk_rejects_unknown_runtime_ids_and_content_keys() {
+        let source_registry = registry_with_mods(&["ruby"]);
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        chunk.set(0, 0, 0, Block(60_000));
+        assert_eq!(
+            encode_stable_chunk(&chunk, &source_registry),
+            Err(StableChunkError::UnknownBlockId(60_000))
+        );
+
+        let ruby = source_registry.get(&ContentKey::new("example:ruby").unwrap()).unwrap().runtime_id;
+        chunk.set(0, 0, 0, ruby);
+        let bytes = encode_stable_chunk(&chunk, &source_registry).unwrap();
+        assert_eq!(
+            decode_stable_chunk(&bytes, &BlockRegistry::new()),
+            Err(StableChunkError::UnknownContentKey)
+        );
+    }
+
+    #[test]
+    fn stable_chunk_rejects_corrupt_checksum() {
+        let registry = BlockRegistry::new();
+        let chunk = Chunk::new(ChunkPosition::default());
+        let mut bytes = encode_stable_chunk(&chunk, &registry).unwrap();
+        bytes[HEADER_SIZE] ^= 1;
+        assert_eq!(
+            decode_stable_chunk(&bytes, &registry),
+            Err(StableChunkError::InvalidChecksum)
+        );
+    }
+}
