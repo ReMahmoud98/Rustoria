@@ -147,6 +147,22 @@ mod tests {
     }
 
     #[test]
+    fn legacy_terrain_algorithm_metadata_remains_decodable() {
+        let mut bytes = WorldMetadata::default_for_seed(42).to_bytes();
+        bytes[6..8]
+            .copy_from_slice(&LEGACY_TERRAIN_ALGORITHM_VERSION.to_le_bytes());
+        let decoded = WorldMetadata::from_bytes(&bytes).unwrap();
+        assert_eq!(
+            decoded.terrain_algorithm_version,
+            LEGACY_TERRAIN_ALGORITHM_VERSION
+        );
+        assert_eq!(
+            WorldMetadata::from_bytes(&decoded.to_bytes()),
+            Ok(decoded)
+        );
+    }
+
+    #[test]
     fn metadata_has_a_fixed_size_and_magic_header() {
         let bytes = WorldMetadata::default_for_seed(1).to_bytes();
         assert_eq!(bytes.len(), WORLD_METADATA_SIZE);
