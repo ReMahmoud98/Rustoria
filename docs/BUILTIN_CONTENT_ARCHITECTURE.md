@@ -1,0 +1,29 @@
+# Rustoria built-in content architecture
+
+## Product decision
+
+Rustoria is a self-contained game. External mods, executable packages, WASM modules, mod manifests, runtime mod permissions, and mod loaders are not part of the product roadmap. Gameplay behavior and the content catalogue are authored in Rust, compiled with the game, and versioned with the engine.
+
+## Runtime ownership
+
+- `rustoria-world` owns compact runtime block IDs and world/chunk state.
+- `rustoria-content-registry` owns stable namespaced content keys, block definitions, materials, item definitions, recipes, and stable save codecs.
+- `rustoria-gameplay` owns player interaction, inventory, crafting transactions, survival rules, and deterministic gameplay state.
+- `rustoria-engine` composes the registries and gameplay systems into one authoritative session.
+- Android code remains a platform adapter for lifecycle, document-picker/SAF, JNI ownership, and graphics-surface operations.
+
+## Stable identity and saves
+
+Runtime numeric IDs are compact implementation details. Persisted worlds and inventories must use stable `rustoria:` content keys. The range beginning at `LEGACY_EXTERNAL_BLOCK_ID_START` is reserved only for recognizing older external-content IDs during explicit migration. New runtime content registration rejects non-Rustoria namespaces and IDs in that legacy range. Unknown legacy keys must not be silently substituted or cause destructive rewrites.
+
+## Adding new content
+
+New blocks, items, recipes, entities, biomes, structures, sounds, and progression rules are added as Rust source in the appropriate crate. Each addition must include stable IDs, bounded data, validation, deterministic behavior where applicable, and save/reload tests. Texture and audio assets must be original or appropriately licensed; no third-party game assets are copied.
+
+## Optional future customization
+
+If user customization becomes necessary, consider schema-validated, non-executable data packs only. They may select from approved definitions and values; they cannot ship native code, WASM, scripts, or arbitrary host calls. This is not an active implementation requirement.
+
+## Current implementation checkpoint
+
+The active workspace excludes the former mod API, manifest, and loader crates. Their directories are retained outside the active workspace as historical source until a dedicated deletion and migration review. The content registry now rejects external namespaces for new runtime block registration and contains the first compiled-in item/recipe catalogue. Engine startup wiring and comprehensive content coverage remain unfinished and must not be represented as complete.
