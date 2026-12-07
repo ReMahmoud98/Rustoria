@@ -135,7 +135,7 @@ mod tests {
             assert!(!recipe.key.is_empty());
             assert!(!recipe.display_name.is_empty());
             assert!(recipe.ingredient_count > 0);
-            assert!(recipe.ingredient_count as usize <= recipe.ingredients.len());
+            assert!(usize::from(recipe.ingredient_count) <= recipe.ingredients.len());
             assert!(RECIPE_DEFINITIONS[index + 1..]
                 .iter()
                 .all(|other| other.id != recipe.id));
