@@ -618,7 +618,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn selected_content_stack_can_be_consumed_without_block_conversion() {
         let content = crate::BaseGameContent::new();
@@ -626,7 +625,10 @@ mod tests {
         inventory
             .insert_registered(key("rustoria:stick"), 2, &content.items)
             .unwrap();
-        assert_eq!(inventory.selected_stack().unwrap().item.as_str(), "rustoria:stick");
+        assert_eq!(
+            inventory.selected_stack().unwrap().item.as_str(),
+            "rustoria:stick"
+        );
         inventory.consume_selected().unwrap();
         assert_eq!(inventory.selected_stack().unwrap().count, 1);
         inventory.consume_selected().unwrap();
