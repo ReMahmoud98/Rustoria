@@ -25,7 +25,7 @@ This checklist tracks implementation work before the next dedicated validation p
 - [x] Harden player collision with bounded movement substeps and solid unloaded-chunk/world-height boundaries (swept continuous collision remains a later optimization).
 - [ ] Add block-selection outline data and interaction cooldown / reach configuration.
 - [ ] Add block face material/texture IDs and generated atlas UV metadata.
-- [x] Add initial Rust item definitions and bounded deterministic recipe registry (not yet wired to inventory/crafting UI or persistence).
+- [x] Add initial Rust item definitions and bounded deterministic recipe registry; session-level crafting now uses the authoritative content inventory, while Android crafting controls and in-progress grid persistence remain outstanding.
 - [ ] Add world session save/load integration with existing transactional persistence; extend the generation manifest transaction to stage, verify and publish player state atomically with metadata/chunks.
 - [x] Add versioned player, inventory, survival-state serialization with validation and checksum (not yet included in the world generation transaction).
 - [ ] Keep all game behavior in compiled-in Rust systems; no WASM runtime is planned.
