@@ -128,7 +128,11 @@ impl WorldRules {
         }
         Ok(Self {
             game_mode,
-            difficulty: if hardcore { Difficulty::Hard } else { difficulty },
+            difficulty: if hardcore {
+                Difficulty::Hard
+            } else {
+                difficulty
+            },
             hardcore,
             life_state: WorldLifeState::Active,
         })
@@ -242,9 +246,8 @@ impl WorldRules {
             1 => true,
             value => return Err(WorldRulesError::InvalidHardcoreFlag { value }),
         };
-        let life_state = WorldLifeState::try_from(bytes[8]).map_err(|error| {
-            WorldRulesError::InvalidLifeState { value: error.value }
-        })?;
+        let life_state = WorldLifeState::try_from(bytes[8])
+            .map_err(|error| WorldRulesError::InvalidLifeState { value: error.value })?;
         if hardcore && game_mode != GameMode::Survival {
             return Err(WorldRulesError::HardcoreRequiresSurvival);
         }
@@ -342,10 +345,7 @@ mod tests {
             rules.set_difficulty(Difficulty::Normal),
             Err(WorldRulesError::HardcoreDifficultyLocked)
         );
-        assert_eq!(
-            WorldRules::from_bytes(&rules.to_bytes()),
-            Ok(rules)
-        );
+        assert_eq!(WorldRules::from_bytes(&rules.to_bytes()), Ok(rules));
     }
 
     #[test]
@@ -369,7 +369,10 @@ mod tests {
 
         let mut bad_magic = bytes;
         bad_magic[0] = b'X';
-        assert_eq!(WorldRules::from_bytes(&bad_magic), Err(WorldRulesError::InvalidMagic));
+        assert_eq!(
+            WorldRules::from_bytes(&bad_magic),
+            Err(WorldRulesError::InvalidMagic)
+        );
 
         let mut bad_hardcore = bytes;
         bad_hardcore[7] = 2;
