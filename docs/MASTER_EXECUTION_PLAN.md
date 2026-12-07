@@ -582,3 +582,9 @@ Commits: `822f1fe`, `fc4329d`, `ffd5b98`, and `93b06fa`.
 Commits: `5f0dd37`, `58762dd`, `27160ad`, and `7f59b59`.
 
 No tests or builds were run.
+
+
+- Added `ModRegistry::register_package`: the bounded manifest is decoded and the supplied WASM library passes the policy gate before the manifest enters the registry. This is still not archive extraction, signature verification, or code execution.
+- Added source coverage asserting that a rejected library leaves the registry unchanged.
+
+Commits: `7ecd167` and `2fc4d59`.
