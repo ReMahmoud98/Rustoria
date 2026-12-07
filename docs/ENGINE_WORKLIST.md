@@ -565,3 +565,14 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 
 
 **Latest integrated gameplay/world checkpoint:** CI run `47779282727` passed Rust formatting, workspace check, Clippy and all tests, including worldless native sessions, stable-key chunk/player save/restore, legacy numeric-ID migration, hotbar reporting, biome/ore/tree generation and runtime world restoration. Android JVM/Java compilation, ARMv7/x86_64 native builds and JNI/ELF checks also passed. APK packaging was skipped.
+
+
+## CI failure triage and source corrections (2026-12-07)
+
+The first CI run on commit `52a0a4343fcb7b5826b3fd366942d8f74ce583b9` was `47783850542`. It exposed three independent source failures:
+
+- Android Java compilation: the static `TerrainRenderer` referenced the outer Activity's `storageUnavailable` field. The state is now passed explicitly into the renderer constructor and stored there.
+- Rust compilation: `commit_current_world` called the snapshot builder without its required `WorldMetadata` argument and called a removed revision-acknowledgement method. It now supplies the session-pinned metadata and uses `TerrainRuntime::mark_chunk_saved`, which validates the saved revision before clearing dirty state.
+- Rust formatting: applied the exact rustfmt changes reported by the failed CI log across the affected engine/world source files, including the new import grouping.
+
+Corrections were committed on the existing Draft PR branch. No APK packaging, emulator run, device test, or manual validation was started. These source corrections are not marked validated until a subsequent CI run provides observed results.
