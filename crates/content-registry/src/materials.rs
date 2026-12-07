@@ -1,5 +1,5 @@
 //! Deterministic block materials and texture-atlas metadata.
-//! Pixel assets are supplied by original Rustoria content packs; this crate
+//! Pixel assets are supplied by the original asset pipeline; this crate
 //! only validates identifiers and computes stable atlas coordinates.
 
 #![forbid(unsafe_code)]
@@ -248,6 +248,14 @@ impl MaterialRegistry {
     pub fn material(&self, block_key: &ContentKey) -> Option<&BlockMaterial> {
         self.materials.get(block_key)
     }
+    pub fn textures(&self) -> impl Iterator<Item = (&ContentKey, AtlasRegion)> {
+        self.textures.iter().map(|(key, region)| (key, *region))
+    }
+
+    pub fn materials(&self) -> impl Iterator<Item = (&ContentKey, &BlockMaterial)> {
+        self.materials.iter()
+    }
+
     pub fn texture_count(&self) -> usize {
         self.textures.len()
     }
