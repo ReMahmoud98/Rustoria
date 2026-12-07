@@ -6,6 +6,8 @@
 #![forbid(unsafe_code)]
 
 use crate::items::{ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient};
+use crate::materials::{register_base_materials, MaterialRegistry};
+use crate::BlockRegistry;
 use crate::ContentKey;
 
 /// Registers the original base-game item catalogue and its starter recipes.
@@ -53,5 +55,63 @@ mod tests {
         assert_eq!(registry.recipe_count(), 2);
         assert!(registry.recipe(&key("recipe_planks_from_log")).is_some());
         assert!(registry.recipe(&key("recipe_sticks_from_planks")).is_some());
+    }
+}
+
+
+/// Complete immutable-at-runtime catalogue compiled into the base game.
+pub struct BaseGameContent {
+    pub blocks: BlockRegistry,
+    pub materials: MaterialRegistry,
+    pub items: ItemRegistry,
+}
+
+impl BaseGameContent {
+    /// Constructs the complete built-in catalogue. All definitions are static
+    /// Rust source, so registration failures indicate a programmer error.
+    pub fn new() -> Self {
+        let mut materials = MaterialRegistry::new();
+        register_base_materials(&mut materials)
+            .expect("compiled-in base-game materials must be valid");
+
+        let mut items = ItemRegistry::new();
+        register_base_game_items(&mut items)
+            .expect("compiled-in base-game items and recipes must be valid");
+        for (_, item) in items.items() {
+            assert!(
+                materials.atlas_region(&item.texture_key).is_some(),
+                "every compiled-in item texture must exist in the base atlas"
+            );
+        }
+
+        Self {
+            blocks: BlockRegistry::new(),
+            materials,
+            items,
+        }
+    }
+}
+
+impl Default for BaseGameContent {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod catalogue_tests {
+    use super::*;
+
+    #[test]
+    fn complete_base_catalogue_has_resolved_textures_and_stable_content() {
+        let content = BaseGameContent::new();
+        assert_eq!(content.blocks.len(), 10);
+        assert_eq!(content.materials.texture_count(), 11);
+        assert_eq!(content.materials.material_count(), 9);
+        assert_eq!(content.items.item_count(), 11);
+        assert_eq!(content.items.recipe_count(), 2);
+        for (_, item) in content.items.items() {
+            assert!(content.materials.atlas_region(&item.texture_key).is_some());
+        }
     }
 }
