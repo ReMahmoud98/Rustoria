@@ -1023,6 +1023,16 @@ mod tests {
     }
 
     #[test]
+    fn pickaxe_ids_extend_the_frozen_catalogue_without_shifting_raw_resources() {
+        let content = crate::BaseGameContent::new();
+        assert_eq!(content.items.presentation_index(&key("rustoria:raw_coal")), Some(12));
+        assert_eq!(content.items.presentation_index(&key("rustoria:raw_iron")), Some(13));
+        assert_eq!(content.items.presentation_index(&key("rustoria:iron_pickaxe")), Some(14));
+        assert_eq!(content.items.presentation_index(&key("rustoria:stone_pickaxe")), Some(15));
+        assert_eq!(content.items.presentation_index(&key("rustoria:wooden_pickaxe")), Some(16));
+    }
+
+    #[test]
     fn inventory_stack_moves_and_splits_are_bounded_and_atomic() {
         let content = crate::BaseGameContent::new();
         let mut inventory = ContentInventory::new();
