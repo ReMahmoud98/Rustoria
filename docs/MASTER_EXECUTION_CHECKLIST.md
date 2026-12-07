@@ -76,8 +76,8 @@
 
 ## Phase 1 — One authoritative world/session and durable persistence
 
-- [ ] Define one authoritative world/session state; rendering, simulation, and persistence must consume the same state.
-- [ ] Connect generated/edited chunks to the authoritative world manager rather than maintaining disconnected render-only and save-only copies.
+- [x] Define one authoritative world/session state; rendering, simulation, and persistence must consume the same state.
+- [x] Connect generated/edited chunks to the authoritative world manager rather than maintaining disconnected render-only and save-only copies.
 - [ ] Define stable world identity, metadata, seed, generator version, game mode, difficulty, and world format version.
 - [ ] Implement transactional chunk/world writes and safe recovery from interrupted writes.
 - [ ] Persist player position, rotation, health, hunger, inventory, selected hotbar slot, game rules, and world time.
@@ -86,6 +86,20 @@
 - [ ] Integrate Android SAF/document-tree access without blocking the render thread.
 - [ ] Add round-trip, interrupted-write, corruption, migration, and Android storage tests.
 
+### Phase 1 implementation progress
+
+- [x] `TerrainRuntime` now owns one `WorldSession` and no separate `World`; `NativeTerrainSession` exposes that same session through owner-thread accessors.
+- [x] Added `TerrainRuntime::from_session` and `NativeTerrainSession::from_session` so a loaded session can be attached without cloning the authoritative world.
+- [x] Generation inserts, block edits, and immutable mesh snapshots now use the same session-owned `World`.
+- [x] Ordinary streaming and memory-pressure eviction remove transient mesh/streaming state only; authoritative chunks are retained up to the existing 512-chunk snapshot safety cap.
+- [x] Returning to a previously visited coordinate reuses the existing session chunk and rebuilds its mesh instead of generating over player edits.
+- [x] Routed legacy per-file dirty-chunk saves and save acknowledgements through `WorldSession`, while keeping the generation-manifest snapshot format intact.
+- [x] Added regression coverage for session chunk reuse, edit preservation across stream eviction/re-entry, and removal of pending mesh work.
+- [ ] Implement manifest-first open with legacy import only when the manifest is absent; a corrupt manifest must remain a hard recovery error.
+- [ ] Connect SAF-backed session open/save and the existing `WorldSaveQueue` to an off-render-thread storage worker. No normal gameplay save is wired to the Android UI yet.
+
+- Implementation commits for this increment: `29b45a5` (legacy save/acknowledgement through `WorldSession`), `509981f` (runtime session ownership), `985c455` (authoritative chunk retention), `9af7c11` (native session attachment), `2ecaea0` (borrow-safe generation dispatch), `1042851` / `fd41851` (reuse/eviction regression tests), `f5e1708` (mesh queue removal), and follow-up formatting fixes.
+- Validation: run `47856311145` on `fd41851` has passed Rust formatting, workspace check, Clippy, and all Rust tests; Android storage JVM tests have passed. ARMv7/x86_64 native ABI and JNI/ELF checks are still running. Earlier run `47855735990` on `1042851` passed both Android native ABI builds and JNI/ELF checks. APK packaging has remained skipped.
 ## Phase 2 — Playable runtime loop and interaction
 
 - [ ] Establish a deterministic fixed-step simulation loop separated from rendering.
@@ -190,6 +204,6 @@
 
 ## Current execution pointer
 
-**Next exact work:** continue Phase 1 by refactoring `TerrainRuntime` to consume the authoritative `WorldSession` instead of owning a second `World`, using the new `insert_chunk_with_impact` and `edit_block_with_impact` APIs; update `NativeTerrainSession` to own exactly one `WorldSession`; preserve authoritative chunk data during ordinary stream eviction and reuse existing chunks when they re-enter view; then add same-world edit/mesh/save/reopen tests. Complete the remaining Phase 0 unsafe/allocation/TODO audit alongside this work. After the single-world runtime is proven, implement manifest-first open with legacy import only when no manifest exists, then connect the existing `WorldSaveQueue` to an off-render-thread storage worker. Do not create a third `World`, discard either persistence format, or begin further gameplay expansion before these tests pass.
+**Next exact work:** finish the Android ARMv7/x86_64 ABI and JNI/ELF validation for the single-world runtime increment. Then implement manifest-first session open, legacy import only when the manifest is genuinely absent, and hard recovery errors for corrupt manifests. Connect generation-manifest saves and the retained legacy compatibility path to the Android SAF adapters under one world-scoped transaction lock, then wire the existing `WorldSaveQueue` to an off-render-thread storage worker. Add round-trip and interrupted-save/reopen tests before connecting the world-list UI. Do not create a second `World`, discard either persistence format, or begin broad Phase 2 gameplay expansion before these persistence tests pass.
 
 **Current batch rule:** inspect first, document the ownership/persistence design, then implement a coherent group of Phase 1 tasks. Update this file after each coherent group and run the comprehensive validation suite once at the batch boundary. No intermediate APK packaging.
