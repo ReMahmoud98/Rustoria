@@ -399,6 +399,7 @@ public final class GlesPreviewActivity extends Activity {
             pausePressed.set(false);
             inventoryPressed.set(false);
             resumePressed.set(false);
+            pendingHotbarSlot.set(-1);
         }
 
         /** Runs on the GL thread before GLSurfaceView pauses its context. */
