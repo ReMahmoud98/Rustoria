@@ -485,3 +485,19 @@ The next PR check is expected to rerun formatting, workspace compilation, Clippy
 
 
 - Second CI cycle: workspace formatting passed; workspace check then found a test fixture declaring `source_registry` immutable before calling its mutating `register_mod_block` API. Changed that fixture binding to mutable in commit `d1040a1`. Clippy and Rust tests remain blocked behind successful workspace compilation.
+
+
+### Mod lifecycle, package validation, and crafting input hardening — 2026-12-07
+
+Source work added on `fix/saf-instrumentation-format-bounds`:
+- Mod runtime instance validation now requires an exact one-to-one match with registered manifests. Unknown, duplicate, and missing runtime instances are rejected before lifecycle callbacks begin.
+- Added registry-owned lifecycle dispatch that follows deterministic dependency-first order rather than caller-provided instance order. Callback failures stop subsequent dispatch and are returned to the caller.
+- Manifest validation now bounds version/target fields and dependency count, rejects direct self-dependencies, and validates each relative WASM path segment. Absolute paths, Windows separators/drive syntax, empty segments, dot segments, hidden path components, and non-portable path characters are rejected.
+- Shapeless recipe matching now rejects crafting-grid stacks that exceed the registered item's maximum stack size.
+
+Source commits:
+- `5f5893b` — dependency-ordered lifecycle dispatch and exact instance-set validation.
+- `714f949` — manifest path, field-size, and dependency validation hardening.
+- `7866c3b` — reject oversized crafting input stacks.
+
+These changes are source work only. Per the project execution rule, no formatting, compilation, Clippy, Rust tests, Android checks, emulator runs, device runs, or APK packaging were started during this work batch. The new source must be reviewed and integrated with the later full validation phase; WASM execution and Android sandboxing remain unimplemented.
