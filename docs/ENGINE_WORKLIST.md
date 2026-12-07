@@ -779,3 +779,5 @@ Status: the native gameplay path now uses ContentInventory for hotbar, mining, p
 - [x] Display short base-game item labels in hotbar/inventory cells instead of counts without item identity.
 - [ ] Replace the temporary Android label switch with a generated/versioned presentation table or texture metadata transport before expanding the base catalogue; the current renderer still uses text labels, not item sprites.
 - [ ] Connect the 3x3 crafting grid and inventory transfer actions to Android touch UI; the Rust session API and transactional recipe execution are implemented but not yet exposed as player-facing controls.
+
+- [x] Extract the starter HUD identity labels into a small Android presentation helper and add JVM unit coverage for all frozen base-game IDs plus unknown/empty IDs.
