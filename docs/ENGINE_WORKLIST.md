@@ -634,3 +634,14 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [x] Corrected the refresh-rate hysteresis test to respect its eight-stable-frame ramp-up and corrected the metadata test to use an actually unsupported terrain algorithm version.
 
 **Current gate:** source/CI checkpoint is green. Gameplay remains an early engine prototype; built-in content still needs inventory unification, catalogue fingerprinting, broader recipes/tools/entities/biomes, and integration into the actual Android gameplay renderer/UI.
+
+
+## CI checkpoint — catalogue fingerprint batch (2026-12-07)
+
+- [x] Run 1410 / commit 739b678a: formatting, workspace check, Clippy, and the full Rust workspace test suite passed.
+- [x] Android JVM storage transaction tests and SAF instrumentation compilation passed.
+- [x] Android ARMv7 and x86_64 native builds plus ELF/JNI export verification passed.
+- [x] Android smoke APK remained skipped; no APK was packaged and no device test was started.
+- [x] The built-in catalogue fingerprint is deterministic across registration order and changes when registered content changes.
+
+**Remaining save-compatibility work:** embed the fingerprint/version in world metadata, define mismatch and migration policy, then unify numeric gameplay inventory with the stable content-key item registry before expanding persisted item families.
