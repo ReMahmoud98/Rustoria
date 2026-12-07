@@ -698,3 +698,18 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [ ] Run formatting, workspace check, Clippy, and full Rust tests after this implementation batch. Android JVM/native ABI CI remains required after Rust integration; APK packaging and device testing remain deferred.
 
 **Current status:** source bridge committed as `6f611d45e24fe61ffb6ae5cffdd9d2253e7da77d`. This is a tested-in-source candidate pending CI; no test result is claimed yet. RPLY v4 is still not the automatic NativeTerrainSession save/load format.
+
+
+## Content inventory migration utilities (2026-12-07)
+
+- [x] Added a version-aware decode_content_player_save path for RPLY v2, v3, and v4. V2 numeric external block IDs require explicit mappings; v3 stable block IDs require registered placeable-item bindings; v4 preserves non-block items directly.
+- [x] Added regression coverage for explicit v2 migration, rejection of unmapped legacy IDs, v3 stable-block migration, and v4 non-block item preservation.
+- [x] Added selected-stack access and safe one-item consumption to ContentInventory, including empty-slot and final-item removal behavior.
+- [x] Run 1447 / commit 2bebb4c: Rust format/check/Clippy/full workspace tests passed for the version-aware migration decoder. APK packaging remained skipped.
+- [x] Run 1449 / commit ef50b54: Rust format/check/Clippy/full workspace tests passed; Android JVM storage/SAF tests passed; ARMv7 and x86_64 native builds and ELF/JNI checks passed. APK packaging remained skipped.
+- [ ] Integrate ContentInventory as the authoritative live GameSession inventory; migrate mining, placement, hotbar, HUD and save/load paths to it.
+- [ ] Wire the v4-aware committed load path into NativeTerrainSession and Android SAF world open/save. Preserve v2/v3 migration without coercing non-block items into blocks.
+- [ ] Keep renderer inventory transport compatible while adding stable item identity/texture presentation; the current HUD still reports legacy block IDs/counts.
+- [ ] APK, emulator instrumentation execution, physical ARMv7 gameplay, and performance/thermal validation remain separate gates.
+
+**Current status:** the migration utility and inventory stack primitives are CI-validated, but RPLY v4 is not yet the authoritative live gameplay inventory/save path. Do not mark the inventory integration complete until the native session and HUD consume the same ContentInventory.
