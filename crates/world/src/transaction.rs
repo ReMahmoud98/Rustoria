@@ -13,6 +13,8 @@ use crate::{
 /// Conservative in-memory limit for the current full-snapshot/session loader.
 /// The on-disk manifest may describe more chunks for future windowed streaming.
 pub const MAX_SNAPSHOT_CHUNKS: usize = 512;
+/// Bounds the combined encoded chunk payload held by a full snapshot transaction.
+pub const MAX_SNAPSHOT_TOTAL_CHUNK_BYTES: usize = 32 * 1024 * 1024;
 
 /// Loaded metadata, chunk payloads, and optional player-state bytes.
 type LoadedSnapshot = (WorldMetadata, Vec<Chunk>, Option<Vec<u8>>);
@@ -97,7 +99,17 @@ impl WorldSnapshot {
             let chunk = world
                 .get_chunk(position)
                 .ok_or(SnapshotBuildError::MissingChunk { position })?;
-            chunks.push((position, chunk.to_bytes()));
+            let bytes = chunk.to_bytes();
+            let total = checked_snapshot_chunk_total(
+                chunks.iter().map(|(_, bytes)| bytes.len()).sum(),
+                bytes.len(),
+            )
+            .map_err(|found| SnapshotBuildError::TotalChunkBytesExceeded {
+                found,
+                maximum: MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
+            })?;
+            let _ = total;
+            chunks.push((position, bytes));
         }
         Ok(Self {
             metadata: metadata.to_bytes().to_vec(),
@@ -111,6 +123,7 @@ impl WorldSnapshot {
 pub enum SnapshotBuildError {
     TooManyChunks { found: usize, maximum: usize },
     MissingChunk { position: ChunkPosition },
+    TotalChunkBytesExceeded { found: usize, maximum: usize },
 }
 
 #[derive(Debug, PartialEq)]
@@ -129,6 +142,7 @@ pub enum SnapshotCommitError<E> {
         found: usize,
         maximum: usize,
     },
+    TotalChunkBytesExceeded { found: usize, maximum: usize },
     GenerationNotIncreasing {
         committed: u64,
         requested: u64,
@@ -162,6 +176,7 @@ pub enum SnapshotLoadError<E> {
         found: usize,
         maximum: usize,
     },
+    TotalChunkBytesExceeded { found: usize, maximum: usize },
     MissingMetadata,
     MetadataDigestMismatch,
     MetadataDecode(WorldMetadataError),
@@ -178,6 +193,15 @@ pub enum SnapshotLoadError<E> {
     },
     MissingPlayerSnapshot,
     PlayerDigestMismatch,
+}
+
+fn checked_snapshot_chunk_total(current: usize, additional: usize) -> Result<usize, usize> {
+    let total = current.checked_add(additional).ok_or(usize::MAX)?;
+    if total > MAX_SNAPSHOT_TOTAL_CHUNK_BYTES {
+        Err(total)
+    } else {
+        Ok(total)
+    }
 }
 
 /// Stage and verify a complete generation, then publish its manifest as commit point.
@@ -206,6 +230,14 @@ fn commit_snapshot_inner<S: GenerationWorldStorage>(
         });
     }
     // Reject every bounded payload before creating generation-scoped files.
+    let mut total_chunk_bytes = 0usize;
+    for (_, bytes) in &snapshot.chunks {
+        total_chunk_bytes = checked_snapshot_chunk_total(total_chunk_bytes, bytes.len())
+            .map_err(|found| SnapshotCommitError::TotalChunkBytesExceeded {
+                found,
+                maximum: MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
+            })?;
+    }
     WorldMetadata::from_bytes(&snapshot.metadata).map_err(SnapshotCommitError::InvalidMetadata)?;
     if let Some(player) = snapshot.player.as_ref() {
         if player.is_empty() || player.len() > crate::MAX_PLAYER_SNAPSHOT_SIZE {
@@ -393,6 +425,7 @@ pub fn load_snapshot_bytes_for_manifest_with_player<S: GenerationWorldStorage>(
         WorldMetadata::from_bytes(&metadata_bytes).map_err(SnapshotLoadError::MetadataDecode)?;
 
     let mut chunks = Vec::with_capacity(manifest.chunks().len());
+    let mut total_chunk_bytes = 0usize;
     for entry in manifest.chunks() {
         let bytes = storage
             .read_generation_chunk(manifest.generation(), entry.position)
@@ -413,6 +446,11 @@ pub fn load_snapshot_bytes_for_manifest_with_player<S: GenerationWorldStorage>(
                 found,
             });
         }
+        total_chunk_bytes = checked_snapshot_chunk_total(total_chunk_bytes, bytes.len())
+            .map_err(|found| SnapshotLoadError::TotalChunkBytesExceeded {
+                found,
+                maximum: MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
+            })?;
         chunks.push((entry.position, bytes));
     }
 
@@ -484,6 +522,7 @@ fn load_snapshot_for_manifest_inner<S: GenerationWorldStorage>(
         WorldMetadata::from_bytes(&metadata_bytes).map_err(SnapshotLoadError::MetadataDecode)?;
 
     let mut chunks = Vec::with_capacity(manifest.chunks().len());
+    let mut total_chunk_bytes = 0usize;
     for entry in manifest.chunks() {
         let bytes = storage
             .read_generation_chunk(manifest.generation(), entry.position)
@@ -495,6 +534,11 @@ fn load_snapshot_for_manifest_inner<S: GenerationWorldStorage>(
             .validate_chunk(entry.position, &bytes)
             .map_err(|_| SnapshotLoadError::ChunkDigestMismatch {
                 position: entry.position,
+            })?;
+        total_chunk_bytes = checked_snapshot_chunk_total(total_chunk_bytes, bytes.len())
+            .map_err(|found| SnapshotLoadError::TotalChunkBytesExceeded {
+                found,
+                maximum: MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
             })?;
         let chunk = Chunk::from_bytes(&bytes).map_err(SnapshotLoadError::ChunkDecode)?;
         if chunk.position() != entry.position {
