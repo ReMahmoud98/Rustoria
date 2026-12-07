@@ -294,17 +294,15 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ## Current execution order (do not skip gates)
 
-1. Harden SAF document operations and failure recovery.
-2. Add world manifest/journal and persistence fault-injection tests.
-3. Introduce a safe owned world-session API and load existing chunks into runtime.
-4. Wire session save/load to the Java SAF adapter through JNI.
-5. Implement a bounded save worker and lifecycle autosave.
-6. Deliver world catalogue/create/open/close/reopen flows.
-7. Connect streaming workers and the real renderer.
-8. Add player movement, collision, and block interaction.
-9. Add settings UI only as each setting becomes functional.
-10. Validate sustained gameplay and persistence on the target ARMv7 phone.
-11. Expand built-in game content and audio, then complete release polish after the playable core is stable.
+1. Complete the 256-high world migration and packed-renderer validation batch.
+2. Connect manifest-first world create/open/resume to the Android SAF adapter through one authoritative Rust `WorldSession`.
+3. Wire the bounded save worker to autosave, pause, close, and process recreation with owner-thread completion.
+4. Replace the diagnostic preview camera with Rust-owned player camera state, fixed-step movement, touch-look, collision, and camera-driven streaming.
+5. Connect block targeting, breaking, placement, inventory, crafting, and the gameplay HUD to the existing Rust session APIs.
+6. Implement manifest-backed chunk paging/carry-forward so clean chunks can leave RAM without disappearing from saved worlds.
+7. Expand built-in blocks, items, crafting stations, farming, creatures, biomes, structures, and the agreed additional feature set as native Rust systems.
+8. Add original/licensed textures, audio, UI polish, and accessibility.
+9. Validate sustained gameplay, memory, persistence, and recovery on the target ARMv7 phone before release.
 
 ## Definition of done for every implementation batch
 
