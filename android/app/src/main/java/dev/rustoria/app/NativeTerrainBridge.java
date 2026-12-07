@@ -82,6 +82,29 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeMemoryStats(requireHandle());
     }
 
+    /** Updates the persisted first-person view angles on the Rust owner thread. */
+    public synchronized boolean setPlayerViewRotation(float yawDegrees, float pitchDegrees) {
+        requireOwnerThread();
+        return nativeSetPlayerViewRotation(requireHandle(), yawDegrees, pitchDegrees);
+    }
+
+    /** Returns [x, y, z, yawDegrees, pitchDegrees] from the authoritative Rust session. */
+    public synchronized float[] playerPose() {
+        requireOwnerThread();
+        float[] pose = nativePlayerPose(requireHandle());
+        if (pose == null || pose.length != 5) {
+            throw new IllegalStateException("Could not read the Rust player pose");
+        }
+        return pose;
+    }
+
+    /** Advances bounded Rust player physics; delta is clamped by the engine. */
+    public synchronized boolean stepPlayerMovement(
+            float strafe, float forward, boolean jump, float deltaSeconds) {
+        requireOwnerThread();
+        return nativeStepPlayerMovement(requireHandle(), strafe, forward, jump, deltaSeconds);
+    }
+
     /**
      * Captures an immutable world snapshot on the engine owner thread.
      * Reasons: 0 autosave, 1 pause, 2 close. Returns zero when already clean
@@ -149,6 +172,10 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     private static native long nativeCreate(long seed);
     private static native void nativeDestroy(long handle);
+    private static native boolean nativeSetPlayerViewRotation(long handle, float yawDegrees, float pitchDegrees);
+    private static native float[] nativePlayerPose(long handle);
+    private static native boolean nativeStepPlayerMovement(long handle, float strafe, float forward,
+            boolean jump, float deltaSeconds);
     private static native long nativePrepareSave(long handle, int reason);
     private static native int nativeCommitSaveSnapshot(long ticket, WorldDocumentStorage storage);
     private static native boolean nativeCompleteSave(long handle, long ticket, boolean succeeded);
