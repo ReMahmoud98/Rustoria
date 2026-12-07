@@ -526,5 +526,4 @@ mod tests {
             Err(StableInventoryError::InvalidChecksum)
         );
     }
-
 }
