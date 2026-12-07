@@ -591,7 +591,8 @@ impl TerrainRuntime {
             .min(rustoria_world::MAX_STREAM_RADIUS) as u64;
         let radius_squared = radius.saturating_mul(radius);
 
-        self.session.world()
+        self.session
+            .world()
             .chunk_positions_into(&mut self.chunk_position_scratch);
         let candidate_count = self.chunk_position_scratch.len();
         let mut evicted = 0;
@@ -771,7 +772,8 @@ impl TerrainRuntime {
                     if !self.meshes.contains_key(&position) {
                         self.enqueue_mesh_positions([position]);
                     }
-                } else if self.streaming.lifecycle(position) == Some(ChunkLifecycle::CancelPending) {
+                } else if self.streaming.lifecycle(position) == Some(ChunkLifecycle::CancelPending)
+                {
                     self.streaming.finish_cancelled_job(&job);
                     cancelled_chunks += 1;
                 }
