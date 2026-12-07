@@ -56,10 +56,11 @@ impl Chunk {
         &self.blocks
     }
 
-    pub(crate) fn from_serialized_blocks(
-        position: ChunkPosition,
-        blocks: Vec<Block>,
-    ) -> Option<Self> {
+    /// Reconstructs a chunk from a complete, already-decoded block array.
+    ///
+    /// The block count must exactly match the fixed chunk dimensions. Loaded
+    /// chunks start clean because their bytes represent the persisted baseline.
+    pub fn from_blocks(position: ChunkPosition, blocks: Vec<Block>) -> Option<Self> {
         if blocks.len() != BLOCK_COUNT {
             return None;
         }
