@@ -446,10 +446,7 @@ impl ItemRegistry {
     }
 
     /// Resolves a renderer index produced by presentation_index in this registry.
-    pub fn item_at_presentation_index(
-        &self,
-        index: u16,
-    ) -> Option<(&ContentKey, &ItemDefinition)> {
+    pub fn item_at_presentation_index(&self, index: u16) -> Option<(&ContentKey, &ItemDefinition)> {
         let zero_based = usize::from(index.checked_sub(1)?);
         self.items.iter().nth(zero_based)
     }
@@ -682,7 +679,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn presentation_snapshot_uses_deterministic_registry_indices() {
         let first = crate::BaseGameContent::new();
@@ -713,9 +709,7 @@ mod tests {
     fn presentation_snapshot_rejects_unregistered_item_keys() {
         let content = crate::BaseGameContent::new();
         let mut inventory = ContentInventory::new();
-        inventory
-            .insert(key("example:missing"), 1, 64)
-            .unwrap();
+        inventory.insert(key("example:missing"), 1, 64).unwrap();
         assert_eq!(
             inventory.presentation_snapshot(&content.items),
             Err(ItemRegistryError::UnknownItem)
