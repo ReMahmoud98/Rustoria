@@ -8,7 +8,7 @@
 
 use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH};
 use rustoria_world::{
-    Block, Chunk, ChunkPosition, SnapshotBuildError, World, WorldMetadata, WorldSnapshot,
+    Chunk, ChunkPosition, SnapshotBuildError, World, WorldMetadata, WorldSnapshot,
     CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH, MAX_SNAPSHOT_CHUNKS,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -275,6 +275,7 @@ fn checksum32(bytes: &[u8]) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rustoria_world::Block;
 
     fn registry_with_mods(order: &[&str]) -> BlockRegistry {
         let mut registry = BlockRegistry::new();
@@ -363,10 +364,10 @@ mod tests {
             .runtime_id;
         chunk.set(0, 0, 0, ruby);
         let bytes = encode_stable_chunk(&chunk, &source_registry).unwrap();
-        assert_eq!(
+        assert!(matches!(
             decode_stable_chunk(&bytes, &BlockRegistry::new()),
             Err(StableChunkError::UnknownContentKey)
-        );
+        ));
     }
 
     #[test]
@@ -375,9 +376,9 @@ mod tests {
         let chunk = Chunk::new(ChunkPosition::default());
         let mut bytes = encode_stable_chunk(&chunk, &registry).unwrap();
         bytes[HEADER_SIZE] ^= 1;
-        assert_eq!(
+        assert!(matches!(
             decode_stable_chunk(&bytes, &registry),
             Err(StableChunkError::InvalidChecksum)
-        );
+        ));
     }
 }
