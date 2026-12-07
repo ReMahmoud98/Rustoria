@@ -543,9 +543,11 @@ impl PlayerState {
             0
         };
         let (yaw_millidegrees, pitch_millidegrees) = if version == PLAYER_STATE_VERSION {
-            let yaw = i32::from_le_bytes(bytes[offset..offset + 4].try_into().expect("fixed field"));
+            let yaw =
+                i32::from_le_bytes(bytes[offset..offset + 4].try_into().expect("fixed field"));
             offset += 4;
-            let pitch = i32::from_le_bytes(bytes[offset..offset + 4].try_into().expect("fixed field"));
+            let pitch =
+                i32::from_le_bytes(bytes[offset..offset + 4].try_into().expect("fixed field"));
             if !(-MAX_VIEW_YAW_MILLIDEGREES..MAX_VIEW_YAW_MILLIDEGREES).contains(&yaw)
                 || !(-MAX_VIEW_PITCH_MILLIDEGREES..=MAX_VIEW_PITCH_MILLIDEGREES).contains(&pitch)
             {
