@@ -98,7 +98,7 @@ Two existing formats must remain supported:
 
 ### Required open/migration behavior
 
-The Rust core now exposes `WorldSession::open`, which implements the rules below. It requires one storage adapter type to implement both `GenerationWorldStorage` and `WorldStorage` with the same error type. The generation transaction hook encloses manifest inspection and either load path; the adapter must use one world-scoped lock shared by both storage formats. The current Android JNI code still has separate adapter structs, so it must be consolidated or wrapped before the app can call this API.
+The Rust core exposes `WorldSession::open`, which implements the rules below. It requires one storage adapter type to implement both `GenerationWorldStorage` and `WorldStorage` with the same error type. The Android `JniWorldStorage` now implements both traits and uses one world-scoped Java transaction lock across manifest inspection and either load path.
 
 1. Check whether a committed `world.manifest` exists.
 2. If it exists, load only the referenced generation and validate the manifest, metadata, every chunk digest, and every decoded coordinate.
@@ -115,9 +115,9 @@ The Android Java adapter already exposes both legacy and generation-scoped docum
 
 ## Save threading and revision acknowledgement
 
-`WorldSession::save` currently performs snapshot creation and storage I/O synchronously. This must not be called on the GLES render thread.
+`WorldSession::save` remains a synchronous convenience API for tests/non-Android callers and must not be called on the GLES render thread. Android's native ticket capture plus Java `WorldSaveWorker` commit path exists, but is not yet connected to the production gameplay lifecycle.
 
-The Android integration must reuse the existing `WorldSaveQueue` in `crates/world/src/save_queue.rs` for bounded single-writer scheduling, per-world coalescing, Pause/Close priority upgrades, and stale-ticket rejection. That queue is scheduling-only; it does not perform I/O or spawn threads. Add the application-owned worker and immutable snapshot/completion messages around it rather than creating a competing queue.
+The Android integration reuses `WorldSaveQueue` through `NativeTerrainSession` for bounded single-writer scheduling, request coalescing, Pause/Close priority upgrades, and stale-ticket rejection. The immutable snapshot/ticket API, JNI worker commit entry point, and Java `WorldSaveWorker` are implemented. The remaining work is to connect the worker to actual world identity, world selection, pause/close, and owner-thread completion dispatch rather than creating another queue.
 
 1. On the native owner/simulation thread, capture an immutable complete snapshot, generation number, and the exact chunk revisions represented by it.
 2. Submit that immutable save job to a bounded storage worker. The worker performs SAF staging, read-back verification, and manifest commit; it does not mutate the live session.
@@ -152,15 +152,15 @@ The existing synchronous `WorldSession::save` remains useful for deterministic R
 - The current GLES preview's surface recreation and pause handling are preview lifecycle only. They must not be mistaken for durable gameplay lifecycle.
 - Current Android configuration is minSdk 24, compile/target SDK 35, with `armeabi-v7a` and `x86_64` ABI filters.
 
-## Required Phase 1 implementation order
+## Phase 1 implementation status
 
-1. Add WorldSession insertion/removal APIs that report chunk-topology impacts while preserving dirty-state rules.
-2. Refactor TerrainRuntime to consume `&WorldSession` / `&mut WorldSession` for chunk reads, generation insertion, edits, mesh snapshots, and memory accounting; remove its owned `World` only after all call sites are migrated in the same coherent change.
-3. Update NativeTerrainSession to own the single WorldSession and pass it to TerrainRuntime. Keep renderer upload/removal state unchanged.
-4. Add legacy-open import only when no manifest exists; add explicit corrupt-manifest/no-fallback behavior.
-5. Reuse the existing generation snapshot commit protocol for all normal gameplay saves; keep legacy per-file diagnostics and compatibility readers.
-6. Add the bounded async save coordinator and JNI/Java executor bridge before wiring pause/close autosave.
-7. Integrate world identity and saved-world open/create into the Android gameplay flow only after Rust round-trip tests pass.
+1. [x] Add WorldSession insertion/removal APIs that report chunk-topology impacts while preserving dirty-state rules.
+2. [x] Refactor TerrainRuntime to use the one authoritative WorldSession for chunk reads, generation insertion, edits, mesh snapshots, and memory accounting.
+3. [x] Keep NativeTerrainSession → TerrainRuntime → WorldSession as the single ownership chain.
+4. [x] Add manifest-first open, legacy import only when the manifest is absent, and corrupt-manifest/no-fallback behavior.
+5. [x] Reuse the generation snapshot commit protocol for normal world saves while retaining legacy compatibility readers and diagnostics.
+6. [x] Add bounded save scheduling, immutable snapshot capture, JNI worker commit, and the Java SAF writer thread.
+7. [ ] Integrate stable world identity and saved-world open/create/resume into the Android gameplay flow; connect pause/close and owner-thread completion dispatch.
 
 ## Required tests before Phase 1 can close
 
