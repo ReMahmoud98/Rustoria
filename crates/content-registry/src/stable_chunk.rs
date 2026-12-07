@@ -6,7 +6,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH};
+use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH, FIRST_MOD_BLOCK_ID};
 use rustoria_world::{
     Chunk, ChunkPosition, SnapshotBuildError, World, WorldMetadata, WorldSnapshot,
     CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH, MAX_SNAPSHOT_CHUNKS,
@@ -35,6 +35,8 @@ pub enum StableChunkError {
     InvalidDictionaryIndex,
     UnknownContentKey,
     UnknownBlockId(u16),
+    MissingLegacyMapping(u16),
+    DuplicateLegacyMapping(u16),
     InvalidChecksum,
 }
 
@@ -86,19 +88,59 @@ pub fn encode_stable_chunk(
     chunk: &Chunk,
     registry: &BlockRegistry,
 ) -> Result<Vec<u8>, StableChunkError> {
+    encode_stable_chunk_with(chunk, |block| {
+        registry
+            .key_for(block)
+            .cloned()
+            .ok_or(StableChunkError::UnknownBlockId(block.0))
+    })
+}
+
+/// Migrates a legacy numeric-ID chunk using explicit mappings for mod block IDs.
+///
+/// Built-in IDs below FIRST_MOD_BLOCK_ID resolve through their stable built-in
+/// registry entries. Mod-range IDs never infer meaning from their numeric order.
+pub fn encode_legacy_chunk_with_mapping(
+    chunk: &Chunk,
+    registry: &BlockRegistry,
+    legacy_mapping: &[(Block, ContentKey)],
+) -> Result<Vec<u8>, StableChunkError> {
+    encode_stable_chunk_with(chunk, |block| {
+        if block.0 < FIRST_MOD_BLOCK_ID {
+            return registry
+                .key_for(block)
+                .cloned()
+                .ok_or(StableChunkError::UnknownBlockId(block.0));
+        }
+
+        let mut matched: Option<&ContentKey> = None;
+        for (legacy_id, key) in legacy_mapping {
+            if *legacy_id == block {
+                if matched.is_some() {
+                    return Err(StableChunkError::DuplicateLegacyMapping(block.0));
+                }
+                matched = Some(key);
+            }
+        }
+        let key = matched.ok_or(StableChunkError::MissingLegacyMapping(block.0))?;
+        if registry.get(key).is_none() {
+            return Err(StableChunkError::UnknownContentKey);
+        }
+        Ok(key.clone())
+    })
+}
+
+fn encode_stable_chunk_with(
+    chunk: &Chunk,
+    mut resolve_key: impl FnMut(Block) -> Result<ContentKey, StableChunkError>,
+) -> Result<Vec<u8>, StableChunkError> {
     let mut unique_keys = BTreeSet::new();
 
     for y in 0..CHUNK_HEIGHT {
         for z in 0..CHUNK_DEPTH {
             for x in 0..CHUNK_WIDTH {
-                let block = chunk
-                    .get(x, y, z)
-                    .ok_or(StableChunkError::InvalidBlockCount)?;
-                let key = registry
-                    .key_for(block)
-                    .cloned()
-                    .ok_or(StableChunkError::UnknownBlockId(block.0))?;
-                unique_keys.insert(key);
+                let block = chunk.get(x, y, z).ok_or(StableChunkError::InvalidBlockCount)?;
+                unique_keys.insert(resolve_key(block)?);
             }
         }
     }
@@ -135,14 +177,10 @@ pub fn encode_stable_chunk(
     for y in 0..CHUNK_HEIGHT {
         for z in 0..CHUNK_DEPTH {
             for x in 0..CHUNK_WIDTH {
-                let block = chunk
-                    .get(x, y, z)
-                    .ok_or(StableChunkError::InvalidBlockCount)?;
-                let key = registry
-                    .key_for(block)
-                    .ok_or(StableChunkError::UnknownBlockId(block.0))?;
+                let block = chunk.get(x, y, z).ok_or(StableChunkError::InvalidBlockCount)?;
+                let key = resolve_key(block)?;
                 let index = indices
-                    .get(key)
+                    .get(&key)
                     .copied()
                     .ok_or(StableChunkError::InvalidDictionaryIndex)?;
                 bytes.extend_from_slice(&index.to_le_bytes());
