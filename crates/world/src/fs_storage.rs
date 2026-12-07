@@ -10,8 +10,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::{
-    ChunkPosition, WorldFile, WorldStorage, CHUNK_ENCODED_SIZE, MAX_LOADED_CHUNKS,
-    WORLD_METADATA_SIZE,
+    ChunkPosition, WorldFile, WorldStorage, CHUNK_ENCODED_SIZE, LEGACY_WORLD_METADATA_SIZE,
+    MAX_LOADED_CHUNKS, PREVIOUS_WORLD_METADATA_SIZE, WORLD_METADATA_SIZE, WORLD_V3_METADATA_SIZE,
 };
 
 static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -65,10 +65,20 @@ impl WorldStorage for FsWorldStorage {
         std::io::Read::by_ref(&mut input)
             .take(maximum as u64 + 1)
             .read_to_end(&mut bytes)?;
-        if bytes.len() != maximum {
+        let valid_length = match file {
+            WorldFile::Metadata => matches!(
+                bytes.len(),
+                LEGACY_WORLD_METADATA_SIZE
+                    | PREVIOUS_WORLD_METADATA_SIZE
+                    | WORLD_V3_METADATA_SIZE
+                    | WORLD_METADATA_SIZE
+            ),
+            WorldFile::Chunk(_) => bytes.len() == maximum,
+        };
+        if !valid_length {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "world file does not match its exact encoded size",
+                "world file does not match a supported encoded size",
             ));
         }
         Ok(Some(bytes))
@@ -265,4 +275,22 @@ mod tests {
         let mut storage = FsWorldStorage::new(&directory);
         assert_eq!(storage.list_chunks().unwrap(), Vec::<ChunkPosition>::new());
     }
+    #[test]
+    fn filesystem_adapter_reads_legacy_metadata_for_safe_migration() {
+        let directory = temporary_world_directory();
+        fs::create_dir_all(&directory).unwrap();
+        let current = WorldMetadata::default_for_seed(77).to_bytes();
+        let mut legacy = current[..LEGACY_WORLD_METADATA_SIZE].to_vec();
+        legacy[4..6].copy_from_slice(&1_u16.to_le_bytes());
+        fs::write(directory.join("world.rstw"), legacy).unwrap();
+
+        let mut storage = FsWorldStorage::new(&directory);
+        let bytes = storage.read(WorldFile::Metadata).unwrap().unwrap();
+        let migrated = WorldMetadata::from_bytes(&bytes).unwrap();
+        assert_eq!(migrated.seed, 77);
+        assert_eq!(migrated.player_state(), crate::PlayerState::default());
+
+        fs::remove_dir_all(directory).unwrap();
+    }
+
 }
