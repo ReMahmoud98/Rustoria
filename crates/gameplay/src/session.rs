@@ -731,6 +731,103 @@ mod tests {
     }
 
     #[test]
+    fn stable_world_restore_survives_different_mod_registration_order() {
+        let mut source_registry = BlockRegistry::new();
+        let source_ruby = source_registry
+            .register_mod_block(
+                rustoria_content_registry::ContentKey::new("example:ruby").unwrap(),
+                true,
+                true,
+                0,
+            )
+            .unwrap();
+        source_registry
+            .register_mod_block(
+                rustoria_content_registry::ContentKey::new("example:sapphire").unwrap(),
+                true,
+                true,
+                0,
+            )
+            .unwrap();
+
+        let mut original = session();
+        original
+            .world_mut()
+            .set_block(6, 12, 6, source_ruby)
+            .unwrap();
+        original.inventory_mut().insert(source_ruby, 3).unwrap();
+        let metadata = WorldMetadata::default_for_seed(44);
+        let snapshot = original
+            .build_atomic_save_snapshot_stable(&metadata, &source_registry)
+            .unwrap();
+        let mut storage = SessionStorage::default();
+        rustoria_world::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
+
+        let mut target_registry = BlockRegistry::new();
+        target_registry
+            .register_mod_block(
+                rustoria_content_registry::ContentKey::new("example:sapphire").unwrap(),
+                true,
+                true,
+                0,
+            )
+            .unwrap();
+        let target_ruby = target_registry
+            .register_mod_block(
+                rustoria_content_registry::ContentKey::new("example:ruby").unwrap(),
+                true,
+                true,
+                0,
+            )
+            .unwrap();
+
+        let (_, restored) =
+            GameSession::load_committed_stable(&mut storage, &target_registry).unwrap();
+        assert_eq!(restored.world().get_block(6, 12, 6), Some(target_ruby));
+        assert_eq!(restored.inventory().slot(0).unwrap().block, target_ruby);
+        assert_eq!(restored.inventory().slot(0).unwrap().count, 3);
+    }
+
+    #[test]
+    fn legacy_world_with_numeric_mod_blocks_requires_explicit_mapping() {
+        let mut registry = BlockRegistry::new();
+        let legacy_mod_block = registry
+            .register_mod_block(
+                rustoria_content_registry::ContentKey::new("example:old_ore").unwrap(),
+                true,
+                true,
+                0,
+            )
+            .unwrap();
+        let mut original = session();
+        original
+            .world_mut()
+            .set_block(6, 12, 6, legacy_mod_block)
+            .unwrap();
+        let metadata = WorldMetadata::default_for_seed(45);
+        let mut snapshot = WorldSnapshot::from_world(&metadata, original.world()).unwrap();
+        snapshot.player = Some(
+            PlayerSave::new(
+                original.player(),
+                original.inventory().clone(),
+                original.tick_number(),
+            )
+            .encode_stable(&registry)
+            .unwrap(),
+        );
+        let mut storage = SessionStorage::default();
+        rustoria_world::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
+
+        assert!(matches!(
+            GameSession::load_committed_stable(&mut storage, &registry),
+            Err(CommittedSessionLoadError::LegacyModBlocksRequireMapping {
+                block_id,
+                ..
+            }) if block_id == legacy_mod_block.0
+        ));
+    }
+
+    #[test]
     fn committed_stable_restore_rejects_legacy_generation_without_player() {
         let metadata = WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
         let mut storage = SessionStorage::default();
