@@ -1338,6 +1338,4 @@ mod tests {
         assert_eq!(session.inventory().count_item(ItemId::OAK_LOG), 1);
         assert_eq!(session.inventory().count_item(ItemId::OAK_LEAVES), 1);
     }
-
-
 }
