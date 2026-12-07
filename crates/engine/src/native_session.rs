@@ -245,6 +245,64 @@ impl NativeTerrainSession {
         )
     }
 
+    /// Moves an inventory stack into the temporary 3x3 crafting grid.
+    pub fn move_inventory_to_crafting(
+        &mut self,
+        inventory_slot: usize,
+        grid_slot: usize,
+        amount: u16,
+    ) -> bool {
+        self.gameplay
+            .session_mut()
+            .move_inventory_to_crafting(inventory_slot, grid_slot, amount, &self.content.items)
+            .is_ok()
+    }
+
+    /// Returns one crafting cell to the authoritative inventory.
+    pub fn return_crafting_slot(&mut self, grid_slot: usize) -> bool {
+        self.gameplay
+            .session_mut()
+            .return_crafting_to_inventory(grid_slot, &self.content.items)
+            .is_ok()
+    }
+
+    /// Returns all crafting cells transactionally.
+    pub fn return_all_crafting(&mut self) -> bool {
+        self.gameplay
+            .session_mut()
+            .return_all_crafting_to_inventory(&self.content.items)
+            .is_ok()
+    }
+
+    /// Executes one matching shapeless recipe and commits its output.
+    pub fn craft_one(&mut self) -> bool {
+        self.gameplay
+            .session_mut()
+            .craft_one(&self.content.items)
+            .is_ok()
+    }
+
+    pub fn move_inventory_stack(&mut self, from: usize, to: usize) -> u16 {
+        self.gameplay
+            .session_mut()
+            .move_inventory_stack(from, to, &self.content.items)
+            .unwrap_or(0)
+    }
+
+    pub fn split_inventory_stack(&mut self, from: usize, to: usize, amount: u16) -> bool {
+        self.gameplay
+            .session_mut()
+            .split_inventory_stack(from, to, amount, &self.content.items)
+            .is_ok()
+    }
+
+    pub fn swap_inventory_slots(&mut self, first: usize, second: usize) -> bool {
+        self.gameplay
+            .session_mut()
+            .swap_inventory_slots(first, second)
+            .is_ok()
+    }
+
     /// Builds the player/world snapshot from the same streamed world used by
     /// gameplay and rendering. The caller owns the durable commit operation.
     pub fn build_gameplay_save_snapshot(
