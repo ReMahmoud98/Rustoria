@@ -148,15 +148,16 @@ impl ModRegistry {
     }
 }
 
-/// Calls lifecycle phases in order and stops at the first mod-reported error.
+/// Dispatches through the registry's validated dependency order.
+///
+/// Keeping the registry in this entry point prevents callers from bypassing
+/// manifest identity checks or invoking a mod before its dependencies.
 pub fn dispatch_phase(
+    registry: &ModRegistry,
     mods: &mut [&mut dyn RustoriaMod],
     phase: ModPhase,
 ) -> Result<(), LoaderError> {
-    for game_mod in mods {
-        game_mod.on_phase(phase).map_err(LoaderError::ModCallback)?;
-    }
-    Ok(())
+    registry.dispatch_registered_phase(mods, phase)
 }
 
 #[cfg(test)]
