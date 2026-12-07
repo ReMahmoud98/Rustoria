@@ -3,11 +3,13 @@
 //! This module defines a stable byte representation only. File I/O and atomic
 //! persistence are deliberately owned by a later storage layer.
 
-use crate::{TerrainConfig, TerrainConfigError, TerrainGenerator};
+use crate::{
+    TerrainConfig, TerrainConfigError, TerrainGenerator, LEGACY_TERRAIN_ALGORITHM_VERSION,
+    TERRAIN_ALGORITHM_VERSION,
+};
 
 pub const WORLD_METADATA_SIZE: usize = 19;
 pub const WORLD_FORMAT_VERSION: u16 = 1;
-pub const TERRAIN_ALGORITHM_VERSION: u16 = 1;
 const MAGIC: [u8; 4] = *b"RSTW";
 
 /// Metadata required to recreate the world's terrain generator.
@@ -15,15 +17,29 @@ const MAGIC: [u8; 4] = *b"RSTW";
 pub struct WorldMetadata {
     pub seed: u64,
     pub terrain_config: TerrainConfig,
+    pub terrain_algorithm_version: u16,
 }
 
 impl WorldMetadata {
     pub fn new(seed: u64, terrain_config: TerrainConfig) -> Result<Self, WorldMetadataError> {
-        TerrainGenerator::with_config(seed, terrain_config)
-            .map_err(WorldMetadataError::InvalidTerrainConfig)?;
+        Self::new_with_algorithm_version(seed, terrain_config, TERRAIN_ALGORITHM_VERSION)
+    }
+
+    pub fn new_with_algorithm_version(
+        seed: u64,
+        terrain_config: TerrainConfig,
+        terrain_algorithm_version: u16,
+    ) -> Result<Self, WorldMetadataError> {
+        TerrainGenerator::with_config_and_version(
+            seed,
+            terrain_config,
+            terrain_algorithm_version,
+        )
+        .map_err(WorldMetadataError::InvalidTerrainConfig)?;
         Ok(Self {
             seed,
             terrain_config,
+            terrain_algorithm_version,
         })
     }
 
@@ -31,6 +47,7 @@ impl WorldMetadata {
         Self {
             seed,
             terrain_config: TerrainConfig::default(),
+            terrain_algorithm_version: TERRAIN_ALGORITHM_VERSION,
         }
     }
 
@@ -39,7 +56,7 @@ impl WorldMetadata {
         let mut bytes = [0; WORLD_METADATA_SIZE];
         bytes[0..4].copy_from_slice(&MAGIC);
         bytes[4..6].copy_from_slice(&WORLD_FORMAT_VERSION.to_le_bytes());
-        bytes[6..8].copy_from_slice(&TERRAIN_ALGORITHM_VERSION.to_le_bytes());
+        bytes[6..8].copy_from_slice(&self.terrain_algorithm_version.to_le_bytes());
         bytes[8..16].copy_from_slice(&self.seed.to_le_bytes());
         bytes[16] = self.terrain_config.base_height;
         bytes[17] = self.terrain_config.amplitude;
@@ -67,7 +84,9 @@ impl WorldMetadata {
         }
 
         let terrain_version = u16::from_le_bytes([bytes[6], bytes[7]]);
-        if terrain_version != TERRAIN_ALGORITHM_VERSION {
+        if terrain_version != LEGACY_TERRAIN_ALGORITHM_VERSION
+            && terrain_version != TERRAIN_ALGORITHM_VERSION
+        {
             return Err(WorldMetadataError::UnsupportedTerrainAlgorithm {
                 found: terrain_version,
             });
@@ -81,7 +100,7 @@ impl WorldMetadata {
             amplitude: bytes[17],
             cell_size: bytes[18],
         };
-        Self::new(seed, terrain_config)
+        Self::new_with_algorithm_version(seed, terrain_config, terrain_version)
     }
 }
 
