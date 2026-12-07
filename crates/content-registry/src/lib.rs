@@ -5,10 +5,13 @@
 use rustoria_world::Block;
 use std::collections::BTreeMap;
 
+pub mod base_game;
 pub mod items;
 pub mod materials;
 pub mod stable_chunk;
 pub mod stable_inventory;
+
+pub use base_game::register_base_game_items;
 
 /// IDs at and above this boundary are reserved for decoding legacy external-content saves only.
 pub const LEGACY_EXTERNAL_BLOCK_ID_START: u16 = 1024;
