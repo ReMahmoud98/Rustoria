@@ -7,8 +7,9 @@
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
 use rustoria_world::{
-    load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage, TerrainConfig,
-    World, WorldFile, WorldMetadata, WorldSession, WorldStorage, MAX_LOADED_CHUNKS,
+    commit_snapshot, load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage,
+    TerrainConfig, World, WorldFile, WorldMetadata, WorldSaveSnapshot, WorldSession, WorldStorage,
+    MAX_LOADED_CHUNKS,
 };
 
 struct JniWorldStorage<'env, 'local> {
@@ -368,6 +369,19 @@ impl GenerationWorldStorage for JniWorldStorage<'_, '_> {
             }
         }
     }
+}
+
+/// Commits an immutable snapshot on the calling worker thread. The JNIEnv is
+/// supplied by that thread's JNI entry point and is never moved across threads.
+pub(crate) fn commit_world_save_snapshot<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+    saved: &WorldSaveSnapshot,
+) -> Result<(), String> {
+    let mut backend = JniWorldStorage::new(env, storage);
+    commit_snapshot(&mut backend, saved.generation, &saved.snapshot)
+        .map(|_| ())
+        .map_err(|error| format!("background world snapshot commit failed: {error:?}"))
 }
 
 /// Exercises the generation commit point and verified load through the real SAF adapter.
