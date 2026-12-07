@@ -11,11 +11,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use rustoria_mod_api::{ModApiVersion, ModError, ModPhase, RustoriaMod};
 use rustoria_mod_manifest::{ManifestError, ModManifest};
 
+pub mod wasm_policy;
+pub use wasm_policy::{validate_wasm_module, WasmModulePolicy, WasmPolicyError};
+
 pub const MAX_REGISTERED_MODS: usize = 512;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LoaderError {
     InvalidManifest(ManifestError),
+    InvalidWasm(WasmPolicyError),
     DuplicateMod,
     TooManyMods,
     UnknownModInstance,
@@ -38,6 +42,21 @@ impl ModRegistry {
     }
 
     /// Parses and registers a bounded binary package manifest.
+    /// Applies the WASM import/memory policy to a module owned by a registered manifest.
+    ///
+    /// This validates the module envelope and host boundary only; it does not
+    /// execute code or replace validation by a real WASM engine.
+    pub fn validate_module_binary(
+        &self,
+        mod_id: &str,
+        bytes: &[u8],
+    ) -> Result<WasmModulePolicy, LoaderError> {
+        if !self.manifests.contains_key(mod_id) {
+            return Err(LoaderError::UnknownModInstance);
+        }
+        validate_wasm_module(bytes).map_err(LoaderError::InvalidWasm)
+    }
+
     pub fn register_manifest_bytes(&mut self, bytes: &[u8]) -> Result<(), LoaderError> {
         let manifest = ModManifest::from_bytes(bytes).map_err(LoaderError::InvalidManifest)?;
         self.register_manifest(manifest)
@@ -199,6 +218,23 @@ mod tests {
             }
             Ok(())
         }
+    }
+
+    #[test]
+    fn module_binary_policy_requires_registered_mod_identity() {
+        let registry = ModRegistry::new();
+        assert_eq!(
+            registry.validate_module_binary("unregistered", b"\\0asm\\x01\\0\\0\\0"),
+            Err(LoaderError::UnknownModInstance)
+        );
+
+        let mut registry = ModRegistry::new();
+        registry.register_manifest(manifest("base", &[])).unwrap();
+        let report = registry
+            .validate_module_binary("base", b"\\0asm\\x01\\0\\0\\0")
+            .unwrap();
+        assert_eq!(report.function_imports, 0);
+        assert_eq!(report.memory_max_pages, 0);
     }
 
     #[test]
