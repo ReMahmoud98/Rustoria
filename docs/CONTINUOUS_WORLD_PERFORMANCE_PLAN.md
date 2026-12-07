@@ -89,8 +89,8 @@ Adapt background work gradually. On frame misses or memory pressure, reduce gene
 - [x] Map the primary allocation/queue paths in generation, meshing, runtime, JNI, Java transfer, and GLES rendering.
 - [x] Add allocation-free frustum sphere culling to the GLES terrain preview, with a conservative region bound and JVM unit tests.
 - [ ] Map remaining less-visible allocation paths and expose useful counters for diagnostics.
-- Identify the actual renderer draw path, GL resource lifetime, culling status, and upload limits.
-- Add counters for resident region bytes, CPU mesh bytes, worker snapshots/results, transfer buffers, GPU buffers, draw calls, visible regions, and upload bytes.
+- [x] Identify the preview draw path, GL resource lifetime, culling point, and upload limits.
+- [ ] Add complete counters for resident region bytes, CPU mesh bytes, worker snapshots/results, transfer buffers, GPU buffers, draw calls, and upload bytes.
 - [x] Track visible and culled GPU region counts per rendered frame in the preview renderer.
 - Establish baseline frame-time percentiles and memory measurements on the target ARMv7 device when available.
 - Do not change worker counts or claim performance gains in this batch.
