@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use rustoria_content_registry::BlockRegistry;
+use rustoria_content_registry::{BaseGameContent, BlockRegistry};
 use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{
@@ -58,6 +58,7 @@ pub struct NativeTerrainSession {
     frame_metrics: FrameTimeWindow,
     gameplay: GameplayController,
     metadata: WorldMetadata,
+    content: BaseGameContent,
 }
 
 impl NativeTerrainSession {
@@ -98,6 +99,7 @@ impl NativeTerrainSession {
             frame_metrics: FrameTimeWindow::default(),
             gameplay,
             metadata,
+            content: BaseGameContent::new(),
         }
     }
 
@@ -280,6 +282,11 @@ impl NativeTerrainSession {
             }
         }
         Ok(manifest)
+    }
+
+    /// The built-in Rust content catalogue owned by this game session.
+    pub fn content(&self) -> &BaseGameContent {
+        &self.content
     }
 
     /// Metadata pinned to the currently open world generation.
