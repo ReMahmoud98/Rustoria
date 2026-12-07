@@ -253,7 +253,6 @@ impl WorldSession {
         Ok(outcome)
     }
 
-
     /// Inserts a stack into the persistent inventory and returns any remainder.
     pub fn insert_items(&mut self, stack: ItemStack) -> Result<ItemStack, WorldSessionError<()>> {
         if self.closed {
