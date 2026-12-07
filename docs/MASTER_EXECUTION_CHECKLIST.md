@@ -4,7 +4,7 @@
 >
 > Repository: `ReMahmoud98/Rustoria`  
 > Working branch: `rustoria/continuous-world-performance`  
-> Current implementation reviewed through commit `a32b6932cfc726fcd246d00a32784eb43703125d` (2026-12-07)  
+> Current implementation extended through the player view-state/JNI bridge batch (2026-12-07)  
 > Product: a playable Minecraft-like voxel sandbox game, not a launcher.
 
 ## Working rules
@@ -229,4 +229,5 @@
 - Kept player-state v1/v2 and world metadata v1/v2/v3 readers; older saves receive a zero-angle view and are upgraded only on their next successful save.
 - Raised the Android SAF metadata upper bound while retaining Rust-side exact format validation.
 - Added regression coverage for rotation normalization, invalid angles, yaw-relative movement, v2 player migration, and v3 metadata migration. Tests have intentionally not been run yet; the full batch validation is deferred until the implementation batch is complete. No APK has been packaged.
-- Next: expose player movement/view state through the native owner-thread bridge, implement camera orientation and touch-look in the gameplay surface, and connect world creation/open/save to SAF without creating a second authoritative world.
+- [x] Expose player pose, yaw-relative movement, and persisted view rotation through `NativeTerrainSession` and the owner-thread JNI bridge; add CI checks for the JNI exports.
+- Next: implement the actual session-backed gameplay surface, connect touch-look/camera matrices and fixed-step input to this bridge, and add SAF-backed world creation/open/resume with lifecycle-safe save completion.
