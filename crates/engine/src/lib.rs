@@ -35,9 +35,9 @@ use rustoria_world::{ChunkPosition, TerrainGenerator};
 mod android_storage;
 
 #[cfg(target_os = "android")]
-use jni::objects::{JByteBuffer, JClass, JIntArray, JObject};
+use jni::objects::{JByteBuffer, JClass, JFloatArray, JIntArray, JObject};
 #[cfg(target_os = "android")]
-use jni::sys::{jbyteArray, jint, jintArray};
+use jni::sys::{jbyteArray, jint, jintArray, jfloat, jfloatArray};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
 #[cfg(target_os = "android")]
@@ -320,6 +320,57 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate(
             as jni::sys::jlong
     })
     .unwrap_or(0)
+}
+
+/// Persists first-person yaw/pitch on the native session owner thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSetPlayerViewRotation(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    yaw_degrees: jfloat,
+    pitch_degrees: jfloat,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.set_player_view_rotation(yaw_degrees, pitch_degrees).is_ok() as jni::sys::jboolean
+}
+
+/// Returns [x, y, z, yaw, pitch] from the authoritative Rust world session.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerPose(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jfloatArray {
+    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
+    let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let pose = session.player_pose();
+    let Ok(array) = env.new_float_array(pose.len() as jint) else { return std::ptr::null_mut(); };
+    if env.set_float_array_region(&array, 0, &pose).is_err() {
+        return std::ptr::null_mut();
+    }
+    array.into_raw()
+}
+
+/// Advances the session-owned player using a bounded delta supplied by the game loop.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeStepPlayerMovement(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    strafe: jfloat,
+    forward: jfloat,
+    jump: jni::sys::jboolean,
+    delta_seconds: jfloat,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let input = rustoria_world::PlayerMovementInput { strafe, forward, jump: jump != 0 };
+    session.step_player_movement(input, delta_seconds).is_ok() as jni::sys::jboolean
 }
 
 /// Captures a save payload on the native owner thread. Returns zero when
