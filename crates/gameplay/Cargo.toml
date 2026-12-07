@@ -1,0 +1,9 @@
+[package]
+name = "rustoria-gameplay"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustoria-world.workspace = true
+rustoria-content-registry.workspace = true

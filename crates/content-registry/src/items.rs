@@ -1,0 +1,1200 @@
+//! Deterministic item definitions and bounded crafting recipes.
+
+#![forbid(unsafe_code)]
+
+use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH};
+use rustoria_world::Block;
+use std::collections::BTreeMap;
+
+pub const MAX_RECIPE_INGREDIENTS: usize = 9;
+pub const MAX_RECIPE_OUTPUT: u16 = 64;
+pub const CRAFTING_GRID_SLOTS: usize = 9;
+pub const CRAFTING_INVENTORY_SLOTS: usize = 27;
+
+/// Frozen one-based base-game HUD identities. Never reorder or reuse these
+/// indices: Android's compact HUD maps them to short labels, while saves keep
+/// stable namespaced keys and never persist these presentation values.
+pub const BASE_PRESENTATION_ITEM_KEYS: [&str; 13] = [
+    "rustoria:bedrock",
+    "rustoria:coal_ore",
+    "rustoria:dirt",
+    "rustoria:grass",
+    "rustoria:iron_ore",
+    "rustoria:leaves",
+    "rustoria:log",
+    "rustoria:planks",
+    "rustoria:sand",
+    "rustoria:stick",
+    "rustoria:stone",
+    // Preserve pre-tool extension IDs for raw ore drops.
+    "rustoria:raw_coal",
+    "rustoria:raw_iron",
+];
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ItemDefinition {
+    pub max_stack: u16,
+    /// Stable namespaced key for an atlas region; renderer resolves UVs separately.
+    pub texture_key: ContentKey,
+    /// Block represented by this item, when it is placeable.
+    pub block_key: Option<ContentKey>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RecipeIngredient {
+    pub item: ContentKey,
+    pub count: u16,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CraftingStack {
+    pub item: ContentKey,
+    pub count: u16,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Recipe {
+    pub key: ContentKey,
+    pub ingredients: Vec<RecipeIngredient>,
+    pub output_item: ContentKey,
+    pub output_count: u16,
+}
+
+/// Tool family used by the mining rules.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ToolKind {
+    Pickaxe,
+    Axe,
+    Shovel,
+}
+
+/// Runtime tool characteristics. Durability is measured in successful uses.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ToolDefinition {
+    pub kind: ToolKind,
+    pub max_durability: u16,
+    pub mining_speed: f32,
+    pub harvest_level: u8,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ItemRegistryError {
+    InvalidStackSize,
+    DuplicateItem,
+    DuplicateBlockItem,
+    UnknownItem,
+    InvalidRecipe,
+    InvalidStack,
+    DuplicateRecipe,
+    DuplicateBlockDrop,
+    TooManyIngredients,
+    InventoryFull,
+    EmptyGrid,
+    EmptySlot,
+    InvalidHotbar,
+    InvalidSlot,
+    NonBlockItem,
+    InvalidTool,
+    DuplicateTool,
+}
+
+/// Stable-key inventory for recipes and future modded items.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ContentInventory {
+    slots: [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS],
+    selected_hotbar: u8,
+}
+
+impl Default for ContentInventory {
+    fn default() -> Self {
+        Self {
+            slots: std::array::from_fn(|_| None),
+            selected_hotbar: 0,
+        }
+    }
+}
+
+impl ContentInventory {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn slot(&self, index: usize) -> Option<&CraftingStack> {
+        self.slots.get(index).and_then(Option::as_ref)
+    }
+
+    pub fn snapshot_slots(&self) -> [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS] {
+        self.slots.clone()
+    }
+
+    pub const fn selected_hotbar(&self) -> usize {
+        self.selected_hotbar as usize
+    }
+
+    pub fn select_hotbar(&mut self, slot: usize) -> bool {
+        if slot >= 9 {
+            return false;
+        }
+        self.selected_hotbar = slot as u8;
+        true
+    }
+
+    /// Returns the selected hotbar stack without converting it to a block ID.
+    pub fn selected_stack(&self) -> Option<&CraftingStack> {
+        self.slots[self.selected_hotbar as usize].as_ref()
+    }
+
+    /// Produces a compact renderer-facing item-index/count snapshot.
+    /// Index zero is reserved for an empty slot; indices are deterministic
+    /// within the active compiled-in registry and are never persisted.
+    pub fn presentation_snapshot(
+        &self,
+        registry: &ItemRegistry,
+    ) -> Result<[(u16, u16); CRAFTING_INVENTORY_SLOTS], ItemRegistryError> {
+        let mut result = [(0, 0); CRAFTING_INVENTORY_SLOTS];
+        for (index, stack) in self.slots.iter().enumerate() {
+            if let Some(stack) = stack {
+                let definition = registry
+                    .item(&stack.item)
+                    .ok_or(ItemRegistryError::UnknownItem)?;
+                if stack.count == 0 || stack.count > definition.max_stack {
+                    return Err(ItemRegistryError::InvalidStack);
+                }
+                let item_index = registry
+                    .presentation_index(&stack.item)
+                    .ok_or(ItemRegistryError::UnknownItem)?;
+                result[index] = (item_index, stack.count);
+            }
+        }
+        Ok(result)
+    }
+
+    /// Consumes one item from the selected hotbar stack.
+    pub fn consume_selected(&mut self) -> Result<(), ItemRegistryError> {
+        let slot = &mut self.slots[self.selected_hotbar as usize];
+        let stack = slot.as_mut().ok_or(ItemRegistryError::EmptySlot)?;
+        if stack.count == 0 {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        stack.count -= 1;
+        if stack.count == 0 {
+            *slot = None;
+        }
+        Ok(())
+    }
+
+    /// Removes one matching item from any inventory slot.
+    /// Used to roll back a reserved drop when the corresponding world edit fails.
+    pub fn remove_one_of(&mut self, item: &ContentKey) -> Result<(), ItemRegistryError> {
+        let slot = self
+            .slots
+            .iter_mut()
+            .find(|slot| slot.as_ref().is_some_and(|stack| &stack.item == item))
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        let stack = slot.as_mut().ok_or(ItemRegistryError::EmptySlot)?;
+        if stack.count == 0 {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        stack.count -= 1;
+        if stack.count == 0 {
+            *slot = None;
+        }
+        Ok(())
+    }
+
+    /// Resolves the selected item to a placeable runtime block.
+    /// Non-block items are rejected rather than being coerced into a block ID.
+    pub fn selected_block(
+        &self,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<Block, ItemRegistryError> {
+        let stack = self.selected_stack().ok_or(ItemRegistryError::EmptySlot)?;
+        let definition = items
+            .item(&stack.item)
+            .ok_or(ItemRegistryError::UnknownItem)?;
+        let block_key = definition
+            .block_key
+            .as_ref()
+            .ok_or(ItemRegistryError::NonBlockItem)?;
+        blocks
+            .get(block_key)
+            .map(|definition| definition.runtime_id)
+            .ok_or(ItemRegistryError::UnknownItem)
+    }
+
+    pub fn from_snapshot(
+        slots: [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS],
+        selected_hotbar: usize,
+        registry: &ItemRegistry,
+    ) -> Result<Self, ItemRegistryError> {
+        if selected_hotbar >= 9 {
+            return Err(ItemRegistryError::InvalidHotbar);
+        }
+        for stack in slots.iter().flatten() {
+            let definition = registry
+                .item(&stack.item)
+                .ok_or(ItemRegistryError::UnknownItem)?;
+            if stack.count == 0 || stack.count > definition.max_stack {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+        }
+        Ok(Self {
+            slots,
+            selected_hotbar: selected_hotbar as u8,
+        })
+    }
+
+    pub fn insert_registered(
+        &mut self,
+        item: ContentKey,
+        count: u16,
+        registry: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        let definition = registry.item(&item).ok_or(ItemRegistryError::UnknownItem)?;
+        self.insert(item, count, definition.max_stack)
+    }
+
+    /// Swaps two inventory slots after validating both indices.
+    pub fn swap_slots(&mut self, first: usize, second: usize) -> Result<(), ItemRegistryError> {
+        if first >= CRAFTING_INVENTORY_SLOTS || second >= CRAFTING_INVENTORY_SLOTS {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        self.slots.swap(first, second);
+        Ok(())
+    }
+
+    /// Moves as much as possible from one slot into an empty or matching slot.
+    /// Returns the number of items moved; no mutation occurs for invalid stacks.
+    pub fn move_stack(
+        &mut self,
+        from: usize,
+        to: usize,
+        registry: &ItemRegistry,
+    ) -> Result<u16, ItemRegistryError> {
+        if from >= CRAFTING_INVENTORY_SLOTS || to >= CRAFTING_INVENTORY_SLOTS || from == to {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        let Some(source) = self.slots[from].as_ref() else {
+            return Err(ItemRegistryError::EmptySlot);
+        };
+        let definition = registry
+            .item(&source.item)
+            .ok_or(ItemRegistryError::UnknownItem)?;
+        if source.count == 0 || source.count > definition.max_stack {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let destination_count = match self.slots[to].as_ref() {
+            Some(destination) if destination.item != source.item => {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            Some(destination) => {
+                if destination.count == 0 || destination.count > definition.max_stack {
+                    return Err(ItemRegistryError::InvalidStack);
+                }
+                destination.count
+            }
+            None => 0,
+        };
+        let moved = source.count.min(definition.max_stack - destination_count);
+        if moved == 0 {
+            return Ok(0);
+        }
+        let mut next_source = source.clone();
+        next_source.count -= moved;
+        let next_destination = match self.slots[to].as_ref() {
+            Some(destination) => Some(CraftingStack {
+                item: destination.item.clone(),
+                count: destination.count + moved,
+            }),
+            None => Some(CraftingStack {
+                item: source.item.clone(),
+                count: moved,
+            }),
+        };
+        self.slots[from] = (next_source.count != 0).then_some(next_source);
+        self.slots[to] = next_destination;
+        Ok(moved)
+    }
+
+    /// Splits an exact amount from a source slot into an empty or matching slot.
+    /// The operation is all-or-nothing and never exceeds the registered stack cap.
+    pub fn split_stack(
+        &mut self,
+        from: usize,
+        to: usize,
+        amount: u16,
+        registry: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        if from >= CRAFTING_INVENTORY_SLOTS || to >= CRAFTING_INVENTORY_SLOTS || from == to {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        if amount == 0 {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let source = self.slots[from]
+            .as_ref()
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .clone();
+        let definition = registry
+            .item(&source.item)
+            .ok_or(ItemRegistryError::UnknownItem)?;
+        if source.count == 0 || source.count > definition.max_stack || amount > source.count {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let destination_count = match self.slots[to].as_ref() {
+            Some(destination) if destination.item != source.item => {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            Some(destination) => destination.count,
+            None => 0,
+        };
+        if destination_count.saturating_add(amount) > definition.max_stack {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let mut next_source = source.clone();
+        next_source.count -= amount;
+        self.slots[from] = (next_source.count != 0).then_some(next_source);
+        self.slots[to] = Some(CraftingStack {
+            item: source.item,
+            count: destination_count + amount,
+        });
+        Ok(())
+    }
+
+    /// Consumes an exact amount from any slot, clearing it when empty.
+    pub fn consume_slot(&mut self, slot: usize, amount: u16) -> Result<(), ItemRegistryError> {
+        if slot >= CRAFTING_INVENTORY_SLOTS {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        if amount == 0 {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let remaining = {
+            let stack = self.slots[slot]
+                .as_mut()
+                .ok_or(ItemRegistryError::EmptySlot)?;
+            if amount > stack.count {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            stack.count -= amount;
+            stack.count
+        };
+        if remaining == 0 {
+            self.slots[slot] = None;
+        }
+        Ok(())
+    }
+
+    pub fn from_block_slots(
+        slots: [(Block, u16); CRAFTING_INVENTORY_SLOTS],
+        selected_hotbar: usize,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<Self, ItemRegistryError> {
+        if selected_hotbar >= 9 {
+            return Err(ItemRegistryError::InvalidHotbar);
+        }
+        let mut result = Self::new();
+        result.selected_hotbar = selected_hotbar as u8;
+        for (index, (block, count)) in slots.into_iter().enumerate() {
+            if count == 0 && block.is_air() {
+                continue;
+            }
+            if count == 0 {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            let block_key = blocks
+                .key_for(block)
+                .ok_or(ItemRegistryError::UnknownItem)?;
+            let item_key = items
+                .item_key_for_block(block_key)
+                .ok_or(ItemRegistryError::UnknownItem)?;
+            let definition = items.item(item_key).ok_or(ItemRegistryError::UnknownItem)?;
+            if count > definition.max_stack {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            result.slots[index] = Some(CraftingStack {
+                item: item_key.clone(),
+                count,
+            });
+        }
+        Ok(result)
+    }
+
+    pub fn to_block_slots(
+        &self,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<([(Block, u16); CRAFTING_INVENTORY_SLOTS], usize), ItemRegistryError> {
+        let mut result = [(Block::AIR, 0); CRAFTING_INVENTORY_SLOTS];
+        for (index, stack) in self.slots.iter().enumerate() {
+            if let Some(stack) = stack {
+                let definition = items
+                    .item(&stack.item)
+                    .ok_or(ItemRegistryError::UnknownItem)?;
+                if stack.count == 0 || stack.count > definition.max_stack {
+                    return Err(ItemRegistryError::InvalidStack);
+                }
+                let block_key = definition
+                    .block_key
+                    .as_ref()
+                    .ok_or(ItemRegistryError::NonBlockItem)?;
+                let block = blocks
+                    .get(block_key)
+                    .ok_or(ItemRegistryError::UnknownItem)?;
+                result[index] = (block.runtime_id, stack.count);
+            }
+        }
+        Ok((result, self.selected_hotbar as usize))
+    }
+
+    pub fn insert(
+        &mut self,
+        item: ContentKey,
+        count: u16,
+        max_stack: u16,
+    ) -> Result<(), ItemRegistryError> {
+        if count == 0 {
+            return Ok(());
+        }
+        if max_stack == 0 || max_stack > MAX_RECIPE_OUTPUT {
+            return Err(ItemRegistryError::InvalidStackSize);
+        }
+        let capacity: u32 = self
+            .slots
+            .iter()
+            .map(|slot| match slot {
+                Some(stack) if stack.item == item => max_stack.saturating_sub(stack.count) as u32,
+                None => max_stack as u32,
+                _ => 0,
+            })
+            .sum();
+        if capacity < count as u32 {
+            return Err(ItemRegistryError::InventoryFull);
+        }
+
+        let mut remaining = count;
+        for slot in &mut self.slots {
+            if let Some(stack) = slot.as_mut() {
+                if stack.item == item && stack.count < max_stack {
+                    let moved = remaining.min(max_stack - stack.count);
+                    stack.count += moved;
+                    remaining -= moved;
+                    if remaining == 0 {
+                        return Ok(());
+                    }
+                }
+            }
+        }
+        for slot in &mut self.slots {
+            if slot.is_none() {
+                let moved = remaining.min(max_stack);
+                *slot = Some(CraftingStack {
+                    item: item.clone(),
+                    count: moved,
+                });
+                remaining -= moved;
+                if remaining == 0 {
+                    return Ok(());
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub struct ItemRegistry {
+    items: BTreeMap<ContentKey, ItemDefinition>,
+    recipes: BTreeMap<ContentKey, Recipe>,
+    block_drops: BTreeMap<ContentKey, ContentKey>,
+    tools: BTreeMap<ContentKey, ToolDefinition>,
+}
+
+impl ItemRegistry {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub fn register_item(
+        &mut self,
+        key: ContentKey,
+        definition: ItemDefinition,
+    ) -> Result<(), ItemRegistryError> {
+        if definition.max_stack == 0 || definition.max_stack > MAX_RECIPE_OUTPUT {
+            return Err(ItemRegistryError::InvalidStackSize);
+        }
+        if self.items.contains_key(&key) {
+            return Err(ItemRegistryError::DuplicateItem);
+        }
+        if let Some(block_key) = definition.block_key.as_ref() {
+            if self
+                .items
+                .values()
+                .any(|item| item.block_key.as_ref() == Some(block_key))
+            {
+                return Err(ItemRegistryError::DuplicateBlockItem);
+            }
+        }
+        self.items.insert(key, definition);
+        Ok(())
+    }
+
+    /// Registers tool stats only for a dedicated non-placeable, single-item stack.
+    pub fn register_tool(
+        &mut self,
+        item: ContentKey,
+        definition: ToolDefinition,
+    ) -> Result<(), ItemRegistryError> {
+        let Some(item_definition) = self.items.get(&item) else {
+            return Err(ItemRegistryError::UnknownItem);
+        };
+        if item_definition.block_key.is_some()
+            || item_definition.max_stack != 1
+            || definition.max_durability == 0
+            || !definition.mining_speed.is_finite()
+            || definition.mining_speed <= 0.0
+        {
+            return Err(ItemRegistryError::InvalidTool);
+        }
+        if self.tools.contains_key(&item) {
+            return Err(ItemRegistryError::DuplicateTool);
+        }
+        self.tools.insert(item, definition);
+        Ok(())
+    }
+
+    pub fn tool(&self, item: &ContentKey) -> Option<ToolDefinition> {
+        self.tools.get(item).copied()
+    }
+
+    pub fn tools(&self) -> impl Iterator<Item = (&ContentKey, ToolDefinition)> {
+        self.tools.iter().map(|(key, definition)| (key, *definition))
+    }
+
+    pub fn register_recipe(&mut self, recipe: Recipe) -> Result<(), ItemRegistryError> {
+        if recipe.key.as_str().len() > MAX_CONTENT_KEY_LENGTH
+            || recipe.ingredients.is_empty()
+            || recipe.ingredients.len() > MAX_RECIPE_INGREDIENTS
+            || recipe.output_count == 0
+            || recipe.output_count > MAX_RECIPE_OUTPUT
+        {
+            return Err(if recipe.ingredients.len() > MAX_RECIPE_INGREDIENTS {
+                ItemRegistryError::TooManyIngredients
+            } else {
+                ItemRegistryError::InvalidRecipe
+            });
+        }
+        if self.recipes.contains_key(&recipe.key) {
+            return Err(ItemRegistryError::DuplicateRecipe);
+        }
+        if !self.items.contains_key(&recipe.output_item)
+            || recipe
+                .ingredients
+                .iter()
+                .any(|part| part.count == 0 || !self.items.contains_key(&part.item))
+        {
+            return Err(ItemRegistryError::UnknownItem);
+        }
+        self.recipes.insert(recipe.key.clone(), recipe);
+        Ok(())
+    }
+
+    /// Finds the first deterministic shapeless recipe matching all occupied cells.
+    pub fn match_shapeless(
+        &self,
+        grid: &[Option<CraftingStack>; CRAFTING_GRID_SLOTS],
+    ) -> Option<&Recipe> {
+        let mut supplied = BTreeMap::<ContentKey, u32>::new();
+        for stack in grid.iter().flatten() {
+            let definition = self.items.get(&stack.item)?;
+            if stack.count == 0 || stack.count > definition.max_stack {
+                return None;
+            }
+            *supplied.entry(stack.item.clone()).or_default() += stack.count as u32;
+        }
+        self.recipes.values().find(|recipe| {
+            let mut required = BTreeMap::<ContentKey, u32>::new();
+            for ingredient in &recipe.ingredients {
+                *required.entry(ingredient.item.clone()).or_default() += ingredient.count as u32;
+            }
+            required == supplied
+        })
+    }
+
+    /// Atomically consumes a matched shapeless recipe and inserts its output.
+    /// Neither crafting grid nor inventory changes if output capacity is insufficient.
+    pub fn craft_shapeless(
+        &self,
+        grid: &mut [Option<CraftingStack>; CRAFTING_GRID_SLOTS],
+        inventory: &mut ContentInventory,
+    ) -> Result<Recipe, ItemRegistryError> {
+        let recipe = self
+            .match_shapeless(grid)
+            .cloned()
+            .ok_or(ItemRegistryError::EmptyGrid)?;
+        let output_def = self
+            .items
+            .get(&recipe.output_item)
+            .ok_or(ItemRegistryError::UnknownItem)?;
+        // Preflight output capacity by attempting insertion on a clone.
+        let mut next_inventory = inventory.clone();
+        next_inventory.insert(
+            recipe.output_item.clone(),
+            recipe.output_count,
+            output_def.max_stack,
+        )?;
+        let mut next_grid = grid.clone();
+        for ingredient in &recipe.ingredients {
+            let mut remaining = ingredient.count;
+            for slot in &mut next_grid {
+                if let Some(stack) = slot.as_mut() {
+                    if stack.item == ingredient.item {
+                        let moved = remaining.min(stack.count);
+                        stack.count -= moved;
+                        remaining -= moved;
+                        if stack.count == 0 {
+                            *slot = None;
+                        }
+                        if remaining == 0 {
+                            break;
+                        }
+                    }
+                }
+            }
+            if remaining != 0 {
+                return Err(ItemRegistryError::InvalidRecipe);
+            }
+        }
+        *inventory = next_inventory;
+        *grid = next_grid;
+        Ok(recipe)
+    }
+
+    /// Registers an explicit mining drop for a stable block key. Unmapped blocks
+    /// retain the default one-block-item drop when such an item exists.
+    pub fn register_block_drop(
+        &mut self,
+        block_key: ContentKey,
+        drop_item: ContentKey,
+    ) -> Result<(), ItemRegistryError> {
+        if !self.items.contains_key(&drop_item) {
+            return Err(ItemRegistryError::UnknownItem);
+        }
+        if self.block_drops.contains_key(&block_key) {
+            return Err(ItemRegistryError::DuplicateBlockDrop);
+        }
+        self.block_drops.insert(block_key, drop_item);
+        Ok(())
+    }
+
+    /// Resolves an explicit block drop, falling back to the matching placeable
+    /// block item for ordinary terrain blocks.
+    pub fn drop_for_block(&self, block_key: &ContentKey) -> Option<&ContentKey> {
+        self.block_drops
+            .get(block_key)
+            .or_else(|| self.item_key_for_block(block_key))
+    }
+
+    /// Iterates explicit stable block-to-drop overrides in key order.
+    pub fn block_drops(&self) -> impl Iterator<Item = (&ContentKey, &ContentKey)> {
+        self.block_drops.iter()
+    }
+
+    pub fn item_key_for_block(&self, block_key: &ContentKey) -> Option<&ContentKey> {
+        self.items.iter().find_map(|(item_key, definition)| {
+            (definition.block_key.as_ref() == Some(block_key)).then_some(item_key)
+        })
+    }
+
+    pub fn item(&self, key: &ContentKey) -> Option<&ItemDefinition> {
+        self.items.get(key)
+    }
+
+    /// Returns a deterministic, non-persistent renderer index for a stable item key.
+    /// The index is one-based so zero can represent an empty slot.
+    pub fn presentation_index(&self, key: &ContentKey) -> Option<u16> {
+        self.items.get(key)?;
+        if let Some(index) = BASE_PRESENTATION_ITEM_KEYS
+            .iter()
+            .position(|candidate| *candidate == key.as_str())
+        {
+            return u16::try_from(index + 1).ok();
+        }
+        let extra_index = self
+            .items
+            .keys()
+            .filter(|candidate| {
+                !BASE_PRESENTATION_ITEM_KEYS.contains(&candidate.as_str())
+                    && *candidate < key
+            })
+            .count();
+        u16::try_from(BASE_PRESENTATION_ITEM_KEYS.len() + extra_index + 1).ok()
+    }
+
+    /// Resolves a renderer index produced by presentation_index in this registry.
+    pub fn item_at_presentation_index(&self, index: u16) -> Option<(&ContentKey, &ItemDefinition)> {
+        let zero_based = usize::from(index.checked_sub(1)?);
+        if zero_based < BASE_PRESENTATION_ITEM_KEYS.len() {
+            let key = ContentKey::new(BASE_PRESENTATION_ITEM_KEYS[zero_based]).ok()?;
+            return self.items.get_key_value(&key);
+        }
+        self.items
+            .iter()
+            .filter(|(key, _)| !BASE_PRESENTATION_ITEM_KEYS.contains(&key.as_str()))
+            .nth(zero_based - BASE_PRESENTATION_ITEM_KEYS.len())
+    }
+    pub fn recipe(&self, key: &ContentKey) -> Option<&Recipe> {
+        self.recipes.get(key)
+    }
+    pub fn recipes(&self) -> impl Iterator<Item = &Recipe> {
+        self.recipes.values()
+    }
+    pub fn items(&self) -> impl Iterator<Item = (&ContentKey, &ItemDefinition)> {
+        self.items.iter()
+    }
+
+    pub fn item_count(&self) -> usize {
+        self.items.len()
+    }
+    pub fn recipe_count(&self) -> usize {
+        self.recipes.len()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn key(value: &str) -> ContentKey {
+        ContentKey::new(value).unwrap()
+    }
+    fn item() -> ItemDefinition {
+        ItemDefinition {
+            max_stack: 64,
+            texture_key: key("rustoria:missing_texture"),
+            block_key: None,
+        }
+    }
+
+    #[test]
+    fn tool_registry_requires_single_item_stacks_and_valid_runtime_stats() {
+        let mut registry = ItemRegistry::new();
+        let tool = key("rustoria:pickaxe");
+        registry.register_item(tool.clone(), ItemDefinition {
+            max_stack: 1,
+            texture_key: key("rustoria:tool_texture"),
+            block_key: None,
+        }).unwrap();
+        let definition = ToolDefinition {
+            kind: ToolKind::Pickaxe,
+            max_durability: 80,
+            mining_speed: 2.5,
+            harvest_level: 1,
+        };
+        registry.register_tool(tool.clone(), definition).unwrap();
+        assert_eq!(registry.tool(&tool), Some(definition));
+        assert_eq!(registry.register_tool(tool.clone(), definition), Err(ItemRegistryError::DuplicateTool));
+
+        let mut invalid = ItemRegistry::new();
+        let stackable = key("rustoria:stackable_pickaxe");
+        invalid.register_item(stackable.clone(), ItemDefinition {
+            max_stack: 64,
+            texture_key: key("rustoria:tool_texture"),
+            block_key: None,
+        }).unwrap();
+        assert_eq!(invalid.register_tool(stackable, definition), Err(ItemRegistryError::InvalidTool));
+        assert_eq!(invalid.register_tool(key("rustoria:missing"), definition), Err(ItemRegistryError::UnknownItem));
+    }
+
+    #[test]
+    fn recipe_registration_is_validated_and_deterministic() {
+        let mut registry = ItemRegistry::new();
+        let wood = key("rustoria:wood");
+        let plank = key("rustoria:plank");
+        registry.register_item(wood.clone(), item()).unwrap();
+        registry.register_item(plank.clone(), item()).unwrap();
+        let recipe = Recipe {
+            key: key("rustoria:planks_from_wood"),
+            ingredients: vec![RecipeIngredient {
+                item: wood,
+                count: 1,
+            }],
+            output_item: plank,
+            output_count: 4,
+        };
+        registry.register_recipe(recipe.clone()).unwrap();
+        assert_eq!(registry.recipe(&recipe.key), Some(&recipe));
+        assert_eq!(registry.recipe_count(), 1);
+    }
+
+    #[test]
+    fn recipe_matching_rejects_stacks_above_registered_limit() {
+        let mut registry = ItemRegistry::new();
+        let wood = key("rustoria:wood");
+        let plank = key("rustoria:plank");
+        registry.register_item(wood.clone(), item()).unwrap();
+        registry.register_item(plank.clone(), item()).unwrap();
+        registry
+            .register_recipe(Recipe {
+                key: key("rustoria:planks"),
+                ingredients: vec![RecipeIngredient {
+                    item: wood.clone(),
+                    count: 1,
+                }],
+                output_item: plank,
+                output_count: 4,
+            })
+            .unwrap();
+
+        let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] = std::array::from_fn(|_| None);
+        grid[0] = Some(CraftingStack {
+            item: wood,
+            count: MAX_RECIPE_OUTPUT + 1,
+        });
+        assert!(registry.match_shapeless(&grid).is_none());
+    }
+
+    #[test]
+    fn crafting_consumes_grid_and_adds_output_atomically() {
+        let mut registry = ItemRegistry::new();
+        let wood = key("rustoria:wood");
+        let plank = key("rustoria:plank");
+        registry.register_item(wood.clone(), item()).unwrap();
+        registry.register_item(plank.clone(), item()).unwrap();
+        registry
+            .register_recipe(Recipe {
+                key: key("rustoria:planks"),
+                ingredients: vec![RecipeIngredient {
+                    item: wood.clone(),
+                    count: 2,
+                }],
+                output_item: plank.clone(),
+                output_count: 4,
+            })
+            .unwrap();
+        let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] = std::array::from_fn(|_| None);
+        grid[0] = Some(CraftingStack {
+            item: wood,
+            count: 2,
+        });
+        let mut inventory = ContentInventory::new();
+        registry.craft_shapeless(&mut grid, &mut inventory).unwrap();
+        assert!(grid.iter().all(Option::is_none));
+        assert_eq!(
+            inventory.slot(0).unwrap(),
+            &CraftingStack {
+                item: plank,
+                count: 4
+            }
+        );
+    }
+
+    #[test]
+    fn failed_output_capacity_leaves_grid_and_inventory_unchanged() {
+        let mut registry = ItemRegistry::new();
+        let wood = key("rustoria:wood");
+        let plank = key("rustoria:plank");
+        registry.register_item(wood.clone(), item()).unwrap();
+        registry.register_item(plank.clone(), item()).unwrap();
+        registry
+            .register_recipe(Recipe {
+                key: key("rustoria:planks"),
+                ingredients: vec![RecipeIngredient {
+                    item: wood.clone(),
+                    count: 1,
+                }],
+                output_item: plank,
+                output_count: 4,
+            })
+            .unwrap();
+        let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] = std::array::from_fn(|_| None);
+        grid[0] = Some(CraftingStack {
+            item: wood,
+            count: 1,
+        });
+        let original_grid = grid.clone();
+        let mut inventory = ContentInventory::new();
+        for n in 0..CRAFTING_INVENTORY_SLOTS {
+            inventory
+                .insert(key(&format!("example:item{n}")), 64, 64)
+                .unwrap();
+        }
+        let original_inventory = inventory.clone();
+        assert_eq!(
+            registry.craft_shapeless(&mut grid, &mut inventory),
+            Err(ItemRegistryError::InventoryFull)
+        );
+        assert_eq!(grid, original_grid);
+        assert_eq!(inventory, original_inventory);
+    }
+
+    #[test]
+    fn block_inventory_bridge_uses_stable_item_keys_and_preserves_hotbar() {
+        let content = crate::BaseGameContent::new();
+        let mut slots = [(Block::AIR, 0); CRAFTING_INVENTORY_SLOTS];
+        slots[0] = (Block::STONE, 12);
+        slots[4] = (Block::DIRT, 3);
+        let inventory =
+            ContentInventory::from_block_slots(slots, 4, &content.blocks, &content.items).unwrap();
+        assert_eq!(inventory.slot(0).unwrap().item.as_str(), "rustoria:stone");
+        assert_eq!(inventory.slot(4).unwrap().item.as_str(), "rustoria:dirt");
+        assert_eq!(inventory.selected_hotbar(), 4);
+        let (restored, selected) = inventory
+            .to_block_slots(&content.blocks, &content.items)
+            .unwrap();
+        assert_eq!(restored, slots);
+        assert_eq!(selected, 4);
+    }
+
+    #[test]
+    fn block_inventory_bridge_rejects_non_block_items_without_data_loss() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert_registered(key("rustoria:stick"), 2, &content.items)
+            .unwrap();
+        assert_eq!(
+            inventory.to_block_slots(&content.blocks, &content.items),
+            Err(ItemRegistryError::NonBlockItem)
+        );
+    }
+
+    #[test]
+    fn content_inventory_snapshot_validates_registered_items_and_hotbar() {
+        let content = crate::BaseGameContent::new();
+        let mut slots: [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS] =
+            std::array::from_fn(|_| None);
+        slots[0] = Some(CraftingStack {
+            item: key("rustoria:stick"),
+            count: 4,
+        });
+        let restored = ContentInventory::from_snapshot(slots.clone(), 2, &content.items).unwrap();
+        assert_eq!(restored.slot(0).unwrap().count, 4);
+        assert_eq!(restored.selected_hotbar(), 2);
+        slots[0] = Some(CraftingStack {
+            item: key("rustoria:missing"),
+            count: 1,
+        });
+        assert_eq!(
+            ContentInventory::from_snapshot(slots, 2, &content.items),
+            Err(ItemRegistryError::UnknownItem)
+        );
+    }
+
+    #[test]
+    fn base_game_presentation_indices_are_frozen_and_reverse_resolvable() {
+        let content = crate::BaseGameContent::new();
+        for (offset, stable_key) in BASE_PRESENTATION_ITEM_KEYS.iter().enumerate() {
+            let key = ContentKey::new(*stable_key).unwrap();
+            let index = u16::try_from(offset + 1).unwrap();
+            assert_eq!(content.items.presentation_index(&key), Some(index));
+            let (resolved, _) = content.items.item_at_presentation_index(index).unwrap();
+            assert_eq!(resolved, &key);
+        }
+
+        let extra_key = key("rustoria:zinc_ingot");
+        let mut registry = ItemRegistry::new();
+        for (stable_key, definition) in content.items.items() {
+            registry.register_item(stable_key.clone(), definition.clone()).unwrap();
+        }
+        registry
+            .register_item(
+                extra_key.clone(),
+                ItemDefinition {
+                    max_stack: 64,
+                    texture_key: key("rustoria:block_stone"),
+                    block_key: None,
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            registry.presentation_index(&extra_key),
+            Some((BASE_PRESENTATION_ITEM_KEYS.len() + 1) as u16)
+        );
+        assert_eq!(
+            registry
+                .item_at_presentation_index((BASE_PRESENTATION_ITEM_KEYS.len() + 1) as u16)
+                .unwrap()
+                .0,
+            &extra_key
+        );
+    }
+
+    #[test]
+    fn pickaxe_ids_extend_the_frozen_catalogue_without_shifting_raw_resources() {
+        let content = crate::BaseGameContent::new();
+        assert_eq!(content.items.presentation_index(&key("rustoria:raw_coal")), Some(12));
+        assert_eq!(content.items.presentation_index(&key("rustoria:raw_iron")), Some(13));
+        assert_eq!(content.items.presentation_index(&key("rustoria:iron_pickaxe")), Some(14));
+        assert_eq!(content.items.presentation_index(&key("rustoria:stone_pickaxe")), Some(15));
+        assert_eq!(content.items.presentation_index(&key("rustoria:wooden_pickaxe")), Some(16));
+    }
+
+    #[test]
+    fn inventory_stack_moves_and_splits_are_bounded_and_atomic() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        let stick = key("rustoria:stick");
+        inventory
+            .insert_registered(stick.clone(), 20, &content.items)
+            .unwrap();
+
+        assert_eq!(inventory.move_stack(0, 1, &content.items), Ok(20));
+        assert!(inventory.slot(0).is_none());
+        assert_eq!(inventory.slot(1).unwrap().count, 20);
+        inventory.split_stack(1, 2, 7, &content.items).unwrap();
+        assert_eq!(inventory.slot(1).unwrap().count, 13);
+        assert_eq!(inventory.slot(2).unwrap().count, 7);
+        assert_eq!(inventory.consume_slot(2, 7), Ok(()));
+        assert!(inventory.slot(2).is_none());
+        assert_eq!(
+            inventory.move_stack(1, CRAFTING_INVENTORY_SLOTS, &content.items),
+            Err(ItemRegistryError::InvalidSlot)
+        );
+    }
+
+    #[test]
+    fn inventory_move_refuses_different_items_without_swapping_or_mutating() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert_registered(key("rustoria:stick"), 3, &content.items)
+            .unwrap();
+        inventory
+            .insert_registered(key("rustoria:dirt"), 4, &content.items)
+            .unwrap();
+        let before = inventory.snapshot_slots();
+
+        assert_eq!(
+            inventory.move_stack(0, 1, &content.items),
+            Err(ItemRegistryError::InvalidStack)
+        );
+        assert_eq!(inventory.snapshot_slots(), before);
+    }
+
+    #[test]
+    fn remove_one_of_rolls_back_the_matching_item_without_touching_other_stacks() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        let stick = key("rustoria:stick");
+        let dirt = key("rustoria:dirt");
+        inventory
+            .insert_registered(stick.clone(), 2, &content.items)
+            .unwrap();
+        inventory
+            .insert_registered(dirt.clone(), 3, &content.items)
+            .unwrap();
+
+        inventory.remove_one_of(&stick).unwrap();
+
+        assert_eq!(inventory.slot(0).unwrap().item, stick);
+        assert_eq!(inventory.slot(0).unwrap().count, 1);
+        assert_eq!(inventory.slot(1).unwrap().item, dirt);
+        assert_eq!(inventory.slot(1).unwrap().count, 3);
+        inventory.remove_one_of(&stick).unwrap();
+        assert!(inventory.slot(0).is_none());
+        assert_eq!(
+            inventory.remove_one_of(&stick),
+            Err(ItemRegistryError::EmptySlot)
+        );
+    }
+
+    #[test]
+    fn selected_block_rejects_non_block_items_and_resolves_placeable_items() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert_registered(key("rustoria:stick"), 1, &content.items)
+            .unwrap();
+        assert_eq!(
+            inventory.selected_block(&content.blocks, &content.items),
+            Err(ItemRegistryError::NonBlockItem)
+        );
+        inventory.remove_one_of(&key("rustoria:stick")).unwrap();
+        inventory
+            .insert_registered(key("rustoria:stone"), 1, &content.items)
+            .unwrap();
+        assert_eq!(
+            inventory.selected_block(&content.blocks, &content.items),
+            Ok(Block::STONE)
+        );
+    }
+
+    #[test]
+    fn selected_content_stack_can_be_consumed_without_block_conversion() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert_registered(key("rustoria:stick"), 2, &content.items)
+            .unwrap();
+        assert_eq!(
+            inventory.selected_stack().unwrap().item.as_str(),
+            "rustoria:stick"
+        );
+        inventory.consume_selected().unwrap();
+        assert_eq!(inventory.selected_stack().unwrap().count, 1);
+        inventory.consume_selected().unwrap();
+        assert!(inventory.selected_stack().is_none());
+        assert_eq!(
+            inventory.consume_selected(),
+            Err(ItemRegistryError::EmptySlot)
+        );
+    }
+
+    #[test]
+    fn presentation_snapshot_uses_deterministic_registry_indices() {
+        let first = crate::BaseGameContent::new();
+        let second = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert_registered(key("rustoria:stick"), 5, &first.items)
+            .unwrap();
+        inventory
+            .insert_registered(key("rustoria:stone"), 8, &first.items)
+            .unwrap();
+        let snapshot = inventory.presentation_snapshot(&first.items).unwrap();
+        assert_eq!(snapshot[0].1, 5);
+        assert_eq!(snapshot[1].1, 8);
+        assert_eq!(
+            first.items.presentation_index(&key("rustoria:stick")),
+            second.items.presentation_index(&key("rustoria:stick"))
+        );
+        let (resolved, _) = first
+            .items
+            .item_at_presentation_index(snapshot[0].0)
+            .unwrap();
+        assert_eq!(resolved.as_str(), "rustoria:stick");
+        assert_eq!(first.items.item_at_presentation_index(0), None);
+    }
+
+    #[test]
+    fn presentation_snapshot_rejects_unregistered_item_keys() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory.insert(key("example:missing"), 1, 64).unwrap();
+        assert_eq!(
+            inventory.presentation_snapshot(&content.items),
+            Err(ItemRegistryError::UnknownItem)
+        );
+    }
+
+    #[test]
+    fn recipes_reject_unknown_items_and_unbounded_ingredients() {
+        let mut registry = ItemRegistry::new();
+        let recipe = Recipe {
+            key: key("example:bad"),
+            ingredients: vec![RecipeIngredient {
+                item: key("example:missing"),
+                count: 1,
+            }],
+            output_item: key("example:missing_output"),
+            output_count: 1,
+        };
+        assert_eq!(
+            registry.register_recipe(recipe),
+            Err(ItemRegistryError::UnknownItem)
+        );
+    }
+}

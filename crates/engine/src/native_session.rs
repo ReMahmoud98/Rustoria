@@ -6,11 +6,18 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig};
+use rustoria_content_registry::{BaseGameContent, BlockRegistry};
+use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
+use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
+use rustoria_world::{
+    commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
+    GenerationWorldStorage, SnapshotCommitError, StreamingConfig, TerrainConfigError,
+    WorldManifest, WorldMetadata, WorldSnapshot,
+};
 
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
-    TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
+    TerrainEditError, TerrainMemoryStats, TerrainRestoreError, TerrainRuntime, TerrainTickReport,
     MAX_PACKED_MESH_BYTES_PER_CHUNK,
 };
 
@@ -26,6 +33,20 @@ const _: () =
 /// One native world session. All methods require exclusive mutable access,
 /// which makes the owning-thread rule explicit and avoids cross-thread world
 /// mutation from Java or GLES callbacks.
+#[derive(Debug, PartialEq)]
+pub enum NativeGameplaySaveError<E> {
+    Build(AtomicSaveBuildError),
+    Commit(SnapshotCommitError<E>),
+}
+
+#[derive(Debug, PartialEq)]
+pub enum NativeGameplayLoadError<E> {
+    Load(CommittedSessionLoadError<E>),
+    TerrainConfig(TerrainConfigError),
+    Runtime(TerrainRestoreError),
+    MissingEmbeddedWorld,
+}
+
 pub struct NativeTerrainSession {
     runtime: TerrainRuntime,
     mesh_positions: Vec<ChunkPosition>,
@@ -35,6 +56,9 @@ pub struct NativeTerrainSession {
     pending_gpu_removals: VecDeque<ChunkPosition>,
     frame_budget: FrameBudgetController,
     frame_metrics: FrameTimeWindow,
+    gameplay: GameplayController,
+    metadata: WorldMetadata,
+    content: BaseGameContent,
 }
 
 impl NativeTerrainSession {
@@ -49,18 +73,96 @@ impl NativeTerrainSession {
         };
         let mut runtime = TerrainRuntime::new(seed, config, settings.mesh_budget_per_tick);
         runtime.apply_performance_settings(settings);
+        Self::from_parts(
+            WorldMetadata::default_for_seed(seed),
+            runtime,
+            GameplayController::new(GameSession::new_without_world(Vec3::new(8.5, 40.0, 8.5))),
+            config.max_loaded_chunks,
+        )
+    }
+
+    fn from_parts(
+        metadata: WorldMetadata,
+        runtime: TerrainRuntime,
+        gameplay: GameplayController,
+        max_loaded_chunks: usize,
+    ) -> Self {
         Self {
             runtime,
             // The CPU mesh set can cover every loaded chunk, not only GPU residents.
-            // Reserve its full bounded size so tick() never grows this vector on the GL thread.
-            mesh_positions: Vec::with_capacity(config.max_loaded_chunks),
+            mesh_positions: Vec::with_capacity(max_loaded_chunks),
             upload_cursor: 0,
             uploaded_mesh_revisions: HashMap::with_capacity(MAX_GPU_RESIDENT_CHUNKS),
             pending_mesh_uploads: HashMap::with_capacity(MAX_GPU_RESIDENT_CHUNKS),
             pending_gpu_removals: VecDeque::with_capacity(MAX_PENDING_GPU_REMOVALS),
             frame_budget: FrameBudgetController::default(),
             frame_metrics: FrameTimeWindow::default(),
+            gameplay,
+            metadata,
+            content: BaseGameContent::new(),
         }
+    }
+
+    /// Opens a committed world/player generation using stable content keys.
+    /// Legacy external-content IDs are rejected unless an explicit migration mapping is supplied.
+    pub fn load_committed_stable<S: GenerationWorldStorage>(
+        storage: &mut S,
+        registry: &BlockRegistry,
+    ) -> Result<(WorldMetadata, Self), NativeGameplayLoadError<S::Error>> {
+        Self::load_committed_stable_with_legacy_mapping(storage, registry, &[])
+    }
+
+    /// Loads a generation, migrates any explicitly mapped legacy external-content IDs, and
+    /// transfers the restored world into the authoritative TerrainRuntime.
+    pub fn load_committed_stable_with_legacy_mapping<S: GenerationWorldStorage>(
+        storage: &mut S,
+        registry: &BlockRegistry,
+        legacy_mapping: &[(Block, rustoria_content_registry::ContentKey)],
+    ) -> Result<(WorldMetadata, Self), NativeGameplayLoadError<S::Error>> {
+        let (metadata, mut gameplay_session) =
+            GameSession::load_committed_content_with_legacy_mapping(
+                storage,
+                registry,
+                &BaseGameContent::new().items,
+                legacy_mapping,
+            )
+            .map_err(NativeGameplayLoadError::Load)?;
+        let world = gameplay_session
+            .take_embedded_world()
+            .ok_or(NativeGameplayLoadError::MissingEmbeddedWorld)?;
+        let player = gameplay_session.player();
+        let center = ChunkPosition::from_block(
+            player.position.x.floor() as i32,
+            player.position.z.floor() as i32,
+        );
+
+        let settings = PerformanceSettings::default();
+        let config = StreamingConfig {
+            view_distance_chunks: settings.render_distance_chunks,
+            preload_margin_chunks: 1,
+            max_loaded_chunks: 96,
+            max_generation_jobs: settings.generation_budget_per_tick,
+        };
+        let mut runtime = TerrainRuntime::new_with_terrain_config_and_version(
+            metadata.seed,
+            metadata.terrain_config,
+            metadata.terrain_algorithm_version,
+            config,
+            settings.mesh_budget_per_tick,
+        )
+        .map_err(NativeGameplayLoadError::TerrainConfig)?;
+        runtime.apply_performance_settings(settings);
+        runtime
+            .restore_world(world, center)
+            .map_err(NativeGameplayLoadError::Runtime)?;
+
+        let session = Self::from_parts(
+            metadata,
+            runtime,
+            GameplayController::new(gameplay_session),
+            config.max_loaded_chunks,
+        );
+        Ok((metadata, session))
     }
 
     /// Advances streaming, generation, meshing and eviction by one bounded tick.
@@ -129,6 +231,207 @@ impl NativeTerrainSession {
         } else {
             budget.mesh_uploads
         }
+    }
+
+    /// Advances player simulation and interactions against the same streamed
+    /// world that supplies terrain meshes. Call on the native session owner thread.
+    pub fn gameplay_frame(&mut self, input: GameFrameInput, delta_seconds: f32) -> GameFrameReport {
+        self.gameplay.frame_with_content_world(
+            input,
+            delta_seconds,
+            &mut self.runtime,
+            &self.content.blocks,
+            &self.content.items,
+        )
+    }
+
+    /// Returns a compact renderer snapshot: nine [item index, count] pairs,
+    /// followed by the matching recipe output [item index, count].
+    pub fn crafting_state(&self) -> [i32; 20] {
+        let mut state = [0i32; 20];
+        let session = self.gameplay.session();
+        for (slot, stack) in session.crafting_grid().iter().enumerate() {
+            if let Some(stack) = stack {
+                if let Some(index) = self.content.items.presentation_index(&stack.item) {
+                    state[slot * 2] = i32::from(index);
+                    state[slot * 2 + 1] = i32::from(stack.count);
+                }
+            }
+        }
+        if let Some(recipe) = session.matching_crafting_recipe(&self.content.items) {
+            if let Some(index) = self.content.items.presentation_index(&recipe.output_item) {
+                state[18] = i32::from(index);
+                state[19] = i32::from(recipe.output_count);
+            }
+        }
+        state
+    }
+
+    /// Moves an inventory stack into the temporary 3x3 crafting grid.
+    pub fn move_inventory_to_crafting(
+        &mut self,
+        inventory_slot: usize,
+        grid_slot: usize,
+        amount: u16,
+    ) -> bool {
+        self.gameplay
+            .session_mut()
+            .move_inventory_to_crafting(inventory_slot, grid_slot, amount, &self.content.items)
+            .is_ok()
+    }
+
+    /// Returns one crafting cell to the authoritative inventory.
+    pub fn return_crafting_slot(&mut self, grid_slot: usize) -> bool {
+        self.gameplay
+            .session_mut()
+            .return_crafting_to_inventory(grid_slot, &self.content.items)
+            .is_ok()
+    }
+
+    /// Returns all crafting cells transactionally.
+    pub fn return_all_crafting(&mut self) -> bool {
+        self.gameplay
+            .session_mut()
+            .return_all_crafting_to_inventory(&self.content.items)
+            .is_ok()
+    }
+
+    /// Executes one matching shapeless recipe and commits its output.
+    pub fn craft_one(&mut self) -> bool {
+        self.gameplay
+            .session_mut()
+            .craft_one(&self.content.items)
+            .is_ok()
+    }
+
+    pub fn move_inventory_stack(&mut self, from: usize, to: usize) -> u16 {
+        self.gameplay
+            .session_mut()
+            .move_inventory_stack(from, to, &self.content.items)
+            .unwrap_or(0)
+    }
+
+    pub fn split_inventory_stack(&mut self, from: usize, to: usize, amount: u16) -> bool {
+        self.gameplay
+            .session_mut()
+            .split_inventory_stack(from, to, amount, &self.content.items)
+            .is_ok()
+    }
+
+    pub fn swap_inventory_slots(&mut self, first: usize, second: usize) -> bool {
+        self.gameplay
+            .session_mut()
+            .swap_inventory_slots(first, second)
+            .is_ok()
+    }
+
+    /// Builds the player/world snapshot from the same streamed world used by
+    /// gameplay and rendering. The caller owns the durable commit operation.
+    pub fn build_gameplay_save_snapshot(
+        &self,
+        metadata: &WorldMetadata,
+        registry: &BlockRegistry,
+    ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
+        let metadata = match metadata.content_fingerprint {
+            Some(_) => *metadata,
+            None => {
+                let fingerprint = self.content.fingerprint();
+                metadata.with_content_fingerprint(fingerprint.version, fingerprint.hash)
+            }
+        };
+        self.gameplay.session().build_atomic_save_snapshot_from_world_content(
+            &metadata,
+            self.runtime.world(),
+            registry,
+            &self.content.items,
+        )
+    }
+
+    /// Commits one complete generation from the authoritative runtime world.
+    /// Dirty chunk revisions are acknowledged only after the manifest commit succeeds.
+    pub fn commit_gameplay_save_snapshot<S: GenerationWorldStorage>(
+        &mut self,
+        storage: &mut S,
+        generation: u64,
+        metadata: &WorldMetadata,
+        registry: &BlockRegistry,
+    ) -> Result<WorldManifest, NativeGameplaySaveError<S::Error>> {
+        let snapshot = self
+            .build_gameplay_save_snapshot(metadata, registry)
+            .map_err(NativeGameplaySaveError::Build)?;
+        let saved_revisions: Vec<_> = snapshot
+            .chunks
+            .iter()
+            .filter_map(|(position, _)| {
+                self.runtime
+                    .world()
+                    .get_chunk(*position)
+                    .map(|chunk| (*position, chunk.revision()))
+            })
+            .collect();
+        let manifest = commit_snapshot(storage, generation, &snapshot)
+            .map_err(NativeGameplaySaveError::Commit)?;
+
+        for (position, revision) in saved_revisions {
+            if self.runtime.world().chunk_is_dirty(position) == Some(true) {
+                self.runtime.mark_chunk_saved(position, revision);
+            }
+        }
+        Ok(manifest)
+    }
+
+    /// The built-in Rust content catalogue owned by this game session.
+    pub fn content(&self) -> &BaseGameContent {
+        &self.content
+    }
+
+    /// Metadata pinned to the currently open world generation.
+    pub fn world_metadata(&self) -> &WorldMetadata {
+        &self.metadata
+    }
+
+    /// Returns None for legacy/unbound worlds, otherwise whether the saved
+    /// catalogue fingerprint matches this build. A mismatch is informational:
+    /// loading remains allowed so callers can present a compatibility warning.
+    pub fn content_fingerprint_matches(&self) -> Option<bool> {
+        self.metadata.content_fingerprint.map(|(version, hash)| {
+            let current = self.content.fingerprint();
+            (version, hash) == (current.version, current.hash)
+        })
+    }
+
+    /// Commits the current authoritative runtime world and player state using
+    /// the metadata loaded with this session.
+    pub fn commit_current_world<S: GenerationWorldStorage>(
+        &mut self,
+        storage: &mut S,
+    ) -> Result<WorldManifest, NativeGameplaySaveError<S::Error>> {
+        let snapshot = self
+            .build_gameplay_save_snapshot(&self.metadata, &self.content.blocks)
+            .map_err(NativeGameplaySaveError::Build)?;
+        let saved_revisions: Vec<_> = snapshot
+            .chunks
+            .iter()
+            .filter_map(|(position, _)| {
+                self.runtime
+                    .world()
+                    .get_chunk(*position)
+                    .map(|chunk| (*position, chunk.revision()))
+            })
+            .collect();
+        let manifest =
+            commit_next_snapshot(storage, &snapshot).map_err(NativeGameplaySaveError::Commit)?;
+        for (position, revision) in saved_revisions {
+            self.runtime.mark_chunk_saved(position, revision);
+        }
+        Ok(manifest)
+    }
+
+    pub fn gameplay_report_state(&self) -> (u64, rustoria_gameplay::PlayerState) {
+        (
+            self.gameplay.session().tick_number(),
+            self.gameplay.session().player(),
+        )
     }
 
     /// Applies a block edit on the session's owner thread.
@@ -267,6 +570,323 @@ impl NativeTerrainSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rustoria_content_registry::stable_chunk::decode_stable_chunk;
+
+    #[derive(Default)]
+    struct MemoryGenerationStorage {
+        manifest: Option<Vec<u8>>,
+        metadata: HashMap<u64, Vec<u8>>,
+        chunks: HashMap<(u64, ChunkPosition), Vec<u8>>,
+        players: HashMap<u64, Vec<u8>>,
+    }
+
+    impl GenerationWorldStorage for MemoryGenerationStorage {
+        type Error = &'static str;
+
+        fn read_committed_manifest(&mut self) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.manifest.clone())
+        }
+
+        fn write_generation_metadata(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.metadata.insert(generation, bytes.to_vec());
+            Ok(())
+        }
+
+        fn read_generation_metadata(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.metadata.get(&generation).cloned())
+        }
+
+        fn write_generation_chunk(
+            &mut self,
+            generation: u64,
+            position: ChunkPosition,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.chunks.insert((generation, position), bytes.to_vec());
+            Ok(())
+        }
+
+        fn read_generation_chunk(
+            &mut self,
+            generation: u64,
+            position: ChunkPosition,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.chunks.get(&(generation, position)).cloned())
+        }
+
+        fn write_generation_player(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.players.insert(generation, bytes.to_vec());
+            Ok(())
+        }
+
+        fn read_generation_player(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.players.get(&generation).cloned())
+        }
+
+        fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
+            self.manifest = Some(bytes.to_vec());
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn native_gameplay_uses_streamed_world_for_collision_mining_and_placement() {
+        let mut session = NativeTerrainSession::new(41);
+        for _ in 0..10_000 {
+            if session
+                .runtime
+                .world()
+                .get_chunk(ChunkPosition::default())
+                .is_some()
+            {
+                break;
+            }
+            session.tick(ChunkPosition::default());
+            std::thread::yield_now();
+        }
+        assert!(session
+            .runtime
+            .world()
+            .get_chunk(ChunkPosition::default())
+            .is_some());
+
+        let falling = session.gameplay_frame(GameFrameInput::default(), 1.0 / 60.0);
+        assert!(falling.player.position.y < 40.0);
+
+        session.runtime.set_block(8, 41, 10, Block::STONE).unwrap();
+        let mined = session.gameplay_frame(
+            GameFrameInput {
+                touch: rustoria_gameplay::controls::TouchFrame {
+                    mine: true,
+                    ..Default::default()
+                },
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        assert_eq!(
+            mined.interaction,
+            Some(rustoria_gameplay::InteractionResult::Success(
+                rustoria_gameplay::InteractionOutcome::Mined(Block::STONE)
+            ))
+        );
+        assert_eq!(
+            session.runtime.world().get_block(8, 41, 10),
+            Some(Block::AIR)
+        );
+        let mined_stack = session
+            .gameplay
+            .session()
+            .content_inventory()
+            .unwrap()
+            .slot(0)
+            .unwrap();
+        assert_eq!(mined_stack.item.as_str(), "rustoria:stone");
+        assert_eq!(mined_stack.count, 1);
+        assert!(session
+            .gameplay
+            .session()
+            .inventory()
+            .slot(0)
+            .unwrap()
+            .is_empty());
+
+        session.runtime.set_block(8, 41, 10, Block::STONE).unwrap();
+        let placed = session.gameplay_frame(
+            GameFrameInput {
+                touch: rustoria_gameplay::controls::TouchFrame {
+                    place: true,
+                    ..Default::default()
+                },
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        assert_eq!(
+            placed.interaction,
+            Some(rustoria_gameplay::InteractionResult::Success(
+                rustoria_gameplay::InteractionOutcome::Placed([8, 41, 9])
+            ))
+        );
+        assert_eq!(
+            session.runtime.world().get_block(8, 41, 9),
+            Some(Block::STONE)
+        );
+        assert!(session
+            .gameplay
+            .session()
+            .content_inventory()
+            .unwrap()
+            .selected_stack()
+            .is_none());
+
+        let metadata = WorldMetadata::default_for_seed(41);
+        let registry = BlockRegistry::new();
+        let snapshot = session
+            .build_gameplay_save_snapshot(&metadata, &registry)
+            .unwrap();
+        assert!(snapshot.player.is_some());
+        let saved_chunk = snapshot
+            .chunks
+            .iter()
+            .find(|(position, _)| *position == ChunkPosition::default())
+            .map(|(_, bytes)| decode_stable_chunk(bytes, &registry).unwrap())
+            .unwrap();
+        assert_eq!(saved_chunk.get(8, 41, 9), Some(Block::STONE));
+    }
+
+    #[test]
+    fn gameplay_generation_commit_reopens_runtime_world_and_player_state() {
+        let mut session = NativeTerrainSession::new(52);
+        for _ in 0..10_000 {
+            if session
+                .runtime
+                .world()
+                .get_chunk(ChunkPosition::default())
+                .is_some()
+            {
+                break;
+            }
+            session.tick(ChunkPosition::default());
+            std::thread::yield_now();
+        }
+        assert!(session
+            .runtime
+            .world()
+            .get_chunk(ChunkPosition::default())
+            .is_some());
+        session.runtime.set_block(8, 41, 9, Block::STONE).unwrap();
+        // Keep a non-block item in the authoritative inventory to prove that
+        // native generation commits and reloads use the content-key v4 payload.
+        session.gameplay_frame(GameFrameInput::default(), 0.0);
+        session
+            .gameplay
+            .session_mut()
+            .content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                rustoria_content_registry::ContentKey::new("rustoria:stick").unwrap(),
+                5,
+                &session.content.items,
+            )
+            .unwrap();
+
+        let metadata = WorldMetadata::default_for_seed(52);
+        let registry = BlockRegistry::new();
+        let mut storage = MemoryGenerationStorage::default();
+        session
+            .commit_gameplay_save_snapshot(&mut storage, 1, &metadata, &registry)
+            .unwrap();
+        let player_bytes = storage.players.get(&1).unwrap();
+        assert_eq!(u16::from_le_bytes([player_bytes[4], player_bytes[5]]), 4);
+
+        assert_eq!(
+            session
+                .runtime
+                .world()
+                .chunk_is_dirty(ChunkPosition::default()),
+            Some(false)
+        );
+        let (loaded_metadata, restored) =
+            NativeTerrainSession::load_committed_stable(&mut storage, &registry).unwrap();
+        let expected_fingerprint = session.content.fingerprint();
+        assert_eq!(
+            loaded_metadata,
+            metadata
+                .with_content_fingerprint(expected_fingerprint.version, expected_fingerprint.hash,)
+        );
+        assert!(!restored.gameplay.session().has_embedded_world());
+        assert_eq!(
+            restored.gameplay.session().player().position,
+            session.gameplay.session().player().position
+        );
+        let restored_item = restored
+            .gameplay
+            .session()
+            .content_inventory()
+            .unwrap()
+            .slot(0)
+            .unwrap();
+        assert_eq!(restored_item.item.as_str(), "rustoria:stick");
+        assert_eq!(restored_item.count, 5);
+        assert_eq!(
+            restored.runtime.world().get_block(8, 41, 9),
+            Some(Block::STONE)
+        );
+        assert_eq!(
+            restored
+                .runtime
+                .streaming_lifecycle(ChunkPosition::default()),
+            Some(rustoria_world::ChunkLifecycle::Resident)
+        );
+    }
+
+    #[test]
+    fn native_session_advances_rust_gameplay_through_its_terrain_runtime() {
+        let mut session = NativeTerrainSession::new(9);
+        assert!(!session.gameplay.session().has_embedded_world());
+        let report = session.gameplay_frame(GameFrameInput::default(), 1.0 / 60.0);
+        assert_eq!(report.tick_number, 1);
+        assert!(report.simulation_advanced);
+        assert_eq!(session.gameplay_report_state().0, 1);
+    }
+
+    #[test]
+    fn native_session_exposes_transactional_crafting_and_inventory_actions() {
+        let mut session = NativeTerrainSession::new(29);
+        session.gameplay_frame(GameFrameInput::default(), 0.0);
+        session
+            .gameplay
+            .session_mut()
+            .content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                rustoria_content_registry::ContentKey::new("rustoria:log").unwrap(),
+                1,
+                &session.content.items,
+            )
+            .unwrap();
+
+        assert!(session.move_inventory_to_crafting(0, 4, 1));
+        let preview = session.crafting_state();
+        assert_eq!(&preview[8..10], &[7, 1]);
+        assert_eq!(&preview[18..20], &[8, 4]);
+        assert!(session.craft_one());
+        assert_eq!(session.crafting_state(), [0; 20]);
+        assert!(session.gameplay.session().crafting_grid().iter().all(Option::is_none));
+        let output = session
+            .gameplay
+            .session()
+            .content_inventory()
+            .unwrap()
+            .slot(0)
+            .unwrap();
+        assert_eq!(output.item.as_str(), "rustoria:planks");
+        assert_eq!(output.count, 4);
+
+        assert_eq!(session.move_inventory_stack(0, 1), 4);
+        assert!(session.split_inventory_stack(1, 2, 1));
+        assert!(session.swap_inventory_slots(1, 2));
+        assert_eq!(
+            session.gameplay.session().content_inventory().unwrap().slot(1).unwrap().count,
+            1
+        );
+        assert!(session.return_all_crafting());
+    }
 
     #[test]
     fn records_valid_rendered_frame_intervals_and_ignores_invalid_ones() {

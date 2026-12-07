@@ -7,13 +7,15 @@
 
 use std::collections::{HashMap, HashSet};
 
+use rustoria_gameplay::{GameplayWorldAccess, GameplayWorldEditError};
 use rustoria_renderer::{
     ChunkMesh, MeshBuildQueue, Particle, ParticleSettings, ParticleSystem, ParticleTickReport,
 };
 use rustoria_world::{
     Block, BlockEditError, BlockEditImpact, BlockEditResult, ChunkLifecycle, ChunkPosition,
-    ChunkStreamingManager, ChunkTopologyImpact, GenerationJob, StreamingConfig,
-    TerrainGenerationError, TerrainGenerator, World, WorldPersistenceError, WorldStorage,
+    ChunkStreamingManager, ChunkTopologyImpact, GenerationJob, StreamingConfig, TerrainConfig,
+    TerrainConfigError, TerrainGenerationError, TerrainGenerator, World, WorldPersistenceError,
+    WorldStorage,
 };
 
 use crate::{
@@ -82,6 +84,14 @@ pub struct TerrainMemoryStats {
     pub meshes: usize,
 }
 
+/// Why a persisted world could not be attached to a fresh terrain runtime.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TerrainRestoreError {
+    RuntimeNotEmpty,
+    TooManyChunks { found: usize, maximum: usize },
+    TrackingFailed { position: ChunkPosition },
+}
+
 /// Why a runtime block edit could not be safely applied.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TerrainEditError {
@@ -135,10 +145,48 @@ pub struct TerrainRuntime {
 
 impl TerrainRuntime {
     pub fn new(seed: u64, config: StreamingConfig, mesh_budget: usize) -> Self {
+        Self::with_generator(TerrainGenerator::new(seed), config, mesh_budget)
+    }
+
+    /// Creates a runtime using the exact terrain algorithm settings stored in
+    /// the world's metadata. Invalid metadata is rejected before workers start.
+    pub fn new_with_terrain_config(
+        seed: u64,
+        terrain_config: TerrainConfig,
+        config: StreamingConfig,
+        mesh_budget: usize,
+    ) -> Result<Self, TerrainConfigError> {
+        Self::new_with_terrain_config_and_version(
+            seed,
+            terrain_config,
+            rustoria_world::TERRAIN_ALGORITHM_VERSION,
+            config,
+            mesh_budget,
+        )
+    }
+
+    /// Creates a runtime pinned to the terrain algorithm version stored in a world.
+    pub fn new_with_terrain_config_and_version(
+        seed: u64,
+        terrain_config: TerrainConfig,
+        algorithm_version: u16,
+        config: StreamingConfig,
+        mesh_budget: usize,
+    ) -> Result<Self, TerrainConfigError> {
+        let generator =
+            TerrainGenerator::with_config_and_version(seed, terrain_config, algorithm_version)?;
+        Ok(Self::with_generator(generator, config, mesh_budget))
+    }
+
+    fn with_generator(
+        generator: TerrainGenerator,
+        config: StreamingConfig,
+        mesh_budget: usize,
+    ) -> Self {
         let config = config.normalized();
         let mesh_capacity = config.max_loaded_chunks.saturating_mul(5);
         Self {
-            generation_workers: GenerationWorkerPool::new(TerrainGenerator::new(seed)),
+            generation_workers: GenerationWorkerPool::new(generator),
             generation_jobs_in_flight: HashSet::with_capacity(
                 MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS,
             ),
@@ -221,6 +269,44 @@ impl TerrainRuntime {
 
     pub fn set_mesh_budget(&mut self, budget: usize) {
         self.mesh_budget = budget;
+    }
+
+    /// Attaches a fully decoded persisted world before the first runtime tick.
+    /// Restored chunks become resident and their meshes are queued for rebuilding.
+    pub fn restore_world(
+        &mut self,
+        world: World,
+        center: ChunkPosition,
+    ) -> Result<(), TerrainRestoreError> {
+        if self.world.chunk_count() != 0 || self.streaming.tracked_count() != 0 {
+            return Err(TerrainRestoreError::RuntimeNotEmpty);
+        }
+        let count = world.chunk_count();
+        let maximum = self.streaming.config().max_loaded_chunks;
+        if count > maximum {
+            return Err(TerrainRestoreError::TooManyChunks {
+                found: count,
+                maximum,
+            });
+        }
+
+        let positions = world.chunk_positions();
+        for position in &positions {
+            if !self.streaming.restore_resident(*position, center) {
+                return Err(TerrainRestoreError::TrackingFailed {
+                    position: *position,
+                });
+            }
+        }
+
+        for position in &positions {
+            // Mesh result acceptance is epoch-based; restored chunks need an
+            // initial epoch just like chunks inserted by the generation path.
+            self.bump_mesh_epoch(*position);
+            self.mesh_queue.enqueue(*position);
+        }
+        self.world = world;
+        Ok(())
     }
 
     pub fn world(&self) -> &World {
@@ -669,9 +755,9 @@ impl TerrainRuntime {
             }
         }
 
-        // The pool has two workers and two queued slots. Count both active and
-        // queued submissions so the manager never hands out more work than the
-        // executor can retain without blocking or losing cancellation ownership.
+        // Count the single active worker and both queued slots so the manager
+        // never hands out more work than the mobile executor can retain without
+        // blocking or losing cancellation ownership.
         let generation_capacity = MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS;
         let available_generation_slots =
             generation_capacity.saturating_sub(self.generation_jobs_in_flight.len());
@@ -805,6 +891,29 @@ impl Drop for TerrainRuntime {
     }
 }
 
+impl GameplayWorldAccess for TerrainRuntime {
+    fn world(&self) -> &World {
+        TerrainRuntime::world(self)
+    }
+
+    fn edit_block(
+        &mut self,
+        x: i32,
+        y: usize,
+        z: i32,
+        block: Block,
+    ) -> Result<rustoria_world::BlockEditOutcome, GameplayWorldEditError> {
+        self.set_block(x, y, z, block)
+            .map(|result| result.outcome)
+            .map_err(|error| match error {
+                TerrainEditError::Block(error) => GameplayWorldEditError::Block(error),
+                TerrainEditError::ChunkNotEditable { .. } => {
+                    GameplayWorldEditError::ChunkNotEditable
+                }
+            })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -867,6 +976,82 @@ mod tests {
             runtime.mesh_count() >= target,
             "background mesh result did not arrive"
         );
+    }
+
+    #[test]
+    fn restored_world_chunks_become_resident_and_queue_initial_meshes() {
+        let config = StreamingConfig {
+            view_distance_chunks: 2,
+            preload_margin_chunks: 0,
+            max_loaded_chunks: 16,
+            max_generation_jobs: 2,
+        };
+        let mut runtime = TerrainRuntime::new(17, config, 2);
+        let mut world = World::new();
+        let mut chunk = rustoria_world::Chunk::new(ChunkPosition::default());
+        chunk.set(1, 1, 1, Block::STONE);
+        world.insert_chunk(chunk);
+
+        runtime
+            .restore_world(world, ChunkPosition::default())
+            .unwrap();
+        assert_eq!(runtime.world().chunk_count(), 1);
+        assert_eq!(
+            runtime.streaming_lifecycle(ChunkPosition::default()),
+            Some(ChunkLifecycle::Resident)
+        );
+        assert!(!runtime.mesh_queue.is_empty());
+        assert!(runtime.mesh_epochs.contains_key(&ChunkPosition::default()));
+    }
+
+    #[test]
+    fn restore_world_rejects_over_capacity_before_mutating_runtime() {
+        let config = StreamingConfig {
+            max_loaded_chunks: 1,
+            ..StreamingConfig::default()
+        };
+        let mut runtime = TerrainRuntime::new(18, config, 1);
+        let mut world = World::new();
+        world.insert_chunk(rustoria_world::Chunk::new(ChunkPosition { x: 0, z: 0 }));
+        world.insert_chunk(rustoria_world::Chunk::new(ChunkPosition { x: 1, z: 0 }));
+
+        assert_eq!(
+            runtime.restore_world(world, ChunkPosition::default()),
+            Err(TerrainRestoreError::TooManyChunks {
+                found: 2,
+                maximum: 1,
+            })
+        );
+        assert_eq!(runtime.world().chunk_count(), 0);
+        assert_eq!(runtime.streaming.tracked_count(), 0);
+    }
+
+    #[test]
+    fn gameplay_world_access_uses_runtime_edits_and_keeps_dirty_tracking() {
+        let mut runtime = TerrainRuntime::new(41, compact_config(), 1);
+        tick_until_chunk_loaded(
+            &mut runtime,
+            ChunkPosition::default(),
+            ChunkPosition::default(),
+        );
+
+        let result = GameplayWorldAccess::edit_block(&mut runtime, 1, 1, 1, Block::GRASS).unwrap();
+        assert!(matches!(
+            result,
+            rustoria_world::BlockEditOutcome::Changed {
+                current: Block::GRASS,
+                ..
+            }
+        ));
+        assert_eq!(
+            GameplayWorldAccess::world(&runtime).get_block(1, 1, 1),
+            Some(Block::GRASS)
+        );
+        assert!(runtime
+            .world()
+            .get_chunk(ChunkPosition::default())
+            .unwrap()
+            .is_dirty());
     }
 
     #[test]

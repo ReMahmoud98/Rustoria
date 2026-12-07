@@ -10,6 +10,12 @@ use std::collections::VecDeque;
 pub struct FrameMetrics {
     pub samples: usize,
     pub average_frame_ms: f32,
+    /// Nearest-rank 50th percentile over the rolling sample window.
+    pub p50_frame_ms: f32,
+    /// Nearest-rank 95th percentile over the rolling sample window.
+    pub p95_frame_ms: f32,
+    /// Nearest-rank 99th percentile over the rolling sample window.
+    pub p99_frame_ms: f32,
     pub worst_frame_ms: f32,
     pub estimated_fps: f32,
 }
@@ -62,9 +68,22 @@ impl FrameTimeWindow {
             return FrameMetrics::default();
         }
         let average_frame_ms = (self.sum_ms / samples as f64) as f32;
+        // The window is capped at 240 samples. Use a fixed stack buffer so
+        // percentile reporting does not allocate on the render/telemetry path.
+        let mut ordered = [0.0f32; 240];
+        for (index, sample) in self.samples.iter().copied().enumerate() {
+            ordered[index] = sample;
+        }
+        ordered[..samples].sort_unstable_by(f32::total_cmp);
+        let p50_index = (samples * 50).div_ceil(100).saturating_sub(1);
+        let p95_index = (samples * 95).div_ceil(100).saturating_sub(1);
+        let p99_index = (samples * 99).div_ceil(100).saturating_sub(1);
         FrameMetrics {
             samples,
             average_frame_ms,
+            p50_frame_ms: ordered[p50_index],
+            p95_frame_ms: ordered[p95_index],
+            p99_frame_ms: ordered[p99_index],
             worst_frame_ms: self.worst_ms,
             estimated_fps: 1000.0 / average_frame_ms,
         }
@@ -114,6 +133,20 @@ mod tests {
         assert_eq!(metrics.samples, 2);
         assert_eq!(metrics.average_frame_ms, 15.0);
         assert_eq!(metrics.worst_frame_ms, 20.0);
+    }
+
+    #[test]
+    fn computes_nearest_rank_percentiles_without_changing_average() {
+        let mut window = FrameTimeWindow::new(5);
+        for sample in [50.0, 10.0, 40.0, 20.0, 30.0] {
+            window.record(sample);
+        }
+        let metrics = window.metrics();
+        assert_eq!(metrics.average_frame_ms, 30.0);
+        assert_eq!(metrics.p50_frame_ms, 30.0);
+        assert_eq!(metrics.p95_frame_ms, 50.0);
+        assert_eq!(metrics.p99_frame_ms, 50.0);
+        assert_eq!(metrics.worst_frame_ms, 50.0);
     }
 
     #[test]

@@ -1,0 +1,9 @@
+[package]
+name = "rustoria-mod-loader"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustoria-mod-api.workspace = true
+rustoria-mod-manifest.workspace = true

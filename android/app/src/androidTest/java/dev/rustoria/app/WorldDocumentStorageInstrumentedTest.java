@@ -9,83 +9,304 @@ import static org.junit.Assert.fail;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ProviderInfo;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.SystemClock;
 import android.provider.DocumentsContract;
 
+import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.uiautomator.By;
+import androidx.test.uiautomator.UiDevice;
+import androidx.test.uiautomator.UiObject2;
+import androidx.test.uiautomator.Until;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
 
 import org.junit.After;
+import org.junit.AfterClass;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
 /** Exercises WorldDocumentStorage through a real Android ContentResolver and DocumentsProvider. */
 @RunWith(AndroidJUnit4.class)
 public final class WorldDocumentStorageInstrumentedTest {
-    private Context context;
-    private Uri treeUri;
+    private static Context context;
+    private static Uri treeUri;
     private WorldDocumentStorage storage;
-    private boolean treeGrantIssued;
+
+    /**
+     * DocumentsUI cold start, the drawer animation and the SAF write can each take tens of
+     * seconds on an emulator running without hardware acceleration, so every individual step
+     * gets a generous budget while {@link #PICKER_TOTAL_BUDGET_MS} caps the whole interaction.
+     */
+    private static final long PICKER_STEP_TIMEOUT_MS = 60_000L;
+    private static final long PICKER_TOTAL_BUDGET_MS = 180_000L;
+    private static final long DRAWER_SWIPE_SETTLE_MS = 10_000L;
+    private static final String TEST_ROOT_LABEL = "Test internal storage";
+
+    @BeforeClass
+    public static void acquireTreeGrantThroughSystemPicker() throws Exception {
+        context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assertTestProviderIsInstalledAndDiscoverable();
+        treeUri = selectTreeThroughMainActivity();
+        assertNotNull("DocumentsUI did not return a tree URI", treeUri);
+        assertTrue("System picker did not persist read/write access", hasPersistedReadWriteGrant());
+    }
 
     @Before
     public void setUp() throws Exception {
-        // The test provider is declared by the instrumentation APK. Use its context
-        // to address that provider; instrumentation calls execute with the target app
-        // identity, so the tree URI grant below models the system picker result.
-        context = InstrumentationRegistry.getInstrumentation().getContext();
-        treeUri = DocumentsContract.buildTreeDocumentUri(
-                TestDocumentsProvider.AUTHORITY, TestDocumentsProvider.ROOT_ID);
-        // Simulate the temporary read/write grant returned by ACTION_OPEN_DOCUMENT_TREE.
-        // The instrumentation runs against the target app UID, so grant the tree to it.
-        Context targetContext = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        context.grantUriPermission(
-                targetContext.getPackageName(),
-                treeUri,
-                Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                        | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
-        treeGrantIssued = true;
-        // Reset only after granting access: provider.call() is protected as well.
+        // Use the instrumentation package that received the system-issued picker grant.
         TestDocumentsProvider.reset(context);
         storage = new WorldDocumentStorage(context, treeUri, "instrumented_world");
     }
 
     @After
     public void tearDown() {
-        if (context == null || !treeGrantIssued) return;
-        // Reset provider controls while the target process still holds the tree grant.
+        if (context != null && treeUri != null) TestDocumentsProvider.reset(context);
+    }
+
+    @AfterClass
+    public static void releaseTreeGrant() {
+        if (context == null || treeUri == null) return;
         try {
-            TestDocumentsProvider.setDenyAccess(context, false);
-            TestDocumentsProvider.setFailInstall(context, false);
-            TestDocumentsProvider.setFailRollback(context, false);
-            TestDocumentsProvider.setFailure(context, "test-fail-create", false);
-            TestDocumentsProvider.setFailure(context, "test-fail-write", false);
-            TestDocumentsProvider.setFailure(context, "test-fail-backup-move", false);
-            TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
-            TestDocumentsProvider.setFailure(context, "test-null-install", false);
-        } finally {
-            if (treeUri != null) {
-                context.revokeUriPermission(
-                        treeUri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                                | Intent.FLAG_GRANT_PREFIX_URI_PERMISSION);
+            context.getContentResolver().releasePersistableUriPermission(
+                    treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                            | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (RuntimeException ignored) {
+            // The revocation test may already have released the persisted grant.
+        }
+    }
+
+    private static boolean hasPersistedReadWriteGrant() {
+        if (context == null || treeUri == null) return false;
+        for (android.content.UriPermission permission
+                : context.getContentResolver().getPersistedUriPermissions()) {
+            if (treeUri.equals(permission.getUri())
+                    && permission.isReadPermission() && permission.isWritePermission()) return true;
+        }
+        return false;
+    }
+
+    private static void assertTestProviderIsInstalledAndDiscoverable() {
+        PackageManager packageManager = context.getPackageManager();
+        ProviderInfo provider = packageManager.resolveContentProvider(
+                TestDocumentsProvider.AUTHORITY, PackageManager.GET_META_DATA);
+        if (provider == null) {
+            throw new AssertionError("The test DocumentsProvider is not registered in the installed "
+                    + "androidTest APK (authority=" + TestDocumentsProvider.AUTHORITY + ")");
+        }
+        if (!context.getPackageName().equals(provider.packageName)) {
+            throw new AssertionError("The SAF fixture must be installed in the target app package; "
+                    + "provider package=" + provider.packageName
+                    + ", target package=" + context.getPackageName());
+        }
+        if (!provider.exported
+                || !"android.permission.MANAGE_DOCUMENTS".equals(provider.readPermission)
+                || !"android.permission.MANAGE_DOCUMENTS".equals(provider.writePermission)) {
+            throw new AssertionError("The test DocumentsProvider manifest is invalid: exported="
+                    + provider.exported + ", readPermission=" + provider.readPermission
+                    + ", writePermission=" + provider.writePermission);
+        }
+        Intent providerIntent = new Intent(DocumentsContract.PROVIDER_INTERFACE);
+        boolean discoverable = false;
+        for (android.content.pm.ResolveInfo info
+                : packageManager.queryIntentContentProviders(providerIntent, 0)) {
+            if (info.providerInfo != null
+                    && TestDocumentsProvider.AUTHORITY.equals(info.providerInfo.authority)) {
+                discoverable = true;
+                break;
             }
-            treeGrantIssued = false;
+        }
+        if (!discoverable) {
+            throw new AssertionError("The test DocumentsProvider is installed but is missing the "
+                    + DocumentsContract.PROVIDER_INTERFACE + " discovery intent filter");
+        }
+    }
+
+    private static String currentWindowHierarchy(UiDevice device) {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try {
+            device.dumpWindowHierarchy(output);
+        } catch (IOException error) {
+            byte[] message = ("Unable to dump picker hierarchy: " + error).getBytes(
+                    java.nio.charset.StandardCharsets.UTF_8);
+            output.write(message, 0, message.length);
+        }
+        return new String(output.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** Remaining time before the whole picker interaction must have finished. */
+    private static long remainingPickerBudget(long startedAt) {
+        long remaining = PICKER_TOTAL_BUDGET_MS - (SystemClock.uptimeMillis() - startedAt);
+        if (remaining <= 0) {
+            throw new AssertionError("The system picker interaction exceeded its "
+                    + PICKER_TOTAL_BUDGET_MS + " ms budget");
+        }
+        return remaining;
+    }
+
+    private static UiObject2 waitForUi(
+            UiDevice device,
+            androidx.test.uiautomator.BySelector selector,
+            long timeoutMs,
+            long startedAt) {
+        long timeout = Math.min(timeoutMs, remainingPickerBudget(startedAt));
+        return device.wait(Until.findObject(selector), timeout);
+    }
+
+    /**
+     * Reveals the SAF test root in DocumentsUI's navigation drawer. DocumentsUI on the API 35
+     * emulator hides the toolbar navigation affordance from UiAutomator, so the drawer is opened
+     * with an edge swipe; several gesture lengths and a generous settle time are tried because a
+     * slow emulator can drop the first swipe or still be inflating the drawer list.
+     */
+    private static UiObject2 revealTestRootInDrawer(UiDevice device, long startedAt) {
+        int displayWidth = device.getDisplayWidth();
+        int displayHeight = device.getDisplayHeight();
+        int midY = displayHeight / 2;
+        int targetX = Math.max(2, displayWidth * 4 / 5);
+        int[] swipeDurations = {35, 25, 60, 45};
+
+        UiObject2 root = waitForUi(device, By.text(TEST_ROOT_LABEL), 3_000L, startedAt);
+        for (int attempt = 0; attempt < swipeDurations.length && root == null; attempt++) {
+            device.swipe(1, midY, targetX, midY, swipeDurations[attempt]);
+            root = waitForUi(
+                    device, By.text(TEST_ROOT_LABEL), DRAWER_SWIPE_SETTLE_MS, startedAt);
+        }
+        if (root == null) {
+            root = waitForUi(
+                    device, By.textContains(TEST_ROOT_LABEL), DRAWER_SWIPE_SETTLE_MS, startedAt);
+        }
+        return root;
+    }
+
+    /** Tracks which picker step is running so a failure can name the stage it reached. */
+    private static final class PickerStage {
+        private String name = "launching MainActivity";
+
+        void enter(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    private static AssertionError pickerFailure(
+            String message, PickerStage stage, UiDevice device) {
+        return new AssertionError(message + "\nPicker stage: " + stage
+                + "\nCurrent picker hierarchy:\n" + currentWindowHierarchy(device));
+    }
+
+    /**
+     * Finds the folder-access confirmation's positive button. DocumentsUI renders a Material
+     * dialog whose action label can also appear inside the dialog's body text, and clicking a
+     * plain text view is a silent no-op, so only clickable nodes are matched: first by label, then
+     * by the platform dialog button id.
+     */
+    private static UiObject2 waitForAllowButton(UiDevice device, long startedAt) {
+        UiObject2 allow = waitForUi(device, By.text("Allow").clickable(true), 15_000L, startedAt);
+        if (allow == null) {
+            allow = waitForUi(
+                    device, By.textContains("Allow").clickable(true), 10_000L, startedAt);
+        }
+        if (allow == null) {
+            allow = waitForUi(
+                    device, By.res("android:id/button1").clickable(true), 5_000L, startedAt);
+        }
+        return allow;
+    }
+
+    private static Uri selectTreeThroughMainActivity() throws Exception {
+        UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
+        long startedAt = SystemClock.uptimeMillis();
+        PickerStage stage = new PickerStage();
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            stage.enter("waiting for the storage-folder action");
+            UiObject2 chooseFolder = waitForUi(
+                    device, By.text("Choose storage folder"), PICKER_STEP_TIMEOUT_MS, startedAt);
+            if (chooseFolder == null) {
+                throw pickerFailure(
+                        "Rustoria did not show its storage-folder action", stage, device);
+            }
+            chooseFolder.click();
+
+            stage.enter("opening the DocumentsUI navigation drawer");
+            UiObject2 root = revealTestRootInDrawer(device, startedAt);
+            if (root == null) {
+                throw pickerFailure("DocumentsUI did not list the SAF test provider root after "
+                        + "opening the navigation drawer with an edge swipe", stage, device);
+            }
+
+            stage.enter("selecting the SAF test provider root");
+            root.click();
+
+            stage.enter("confirming Use this folder");
+            UiObject2 useFolder = waitForUi(
+                    device, By.text("Use this folder"), PICKER_STEP_TIMEOUT_MS, startedAt);
+            if (useFolder == null) {
+                throw pickerFailure("DocumentsUI did not expose Use this folder after selecting "
+                        + "the SAF test root", stage, device);
+            }
+            useFolder.click();
+
+            stage.enter("confirming the folder-access dialog");
+            UiObject2 allow = waitForAllowButton(device, startedAt);
+            if (allow != null) allow.click();
+
+            stage.enter("waiting for Rustoria to persist the selection");
+            UiObject2 connected = waitForUi(
+                    device,
+                    By.textContains("Connected: shared Internal storage"),
+                    PICKER_STEP_TIMEOUT_MS,
+                    startedAt);
+            if (connected == null) {
+                throw pickerFailure(
+                        "Rustoria did not finish persisting the selected storage folder",
+                        stage,
+                        device);
+            }
+
+            stage.enter("verifying the saved tree URI");
+            String savedUri = context.getSharedPreferences("rustoria_storage", Context.MODE_PRIVATE)
+                    .getString("tree_uri", null);
+            if (savedUri == null) {
+                throw pickerFailure("Rustoria did not save the selected tree URI", stage, device);
+            }
+            Uri selectedTree = Uri.parse(savedUri);
+            if (!TestDocumentsProvider.AUTHORITY.equals(selectedTree.getAuthority())) {
+                throw pickerFailure("The picker selected a different provider instead of the "
+                        + "SAF test root: " + selectedTree.getAuthority(), stage, device);
+            }
+            // DocumentsUI persists the selected root's document ID as the tree ID,
+            // and production accepts only "primary:" or "primary:rustoria".
+            stage.enter("verifying the tree document ID");
+            String selectedDocumentId = DocumentsContract.getTreeDocumentId(selectedTree);
+            if (!TestDocumentsProvider.ROOT_DOCUMENT_ID.equals(selectedDocumentId)) {
+                throw pickerFailure("The picker returned tree document ID "
+                        + selectedDocumentId + " instead of the fixture root document ID",
+                        stage, device);
+            }
+            return selectedTree;
         }
     }
 
     @Test
     public void metadataAndChunksRoundTripThroughDocumentsContract() throws Exception {
-        byte[] firstMetadata = new byte[] {1, 3, 5, 7};
-        byte[] secondMetadata = new byte[] {2, 4, 6, 8, 10};
-        byte[] chunk = new byte[] {11, 12, 13, 14};
+        byte[] firstMetadata = metadataBytes(1);
+        byte[] secondMetadata = metadataBytes(2);
+        byte[] chunk = chunkBytes(11);
 
         storage.writeMetadata(firstMetadata);
         assertArrayEquals(firstMetadata, storage.readMetadata());
@@ -109,10 +330,100 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void metadataLookupRejectsProviderRowsWithoutDocumentIds() throws Exception {
+        storage.writeMetadata(metadataBytes(27));
+        TestDocumentsProvider.setNullDocumentId(context, true);
+        try {
+            StorageAccess.prepareRoot(context, treeUri);
+            fail("Expected malformed bootstrap document ID to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("without a valid document ID"));
+        }
+        try {
+            storage.readMetadata();
+            fail("Expected malformed provider document ID to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("without a valid document ID"));
+        } finally {
+            TestDocumentsProvider.setNullDocumentId(context, false);
+        }
+        assertArrayEquals(metadataBytes(27), storage.readMetadata());
+    }
+
+    @Test
+    public void metadataReadRejectsTruncatedProviderDocument() throws Exception {
+        storage.writeMetadata(metadataBytes(29));
+        TestDocumentsProvider.setTruncateMetadataOnRead(context, true);
+        try {
+            storage.readMetadata();
+            fail("Expected truncated metadata document to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("truncated"));
+        } finally {
+            TestDocumentsProvider.setTruncateMetadataOnRead(context, false);
+        }
+    }
+
+    @Test
+    public void replacementDoesNotOverwriteTruncatedExistingTarget() throws Exception {
+        storage.writeMetadata(metadataBytes(33));
+        TestDocumentsProvider.setTruncateMetadataOnRead(context, true);
+        try {
+            storage.writeMetadata(metadataBytes(36));
+            fail("Expected truncated existing target to block replacement");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("truncated"));
+        } finally {
+            TestDocumentsProvider.setTruncateMetadataOnRead(context, false);
+        }
+
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertFalse(names.contains("world.rstw.tmp"));
+        assertFalse(names.contains("world.rstw.bak"));
+    }
+
+    @Test
+    public void recoveryDoesNotPromoteTruncatedBackup() throws Exception {
+        storage.writeMetadata(metadataBytes(39));
+        Uri target = findWorldChild("world.rstw");
+        assertNotNull(DocumentsContract.renameDocument(
+                context.getContentResolver(), target, "world.rstw.bak"));
+
+        TestDocumentsProvider.setTruncateMetadataOnRead(context, true);
+        try {
+            storage.readMetadata();
+            fail("Expected truncated backup to be rejected before recovery");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("truncated"));
+        } finally {
+            TestDocumentsProvider.setTruncateMetadataOnRead(context, false);
+        }
+
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw.bak"));
+        assertFalse(names.contains("world.rstw"));
+    }
+
+    @Test
+    public void chunkListingRejectsProviderRowsWithoutDisplayNames() throws Exception {
+        storage.writeChunk(3, -7, chunkBytes(17));
+        TestDocumentsProvider.setNullChunkDisplayName(context, true);
+        try {
+            storage.listChunkCoordinates();
+            fail("Expected malformed provider row to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("without a display name"));
+        } finally {
+            TestDocumentsProvider.setNullChunkDisplayName(context, false);
+        }
+    }
+
+    @Test
     public void generationScopedFilesAndManifestRoundTripThroughSaf() throws Exception {
-        byte[] metadata = new byte[] {1, 4, 9, 16};
-        byte[] chunk = new byte[] {2, 3, 5, 7};
-        byte[] manifest = new byte[] {11, 13, 17, 19};
+        byte[] metadata = metadataBytes(1);
+        byte[] chunk = chunkBytes(2);
+        byte[] manifest = manifestBytes(11);
 
         storage.writeGenerationMetadata(12L, metadata);
         storage.writeGenerationChunk(12L, -4, 8, chunk);
@@ -130,8 +441,8 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void failedManifestReplacementRecoversPreviousCommittedManifest() throws Exception {
-        byte[] previous = new byte[] {3, 1, 4, 1, 5};
-        byte[] attempted = new byte[] {9, 2, 6, 5, 3};
+        byte[] previous = manifestBytes(3);
+        byte[] attempted = manifestBytes(9);
         storage.commitManifest(previous);
 
         TestDocumentsProvider.setFailInstall(context, true);
@@ -160,13 +471,13 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void failedInstallAndRollbackRecoverPreviousBytesOnNextRead() throws Exception {
-        byte[] previous = new byte[] {21, 22, 23};
+        byte[] previous = metadataBytes(21);
         storage.writeMetadata(previous);
 
         TestDocumentsProvider.setFailInstall(context, true);
         TestDocumentsProvider.setFailRollback(context, true);
         try {
-            storage.writeMetadata(new byte[] {31, 32, 33});
+            storage.writeMetadata(metadataBytes(31));
             fail("Expected injected provider rename failure");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("Save replacement failed"));
@@ -187,12 +498,32 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void readOnlyProviderPreservesExistingSave() throws Exception {
+        byte[] previous = metadataBytes(181);
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-read-only", true);
+        try {
+            storage.writeMetadata(metadataBytes(184));
+            fail("Expected read-only provider to reject replacement");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("read-only")
+                    || expected.getMessage().contains("Could not create"));
+        } finally {
+            TestDocumentsProvider.setFailure(context, "test-read-only", false);
+        }
+        assertArrayEquals(previous, storage.readMetadata());
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertFalse(names.contains("world.rstw.tmp"));
+    }
+
+    @Test
     public void stagingCreationFailurePreservesPreviousDocument() throws Exception {
-        byte[] previous = new byte[] {71, 72, 73};
+        byte[] previous = metadataBytes(71);
         storage.writeMetadata(previous);
         TestDocumentsProvider.setFailure(context, "test-fail-create", true);
         try {
-            storage.writeMetadata(new byte[] {74, 75, 76});
+            storage.writeMetadata(metadataBytes(74));
             fail("Expected temporary document creation failure");
         } catch (IOException expected) {
             assertArrayEquals(previous, storage.readMetadata());
@@ -201,11 +532,11 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void stagingWriteFailurePreservesPreviousDocument() throws Exception {
-        byte[] previous = new byte[] {81, 82, 83};
+        byte[] previous = metadataBytes(81);
         storage.writeMetadata(previous);
         TestDocumentsProvider.setFailure(context, "test-fail-write", true);
         try {
-            storage.writeMetadata(new byte[] {84, 85, 86});
+            storage.writeMetadata(metadataBytes(84));
             fail("Expected temporary document write failure");
         } catch (IOException expected) {
             assertArrayEquals(previous, storage.readMetadata());
@@ -213,12 +544,74 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void stagingSyncFailurePreservesPreviousDocument() throws Exception {
+        byte[] previous = metadataBytes(191);
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-fail-sync", true);
+        try {
+            storage.writeMetadata(metadataBytes(194));
+            fail("Expected temporary-document sync failure");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().toLowerCase().contains("sync"));
+        } finally {
+            TestDocumentsProvider.setFailure(context, "test-fail-sync", false);
+        }
+
+        assertArrayEquals(previous, storage.readMetadata());
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertFalse(names.contains("world.rstw.tmp"));
+        assertFalse(names.contains("world.rstw.bak"));
+    }
+
+    @Test
+    public void partialCopyBeforeBackupRenameFailurePreservesOriginalAndBackup()
+            throws Exception {
+        byte[] previous = metadataBytes(131);
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-partial-backup-move", true);
+        try {
+            storage.writeMetadata(metadataBytes(134));
+            fail("Expected injected partial backup-copy failure");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("rename")
+                    || expected.getMessage().contains("copy"));
+        } finally {
+            TestDocumentsProvider.setFailure(context, "test-partial-backup-move", false);
+        }
+
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertTrue(names.contains("world.rstw.bak"));
+        assertFalse(names.contains("world.rstw.tmp"));
+        assertAmbiguousRecoveryPairRejected();
+
+        try {
+            storage.writeMetadata(metadataBytes(137));
+            fail("Expected ambiguous target/backup pair to be preserved");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("Both the save file and its recovery backup exist"));
+        }
+        assertAmbiguousRecoveryPairRejected();
+    }
+
+    private void assertAmbiguousRecoveryPairRejected() throws Exception {
+        try {
+            storage.readMetadata();
+            fail("Expected reads to reject an ambiguous target/backup pair");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains(
+                    "Both the save file and its recovery backup exist"));
+        }
+    }
+
+    @Test
     public void failureMovingOriginalToBackupPreservesPreviousDocument() throws Exception {
-        byte[] previous = new byte[] {91, 92, 93};
+        byte[] previous = metadataBytes(91);
         storage.writeMetadata(previous);
         TestDocumentsProvider.setFailure(context, "test-fail-backup-move", true);
         try {
-            storage.writeMetadata(new byte[] {94, 95, 96});
+            storage.writeMetadata(metadataBytes(94));
             fail("Expected original-to-backup rename failure");
         } catch (IOException expected) {
             assertArrayEquals(previous, storage.readMetadata());
@@ -231,12 +624,12 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void nullInstallResultRollsBackPreviousDocument() throws Exception {
-        byte[] previous = new byte[] {111, 112, 113};
+        byte[] previous = metadataBytes(111);
         storage.writeMetadata(previous);
         TestDocumentsProvider.setFailure(context, "test-null-install", true);
 
         try {
-            storage.writeMetadata(new byte[] {114, 115, 116});
+            storage.writeMetadata(metadataBytes(114));
             fail("Expected null finalization result to fail the replacement");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("finalize")
@@ -251,23 +644,89 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
-    public void backupCleanupFailureKeepsNewTargetReadable() throws Exception {
-        byte[] previous = new byte[] {101, 102, 103};
-        byte[] replacement = new byte[] {104, 105, 106};
+    public void backupCleanupFailureMakesTargetAndBackupUnreadableUntilVerified()
+            throws Exception {
+        byte[] previous = metadataBytes(101);
+        byte[] replacement = metadataBytes(104);
         storage.writeMetadata(previous);
         TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", true);
 
-        storage.writeMetadata(replacement);
+        try {
+            storage.writeMetadata(replacement);
+            fail("Expected failed backup cleanup to be reported after installation");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("could not confirm removal"));
+        }
 
-        assertArrayEquals(replacement, storage.readMetadata());
+        // The new target was installed, but the previous backup remains;
+        // reads fail closed because provider rename may be copy/delete.
+        assertAmbiguousRecoveryPairRejected();
         Set<String> names = listWorldDocumentNames();
         assertTrue(names.contains("world.rstw"));
         assertTrue(names.contains("world.rstw.bak"));
     }
 
     @Test
+    public void ambiguousTargetAndBackupArePreservedOnSubsequentWrite() throws Exception {
+        byte[] previous = metadataBytes(121);
+        byte[] committed = metadataBytes(124);
+        storage.writeMetadata(previous);
+        TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", true);
+        storage.writeMetadata(committed);
+        TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", false);
+
+        try {
+            storage.writeMetadata(metadataBytes(127));
+            fail("Expected ambiguous target/backup pair to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("Both the save file and its recovery backup exist"));
+        }
+
+        assertArrayEquals(committed, storage.readMetadata());
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertTrue(names.contains("world.rstw.bak"));
+        assertFalse(names.contains("world.rstw.tmp"));
+    }
+
+    @Test
+    public void generationPlayerSnapshotRoundTripsAndEnforcesSizeBound() throws Exception {
+        byte[] player = filledBytes(183, 73);
+        storage.writeGenerationPlayer(17L, player);
+        assertArrayEquals(player, storage.readGenerationPlayer(17L));
+        assertTrue(listWorldDocumentNames().contains("g17_player.rply"));
+
+        byte[] oversized = filledBytes(4_097, 11);
+        try {
+            storage.writeGenerationPlayer(18L, oversized);
+            fail("Expected oversized player snapshot to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("size bounds"));
+        }
+        assertTrue("Rejected payload must not create a generation file",
+                !listWorldDocumentNames().contains("g18_player.rply"));
+    }
+
+    @Test
+    public void generationChunkSupportsStableCodecBoundsWithoutUnboundedFiles() throws Exception {
+        byte[] stableChunk = filledBytes(40_000, 29);
+        storage.writeGenerationChunk(19L, -8, 5, stableChunk);
+        assertArrayEquals(stableChunk, storage.readGenerationChunk(19L, -8, 5));
+
+        byte[] oversized = filledBytes(2 * 1024 * 1024 + 1, 31);
+        try {
+            storage.writeGenerationChunk(20L, -8, 5, oversized);
+            fail("Expected chunk payload above the stable codec limit to be rejected");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().contains("size bounds"));
+        }
+        assertFalse("Rejected chunk must not create a generation file",
+                listWorldDocumentNames().contains("g20_chunk_-8_5.rstc"));
+    }
+
+    @Test
     public void providerAccessDenialReturnsAnIoErrorWithoutDeletingData() throws Exception {
-        byte[] saved = new byte[] {41, 42, 43};
+        byte[] saved = metadataBytes(41);
         storage.writeMetadata(saved);
         TestDocumentsProvider.setDenyAccess(context, true);
 
@@ -285,8 +744,30 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void revokedTreeGrantFailsSafelyAndWorksAfterReselection() throws Exception {
+        byte[] saved = metadataBytes(171);
+        storage.writeMetadata(saved);
+        int persistedFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_WRITE_URI_PERMISSION;
+        context.getContentResolver().releasePersistableUriPermission(treeUri, persistedFlags);
+        try {
+            storage.readMetadata();
+            fail("Expected released tree permission to block storage access");
+        } catch (IOException expected) {
+            assertTrue(expected.getMessage().toLowerCase().contains("permission"));
+        } finally {
+            // Re-select through DocumentsUI so Android, not the test process, issues the grant.
+            treeUri = selectTreeThroughMainActivity();
+            storage = new WorldDocumentStorage(context, treeUri, "instrumented_world");
+        }
+
+        assertTrue("Re-selection did not restore the persisted tree grant", hasPersistedReadWriteGrant());
+        assertArrayEquals(saved, storage.readMetadata());
+    }
+
+    @Test
     public void backupWithoutTargetIsRecoveredThroughDocumentsContract() throws Exception {
-        byte[] saved = new byte[] {51, 52, 53};
+        byte[] saved = metadataBytes(51);
         storage.writeMetadata(saved);
 
         Uri target = findWorldChild("world.rstw");
@@ -304,6 +785,22 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void backupRecoveryRejectsCopyProviderThatLeavesBackupBehind() throws Exception {
+        byte[] saved = metadataBytes(151);
+        storage.writeMetadata(saved);
+        Uri target = findWorldChild("world.rstw");
+        assertNotNull(DocumentsContract.renameDocument(
+                context.getContentResolver(), target, "world.rstw.bak"));
+        TestDocumentsProvider.setFailure(context, "test-copy-backup-recovery", true);
+
+        assertAmbiguousRecoveryPairRejected();
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertTrue(names.contains("world.rstw.bak"));
+        TestDocumentsProvider.setFailure(context, "test-copy-backup-recovery", false);
+    }
+
+    @Test
     public void staleTemporaryDocumentIsRemovedBeforeNextAtomicWrite() throws Exception {
         Uri worldDirectory = findWorldDirectory();
         Uri parent = DocumentsContract.buildDocumentUriUsingTree(
@@ -313,12 +810,12 @@ public final class WorldDocumentStorageInstrumentedTest {
                 "application/octet-stream", "world.rstw.tmp");
         assertNotNull(stale);
 
-        storage.writeMetadata(new byte[] {61, 62, 63});
+        storage.writeMetadata(metadataBytes(61));
 
         Set<String> names = listWorldDocumentNames();
         assertTrue(names.contains("world.rstw"));
         assertFalse(names.contains("world.rstw.tmp"));
-        assertArrayEquals(new byte[] {61, 62, 63}, storage.readMetadata());
+        assertArrayEquals(metadataBytes(61), storage.readMetadata());
     }
 
     private Uri findWorldChild(String expectedName) throws Exception {
@@ -330,7 +827,7 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     private Uri findWorldDirectory() throws Exception {
         Uri rootChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
-                treeUri, TestDocumentsProvider.ROOT_ID);
+                treeUri, DocumentsContract.getTreeDocumentId(treeUri));
         Uri rustoria = findChild(rootChildren, "Rustoria");
         Uri worldsChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, DocumentsContract.getDocumentId(rustoria));
@@ -342,7 +839,7 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     private Set<String> listWorldDocumentNames() throws Exception {
         Uri rootChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
-                treeUri, TestDocumentsProvider.ROOT_ID);
+                treeUri, DocumentsContract.getTreeDocumentId(treeUri));
         Uri rustoria = findChild(rootChildren, "Rustoria");
         Uri worldsChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, DocumentsContract.getDocumentId(rustoria));
@@ -364,6 +861,27 @@ public final class WorldDocumentStorageInstrumentedTest {
             while (cursor.moveToNext()) names.add(cursor.getString(nameColumn));
         }
         return names;
+    }
+
+
+    private static byte[] filledBytes(int length, int seed) {
+        byte[] bytes = new byte[length];
+        for (int index = 0; index < bytes.length; index++) {
+            bytes[index] = (byte) (seed + index);
+        }
+        return bytes;
+    }
+
+    private static byte[] metadataBytes(int seed) {
+        return filledBytes(19, seed);
+    }
+
+    private static byte[] chunkBytes(int seed) {
+        return filledBytes(18 + 16 * 64 * 16 * 2, seed);
+    }
+
+    private static byte[] manifestBytes(int seed) {
+        return filledBytes(28 + 8, seed);
     }
 
     private Uri findChild(Uri childrenUri, String expectedName) throws Exception {

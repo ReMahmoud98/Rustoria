@@ -7,7 +7,10 @@ pub const CHUNK_FORMAT_VERSION: u16 = 1;
 pub const CHUNK_HEADER_SIZE: usize = 18;
 pub const CHUNK_BLOCK_COUNT: usize = CHUNK_WIDTH * CHUNK_HEIGHT * CHUNK_DEPTH;
 pub const CHUNK_ENCODED_SIZE: usize = CHUNK_HEADER_SIZE + CHUNK_BLOCK_COUNT * 2;
+pub const MAX_STABLE_CHUNK_ENCODED_SIZE: usize = 2 * 1024 * 1024;
 const CHUNK_MAGIC: &[u8; 4] = b"RSTC";
+const STABLE_CHUNK_MAGIC: &[u8; 4] = b"RSCK";
+const STABLE_CHUNK_HEADER_SIZE: usize = 20;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChunkCodecError {
@@ -15,9 +18,145 @@ pub enum ChunkCodecError {
     InvalidMagic,
     UnsupportedVersion,
     InvalidBlockCount,
+    InvalidDictionary,
+    InvalidDictionaryIndex,
+    InvalidChecksum,
+}
+
+fn validate_stable_chunk_envelope(bytes: &[u8]) -> Result<(), ChunkCodecError> {
+    if bytes.len() < STABLE_CHUNK_HEADER_SIZE + 1 + CHUNK_BLOCK_COUNT * 2 + 4
+        || bytes.len() > MAX_STABLE_CHUNK_ENCODED_SIZE
+    {
+        return Err(ChunkCodecError::InvalidLength);
+    }
+    let dictionary_count = u16::from_le_bytes([bytes[18], bytes[19]]) as usize;
+    if dictionary_count == 0 || dictionary_count > CHUNK_BLOCK_COUNT {
+        return Err(ChunkCodecError::InvalidDictionary);
+    }
+    let payload_end = bytes.len() - 4;
+    let stored_checksum = u32::from_le_bytes(
+        bytes[payload_end..]
+            .try_into()
+            .map_err(|_| ChunkCodecError::InvalidLength)?,
+    );
+    if checksum32(&bytes[..payload_end]) != stored_checksum {
+        return Err(ChunkCodecError::InvalidChecksum);
+    }
+
+    let mut cursor = STABLE_CHUNK_HEADER_SIZE;
+    let mut previous: Option<&[u8]> = None;
+    for _ in 0..dictionary_count {
+        let key_len = *bytes.get(cursor).ok_or(ChunkCodecError::InvalidLength)? as usize;
+        cursor += 1;
+        if key_len == 0
+            || key_len > 96
+            || cursor
+                .checked_add(key_len)
+                .map_or(true, |end| end > payload_end)
+        {
+            return Err(ChunkCodecError::InvalidDictionary);
+        }
+        let key = &bytes[cursor..cursor + key_len];
+        let mut separators = key.iter().enumerate().filter(|(_, byte)| **byte == b':');
+        let Some((separator, _)) = separators.next() else {
+            return Err(ChunkCodecError::InvalidDictionary);
+        };
+        if separators.next().is_some()
+            || separator == 0
+            || separator + 1 >= key.len()
+            || !key.iter().enumerate().all(|(index, byte)| {
+                index == separator
+                    || byte.is_ascii_lowercase()
+                    || byte.is_ascii_digit()
+                    || *byte == b'_'
+                    || *byte == b'-'
+                    || *byte == b'.'
+            })
+            || previous.is_some_and(|prior| prior >= key)
+        {
+            return Err(ChunkCodecError::InvalidDictionary);
+        }
+        previous = Some(key);
+        cursor += key_len;
+    }
+
+    let index_bytes = CHUNK_BLOCK_COUNT
+        .checked_mul(2)
+        .ok_or(ChunkCodecError::InvalidLength)?;
+    if cursor.checked_add(index_bytes) != Some(payload_end) {
+        return Err(ChunkCodecError::InvalidLength);
+    }
+    let mut used = vec![false; dictionary_count];
+    for pair in bytes[cursor..payload_end].chunks_exact(2) {
+        let index = u16::from_le_bytes([pair[0], pair[1]]) as usize;
+        let slot = used
+            .get_mut(index)
+            .ok_or(ChunkCodecError::InvalidDictionaryIndex)?;
+        *slot = true;
+    }
+    if used.iter().any(|used| !used) {
+        return Err(ChunkCodecError::InvalidDictionary);
+    }
+    Ok(())
+}
+
+fn checksum32(bytes: &[u8]) -> u32 {
+    let mut hash = 0x811c9dc5u32;
+    for byte in bytes {
+        hash ^= *byte as u32;
+        hash = hash.wrapping_mul(0x01000193);
+    }
+    hash
 }
 
 impl Chunk {
+    /// Reads the coordinate header from either legacy numeric or stable-key chunk bytes.
+    ///
+    /// This checks the outer framing only. Stable-key dictionary validation and
+    /// content resolution remain the responsibility of the stable codec.
+    pub fn position_from_encoded_bytes(bytes: &[u8]) -> Result<ChunkPosition, ChunkCodecError> {
+        if bytes.len() < CHUNK_HEADER_SIZE {
+            return Err(ChunkCodecError::InvalidLength);
+        }
+        let stable = if &bytes[..4] == CHUNK_MAGIC {
+            false
+        } else if &bytes[..4] == STABLE_CHUNK_MAGIC {
+            true
+        } else {
+            return Err(ChunkCodecError::InvalidMagic);
+        };
+        let version = u16::from_le_bytes([bytes[4], bytes[5]]);
+        if version != CHUNK_FORMAT_VERSION {
+            return Err(ChunkCodecError::UnsupportedVersion);
+        }
+        let position = ChunkPosition {
+            x: i32::from_le_bytes(
+                bytes[6..10]
+                    .try_into()
+                    .map_err(|_| ChunkCodecError::InvalidLength)?,
+            ),
+            z: i32::from_le_bytes(
+                bytes[10..14]
+                    .try_into()
+                    .map_err(|_| ChunkCodecError::InvalidLength)?,
+            ),
+        };
+        let count = u32::from_le_bytes(
+            bytes[14..18]
+                .try_into()
+                .map_err(|_| ChunkCodecError::InvalidLength)?,
+        ) as usize;
+        if count != CHUNK_BLOCK_COUNT {
+            return Err(ChunkCodecError::InvalidBlockCount);
+        }
+        if stable {
+            validate_stable_chunk_envelope(bytes)?;
+        } else if bytes.len() != CHUNK_ENCODED_SIZE {
+            return Err(ChunkCodecError::InvalidLength);
+        }
+        Ok(position)
+    }
+
     /// Encodes this chunk without performing file I/O or changing its revision.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(CHUNK_ENCODED_SIZE);
@@ -64,8 +203,7 @@ impl Chunk {
             blocks.push(Block(u16::from_le_bytes([pair[0], pair[1]])));
         }
 
-        Chunk::from_serialized_blocks(ChunkPosition { x, z }, blocks)
-            .ok_or(ChunkCodecError::InvalidBlockCount)
+        Chunk::from_blocks(ChunkPosition { x, z }, blocks).ok_or(ChunkCodecError::InvalidBlockCount)
     }
 }
 

@@ -1,0 +1,8 @@
+[package]
+name = "rustoria-mod-manifest"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+rustoria-mod-api.workspace = true

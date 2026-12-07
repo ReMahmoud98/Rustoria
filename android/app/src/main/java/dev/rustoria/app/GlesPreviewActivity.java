@@ -1,6 +1,8 @@
 package dev.rustoria.app;
 
 import android.app.Activity;
+import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
@@ -8,11 +10,17 @@ import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.io.IOException;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
@@ -21,7 +29,17 @@ import javax.microedition.khronos.opengles.GL10;
 public final class GlesPreviewActivity extends Activity {
     private GLSurfaceView surface;
     private TerrainRenderer renderer;
+    private TextView telemetry;
+    private TextView[] hotbarViews;
+    private TextView[] inventoryViews;
+    private TextView[] craftingViews;
+    private TextView craftingOutput;
+    private LinearLayout hotbarContainer;
+    private LinearLayout inventoryPanel;
+    private TextView pausePanel;
+    private TextView crosshair;
     private boolean framePumpActive;
+    private boolean storageUnavailable;
     private float lastX;
     private float lastY;
     private final Choreographer.FrameCallback framePump = new Choreographer.FrameCallback() {
@@ -51,7 +69,9 @@ public final class GlesPreviewActivity extends Activity {
             setContentView(unavailable);
             return;
         }
-        renderer = new TerrainRenderer();
+        WorldDocumentStorage storage = createWorldStorage();
+        renderer = new TerrainRenderer(this::publishTelemetry, this::publishHudState,
+                this::publishCraftingState, storage, storageUnavailable);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
@@ -85,7 +105,341 @@ public final class GlesPreviewActivity extends Activity {
         FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(
                 -1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         root.addView(label, labelParams);
+
+        telemetry = new TextView(this);
+        telemetry.setText("Waiting for terrain telemetry…");
+        telemetry.setTextColor(0xFFE0E8F0);
+        telemetry.setTextSize(12);
+        telemetry.setPadding(16, 10, 16, 10);
+        FrameLayout.LayoutParams telemetryParams = new FrameLayout.LayoutParams(
+                -1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        root.addView(telemetry, telemetryParams);
+
+        TextView movementPad = new TextView(this);
+        movementPad.setText("MOVE");
+        movementPad.setTextColor(0xFFEAF2FA);
+        movementPad.setTextSize(12);
+        movementPad.setGravity(Gravity.CENTER);
+        movementPad.setBackground(controlBackground());
+        FrameLayout.LayoutParams padParams = new FrameLayout.LayoutParams(
+                dp(132), dp(132), Gravity.BOTTOM | Gravity.LEFT);
+        padParams.setMargins(dp(20), 0, 0, dp(28));
+        root.addView(movementPad, padParams);
+        movementPad.setOnTouchListener((view, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+                float radiusX = Math.max(1f, view.getWidth() * 0.5f);
+                float radiusY = Math.max(1f, view.getHeight() * 0.5f);
+                float moveX = (event.getX() - radiusX) / radiusX;
+                float moveY = (radiusY - event.getY()) / radiusY;
+                renderer.setMovement(moveX, moveY);
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                renderer.setMovement(0f, 0f);
+            }
+            return true;
+        });
+
+        addActionControl(root, renderer, "JUMP", 0, Gravity.BOTTOM | Gravity.RIGHT, 20, 28, 0);
+        addActionControl(root, renderer, "MINE", 1, Gravity.BOTTOM | Gravity.RIGHT, 100, 28, 0);
+        addActionControl(root, renderer, "PLACE", 2, Gravity.BOTTOM | Gravity.RIGHT, 180, 28, 0);
+        addActionControl(root, renderer, "BAG", 4, Gravity.TOP | Gravity.RIGHT, 20, 0, 82);
+        addActionControl(root, renderer, "PAUSE", 3, Gravity.TOP | Gravity.RIGHT, 100, 0, 82);
+        addActionControl(root, renderer, "PLAY", 5, Gravity.TOP | Gravity.RIGHT, 180, 0, 82);
+        hotbarContainer = addHotbarControls(root, renderer);
+        addInventoryPanel(root);
+        addPausePanel(root);
+        addCrosshair(root);
         setContentView(root);
+    }
+
+    private WorldDocumentStorage createWorldStorage() {
+        String tree = getSharedPreferences("rustoria_storage", MODE_PRIVATE)
+                .getString("tree_uri", null);
+        if (tree == null || tree.isEmpty()) return null;
+        try {
+            return new WorldDocumentStorage(this, Uri.parse(tree), "main");
+        } catch (IOException | RuntimeException error) {
+            storageUnavailable = true;
+            return null;
+        }
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private GradientDrawable controlBackground() {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xAA182435);
+        background.setCornerRadius(dp(28));
+        background.setStroke(dp(2), 0xFF71859A);
+        return background;
+    }
+
+    private void addActionControl(FrameLayout root, TerrainRenderer target, String label,
+            int action, int gravity, int rightMargin, int bottomMargin, int topMargin) {
+        TextView control = new TextView(this);
+        control.setText(label);
+        control.setTextColor(0xFFF3F7FC);
+        control.setTextSize(11);
+        control.setGravity(Gravity.CENTER);
+        control.setBackground(controlBackground());
+        FrameLayout.LayoutParams params =
+                new FrameLayout.LayoutParams(dp(68), dp(68), gravity);
+        params.setMargins(0, dp(topMargin), dp(rightMargin), dp(bottomMargin));
+        root.addView(control, params);
+        control.setOnTouchListener((view, event) -> {
+            int type = event.getActionMasked();
+            if (type == MotionEvent.ACTION_DOWN || type == MotionEvent.ACTION_MOVE) {
+                target.setActionState(action, true);
+            } else if (type == MotionEvent.ACTION_UP || type == MotionEvent.ACTION_CANCEL) {
+                target.setActionState(action, false);
+            }
+            return true;
+        });
+    }
+
+    private GradientDrawable selectedControlBackground() {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xDD315F83);
+        background.setCornerRadius(dp(10));
+        background.setStroke(dp(3), 0xFFF4F8FC);
+        return background;
+    }
+
+    private LinearLayout addHotbarControls(FrameLayout root, TerrainRenderer target) {
+        LinearLayout hotbar = new LinearLayout(this);
+        hotbar.setOrientation(LinearLayout.HORIZONTAL);
+        hotbar.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                -2, dp(48), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        params.setMargins(0, 0, 0, dp(112));
+        root.addView(hotbar, params);
+        TextView[] cells = new TextView[9];
+        hotbarViews = cells;
+        for (int slot = 0; slot < cells.length; slot++) {
+            final int selectedSlot = slot;
+            TextView cell = new TextView(this);
+            cell.setText(Integer.toString(slot + 1));
+            cell.setTextColor(0xFFF3F7FC);
+            cell.setTextSize(12);
+            cell.setGravity(Gravity.CENTER);
+            cell.setBackground(slot == 0 ? selectedControlBackground() : controlBackground());
+            LinearLayout.LayoutParams cellParams =
+                    new LinearLayout.LayoutParams(dp(34), dp(44));
+            cellParams.setMargins(dp(1), 0, dp(1), 0);
+            hotbar.addView(cell, cellParams);
+            cell.setOnClickListener(view -> {
+                target.selectHotbar(selectedSlot);
+                for (int index = 0; index < cells.length; index++) {
+                    cells[index].setBackground(index == selectedSlot
+                            ? selectedControlBackground() : controlBackground());
+                }
+            });
+            cells[slot] = cell;
+        }
+        return hotbar;
+    }
+
+    private GradientDrawable panelBackground() {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xEE0A1422);
+        background.setCornerRadius(dp(16));
+        background.setStroke(dp(2), 0xFF71859A);
+        return background;
+    }
+
+    private void addInventoryPanel(FrameLayout root) {
+        inventoryPanel = new LinearLayout(this);
+        inventoryPanel.setOrientation(LinearLayout.VERTICAL);
+        inventoryPanel.setGravity(Gravity.CENTER);
+        inventoryPanel.setPadding(dp(8), dp(8), dp(8), dp(8));
+        inventoryPanel.setBackground(panelBackground());
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                dp(324), dp(390), Gravity.CENTER);
+        root.addView(inventoryPanel, panelParams);
+
+        TextView heading = new TextView(this);
+        heading.setText("INVENTORY");
+        heading.setTextColor(0xFFF3F7FC);
+        heading.setTextSize(14);
+        heading.setGravity(Gravity.CENTER);
+        inventoryPanel.addView(heading, new LinearLayout.LayoutParams(-1, dp(28)));
+
+        TextView craftingHeading = new TextView(this);
+        craftingHeading.setText("CRAFTING · 3 × 3");
+        craftingHeading.setTextColor(0xFFF3F7FC);
+        craftingHeading.setTextSize(12);
+        craftingHeading.setGravity(Gravity.CENTER);
+        inventoryPanel.addView(craftingHeading, new LinearLayout.LayoutParams(-1, dp(24)));
+
+        craftingViews = new TextView[9];
+        for (int rowIndex = 0; rowIndex < 3; rowIndex++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER);
+            inventoryPanel.addView(row, new LinearLayout.LayoutParams(-1, dp(36)));
+            for (int column = 0; column < 3; column++) {
+                int gridSlot = rowIndex * 3 + column;
+                TextView cell = new TextView(this);
+                cell.setText("·");
+                cell.setTextColor(0xFFF3F7FC);
+                cell.setTextSize(10);
+                cell.setGravity(Gravity.CENTER);
+                cell.setBackground(controlBackground());
+                LinearLayout.LayoutParams cellParams =
+                        new LinearLayout.LayoutParams(dp(38), dp(32));
+                cellParams.setMargins(dp(2), 0, dp(2), 0);
+                row.addView(cell, cellParams);
+                craftingViews[gridSlot] = cell;
+                cell.setOnClickListener(view -> surface.queueEvent(() -> {
+                    if (renderer != null) renderer.returnCraftingSlot(gridSlot);
+                }));
+            }
+        }
+
+        LinearLayout craftingActions = new LinearLayout(this);
+        craftingActions.setOrientation(LinearLayout.HORIZONTAL);
+        craftingActions.setGravity(Gravity.CENTER);
+        inventoryPanel.addView(craftingActions,
+                new LinearLayout.LayoutParams(-1, dp(38)));
+        craftingOutput = new TextView(this);
+        craftingOutput.setText("OUTPUT");
+        craftingOutput.setTextColor(0xFFF3F7FC);
+        craftingOutput.setTextSize(10);
+        craftingOutput.setGravity(Gravity.CENTER);
+        craftingOutput.setBackground(selectedControlBackground());
+        craftingActions.addView(craftingOutput,
+                new LinearLayout.LayoutParams(dp(76), dp(34)));
+        craftingOutput.setOnClickListener(view ->
+                surface.queueEvent(() -> {
+                    if (renderer != null) renderer.craftOne();
+                }));
+        TextView returnAll = new TextView(this);
+        returnAll.setText("RETURN");
+        returnAll.setTextColor(0xFFF3F7FC);
+        returnAll.setTextSize(10);
+        returnAll.setGravity(Gravity.CENTER);
+        returnAll.setBackground(controlBackground());
+        LinearLayout.LayoutParams returnParams =
+                new LinearLayout.LayoutParams(dp(76), dp(34));
+        returnParams.setMargins(dp(8), 0, 0, 0);
+        craftingActions.addView(returnAll, returnParams);
+        returnAll.setOnClickListener(view ->
+                surface.queueEvent(() -> {
+                    if (renderer != null) renderer.returnAllCrafting();
+                }));
+
+        inventoryViews = new TextView[27];
+        for (int rowIndex = 0; rowIndex < 3; rowIndex++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams rowParams =
+                    new LinearLayout.LayoutParams(-1, dp(48));
+            inventoryPanel.addView(row, rowParams);
+            for (int column = 0; column < 9; column++) {
+                int slot = rowIndex * 9 + column;
+                TextView cell = new TextView(this);
+                cell.setText(Integer.toString(slot + 1));
+                cell.setTextColor(0xFFF3F7FC);
+                cell.setTextSize(10);
+                cell.setGravity(Gravity.CENTER);
+                cell.setBackground(slot < 9
+                        ? selectedControlBackground() : controlBackground());
+                LinearLayout.LayoutParams cellParams =
+                        new LinearLayout.LayoutParams(dp(32), dp(42));
+                cellParams.setMargins(dp(1), 0, dp(1), 0);
+                row.addView(cell, cellParams);
+                inventoryViews[slot] = cell;
+                cell.setOnClickListener(view ->
+                        surface.queueEvent(() -> {
+                            if (renderer != null) renderer.moveInventoryIntoCrafting(slot);
+                        }));
+            }
+        }
+        inventoryPanel.setVisibility(View.GONE);
+    }
+
+    private void addPausePanel(FrameLayout root) {
+        pausePanel = new TextView(this);
+        pausePanel.setText("PAUSED\nTap PLAY to resume");
+        pausePanel.setTextColor(0xFFF3F7FC);
+        pausePanel.setTextSize(16);
+        pausePanel.setGravity(Gravity.CENTER);
+        pausePanel.setBackground(panelBackground());
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                dp(260), dp(96), Gravity.CENTER);
+        root.addView(pausePanel, params);
+        pausePanel.setVisibility(View.GONE);
+    }
+
+    private void addCrosshair(FrameLayout root) {
+        crosshair = new TextView(this);
+        crosshair.setText("+");
+        crosshair.setTextColor(0xF2FFFFFF);
+        crosshair.setTextSize(24);
+        crosshair.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                dp(32), dp(32), Gravity.CENTER);
+        root.addView(crosshair, params);
+    }
+
+    private void publishHudState(int[] state) {
+        if (hotbarViews == null || inventoryViews == null || state == null) return;
+        int selected = state[0];
+        int flags = state[55];
+        boolean paused = (flags & 1) != 0;
+        boolean inventoryOpen = (flags & 2) != 0;
+        runOnUiThread(() -> {
+            for (int slot = 0; slot < 9; slot++) {
+                int itemIndex = state[1 + slot * 2];
+                int count = state[2 + slot * 2];
+                String label = HudItemLabels.label(itemIndex);
+                hotbarViews[slot].setText(count > 0
+                        ? label + "\n" + count
+                        : Integer.toString(slot + 1));
+                hotbarViews[slot].setBackground(slot == selected
+                        ? selectedControlBackground() : controlBackground());
+            }
+            for (int slot = 0; slot < 27; slot++) {
+                int itemIndex = state[1 + slot * 2];
+                int count = state[2 + slot * 2];
+                String label = itemLabel(itemIndex);
+                inventoryViews[slot].setText(count > 0
+                        ? label + "\n" + count
+                        : Integer.toString(slot + 1));
+                inventoryViews[slot].setBackground(slot < 9 && slot == selected
+                        ? selectedControlBackground() : controlBackground());
+            }
+            hotbarContainer.setVisibility(inventoryOpen || paused ? View.GONE : View.VISIBLE);
+            inventoryPanel.setVisibility(inventoryOpen ? View.VISIBLE : View.GONE);
+            pausePanel.setVisibility(paused ? View.VISIBLE : View.GONE);
+            crosshair.setVisibility(inventoryOpen || paused ? View.GONE : View.VISIBLE);
+        });
+    }
+
+    private void publishCraftingState(int[] state) {
+        if (craftingViews == null || craftingOutput == null || state == null || state.length < 20) return;
+        runOnUiThread(() -> {
+            for (int slot = 0; slot < 9; slot++) {
+                int item = state[slot * 2];
+                int count = state[slot * 2 + 1];
+                craftingViews[slot].setText(count > 0
+                        ? HudItemLabels.label(item) + "\n" + count : "·");
+            }
+            int outputItem = state[18];
+            int outputCount = state[19];
+            craftingOutput.setText(outputCount > 0
+                    ? HudItemLabels.label(outputItem) + "\n" + outputCount : "OUTPUT");
+            craftingOutput.setAlpha(outputCount > 0 ? 1f : 0.55f);
+        });
+    }
+
+    private void publishTelemetry(String value) {
+        runOnUiThread(() -> {
+            if (telemetry != null) telemetry.setText(value);
+        });
     }
 
     @Override
@@ -104,7 +458,10 @@ public final class GlesPreviewActivity extends Activity {
         framePumpActive = false;
         Choreographer.getInstance().removeFrameCallback(framePump);
         if (surface != null) {
-            if (renderer != null) surface.queueEvent(renderer::pauseSession);
+            if (renderer != null) {
+                renderer.clearInput();
+                surface.queueEvent(renderer::pauseSession);
+            }
             surface.onPause();
         }
         super.onPause();
@@ -132,6 +489,17 @@ public final class GlesPreviewActivity extends Activity {
         private static final int MAX_GPU_RESIDENT_CHUNKS =
                 MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_BYTES - 1;
         private static final int MAX_RETIRED_GPU_BUFFERS = 96;
+        private static final int OUTLINE_VERTEX_COUNT = 24;
+        private static final int OUTLINE_BYTES = OUTLINE_VERTEX_COUNT * 6;
+        private static final int[][] BLOCK_CORNERS = {
+                {0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0},
+                {0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}
+        };
+        private static final int[] BLOCK_EDGES = {
+                0, 1, 1, 2, 2, 3, 3, 0,
+                4, 5, 5, 6, 6, 7, 7, 4,
+                0, 4, 1, 5, 2, 6, 3, 7
+        };
         private final java.util.HashMap<Long, GpuChunk> chunks = new java.util.HashMap<>(32);
         private final java.util.HashSet<Long> evictedThisFrame = new java.util.HashSet<>(32);
         // Fixed storage keeps failed GL deletions bounded without allocating on retry.
@@ -147,16 +515,35 @@ public final class GlesPreviewActivity extends Activity {
         private final float[] mvp = new float[16];
         // One bounded reusable transfer buffer avoids a new JNI byte[] and a second copy per mesh.
         private ByteBuffer uploadBuffer;
+        private final ByteBuffer outlineVertices =
+                ByteBuffer.allocateDirect(OUTLINE_BYTES).order(ByteOrder.nativeOrder());
+        private int outlineBufferId;
         private final int[] positionScratch = new int[2];
         private final int[] glBufferScratch = new int[1];
         private NativeTerrainBridge terrain;
+        private final WorldDocumentStorage storage;
+        private final boolean storageUnavailable;
         private int program;
         private int positionLocation;
         private int colorLocation;
         private int matrixLocation;
         private int chunkOffsetLocation;
-        private volatile float angleX = 24f;
-        private volatile float angleY = -32f;
+        private float playerWorldX = 8.5f;
+        private float playerWorldZ = 8.5f;
+        // UI-thread touch deltas are accumulated without per-event objects and
+        // consumed by the GL/session owner thread once per rendered frame.
+        private final AtomicInteger pendingLookDxMilli = new AtomicInteger();
+        private final AtomicInteger pendingLookDyMilli = new AtomicInteger();
+        private final AtomicInteger movementXMilli = new AtomicInteger();
+        private final AtomicInteger movementYMilli = new AtomicInteger();
+        private final AtomicInteger pendingHotbarSlot = new AtomicInteger(-1);
+        private long lastHotbarUiUpdateNanos;
+        private final AtomicBoolean jumpHeld = new AtomicBoolean();
+        private final AtomicBoolean mineHeld = new AtomicBoolean();
+        private final AtomicBoolean placeHeld = new AtomicBoolean();
+        private final AtomicBoolean pausePressed = new AtomicBoolean();
+        private final AtomicBoolean inventoryPressed = new AtomicBoolean();
+        private final AtomicBoolean resumePressed = new AtomicBoolean();
         private long lastTickNanos;
         private long lastFrameNanos;
         private long frameIntervalNanos = 16_666_667L;
@@ -164,11 +551,35 @@ public final class GlesPreviewActivity extends Activity {
         private long lastVsyncFrameTimeNanos;
         private volatile long vsyncSequence;
         private volatile long latestVsyncIntervalNanos = 16_666_667L;
+        // Preserve long UI-thread callback gaps so missed frames are not hidden
+        // when Choreographer coalesces callbacks after a stall.
+        private volatile long latestObservedVsyncGapNanos = 16_666_667L;
         private long consumedVsyncSequence;
+        private long lastTelemetryNanos;
+        private final java.util.function.Consumer<String> telemetrySink;
+        private final java.util.function.Consumer<int[]> hudSink;
+        private final java.util.function.Consumer<int[]> craftingSink;
+        private int[] latestHudState = new int[56];
+
+        TerrainRenderer(
+                java.util.function.Consumer<String> telemetrySink,
+                java.util.function.Consumer<int[]> hudSink,
+                java.util.function.Consumer<int[]> craftingSink,
+                WorldDocumentStorage storage,
+                boolean storageUnavailable) {
+            this.telemetrySink = telemetrySink;
+            this.hudSink = hudSink;
+            this.craftingSink = craftingSink;
+            this.storage = storage;
+            this.storageUnavailable = storageUnavailable;
+        }
 
         void onVsync(long frameTimeNanos) {
             if (lastVsyncFrameTimeNanos != 0L) {
                 long interval = frameTimeNanos - lastVsyncFrameTimeNanos;
+                if (interval >= 4_000_000L) {
+                    latestObservedVsyncGapNanos = Math.min(interval, 250_000_000L);
+                }
                 if (interval >= 4_000_000L && interval <= 100_000_000L) {
                     latestVsyncIntervalNanos = interval;
                 }
@@ -178,13 +589,86 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         void rotate(float dx, float dy) {
-            angleY += dx;
-            angleX = Math.max(-85f, Math.min(85f, angleX + dy));
+            pendingLookDxMilli.addAndGet(Math.round(dx * 1000f));
+            pendingLookDyMilli.addAndGet(Math.round(dy * 1000f));
+        }
+
+        void moveInventoryIntoCrafting(int inventorySlot) {
+            if (terrain == null || inventorySlot < 0 || inventorySlot >= 27) return;
+            int count = latestHudState[2 + inventorySlot * 2];
+            if (count <= 0) return;
+            int[] state = terrain.craftingState();
+            for (int gridSlot = 0; gridSlot < 9; gridSlot++) {
+                if (state[gridSlot * 2] == 0) {
+                    if (terrain.moveInventoryToCrafting(inventorySlot, gridSlot, count)) {
+                        craftingSink.accept(terrain.craftingState());
+                    }
+                    return;
+                }
+            }
+        }
+
+        void returnCraftingSlot(int gridSlot) {
+            if (terrain != null && terrain.returnCraftingSlot(gridSlot)) {
+                craftingSink.accept(terrain.craftingState());
+            }
+        }
+
+        void returnAllCrafting() {
+            if (terrain != null && terrain.returnAllCrafting()) {
+                craftingSink.accept(terrain.craftingState());
+            }
+        }
+
+        void craftOne() {
+            if (terrain != null && terrain.craftOne()) {
+                craftingSink.accept(terrain.craftingState());
+            }
+        }
+
+        void selectHotbar(int slot) {
+            if (slot >= 0 && slot < 9) pendingHotbarSlot.set(slot);
+        }
+
+        void setMovement(float x, float y) {
+            movementXMilli.set(Math.round(Math.max(-1f, Math.min(1f, x)) * 1000f));
+            movementYMilli.set(Math.round(Math.max(-1f, Math.min(1f, y)) * 1000f));
+        }
+
+        void setActionState(int action, boolean pressed) {
+            switch (action) {
+                case 0: jumpHeld.set(pressed); break;
+                case 1: mineHeld.set(pressed); break;
+                case 2: placeHeld.set(pressed); break;
+                case 3: if (pressed) pausePressed.set(true); break;
+                case 4: if (pressed) inventoryPressed.set(true); break;
+                case 5: if (pressed) resumePressed.set(true); break;
+                default: break;
+            }
+        }
+
+        void clearInput() {
+            setMovement(0f, 0f);
+            pendingLookDxMilli.set(0);
+            pendingLookDyMilli.set(0);
+            jumpHeld.set(false);
+            mineHeld.set(false);
+            placeHeld.set(false);
+            pausePressed.set(false);
+            inventoryPressed.set(false);
+            resumePressed.set(false);
+            pendingHotbarSlot.set(-1);
         }
 
         /** Runs on the GL thread before GLSurfaceView pauses its context. */
         void pauseSession() {
             if (terrain != null) {
+                if (storage != null) {
+                    long generation = terrain.save(storage);
+                    telemetrySink.accept(generation > 0L
+                            ? "World saved · generation " + generation
+                            : "World save failed · previous committed generation preserved");
+                }
                 terrain.close();
                 terrain = null;
             }
@@ -193,7 +677,8 @@ public final class GlesPreviewActivity extends Activity {
 
         /** Releases only objects owned by the currently active EGL context. */
         private void releaseGpuResources() {
-            int bufferCount = chunks.size() + retiredBufferCount;
+            int bufferCount = chunks.size() + retiredBufferCount
+                    + (outlineBufferId == 0 ? 0 : 1);
             if (bufferCount > 0) {
                 int[] buffers = new int[bufferCount];
                 int index = 0;
@@ -201,8 +686,10 @@ public final class GlesPreviewActivity extends Activity {
                 for (int retired = 0; retired < retiredBufferCount; retired++) {
                     buffers[index++] = retiredBufferIds[retired];
                 }
+                if (outlineBufferId != 0) buffers[index++] = outlineBufferId;
                 GLES20.glDeleteBuffers(buffers.length, buffers, 0);
             }
+            outlineBufferId = 0;
             chunks.clear();
             retiredBufferCount = 0;
             gpuMeshBytes = 0;
@@ -214,6 +701,7 @@ public final class GlesPreviewActivity extends Activity {
 
         void release() {
             if (terrain != null) {
+                if (storage != null) terrain.save(storage);
                 terrain.close();
                 terrain = null;
             }
@@ -224,13 +712,33 @@ public final class GlesPreviewActivity extends Activity {
         public void onSurfaceCreated(GL10 gl, EGLConfig config) {
             // A recreated EGL context invalidates every old GPU object.
             if (terrain != null) terrain.close();
-            terrain = new NativeTerrainBridge(0x525553544F524941L);
+            program = 0;
+            if (storageUnavailable) {
+                terrain = null;
+                telemetrySink.accept("Choose a valid shared storage folder before opening a saved world.");
+                return;
+            }
+            if (storage == null) {
+                telemetrySink.accept("No shared storage selected · this session is temporary and will not persist.");
+            }
+            try {
+                terrain = storage != null
+                        ? new NativeTerrainBridge(0x525553544F524941L, storage)
+                        : new NativeTerrainBridge(0x525553544F524941L);
+            } catch (RuntimeException error) {
+                terrain = null;
+                String detail = error.getMessage();
+                telemetrySink.accept("Could not open Rustoria world: "
+                        + (detail == null ? error.getClass().getSimpleName() : detail));
+                return;
+            }
             lastFrameNanos = 0L;
             maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
             consumedVsyncSequence = vsyncSequence;
             chunks.clear();
             retiredBufferCount = 0;
             gpuMeshBytes = 0;
+            outlineBufferId = 0;
             program = 0;
             GLES20.glClearColor(0.04f, 0.06f, 0.10f, 1f);
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
@@ -268,6 +776,21 @@ public final class GlesPreviewActivity extends Activity {
             colorLocation = GLES20.glGetAttribLocation(program, "aColor");
             matrixLocation = GLES20.glGetUniformLocation(program, "uMvp");
             chunkOffsetLocation = GLES20.glGetUniformLocation(program, "uChunkOffset");
+
+            GLES20.glGenBuffers(1, glBufferScratch, 0);
+            if (glBufferScratch[0] == 0 || GLES20.glGetError() != GLES20.GL_NO_ERROR) {
+                throw new IllegalStateException("GLES2 could not allocate target outline buffer");
+            }
+            outlineBufferId = glBufferScratch[0];
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, outlineBufferId);
+            GLES20.glBufferData(
+                    GLES20.GL_ARRAY_BUFFER, OUTLINE_BYTES, null, GLES20.GL_DYNAMIC_DRAW);
+            if (GLES20.glGetError() != GLES20.GL_NO_ERROR) {
+                GLES20.glDeleteBuffers(1, glBufferScratch, 0);
+                outlineBufferId = 0;
+                throw new IllegalStateException("GLES2 could not allocate target outline storage");
+            }
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
         }
 
         @Override
@@ -280,8 +803,7 @@ public final class GlesPreviewActivity extends Activity {
         @Override
         public void onDrawFrame(GL10 gl) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
-            if (program == 0) return;
-            if (terrain == null) terrain = new NativeTerrainBridge(0x525553544F524941L);
+            if (program == 0 || terrain == null) return;
 
             long now = System.nanoTime();
             long currentVsyncSequence = vsyncSequence;
@@ -289,10 +811,11 @@ public final class GlesPreviewActivity extends Activity {
             if (elapsedVsyncs > 0L) {
                 // Saturate before multiplying so a long pause or a delayed
                 // callback cannot overflow the signed nanosecond counter.
-                long maximumIntervals = 250_000_000L / latestVsyncIntervalNanos;
-                frameIntervalNanos = elapsedVsyncs >= maximumIntervals
-                        ? 250_000_000L
-                        : latestVsyncIntervalNanos * elapsedVsyncs;
+                // The observed timestamp gap also catches a coalesced
+                // Choreographer callback after the UI thread itself was stalled.
+                frameIntervalNanos = FramePacing.estimateFrameInterval(
+                        elapsedVsyncs, latestVsyncIntervalNanos,
+                        latestObservedVsyncGapNanos);
                 consumedVsyncSequence = currentVsyncSequence;
             } else if (lastFrameNanos != 0L) {
                 // Fallback for the initial frame before Choreographer has
@@ -306,13 +829,46 @@ public final class GlesPreviewActivity extends Activity {
             maxFrameIntervalSinceTick = Math.max(
                     maxFrameIntervalSinceTick, frameIntervalNanos);
 
+            // Forward raw touch look deltas to Rust on the native session owner
+            // thread. Rust applies sensitivity, fixed-step simulation and
+            // authoritative-world ray casting; this path allocates no result array.
+            float lookDx = pendingLookDxMilli.getAndSet(0) / 1000f;
+            float lookDy = pendingLookDyMilli.getAndSet(0) / 1000f;
+            float deltaSeconds = Math.min(frameIntervalNanos / 1_000_000_000f, 0.25f);
+            ByteBuffer gameplayState = terrain.gameplayFrame(
+                    movementXMilli.get() / 1000f,
+                    movementYMilli.get() / 1000f,
+                    lookDx,
+                    lookDy,
+                    jumpHeld.get(),
+                    mineHeld.get(),
+                    placeHeld.get(),
+                    pausePressed.getAndSet(false),
+                    inventoryPressed.getAndSet(false),
+                    resumePressed.getAndSet(false),
+                    pendingHotbarSlot.getAndSet(-1),
+                    deltaSeconds);
+            if (gameplayState != null) {
+                playerWorldX = gameplayState.getFloat(0);
+                playerWorldZ = gameplayState.getFloat(8);
+                long hotbarNow = System.nanoTime();
+                if (hotbarNow - lastHotbarUiUpdateNanos >= 250_000_000L) {
+                    lastHotbarUiUpdateNanos = hotbarNow;
+                    latestHudState = readHudState(gameplayState);
+                    hudSink.accept(latestHudState);
+                    craftingSink.accept(terrain.craftingState());
+                }
+            }
+
             // Terrain scheduling remains bounded to 30 Hz, while the renderer
             // follows display vsync. Rust adjusts generation, meshing and upload
             // budgets from observed frame pacing and CPU-memory pressure.
             if (now - lastTickNanos >= 33_000_000L) {
                 lastTickNanos = now;
-                int uploadBudget = terrain.tick(0, 0, maxFrameIntervalSinceTick,
-                        latestVsyncIntervalNanos);
+                int centerChunkX = (int) Math.floor(playerWorldX / 16f);
+                int centerChunkZ = (int) Math.floor(playerWorldZ / 16f);
+                int uploadBudget = terrain.tick(centerChunkX, centerChunkZ,
+                        maxFrameIntervalSinceTick, latestVsyncIntervalNanos);
                 maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
                 // Process old-world deletions before uploads: a coordinate may
                 // already have been regenerated and uploaded in this same tick.
@@ -322,12 +878,30 @@ public final class GlesPreviewActivity extends Activity {
                 if (drainGpuRemovals(96)) {
                     drainMeshUploads(uploadBudget);
                 }
+                if (now - lastTelemetryNanos >= 1_000_000_000L) {
+                    lastTelemetryNanos = now;
+                    publishRuntimeTelemetry();
+                }
             }
 
-            Matrix.setLookAtM(view, 0, 0f, 0.55f, 4.8f, 0f, -0.15f, 0f, 0f, 1f, 0f);
+            float playerY = gameplayState == null ? 40f : gameplayState.getFloat(4);
+            float yaw = gameplayState == null ? 0f : gameplayState.getFloat(12);
+            float pitch = gameplayState == null ? 0f : gameplayState.getFloat(16);
+            float eyeX = playerWorldX * 0.28f;
+            float eyeY = (playerY + 1.62f) / 64f * 1.35f - 0.65f;
+            float eyeZ = playerWorldZ * 0.28f;
+            float pitchCos = (float) Math.cos(pitch);
+            float directionX = -(float) Math.sin(yaw) * pitchCos;
+            float directionY = -(float) Math.sin(pitch);
+            float directionZ = (float) Math.cos(yaw) * pitchCos;
+            Matrix.setLookAtM(
+                    view, 0,
+                    eyeX, eyeY, eyeZ,
+                    eyeX + directionX * 0.28f,
+                    eyeY + directionY * (1.35f / 64f),
+                    eyeZ + directionZ * 0.28f,
+                    0f, 1f, 0f);
             Matrix.setIdentityM(model, 0);
-            Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f);
-            Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f);
             Matrix.multiplyMM(viewModel, 0, view, 0, model, 0);
             Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0);
 
@@ -347,9 +921,83 @@ public final class GlesPreviewActivity extends Activity {
                 GLES20.glUniform2f(chunkOffsetLocation, chunk.x, chunk.z);
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, chunk.vertexCount);
             }
+            drawTargetOutline(gameplayState);
             GLES20.glDisableVertexAttribArray(positionLocation);
             GLES20.glDisableVertexAttribArray(colorLocation);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        }
+
+        private static int[] readHudState(ByteBuffer state) {
+            // [selected, 27 * (stable presentation item index, stack count), HUD flags]
+            int[] values = new int[56];
+            values[0] = Math.max(0, Math.min(8, (int) state.getFloat(48)));
+            for (int slot = 0; slot < 27; slot++) {
+                int sourceOffset = 52 + slot * 8;
+                values[1 + slot * 2] = (int) state.getFloat(sourceOffset);
+                values[2 + slot * 2] = (int) state.getFloat(sourceOffset + 4);
+            }
+            values[55] = (int) state.getFloat(44);
+            return values;
+        }
+
+        private void drawTargetOutline(ByteBuffer gameplayState) {
+            if (outlineBufferId == 0 || gameplayState == null
+                    || gameplayState.getFloat(24) < 0.5f) {
+                return;
+            }
+            int blockX = (int) gameplayState.getFloat(28);
+            int blockY = (int) gameplayState.getFloat(32);
+            int blockZ = (int) gameplayState.getFloat(36);
+            int chunkX = Math.floorDiv(blockX, 16);
+            int chunkZ = Math.floorDiv(blockZ, 16);
+            int localX = Math.floorMod(blockX, 16);
+            int localZ = Math.floorMod(blockZ, 16);
+
+            outlineVertices.clear();
+            for (int cornerIndex : BLOCK_EDGES) {
+                int[] corner = BLOCK_CORNERS[cornerIndex];
+                outlineVertices.put((byte) (localX + corner[0]));
+                outlineVertices.put((byte) (blockY + corner[1]));
+                outlineVertices.put((byte) (localZ + corner[2]));
+                outlineVertices.put((byte) 255);
+                outlineVertices.put((byte) 240);
+                outlineVertices.put((byte) 32);
+            }
+            outlineVertices.flip();
+
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, outlineBufferId);
+            GLES20.glBufferSubData(
+                    GLES20.GL_ARRAY_BUFFER, 0, outlineVertices.remaining(), outlineVertices);
+            GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_BYTE,
+                    true, 6, 0);
+            GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_UNSIGNED_BYTE,
+                    true, 6, 3);
+            GLES20.glUniform2f(chunkOffsetLocation, chunkX, chunkZ);
+            GLES20.glLineWidth(2f);
+            GLES20.glDepthFunc(GLES20.GL_LEQUAL);
+            GLES20.glDrawArrays(GLES20.GL_LINES, 0, OUTLINE_VERTEX_COUNT);
+            GLES20.glDepthFunc(GLES20.GL_LESS);
+        }
+
+        private void publishRuntimeTelemetry() {
+            int[] frame = terrain.frameMetrics();
+            int[] memory = terrain.memoryStats();
+            if (frame == null || memory == null || frame.length < 7 || memory.length < 7) return;
+            String value = String.format(Locale.US,
+                    "Frame avg %.2f ms · p50 %.2f · p95 %.2f · p99 %.2f · worst %.2f ms · est. %.1f FPS\n"
+                            + "Tracked CPU payload ~%.1f MiB · worker estimate %.1f MiB\n"
+                            + "Loaded chunks %d · CPU meshes %d · excludes scratch/direct/GPU memory",
+                    frame[1] / 1000.0,
+                    frame[2] / 1000.0,
+                    frame[3] / 1000.0,
+                    frame[6] / 1000.0,
+                    frame[4] / 1000.0,
+                    frame[5] / 1000.0,
+                    memory[4] / (1024.0 * 1024.0),
+                    memory[3] / (1024.0 * 1024.0),
+                    memory[5],
+                    memory[6]);
+            telemetrySink.accept(value);
         }
 
         private void drainMeshUploads(int maximum) {

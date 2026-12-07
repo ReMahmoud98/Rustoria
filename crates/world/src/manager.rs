@@ -9,7 +9,9 @@ use std::sync::{
     Arc,
 };
 
-use crate::{plan_chunk_requests_into, ChunkPosition, ChunkRequest, StreamingConfig};
+use crate::{
+    plan_chunk_requests_into, ChunkPosition, ChunkPriority, ChunkRequest, StreamingConfig,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChunkLifecycle {
@@ -148,6 +150,55 @@ impl ChunkStreamingManager {
             added += 1;
         }
         added
+    }
+
+    /// Registers a chunk restored from persistence as already resident.
+    ///
+    /// Restored chunks bypass generation scheduling but remain part of the same
+    /// bounded lifecycle map, so normal eviction and dirty-save rules still apply.
+    pub fn restore_resident(&mut self, position: ChunkPosition, center: ChunkPosition) -> bool {
+        let dx = u64::from(position.x.abs_diff(center.x));
+        let dz = u64::from(position.z.abs_diff(center.z));
+        let distance_squared = dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz));
+        let view_radius = u64::from(self.config.effective_view_distance());
+        let request = ChunkRequest {
+            position,
+            priority: if distance_squared <= view_radius.saturating_mul(view_radius) {
+                ChunkPriority::Visible
+            } else {
+                ChunkPriority::Prefetch
+            },
+            distance_squared,
+        };
+
+        if let Some(tracked) = self.tracked.get_mut(&position) {
+            match tracked.lifecycle {
+                ChunkLifecycle::Requested | ChunkLifecycle::Ready => {
+                    tracked.lifecycle = ChunkLifecycle::Resident;
+                    tracked.cancellation = None;
+                    tracked.request = request;
+                    self.generation_queue.retain(|queued| *queued != position);
+                    true
+                }
+                ChunkLifecycle::Resident | ChunkLifecycle::Dirty => true,
+                ChunkLifecycle::Generating
+                | ChunkLifecycle::EvictPending
+                | ChunkLifecycle::CancelPending => false,
+            }
+        } else {
+            if self.tracked.len() >= self.config.max_loaded_chunks {
+                return false;
+            }
+            self.tracked.insert(
+                position,
+                TrackedChunk {
+                    request,
+                    lifecycle: ChunkLifecycle::Resident,
+                    cancellation: None,
+                },
+            );
+            true
+        }
     }
 
     /// Starts at most the configured number of generation jobs per call.
@@ -538,6 +589,19 @@ mod tests {
         );
         assert!(manager.complete_generation(&new_job));
         assert_eq!(manager.lifecycle(position), Some(ChunkLifecycle::Ready));
+    }
+
+    #[test]
+    fn restored_chunks_are_resident_and_never_queued_for_generation() {
+        let mut manager = ChunkStreamingManager::new(StreamingConfig {
+            max_loaded_chunks: 4,
+            ..StreamingConfig::default()
+        });
+        let position = ChunkPosition { x: -3, z: 2 };
+        assert!(manager.restore_resident(position, position));
+        assert_eq!(manager.lifecycle(position), Some(ChunkLifecycle::Resident));
+        assert_eq!(manager.queued_count(), 0);
+        assert!(manager.take_generation_jobs(4).is_empty());
     }
 
     #[test]

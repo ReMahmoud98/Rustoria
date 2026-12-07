@@ -4,8 +4,10 @@
 //! logical file keys and byte arrays across JNI; it never creates filesystem
 //! paths or uses app-private storage.
 
+use crate::NativeTerrainSession;
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
+use rustoria_content_registry::BaseGameContent;
 use rustoria_world::{
     load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage, TerrainConfig,
     World, WorldFile, WorldMetadata, WorldSession, WorldStorage, MAX_LOADED_CHUNKS,
@@ -311,6 +313,46 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
             .map_err(|error| error.to_string())
     }
 
+    fn write_generation_player(
+        &mut self,
+        generation: u64,
+        bytes: &[u8],
+    ) -> Result<(), Self::Error> {
+        let array = self.java_bytes(bytes)?;
+        self.env
+            .call_method(
+                &self.storage,
+                "writeGenerationPlayer",
+                "(J[B)V",
+                &[
+                    JValue::Long(generation as i64),
+                    JValue::Object(array.as_ref()),
+                ],
+            )
+            .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
+    fn read_generation_player(&mut self, generation: u64) -> Result<Option<Vec<u8>>, Self::Error> {
+        let value = self
+            .env
+            .call_method(
+                &self.storage,
+                "readGenerationPlayer",
+                "(J)[B",
+                &[JValue::Long(generation as i64)],
+            )
+            .map_err(|error| error.to_string())?;
+        let object = value.l().map_err(|error| error.to_string())?;
+        if object.is_null() {
+            return Ok(None);
+        }
+        self.env
+            .convert_byte_array(JByteArray::from(object))
+            .map(Some)
+            .map_err(|error| error.to_string())
+    }
+
     fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
         let array = self.java_bytes(bytes)?;
         self.env
@@ -383,6 +425,41 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
 }
 
 /// Exercises the generation commit point and verified load through the real SAF adapter.
+/// Opens the committed stable world when present, otherwise creates a new session.
+pub(crate) fn load_or_create_native_session<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+    seed: u64,
+) -> Result<NativeTerrainSession, String> {
+    let mut backend = JniGenerationWorldStorage::new(env, storage);
+    let loaded = backend.with_transaction(|backend| {
+        let has_manifest = backend.read_committed_manifest()?.is_some();
+        if !has_manifest {
+            return Ok(None);
+        }
+        NativeTerrainSession::load_committed_stable(backend, &BaseGameContent::new().blocks)
+            .map(|(_, session)| Some(session))
+            .map_err(|error| format!("{error:?}"))
+    })?;
+    match loaded? {
+        Some(session) => Ok(session),
+        None => Ok(NativeTerrainSession::new(seed)),
+    }
+}
+
+/// Commits the current native session through the SAF generation transaction.
+pub(crate) fn save_native_session<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+    session: &mut NativeTerrainSession,
+) -> Result<u64, String> {
+    let mut backend = JniGenerationWorldStorage::new(env, storage);
+    session
+        .commit_current_world(&mut backend)
+        .map(|manifest| manifest.generation())
+        .map_err(|error| format!("{error:?}"))
+}
+
 pub(crate) fn verify_generation_snapshot_round_trip<'local>(
     env: &mut JNIEnv<'local>,
     storage: JObject<'local>,

@@ -4,7 +4,8 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ## Product rules and non-negotiable constraints
 
-- [ ] Keep Rustoria an independent clean-room voxel sandbox. Do not bundle Minecraft/Forge code, assets, branding, or Java mods.
+- [x] Keep Rustoria an independent clean-room voxel sandbox. Do not bundle Minecraft/Forge code, assets, branding, or Java mods.
+- [ ] Rust-only application migration: all game, engine, UI, renderer, input, persistence orchestration, and content logic must live in Rust. External mod runtimes are not part of the product. Retire Java/Kotlin gameplay and bridge logic in staged replacements; retain only Android packaging/manifest declarations and unavoidable OS entry-point glue.
 - [ ] Keep all user worlds and managed game files under shared internal storage: `Internal storage/Rustoria/` via SAF. Never silently use app-private storage or `Android/data`.
 - [ ] Preserve existing worlds through app upgrades, failed saves, permission loss, and interrupted writes.
 - [ ] ARMv7 / `armeabi-v7a` remains a first-class target; test on the Samsung Galaxy M13 4G / Android 14 when device access is available.
@@ -31,7 +32,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ### SAF adapter hardening
 - [x] Folder picker and persistable read/write URI permission.
-- [x] Prepare/reuse `Rustoria/Worlds`, `Mods`, and `Backups` under the selected shared internal-storage tree.
+- [x] Prepare/reuse `Rustoria/Worlds` and `Backups` under the selected shared internal-storage tree.
 - [x] Per-world Java SAF adapter for metadata/chunk read, write, and chunk listing.
 - [x] Temporary-document write, sync, backup/rename replacement, rollback, and backup recovery path.
 - [x] JNI-backed Rust `WorldStorage` adapter and isolated diagnostic round-trip.
@@ -57,7 +58,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [ ] Add a journal or generation-manifest protocol so a multi-chunk save can recover after process death.
 - [ ] Define backup rotation and restore UI/API; verify backup before replacing current data.
 - [ ] Persist world display name, seed, terrain settings, creation time, last-played time, and format version.
-- [ ] Persist player position, orientation, selected slot, health/state if those systems are implemented, and last safe spawn.
+- [ ] Persist player position, orientation, selected slot, health/state and last safe spawn inside the same committed world generation (player codec exists, but it is not yet part of the world manifest transaction).
 - [ ] Persist gameplay settings per world where appropriate.
 - [x] Bound the current eager snapshot/session loader to 512 resident chunks while retaining the larger on-disk manifest ceiling for future streaming; reject oversized manifests before allocating chunk payloads.
 - [ ] Add broader streaming load limits and validation for corrupt metadata, provider listings, and windowed chunk requests.
@@ -137,7 +138,8 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [ ] Add frustum/view-distance culling and distance-based chunk visibility.
 - [ ] Add depth testing, face winding/culling, camera matrices, and robust resize/surface recreation.
 - [ ] Add basic directional/ambient lighting with low-cost shader path for GLES2.
-- [ ] Add texture atlas/material lookup using original or properly licensed textures.
+- [x] Add Rust block-face material definitions and deterministic 16x16 atlas-region metadata for the base block set.
+- [ ] Generate and bundle original 16x16 pixel-art texture files; add atlas packing with mip-safe padding and renderer sampling integration.
 - [ ] Add opaque and transparent render queues with correct sorting policy.
 - [ ] Add sky/fog/underwater or other effects only after base rendering is stable.
 - [ ] Add device loss/context recreation handling and resource cleanup.
@@ -148,16 +150,18 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ## Milestone 5 — Player, input, collision, and interaction
 
-- [ ] Define player state and coordinate conventions.
-- [ ] Implement camera yaw/pitch and touch-look with configurable sensitivity.
-- [ ] Add virtual joystick or touch movement controls with adjustable layout.
-- [ ] Add jump, gravity, grounded detection, and configurable movement speed.
-- [ ] Implement collision against solid blocks with swept/step-safe movement.
+- [x] Define player state and coordinate conventions.
+- [x] Implement camera yaw/pitch and touch-look data path; touch UI wiring remains pending.
+- [x] Add Rust-owned touch movement/look mapping with bounded axes, sensitivity and inversion.
+- [ ] Connect Android pointer events to the Rust input frame and add adjustable virtual joystick/button layout.
+- [x] Add jump, gravity, grounded detection, and initial movement speed.
+- [x] Add bounded substep axis collision and unloaded-chunk boundaries; continuous swept-AABB remains pending.
 - [ ] Prevent tunneling through terrain at low frame rates.
-- [ ] Add raycast targeting with reach limit.
-- [ ] Add block selection, placement, and removal through the engine edit API.
+- [x] Add DDA raycast targeting with caller-provided reach limit.
+- [x] Add initial block targeting, placement, and removal in local session; durable engine integration remains pending.
 - [ ] Ensure edits trigger dirty state, neighbor remeshing, and autosave.
-- [ ] Add pause/resume lifecycle and input focus handling.
+- [x] Add Rust HUD overlay state for inventory/pause and world-input gating.
+- [ ] Connect pause/resume state to Android lifecycle and persisted world-session handling.
 - [ ] Add keyboard/controller support only where reliable and testable.
 - [ ] Add control layout editor with reset-to-default.
 - [ ] Add accessibility options for button size, opacity, and sensitivity.
@@ -195,20 +199,18 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 **Acceptance gate:** audio/particles remain optional, bounded, and do not cause frame spikes on ARMv7.
 
-## Milestone 8 — Content packs and extension API
+## Milestone 8 — Built-in content and progression
 
-- [ ] Define a versioned Rustoria content-pack manifest and compatibility rules.
-- [ ] Support original textures, block definitions, recipes, and configuration data first.
-- [ ] Validate archive paths, sizes, duplicate entries, checksums, and decompression limits.
-- [ ] Install/update/remove packs transactionally under shared `Rustoria/Mods/`.
-- [ ] Keep per-world enabled-pack lists and deterministic load order.
-- [ ] Add dependency resolution with clear conflict messages.
-- [ ] Do not execute arbitrary native code from packs; document trust boundaries.
-- [ ] Add pack backup/rollback and corruption recovery.
-- [ ] Build a pack browser/library only after the format and installer are stable.
-- [ ] Add test packs made entirely from original/licensed content.
+- [ ] Expand the compiled-in Rust block catalogue with stable IDs, collision, opacity, light, and material properties.
+- [ ] Expand the compiled-in item catalogue and unify item identity, stack limits, equipment, and inventory persistence.
+- [ ] Implement shaped and shapeless recipes, crafting stations, recipe discovery, and transactional output handling.
+- [ ] Add tools, mining tiers, durability, drops, armor, and progression tables.
+- [ ] Add built-in entities, AI, biomes, structures, audio, and environmental systems.
+- [ ] Add a versioned deterministic content-catalogue fingerprint and save compatibility checks.
+- [ ] Keep all gameplay behavior and content definitions in Rust source and compiled into Rustoria.
+- [ ] Consider non-executable schema-validated data packs only if a later product need is demonstrated; they are not an active milestone.
 
-**Acceptance gate:** valid packs install and load; malformed or incompatible packs fail without changing existing files.
+**Acceptance gate:** built-in content initializes deterministically, crafts and persists correctly, and old worlds are migrated without silent content substitution.
 
 ## Milestone 9 — Performance, reliability, and target-device validation
 
@@ -399,3 +401,19 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - CPU memory pressure now includes tracked chunk, mesh, and particle payload capacities plus a conservative estimate for in-flight generation chunks and mesh snapshots (target plus up to four neighbors). Allocator/map overhead, JNI arrays, and GPU driver allocations remain outside that estimate. The preview VBO payload cap remains 24 MiB.
 - Added deterministic controller tests for stable ramp-up, slow-frame backoff, memory pressure, and invalid samples. They have not been run.
 - No build, CI, device test, GPU timing, or FPS benchmark has been run. This change removes the artificial 30 FPS preview cap but does not establish a measured FPS result.
+
+
+## Built-in-only product decision — 2026-12-07
+
+- [x] Confirm Rustoria is a standalone clean-room voxel sandbox, not a Minecraft launcher.
+- [x] Retire external mod loading, WASM execution, mod permissions, package installation, and mod-management UI from the product scope.
+- [x] Exclude the former mod API, manifest, and loader crates from the active Cargo workspace.
+- [x] Restrict new block registration to the built-in rustoria: namespace and stable runtime IDs.
+- [x] Preserve the legacy external ID boundary solely for explicit old-save migration.
+- [x] Add the first compiled-in base item/recipe catalogue and construct it with each native game session.
+- [ ] Unify numeric gameplay inventory with the stable content-key item registry and versioned persistence.
+- [ ] Expand all remaining blocks, items, recipes, entities, biomes, structures, and progression as built-in Rust systems.
+
+**Gameplay direction:** deliver a complete original voxel survival sandbox using Rustoria-owned code, assets, audio, UI, and world data. See docs/GAMEPLAY_PARITY_SPEC.md and docs/BUILTIN_CONTENT_ARCHITECTURE.md.
+
+**Acceptance gate:** no external executable package or mod loader is required for any core gameplay feature; the built-in catalogue initializes, saves, reloads, and behaves deterministically.

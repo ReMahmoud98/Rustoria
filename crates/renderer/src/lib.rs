@@ -46,7 +46,7 @@ pub struct MeshBuildQueue {
 
 impl MeshBuildQueue {
     pub fn new(capacity: usize) -> Self {
-        let capacity = capacity.min(MAX_MESH_QUEUE_CAPACITY);
+        let capacity = capacity.clamp(1, MAX_MESH_QUEUE_CAPACITY);
         Self {
             capacity,
             queued: VecDeque::with_capacity(capacity),
@@ -488,6 +488,12 @@ fn block_color(block: Block) -> [u8; 3] {
         Block::STONE => [133, 140, 150],
         Block::DIRT => [122, 77, 46],
         Block::GRASS => [64, 158, 71],
+        Block::BEDROCK => [55, 55, 59],
+        Block::SAND => [218, 205, 151],
+        Block::LOG => [112, 78, 47],
+        Block::LEAVES => [54, 132, 58],
+        Block::COAL_ORE => [75, 78, 84],
+        Block::IRON_ORE => [183, 133, 93],
         _ => [191, 191, 191],
     }
 }
@@ -502,6 +508,15 @@ mod tests {
         let queue = MeshBuildQueue::new(usize::MAX);
         assert_eq!(queue.capacity(), MAX_MESH_QUEUE_CAPACITY);
         assert_eq!(queue.len(), 0);
+    }
+
+    #[test]
+    fn mesh_queue_clamps_zero_capacity_to_a_usable_minimum() {
+        let mut queue = MeshBuildQueue::new(0);
+        assert_eq!(queue.capacity(), 1);
+        assert!(queue.enqueue(ChunkPosition::default()));
+        assert!(!queue.enqueue(ChunkPosition { x: 1, z: 0 }));
+        assert!(queue.full_rescan_required());
     }
 
     #[test]

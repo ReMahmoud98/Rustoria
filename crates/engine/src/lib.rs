@@ -18,10 +18,13 @@ pub mod native_session;
 pub mod terrain_runtime;
 pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
 pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
-pub use native_session::{NativeTerrainSession, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS};
+pub use native_session::{
+    NativeGameplayLoadError, NativeGameplaySaveError, NativeTerrainSession, MAX_GPU_MESH_BYTES,
+    MAX_GPU_RESIDENT_CHUNKS,
+};
 pub use terrain_runtime::{
-    PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
-    MAX_PACKED_MESH_BYTES_PER_CHUNK,
+    PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRestoreError, TerrainRuntime,
+    TerrainTickReport, MAX_PACKED_MESH_BYTES_PER_CHUNK,
 };
 
 #[cfg(any(target_os = "android", test))]
@@ -35,7 +38,7 @@ mod android_storage;
 #[cfg(target_os = "android")]
 use jni::objects::{JByteBuffer, JClass, JIntArray, JObject};
 #[cfg(target_os = "android")]
-use jni::sys::{jbyteArray, jint, jintArray};
+use jni::sys::{jbyteArray, jfloat, jint, jintArray};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
 #[cfg(target_os = "android")]
@@ -322,6 +325,47 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate(
 
 #[cfg(target_os = "android")]
 #[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateOrLoad<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    seed: jni::sys::jlong,
+    storage: JObject<'local>,
+) -> jni::sys::jlong {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        android_storage::load_or_create_native_session(&mut env, storage, seed as u64)
+    }));
+    match result {
+        Ok(Ok(session)) => Box::into_raw(Box::new(Mutex::new(session))) as jni::sys::jlong,
+        Ok(Err(error)) => {
+            let _ = env.exception_check().and_then(|pending| {
+                if pending {
+                    env.exception_clear()
+                } else {
+                    Ok(())
+                }
+            });
+            let _ = env.throw_new("java/lang/IllegalStateException", error);
+            0
+        }
+        Err(_) => {
+            let _ = env.exception_check().and_then(|pending| {
+                if pending {
+                    env.exception_clear()
+                } else {
+                    Ok(())
+                }
+            });
+            let _ = env.throw_new(
+                "java/lang/IllegalStateException",
+                "Native world initialization failed unexpectedly",
+            );
+            0
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy(
     _env: JNIEnv,
     _class: JClass,
@@ -331,6 +375,38 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy(
         // Java serializes close with every operation and calls it exactly once.
         unsafe {
             drop(Box::from_raw(pointer));
+        }
+    }
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSave<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jni::sys::jlong,
+    storage: JObject<'local>,
+) -> jni::sys::jlong {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        android_storage::save_native_session(&mut env, storage, &mut session)
+    }));
+    match result {
+        Ok(Ok(generation)) => generation as jni::sys::jlong,
+        _ => {
+            let _ = env.exception_check().and_then(|pending| {
+                if pending {
+                    env.exception_clear()
+                } else {
+                    Ok(())
+                }
+            });
+            0
         }
     }
 }
@@ -360,6 +436,248 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
         frame_interval_ns.max(0) as u64,
         target_frame_ns.max(0) as u64,
     ) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayFrame(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    move_x: jfloat,
+    move_y: jfloat,
+    look_dx: jfloat,
+    look_dy: jfloat,
+    jump: jni::sys::jboolean,
+    mine: jni::sys::jboolean,
+    place: jni::sys::jboolean,
+    pause_pressed: jni::sys::jboolean,
+    inventory_pressed: jni::sys::jboolean,
+    resume_pressed: jni::sys::jboolean,
+    hotbar_slot: jint,
+    delta_seconds: jfloat,
+    state_output: JObject,
+) -> jint {
+    const STATE_FLOATS: usize = 67;
+    const STATE_BYTES: usize = STATE_FLOATS * std::mem::size_of::<f32>();
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    if state_output.is_null() {
+        return 0;
+    }
+    let state_output = JByteBuffer::from(state_output);
+    let Ok(output_capacity) = env.get_direct_buffer_capacity(&state_output) else {
+        return 0;
+    };
+    if output_capacity < STATE_BYTES {
+        return 0;
+    }
+    let Ok(output_address) = env.get_direct_buffer_address(&state_output) else {
+        return 0;
+    };
+    if output_address.is_null() || (output_address as usize) % std::mem::align_of::<f32>() != 0 {
+        return 0;
+    }
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+
+    let report = session.gameplay_frame(
+        rustoria_gameplay::GameFrameInput {
+            touch: rustoria_gameplay::controls::TouchFrame {
+                move_x,
+                move_y,
+                look_dx,
+                look_dy,
+                jump: jump != 0,
+                mine: mine != 0,
+                place: place != 0,
+            },
+            pause_pressed: pause_pressed != 0,
+            inventory_pressed: inventory_pressed != 0,
+            resume_pressed: resume_pressed != 0,
+            hotbar_slot: (hotbar_slot >= 0).then_some(hotbar_slot as usize),
+        },
+        delta_seconds,
+    );
+
+    let (target_present, target_x, target_y, target_z) =
+        report.target.map_or((0.0, 0.0, 0.0, 0.0), |hit| {
+            (
+                1.0,
+                hit.position[0] as f32,
+                hit.position[1] as f32,
+                hit.position[2] as f32,
+            )
+        });
+    let interaction_code = match report.interaction {
+        None => 0.0,
+        Some(rustoria_gameplay::InteractionResult::Success(
+            rustoria_gameplay::InteractionOutcome::Mined(_),
+        )) => 1.0,
+        Some(rustoria_gameplay::InteractionResult::Success(
+            rustoria_gameplay::InteractionOutcome::Placed(_),
+        )) => 2.0,
+        Some(rustoria_gameplay::InteractionResult::Failed(
+            rustoria_gameplay::InteractionFailure::Mine(_),
+        )) => -1.0,
+        Some(rustoria_gameplay::InteractionResult::Failed(
+            rustoria_gameplay::InteractionFailure::Place(_),
+        )) => -2.0,
+    };
+    let hud_flags = (report.hud.pause_open as u8) | ((report.hud.inventory_open as u8) << 1);
+    let player = report.player;
+    let mut values = [0.0f32; STATE_FLOATS];
+    values[..12].copy_from_slice(&[
+        player.position.x,
+        player.position.y,
+        player.position.z,
+        player.yaw,
+        player.pitch,
+        report.tick_number as f32,
+        target_present,
+        target_x,
+        target_y,
+        target_z,
+        interaction_code,
+        hud_flags as f32,
+    ]);
+    values[12] = report.selected_hotbar as f32;
+    for (slot, (item_index, count)) in report.item_inventory.iter().enumerate() {
+        let offset = 13 + slot * 2;
+        values[offset] = *item_index as f32;
+        values[offset + 1] = *count as f32;
+    }
+    let output =
+        unsafe { std::slice::from_raw_parts_mut(output_address as *mut f32, STATE_FLOATS) };
+    output.copy_from_slice(&values);
+    1
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingState(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jni::sys::jintArray {
+    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
+    let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let values = session.crafting_state();
+    let Ok(output) = env.new_int_array(values.len() as i32) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&output, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
+    output.into_raw()
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryToCrafting(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    inventory_slot: jint,
+    grid_slot: jint,
+    amount: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    if inventory_slot < 0 || grid_slot < 0 || amount <= 0 || amount > u16::MAX as jint {
+        return 0;
+    }
+    session.move_inventory_to_crafting(
+        inventory_slot as usize,
+        grid_slot as usize,
+        amount as u16,
+    ) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnCraftingSlot(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    grid_slot: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    if grid_slot < 0 { return 0; }
+    session.return_crafting_slot(grid_slot as usize) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnAllCrafting(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.return_all_crafting() as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftOne(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.craft_one() as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryStack(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    from: jint,
+    to: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    if from < 0 || to < 0 { return 0; }
+    session.move_inventory_stack(from as usize, to as usize) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSplitInventoryStack(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    from: jint,
+    to: jint,
+    amount: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    if from < 0 || to < 0 || amount <= 0 || amount > u16::MAX as jint { return 0; }
+    session.split_inventory_stack(from as usize, to as usize, amount as u16) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSwapInventorySlots(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    first: jint,
+    second: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    if first < 0 || second < 0 { return 0; }
+    session.swap_inventory_slots(first as usize, second as usize) as jint
 }
 
 #[cfg(target_os = "android")]
@@ -542,15 +860,24 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeFrameMetr
     };
     let metrics = session.frame_metrics();
     // Integer scaling avoids platform-dependent float formatting across JNI.
-    let values: [jint; 4] = [
+    let values: [jint; 7] = [
         metrics.samples.min(i32::MAX as usize) as jint,
         (metrics.average_frame_ms * 1_000.0)
+            .round()
+            .clamp(0.0, i32::MAX as f32) as jint,
+        (metrics.p50_frame_ms * 1_000.0)
+            .round()
+            .clamp(0.0, i32::MAX as f32) as jint,
+        (metrics.p95_frame_ms * 1_000.0)
             .round()
             .clamp(0.0, i32::MAX as f32) as jint,
         (metrics.worst_frame_ms * 1_000.0)
             .round()
             .clamp(0.0, i32::MAX as f32) as jint,
         (metrics.estimated_fps * 1_000.0)
+            .round()
+            .clamp(0.0, i32::MAX as f32) as jint,
+        (metrics.p99_frame_ms * 1_000.0)
             .round()
             .clamp(0.0, i32::MAX as f32) as jint,
     ];

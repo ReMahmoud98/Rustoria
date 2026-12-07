@@ -39,7 +39,10 @@ final class WorldDocumentStorage {
     private static final String FILE_MIME = "application/octet-stream";
     private static final int WORLD_METADATA_BYTES = 19;
     private static final int CHUNK_FILE_BYTES = 18 + 16 * 64 * 16 * 2;
-    private static final int MAX_MANIFEST_FILE_BYTES = 28 + 65_536 * 16 + 8;
+    // Stable-key chunk dictionaries can exceed the legacy fixed-width record.
+    private static final int MAX_CHUNK_FILE_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_MANIFEST_FILE_BYTES = 36 + 65_536 * 16 + 8;
+    private static final int MAX_PLAYER_SNAPSHOT_BYTES = 4_096;
     // Keep provider listings and the JNI coordinate array bounded on low-memory devices.
     private static final int MAX_WORLD_CHUNKS = 1_024;
     private static final Pattern CHUNK_NAME =
@@ -48,6 +51,8 @@ final class WorldDocumentStorage {
             Pattern.compile("g([1-9]\\d*)_chunk_(-?\\d+)_(-?\\d+)\\.rstc");
     private static final Pattern GENERATION_METADATA_NAME =
             Pattern.compile("g([1-9]\\d*)_world\\.rstw");
+    private static final Pattern GENERATION_PLAYER_NAME =
+            Pattern.compile("g([1-9]\\d*)_player\\.rply");
 
     private final ContentResolver resolver;
     private final Uri treeUri;
@@ -78,6 +83,11 @@ final class WorldDocumentStorage {
             @Override
             public Uri find(String name) throws IOException {
                 return findFile(name);
+            }
+
+            @Override
+            public void validate(Uri document, String name) throws IOException {
+                readDocumentBytes(document, name);
             }
 
             @Override
@@ -160,6 +170,14 @@ final class WorldDocumentStorage {
         writeAtomic(generationChunkName(generation, x, z), bytes);
     }
 
+    byte[] readGenerationPlayer(long generation) throws IOException {
+        return readNamed(generationPlayerName(generation));
+    }
+
+    void writeGenerationPlayer(long generation, byte[] bytes) throws IOException {
+        writeAtomic(generationPlayerName(generation), bytes);
+    }
+
     byte[] readCommittedManifest() throws IOException {
         return readNamed("world.manifest");
     }
@@ -208,8 +226,14 @@ final class WorldDocumentStorage {
         if ("world.rstw".equals(name) || "world.manifest".equals(name)) return;
         if (name != null && (CHUNK_NAME.matcher(name).matches()
                 || GENERATION_CHUNK_NAME.matcher(name).matches()
-                || GENERATION_METADATA_NAME.matcher(name).matches())) return;
+                || GENERATION_METADATA_NAME.matcher(name).matches()
+                || GENERATION_PLAYER_NAME.matcher(name).matches())) return;
         throw new IOException("Unsupported world storage file name.");
+    }
+
+    private static String generationPlayerName(long generation) throws IOException {
+        validateGeneration(generation);
+        return "g" + generation + "_player.rply";
     }
 
     private static String generationMetadataName(long generation) throws IOException {
@@ -242,7 +266,11 @@ final class WorldDocumentStorage {
                 int nameColumn = cursor.getColumnIndexOrThrow(
                         DocumentsContract.Document.COLUMN_DISPLAY_NAME);
                 while (cursor.moveToNext()) {
-                    Matcher matcher = CHUNK_NAME.matcher(cursor.getString(nameColumn));
+                    String displayName = cursor.getString(nameColumn);
+                    if (displayName == null) {
+                        throw new IOException("Storage provider returned a chunk entry without a display name.");
+                    }
+                    Matcher matcher = CHUNK_NAME.matcher(displayName);
                     if (matcher.matches()) {
                         final int x;
                         final int z;
@@ -251,7 +279,7 @@ final class WorldDocumentStorage {
                             z = Integer.parseInt(matcher.group(2));
                         } catch (NumberFormatException error) {
                             throw new IOException("Chunk filename contains coordinates outside the supported range: "
-                                    + cursor.getString(nameColumn), error);
+                                    + displayName, error);
                         }
                         long key = ((long) x << 32) ^ (z & 0xffff_ffffL);
                         if (!seenCoordinates.add(key)) {
@@ -281,26 +309,33 @@ final class WorldDocumentStorage {
             recoverBackup(name);
             Uri file = findFile(name);
             if (file == null) return null;
-            try (java.io.InputStream input = resolver.openInputStream(file)) {
-                if (input == null) throw new FileNotFoundException("Could not open " + name);
-                int maximum = maximumFileBytes(name);
-                java.io.ByteArrayOutputStream output =
-                        new java.io.ByteArrayOutputStream(Math.min(maximum, 8192));
-                byte[] buffer = new byte[8192];
-                int count;
-                while ((count = input.read(buffer)) != -1) {
-                    if (count > maximum - output.size()) {
-                        throw new IOException("World file exceeds its format-specific size limit: " + name);
-                    }
-                    output.write(buffer, 0, count);
-                }
-                return output.toByteArray();
-            } catch (SecurityException error) {
-                throw new IOException("Permission to read " + name + " was revoked.", error);
-            }
-        
+            return readDocumentBytes(file, name);
         } finally {
             WORLD_TRANSACTION_LOCK.unlock();
+        }
+    }
+
+    private byte[] readDocumentBytes(Uri file, String name) throws IOException {
+        try (java.io.InputStream input = resolver.openInputStream(file)) {
+            if (input == null) throw new FileNotFoundException("Could not open " + name);
+            int minimum = minimumFileBytes(name);
+            int maximum = maximumFileBytes(name);
+            java.io.ByteArrayOutputStream output =
+                    new java.io.ByteArrayOutputStream(Math.min(maximum, 8192));
+            byte[] buffer = new byte[8192];
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                if (count > maximum - output.size()) {
+                    throw new IOException("World file exceeds its format-specific size limit: " + name);
+                }
+                output.write(buffer, 0, count);
+            }
+            if (output.size() < minimum) {
+                throw new IOException("World file is truncated below its format-specific minimum: " + name);
+            }
+            return output.toByteArray();
+        } catch (SecurityException error) {
+            throw new IOException("Permission to read " + name + " was revoked.", error);
         }
     }
 
@@ -326,6 +361,7 @@ final class WorldDocumentStorage {
 
     private static int minimumFileBytes(String name) throws IOException {
         if ("world.manifest".equals(name)) return 28 + 8;
+        if (GENERATION_PLAYER_NAME.matcher(name).matches()) return 1;
         if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
             return WORLD_METADATA_BYTES;
         }
@@ -338,12 +374,13 @@ final class WorldDocumentStorage {
 
     private static int maximumFileBytes(String name) throws IOException {
         if ("world.manifest".equals(name)) return MAX_MANIFEST_FILE_BYTES;
+        if (GENERATION_PLAYER_NAME.matcher(name).matches()) return MAX_PLAYER_SNAPSHOT_BYTES;
         if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
             return WORLD_METADATA_BYTES;
         }
         if (CHUNK_NAME.matcher(name).matches()
                 || GENERATION_CHUNK_NAME.matcher(name).matches()) {
-            return CHUNK_FILE_BYTES;
+            return MAX_CHUNK_FILE_BYTES;
         }
         throw new IOException("Unsupported world storage file name.");
     }
@@ -388,7 +425,16 @@ final class WorldDocumentStorage {
                     DocumentsContract.Document.COLUMN_MIME_TYPE);
             Uri match = null;
             while (cursor.moveToNext()) {
-                if (!name.equals(cursor.getString(nameColumn))) continue;
+                String displayName = cursor.getString(nameColumn);
+                if (displayName == null) {
+                    throw new IOException("Storage provider returned an entry without a display name.");
+                }
+                if (!name.equals(displayName)) continue;
+                String documentId = cursor.getString(idColumn);
+                if (documentId == null || documentId.isEmpty()) {
+                    throw new IOException("Storage provider returned " + name
+                            + " without a valid document ID.");
+                }
                 boolean isDirectory = DIR_MIME.equals(cursor.getString(mimeColumn));
                 if (directory != isDirectory) {
                     throw new IOException("A storage item named " + name
@@ -398,8 +444,7 @@ final class WorldDocumentStorage {
                     throw new IOException("Storage provider returned duplicate items named "
                             + name + "; refusing an ambiguous world file.");
                 }
-                match = DocumentsContract.buildDocumentUriUsingTree(
-                        treeUri, cursor.getString(idColumn));
+                match = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId);
             }
             return match;
         } catch (SecurityException error) {
