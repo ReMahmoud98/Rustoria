@@ -337,10 +337,7 @@ impl WorldSession {
 
     /// Eats one registered food item from an inventory slot.
     /// The item is consumed only when the player can gain hunger.
-    pub fn consume_food_from_slot(
-        &mut self,
-        slot: usize,
-    ) -> Result<(), WorldSessionError<()>> {
+    pub fn consume_food_from_slot(&mut self, slot: usize) -> Result<(), WorldSessionError<()>> {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
@@ -1242,11 +1239,13 @@ mod tests {
 
     #[test]
     fn peaceful_movement_does_not_accumulate_hunger_exhaustion() {
-        let rules =
-            WorldRules::new(crate::GameMode::Survival, crate::Difficulty::Peaceful, false)
-                .unwrap();
-        let metadata =
-            WorldMetadata::new_with_rules(123, TerrainConfig::default(), rules).unwrap();
+        let rules = WorldRules::new(
+            crate::GameMode::Survival,
+            crate::Difficulty::Peaceful,
+            false,
+        )
+        .unwrap();
+        let metadata = WorldMetadata::new_with_rules(123, TerrainConfig::default(), rules).unwrap();
         let mut session = WorldSession::create(metadata);
         session
             .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
@@ -1325,6 +1324,4 @@ mod tests {
         );
         assert_eq!(session.inventory().count_item(ItemId::STONE), 1);
     }
-
-
 }
