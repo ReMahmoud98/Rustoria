@@ -53,7 +53,7 @@ pub use manifest::{
 };
 pub use metadata::{
     WorldMetadata, WorldMetadataError, LEGACY_WORLD_METADATA_SIZE, PREVIOUS_WORLD_METADATA_SIZE,
-    TERRAIN_ALGORITHM_VERSION, WORLD_FORMAT_VERSION, WORLD_METADATA_SIZE,
+    TERRAIN_ALGORITHM_VERSION, WORLD_FORMAT_VERSION, WORLD_METADATA_SIZE, WORLD_V3_METADATA_SIZE,
 };
 pub use persistence::{
     load_chunk, load_metadata, load_world, save_chunk, save_dirty_chunks, save_metadata,
@@ -63,6 +63,7 @@ pub use player::{
     DamageKind, DamageOutcome, PlayerMovementConfig, PlayerMovementError, PlayerMovementInput,
     PlayerMovementOutcome, PlayerState, PlayerStateError, EXHAUSTION_PER_HUNGER, HOTBAR_SLOT_COUNT,
     LEGACY_PLAYER_STATE_SIZE, MAX_HEALTH_MILLI, MAX_HUNGER, PLAYER_STATE_SIZE,
+    PREVIOUS_PLAYER_STATE_SIZE, MAX_VIEW_PITCH_MILLIDEGREES, MAX_VIEW_YAW_MILLIDEGREES,
 };
 pub use save_queue::{
     SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason, SaveRequestOutcome, WorldSaveKey,
