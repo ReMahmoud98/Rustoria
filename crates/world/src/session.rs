@@ -22,6 +22,7 @@ pub enum WorldSessionError<E> {
     SnapshotLoad(SnapshotLoadError<E>),
     WorldEdit(BlockEditError),
     Inventory(InventoryError),
+    Movement(crate::PlayerMovementError),
     WorldEditNotAllowed,
     HardcoreModeImmutable,
     HardcoreProgressionLocked,
@@ -246,6 +247,34 @@ impl WorldSession {
             .set_block(x, y, z, block)
             .map_err(WorldSessionError::WorldEdit)?;
         if matches!(outcome, BlockEditOutcome::Changed { .. }) {
+            self.snapshot_dirty = true;
+        }
+        Ok(outcome)
+    }
+
+
+    /// Advances the session-owned player against loaded world blocks and marks
+    /// the save generation dirty when position or velocity changes.
+    pub fn step_player_movement(
+        &mut self,
+        input: crate::PlayerMovementInput,
+        delta_seconds: f32,
+    ) -> Result<crate::PlayerMovementOutcome, WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        let previous = self.metadata.player_state();
+        let mut player_state = previous;
+        let outcome = player_state
+            .step_movement(
+                input,
+                delta_seconds,
+                &self.world,
+                crate::PlayerMovementConfig::default(),
+            )
+            .map_err(WorldSessionError::Movement)?;
+        if player_state != previous {
+            self.metadata.set_player_state(player_state);
             self.snapshot_dirty = true;
         }
         Ok(outcome)
