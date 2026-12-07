@@ -1,6 +1,6 @@
 # Rustoria
 
-Rustoria is an independent, clean-room voxel sandbox game for Android, built primarily in Rust. The product direction is a Minecraft-inspired block-building and survival experience with original code, original assets, with all gameplay and content systems compiled into Rust. It is **not** a Minecraft launcher and does not target Minecraft Java, Forge, or compatibility with Minecraft mods.
+Rustoria is an independent, clean-room voxel sandbox game for Android, built primarily in Rust. The product direction is a Minecraft-inspired block-building and survival experience with original code and assets; all gameplay and content systems are compiled into Rust. It is **not** a Minecraft launcher and does not target Minecraft Java, Forge, or compatibility with Minecraft mods.
 
 ## Current status
 
