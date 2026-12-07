@@ -12,6 +12,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use crate::{
     ChunkPosition, WorldFile, WorldStorage, CHUNK_ENCODED_SIZE, LEGACY_WORLD_METADATA_SIZE,
     MAX_LOADED_CHUNKS, PREVIOUS_WORLD_METADATA_SIZE, WORLD_METADATA_SIZE, WORLD_V3_METADATA_SIZE,
+    LEGACY_CHUNK_ENCODED_SIZE,
 };
 
 static TEMP_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -73,7 +74,9 @@ impl WorldStorage for FsWorldStorage {
                     | WORLD_V3_METADATA_SIZE
                     | WORLD_METADATA_SIZE
             ),
-            WorldFile::Chunk(_) => bytes.len() == maximum,
+            WorldFile::Chunk(_) => {
+                bytes.len() == LEGACY_CHUNK_ENCODED_SIZE || bytes.len() == maximum
+            },
         };
         if !valid_length {
             return Err(io::Error::new(
