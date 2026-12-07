@@ -7,7 +7,10 @@ pub const CHUNK_FORMAT_VERSION: u16 = 1;
 pub const CHUNK_HEADER_SIZE: usize = 18;
 pub const CHUNK_BLOCK_COUNT: usize = CHUNK_WIDTH * CHUNK_HEIGHT * CHUNK_DEPTH;
 pub const CHUNK_ENCODED_SIZE: usize = CHUNK_HEADER_SIZE + CHUNK_BLOCK_COUNT * 2;
+pub const MAX_STABLE_CHUNK_ENCODED_SIZE: usize = 2 * 1024 * 1024;
 const CHUNK_MAGIC: &[u8; 4] = b"RSTC";
+const STABLE_CHUNK_MAGIC: &[u8; 4] = b"RSCK";
+const STABLE_CHUNK_HEADER_SIZE: usize = 20;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChunkCodecError {
@@ -18,6 +21,52 @@ pub enum ChunkCodecError {
 }
 
 impl Chunk {
+    /// Reads the coordinate header from either legacy numeric or stable-key chunk bytes.
+    ///
+    /// This checks the outer framing only. Stable-key dictionary validation and
+    /// content resolution remain the responsibility of the stable codec.
+    pub fn position_from_encoded_bytes(bytes: &[u8]) -> Result<ChunkPosition, ChunkCodecError> {
+        if bytes.len() < CHUNK_HEADER_SIZE {
+            return Err(ChunkCodecError::InvalidLength);
+        }
+        let stable = if &bytes[..4] == CHUNK_MAGIC {
+            false
+        } else if &bytes[..4] == STABLE_CHUNK_MAGIC {
+            true
+        } else {
+            return Err(ChunkCodecError::InvalidMagic);
+        };
+        let version = u16::from_le_bytes([bytes[4], bytes[5]]);
+        if version != CHUNK_FORMAT_VERSION {
+            return Err(ChunkCodecError::UnsupportedVersion);
+        }
+        let position = ChunkPosition {
+            x: i32::from_le_bytes(bytes[6..10].try_into().map_err(|_| ChunkCodecError::InvalidLength)?),
+            z: i32::from_le_bytes(bytes[10..14].try_into().map_err(|_| ChunkCodecError::InvalidLength)?),
+        };
+        let count = u32::from_le_bytes(
+            bytes[14..18]
+                .try_into()
+                .map_err(|_| ChunkCodecError::InvalidLength)?,
+        ) as usize;
+        if count != CHUNK_BLOCK_COUNT {
+            return Err(ChunkCodecError::InvalidBlockCount);
+        }
+        if stable {
+            let minimum = STABLE_CHUNK_HEADER_SIZE
+                .checked_add(1)
+                .and_then(|size| size.checked_add(CHUNK_BLOCK_COUNT * 2))
+                .and_then(|size| size.checked_add(4))
+                .ok_or(ChunkCodecError::InvalidLength)?;
+            if bytes.len() < minimum || bytes.len() > MAX_STABLE_CHUNK_ENCODED_SIZE {
+                return Err(ChunkCodecError::InvalidLength);
+            }
+        } else if bytes.len() != CHUNK_ENCODED_SIZE {
+            return Err(ChunkCodecError::InvalidLength);
+        }
+        Ok(position)
+    }
+
     /// Encodes this chunk without performing file I/O or changing its revision.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(CHUNK_ENCODED_SIZE);
