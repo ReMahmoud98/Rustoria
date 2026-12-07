@@ -342,10 +342,7 @@ impl WorldSession {
 
     /// Respawns a dead non-Hardcore player at the supplied world position.
     /// Inventory is preserved until death-drop entities are implemented.
-    pub fn respawn_player(
-        &mut self,
-        position: [f32; 3],
-    ) -> Result<(), WorldSessionError<()>> {
+    pub fn respawn_player(&mut self, position: [f32; 3]) -> Result<(), WorldSessionError<()>> {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
@@ -1642,13 +1639,13 @@ mod tests {
             .apply_player_damage(20_000, crate::DamageKind::Environmental)
             .unwrap();
         assert!(outcome.died);
-        assert_eq!(
-            session.respawn_player([8.5, 24.0, -3.5]),
-            Ok(())
-        );
+        assert_eq!(session.respawn_player([8.5, 24.0, -3.5]), Ok(()));
         assert!(session.player_state().is_alive());
         assert_eq!(session.player_state().position(), [8.5, 24.0, -3.5]);
-        assert_eq!(session.player_state().health_milli(), crate::MAX_HEALTH_MILLI);
+        assert_eq!(
+            session.player_state().health_milli(),
+            crate::MAX_HEALTH_MILLI
+        );
         assert_eq!(session.inventory().count_item(ItemId::STONE), 7);
         assert!(session.is_dirty());
 
@@ -1680,6 +1677,4 @@ mod tests {
             Err(WorldSessionError::HardcoreProgressionLocked)
         );
     }
-
-
 }
