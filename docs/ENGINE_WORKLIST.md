@@ -740,3 +740,13 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [ ] Update the Java HUD to display item texture identity, not just counts; keep Android limited to input/rendering and platform storage.
 
 **Current status:** stable item identities now cross the Rust gameplay-frame/JNI boundary, but non-block items are not yet live gameplay inventory. RPLY v4 is still not the automatic native-session save format. No APK was packaged and no device test was run.
+
+## ContentInventory gameplay prerequisites (2026-12-07)
+
+- [x] Add exact-key removal to ContentInventory so a reserved mined drop can be rolled back if the authoritative world edit fails.
+- [x] Add selected-item-to-block resolution through the active registries; non-block items fail explicitly and are never coerced into runtime block IDs.
+- [x] Add regression tests for rollback isolation, final-stack removal, missing-item rejection, placeable-item resolution, and non-block rejection.
+- [ ] Next integration batch: make ContentInventory the authoritative inventory owned by GameSession; move mining/placement/hotbar/HUD to it and route RPLY v4 save/load through NativeTerrainSession.
+- [ ] Run Rust format/check/Clippy/tests and Android JVM/native ABI checks after the session integration batch. APK packaging and device tests remain deferred.
+
+Status: these APIs are integration prerequisites only. The live native gameplay session still uses the legacy block inventory until the next batch wires the content inventory end-to-end.
