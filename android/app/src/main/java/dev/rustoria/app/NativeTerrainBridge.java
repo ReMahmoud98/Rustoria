@@ -114,15 +114,14 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     /** Advances Rust-owned player simulation against the streamed terrain world.
-     * Returns [x,y,z,yaw,pitch,tick,targetPresent,targetX,targetY,targetZ,
-     * interactionCode,hudFlags]. Call only on the terrain session owner thread.
+     * Call only on the terrain session owner thread; no per-frame result array is allocated.
      */
-    public synchronized float[] gameplayFrame(float moveX, float moveY, float lookDx, float lookDy,
+    public synchronized void gameplayFrame(float moveX, float moveY, float lookDx, float lookDy,
             boolean jump, boolean mine, boolean place, boolean pausePressed,
             boolean inventoryPressed, boolean resumePressed, int hotbarSlot,
             float deltaSeconds) {
         requireOwnerThread();
-        return nativeGameplayFrame(requireHandle(), moveX, moveY, lookDx, lookDy,
+        nativeGameplayFrame(requireHandle(), moveX, moveY, lookDx, lookDy,
                 jump, mine, place, pausePressed, inventoryPressed, resumePressed,
                 hotbarSlot, deltaSeconds);
     }
@@ -131,7 +130,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native void nativeDestroy(long handle);
     private static native int nativeTick(long handle, int centerX, int centerZ,
             long frameIntervalNanos, long targetFrameNanos);
-    private static native float[] nativeGameplayFrame(long handle, float moveX, float moveY,
+    private static native void nativeGameplayFrame(long handle, float moveX, float moveY,
             float lookDx, float lookDy, boolean jump, boolean mine, boolean place,
             boolean pausePressed, boolean inventoryPressed, boolean resumePressed,
             int hotbarSlot, float deltaSeconds);
