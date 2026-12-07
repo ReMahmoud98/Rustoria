@@ -536,7 +536,9 @@ impl PlayerState {
         let selected_hotbar_slot = bytes[offset];
         offset += 1;
         let exhaustion_milli = if version >= PREVIOUS_PLAYER_STATE_VERSION {
-            u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
+            let value = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
+            offset += 2;
+            value
         } else {
             0
         };
