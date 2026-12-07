@@ -133,3 +133,12 @@ Status: Rust gameplay owns crafting transactions and the authoritative item inve
 
 
 Native crafting preview state: the owner-thread JNI bridge returns nine authoritative crafting-grid item/count pairs plus the matching recipe output pair. Android must render this snapshot rather than infer recipe validity from UI-side state.
+
+
+### Resource drop rules and ore materials (2026-12-07)
+- [x] Add deterministic stable-key block-to-item mining drop overrides to ItemRegistry, with ordinary placeable-block fallback behavior.
+- [x] Register raw coal and raw iron as distinct non-placeable resource items; coal ore and iron ore now resolve to those resources when mined.
+- [x] Include sorted mining-drop rules in the base-game content fingerprint and increment the catalogue version to 3.
+- [x] Add Rust regression coverage for ore drop resolution and the full content-inventory mining path; add Android HUD labels for the new resource identities.
+- [ ] Add tool classes, mining levels, block hardness/progress, and durability as a separate versioned gameplay/save milestone. Do not add durability to inventory stacks without a backward-compatible save migration.
+- [ ] Add smelting/furnace processing and additional resource recipes after the tool/mining interaction model is established.
