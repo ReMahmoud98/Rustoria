@@ -83,11 +83,11 @@ impl PlayerMovementConfig {
             || self.walk_speed > 32.0
             || self.jump_speed > 32.0
             || self.gravity > 100.0
-            || self.terminal_velocity > 100.0
+            || self.terminal_velocity > 50.0
             || self.player_radius > 1.0
             || self.player_height > 4.0
             || self.player_height <= self.player_radius * 2.0
-            || self.max_substep > 1.0
+            || self.max_substep > 0.5
         {
             return Err(PlayerMovementError::InvalidConfig);
         }
@@ -313,7 +313,7 @@ impl PlayerState {
         let largest_step = displacement
             .iter()
             .fold(0.0_f32, |largest, value| largest.max(value.abs()));
-        let steps = (largest_step / config.max_substep).ceil().max(1.0).min(16.0) as usize;
+        let steps = (largest_step / config.max_substep).ceil().max(1.0).min(32.0) as usize;
         let step = [
             displacement[0] / steps as f32,
             displacement[1] / steps as f32,
