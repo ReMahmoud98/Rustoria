@@ -253,9 +253,9 @@ impl GameplayController {
         }
     }
 
-    /// Builds a renderer-safe item identity snapshot from the built-in registries.
-    /// Legacy block-only inventory is converted without mutating the live session;
-    /// unmapped content is reported as invalid rather than assigned a guessed item.
+    /// Runs gameplay using ContentInventory as the authoritative live inventory.
+    /// Mining, placement, hotbar selection and renderer snapshots all read/write
+    /// the same stable-key stacks; the legacy block inventory is compatibility-only.
     pub fn frame_with_content_world<W: GameplayWorldAccess>(
         &mut self,
         input: GameFrameInput,
@@ -264,17 +264,97 @@ impl GameplayController {
         blocks: &rustoria_content_registry::BlockRegistry,
         items: &rustoria_content_registry::items::ItemRegistry,
     ) -> GameFrameReport {
-        let mut report = self.frame_with_world(input, delta_seconds, world);
-        if let Ok(saved) = self
-            .session
-            .migrate_block_inventory_to_content_save(blocks, items)
-        {
-            if let Ok(snapshot) = saved.inventory.presentation_snapshot(items) {
-                report.item_inventory = snapshot;
-                report.item_inventory_valid = true;
+        if input.resume_pressed {
+            self.hud.close_overlay();
+        } else if input.pause_pressed {
+            self.hud.open_pause();
+        } else if input.inventory_pressed {
+            self.hud.toggle_inventory();
+        }
+
+        let content_ready = self.session.activate_content_inventory(blocks, items).is_ok();
+        if content_ready {
+            if let Some(slot) = input.hotbar_slot {
+                let _ = self.session.select_content_hotbar(slot);
             }
         }
-        report
+
+        let mapped = map_touch_frame(input.touch, self.touch_settings);
+        let mine_pressed = input.touch.mine && !self.mine_was_down;
+        let place_pressed = input.touch.place && !self.place_was_down;
+        self.mine_was_down = input.touch.mine;
+        self.place_was_down = input.touch.place;
+
+        let world_input_enabled = self.hud.accepts_world_input();
+        let previous_tick = self.session.tick_number();
+        let mut interaction = None;
+
+        if world_input_enabled {
+            self.session
+                .tick_in_world(mapped.player, delta_seconds, world.world());
+            let intent = if mine_pressed {
+                InteractionIntent::Mine
+            } else if place_pressed {
+                InteractionIntent::Place
+            } else {
+                InteractionIntent::None
+            };
+            if content_ready {
+                interaction = match intent {
+                    InteractionIntent::Mine => Some(
+                        match self.session.mine_target_content_in(
+                            world,
+                            MAX_INTERACTION_DISTANCE,
+                            blocks,
+                            items,
+                        ) {
+                            Ok(block) => InteractionResult::Success(InteractionOutcome::Mined(block)),
+                            Err(error) => InteractionResult::Failed(InteractionFailure::Mine(error)),
+                        },
+                    ),
+                    InteractionIntent::Place => Some(
+                        match self.session.place_selected_content_in(
+                            world,
+                            MAX_INTERACTION_DISTANCE,
+                            blocks,
+                            items,
+                        ) {
+                            Ok(position) => InteractionResult::Success(InteractionOutcome::Placed(position)),
+                            Err(error) => InteractionResult::Failed(InteractionFailure::Place(error)),
+                        },
+                    ),
+                    InteractionIntent::None => None,
+                };
+            }
+        }
+
+        let mut item_inventory = [(0, 0); INVENTORY_SLOTS];
+        let item_inventory_valid = self
+            .session
+            .content_inventory()
+            .and_then(|inventory| inventory.presentation_snapshot(items).ok())
+            .map(|snapshot| {
+                item_inventory = snapshot;
+            })
+            .is_some();
+        GameFrameReport {
+            tick_number: self.session.tick_number(),
+            player: self.session.player(),
+            target: if world_input_enabled {
+                self.session
+                    .target_block_in(world.world(), MAX_INTERACTION_DISTANCE)
+            } else {
+                None
+            },
+            hud: self.hud,
+            world_input_enabled,
+            simulation_advanced: self.session.tick_number() > previous_tick,
+            interaction,
+            selected_hotbar: self.session.selected_hotbar(),
+            inventory: self.session.inventory().snapshot_slots(),
+            item_inventory,
+            item_inventory_valid,
+        }
     }
 }
 
