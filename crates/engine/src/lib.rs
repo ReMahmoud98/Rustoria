@@ -18,7 +18,9 @@ pub mod native_session;
 pub mod terrain_runtime;
 pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
 pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
-pub use native_session::{NativeTerrainSession, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS};
+pub use native_session::{
+    NativeGameplaySaveError, NativeTerrainSession, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS,
+};
 pub use terrain_runtime::{
     PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
     MAX_PACKED_MESH_BYTES_PER_CHUNK,
