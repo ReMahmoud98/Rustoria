@@ -824,6 +824,45 @@ mod tests {
     }
 
     #[test]
+    fn native_session_exposes_transactional_crafting_and_inventory_actions() {
+        let mut session = NativeTerrainSession::new(29);
+        session.gameplay_frame(GameFrameInput::default(), 0.0);
+        session
+            .gameplay
+            .session_mut()
+            .content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                rustoria_content_registry::ContentKey::new("rustoria:log").unwrap(),
+                1,
+                &session.content.items,
+            )
+            .unwrap();
+
+        assert!(session.move_inventory_to_crafting(0, 4, 1));
+        assert!(session.craft_one());
+        assert!(session.gameplay.session().crafting_grid().iter().all(Option::is_none));
+        let output = session
+            .gameplay
+            .session()
+            .content_inventory()
+            .unwrap()
+            .slot(0)
+            .unwrap();
+        assert_eq!(output.item.as_str(), "rustoria:planks");
+        assert_eq!(output.count, 4);
+
+        assert_eq!(session.move_inventory_stack(0, 1), 4);
+        assert!(session.split_inventory_stack(1, 2, 1));
+        assert!(session.swap_inventory_slots(1, 2));
+        assert_eq!(
+            session.gameplay.session().content_inventory().unwrap().slot(1).unwrap().count,
+            1
+        );
+        assert!(session.return_all_crafting());
+    }
+
+    #[test]
     fn records_valid_rendered_frame_intervals_and_ignores_invalid_ones() {
         let mut session = NativeTerrainSession::new(9);
         assert!(session.record_frame_interval_ns(16_666_667));
