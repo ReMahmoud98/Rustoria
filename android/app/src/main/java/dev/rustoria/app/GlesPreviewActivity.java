@@ -157,7 +157,6 @@ public final class GlesPreviewActivity extends Activity {
             return new WorldDocumentStorage(this, Uri.parse(tree), "main");
         } catch (IOException | RuntimeException error) {
             storageUnavailable = true;
-            publishTelemetry("Shared world storage unavailable: " + error.getClass().getSimpleName());
             return null;
         }
     }
