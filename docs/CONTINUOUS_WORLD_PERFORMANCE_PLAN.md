@@ -96,8 +96,9 @@ Adapt background work gradually. On frame misses or memory pressure, reduce gene
 - Establish baseline frame-time percentiles and memory measurements on the target ARMv7 device when available.
 - Do not change worker counts or claim performance gains in this batch.
 
-### Batch B — Bounded memory and scheduling
-- Make worker submission respect a byte budget as well as a job-count budget.
+### Batch B — Bounded memory and scheduling — in progress
+- [x] Preflight mesh snapshot/result reservation against the CPU payload budget before cloning worker inputs; defer and requeue work when the reservation does not fit.
+- [ ] Make all worker submission paths respect a byte budget as well as a job-count budget.
 - Reduce redundant region cloning where safe.
 - Add hysteresis to memory trimming and prevent repeated load/evict churn.
 - Verify cancellation, stale result rejection, and dirty-data protection.
