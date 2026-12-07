@@ -5,7 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::items::{ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient};
+use crate::items::{ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient, ToolDefinition, ToolKind};
 use crate::materials::{register_base_materials, MaterialRegistry};
 use crate::BlockRegistry;
 use crate::ContentKey;
@@ -26,14 +26,17 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         ("stick", "block_wood_side"),
         ("raw_coal", "block_coal_ore"),
         ("raw_iron", "block_iron_ore"),
+        ("wooden_pickaxe", "item_wooden_pickaxe"),
+        ("stone_pickaxe", "item_stone_pickaxe"),
+        ("iron_pickaxe", "item_iron_pickaxe"),
     ];
     for (name, texture) in items {
         registry.register_item(
             key(name),
             ItemDefinition {
-                max_stack: 64,
+                max_stack: if name.ends_with("_pickaxe") { 1 } else { 64 },
                 texture_key: key(texture),
-                block_key: if matches!(name, "planks" | "stick" | "raw_coal" | "raw_iron") {
+                block_key: if matches!(name, "planks" | "stick" | "raw_coal" | "raw_iron") || name.ends_with("_pickaxe") {
                     None
                 } else {
                     Some(key(name))
@@ -58,6 +61,39 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         }],
         output_item: key("stick"),
         output_count: 4,
+    })?;
+    registry.register_tool(key("wooden_pickaxe"), ToolDefinition {
+        kind: ToolKind::Pickaxe, max_durability: 59, mining_speed: 2.0, harvest_level: 0,
+    })?;
+    registry.register_tool(key("stone_pickaxe"), ToolDefinition {
+        kind: ToolKind::Pickaxe, max_durability: 131, mining_speed: 4.0, harvest_level: 1,
+    })?;
+    registry.register_tool(key("iron_pickaxe"), ToolDefinition {
+        kind: ToolKind::Pickaxe, max_durability: 250, mining_speed: 6.0, harvest_level: 2,
+    })?;
+    registry.register_recipe(Recipe {
+        key: key("recipe_wooden_pickaxe"),
+        ingredients: vec![
+            RecipeIngredient { item: key("planks"), count: 3 },
+            RecipeIngredient { item: key("stick"), count: 2 },
+        ],
+        output_item: key("wooden_pickaxe"), output_count: 1,
+    })?;
+    registry.register_recipe(Recipe {
+        key: key("recipe_stone_pickaxe"),
+        ingredients: vec![
+            RecipeIngredient { item: key("stone"), count: 3 },
+            RecipeIngredient { item: key("stick"), count: 2 },
+        ],
+        output_item: key("stone_pickaxe"), output_count: 1,
+    })?;
+    registry.register_recipe(Recipe {
+        key: key("recipe_iron_pickaxe"),
+        ingredients: vec![
+            RecipeIngredient { item: key("raw_iron"), count: 3 },
+            RecipeIngredient { item: key("stick"), count: 2 },
+        ],
+        output_item: key("iron_pickaxe"), output_count: 1,
     })?;
     registry.register_block_drop(key("coal_ore"), key("raw_coal"))?;
     registry.register_block_drop(key("iron_ore"), key("raw_iron"))?;
@@ -96,10 +132,16 @@ mod tests {
     fn base_game_items_and_recipes_are_registered_deterministically() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
-        assert_eq!(registry.item_count(), 13);
-        assert_eq!(registry.recipe_count(), 2);
+        assert_eq!(registry.item_count(), 16);
+        assert_eq!(registry.recipe_count(), 5);
         assert!(registry.recipe(&key("recipe_planks_from_log")).is_some());
         assert!(registry.recipe(&key("recipe_sticks_from_planks")).is_some());
+        assert!(registry.recipe(&key("recipe_wooden_pickaxe")).is_some());
+        assert!(registry.recipe(&key("recipe_stone_pickaxe")).is_some());
+        assert!(registry.recipe(&key("recipe_iron_pickaxe")).is_some());
+        assert_eq!(registry.tool(&key("wooden_pickaxe")).unwrap().max_durability, 59);
+        assert_eq!(registry.tool(&key("stone_pickaxe")).unwrap().max_durability, 131);
+        assert_eq!(registry.tool(&key("iron_pickaxe")).unwrap().max_durability, 250);
     }
 }
 
@@ -161,8 +203,8 @@ mod catalogue_tests {
         assert_eq!(content.blocks.len(), 10);
         assert_eq!(content.materials.texture_count(), 11);
         assert_eq!(content.materials.material_count(), 9);
-        assert_eq!(content.items.item_count(), 13);
-        assert_eq!(content.items.recipe_count(), 2);
+        assert_eq!(content.items.item_count(), 16);
+        assert_eq!(content.items.recipe_count(), 5);
         for (_, item) in content.items.items() {
             assert!(content.materials.atlas_region(&item.texture_key).is_some());
         }
