@@ -589,3 +589,8 @@ Implemented on the active Draft PR branch:
 - Added source-level unit cases for bit validation, v1 compatibility, v2 round-trip, deny-by-default, and grant-subset enforcement.
 
 This is a permission-contract milestone only. No WASM runtime is linked and no mod code is executed. Runtime host-call enforcement, user-facing permission prompts, package signature verification, archive extraction, fuel metering, and Android ARMv7 runtime validation remain open. The batch is intentionally queued for the next planned validation pass; no tests were run during this implementation batch.
+
+
+## WASM import permission enforcement (2026-12-07)
+
+Extended the mod permission batch so the declared manifest request is checked against each imported Rustoria host function before a package is admitted or its module binary is revalidated. `get_tick`, `log`, `random_u32`, and content registration imports map to explicit capability bits; missing capability requests fail closed. Added a dedicated game-state-read capability. This remains static import validation only: it does not meter instructions, enforce grants at runtime, or execute WASM. Source tests were added but intentionally deferred to the next batch validation.
