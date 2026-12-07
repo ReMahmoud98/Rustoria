@@ -27,6 +27,7 @@ pub enum CommittedSessionLoadError<E> {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AtomicSaveBuildError {
+    WorldUnavailable,
     World(SnapshotBuildError),
     Player(PlayerSaveError),
 }
@@ -44,7 +45,9 @@ pub enum InteractionError {
 }
 
 pub struct GameSession {
-    world: World,
+    // Legacy isolated-session world. Native gameplay sessions use None and
+    // receive the TerrainRuntime world explicitly on every frame.
+    world: Option<World>,
     player: PlayerState,
     inventory: Inventory,
     tick: u64,
@@ -70,7 +73,7 @@ impl GameSession {
             world.insert_chunk(chunk);
         }
         let session = Self {
-            world,
+            world: Some(world),
             player: saved.player,
             inventory: saved.inventory,
             tick: saved.tick,
@@ -80,7 +83,18 @@ impl GameSession {
         Ok((metadata, session))
     }
 
+    /// Creates a compatibility session with its own isolated test/legacy world.
     pub fn new(world: World, spawn: Vec3) -> Self {
+        Self::new_with_optional_world(Some(world), spawn)
+    }
+
+    /// Creates a production gameplay session with no embedded world copy.
+    /// Every world-dependent operation must receive the engine-owned world.
+    pub fn new_without_world(spawn: Vec3) -> Self {
+        Self::new_with_optional_world(None, spawn)
+    }
+
+    fn new_with_optional_world(world: Option<World>, spawn: Vec3) -> Self {
         Self {
             world,
             player: PlayerState::spawn(spawn),
@@ -90,11 +104,23 @@ impl GameSession {
             simulation_clock: SimulationClock::new(),
         }
     }
+
+    /// Legacy accessor for isolated sessions. Production sessions should use
+    /// the explicit world argument accepted by the *_in_world methods.
     pub fn world(&self) -> &World {
-        &self.world
+        self.world
+            .as_ref()
+            .expect("this gameplay session has no embedded world")
     }
+
     pub fn world_mut(&mut self) -> &mut World {
-        &mut self.world
+        self.world
+            .as_mut()
+            .expect("this gameplay session has no embedded world")
+    }
+
+    pub const fn has_embedded_world(&self) -> bool {
+        self.world.is_some()
     }
     pub fn player(&self) -> PlayerState {
         self.player
@@ -122,8 +148,12 @@ impl GameSession {
         &self,
         metadata: &WorldMetadata,
     ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
-        let mut snapshot = WorldSnapshot::from_world(metadata, &self.world)
-            .map_err(AtomicSaveBuildError::World)?;
+        let world = self
+            .world
+            .as_ref()
+            .ok_or(AtomicSaveBuildError::WorldUnavailable)?;
+        let mut snapshot =
+            WorldSnapshot::from_world(metadata, world).map_err(AtomicSaveBuildError::World)?;
         let player = self
             .save_player_state()
             .map_err(AtomicSaveBuildError::Player)?;
@@ -155,8 +185,12 @@ impl GameSession {
         metadata: &WorldMetadata,
         registry: &BlockRegistry,
     ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
-        let mut snapshot = WorldSnapshot::from_world(metadata, &self.world)
-            .map_err(AtomicSaveBuildError::World)?;
+        let world = self
+            .world
+            .as_ref()
+            .ok_or(AtomicSaveBuildError::WorldUnavailable)?;
+        let mut snapshot =
+            WorldSnapshot::from_world(metadata, world).map_err(AtomicSaveBuildError::World)?;
         let player = PlayerSave::new(self.player, self.inventory.clone(), self.tick)
             .with_survival(self.survival)
             .encode_stable(registry)
@@ -215,12 +249,10 @@ impl GameSession {
                 step_input.yaw_delta = 0.0;
                 step_input.pitch_delta = 0.0;
             }
-            tick_player(
-                &mut self.player,
-                step_input,
-                &self.world,
-                SIMULATION_STEP_SECONDS,
-            );
+            let Some(world) = self.world.as_ref() else {
+                return;
+            };
+            tick_player(&mut self.player, step_input, world, SIMULATION_STEP_SECONDS);
             self.survival.tick(SIMULATION_STEP_SECONDS);
             self.tick = self.tick.wrapping_add(1);
         }
@@ -240,7 +272,7 @@ impl GameSession {
     }
 
     pub fn target_block(&self, max_distance: f32) -> Option<BlockHit> {
-        self.target_block_in(&self.world, max_distance)
+        self.target_block_in(self.world.as_ref()?, max_distance)
     }
 
     /// Finds the target against an explicitly supplied authoritative world.
@@ -359,15 +391,18 @@ impl GameSession {
         if !self.survival.is_alive() {
             return Err(InteractionError::PlayerDead);
         }
+        let Some(world) = self.world.as_mut() else {
+            return Err(InteractionError::WorldNotEditable);
+        };
         let hit = self
-            .target_block(max_distance)
+            .target_block_in(world, max_distance)
             .ok_or(InteractionError::NoTarget)?;
         // Reserve inventory capacity before mutating the world. Insert then roll
         // back if the world edit unexpectedly fails.
         self.inventory
             .insert(hit.block, 1)
             .map_err(InteractionError::Inventory)?;
-        match self.world.set_block(
+        match world.set_block(
             hit.position[0],
             hit.position[1] as usize,
             hit.position[2],
@@ -392,15 +427,17 @@ impl GameSession {
         if !self.survival.is_alive() {
             return Err(InteractionError::PlayerDead);
         }
+        let Some(world) = self.world.as_mut() else {
+            return Err(InteractionError::WorldNotEditable);
+        };
         let hit = self
-            .target_block(max_distance)
+            .target_block_in(world, max_distance)
             .ok_or(InteractionError::NoTarget)?;
         let p = hit.placement_position;
         if p[1] < 0 || p[1] as usize >= rustoria_world::CHUNK_HEIGHT {
             return Err(InteractionError::NotEmpty);
         }
-        if self
-            .world
+        if world
             .get_block(p[0], p[1] as usize, p[2])
             .is_some_and(|b| !b.is_air())
         {
@@ -413,7 +450,7 @@ impl GameSession {
         if player_overlaps_block(self.player, p) {
             return Err(InteractionError::PlayerOverlap);
         }
-        self.world
+        world
             .set_block(p[0], p[1] as usize, p[2], block.block)
             .map_err(InteractionError::World)?;
         self.inventory
