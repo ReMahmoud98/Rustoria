@@ -122,8 +122,8 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeGenerationStorag
 #[cfg(any(target_os = "android", test))]
 /// Builds a compact, non-indexed 3×3 terrain window for GLES2.
 ///
-/// Each emitted vertex is six bytes: unsigned normalized XYZ and RGB. This
-/// keeps the JNI payload at 6 bytes per vertex instead of six 32-bit floats.
+/// Each emitted vertex is nine bytes: native-endian u16 XYZ plus RGB. This
+/// preserves the Y=256 top boundary while keeping transfers compact.
 fn preview_terrain_packed_vertices(seed: u64, center_x: i32, center_z: i32) -> Vec<i8> {
     const MAX_PREVIEW_BYTES: usize = 1_500_000;
     let generator = TerrainGenerator::new(seed);
@@ -174,18 +174,18 @@ fn preview_terrain_packed_vertices(seed: u64, center_x: i32, center_z: i32) -> V
                 south,
             },
         );
-        let chunk_x = ((index % 3) as u8).saturating_mul(16);
-        let chunk_z = ((index / 3) as u8).saturating_mul(16);
+        let chunk_x = ((index % 3) as u16).saturating_mul(16);
+        let chunk_z = ((index / 3) as u16).saturating_mul(16);
         for index in mesh.indices {
             let vertex = mesh.vertices[index as usize];
-            vertices.extend([
-                chunk_x.saturating_add(vertex.position[0]) as i8,
-                vertex.position[1] as i8,
-                chunk_z.saturating_add(vertex.position[2]) as i8,
-                vertex.color[0] as i8,
-                vertex.color[1] as i8,
-                vertex.color[2] as i8,
-            ]);
+            for coordinate in [
+                chunk_x.saturating_add(vertex.position[0]),
+                vertex.position[1],
+                chunk_z.saturating_add(vertex.position[2]),
+            ] {
+                vertices.extend(coordinate.to_ne_bytes().map(|byte| byte as i8));
+            }
+            vertices.extend(vertex.color.map(|byte| byte as i8));
             if vertices.len() > MAX_PREVIEW_BYTES {
                 return Vec::new();
             }
@@ -230,13 +230,14 @@ mod preview_tests {
     fn packed_terrain_window_has_valid_compact_vertices() {
         let vertices = preview_terrain_packed_vertices(0x5255_5354_4F52_4941, 0, 0);
         assert!(!vertices.is_empty());
-        assert_eq!(vertices.len() % 6, 0);
+        assert_eq!(vertices.len() % 9, 0);
         assert!(vertices.len() <= 1_500_000);
         // X/Z occupy the 3×3 window and Y remains within the chunk height.
-        assert!(vertices.chunks_exact(6).all(|v| {
-            (0..=48).contains(&(v[0] as u8))
-                && (0..=64).contains(&(v[1] as u8))
-                && (0..=48).contains(&(v[2] as u8))
+        assert!(vertices.chunks_exact(9).all(|v| {
+            let x = u16::from_ne_bytes([v[0] as u8, v[1] as u8]);
+            let y = u16::from_ne_bytes([v[2] as u8, v[3] as u8]);
+            let z = u16::from_ne_bytes([v[4] as u8, v[5] as u8]);
+            (0..=48).contains(&x) && (0..=256).contains(&y) && (0..=48).contains(&z)
         }));
     }
 
@@ -254,10 +255,10 @@ mod preview_tests {
     }
 
     #[test]
-    fn packed_vertices_use_one_quarter_of_the_previous_float_payload() {
-        let packed_bytes_per_vertex = 6;
+    fn packed_vertices_preserve_256_height_with_less_than_half_float_payload() {
+        let packed_bytes_per_vertex = 9;
         let previous_float_bytes_per_vertex = 6 * std::mem::size_of::<f32>();
-        assert_eq!(packed_bytes_per_vertex * 4, previous_float_bytes_per_vertex);
+        assert!(packed_bytes_per_vertex * 2 < previous_float_bytes_per_vertex);
     }
 }
 
