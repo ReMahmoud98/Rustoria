@@ -320,6 +320,86 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate(
     .unwrap_or(0)
 }
 
+/// Captures a save payload on the native owner thread. Returns zero when
+/// there is no immediate job, a positive opaque ticket on success, or -1 on error.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePrepareSave(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    reason: jint,
+) -> jni::sys::jlong {
+    let reason = match reason {
+        0 => rustoria_world::SaveReason::Autosave,
+        1 => rustoria_world::SaveReason::Pause,
+        2 => rustoria_world::SaveReason::Close,
+        _ => return -1,
+    };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return -1;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return -1;
+    };
+    if session.request_save(reason).is_err() {
+        return -1;
+    }
+    match session.prepare_next_save() {
+        Ok(Some(ticket)) => Box::into_raw(Box::new(ticket)) as jni::sys::jlong,
+        Ok(None) => 0,
+        Err(_) => -1,
+    }
+}
+
+/// Commits the immutable ticket on this JNI caller's thread. Java must call
+/// nativeCompleteSave on the owner thread after this function returns.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitSaveSnapshot(
+    mut env: JNIEnv,
+    _class: JClass,
+    ticket_handle: jni::sys::jlong,
+    storage: JObject,
+) -> jint {
+    if ticket_handle == 0 || ticket_handle == -1 || storage.is_null() {
+        return -1;
+    }
+    let ticket = unsafe { &*(ticket_handle as *const NativeSaveTicket) };
+    match android_storage::commit_world_save_snapshot(&mut env, storage, &ticket.snapshot) {
+        Ok(()) => 0,
+        Err(_) => {
+            if env.exception_check().unwrap_or(false) {
+                let _ = env.exception_clear();
+            }
+            -1
+        }
+    }
+}
+
+/// Completes and releases a save ticket on the native owner thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCompleteSave(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    ticket_handle: jni::sys::jlong,
+    succeeded: jni::sys::jboolean,
+) -> jni::sys::jboolean {
+    if ticket_handle == 0 || ticket_handle == -1 {
+        return 0;
+    }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    let ticket = unsafe { *Box::from_raw(ticket_handle as *mut NativeSaveTicket) };
+    session.finish_save(ticket, succeeded != 0).is_ok() as jni::sys::jboolean
+}
+
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy(
