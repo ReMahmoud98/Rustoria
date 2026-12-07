@@ -4,6 +4,7 @@ pub mod block;
 pub mod chunk;
 pub mod chunk_codec;
 pub mod crafting;
+pub mod food;
 pub mod game_mode;
 pub mod inventory;
 pub mod item;
@@ -32,6 +33,7 @@ pub use crafting::{
     craft_once, recipe_definition, CraftingError, RecipeDefinition, RecipeId, RecipeIngredient,
     RECIPE_DEFINITIONS,
 };
+pub use food::{food_definition, FoodDefinition, FOOD_DEFINITIONS};
 pub use game_mode::{GameMode, GameModeCapabilities, InvalidGameMode};
 pub use inventory::{
     InventoryError, PlayerInventory, PLAYER_HOTBAR_SLOTS, PLAYER_INVENTORY_SIZE,
@@ -51,7 +53,7 @@ pub use manifest::{
 };
 pub use metadata::{
     WorldMetadata, WorldMetadataError, LEGACY_WORLD_METADATA_SIZE, TERRAIN_ALGORITHM_VERSION,
-    WORLD_FORMAT_VERSION, WORLD_METADATA_SIZE,
+    PREVIOUS_WORLD_METADATA_SIZE, WORLD_FORMAT_VERSION, WORLD_METADATA_SIZE,
 };
 pub use persistence::{
     load_chunk, load_metadata, load_world, save_chunk, save_dirty_chunks, save_metadata,
@@ -60,7 +62,7 @@ pub use persistence::{
 pub use player::{
     DamageKind, DamageOutcome, PlayerMovementConfig, PlayerMovementError, PlayerMovementInput,
     PlayerMovementOutcome, PlayerState, PlayerStateError, HOTBAR_SLOT_COUNT, MAX_HEALTH_MILLI,
-    MAX_HUNGER, PLAYER_STATE_SIZE,
+    EXHAUSTION_PER_HUNGER, LEGACY_PLAYER_STATE_SIZE, MAX_HUNGER, PLAYER_STATE_SIZE,
 };
 pub use save_queue::{
     SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason, SaveRequestOutcome, WorldSaveKey,
