@@ -111,6 +111,10 @@
 - Native save scheduling/worker commits: `751dc47` / `9b6adba` (NativeTerrainSession queue and race/follow-up test), `8be8f87` (ticket export), `01a968c` (worker-thread SAF commit adapter), `f3690c0` / `aee777c` / `5ce1ad1` (JNI ticket lifecycle and lifetime/format fixes), `1e7201b` (owner-thread Java ticket tracking and close guard), and `84f1eb1` (bounded single-thread SAF worker). CI run `47865436543` on `5ce1ad1` passed Rust formatting, workspace check, Clippy, Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging was skipped; the worker is not yet connected to the world-list/pause UI.
 ## Phase 2 — Playable runtime loop and interaction
 
+- [x] Persist bounded first-person yaw/pitch in player-state v3 and world-metadata v4; normalize yaw, clamp pitch, and make horizontal movement relative to yaw.
+- [x] Preserve player-state v1/v2 and world-metadata v1/v2/v3 decoding with zero-angle migration defaults.
+- [ ] Connect Android touch-look input and camera matrices to the Rust-owned player rotation; add owner-thread JNI methods and gameplay-surface integration.
+
 - [ ] Establish a deterministic fixed-step simulation loop separated from rendering.
 - [ ] Connect Android lifecycle pause/resume, surface recreation, and app backgrounding to the Rust runtime safely.
 - [ ] Complete camera orientation, movement input, touch controls, and configurable sensitivity.
@@ -216,3 +220,12 @@
 **Next exact work:** finish Android JVM and ARMv7/x86_64 ABI/JNI/ELF validation for the unified SAF adapter. Then expose manifest-first session open to the native world owner and connect it to the Android world-list selection flow. Reuse `WorldSaveQueue` for off-render-thread generation snapshot scheduling, with Pause/Close priority and stale-ticket rejection; add Android SAF round-trip, interrupted-save, pause/close, and process-reopen tests. Do not create a second `World`, discard either persistence format, or connect gameplay UI until these paths are verified.
 
 **Current batch rule:** inspect first, document the ownership/persistence design, then implement a coherent group of Phase 1 tasks. Update this file after each coherent group and run the comprehensive validation suite once at the batch boundary. No intermediate APK packaging.
+
+
+## Latest implementation batch — first-person view-state foundation
+
+- Added persistent yaw/pitch in millidegrees to `PlayerState` v3 and bumped the enclosing world metadata record to v4. Yaw is normalized, pitch is clamped to ±89.9°, and player horizontal movement now follows yaw.
+- Kept player-state v1/v2 and world metadata v1/v2/v3 readers; older saves receive a zero-angle view and are upgraded only on their next successful save.
+- Raised the Android SAF metadata upper bound while retaining Rust-side exact format validation.
+- Added regression coverage for rotation normalization, invalid angles, yaw-relative movement, v2 player migration, and v3 metadata migration. Tests have intentionally not been run yet; the full batch validation is deferred until the implementation batch is complete. No APK has been packaged.
+- Next: expose player movement/view state through the native owner-thread bridge, implement camera orientation and touch-look in the gameplay surface, and connect world creation/open/save to SAF without creating a second authoritative world.
