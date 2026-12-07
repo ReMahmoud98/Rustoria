@@ -1173,4 +1173,24 @@ mod tests {
         );
     }
 
+
+    #[test]
+    fn crafted_items_survive_world_save_and_reopen() {
+        let mut storage = MemoryStorage::default();
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_items(ItemStack::new(ItemId::OAK_LOG, 2).unwrap())
+            .unwrap();
+        session
+            .craft_recipe(crate::RecipeId::OAK_LOG_TO_PLANKS)
+            .unwrap();
+        assert_eq!(session.save(&mut storage), Ok(1));
+
+        let reopened = WorldSession::load(&mut storage).unwrap();
+        assert_eq!(reopened.inventory().count_item(ItemId::OAK_LOG), 1);
+        assert_eq!(reopened.inventory().count_item(ItemId::OAK_PLANKS), 4);
+        assert!(!reopened.is_dirty());
+    }
+
+
 }
