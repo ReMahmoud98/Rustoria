@@ -556,3 +556,6 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 
 
 **Latest save-commit checkpoint:** `40cf330695be94b594bd8d3fa55397337f308b8c` — CI run `47774188666` passed Rust formatting, workspace check, Clippy, all Rust tests (including generation commit/reopen and dirty-revision acknowledgement), Android Java/JVM compilation, ARMv7/x86_64 native builds and JNI/ELF export checks. APK packaging remained skipped.
+
+
+**Worldless native-session checkpoint:** `284d0ff5f9ef9b621916b83945dce7c53e9f4820` — CI run `47775049815` passed Rust format/check/Clippy/tests, Android JVM and app Java compilation, ARMv7/x86_64 native builds, and JNI/ELF exports. The native session test verifies that production `GameSession` has no embedded world. APK packaging was skipped.
