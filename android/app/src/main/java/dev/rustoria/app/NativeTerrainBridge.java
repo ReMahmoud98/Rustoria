@@ -133,8 +133,10 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     /** Advances Rust-owned gameplay and fills the reusable player/target state buffer.
      * Buffer float offsets: position 0..2, yaw 3, pitch 4, tick 5, target 6..9,
-     * interaction 10, HUD flags 11, selected hotbar 12, then 27 [blockId,count]
-     * pairs at offsets 13..66. Call only on the session owner thread.
+     * interaction 10, HUD flags 11, selected hotbar 12, then 27
+     * [stable presentation item index, stack count] pairs at offsets 13..66.
+     * Presentation indices are transient renderer IDs; saves retain stable item keys.
+     * Call only on the session owner thread.
      */
     public synchronized java.nio.ByteBuffer gameplayFrame(
             float moveX, float moveY, float lookDx, float lookDy,
