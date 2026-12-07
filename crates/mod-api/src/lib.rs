@@ -64,7 +64,8 @@ impl ModCapabilities {
     pub const STORAGE_WRITE: Self = Self(1 << 6);
     pub const RANDOM: Self = Self(1 << 7);
     pub const LOG: Self = Self(1 << 8);
-    pub const KNOWN_BITS: u32 = (1 << 9) - 1;
+    pub const GAME_STATE_READ: Self = Self(1 << 9);
+    pub const KNOWN_BITS: u32 = (1 << 10) - 1;
 
     pub const fn bits(self) -> u32 { self.0 }
     pub const fn is_empty(self) -> bool { self.0 == 0 }
