@@ -120,9 +120,10 @@ impl NativeTerrainSession {
         legacy_mapping: &[(Block, rustoria_content_registry::ContentKey)],
     ) -> Result<(WorldMetadata, Self), NativeGameplayLoadError<S::Error>> {
         let (metadata, mut gameplay_session) =
-            GameSession::load_committed_stable_with_legacy_mapping(
+            GameSession::load_committed_content_with_legacy_mapping(
                 storage,
                 registry,
+                &BaseGameContent::new().items,
                 legacy_mapping,
             )
             .map_err(NativeGameplayLoadError::Load)?;
@@ -258,9 +259,12 @@ impl NativeTerrainSession {
                 metadata.with_content_fingerprint(fingerprint.version, fingerprint.hash)
             }
         };
-        self.gameplay
-            .session()
-            .build_atomic_save_snapshot_from_world(&metadata, self.runtime.world(), registry)
+        self.gameplay.session().build_atomic_save_snapshot_from_world_content(
+            &metadata,
+            self.runtime.world(),
+            registry,
+            &self.content.items,
+        )
     }
 
     /// Commits one complete generation from the authoritative runtime world.
