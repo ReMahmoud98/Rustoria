@@ -8,7 +8,7 @@
 
 use crate::{
     controls::{map_touch_frame, HudState, InteractionIntent, TouchFrame, TouchSettings},
-    inventory::{ItemStack, HOTBAR_SLOTS},
+    inventory::{ItemStack, INVENTORY_SLOTS},
     session::{GameSession, InteractionError},
     Block, BlockHit, GameplayWorldAccess, PlayerState, MAX_INTERACTION_DISTANCE,
 };
@@ -50,7 +50,7 @@ pub struct GameFrameReport {
     pub simulation_advanced: bool,
     pub interaction: Option<InteractionResult>,
     pub selected_hotbar: usize,
-    pub hotbar: [ItemStack; HOTBAR_SLOTS],
+    pub inventory: [ItemStack; INVENTORY_SLOTS],
 }
 
 /// Coordinates one authoritative local gameplay session on the Rust owner thread.
@@ -158,12 +158,7 @@ impl GameplayController {
             simulation_advanced: self.session.tick_number() > previous_tick,
             interaction,
             selected_hotbar: self.session.inventory().selected_hotbar(),
-            hotbar: std::array::from_fn(|slot| {
-                self.session
-                    .inventory()
-                    .slot(slot)
-                    .unwrap_or(ItemStack::EMPTY)
-            }),
+            inventory: self.session.inventory().snapshot_slots(),
         }
     }
 
@@ -246,12 +241,7 @@ impl GameplayController {
             simulation_advanced: self.session.tick_number() > previous_tick,
             interaction,
             selected_hotbar: self.session.inventory().selected_hotbar(),
-            hotbar: std::array::from_fn(|slot| {
-                self.session
-                    .inventory()
-                    .slot(slot)
-                    .unwrap_or(ItemStack::EMPTY)
-            }),
+            inventory: self.session.inventory().snapshot_slots(),
         }
     }
 }
@@ -309,8 +299,8 @@ mod tests {
         );
         assert_eq!(authoritative.get_block(1, 2, 4), Some(Block::AIR));
         assert_eq!(report.selected_hotbar, 0);
-        assert_eq!(report.hotbar[0].block, Block::DIRT);
-        assert_eq!(report.hotbar[0].count, 1);
+        assert_eq!(report.inventory[0].block, Block::DIRT);
+        assert_eq!(report.inventory[0].count, 1);
         // The old embedded world is deliberately not consulted or mutated by
         // frame_with_world; the runtime-owned world is the edit authority.
         assert_eq!(
