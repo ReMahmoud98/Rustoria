@@ -217,6 +217,17 @@ public final class GlesPreviewActivity extends Activity {
         private static final int MAX_GPU_RESIDENT_CHUNKS =
                 MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_BYTES - 1;
         private static final int MAX_RETIRED_GPU_BUFFERS = 96;
+        private static final int OUTLINE_VERTEX_COUNT = 24;
+        private static final int OUTLINE_BYTES = OUTLINE_VERTEX_COUNT * 6;
+        private static final int[][] BLOCK_CORNERS = {
+                {0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0},
+                {0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}
+        };
+        private static final int[] BLOCK_EDGES = {
+                0, 1, 1, 2, 2, 3, 3, 0,
+                4, 5, 5, 6, 6, 7, 7, 4,
+                0, 4, 1, 5, 2, 6, 3, 7
+        };
         private final java.util.HashMap<Long, GpuChunk> chunks = new java.util.HashMap<>(32);
         private final java.util.HashSet<Long> evictedThisFrame = new java.util.HashSet<>(32);
         // Fixed storage keeps failed GL deletions bounded without allocating on retry.
@@ -232,6 +243,9 @@ public final class GlesPreviewActivity extends Activity {
         private final float[] mvp = new float[16];
         // One bounded reusable transfer buffer avoids a new JNI byte[] and a second copy per mesh.
         private ByteBuffer uploadBuffer;
+        private final ByteBuffer outlineVertices =
+                ByteBuffer.allocateDirect(OUTLINE_BYTES).order(ByteOrder.nativeOrder());
+        private int outlineBufferId;
         private final int[] positionScratch = new int[2];
         private final int[] glBufferScratch = new int[1];
         private NativeTerrainBridge terrain;
@@ -331,7 +345,8 @@ public final class GlesPreviewActivity extends Activity {
 
         /** Releases only objects owned by the currently active EGL context. */
         private void releaseGpuResources() {
-            int bufferCount = chunks.size() + retiredBufferCount;
+            int bufferCount = chunks.size() + retiredBufferCount
+                    + (outlineBufferId == 0 ? 0 : 1);
             if (bufferCount > 0) {
                 int[] buffers = new int[bufferCount];
                 int index = 0;
@@ -339,7 +354,10 @@ public final class GlesPreviewActivity extends Activity {
                 for (int retired = 0; retired < retiredBufferCount; retired++) {
                     buffers[index++] = retiredBufferIds[retired];
                 }
+                if (outlineBufferId != 0) buffers[index++] = outlineBufferId;
                 GLES20.glDeleteBuffers(buffers.length, buffers, 0);
+            }
+            outlineBufferId = 0;
             }
             chunks.clear();
             retiredBufferCount = 0;
@@ -406,6 +424,21 @@ public final class GlesPreviewActivity extends Activity {
             colorLocation = GLES20.glGetAttribLocation(program, "aColor");
             matrixLocation = GLES20.glGetUniformLocation(program, "uMvp");
             chunkOffsetLocation = GLES20.glGetUniformLocation(program, "uChunkOffset");
+
+            GLES20.glGenBuffers(1, glBufferScratch, 0);
+            if (glBufferScratch[0] == 0 || GLES20.glGetError() != GLES20.GL_NO_ERROR) {
+                throw new IllegalStateException("GLES2 could not allocate target outline buffer");
+            }
+            outlineBufferId = glBufferScratch[0];
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, outlineBufferId);
+            GLES20.glBufferData(
+                    GLES20.GL_ARRAY_BUFFER, OUTLINE_BYTES, null, GLES20.GL_DYNAMIC_DRAW);
+            if (GLES20.glGetError() != GLES20.GL_NO_ERROR) {
+                GLES20.glDeleteBuffers(1, glBufferScratch, 0);
+                outlineBufferId = 0;
+                throw new IllegalStateException("GLES2 could not allocate target outline storage");
+            }
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
         }
 
         @Override
@@ -530,9 +563,47 @@ public final class GlesPreviewActivity extends Activity {
                 GLES20.glUniform2f(chunkOffsetLocation, chunk.x, chunk.z);
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, chunk.vertexCount);
             }
+            drawTargetOutline(gameplayState);
             GLES20.glDisableVertexAttribArray(positionLocation);
             GLES20.glDisableVertexAttribArray(colorLocation);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        }
+
+        private void drawTargetOutline(ByteBuffer gameplayState) {
+            if (outlineBufferId == 0 || gameplayState == null
+                    || gameplayState.getFloat(24) < 0.5f) {
+                return;
+            }
+            int blockX = (int) gameplayState.getFloat(28);
+            int blockY = (int) gameplayState.getFloat(32);
+            int blockZ = (int) gameplayState.getFloat(36);
+            int chunkX = Math.floorDiv(blockX, 16);
+            int chunkZ = Math.floorDiv(blockZ, 16);
+            int localX = Math.floorMod(blockX, 16);
+            int localZ = Math.floorMod(blockZ, 16);
+
+            outlineVertices.clear();
+            for (int cornerIndex : BLOCK_EDGES) {
+                int[] corner = BLOCK_CORNERS[cornerIndex];
+                outlineVertices.put((byte) (localX + corner[0]));
+                outlineVertices.put((byte) (blockY + corner[1]));
+                outlineVertices.put((byte) (localZ + corner[2]));
+                outlineVertices.put((byte) 255);
+                outlineVertices.put((byte) 240);
+                outlineVertices.put((byte) 32);
+            }
+            outlineVertices.flip();
+
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, outlineBufferId);
+            GLES20.glBufferSubData(
+                    GLES20.GL_ARRAY_BUFFER, 0, outlineVertices.remaining(), outlineVertices);
+            GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_BYTE,
+                    true, 6, 0);
+            GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_UNSIGNED_BYTE,
+                    true, 6, 3);
+            GLES20.glUniform2f(chunkOffsetLocation, chunkX, chunkZ);
+            GLES20.glLineWidth(2f);
+            GLES20.glDrawArrays(GLES20.GL_LINES, 0, OUTLINE_VERTEX_COUNT);
         }
 
         private void publishRuntimeTelemetry() {
