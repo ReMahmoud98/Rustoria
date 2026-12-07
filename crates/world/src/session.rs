@@ -827,9 +827,15 @@ impl WorldSession {
             .checked_add(1)
             .filter(|value| *value <= MAX_WORLD_GENERATION)
             .ok_or(WorldSessionError::GenerationExhausted)?;
-        let chunk_revisions = self.world.chunk_positions().into_iter()
-            .filter_map(|position| self.world.get_chunk(position)
-                .map(|chunk| (position, chunk.revision())))
+        let chunk_revisions = self
+            .world
+            .chunk_positions()
+            .into_iter()
+            .filter_map(|position| {
+                self.world
+                    .get_chunk(position)
+                    .map(|chunk| (position, chunk.revision()))
+            })
             .collect();
         let snapshot = WorldSnapshot::from_world(&self.metadata, &self.world)
             .map_err(WorldSessionError::SnapshotBuild)?;
@@ -865,13 +871,13 @@ impl WorldSession {
         &mut self,
         storage: &mut S,
     ) -> Result<u64, WorldSessionError<S::Error>> {
-        let Some(saved) = self.prepare_save_snapshot()
-            .map_err(|error| match error {
-                WorldSessionError::Closed => WorldSessionError::Closed,
-                WorldSessionError::GenerationExhausted => WorldSessionError::GenerationExhausted,
-                WorldSessionError::SnapshotBuild(error) => WorldSessionError::SnapshotBuild(error),
-                _ => WorldSessionError::StaleSaveSnapshot,
-            })? else {
+        let Some(saved) = self.prepare_save_snapshot().map_err(|error| match error {
+            WorldSessionError::Closed => WorldSessionError::Closed,
+            WorldSessionError::GenerationExhausted => WorldSessionError::GenerationExhausted,
+            WorldSessionError::SnapshotBuild(error) => WorldSessionError::SnapshotBuild(error),
+            _ => WorldSessionError::StaleSaveSnapshot,
+        })?
+        else {
             return Ok(self.committed_generation);
         };
         commit_snapshot(storage, saved.generation, &saved.snapshot)
@@ -1046,7 +1052,10 @@ mod tests {
 
         assert!(session.acknowledge_saved_snapshot(&saved));
         assert_eq!(session.committed_generation(), 1);
-        assert!(session.is_dirty(), "post-capture gameplay must remain dirty");
+        assert!(
+            session.is_dirty(),
+            "post-capture gameplay must remain dirty"
+        );
 
         assert_eq!(session.save(&mut storage), Ok(2));
         let reopened = WorldSession::open(&mut storage).unwrap();
