@@ -680,7 +680,6 @@ impl WorldSession {
     }
 }
 
-
 fn block_intersects_player(
     block_x: i32,
     block_y: usize,
@@ -1606,6 +1605,4 @@ mod tests {
         assert_eq!(session.inventory(), before);
         assert_eq!(session.world().get_block(1, 4, 1), Some(Block::AIR));
     }
-
-
 }
