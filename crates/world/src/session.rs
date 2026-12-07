@@ -22,6 +22,7 @@ pub enum WorldSessionError<E> {
     SnapshotLoad(SnapshotLoadError<E>),
     WorldEdit(BlockEditError),
     Inventory(InventoryError),
+    Crafting(CraftingError),
     Movement(crate::PlayerMovementError),
     PlayerState(crate::PlayerStateError),
     WorldEditNotAllowed,
@@ -329,6 +330,26 @@ impl WorldSession {
             .select_hotbar_slot(slot)
             .map_err(WorldSessionError::PlayerState)?;
         self.set_player_state(player_state)
+    }
+
+
+    /// Crafts one registered recipe and commits ingredient/output changes together.
+    pub fn craft_recipe(
+        &mut self,
+        recipe: crate::RecipeId,
+    ) -> Result<ItemStack, WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        if self.metadata.rules().is_progression_locked() {
+            return Err(WorldSessionError::HardcoreProgressionLocked);
+        }
+        let mut inventory = self.metadata.inventory();
+        let output = crate::craft_once(&mut inventory, recipe)
+            .map_err(WorldSessionError::Crafting)?;
+        self.metadata.set_inventory(inventory);
+        self.snapshot_dirty = true;
+        Ok(output)
     }
 
     /// Advances the session-owned player against loaded world blocks and marks
