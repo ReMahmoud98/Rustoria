@@ -424,7 +424,6 @@ impl NativeTerrainSession {
 mod tests {
     use super::*;
     use rustoria_content_registry::stable_chunk::decode_stable_chunk;
-    use rustoria_world::load_committed_snapshot_bytes_with_player;
 
     #[derive(Default)]
     struct MemoryGenerationStorage {
@@ -632,17 +631,17 @@ mod tests {
                 .chunk_is_dirty(ChunkPosition::default()),
             Some(false)
         );
-        let (loaded_metadata, chunks, player) =
-            load_committed_snapshot_bytes_with_player(&mut storage).unwrap();
+        let (loaded_metadata, restored) =
+            NativeTerrainSession::load_committed_stable(&mut storage, &registry).unwrap();
         assert_eq!(loaded_metadata, metadata);
-        assert!(player.is_some());
-        let restored_chunk_bytes = chunks
-            .iter()
-            .find(|(position, _)| *position == ChunkPosition::default())
-            .map(|(_, bytes)| bytes)
-            .unwrap();
-        let restored_chunk = decode_stable_chunk(restored_chunk_bytes, &registry).unwrap();
-        assert_eq!(restored_chunk.get(8, 41, 9), Some(Block::STONE));
+        assert_eq!(
+            restored.runtime.world().get_block(8, 41, 9),
+            Some(Block::STONE)
+        );
+        assert_eq!(
+            restored.runtime.streaming_lifecycle(ChunkPosition::default()),
+            Some(rustoria_world::ChunkLifecycle::Resident)
+        );
     }
 
     #[test]
