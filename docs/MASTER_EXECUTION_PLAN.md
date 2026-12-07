@@ -634,3 +634,8 @@ Commits: `1212ce3`, `2ad5110`, `bfbaa72`, `2da9e24`, `b81501b`, `b33efe8`, and `
 - Frame-budget smoothing now resets its baseline after a display target interval changes by more than 20%, avoiding decisions based on a stale 60/90/120 Hz cadence.
 - Rolling frame telemetry now includes nearest-rank p99 in addition to average, p50, p95, worst interval, and estimated FPS. The GLES overlay exposes p99 so rare long frames are visible instead of being hidden by average FPS.
 - These are source changes only. No build, test, benchmark, CI run, or device measurement was started for this batch. The next performance gates remain CPU/GPU frame-time separation, thermal sustained-load profiling, and controlled comparison of worker counts and upload budgets on target hardware.
+
+
+## Mod permission contract implementation — 2026-12-07
+
+The mod API now defines a stable nine-bit capability set with unknown-bit rejection and deny-by-default semantics. Manifest format v2 serializes requested capabilities while the reader remains compatible with v1 manifests (v1 maps to no requested capabilities). The loader exposes requested capabilities and accepts only explicit grants that are a subset of the package request. This does not yet enforce permissions at runtime because no WASM engine or host-call bridge has been selected. Treat this as an implemented source contract pending the next batch validation, not as a completed sandbox.
