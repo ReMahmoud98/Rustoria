@@ -419,7 +419,10 @@ mod tests {
         let decoded = PlayerSave::decode(&encoded).unwrap();
         assert_eq!(decoded.player, player);
         assert_eq!(decoded.inventory.selected_hotbar(), 2);
-        assert_eq!(decoded.inventory.slot(0).unwrap().block, legacy_external_block);
+        assert_eq!(
+            decoded.inventory.slot(0).unwrap().block,
+            legacy_external_block
+        );
         assert_eq!(decoded.inventory.slot(0).unwrap().count, 12);
         assert_eq!(decoded.tick, 987);
         assert_eq!(decoded.survival, save.survival);
@@ -556,7 +559,10 @@ mod tests {
             Err(PlayerSaveError::MissingLegacyBlockMapping)
         );
         let key = rustoria_content_registry::ContentKey::new("rustoria:stone").unwrap();
-        let duplicate = [(legacy_external_block, key.clone()), (legacy_external_block, key)];
+        let duplicate = [
+            (legacy_external_block, key.clone()),
+            (legacy_external_block, key),
+        ];
         assert_eq!(
             PlayerSave::migrate_v2_to_stable(&legacy, &duplicate, &registry),
             Err(PlayerSaveError::DuplicateLegacyBlockMapping)
