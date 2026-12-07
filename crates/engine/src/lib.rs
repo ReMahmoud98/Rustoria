@@ -365,7 +365,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayFrame(
-    _env: JNIEnv,
+    mut env: JNIEnv,
     _class: JClass,
     handle: jni::sys::jlong,
     move_x: jfloat,
@@ -380,15 +380,34 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
     resume_pressed: jni::sys::jboolean,
     hotbar_slot: jint,
     delta_seconds: jfloat,
-) {
+    state_output: JObject,
+) -> jint {
+    const STATE_FLOATS: usize = 12;
+    const STATE_BYTES: usize = STATE_FLOATS * std::mem::size_of::<f32>();
     let Some(pointer) = native_session_ptr(handle) else {
-        return;
+        return 0;
     };
+    if state_output.is_null() {
+        return 0;
+    }
+    let state_output = JByteBuffer::from(state_output);
+    let Ok(output_capacity) = env.get_direct_buffer_capacity(&state_output) else {
+        return 0;
+    };
+    if output_capacity < STATE_BYTES {
+        return 0;
+    }
+    let Ok(output_address) = env.get_direct_buffer_address(&state_output) else {
+        return 0;
+    };
+    if output_address.is_null() || (output_address as usize) % std::mem::align_of::<f32>() != 0 {
+        return 0;
+    }
     let Ok(mut session) = (unsafe { &*pointer }).lock() else {
-        return;
+        return 0;
     };
 
-    let _ = session.gameplay_frame(
+    let report = session.gameplay_frame(
         rustoria_gameplay::GameFrameInput {
             touch: rustoria_gameplay::controls::TouchFrame {
                 move_x,
@@ -406,6 +425,54 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
         },
         delta_seconds,
     );
+
+    let (target_present, target_x, target_y, target_z) = report.target.map_or(
+        (0.0, 0.0, 0.0, 0.0),
+        |hit| {
+            (
+                1.0,
+                hit.position[0] as f32,
+                hit.position[1] as f32,
+                hit.position[2] as f32,
+            )
+        },
+    );
+    let interaction_code = match report.interaction {
+        None => 0.0,
+        Some(rustoria_gameplay::InteractionResult::Success(
+            rustoria_gameplay::InteractionOutcome::Mined(_),
+        )) => 1.0,
+        Some(rustoria_gameplay::InteractionResult::Success(
+            rustoria_gameplay::InteractionOutcome::Placed(_),
+        )) => 2.0,
+        Some(rustoria_gameplay::InteractionResult::Failed(
+            rustoria_gameplay::InteractionFailure::Mine(_),
+        )) => -1.0,
+        Some(rustoria_gameplay::InteractionResult::Failed(
+            rustoria_gameplay::InteractionFailure::Place(_),
+        )) => -2.0,
+    };
+    let hud_flags =
+        (report.hud.pause_open as u8) | ((report.hud.inventory_open as u8) << 1);
+    let player = report.player;
+    let values = [
+        player.position.x,
+        player.position.y,
+        player.position.z,
+        player.yaw,
+        player.pitch,
+        report.tick_number as f32,
+        target_present,
+        target_x,
+        target_y,
+        target_z,
+        interaction_code,
+        hud_flags as f32,
+    ];
+    let output =
+        unsafe { std::slice::from_raw_parts_mut(output_address as *mut f32, STATE_FLOATS) };
+    output.copy_from_slice(&values);
+    1
 }
 
 #[cfg(target_os = "android")]
