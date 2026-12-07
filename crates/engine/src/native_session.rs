@@ -141,9 +141,10 @@ impl NativeTerrainSession {
             max_loaded_chunks: 96,
             max_generation_jobs: settings.generation_budget_per_tick,
         };
-        let mut runtime = TerrainRuntime::new_with_terrain_config(
+        let mut runtime = TerrainRuntime::new_with_terrain_config_and_version(
             metadata.seed,
             metadata.terrain_config,
+            metadata.terrain_algorithm_version,
             config,
             settings.mesh_budget_per_tick,
         )
