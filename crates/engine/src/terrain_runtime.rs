@@ -100,6 +100,8 @@ impl From<BlockEditError> for TerrainEditError {
 
 const MOBILE_MESH_WORKERS: usize = 2;
 const MOBILE_MESH_QUEUE_CAPACITY: usize = 8;
+const ESTIMATED_CHUNK_PAYLOAD_BYTES: usize = 32 * 1024;
+const ESTIMATED_MESH_RESULT_BYTES: usize = 8 * 1024 * 1024;
 /// Maximum expanded XYZ/RGB mesh payload transferred for one chunk.
 pub const MAX_PACKED_MESH_BYTES_PER_CHUNK: usize = 1_500_000;
 
@@ -395,14 +397,32 @@ impl TerrainRuntime {
         stats.total_payload_bytes >= self.memory_budget_bytes.saturating_mul(4) / 5
     }
 
+    /// Returns whether one more immutable mesh snapshot and its bounded
+    /// result allowance fit inside the runtime CPU payload budget.
+    ///
+    /// This check happens before cloning the target and neighbor chunks. The
+    /// reservation mirrors memory_stats(): five chunk snapshots plus one
+    /// conservative mesh-result allowance until the bounded result slots are
+    /// fully accounted for.
+    fn can_submit_mesh_job(&self) -> bool {
+        let current_jobs = self.mesh_jobs_in_flight.len();
+        let result_slots = MOBILE_MESH_WORKERS.saturating_mul(2);
+        let current_results = current_jobs.min(result_slots);
+        let projected_results = current_jobs.saturating_add(1).min(result_slots);
+        let additional_result_bytes = projected_results
+            .saturating_sub(current_results)
+            .saturating_mul(ESTIMATED_MESH_RESULT_BYTES);
+        let additional_snapshot_bytes = ESTIMATED_CHUNK_PAYLOAD_BYTES.saturating_mul(5);
+        let reservation = additional_snapshot_bytes.saturating_add(additional_result_bytes);
+        self.memory_stats()
+            .total_payload_bytes
+            .saturating_add(reservation)
+            <= self.memory_budget_bytes
+    }
+
     /// Reports CPU payload capacities and conservative worker estimates.
     /// Runtime scratch, allocator/map overhead, and GPU copies are excluded.
     pub fn memory_stats(&self) -> TerrainMemoryStats {
-        const ESTIMATED_CHUNK_BYTES: usize = 32 * 1024;
-        // A worker can hold a greedy-mesh result in addition to its five
-        // cloned chunk snapshots. Reserve a conservative result allowance
-        // close to the maximum packed upload size plus vertex/index overhead.
-        const ESTIMATED_MESH_RESULT_BYTES: usize = 8 * 1024 * 1024;
         let chunk_payload_bytes = self.world.allocated_block_bytes();
         let mesh_payload_bytes = self.meshes.values().fold(0usize, |total, mesh| {
             total.saturating_add(mesh.allocated_bytes())
@@ -413,7 +433,7 @@ impl TerrainRuntime {
         // worker may also hold one result blocked on publication. Reserve for
         // both bounded groups, not for every queued input job.
         let mesh_jobs = self.mesh_jobs_in_flight.len();
-        let mesh_snapshot_bytes = mesh_jobs.saturating_mul(ESTIMATED_CHUNK_BYTES.saturating_mul(5));
+        let mesh_snapshot_bytes = mesh_jobs.saturating_mul(ESTIMATED_CHUNK_PAYLOAD_BYTES.saturating_mul(5));
         let active_mesh_results = mesh_jobs.min(MOBILE_MESH_WORKERS.saturating_mul(2));
         let mesh_result_bytes = active_mesh_results.saturating_mul(ESTIMATED_MESH_RESULT_BYTES);
         let worker_payload_bytes = self
@@ -746,6 +766,16 @@ impl TerrainRuntime {
             let position = self.pending_mesh_scratch[index];
             if self.mesh_jobs_in_flight.contains_key(&position) {
                 continue;
+            }
+            if !self.can_submit_mesh_job() {
+                // Keep the work queued without allocating five cloned chunk
+                // snapshots when the projected worker payload would exceed
+                // the CPU memory budget. Retry after memory pressure subsides.
+                for pending_index in index..pending_count {
+                    self.mesh_queue
+                        .enqueue(self.pending_mesh_scratch[pending_index]);
+                }
+                break;
             }
             let Some(input) = MeshBuildInput::capture(&self.world, position) else {
                 continue;
@@ -1309,6 +1339,16 @@ mod tests {
                 + stats.particle_payload_bytes
                 + stats.worker_payload_bytes
         );
+    }
+
+    #[test]
+    fn mesh_job_reservation_is_checked_before_snapshot_allocation() {
+        let mut runtime = TerrainRuntime::new(7, compact_config(), 1);
+        runtime.memory_budget_bytes = 64 * 1024;
+        assert!(!runtime.can_submit_mesh_job());
+
+        runtime.memory_budget_bytes = 16 * 1024 * 1024;
+        assert!(runtime.can_submit_mesh_job());
     }
 
     #[test]
