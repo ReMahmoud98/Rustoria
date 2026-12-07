@@ -12,6 +12,8 @@ impl Block {
     pub const SAND: Self = Self(5);
     pub const LOG: Self = Self(6);
     pub const LEAVES: Self = Self(7);
+    pub const COAL_ORE: Self = Self(8);
+    pub const IRON_ORE: Self = Self(9);
 
     pub const fn is_air(self) -> bool {
         self.0 == 0
