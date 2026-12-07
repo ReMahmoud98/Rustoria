@@ -99,6 +99,13 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
             Java_dev_rustoria_app_NativeTerrainBridge_nativeTick
             Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayFrame
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryToCrafting
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnCraftingSlot
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnAllCrafting
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftOne
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryStack
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeSplitInventoryStack
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeSwapInventorySlots
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUploadInto
             Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeMeshUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseMeshUpload
@@ -189,6 +196,13 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
             Java_dev_rustoria_app_NativeTerrainBridge_nativeTick
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryToCrafting
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnCraftingSlot
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnAllCrafting
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftOne
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryStack
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeSplitInventoryStack
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeSwapInventorySlots
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUploadInto
             Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeMeshUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseMeshUpload
