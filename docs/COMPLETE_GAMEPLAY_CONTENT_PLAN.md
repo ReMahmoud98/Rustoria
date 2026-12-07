@@ -91,3 +91,13 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - Player damage now uses world difficulty rules: hostile damage is scaled, environmental damage is independent, and Creative/Spectator invulnerability is enforced in the model.
 - A lethal Hardcore damage event updates the world-rules life state and locks progression without deleting world data.
 - These models are not yet owned by WorldSession, included in committed generation snapshots, wired to Android input/UI, or saved through Android storage. Existing world save formats have not been changed.
+
+
+## Block interaction foundation
+
+- WorldSession now supports inventory-backed block placement and breaking for registered block items.
+- Survival consumes one matching item on a successful placement and receives one registered drop on a successful break.
+- Creative placement does not consume an item and Creative breaking does not create a drop.
+- Adventure and Spectator permissions are rejected by world rules before edits.
+- A full inventory prevents breaking a block, leaving both the world and inventory unchanged.
+- Current coverage is intentionally limited to the registered stone, dirt, and grass block items. Camera targeting, touch input, item pickup/drop entities, and persistence of player/inventory/rules remain unimplemented.
