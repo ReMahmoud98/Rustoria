@@ -2,7 +2,7 @@
 
 ## Required user-visible location
 
-Worlds, backups, exported mods, and user-managed game files must live in the
+Worlds, backups, and user-managed game files must live in the
 device's **shared internal storage**, outside app-private data directories and
 outside `Android/data`.
 
@@ -11,7 +11,6 @@ The intended layout is:
 ```text
 Internal storage/Rustoria/
   Worlds/
-  Mods/
   Backups/
 ```
 
@@ -20,7 +19,7 @@ Internal storage/Rustoria/
 The Android prototype now includes a Storage Access Framework (SAF) folder
 picker. The user selects the shared Internal storage root; Rustoria requests
 persistable read/write permission and creates or reuses the `Rustoria`,
-`Worlds`, `Mods`, and `Backups` directories through
+`Worlds` and `Backups` directories through
 `DocumentsContract`. The selected tree URI is stored in app preferences and
 the app checks that the permission still exists when its home screen opens.
 
