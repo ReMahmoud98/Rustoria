@@ -41,8 +41,8 @@ pub use manifest::{
     WORLD_MANIFEST_TRAILER_SIZE, WORLD_MANIFEST_VERSION,
 };
 pub use metadata::{
-    WorldMetadata, WorldMetadataError, TERRAIN_ALGORITHM_VERSION, WORLD_FORMAT_VERSION,
-    WORLD_METADATA_SIZE,
+    WorldMetadata, WorldMetadataError, LEGACY_WORLD_METADATA_SIZE, TERRAIN_ALGORITHM_VERSION,
+    WORLD_FORMAT_VERSION, WORLD_METADATA_SIZE,
 };
 pub use persistence::{
     load_chunk, load_metadata, load_world, save_chunk, save_dirty_chunks, save_metadata,
