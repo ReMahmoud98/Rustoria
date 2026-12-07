@@ -6,7 +6,7 @@ use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
 use crate::{
     inventory::{Inventory, InventoryError},
     raycast_blocks,
-    save::{PlayerSave, PlayerSaveError},
+    save::{ContentPlayerSave, PlayerSave, PlayerSaveError},
     survival::SurvivalState,
     tick_player, BlockHit, PlayerInput, PlayerState, SimulationClock, Vec3,
     SIMULATION_STEP_SECONDS,
@@ -291,6 +291,20 @@ impl GameSession {
         PlayerSave::new(self.player, self.inventory.clone(), self.tick)
             .with_survival(self.survival)
             .encode()
+    }
+
+    /// Converts the current block-only session inventory into the content-aware v4 save model.
+    /// This is an explicit migration boundary: it does not change the live inventory or
+    /// make v4 the automatic session save/load format. Every occupied block must have a
+    /// registered placeable-item binding; unknown or non-placeable content fails closed.
+    pub fn migrate_block_inventory_to_content_save(
+        &self,
+        blocks: &BlockRegistry,
+        items: &rustoria_content_registry::items::ItemRegistry,
+    ) -> Result<ContentPlayerSave, PlayerSaveError> {
+        let legacy = PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+            .with_survival(self.survival);
+        ContentPlayerSave::from_legacy(legacy, blocks, items)
     }
 
     /// Restores a validated player snapshot without changing the world.
@@ -706,6 +720,44 @@ mod tests {
             game.inventory().snapshot_slots()
         );
         assert_eq!(saved.tick, game.tick_number());
+    }
+
+    #[test]
+    fn session_migration_bridge_encodes_block_inventory_as_v4_content_items() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = session();
+        game.inventory_mut().insert(Block::STONE, 12).unwrap();
+        game.inventory_mut().select_hotbar(2);
+        game.survival_mut().apply_damage(3);
+
+        let migrated = game
+            .migrate_block_inventory_to_content_save(&content.blocks, &content.items)
+            .unwrap();
+        let bytes = migrated.encode().unwrap();
+        assert_eq!(u16::from_le_bytes([bytes[4], bytes[5]]), ContentPlayerSave::VERSION);
+        let restored = ContentPlayerSave::decode(&bytes, &content.items).unwrap();
+        assert_eq!(restored.player, game.player());
+        assert_eq!(restored.tick, game.tick_number());
+        assert_eq!(restored.survival, *game.survival());
+        assert_eq!(restored.inventory.selected_hotbar(), 2);
+        let stack = restored.inventory.slot(0).unwrap();
+        assert_eq!(stack.item.as_str(), "rustoria:stone");
+        assert_eq!(stack.count, 12);
+        // The conversion is deliberately non-mutating until the v4 runtime path exists.
+        assert_eq!(game.inventory().slot(0).unwrap().block, Block::STONE);
+        assert_eq!(game.inventory().slot(0).unwrap().count, 12);
+    }
+
+    #[test]
+    fn session_migration_bridge_rejects_unbound_legacy_blocks() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = session();
+        game.inventory_mut().insert(Block(777), 1).unwrap();
+        assert!(matches!(
+            game.migrate_block_inventory_to_content_save(&content.blocks, &content.items),
+            Err(PlayerSaveError::InvalidInventory)
+        ));
+        assert_eq!(game.inventory().slot(0).unwrap().block, Block(777));
     }
 
     #[test]
