@@ -273,7 +273,6 @@ mod tests {
         ));
     }
 
-
     #[test]
     fn content_fingerprint_uses_v2_and_round_trips_without_changing_legacy_v1() {
         let legacy = WorldMetadata::default_for_seed(7);
