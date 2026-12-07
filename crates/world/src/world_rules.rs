@@ -139,7 +139,7 @@ impl WorldRules {
     }
 
     pub const fn game_mode(self) -> GameMode {
-        if self.life_state == WorldLifeState::HardcoreDeathLocked {
+        if matches!(self.life_state, WorldLifeState::HardcoreDeathLocked) {
             GameMode::Spectator
         } else {
             self.game_mode
@@ -163,7 +163,7 @@ impl WorldRules {
     }
 
     pub const fn is_progression_locked(self) -> bool {
-        self.hardcore && self.life_state == WorldLifeState::HardcoreDeathLocked
+        self.hardcore && matches!(self.life_state, WorldLifeState::HardcoreDeathLocked)
     }
 
     pub const fn can_respawn(self) -> bool {
