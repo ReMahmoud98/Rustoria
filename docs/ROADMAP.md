@@ -431,10 +431,10 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - [x] Add fixed-size, versioned player-state encoding with finite-vector and vital-range validation.
 - [x] Add difficulty-aware player damage: hostile-creature damage scaling, independent environmental damage, and Creative/Spectator invulnerability.
 - [x] Connect lethal Hardcore damage to the authoritative world-rules death lock and effective Spectator mode in the gameplay model.
-- [x] Add a fixed 36-slot player inventory with a nine-slot hotbar, deterministic stack insertion, remainder reporting, take, swap, and versioned encoding.
+- [x] Add a fixed 36-slot player inventory with a nine-slot hotbar, deterministic stack insertion, remainder reporting, take, swap, and versioned encoding.\n- [x] Connect Survival and Creative block placement/breaking to inventory consumption and drops; reject Adventure/Spectator edits and prevent block loss when inventory is full.
 - [ ] Own player state, inventory, and world rules inside WorldSession and commit them atomically with world snapshots using a backward-compatible format migration.
 - [ ] Add player movement/controller, collision, hunger drain/regeneration, respawn policy, and actual hostile-entity attack events.
-- [ ] Connect inventory and hotbar intents to block breaking/placement, item pickup/drop, and the Android gameplay UI.
+- [ ] Connect inventory and hotbar intents to Android gameplay UI, item pickup/drop entities, and player camera targeting.\n- [ ] Expand the block/item registry beyond the initial stone/dirt/grass set and add block-specific drops.
 - [ ] Add end-to-end save/close/reopen tests for player state, inventory, difficulty, and Hardcore death lock.
 
-The current player and inventory modules are engine data models only. They are not yet persisted by WorldSession or connected to the Android gameplay loop. No tests, CI, Android build, or device validation have been run for this batch.
+The player and inventory models are now used by WorldSession block placement/breaking operations, but player state, inventory, and world rules are not yet persisted by WorldSession or connected to the Android gameplay loop. No tests, CI, Android build, or device validation have been run for this batch.
