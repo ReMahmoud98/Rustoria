@@ -95,3 +95,5 @@ This checklist tracks implementation work before the next dedicated validation p
 - The method captures each chunk's live revision before the transaction, commits and verifies the complete generation, then acknowledges only those captured revisions. A newer edit remains dirty because the acknowledgement cannot advance beyond the captured revision.
 - An in-memory generation-store test commits, reloads metadata/chunks/player bytes, verifies the edited runtime block, and confirms the saved chunk is no longer dirty.
 - Android SAF already implements the generation storage contract, but the gameplay save entry point is not yet connected to a background Android save worker. Do not invoke the synchronous commit method on the render thread.
+
+- Validation checkpoint `47774188666` passed the complete Rust and Android no-APK CI gates, including the generation commit/reopen test and JNI export checks.
