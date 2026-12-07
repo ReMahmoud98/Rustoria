@@ -452,6 +452,22 @@ impl WorldSession {
         self.place_block_from_inventory(slot, adjacent[0], adjacent[1] as usize, adjacent[2])
     }
 
+
+    /// Places the block selected in the player's hotbar into the targeted air cell.
+    pub fn place_selected_block(
+        &mut self,
+        direction: [f32; 3],
+    ) -> Result<BlockEditOutcome, WorldSessionError<()>> {
+        let slot = usize::from(self.metadata.player_state().selected_hotbar_slot());
+        self.place_targeted_block(slot, direction)
+    }
+
+    /// Eats one item from the currently selected hotbar slot.
+    pub fn consume_selected_food(&mut self) -> Result<(), WorldSessionError<()>> {
+        let slot = usize::from(self.metadata.player_state().selected_hotbar_slot());
+        self.consume_food_from_slot(slot)
+    }
+
     /// Eats one registered food item from an inventory slot.
     /// The item is consumed only when the player can gain hunger.
     pub fn consume_food_from_slot(&mut self, slot: usize) -> Result<(), WorldSessionError<()>> {
@@ -1774,4 +1790,47 @@ mod tests {
         );
         assert_eq!(creative.inventory(), inventory);
     }
+
+    #[test]
+    fn targeted_placement_uses_the_selected_hotbar_slot() {
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 }))
+            .unwrap();
+        let mut player = session.player_state();
+        player.set_position([1.5, 4.0, 1.5]).unwrap();
+        player.select_hotbar_slot(4).unwrap();
+        session.set_player_state(player).unwrap();
+        let mut inventory = PlayerInventory::default();
+        inventory
+            .set(4, ItemStack::new(ItemId::DIRT, 2).unwrap())
+            .unwrap();
+        session.set_inventory(inventory).unwrap();
+        session.edit_block(4, 5, 1, Block::STONE).unwrap();
+
+        session.place_selected_block([1.0, 0.0, 0.0]).unwrap();
+        assert_eq!(session.world().get_block(3, 5, 1), Some(Block::DIRT));
+        assert_eq!(session.inventory().get(4), Some(ItemStack::new(ItemId::DIRT, 1).unwrap()));
+        assert_eq!(session.inventory().get(0), Some(ItemStack::EMPTY));
+    }
+
+    #[test]
+    fn selected_hotbar_food_consumption_uses_the_selected_slot() {
+        let mut session = WorldSession::create(survival_metadata());
+        let mut player = session.player_state();
+        player.set_vitals(20_000, 10, 1_000).unwrap();
+        player.select_hotbar_slot(2).unwrap();
+        session.set_player_state(player).unwrap();
+        let mut inventory = PlayerInventory::default();
+        inventory
+            .set(2, ItemStack::new(ItemId::APPLE, 1).unwrap())
+            .unwrap();
+        session.set_inventory(inventory).unwrap();
+
+        session.consume_selected_food().unwrap();
+        assert_eq!(session.player_state().hunger(), 14);
+        assert_eq!(session.inventory().count_item(ItemId::APPLE), 0);
+    }
+
+
 }
