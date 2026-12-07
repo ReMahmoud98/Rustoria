@@ -616,7 +616,8 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [x] Restrict runtime block registration to the `rustoria:` namespace and explicit stable built-in IDs. The old external ID range is retained only to recognize legacy save data during migration.
 - [x] Add a compiled-in base item catalogue and starter crafting recipes in `rustoria-content-registry`.
 - [x] Wire the built-in catalogue into native session construction and validate every item texture key against the material atlas.
-- [ ] Expand blocks, items, recipes, tools, entities, biomes, structures, and progression as native Rust systems.
+- [x] Add the first Rust-owned tool family: wooden, stone, and iron pickaxes with deterministic recipes and registered mining/durability metadata.
+- [ ] Expand tool families, integrate instance wear and held-mining progress, then continue with entities, biomes, structures, and progression.
 - [ ] Unify the current numeric gameplay inventory with the stable content-key item registry and persist both without losing existing worlds.
 - [x] Add a deterministic, versioned fingerprint over built-in blocks, textures, materials, items, and recipes.
 - [x] Embed the fingerprint in a backward-compatible v2 world-metadata record while retaining v1 decoding.
