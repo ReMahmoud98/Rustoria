@@ -330,14 +330,17 @@ impl ContentInventory {
         if amount == 0 {
             return Err(ItemRegistryError::InvalidStack);
         }
-        let stack = self.slots[slot]
-            .as_mut()
-            .ok_or(ItemRegistryError::EmptySlot)?;
-        if amount > stack.count {
-            return Err(ItemRegistryError::InvalidStack);
-        }
-        stack.count -= amount;
-        if stack.count == 0 {
+        let remaining = {
+            let stack = self.slots[slot]
+                .as_mut()
+                .ok_or(ItemRegistryError::EmptySlot)?;
+            if amount > stack.count {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            stack.count -= amount;
+            stack.count
+        };
+        if remaining == 0 {
             self.slots[slot] = None;
         }
         Ok(())
