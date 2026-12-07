@@ -983,6 +983,51 @@ mod tests {
     }
 
     #[test]
+    fn restored_world_chunks_become_resident_and_queue_initial_meshes() {
+        let config = StreamingConfig {
+            view_distance_chunks: 2,
+            preload_margin_chunks: 0,
+            max_loaded_chunks: 16,
+            max_generation_jobs: 2,
+        };
+        let mut runtime = TerrainRuntime::new(17, config, 2);
+        let mut world = World::new();
+        let mut chunk = rustoria_world::Chunk::new(ChunkPosition::default());
+        chunk.set(1, 1, 1, Block::STONE);
+        world.insert_chunk(chunk);
+
+        runtime.restore_world(world, ChunkPosition::default()).unwrap();
+        assert_eq!(runtime.world().chunk_count(), 1);
+        assert_eq!(
+            runtime.streaming_lifecycle(ChunkPosition::default()),
+            Some(ChunkLifecycle::Resident)
+        );
+        assert!(runtime.mesh_queue.len() > 0);
+    }
+
+    #[test]
+    fn restore_world_rejects_over_capacity_before_mutating_runtime() {
+        let config = StreamingConfig {
+            max_loaded_chunks: 1,
+            ..StreamingConfig::default()
+        };
+        let mut runtime = TerrainRuntime::new(18, config, 1);
+        let mut world = World::new();
+        world.insert_chunk(rustoria_world::Chunk::new(ChunkPosition { x: 0, z: 0 }));
+        world.insert_chunk(rustoria_world::Chunk::new(ChunkPosition { x: 1, z: 0 }));
+
+        assert_eq!(
+            runtime.restore_world(world, ChunkPosition::default()),
+            Err(TerrainRestoreError::TooManyChunks {
+                found: 2,
+                maximum: 1,
+            })
+        );
+        assert_eq!(runtime.world().chunk_count(), 0);
+        assert_eq!(runtime.streaming.tracked_count(), 0);
+    }
+
+    #[test]
     fn gameplay_world_access_uses_runtime_edits_and_keeps_dirty_tracking() {
         let mut runtime = TerrainRuntime::new(41, compact_config(), 1);
         tick_until_chunk_loaded(
