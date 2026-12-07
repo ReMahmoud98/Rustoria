@@ -358,7 +358,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePrepareSa
 /// nativeCompleteSave on the owner thread after this function returns.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitSaveSnapshot<'local>(
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitSaveSnapshot<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     ticket_handle: jni::sys::jlong,
