@@ -21,6 +21,20 @@ public final class NativeTerrainBridge implements AutoCloseable {
         if (handle == 0L) throw new IllegalStateException("Could not create native terrain session");
     }
 
+    /** Opens the last committed stable world, or creates a new session if none exists. */
+    public NativeTerrainBridge(long seed, WorldDocumentStorage storage) {
+        if (storage == null) throw new IllegalArgumentException("storage must not be null");
+        handle = nativeCreateOrLoad(seed, storage);
+        if (handle == 0L) throw new IllegalStateException("Could not open or create native world session");
+    }
+
+    /** Commits this session's world and player state as one immutable SAF generation. */
+    public synchronized boolean save(WorldDocumentStorage storage, long generation) {
+        requireOwnerThread();
+        if (storage == null || generation <= 0L) return false;
+        return nativeSave(requireHandle(), storage, generation) == 1;
+    }
+
     /** Advances bounded terrain streaming and returns Rust's mesh-upload allowance. */
     public synchronized int tick(int centerChunkX, int centerChunkZ,
             long frameIntervalNanos, long targetFrameNanos) {
@@ -133,6 +147,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static native long nativeCreate(long seed);
+    private static native long nativeCreateOrLoad(long seed, WorldDocumentStorage storage);
+    private static native int nativeSave(long handle, WorldDocumentStorage storage, long generation);
     private static native void nativeDestroy(long handle);
     private static native int nativeTick(long handle, int centerX, int centerZ,
             long frameIntervalNanos, long targetFrameNanos);
