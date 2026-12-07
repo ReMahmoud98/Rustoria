@@ -780,18 +780,33 @@ mod tests {
     #[test]
     fn legacy_world_snapshot_migrates_to_persisted_player_profile_on_next_save() {
         let mut storage = MemoryStorage::default();
-        let metadata = survival_metadata();
-        let mut session = WorldSession::create(metadata);
-        session.insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 0 })).unwrap();
-        session.save(&mut storage).unwrap();
+        let mut legacy_metadata = [0; crate::LEGACY_WORLD_METADATA_SIZE];
+        legacy_metadata[0..4].copy_from_slice(b"RSTW");
+        legacy_metadata[4..6].copy_from_slice(&1_u16.to_le_bytes());
+        legacy_metadata[6..8].copy_from_slice(&crate::TERRAIN_ALGORITHM_VERSION.to_le_bytes());
+        legacy_metadata[8..16].copy_from_slice(&123_u64.to_le_bytes());
+        let terrain = TerrainConfig::default();
+        legacy_metadata[16] = terrain.base_height;
+        legacy_metadata[17] = terrain.amplitude;
+        legacy_metadata[18] = terrain.cell_size;
+        let position = ChunkPosition { x: 0, z: 0 };
+        let snapshot = WorldSnapshot {
+            metadata: legacy_metadata.to_vec(),
+            chunks: vec![(position, Chunk::new(position).to_bytes())],
+        };
+        crate::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
 
         let mut reopened = WorldSession::load(&mut storage).unwrap();
         assert_eq!(reopened.player_state(), crate::PlayerState::default());
-        reopened.set_inventory(PlayerInventory::default()).unwrap();
-        reopened.save(&mut storage).unwrap();
+        let mut inventory = PlayerInventory::default();
+        inventory.set(0, ItemStack::new(ItemId::STONE, 11).unwrap()).unwrap();
+        reopened.set_inventory(inventory).unwrap();
+        assert_eq!(reopened.save(&mut storage), Ok(2));
+
         let final_session = WorldSession::load(&mut storage).unwrap();
-        assert_eq!(final_session.inventory(), PlayerInventory::default());
+        assert_eq!(final_session.inventory(), inventory);
         assert_eq!(final_session.player_state(), crate::PlayerState::default());
+        assert_eq!(final_session.committed_generation(), 2);
     }
 
 }
