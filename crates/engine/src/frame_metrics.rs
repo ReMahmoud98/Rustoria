@@ -14,6 +14,8 @@ pub struct FrameMetrics {
     pub p50_frame_ms: f32,
     /// Nearest-rank 95th percentile over the rolling sample window.
     pub p95_frame_ms: f32,
+    /// Nearest-rank 99th percentile over the rolling sample window.
+    pub p99_frame_ms: f32,
     pub worst_frame_ms: f32,
     pub estimated_fps: f32,
 }
@@ -75,11 +77,13 @@ impl FrameTimeWindow {
         ordered[..samples].sort_unstable_by(f32::total_cmp);
         let p50_index = (samples * 50).div_ceil(100).saturating_sub(1);
         let p95_index = (samples * 95).div_ceil(100).saturating_sub(1);
+        let p99_index = (samples * 99).div_ceil(100).saturating_sub(1);
         FrameMetrics {
             samples,
             average_frame_ms,
             p50_frame_ms: ordered[p50_index],
             p95_frame_ms: ordered[p95_index],
+            p99_frame_ms: ordered[p99_index],
             worst_frame_ms: self.worst_ms,
             estimated_fps: 1000.0 / average_frame_ms,
         }
@@ -141,6 +145,7 @@ mod tests {
         assert_eq!(metrics.average_frame_ms, 30.0);
         assert_eq!(metrics.p50_frame_ms, 30.0);
         assert_eq!(metrics.p95_frame_ms, 50.0);
+        assert_eq!(metrics.p99_frame_ms, 50.0);
         assert_eq!(metrics.worst_frame_ms, 50.0);
     }
 
