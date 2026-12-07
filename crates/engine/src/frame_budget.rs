@@ -207,6 +207,30 @@ mod tests {
         );
     }
     #[test]
+    fn abrupt_refresh_rate_switch_restarts_the_stability_window() {
+        let mut controller = FrameBudgetController::default();
+        for _ in 0..12 {
+            assert_eq!(
+                controller.update(SIXTY_HZ, SIXTY_HZ, false),
+                FrameWorkBudget::NORMAL
+            );
+        }
+
+        // A 120 Hz display has a shorter target interval. The first sample
+        // must not be judged against a stale 60 Hz smoothing baseline.
+        for _ in 0..7 {
+            assert_eq!(
+                controller.update(ONE_TWENTY_HZ, ONE_TWENTY_HZ, false),
+                FrameWorkBudget::BALANCED
+            );
+        }
+        assert_eq!(
+            controller.update(ONE_TWENTY_HZ, ONE_TWENTY_HZ, false),
+            FrameWorkBudget::NORMAL
+        );
+    }
+
+    #[test]
     fn invalid_samples_do_not_corrupt_controller_state() {
         let mut controller = FrameBudgetController::default();
         assert_eq!(
