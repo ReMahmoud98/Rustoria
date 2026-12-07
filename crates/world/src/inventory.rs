@@ -285,9 +285,11 @@ mod tests {
         let mut corrupt = bytes;
         corrupt[6..8].copy_from_slice(&999_u16.to_le_bytes());
         corrupt[8] = 1;
-        assert!(matches!(PlayerInventory::from_bytes(&corrupt),
+        assert!(matches!(
+            PlayerInventory::from_bytes(&corrupt),
             Err(InventoryError::InvalidStack {
-                slot: 0, source: ItemStackError::UnknownItem { item: ItemId(999) }
+                slot: 0,
+                source: ItemStackError::UnknownItem { item: ItemId(999) }
             })
         ));
     }
@@ -295,14 +297,18 @@ mod tests {
     #[test]
     fn rejects_invalid_slots_and_noncanonical_empty_stacks() {
         let mut inventory = PlayerInventory::default();
-        assert_eq!(inventory.set(36, ItemStack::EMPTY),
-            Err(InventoryError::SlotOutOfRange { slot: 36 }));
+        assert_eq!(
+            inventory.set(36, ItemStack::EMPTY),
+            Err(InventoryError::SlotOutOfRange { slot: 36 })
+        );
         let mut bytes = inventory.to_bytes();
         bytes[6..8].copy_from_slice(&ItemId::STONE.0.to_le_bytes());
         bytes[8] = 0;
-        assert!(matches!(PlayerInventory::from_bytes(&bytes),
+        assert!(matches!(
+            PlayerInventory::from_bytes(&bytes),
             Err(InventoryError::InvalidStack {
-                slot: 0, source: ItemStackError::EmptyStack
+                slot: 0,
+                source: ItemStackError::EmptyStack
             })
         ));
     }
