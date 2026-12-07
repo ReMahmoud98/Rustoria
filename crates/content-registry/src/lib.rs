@@ -157,14 +157,18 @@ impl BlockRegistry {
         opaque: bool,
         luminance: u8,
     ) -> Result<(), RegistryError> {
-        if !key.as_str().starts_with("rustoria:")
-            || runtime_id.0 >= LEGACY_EXTERNAL_BLOCK_ID_START
+        if !key.as_str().starts_with("rustoria:") || runtime_id.0 >= LEGACY_EXTERNAL_BLOCK_ID_START
         {
             return Err(RegistryError::ReservedRuntimeId);
         }
         self.insert(
             key,
-            BlockDefinition { runtime_id, solid, opaque, luminance },
+            BlockDefinition {
+                runtime_id,
+                solid,
+                opaque,
+                luminance,
+            },
         )
     }
 
@@ -197,7 +201,9 @@ mod tests {
     fn built_in_content_uses_explicit_stable_ids() {
         let mut registry = BlockRegistry::new();
         let key = ContentKey::new("rustoria:copper_ore").unwrap();
-        registry.register_builtin_block(key.clone(), Block(10), true, true, 0).unwrap();
+        registry
+            .register_builtin_block(key.clone(), Block(10), true, true, 0)
+            .unwrap();
         assert_eq!(registry.get(&key).unwrap().runtime_id, Block(10));
         assert_eq!(registry.key_for(Block(10)), Some(&key));
     }
@@ -206,11 +212,23 @@ mod tests {
     fn external_namespaces_and_legacy_id_range_cannot_register() {
         let mut registry = BlockRegistry::new();
         assert_eq!(
-            registry.register_builtin_block(ContentKey::new("example:ruby_ore").unwrap(), Block(10), true, true, 0),
+            registry.register_builtin_block(
+                ContentKey::new("example:ruby_ore").unwrap(),
+                Block(10),
+                true,
+                true,
+                0
+            ),
             Err(RegistryError::ReservedRuntimeId)
         );
         assert_eq!(
-            registry.register_builtin_block(ContentKey::new("rustoria:external").unwrap(), Block(LEGACY_EXTERNAL_BLOCK_ID_START), true, true, 0),
+            registry.register_builtin_block(
+                ContentKey::new("rustoria:external").unwrap(),
+                Block(LEGACY_EXTERNAL_BLOCK_ID_START),
+                true,
+                true,
+                0
+            ),
             Err(RegistryError::ReservedRuntimeId)
         );
     }
@@ -219,13 +237,21 @@ mod tests {
     fn rejects_duplicate_keys_and_invalid_luminance() {
         let mut registry = BlockRegistry::new();
         let key = ContentKey::new("rustoria:copper_ore").unwrap();
-        registry.register_builtin_block(key.clone(), Block(10), true, true, 15).unwrap();
+        registry
+            .register_builtin_block(key.clone(), Block(10), true, true, 15)
+            .unwrap();
         assert_eq!(
             registry.register_builtin_block(key, Block(11), true, true, 0),
             Err(RegistryError::DuplicateKey)
         );
         assert_eq!(
-            registry.register_builtin_block(ContentKey::new("rustoria:bad").unwrap(), Block(12), true, true, 16),
+            registry.register_builtin_block(
+                ContentKey::new("rustoria:bad").unwrap(),
+                Block(12),
+                true,
+                true,
+                16
+            ),
             Err(RegistryError::InvalidLuminance)
         );
     }
