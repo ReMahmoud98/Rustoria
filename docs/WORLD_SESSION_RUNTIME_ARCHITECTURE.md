@@ -2,9 +2,9 @@
 
 ## Status
 
-Design decision recorded on 2026-12-07. This document is a design gate for Phase 1; it does not claim that the integration is implemented.
+Implementation status updated on 2026-12-07. The first single-world integration increment is implemented and covered by Rust tests; manifest-first open, Android SAF wiring for full sessions, and off-render-thread generation saves remain outstanding.
 
-The authoritative gameplay and persistence owner will be `WorldSession`. `TerrainRuntime` will remain the bounded streaming, generation-scheduling, CPU-meshing, and render-cache coordinator, but it will no longer own a second `World`. `NativeTerrainSession` will coordinate one `WorldSession` with one `TerrainRuntime` on the existing native owner thread.
+`WorldSession` is the sole gameplay and persistence owner. `TerrainRuntime` now owns exactly one `WorldSession` and no independent `World`; its streaming, generation, meshing, and render caches operate against that session. `NativeTerrainSession` owns the runtime and exposes the same session through `world_session()` / `world_session_mut()`. This owner chain keeps one mutable world on the existing native owner thread without introducing a third copy.
 
 No save format is removed or rewritten by this design.
 
@@ -12,57 +12,61 @@ No save format is removed or rewritten by this design.
 
 ```text
 Android MainActivity
-  ├─ native smoke / isolated storage diagnostics
-  └─ GlesPreviewActivity
+  └─ GlesPreviewActivity (current preview entry point)
        └─ NativeTerrainBridge (Java owner-thread wrapper)
             └─ JNI NativeTerrainSession
                  └─ TerrainRuntime
-                      ├─ World (currently a second in-memory copy)
+                      ├─ WorldSession (the only authoritative session)
+                      │    ├─ World (the only authoritative chunk map)
+                      │    ├─ WorldMetadata (seed, terrain version, rules, player state, inventory)
+                      │    └─ generation-manifest snapshot save/load
                       ├─ ChunkStreamingManager
                       ├─ generation worker pool
                       ├─ mesh queue / mesh worker pool
                       ├─ CPU meshes and revisions
                       └─ GPU upload/removal acknowledgement state
 
-WorldSession (not currently connected to NativeTerrainSession)
-  ├─ World (gameplay/persistence copy)
-  ├─ WorldMetadata (seed, terrain version, rules, player state, inventory)
-  └─ generation-manifest snapshot save/load
-       └─ GenerationWorldStorage
-            └─ JNI generation SAF adapter
-                 └─ WorldDocumentStorage.java
-                      └─ Android DocumentsContract / selected tree
-
-Legacy per-file path
-  TerrainRuntime::save_dirty_chunks
-    └─ WorldStorage
-         └─ JNI legacy SAF adapter
+Generation snapshot storage path
+  WorldSession::save / WorldSession::load
+    └─ GenerationWorldStorage
+         └─ JNI generation SAF adapter
               └─ WorldDocumentStorage.java
+                   └─ Android DocumentsContract / selected tree
+
+Legacy compatibility path
+  TerrainRuntime::save_dirty_chunks
+    └─ WorldSession::save_dirty_chunks_legacy
+         └─ WorldStorage
+              └─ JNI legacy SAF adapter
+                   └─ WorldDocumentStorage.java
 ```
 
-The duplicate `World` ownership is real: `TerrainRuntime` inserts generated chunks into its own map and builds meshes from that map, while `WorldSession` applies gameplay edits and saves a different map. `NativeTerrainSession` currently owns only `TerrainRuntime`. The GLES activity creates a seeded preview session when the EGL surface is created and closes it on pause; it does not open a saved gameplay world. The home screen still describes world creation/gameplay saving as unavailable.
+The duplicate `World` ownership has been removed from the engine runtime: generation inserts through `WorldSession`, gameplay edits are applied through `WorldSession`, and mesh snapshots read that same session. `TerrainRuntime::from_session` and `NativeTerrainSession::from_session` allow an already-opened saved session to be attached without copying its `World`. The current GLES activity still creates a seeded preview session when the EGL surface is created and closes it on pause; the Android world-list/open flow and SAF-backed gameplay session loading are not yet connected.
 
 ## Ownership decision
 
 1. `WorldSession` is the sole authority for world blocks, loaded chunk data, metadata, player state, inventory, game rules, and the committed save generation.
-2. `TerrainRuntime` owns only transient/runtime concerns: streaming lifecycle, generation and meshing workers, mesh revisions/epochs, CPU mesh cache, particles, performance budgets, and renderer-facing queues.
-3. `NativeTerrainSession` owns exactly one `WorldSession` and one `TerrainRuntime`. It exposes a single-threaded API to JNI. It must not construct another `World`.
+2. `TerrainRuntime` owns one `WorldSession` plus transient/runtime concerns: streaming lifecycle, generation and meshing workers, mesh revisions/epochs, CPU mesh cache, particles, performance budgets, and renderer-facing queues. It must not own another `World`.
+3. `NativeTerrainSession` owns exactly one `TerrainRuntime`, which owns exactly one `WorldSession`. It exposes that same session through a single-threaded API to JNI. No layer may construct a second `World` for the same native session.
 4. Generation completion inserts a chunk into `WorldSession` (through an API that also returns topology/mesh invalidation information). Meshing reads immutable chunk/neighbor snapshots from that same session.
 5. Player edits go through `WorldSession`; the returned edit impact is passed to `TerrainRuntime` to schedule remeshing. There is no separate render-world mutation path.
 6. Meshes and GPU buffers are disposable derived data. They are never authoritative save data and can be rebuilt from the session's chunk data.
 
 A practical API shape for the integration is:
 
-- `TerrainRuntime::tick(&mut self, session: &mut WorldSession, center)`
-- `TerrainRuntime::set_block(&mut self, session: &mut WorldSession, ...)` or an equivalent orchestration method that delegates the edit to `WorldSession`
-- `WorldSession::edit_block_with_impact(...)` returns the authoritative `BlockEditResult`; `TerrainRuntime` must enqueue that result's changed chunk and loaded-neighbor remesh positions without editing a second world.
-- `NativeTerrainSession { session: WorldSession, terrain: TerrainRuntime, ... }`
+Implemented API shape:
 
-Exact signatures may change after implementation-level borrow checking; the ownership invariant must not.
+- `TerrainRuntime::new(seed, config, mesh_budget)` creates one new `WorldSession` using validated default metadata.
+- `TerrainRuntime::from_session(session, config, mesh_budget)` attaches an existing loaded session without cloning its `World`.
+- `TerrainRuntime::set_block(...)` delegates edits to `WorldSession::edit_block_with_impact(...)` and queues the returned changed/neighbor positions.
+- Generation completion calls `WorldSession::insert_chunk_with_impact(...)`; mesh workers capture immutable snapshots from `WorldSession::world()`.
+- `NativeTerrainSession::from_session(session)` wraps a loaded session, and `world_session_mut()` exposes gameplay operations on that same owner-thread session.
+
+The exact struct nesting is `NativeTerrainSession { runtime: TerrainRuntime }` and `TerrainRuntime { session: WorldSession, ... }`. The ownership invariant remains one `WorldSession` and one underlying `World` per native world.
 
 ## Chunk residency and streaming safety
 
-The current snapshot API writes a complete snapshot, and `WorldSession` loads all chunks eagerly with a 512-chunk resident cap. The terrain runtime's current view window is smaller (96 chunks by default) and its old eviction path removes chunks from its own `World`.
+The current snapshot API writes a complete snapshot, and `WorldSession` loads all chunks eagerly with a 512-chunk resident cap. The terrain runtime's tracked view window is smaller (96 chunks by default). Runtime eviction now removes only transient CPU mesh state and streaming bookkeeping; authoritative chunks remain in the session.
 
 After unification, ordinary view-distance eviction must **not** call `WorldSession::remove_chunk`: doing so would remove edited data from the next complete snapshot. Until a bounded disk-backed chunk paging format is implemented:
 
