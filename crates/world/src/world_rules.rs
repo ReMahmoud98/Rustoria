@@ -24,30 +24,39 @@ pub enum Difficulty {
 impl Difficulty {
     pub const ALL: [Self; 4] = [Self::Peaceful, Self::Easy, Self::Normal, Self::Hard];
 
+    pub const fn display_name(self) -> &'static str {
+        match self {
+            Self::Peaceful => "Peaceful",
+            Self::Easy => "Easy",
+            Self::Normal => "Normal",
+            Self::Hard => "Hard",
+        }
+    }
+
     pub const fn capabilities(self) -> DifficultyCapabilities {
         match self {
             Self::Peaceful => DifficultyCapabilities {
                 hostile_mobs_spawn: false,
                 hunger_enabled: false,
-                incoming_damage_permille: 0,
+                hostile_damage_permille: 0,
                 natural_regeneration: true,
             },
             Self::Easy => DifficultyCapabilities {
                 hostile_mobs_spawn: true,
                 hunger_enabled: true,
-                incoming_damage_permille: 750,
+                hostile_damage_permille: 750,
                 natural_regeneration: true,
             },
             Self::Normal => DifficultyCapabilities {
                 hostile_mobs_spawn: true,
                 hunger_enabled: true,
-                incoming_damage_permille: 1_000,
+                hostile_damage_permille: 1_000,
                 natural_regeneration: true,
             },
             Self::Hard => DifficultyCapabilities {
                 hostile_mobs_spawn: true,
                 hunger_enabled: true,
-                incoming_damage_permille: 1_500,
+                hostile_damage_permille: 1_500,
                 natural_regeneration: true,
             },
         }
@@ -73,7 +82,9 @@ pub struct DifficultyCapabilities {
     pub hostile_mobs_spawn: bool,
     pub hunger_enabled: bool,
     /// Incoming damage multiplier in thousandths; 1_000 means 1.0x.
-    pub incoming_damage_permille: u16,
+    /// Hostile-creature damage multiplier in thousandths; 1_000 means 1.0x.
+    /// Environmental damage is handled separately and is not disabled by Peaceful.
+    pub hostile_damage_permille: u16,
     pub natural_regeneration: bool,
 }
 
@@ -162,6 +173,11 @@ impl WorldRules {
 
     pub const fn difficulty_capabilities(self) -> DifficultyCapabilities {
         self.difficulty.capabilities()
+    }
+
+    /// Hostile-creature damage scaling only; environmental damage is independent.
+    pub const fn hostile_damage_permille(self) -> u16 {
+        self.difficulty.capabilities().hostile_damage_permille
     }
 
     /// Changes difficulty for a non-Hardcore world. Hardcore always remains Hard.
@@ -287,9 +303,11 @@ mod tests {
         }
         assert!(!Difficulty::Peaceful.capabilities().hostile_mobs_spawn);
         assert!(!Difficulty::Peaceful.capabilities().hunger_enabled);
-        assert_eq!(Difficulty::Easy.capabilities().incoming_damage_permille, 750);
-        assert_eq!(Difficulty::Normal.capabilities().incoming_damage_permille, 1_000);
-        assert_eq!(Difficulty::Hard.capabilities().incoming_damage_permille, 1_500);
+        assert_eq!(Difficulty::Easy.capabilities().hostile_damage_permille, 750);
+        assert_eq!(Difficulty::Easy.display_name(), "Easy");
+        assert_eq!(Difficulty::Normal.capabilities().hostile_damage_permille, 1_000);
+        assert_eq!(Difficulty::Hard.capabilities().hostile_damage_permille, 1_500);
+        assert_eq!(Difficulty::Hard.display_name(), "Hard");
     }
 
     #[test]
