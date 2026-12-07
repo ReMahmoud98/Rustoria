@@ -68,7 +68,8 @@ public final class GlesPreviewActivity extends Activity {
             return;
         }
         WorldDocumentStorage storage = createWorldStorage();
-        renderer = new TerrainRenderer(this::publishTelemetry, this::publishHudState, storage);
+        renderer = new TerrainRenderer(this::publishTelemetry, this::publishHudState,
+                storage, storageUnavailable);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
@@ -430,6 +431,7 @@ public final class GlesPreviewActivity extends Activity {
         private final int[] glBufferScratch = new int[1];
         private NativeTerrainBridge terrain;
         private final WorldDocumentStorage storage;
+        private final boolean storageUnavailable;
         private int program;
         private int positionLocation;
         private int colorLocation;
@@ -469,10 +471,12 @@ public final class GlesPreviewActivity extends Activity {
         TerrainRenderer(
                 java.util.function.Consumer<String> telemetrySink,
                 java.util.function.Consumer<int[]> hudSink,
-                WorldDocumentStorage storage) {
+                WorldDocumentStorage storage,
+                boolean storageUnavailable) {
             this.telemetrySink = telemetrySink;
             this.hudSink = hudSink;
             this.storage = storage;
+            this.storageUnavailable = storageUnavailable;
         }
 
         void onVsync(long frameTimeNanos) {
