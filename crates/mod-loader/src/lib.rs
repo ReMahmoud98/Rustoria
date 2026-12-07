@@ -247,7 +247,7 @@ mod tests {
         ));
         assert_eq!(registry.manifests().count(), 0);
 
-        let valid_library = b"\\0asm\\x01\\0\\0\\0";
+        let valid_library = b"\0asm\x01\0\0\0";
         let policy = registry
             .register_package(&manifest_bytes, valid_library)
             .unwrap();
