@@ -45,7 +45,9 @@ pub fn encode_stable_chunk(
     for y in 0..CHUNK_HEIGHT {
         for z in 0..CHUNK_DEPTH {
             for x in 0..CHUNK_WIDTH {
-                let block = chunk.get(x, y, z).ok_or(StableChunkError::InvalidBlockCount)?;
+                let block = chunk
+                    .get(x, y, z)
+                    .ok_or(StableChunkError::InvalidBlockCount)?;
                 let key = registry
                     .key_for(block)
                     .cloned()
@@ -129,8 +131,16 @@ pub fn decode_stable_chunk(
     }
 
     let position = ChunkPosition {
-        x: i32::from_le_bytes(bytes[6..10].try_into().map_err(|_| StableChunkError::InvalidLength)?),
-        z: i32::from_le_bytes(bytes[10..14].try_into().map_err(|_| StableChunkError::InvalidLength)?),
+        x: i32::from_le_bytes(
+            bytes[6..10]
+                .try_into()
+                .map_err(|_| StableChunkError::InvalidLength)?,
+        ),
+        z: i32::from_le_bytes(
+            bytes[10..14]
+                .try_into()
+                .map_err(|_| StableChunkError::InvalidLength)?,
+        ),
     };
     let block_count = u32::from_le_bytes(
         bytes[14..18]
@@ -286,7 +296,10 @@ mod tests {
             Err(StableChunkError::UnknownBlockId(60_000))
         );
 
-        let ruby = source_registry.get(&ContentKey::new("example:ruby").unwrap()).unwrap().runtime_id;
+        let ruby = source_registry
+            .get(&ContentKey::new("example:ruby").unwrap())
+            .unwrap()
+            .runtime_id;
         chunk.set(0, 0, 0, ruby);
         let bytes = encode_stable_chunk(&chunk, &source_registry).unwrap();
         assert_eq!(
