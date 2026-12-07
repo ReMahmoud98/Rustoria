@@ -50,7 +50,6 @@ pub struct ChunkTopologyImpact {
     pub neighbors_to_remesh: [Option<ChunkPosition>; 4],
 }
 
-
 /// The first non-air block intersected by a world-space ray.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BlockRaycastHit {
