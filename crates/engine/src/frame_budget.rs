@@ -208,7 +208,13 @@ mod tests {
     #[test]
     fn abrupt_refresh_rate_switch_restarts_the_stability_window() {
         let mut controller = FrameBudgetController::default();
-        for _ in 0..12 {
+        for _ in 0..7 {
+            assert_eq!(
+                controller.update(SIXTY_HZ, SIXTY_HZ, false),
+                FrameWorkBudget::BALANCED
+            );
+        }
+        for _ in 0..5 {
             assert_eq!(
                 controller.update(SIXTY_HZ, SIXTY_HZ, false),
                 FrameWorkBudget::NORMAL
