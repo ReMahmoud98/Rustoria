@@ -538,7 +538,10 @@ mod tests {
             .unwrap();
 
         assert_eq!(
-            session.runtime.world().chunk_is_dirty(ChunkPosition::default()),
+            session
+                .runtime
+                .world()
+                .chunk_is_dirty(ChunkPosition::default()),
             Some(false)
         );
         let (loaded_metadata, chunks, player) =
