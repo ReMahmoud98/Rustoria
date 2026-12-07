@@ -131,7 +131,6 @@ mod catalogue_tests {
     }
 }
 
-
 /// Version of the canonical built-in content schema included in fingerprints.
 pub const BASE_GAME_CONTENT_VERSION: u16 = 1;
 
@@ -270,23 +269,28 @@ mod fingerprint_tests {
     #[test]
     fn fingerprint_ignores_registration_order_but_tracks_content_changes() {
         let mut first = BaseGameContent::new();
-        first.blocks
+        first
+            .blocks
             .register_builtin_block(key("copper_ore"), rustoria_world::Block(10), true, true, 0)
             .unwrap();
-        first.blocks
+        first
+            .blocks
             .register_builtin_block(key("gold_ore"), rustoria_world::Block(11), true, true, 0)
             .unwrap();
 
         let mut second = BaseGameContent::new();
-        second.blocks
+        second
+            .blocks
             .register_builtin_block(key("gold_ore"), rustoria_world::Block(11), true, true, 0)
             .unwrap();
-        second.blocks
+        second
+            .blocks
             .register_builtin_block(key("copper_ore"), rustoria_world::Block(10), true, true, 0)
             .unwrap();
         assert_eq!(first.fingerprint(), second.fingerprint());
 
-        second.items
+        second
+            .items
             .register_item(
                 key("extra_item"),
                 ItemDefinition {
