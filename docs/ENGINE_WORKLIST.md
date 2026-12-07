@@ -538,3 +538,7 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - [ ] Run formatting, workspace check, Clippy, all Rust tests and Android ARMv7/x86_64 native CI. APK and device validation remain separate gates.
 
 **Current caveat:** the external-world frame API is an integration seam, not yet the final single-owner architecture. The legacy `GameSession` still contains its original `World` for compatibility, and the Android renderer does not yet call `frame_with_world`. Do not mark the gameplay loop playable until the remaining gates above pass.
+
+- [x] Make `NativeTerrainSession` own the Rust gameplay controller beside its `TerrainRuntime`; its gameplay frame uses the runtime as the supplied world authority.
+- [x] Add an allocation-free JNI gameplay-frame entry point and owner-thread Java wrapper. The diagnostic GLES preview now forwards accumulated touch-look deltas from the UI thread to Rust on the GL/session thread.
+- [ ] Forward movement, jump, mine/place and HUD actions from actual gameplay controls; expose bounded player/HUD state to the renderer without per-frame heap arrays.
