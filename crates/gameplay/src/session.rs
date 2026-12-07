@@ -135,6 +135,56 @@ impl GameSession {
         Ok((metadata, session))
     }
 
+    /// Loads a committed world generation and decodes player inventory as
+    /// content-key RPLY v4, migrating v2/v3 only through explicit registry mappings.
+    pub fn load_committed_content_with_legacy_mapping<S: GenerationWorldStorage>(
+        storage: &mut S,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+        legacy_mapping: &[(Block, ContentKey)],
+    ) -> Result<(WorldMetadata, Self), CommittedSessionLoadError<S::Error>> {
+        let (metadata, raw_chunks, player_bytes) =
+            load_committed_snapshot_bytes_with_player(storage)
+                .map_err(CommittedSessionLoadError::Snapshot)?;
+        let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
+        let saved = crate::content_save_migration::decode_content_player_save(
+            &player_bytes,
+            blocks,
+            items,
+            legacy_mapping,
+        )
+        .map_err(CommittedSessionLoadError::Player)?;
+
+        let mut world = World::new();
+        for (position, bytes) in raw_chunks {
+            let chunk = if bytes.starts_with(b"RSCK") {
+                decode_stable_chunk(&bytes, blocks)
+                    .map_err(|error| CommittedSessionLoadError::StableChunk { position, error })?
+            } else {
+                let legacy =
+                    Chunk::from_bytes(&bytes).map_err(CommittedSessionLoadError::ChunkCodec)?;
+                let stable_bytes =
+                    encode_legacy_chunk_with_mapping(&legacy, blocks, legacy_mapping).map_err(
+                        |error| CommittedSessionLoadError::StableChunk { position, error },
+                    )?;
+                decode_stable_chunk(&stable_bytes, blocks)
+                    .map_err(|error| CommittedSessionLoadError::StableChunk { position, error })?
+            };
+            world.insert_chunk(chunk);
+        }
+
+        let session = Self {
+            world: Some(world),
+            player: saved.player,
+            inventory: Inventory::new(),
+            content_inventory: Some(saved.inventory),
+            tick: saved.tick,
+            survival: saved.survival,
+            simulation_clock: SimulationClock::new(),
+        };
+        Ok((metadata, session))
+    }
+
     /// Creates a compatibility session with its own isolated test/legacy world.
     pub fn new(world: World, spawn: Vec3) -> Self {
         Self::new_with_optional_world(Some(world), spawn)
@@ -360,6 +410,29 @@ impl GameSession {
         self.survival = saved.survival;
         self.simulation_clock = SimulationClock::new();
         Ok(())
+    }
+
+    /// Builds a world snapshot whose player payload is always content-key RPLY v4.
+    pub fn build_atomic_save_snapshot_from_world_content(
+        &self,
+        metadata: &WorldMetadata,
+        world: &World,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
+        let mut snapshot = build_stable_world_snapshot(metadata, world, blocks).map_err(
+            |error| match error {
+                StableWorldSnapshotBuildError::Snapshot(error) => AtomicSaveBuildError::World(error),
+                StableWorldSnapshotBuildError::Chunk { position, error } => {
+                    AtomicSaveBuildError::StableChunk { position, error }
+                }
+            },
+        )?;
+        snapshot.player = Some(
+            self.save_content_player_state(blocks, items)
+                .map_err(AtomicSaveBuildError::Player)?,
+        );
+        Ok(snapshot)
     }
 
     /// Encodes player and inventory state for a world generation transaction.
