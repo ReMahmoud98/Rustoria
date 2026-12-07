@@ -369,6 +369,4 @@ mod tests {
             Some(ItemStack::new(ItemId::OAK_LOG, 6).unwrap())
         );
     }
-
-
 }
