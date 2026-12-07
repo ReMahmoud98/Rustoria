@@ -1098,4 +1098,58 @@ mod tests {
             Err(WorldSessionError::HardcoreProgressionLocked)
         );
     }
+
+    #[test]
+    fn session_crafting_updates_persistent_inventory_and_marks_dirty() {
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_items(ItemStack::new(ItemId::OAK_LOG, 2).unwrap())
+            .unwrap();
+
+        assert_eq!(
+            session.craft_recipe(crate::RecipeId::OAK_LOG_TO_PLANKS),
+            Ok(ItemStack::new(ItemId::OAK_PLANKS, 4).unwrap())
+        );
+        assert_eq!(session.inventory().count_item(ItemId::OAK_LOG), 1);
+        assert_eq!(session.inventory().count_item(ItemId::OAK_PLANKS), 4);
+        assert!(session.is_dirty());
+    }
+
+    #[test]
+    fn failed_session_crafting_does_not_consume_inventory() {
+        let mut session = WorldSession::create(survival_metadata());
+        session
+            .insert_items(ItemStack::new(ItemId::OAK_LOG, 1).unwrap())
+            .unwrap();
+        let before = session.inventory();
+
+        assert_eq!(
+            session.craft_recipe(crate::RecipeId::PLANKS_TO_STICKS),
+            Err(WorldSessionError::Crafting(
+                CraftingError::MissingIngredient {
+                    item: ItemId::OAK_PLANKS,
+                    required: 2,
+                    available: 0,
+                }
+            ))
+        );
+        assert_eq!(session.inventory(), before);
+    }
+
+    #[test]
+    fn hardcore_death_lock_blocks_crafting() {
+        let rules =
+            WorldRules::new(crate::GameMode::Survival, crate::Difficulty::Hard, true).unwrap();
+        let metadata = WorldMetadata::new_with_rules(123, TerrainConfig::default(), rules).unwrap();
+        let mut session = WorldSession::create(metadata);
+        let mut player = session.player_state();
+        player.set_vitals(0, 20, 5_000).unwrap();
+        session.set_player_state(player).unwrap();
+
+        assert_eq!(
+            session.craft_recipe(crate::RecipeId::OAK_LOG_TO_PLANKS),
+            Err(WorldSessionError::HardcoreProgressionLocked)
+        );
+    }
+
 }
