@@ -104,7 +104,7 @@ impl NativeTerrainSession {
     }
 
     /// Opens a committed world/player generation using stable content keys.
-    /// Legacy numeric mod IDs are rejected unless an explicit mapping is supplied.
+    /// Legacy external-content IDs are rejected unless an explicit migration mapping is supplied.
     pub fn load_committed_stable<S: GenerationWorldStorage>(
         storage: &mut S,
         registry: &BlockRegistry,
@@ -112,7 +112,7 @@ impl NativeTerrainSession {
         Self::load_committed_stable_with_legacy_mapping(storage, registry, &[])
     }
 
-    /// Loads a generation, migrates any explicitly mapped legacy mod IDs, and
+    /// Loads a generation, migrates any explicitly mapped legacy external-content IDs, and
     /// transfers the restored world into the authoritative TerrainRuntime.
     pub fn load_committed_stable_with_legacy_mapping<S: GenerationWorldStorage>(
         storage: &mut S,
@@ -299,10 +299,9 @@ impl NativeTerrainSession {
     pub fn commit_current_world<S: GenerationWorldStorage>(
         &mut self,
         storage: &mut S,
-        registry: &BlockRegistry,
     ) -> Result<WorldManifest, NativeGameplaySaveError<S::Error>> {
         let snapshot = self
-            .build_gameplay_save_snapshot(&self.metadata, registry)
+            .build_gameplay_save_snapshot(&self.metadata, &self.content.blocks)
             .map_err(NativeGameplaySaveError::Build)?;
         let saved_revisions: Vec<_> = snapshot
             .chunks
