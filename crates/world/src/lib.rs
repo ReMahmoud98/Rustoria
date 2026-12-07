@@ -4,6 +4,7 @@ pub mod block;
 pub mod chunk;
 pub mod chunk_codec;
 pub mod item;
+pub mod player;
 pub mod game_mode;
 pub mod world_rules;
 pub mod manager;
@@ -23,6 +24,7 @@ pub mod fs_storage;
 pub use block::Block;
 pub use chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
 pub use item::{item_definition, ItemDefinition, ItemId, ItemStack, ItemStackError, ITEM_DEFINITIONS};
+pub use player::{DamageKind, DamageOutcome, PlayerState, PlayerStateError, HOTBAR_SLOT_COUNT, MAX_HEALTH_MILLI, MAX_HUNGER, PLAYER_STATE_SIZE};
 pub use game_mode::{GameMode, GameModeCapabilities, InvalidGameMode};
 pub use world_rules::{Difficulty, DifficultyCapabilities, InvalidDifficulty, InvalidWorldLifeState, WorldLifeState, WorldRules, WorldRulesError, WORLD_RULES_SIZE};
 pub use chunk_codec::{
