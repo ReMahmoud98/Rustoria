@@ -23,6 +23,8 @@ pub enum WorldSessionError<E> {
     WorldEdit(BlockEditError),
     Inventory(InventoryError),
     Crafting(CraftingError),
+    NotFood { item: ItemId },
+    HungerFull,
     Movement(crate::PlayerMovementError),
     PlayerState(crate::PlayerStateError),
     WorldEditNotAllowed,
@@ -332,6 +334,38 @@ impl WorldSession {
         self.set_player_state(player_state)
     }
 
+
+    /// Eats one registered food item from an inventory slot.
+    /// The item is consumed only when the player can gain hunger.
+    pub fn consume_food_from_slot(
+        &mut self,
+        slot: usize,
+    ) -> Result<(), WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        if self.metadata.rules().is_progression_locked() {
+            return Err(WorldSessionError::HardcoreProgressionLocked);
+        }
+        let mut inventory = self.metadata.inventory();
+        let stack = inventory.get(slot).ok_or(WorldSessionError::Inventory(
+            InventoryError::SlotOutOfRange { slot },
+        ))?;
+        let food = crate::food_definition(stack.item)
+            .ok_or(WorldSessionError::NotFood { item: stack.item })?;
+        let mut player_state = self.metadata.player_state();
+        if !player_state.restore_food(food.hunger_restore, food.saturation_restore_milli) {
+            return Err(WorldSessionError::HungerFull);
+        }
+        inventory
+            .take(slot, 1)
+            .map_err(WorldSessionError::Inventory)?;
+        self.metadata.set_inventory(inventory);
+        self.metadata.set_player_state(player_state);
+        self.snapshot_dirty = true;
+        Ok(())
+    }
+
     /// Crafts one registered recipe and commits ingredient/output changes together.
     pub fn craft_recipe(
         &mut self,
@@ -371,6 +405,21 @@ impl WorldSession {
                 crate::PlayerMovementConfig::default(),
             )
             .map_err(WorldSessionError::Movement)?;
+        let rules = self.metadata.rules();
+        if rules.difficulty_capabilities().hunger_enabled
+            && !rules.game_mode().capabilities().invulnerable
+        {
+            let horizontal_distance = (outcome.displacement[0] * outcome.displacement[0]
+                + outcome.displacement[2] * outcome.displacement[2])
+                .sqrt();
+            let movement_cost = (horizontal_distance * 10.0).round() as u16;
+            let jump_cost = if input.jump && outcome.displacement[1] > 0.0 {
+                200
+            } else {
+                0
+            };
+            player_state.apply_exhaustion(movement_cost.saturating_add(jump_cost));
+        }
         if player_state != previous {
             self.metadata.set_player_state(player_state);
             self.snapshot_dirty = true;
