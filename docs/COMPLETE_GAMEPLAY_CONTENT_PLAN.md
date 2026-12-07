@@ -8,6 +8,8 @@ This is a feature-parity direction, not a promise to reproduce Minecraft's propr
 
 ## Implemented foundation in this batch
 
+> Historical implementation notes below are retained as a change record. The current source of truth is the latest section for each system and `docs/MASTER_EXECUTION_CHECKLIST.md`; later batches have integrated several foundations that were initially described as standalone.
+
 - Stable `ItemId(u16)` identifiers.
 - A small initial registry for the block types that already exist in the world model: air, stone, dirt, and grass.
 - Explicit display keys/names, stack limits, and optional block mappings.
@@ -18,7 +20,7 @@ This is a feature-parity direction, not a promise to reproduce Minecraft's propr
 - Hardcore creation rules enforce Survival + Hard; after player death, normal progression/respawn/world editing are locked and the effective mode becomes Spectator. The world data is retained and is not deleted.
 - Unit tests added for registry uniqueness, block mapping, stack bounds, stack merging, and mode capability/ID rules.
 
-This is only the first data foundation. It is not yet a complete item set, inventory, crafting system, integrated player-mode runtime, or player-facing interface. Difficulty effects and Hardcore state are definitions only until connected to the player, creature, damage, save, and respawn systems. The rules record has its own versioned codec but is not yet embedded in the committed world snapshot or Android storage lifecycle. Tests have not been run.
+This section records the initial registry milestone, not the current implementation state. The current source now includes the fixed inventory, starter recipes/food, session-owned player state and world rules, metadata v4 persistence, block interaction foundations, player movement, respawn policy, and the Rust JNI view/movement bridge. The complete content set, Android gameplay UI/input integration, creature systems, and production world lifecycle remain incomplete.
 
 ## System architecture target
 
@@ -107,8 +109,8 @@ This is only the first data foundation. It is not yet a complete item set, inven
 ## Player profile persistence and legacy migration
 
 - WorldSession now owns the player's state, fixed inventory, and world rules.
-- The version-2 world metadata record serializes terrain identity, world rules, player state, and inventory together. The existing generation manifest digest therefore commits this gameplay data atomically with chunk data.
-- Version-1 terrain-only metadata remains readable. Loading a v1 world supplies safe Survival/Normal defaults and the next successful save writes v2.
+- The current version-4 world metadata record serializes terrain identity, world rules, player state (including yaw/pitch), and inventory together. The generation manifest digest therefore commits this gameplay data atomically with chunk data.
+- World metadata versions 1–3 remain readable. Loading older worlds supplies safe defaults for fields they did not store, and the next successful save writes v4.
 - Hardcore configuration cannot be toggled after world creation through the session API. A recorded Hardcore death lock cannot be cleared, and a dead Hardcore player cannot be revived through the player-state update API.
 - Save/reopen and legacy migration regression tests have been added but are not yet run. Android SAF process-death/migration tests remain outstanding.
 
@@ -140,8 +142,8 @@ This is only the first data foundation. It is not yet a complete item set, inven
 
 ## Hunger, exhaustion, and food foundation
 
-- Player-state format v2 adds a bounded exhaustion accumulator; world metadata format v3 persists it.
-- Player-state v1 and world metadata v1/v2 records remain readable and migrate to zero exhaustion on the next save.
+- Player-state format v3 stores bounded exhaustion plus first-person yaw/pitch; world metadata format v4 persists it.
+- Player-state v1/v2 and world metadata v1/v2/v3 records remain readable and migrate missing fields to safe defaults on the next save.
 - Survival/Adventure movement accumulates small deterministic exhaustion; saturation is consumed before hunger. Peaceful disables movement hunger costs, and Creative/Spectator do not accumulate them.
 - Added Apple and Bread food definitions and session-owned eating from inventory. Eating restores hunger/saturation and consumes exactly one item only when the player can benefit.
 - Timed starvation damage, natural health regeneration, passive food acquisition, and player-facing hunger/food UI remain future work.
@@ -155,7 +157,7 @@ This is only the first data foundation. It is not yet a complete item set, inven
 - Oak leaves now have a deterministic 1-in-16 apple bonus drop while retaining their leaf item drop. Tree generation remains sparse and simple; other species, leaf decay, saplings, biome rules, wheat crops/bread acquisition, and larger structures remain future work.
 
 
-- The terrain algorithm marker is now v2 for deterministic oak vegetation. Existing v1 terrain metadata remains readable; the next metadata save upgrades the marker while preserving already-saved chunk contents. Newly generated chunks use the current generator.
+- The terrain algorithm marker is now v3 for the 256-block vertical world. Existing algorithm versions 1 and 2 remain readable; the next metadata save upgrades the marker while preserving already-saved chunk contents. Chunk codec v1 (64-high) remains readable and migrates to v2 (256-high) with the upper 192 layers initialized to air. Newly generated chunks use the current generator.
 
 
 ## Player block targeting
