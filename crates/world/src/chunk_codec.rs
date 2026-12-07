@@ -41,8 +41,16 @@ impl Chunk {
             return Err(ChunkCodecError::UnsupportedVersion);
         }
         let position = ChunkPosition {
-            x: i32::from_le_bytes(bytes[6..10].try_into().map_err(|_| ChunkCodecError::InvalidLength)?),
-            z: i32::from_le_bytes(bytes[10..14].try_into().map_err(|_| ChunkCodecError::InvalidLength)?),
+            x: i32::from_le_bytes(
+                bytes[6..10]
+                    .try_into()
+                    .map_err(|_| ChunkCodecError::InvalidLength)?,
+            ),
+            z: i32::from_le_bytes(
+                bytes[10..14]
+                    .try_into()
+                    .map_err(|_| ChunkCodecError::InvalidLength)?,
+            ),
         };
         let count = u32::from_le_bytes(
             bytes[14..18]
