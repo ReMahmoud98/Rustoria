@@ -240,8 +240,8 @@ public final class GlesPreviewActivity extends Activity {
         private int colorLocation;
         private int matrixLocation;
         private int chunkOffsetLocation;
-        private volatile float angleX = 24f;
-        private volatile float angleY = -32f;
+        private float playerWorldX = 8.5f;
+        private float playerWorldZ = 8.5f;
         // UI-thread touch deltas are accumulated without per-event objects and
         // consumed by the GL/session owner thread once per rendered frame.
         private final AtomicInteger pendingLookDxMilli = new AtomicInteger();
@@ -287,8 +287,6 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         void rotate(float dx, float dy) {
-            angleY += dx;
-            angleX = Math.max(-85f, Math.min(85f, angleX + dy));
             pendingLookDxMilli.addAndGet(Math.round(dx * 1000f));
             pendingLookDyMilli.addAndGet(Math.round(dy * 1000f));
         }
@@ -453,7 +451,7 @@ public final class GlesPreviewActivity extends Activity {
             float lookDx = pendingLookDxMilli.getAndSet(0) / 1000f;
             float lookDy = pendingLookDyMilli.getAndSet(0) / 1000f;
             float deltaSeconds = Math.min(frameIntervalNanos / 1_000_000_000f, 0.25f);
-            terrain.gameplayFrame(
+            ByteBuffer gameplayState = terrain.gameplayFrame(
                     movementXMilli.get() / 1000f,
                     movementYMilli.get() / 1000f,
                     lookDx,
@@ -466,14 +464,20 @@ public final class GlesPreviewActivity extends Activity {
                     resumePressed.getAndSet(false),
                     -1,
                     deltaSeconds);
+            if (gameplayState != null) {
+                playerWorldX = gameplayState.getFloat(0);
+                playerWorldZ = gameplayState.getFloat(8);
+            }
 
             // Terrain scheduling remains bounded to 30 Hz, while the renderer
             // follows display vsync. Rust adjusts generation, meshing and upload
             // budgets from observed frame pacing and CPU-memory pressure.
             if (now - lastTickNanos >= 33_000_000L) {
                 lastTickNanos = now;
-                int uploadBudget = terrain.tick(0, 0, maxFrameIntervalSinceTick,
-                        latestVsyncIntervalNanos);
+                int centerChunkX = (int) Math.floor(playerWorldX / 16f);
+                int centerChunkZ = (int) Math.floor(playerWorldZ / 16f);
+                int uploadBudget = terrain.tick(centerChunkX, centerChunkZ,
+                        maxFrameIntervalSinceTick, latestVsyncIntervalNanos);
                 maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
                 // Process old-world deletions before uploads: a coordinate may
                 // already have been regenerated and uploaded in this same tick.
@@ -489,10 +493,24 @@ public final class GlesPreviewActivity extends Activity {
                 }
             }
 
-            Matrix.setLookAtM(view, 0, 0f, 0.55f, 4.8f, 0f, -0.15f, 0f, 0f, 1f, 0f);
+            float playerY = gameplayState == null ? 32f : gameplayState.getFloat(4);
+            float yaw = gameplayState == null ? 0f : gameplayState.getFloat(12);
+            float pitch = gameplayState == null ? 0f : gameplayState.getFloat(16);
+            float eyeX = playerWorldX * 0.28f;
+            float eyeY = (playerY + 1.62f) / 64f * 1.35f - 0.65f;
+            float eyeZ = playerWorldZ * 0.28f;
+            float pitchCos = (float) Math.cos(pitch);
+            float directionX = -(float) Math.sin(yaw) * pitchCos;
+            float directionY = -(float) Math.sin(pitch);
+            float directionZ = (float) Math.cos(yaw) * pitchCos;
+            Matrix.setLookAtM(
+                    view, 0,
+                    eyeX, eyeY, eyeZ,
+                    eyeX + directionX * 0.28f,
+                    eyeY + directionY * (1.35f / 64f),
+                    eyeZ + directionZ * 0.28f,
+                    0f, 1f, 0f);
             Matrix.setIdentityM(model, 0);
-            Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f);
-            Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f);
             Matrix.multiplyMM(viewModel, 0, view, 0, model, 0);
             Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0);
 
