@@ -235,6 +235,10 @@ pub struct StableItemInventory {
 }
 
 impl StableItemInventory {
+    pub const fn selected_hotbar(&self) -> usize {
+        self.selected_hotbar as usize
+    }
+
     pub fn from_inventory(inventory: &ContentInventory) -> Self {
         Self {
             slots: inventory.snapshot_slots(),
