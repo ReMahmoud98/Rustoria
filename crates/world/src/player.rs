@@ -252,7 +252,6 @@ impl PlayerState {
         true
     }
 
-
     /// Restores a dead player to a supplied spawn position without changing
     /// world inventory. WorldSession enforces the world's respawn policy.
     pub(crate) fn respawn(&mut self, position: [f32; 3]) -> Result<(), PlayerStateError> {
@@ -782,6 +781,4 @@ mod tests {
         assert_eq!(player.saturation_milli(), 5_000);
         assert_eq!(player.exhaustion_milli(), 0);
     }
-
-
 }
