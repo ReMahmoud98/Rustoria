@@ -173,11 +173,8 @@ impl TerrainRuntime {
         config: StreamingConfig,
         mesh_budget: usize,
     ) -> Result<Self, TerrainConfigError> {
-        let generator = TerrainGenerator::with_config_and_version(
-            seed,
-            terrain_config,
-            algorithm_version,
-        )?;
+        let generator =
+            TerrainGenerator::with_config_and_version(seed, terrain_config, algorithm_version)?;
         Ok(Self::with_generator(generator, config, mesh_budget))
     }
 
