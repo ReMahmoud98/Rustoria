@@ -178,6 +178,11 @@ impl BlockRegistry {
     pub fn key_for(&self, block: Block) -> Option<&ContentKey> {
         self.by_id.get(&block.0)
     }
+    /// Iterates built-in block definitions in stable content-key order.
+    pub fn entries(&self) -> impl Iterator<Item = (&ContentKey, BlockDefinition)> {
+        self.by_key.iter().map(|(key, definition)| (key, *definition))
+    }
+
     pub fn len(&self) -> usize {
         self.by_key.len()
     }
