@@ -441,7 +441,10 @@ pub(crate) fn load_or_create_native_session<'local>(
             .map(|(_, session)| Some(session))
             .map_err(|error| format!("{error:?}"))
     })?;
-    loaded.map_or_else(|| Ok(NativeTerrainSession::new(seed)), Ok)
+    match loaded? {
+        Some(session) => Ok(session),
+        None => Ok(NativeTerrainSession::new(seed)),
+    }
 }
 
 /// Commits the current native session through the SAF generation transaction.
