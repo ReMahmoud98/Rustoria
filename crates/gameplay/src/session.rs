@@ -775,7 +775,10 @@ mod tests {
         let registry = BlockRegistry::new();
         let legacy_block = Block(rustoria_content_registry::LEGACY_EXTERNAL_BLOCK_ID_START);
         let mut original = session();
-        original.world_mut().set_block(6, 12, 6, legacy_block).unwrap();
+        original
+            .world_mut()
+            .set_block(6, 12, 6, legacy_block)
+            .unwrap();
         let metadata = WorldMetadata::default_for_seed(45);
         let mut snapshot = WorldSnapshot::from_world(&metadata, original.world()).unwrap();
         snapshot.player = Some(original.save_player_state().unwrap());
@@ -795,7 +798,10 @@ mod tests {
     fn explicit_legacy_mapping_migrates_external_ids_to_builtin_content() {
         let legacy_ore = Block(rustoria_content_registry::LEGACY_EXTERNAL_BLOCK_ID_START);
         let mut original = session();
-        original.world_mut().set_block(6, 12, 6, legacy_ore).unwrap();
+        original
+            .world_mut()
+            .set_block(6, 12, 6, legacy_ore)
+            .unwrap();
         original.inventory_mut().insert(Block::DIRT, 5).unwrap();
         original.inventory_mut().insert(legacy_ore, 2).unwrap();
 
