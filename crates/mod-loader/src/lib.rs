@@ -8,7 +8,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use rustoria_mod_api::{ModApiVersion, ModError, ModPhase, RustoriaMod};
+use rustoria_mod_api::{ModApiVersion, ModCapabilities, ModError, ModPhase, RustoriaMod};
 use rustoria_mod_manifest::{ManifestError, ModManifest};
 
 pub mod wasm_policy;
@@ -29,6 +29,8 @@ pub enum LoaderError {
     DependencyCycle,
     ApiMismatch,
     ModCallback(ModError),
+    UnknownMod,
+    CapabilityNotRequested,
 }
 
 #[derive(Default)]
@@ -93,6 +95,29 @@ impl ModRegistry {
         }
         self.manifests.insert(manifest.id.clone(), manifest);
         Ok(())
+    }
+
+    /// Returns the package's declared permission request without granting it.
+    pub fn requested_capabilities(&self, mod_id: &str) -> Result<ModCapabilities, LoaderError> {
+        self.manifests
+            .get(mod_id)
+            .map(|manifest| manifest.requested_capabilities)
+            .ok_or(LoaderError::UnknownMod)
+    }
+
+    /// Resolves effective permissions as the intersection of package requests
+    /// and the user's/platform's explicit grants. Unrequested permissions can
+    /// never be introduced by a caller-provided grant set.
+    pub fn resolve_capabilities(
+        &self,
+        mod_id: &str,
+        granted: ModCapabilities,
+    ) -> Result<ModCapabilities, LoaderError> {
+        let requested = self.requested_capabilities(mod_id)?;
+        if !granted.is_subset_of(requested) {
+            return Err(LoaderError::CapabilityNotRequested);
+        }
+        Ok(requested.intersection(granted))
     }
 
     pub fn manifests(&self) -> impl Iterator<Item = &ModManifest> {
@@ -215,6 +240,7 @@ mod tests {
             api: ModApiVersion::CURRENT,
             library: format!("mods/{id}.wasm"),
             dependencies: dependencies.iter().map(|s| (*s).into()).collect(),
+            requested_capabilities: ModCapabilities::NONE,
         }
     }
 
@@ -234,6 +260,26 @@ mod tests {
             }
             Ok(())
         }
+    }
+
+    #[test]
+    fn mod_permissions_default_to_denied_and_require_explicit_requested_grants() {
+        let mut registry = ModRegistry::new();
+        let mut package = manifest("builder", &[]);
+        package.requested_capabilities = ModCapabilities::WORLD_READ
+            .union(ModCapabilities::CONTENT_REGISTER);
+        registry.register_manifest(package).unwrap();
+
+        assert_eq!(registry.requested_capabilities("builder").unwrap(),
+            ModCapabilities::WORLD_READ.union(ModCapabilities::CONTENT_REGISTER));
+        assert_eq!(registry.resolve_capabilities("builder", ModCapabilities::NONE),
+            Ok(ModCapabilities::NONE));
+        assert_eq!(registry.resolve_capabilities("builder", ModCapabilities::WORLD_READ),
+            Ok(ModCapabilities::WORLD_READ));
+        assert_eq!(registry.resolve_capabilities("builder", ModCapabilities::STORAGE_WRITE),
+            Err(LoaderError::CapabilityNotRequested));
+        assert_eq!(registry.resolve_capabilities("missing", ModCapabilities::NONE),
+            Err(LoaderError::UnknownMod));
     }
 
     #[test]
