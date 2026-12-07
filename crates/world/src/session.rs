@@ -85,8 +85,7 @@ impl WorldSession {
         storage: &mut S,
     ) -> Result<Self, WorldSessionOpenError<<S as GenerationWorldStorage>::Error>>
     where
-        S: GenerationWorldStorage
-            + WorldStorage<Error = <S as GenerationWorldStorage>::Error>,
+        S: GenerationWorldStorage + WorldStorage<Error = <S as GenerationWorldStorage>::Error>,
     {
         let opened = GenerationWorldStorage::with_transaction(storage, |storage| {
             let manifest_bytes = storage
