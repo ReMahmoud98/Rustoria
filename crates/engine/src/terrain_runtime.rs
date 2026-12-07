@@ -13,8 +13,9 @@ use rustoria_renderer::{
 };
 use rustoria_world::{
     Block, BlockEditError, BlockEditImpact, BlockEditResult, ChunkLifecycle, ChunkPosition,
-    ChunkStreamingManager, ChunkTopologyImpact, GenerationJob, StreamingConfig,
-    TerrainGenerationError, TerrainGenerator, World, WorldPersistenceError, WorldStorage,
+    ChunkStreamingManager, ChunkTopologyImpact, GenerationJob, StreamingConfig, TerrainConfig,
+    TerrainConfigError, TerrainGenerationError, TerrainGenerator, World, WorldPersistenceError,
+    WorldStorage,
 };
 
 use crate::{
@@ -83,6 +84,14 @@ pub struct TerrainMemoryStats {
     pub meshes: usize,
 }
 
+/// Why a persisted world could not be attached to a fresh terrain runtime.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TerrainRestoreError {
+    RuntimeNotEmpty,
+    TooManyChunks { found: usize, maximum: usize },
+    TrackingFailed { position: ChunkPosition },
+}
+
 /// Why a runtime block edit could not be safely applied.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum TerrainEditError {
@@ -136,10 +145,28 @@ pub struct TerrainRuntime {
 
 impl TerrainRuntime {
     pub fn new(seed: u64, config: StreamingConfig, mesh_budget: usize) -> Self {
-        let config = config.normalized();
-        let mesh_capacity = config.max_loaded_chunks.saturating_mul(5);
+        Self::with_generator(TerrainGenerator::new(seed), config, mesh_budget)
+    }
+
+    /// Creates a runtime using the exact terrain algorithm settings stored in
+    /// the world's metadata. Invalid metadata is rejected before workers start.
+    pub fn new_with_terrain_config(
+        seed: u64,
+        terrain_config: TerrainConfig,
+        config: StreamingConfig,
+        mesh_budget: usize,
+    ) -> Result<Self, TerrainConfigError> {
+        let generator = TerrainGenerator::with_config(seed, terrain_config)?;
+        Ok(Self::with_generator(generator, config, mesh_budget))
+    }
+
+    fn with_generator(
+        generator: TerrainGenerator,
+        config: StreamingConfig,
+        mesh_budget: usize,
+    ) -> Self {
         Self {
-            generation_workers: GenerationWorkerPool::new(TerrainGenerator::new(seed)),
+            generation_workers: GenerationWorkerPool::new(generator),
             generation_jobs_in_flight: HashSet::with_capacity(
                 MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS,
             ),
@@ -222,6 +249,54 @@ impl TerrainRuntime {
 
     pub fn set_mesh_budget(&mut self, budget: usize) {
         self.mesh_budget = budget;
+    }
+
+    /// Attaches a fully decoded persisted world before the first runtime tick.
+    /// Restored chunks become resident and their meshes are queued for rebuilding.
+    pub fn restore_world(
+        &mut self,
+        world: World,
+        center: ChunkPosition,
+    ) -> Result<(), TerrainRestoreError> {
+        if self.world.chunk_count() != 0 || self.streaming.tracked_count() != 0 {
+            return Err(TerrainRestoreError::RuntimeNotEmpty);
+        }
+        let count = world.chunk_count();
+        let maximum = self.streaming.config().max_loaded_chunks;
+        if count > maximum {
+            return Err(TerrainRestoreError::TooManyChunks {
+                found: count,
+                maximum,
+            });
+        }
+
+        let positions = world.chunk_positions();
+        for position in &positions {
+            if !self.streaming.restore_resident(*position, center) {
+                return Err(TerrainRestoreError::TrackingFailed {
+                    position: *position,
+                });
+            }
+        }
+
+        for position in &positions {
+            self.mesh_queue.enqueue(*position);
+            for neighbor in [
+                position.x.checked_sub(1).map(|x| ChunkPosition { x, z: position.z }),
+                position.x.checked_add(1).map(|x| ChunkPosition { x, z: position.z }),
+                position.z.checked_sub(1).map(|z| ChunkPosition { x: position.x, z }),
+                position.z.checked_add(1).map(|z| ChunkPosition { x: position.x, z }),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if world.get_chunk(neighbor).is_some() {
+                    self.mesh_queue.enqueue(neighbor);
+                }
+            }
+        }
+        self.world = world;
+        Ok(())
     }
 
     pub fn world(&self) -> &World {
