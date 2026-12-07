@@ -202,10 +202,7 @@ impl GameplayController {
             };
             interaction = match intent {
                 InteractionIntent::Mine => Some(
-                    match self
-                        .session
-                        .mine_target_in(world, MAX_INTERACTION_DISTANCE)
-                    {
+                    match self.session.mine_target_in(world, MAX_INTERACTION_DISTANCE) {
                         Ok(block) => InteractionResult::Success(InteractionOutcome::Mined(block)),
                         Err(error) => InteractionResult::Failed(InteractionFailure::Mine(error)),
                     },
