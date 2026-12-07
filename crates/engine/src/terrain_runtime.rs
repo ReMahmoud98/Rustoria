@@ -84,7 +84,7 @@ pub struct TerrainMemoryStats {
 }
 
 /// Why a runtime block edit could not be safely applied.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Debug, PartialEq)]
 pub enum TerrainEditError {
     Block(BlockEditError),
     Session(WorldSessionError<()>),
@@ -545,9 +545,27 @@ impl TerrainRuntime {
         self.full_mesh_rescan_positions.clear();
         self.session.world()
             .chunk_positions_into(&mut self.full_mesh_rescan_positions);
+        self.full_mesh_rescan_positions.retain(|position| {
+            matches!(
+                self.streaming.lifecycle(*position),
+                Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident | ChunkLifecycle::Dirty)
+            )
+        });
         self.full_mesh_rescan_positions
             .sort_unstable_by_key(|position| (position.x, position.z));
         self.full_mesh_rescan_cursor = 0;
+    }
+
+    /// Drops derived CPU mesh state without touching authoritative chunk data.
+    fn evict_transient_mesh(&mut self, position: ChunkPosition) {
+        self.bump_mesh_epoch(position);
+        self.mesh_queue.remove(position);
+        let has_in_flight_mesh = self.mesh_jobs_in_flight.contains_key(&position);
+        self.meshes.remove(&position);
+        self.mesh_revisions.remove(&position);
+        if !has_in_flight_mesh {
+            self.mesh_epochs.remove(&position);
+        }
     }
 
     fn fill_mesh_queue_from_full_rescan(&mut self) {
@@ -592,15 +610,7 @@ impl TerrainRuntime {
             if !self.streaming.begin_eviction(position) {
                 continue;
             }
-            self.bump_mesh_epoch(position);
-            let had_in_flight_mesh = self.mesh_jobs_in_flight.contains_key(&position);
-            let impact = rustoria_world::ChunkTopologyImpact::default();
-            self.meshes.remove(&position);
-            self.mesh_revisions.remove(&position);
-            self.enqueue_topology_impact(impact);
-            if !had_in_flight_mesh {
-                self.mesh_epochs.remove(&position);
-            }
+            self.evict_transient_mesh(position);
             if self.streaming.finish_eviction(position) {
                 evicted += 1;
             }
@@ -654,15 +664,7 @@ impl TerrainRuntime {
             if !self.streaming.begin_eviction(position) {
                 break;
             }
-            self.bump_mesh_epoch(position);
-            let had_in_flight_mesh = self.mesh_jobs_in_flight.contains_key(&position);
-            let (_, impact) = self.session.world().remove_chunk_with_impact(position);
-            self.meshes.remove(&position);
-            self.mesh_revisions.remove(&position);
-            self.enqueue_topology_impact(impact);
-            if !had_in_flight_mesh {
-                self.mesh_epochs.remove(&position);
-            }
+            self.evict_transient_mesh(position);
             if !self.streaming.finish_eviction(position) {
                 break;
             }
@@ -696,9 +698,21 @@ impl TerrainRuntime {
             match completed.result {
                 Ok(chunk) => {
                     if self.streaming.complete_generation(&job) {
-                        let impact = self.session.insert_chunk_with_impact(chunk).map_err(TerrainEditError::Session)?;
-                        self.enqueue_topology_impact(impact);
-                        generated_chunks += 1;
+                        match self.session.insert_chunk_with_impact(chunk) {
+                            Ok(impact) => {
+                                self.enqueue_topology_impact(impact);
+                                generated_chunks += 1;
+                            }
+                            Err(_) => {
+                                // The authoritative session enforces the snapshot
+                                // chunk cap. Release this transient tracking slot;
+                                // never discard or replace existing world data.
+                                if self.streaming.begin_eviction(position) {
+                                    self.streaming.finish_eviction(position);
+                                }
+                                failed_chunks += 1;
+                            }
+                        }
                     } else if self.streaming.lifecycle(position)
                         == Some(ChunkLifecycle::CancelPending)
                     {
@@ -743,6 +757,22 @@ impl TerrainRuntime {
         // Popping from the end here would reverse the priority of each batch.
         for job in self.generation_job_scratch.drain(..) {
             let position = job.request.position;
+            // Re-entering a previously visited area reuses its authoritative
+            // chunk. Only transient streaming/mesh state was evicted.
+            if self.session.world().get_chunk(position).is_some() {
+                if self.streaming.complete_generation(&job) {
+                    self.streaming.mark_resident(position);
+                    if !self.meshes.contains_key(&position) {
+                        self.enqueue_mesh_positions([position]);
+                    }
+                } else if self.streaming.lifecycle(position)
+                    == Some(ChunkLifecycle::CancelPending)
+                {
+                    self.streaming.finish_cancelled_job(&job);
+                    cancelled_chunks += 1;
+                }
+                continue;
+            }
             match self.generation_workers.try_submit(job) {
                 Ok(()) => {
                     self.generation_jobs_in_flight.insert(position);
@@ -781,9 +811,11 @@ impl TerrainRuntime {
                     .insert(position, self.next_mesh_revision);
                 self.streaming.mark_resident(position);
                 meshes_built += 1;
-            } else if self.session.world().get_chunk(position).is_some() {
-                // Epochs also reject a result from a chunk that was unloaded and
-                // reinserted with a coincidentally identical revision number.
+            } else if self.session.world().get_chunk(position).is_some()
+                && self.streaming.lifecycle(position).is_some()
+            {
+                // Requeue only while the chunk is still tracked for the active
+                // view. A stale result for an evicted mesh is simply discarded.
                 self.mesh_queue.enqueue(position);
             } else {
                 self.mesh_epochs.remove(&position);
@@ -796,8 +828,8 @@ impl TerrainRuntime {
         self.start_full_mesh_rescan_if_needed();
         self.fill_mesh_queue_from_full_rescan();
 
-        // Snapshot and submit a bounded number of jobs. The live World remains
-        // owned by this thread; workers receive cloned immutable chunk inputs.
+        // Snapshot and submit bounded jobs. The authoritative WorldSession
+        // remains owner-thread confined; workers receive immutable chunk copies.
         self.pending_mesh_scratch.clear();
         self.mesh_queue
             .drain_budget_into(self.mesh_budget, &mut self.pending_mesh_scratch);
