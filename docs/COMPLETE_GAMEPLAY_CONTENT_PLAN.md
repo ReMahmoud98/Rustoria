@@ -4,7 +4,7 @@
 
 Rustoria is a standalone voxel sandbox game, not a launcher. The long-term goal is a complete, playable survival/creative sandbox with familiar categories of gameplay systems: blocks, items, tools, recipes, inventory, containers, game modes, creatures, world generation, and polished interfaces.
 
-This is a feature-parity direction, not a promise to reproduce Minecraft's proprietary code, art, sounds, names, UI artwork, or other protected assets. Rustoria must use original implementations and original or properly licensed assets. Content definitions should be data-driven so the game can grow without hard-coding UI behavior.
+This is a feature-parity direction, not a promise to reproduce Minecraft's proprietary code, art, sounds, names, UI artwork, or other protected assets. Initial parity target: Minecraft Java 1.10.2-era survival/creative conventions, including a 256-block vertical world. Rustoria must use original implementations and original or properly licensed assets. Features traditionally delivered by mods are built-in permanent game systems, not installable extensions. Content definitions should be data-driven so the game can grow without hard-coding UI behavior.
 
 ## Implemented foundation in this batch
 
@@ -23,6 +23,7 @@ This is only the first data foundation. It is not yet a complete item set, inven
 ## System architecture target
 
 ### Content registry
+- All built-in blocks, items, entities, recipes, world-generation features, and gameplay systems ship as part of Rustoria. No modloader, plugin runtime, external mod packs, or mod profiles are planned.
 - Stable IDs must never be silently reassigned after save files are released.
 - Definitions include localization key, icon/texture asset key, category, maximum stack size, and behavior hooks/data.
 - Block items refer to block definitions; items that are not blocks remain valid inventory objects.
