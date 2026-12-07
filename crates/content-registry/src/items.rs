@@ -704,8 +704,12 @@ mod tests {
         let mut inventory = ContentInventory::new();
         let stick = key("rustoria:stick");
         let dirt = key("rustoria:dirt");
-        inventory.insert_registered(stick.clone(), 2, &content.items).unwrap();
-        inventory.insert_registered(dirt.clone(), 3, &content.items).unwrap();
+        inventory
+            .insert_registered(stick.clone(), 2, &content.items)
+            .unwrap();
+        inventory
+            .insert_registered(dirt.clone(), 3, &content.items)
+            .unwrap();
 
         inventory.remove_one_of(&stick).unwrap();
 
