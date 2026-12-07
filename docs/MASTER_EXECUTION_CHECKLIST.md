@@ -115,6 +115,7 @@
 - [x] Preserve player-state v1/v2 and world-metadata v1/v2/v3 decoding with zero-angle migration defaults.
 - [x] Expose persisted player pose, yaw-relative movement, and view-rotation updates through NativeTerrainSession and the owner-thread JNI bridge.
 - [ ] Connect Android touch-look input and camera matrices to the Rust-owned player rotation; integrate the bridge into the actual gameplay surface.
+- [ ] Replace eager full-snapshot chunk residency with manifest-backed chunk paging/carry-forward before expanding beyond the current 512-chunk save ceiling; unloading a clean chunk must not remove it from the committed world.
 
 - [ ] Establish a deterministic fixed-step simulation loop separated from rendering.
 - [ ] Connect Android lifecycle pause/resume, surface recreation, and app backgrounding to the Rust runtime safely.
