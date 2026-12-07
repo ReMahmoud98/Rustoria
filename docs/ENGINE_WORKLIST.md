@@ -799,6 +799,6 @@ Native crafting preview state: the owner-thread JNI bridge returns nine authorit
 ## Resource and mining progression
 - [x] Add stable block-drop overrides to the Rust item registry and route native content mining through them.
 - [x] Add raw coal/raw iron items, fingerprint coverage, and HUD labels.
-- [ ] Add tool classes and harvest-level requirements, then integrate durability into the stable inventory/save schema.
+- [ ] Apply harvest-level requirements to block drops and integrate per-instance durability into the stable inventory/save schema.
 - [ ] Add block hardness and hold-to-mine progress with bounded fixed-step updates.
 - [ ] Add furnace/smelting gameplay and resource-processing recipes.
