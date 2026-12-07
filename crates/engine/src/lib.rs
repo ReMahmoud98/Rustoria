@@ -332,8 +332,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSetPlayer
     yaw_degrees: jfloat,
     pitch_degrees: jfloat,
 ) -> jni::sys::jboolean {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
     session.set_player_view_rotation(yaw_degrees, pitch_degrees).is_ok() as jni::sys::jboolean
 }
 
@@ -345,8 +349,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerPos
     _class: JClass,
     handle: jni::sys::jlong,
 ) -> jfloatArray {
-    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
-    let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
     let pose = session.player_pose();
     let Ok(array) = env.new_float_array(pose.len() as jint) else { return std::ptr::null_mut(); };
     if env.set_float_array_region(&array, 0, &pose).is_err() {
@@ -367,9 +375,17 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeStepPlaye
     jump: jni::sys::jboolean,
     delta_seconds: jfloat,
 ) -> jni::sys::jboolean {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
-    let input = rustoria_world::PlayerMovementInput { strafe, forward, jump: jump != 0 };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    let input = rustoria_world::PlayerMovementInput {
+        strafe,
+        forward,
+        jump: jump != 0,
+    };
     session.step_player_movement(input, delta_seconds).is_ok() as jni::sys::jboolean
 }
 
