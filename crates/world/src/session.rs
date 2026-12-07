@@ -890,7 +890,7 @@ fn oak_leaf_drops_apple(seed: u64, x: i32, y: usize, z: i32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{TerrainConfig, WorldManifest};
+    use crate::{TerrainConfig, WorldFile, WorldManifest};
     use std::collections::HashMap;
 
     #[derive(Default)]
@@ -898,7 +898,34 @@ mod tests {
         manifest: Option<Vec<u8>>,
         metadata: HashMap<u64, Vec<u8>>,
         chunks: HashMap<(u64, ChunkPosition), Vec<u8>>,
+        legacy_metadata: Option<Vec<u8>>,
+        legacy_chunks: HashMap<ChunkPosition, Vec<u8>>,
         fail_commit: bool,
+    }
+
+    impl WorldStorage for MemoryStorage {
+        type Error = &'static str;
+
+        fn read(&mut self, file: WorldFile) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(match file {
+                WorldFile::Metadata => self.legacy_metadata.clone(),
+                WorldFile::Chunk(position) => self.legacy_chunks.get(&position).cloned(),
+            })
+        }
+
+        fn write_atomic(&mut self, file: WorldFile, bytes: &[u8]) -> Result<(), Self::Error> {
+            match file {
+                WorldFile::Metadata => self.legacy_metadata = Some(bytes.to_vec()),
+                WorldFile::Chunk(position) => {
+                    self.legacy_chunks.insert(position, bytes.to_vec());
+                }
+            }
+            Ok(())
+        }
+
+        fn list_chunks(&mut self) -> Result<Vec<ChunkPosition>, Self::Error> {
+            Ok(self.legacy_chunks.keys().copied().collect())
+        }
     }
 
     impl GenerationWorldStorage for MemoryStorage {
@@ -1043,6 +1070,61 @@ mod tests {
             )) if found == MAX_SNAPSHOT_CHUNKS + 1 && maximum == MAX_SNAPSHOT_CHUNKS
         ));
         assert_eq!(session.world().chunk_count(), MAX_SNAPSHOT_CHUNKS);
+    }
+
+    #[test]
+    fn open_imports_legacy_only_when_manifest_is_absent_and_commits_generation_one() {
+        let position = ChunkPosition { x: -2, z: 4 };
+        let mut legacy_chunk = Chunk::new(position);
+        assert!(legacy_chunk.set(1, 3, 2, Block::STONE));
+        let legacy_chunk_bytes = legacy_chunk.to_bytes().to_vec();
+        let legacy_metadata_bytes = metadata().to_bytes().to_vec();
+        let mut storage = MemoryStorage {
+            legacy_metadata: Some(legacy_metadata_bytes.clone()),
+            legacy_chunks: HashMap::from([(position, legacy_chunk_bytes.clone())]),
+            ..MemoryStorage::default()
+        };
+
+        let mut imported = WorldSession::open(&mut storage).unwrap();
+        assert_eq!(imported.committed_generation(), 0);
+        assert!(imported.is_dirty());
+        assert_eq!(imported.world().get_block(-31, 3, 66), Some(Block::STONE));
+
+        assert_eq!(imported.save(&mut storage), Ok(1));
+        assert_eq!(imported.committed_generation(), 1);
+        assert_eq!(storage.legacy_metadata, Some(legacy_metadata_bytes));
+        assert_eq!(storage.legacy_chunks.get(&position), Some(&legacy_chunk_bytes));
+
+        let reopened = WorldSession::open(&mut storage).unwrap();
+        assert_eq!(reopened.committed_generation(), 1);
+        assert_eq!(reopened.world().get_block(-31, 3, 66), Some(Block::STONE));
+    }
+
+    #[test]
+    fn open_prefers_manifest_and_never_falls_back_when_manifest_is_corrupt() {
+        let mut storage = MemoryStorage::default();
+        let mut session = session_with_edited_chunk();
+        session.save(&mut storage).unwrap();
+
+        // Add a valid but unrelated legacy world; a present manifest remains
+        // authoritative and must never silently select this fallback.
+        let legacy_position = ChunkPosition { x: 8, z: 8 };
+        let legacy_chunk = Chunk::new(legacy_position);
+        storage.legacy_metadata = Some(metadata().to_bytes().to_vec());
+        storage
+            .legacy_chunks
+            .insert(legacy_position, legacy_chunk.to_bytes().to_vec());
+
+        let reopened = WorldSession::open(&mut storage).unwrap();
+        assert_eq!(reopened.committed_generation(), 1);
+        assert_eq!(reopened.world().get_block(-1, 3, 33), Some(Block::STONE));
+        assert!(reopened.world().get_chunk(legacy_position).is_none());
+
+        storage.manifest = Some(vec![0xFF, 0x00, 0xA5]);
+        assert!(matches!(
+            WorldSession::open(&mut storage),
+            Err(WorldSessionOpenError::Manifest(_))
+        ));
     }
 
     #[test]
