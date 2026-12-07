@@ -701,5 +701,4 @@ mod tests {
         let pose = session.player_pose();
         assert_eq!(&pose[3..], &[45.0, -20.0]);
     }
-
 }
