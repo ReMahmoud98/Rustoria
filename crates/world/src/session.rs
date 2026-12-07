@@ -1092,7 +1092,10 @@ mod tests {
         assert_eq!(imported.save(&mut storage), Ok(1));
         assert_eq!(imported.committed_generation(), 1);
         assert_eq!(storage.legacy_metadata, Some(legacy_metadata_bytes));
-        assert_eq!(storage.legacy_chunks.get(&position), Some(&legacy_chunk_bytes));
+        assert_eq!(
+            storage.legacy_chunks.get(&position),
+            Some(&legacy_chunk_bytes)
+        );
 
         let reopened = WorldSession::open(&mut storage).unwrap();
         assert_eq!(reopened.committed_generation(), 1);
