@@ -622,3 +622,11 @@ The formatting and fixture corrections are now committed after that run. No subs
 - [ ] Preserve legacy world/player saves; unknown legacy external-content keys must fail closed and must never be silently replaced.
 
 **Validation status:** source edits are committed but not yet compiled or tested. No APK, emulator, or device test was started. The next validation checkpoint is after the catalogue is wired into engine startup and the active workspace references have been audited.
+
+
+## CI checkpoint — built-in catalogue integration (2026-12-07)
+
+- Run 1402 / commit 526bc0a: formatting, workspace check, and Clippy passed; the 23 content-registry tests passed.
+- The engine test suite reported 72 passed and one failure in the abrupt refresh-rate switch test. The test incorrectly expected NORMAL work budget before the eight-frame stability window had elapsed; its assertions now match the controller hysteresis (commit 611bddb).
+- Android JVM storage tests passed. ARMv7 and x86_64 native ABI checks passed without APK packaging. The smoke APK job remained skipped.
+- A new CI run for the corrected test is pending; do not treat the complete Rust test suite as green until it finishes.
