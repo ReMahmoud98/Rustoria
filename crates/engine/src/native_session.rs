@@ -10,7 +10,8 @@ use rustoria_content_registry::BlockRegistry;
 use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{
-    commit_snapshot, Block, BlockEditResult, ChunkPosition, GenerationWorldStorage,
+    commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
+    GenerationWorldStorage,
     SnapshotCommitError, StreamingConfig, TerrainConfigError, WorldManifest, WorldMetadata,
     WorldSnapshot,
 };
@@ -290,11 +291,27 @@ impl NativeTerrainSession {
     pub fn commit_current_world<S: GenerationWorldStorage>(
         &mut self,
         storage: &mut S,
-        generation: u64,
         registry: &BlockRegistry,
     ) -> Result<WorldManifest, NativeGameplaySaveError<S::Error>> {
-        let metadata = self.metadata.clone();
-        self.commit_gameplay_save_snapshot(storage, generation, &metadata, registry)
+        let snapshot = self
+            .build_gameplay_save_snapshot(registry)
+            .map_err(NativeGameplaySaveError::Build)?;
+        let saved_revisions: Vec<_> = snapshot
+            .chunks
+            .iter()
+            .filter_map(|(position, _)| {
+                self.runtime
+                    .world()
+                    .get_chunk(*position)
+                    .map(|chunk| (*position, chunk.revision()))
+            })
+            .collect();
+        let manifest =
+            commit_next_snapshot(storage, &snapshot).map_err(NativeGameplaySaveError::Commit)?;
+        for (position, revision) in saved_revisions {
+            self.runtime.mark_chunk_saved_if_revision_matches(position, revision);
+        }
+        Ok(manifest)
     }
 
     pub fn gameplay_report_state(&self) -> (u64, rustoria_gameplay::PlayerState) {
