@@ -78,10 +78,14 @@ impl ContentInventory {
         self.slots.clone()
     }
 
-    pub const fn selected_hotbar(&self) -> usize { self.selected_hotbar as usize }
+    pub const fn selected_hotbar(&self) -> usize {
+        self.selected_hotbar as usize
+    }
 
     pub fn select_hotbar(&mut self, slot: usize) -> bool {
-        if slot >= 9 { return false; }
+        if slot >= 9 {
+            return false;
+        }
         self.selected_hotbar = slot as u8;
         true
     }
@@ -91,18 +95,28 @@ impl ContentInventory {
         selected_hotbar: usize,
         registry: &ItemRegistry,
     ) -> Result<Self, ItemRegistryError> {
-        if selected_hotbar >= 9 { return Err(ItemRegistryError::InvalidHotbar); }
+        if selected_hotbar >= 9 {
+            return Err(ItemRegistryError::InvalidHotbar);
+        }
         for stack in slots.iter().flatten() {
-            let definition = registry.item(&stack.item).ok_or(ItemRegistryError::UnknownItem)?;
+            let definition = registry
+                .item(&stack.item)
+                .ok_or(ItemRegistryError::UnknownItem)?;
             if stack.count == 0 || stack.count > definition.max_stack {
                 return Err(ItemRegistryError::InvalidStack);
             }
         }
-        Ok(Self { slots, selected_hotbar: selected_hotbar as u8 })
+        Ok(Self {
+            slots,
+            selected_hotbar: selected_hotbar as u8,
+        })
     }
 
     pub fn insert_registered(
-        &mut self, item: ContentKey, count: u16, registry: &ItemRegistry,
+        &mut self,
+        item: ContentKey,
+        count: u16,
+        registry: &ItemRegistry,
     ) -> Result<(), ItemRegistryError> {
         let definition = registry.item(&item).ok_or(ItemRegistryError::UnknownItem)?;
         self.insert(item, count, definition.max_stack)
@@ -118,29 +132,51 @@ impl ContentInventory {
         let mut result = Self::new();
         result.selected_hotbar = selected_hotbar as u8;
         for (index, (block, count)) in slots.into_iter().enumerate() {
-            if count == 0 && block.is_air() { continue; }
-            if count == 0 { return Err(ItemRegistryError::InvalidStack); }
-            let block_key = blocks.key_for(block).ok_or(ItemRegistryError::UnknownItem)?;
-            let item_key = items.item_key_for_block(block_key).ok_or(ItemRegistryError::UnknownItem)?;
+            if count == 0 && block.is_air() {
+                continue;
+            }
+            if count == 0 {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            let block_key = blocks
+                .key_for(block)
+                .ok_or(ItemRegistryError::UnknownItem)?;
+            let item_key = items
+                .item_key_for_block(block_key)
+                .ok_or(ItemRegistryError::UnknownItem)?;
             let definition = items.item(item_key).ok_or(ItemRegistryError::UnknownItem)?;
-            if count > definition.max_stack { return Err(ItemRegistryError::InvalidStack); }
-            result.slots[index] = Some(CraftingStack { item: item_key.clone(), count });
+            if count > definition.max_stack {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            result.slots[index] = Some(CraftingStack {
+                item: item_key.clone(),
+                count,
+            });
         }
         Ok(result)
     }
 
     pub fn to_block_slots(
-        &self, blocks: &BlockRegistry, items: &ItemRegistry,
+        &self,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
     ) -> Result<([(Block, u16); CRAFTING_INVENTORY_SLOTS], usize), ItemRegistryError> {
         let mut result = [(Block::AIR, 0); CRAFTING_INVENTORY_SLOTS];
         for (index, stack) in self.slots.iter().enumerate() {
             if let Some(stack) = stack {
-                let definition = items.item(&stack.item).ok_or(ItemRegistryError::UnknownItem)?;
+                let definition = items
+                    .item(&stack.item)
+                    .ok_or(ItemRegistryError::UnknownItem)?;
                 if stack.count == 0 || stack.count > definition.max_stack {
                     return Err(ItemRegistryError::InvalidStack);
                 }
-                let block_key = definition.block_key.as_ref().ok_or(ItemRegistryError::NonBlockItem)?;
-                let block = blocks.get(block_key).ok_or(ItemRegistryError::UnknownItem)?;
+                let block_key = definition
+                    .block_key
+                    .as_ref()
+                    .ok_or(ItemRegistryError::NonBlockItem)?;
+                let block = blocks
+                    .get(block_key)
+                    .ok_or(ItemRegistryError::UnknownItem)?;
                 result[index] = (block.runtime_id, stack.count);
             }
         }
@@ -225,7 +261,11 @@ impl ItemRegistry {
             return Err(ItemRegistryError::DuplicateItem);
         }
         if let Some(block_key) = definition.block_key.as_ref() {
-            if self.items.values().any(|item| item.block_key.as_ref() == Some(block_key)) {
+            if self
+                .items
+                .values()
+                .any(|item| item.block_key.as_ref() == Some(block_key))
+            {
                 return Err(ItemRegistryError::DuplicateBlockItem);
             }
         }
@@ -496,18 +536,20 @@ mod tests {
         assert_eq!(inventory, original_inventory);
     }
 
-
     #[test]
     fn block_inventory_bridge_uses_stable_item_keys_and_preserves_hotbar() {
         let content = crate::BaseGameContent::new();
         let mut slots = [(Block::AIR, 0); CRAFTING_INVENTORY_SLOTS];
         slots[0] = (Block::STONE, 12);
         slots[4] = (Block::DIRT, 3);
-        let inventory = ContentInventory::from_block_slots(slots, 4, &content.blocks, &content.items).unwrap();
+        let inventory =
+            ContentInventory::from_block_slots(slots, 4, &content.blocks, &content.items).unwrap();
         assert_eq!(inventory.slot(0).unwrap().item.as_str(), "rustoria:stone");
         assert_eq!(inventory.slot(4).unwrap().item.as_str(), "rustoria:dirt");
         assert_eq!(inventory.selected_hotbar(), 4);
-        let (restored, selected) = inventory.to_block_slots(&content.blocks, &content.items).unwrap();
+        let (restored, selected) = inventory
+            .to_block_slots(&content.blocks, &content.items)
+            .unwrap();
         assert_eq!(restored, slots);
         assert_eq!(selected, 4);
     }
@@ -516,19 +558,28 @@ mod tests {
     fn block_inventory_bridge_rejects_non_block_items_without_data_loss() {
         let content = crate::BaseGameContent::new();
         let mut inventory = ContentInventory::new();
-        inventory.insert_registered(key("rustoria:stick"), 2, &content.items).unwrap();
+        inventory
+            .insert_registered(key("rustoria:stick"), 2, &content.items)
+            .unwrap();
         assert_eq!(inventory.to_block_slots(&content.blocks, &content.items), Err(ItemRegistryError::NonBlockItem));
     }
 
     #[test]
     fn content_inventory_snapshot_validates_registry_and_stack_limits() {
         let content = crate::BaseGameContent::new();
-        let mut slots: [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS] = std::array::from_fn(|_| None);
-        slots[0] = Some(CraftingStack { item: key("rustoria:stick"), count: 4 });
+        let mut slots: [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS] =
+            std::array::from_fn(|_| None);
+        slots[0] = Some(CraftingStack {
+            item: key("rustoria:stick"),
+            count: 4,
+        });
         let restored = ContentInventory::from_snapshot(slots.clone(), 2, &content.items).unwrap();
         assert_eq!(restored.slot(0).unwrap().count, 4);
         assert_eq!(restored.selected_hotbar(), 2);
-        slots[0] = Some(CraftingStack { item: key("rustoria:missing"), count: 1 });
+        slots[0] = Some(CraftingStack {
+            item: key("rustoria:missing"),
+            count: 1,
+        });
         assert_eq!(ContentInventory::from_snapshot(slots, 2, &content.items), Err(ItemRegistryError::UnknownItem));
     }
 
