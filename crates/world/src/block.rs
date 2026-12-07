@@ -8,6 +8,8 @@ impl Block {
     pub const STONE: Self = Self(1);
     pub const DIRT: Self = Self(2);
     pub const GRASS: Self = Self(3);
+    pub const OAK_LOG: Self = Self(4);
+    pub const OAK_LEAVES: Self = Self(5);
 
     pub const fn is_air(self) -> bool {
         self.0 == 0
