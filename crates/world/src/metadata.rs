@@ -9,7 +9,9 @@ use crate::{
 };
 
 pub const WORLD_METADATA_SIZE: usize = 19;
+pub const WORLD_METADATA_WITH_CONTENT_SIZE: usize = 29;
 pub const WORLD_FORMAT_VERSION: u16 = 1;
+pub const WORLD_FORMAT_VERSION_WITH_CONTENT: u16 = 2;
 const MAGIC: [u8; 4] = *b"RSTW";
 
 /// Metadata required to recreate the world's terrain generator.
@@ -18,6 +20,8 @@ pub struct WorldMetadata {
     pub seed: u64,
     pub terrain_config: TerrainConfig,
     pub terrain_algorithm_version: u16,
+    /// Optional built-in catalogue identity. `None` denotes a legacy or unbound world.
+    pub content_fingerprint: Option<(u16, u64)>,
 }
 
 impl WorldMetadata {
@@ -36,6 +40,7 @@ impl WorldMetadata {
             seed,
             terrain_config,
             terrain_algorithm_version,
+            content_fingerprint: None,
         })
     }
 
@@ -44,25 +49,47 @@ impl WorldMetadata {
             seed,
             terrain_config: TerrainConfig::default(),
             terrain_algorithm_version: TERRAIN_ALGORITHM_VERSION,
+            content_fingerprint: None,
         }
     }
 
-    /// Encodes metadata as a fixed-size, little-endian byte record.
-    pub fn to_bytes(self) -> [u8; WORLD_METADATA_SIZE] {
-        let mut bytes = [0; WORLD_METADATA_SIZE];
+    /// Associates the save with a versioned built-in content catalogue.
+    /// Legacy metadata remains unbound until an explicit caller supplies a fingerprint.
+    pub fn with_content_fingerprint(mut self, version: u16, hash: u64) -> Self {
+        self.content_fingerprint = Some((version, hash));
+        self
+    }
+
+    /// Encodes metadata as a little-endian record. Unbound worlds retain the
+    /// original 19-byte v1 representation; bound worlds use the 29-byte v2 form.
+    pub fn to_bytes(self) -> Vec<u8> {
+        let mut bytes = vec![0; if self.content_fingerprint.is_some() {
+            WORLD_METADATA_WITH_CONTENT_SIZE
+        } else {
+            WORLD_METADATA_SIZE
+        }];
         bytes[0..4].copy_from_slice(&MAGIC);
-        bytes[4..6].copy_from_slice(&WORLD_FORMAT_VERSION.to_le_bytes());
+        let format_version = if self.content_fingerprint.is_some() {
+            WORLD_FORMAT_VERSION_WITH_CONTENT
+        } else {
+            WORLD_FORMAT_VERSION
+        };
+        bytes[4..6].copy_from_slice(&format_version.to_le_bytes());
         bytes[6..8].copy_from_slice(&self.terrain_algorithm_version.to_le_bytes());
         bytes[8..16].copy_from_slice(&self.seed.to_le_bytes());
         bytes[16] = self.terrain_config.base_height;
         bytes[17] = self.terrain_config.amplitude;
         bytes[18] = self.terrain_config.cell_size;
+        if let Some((content_version, content_hash)) = self.content_fingerprint {
+            bytes[19..21].copy_from_slice(&content_version.to_le_bytes());
+            bytes[21..29].copy_from_slice(&content_hash.to_le_bytes());
+        }
         bytes
     }
 
-    /// Decodes and validates a metadata record without allocating.
+    /// Decodes both the original v1 record and the optional-fingerprint v2 record.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, WorldMetadataError> {
-        if bytes.len() != WORLD_METADATA_SIZE {
+        if bytes.len() != WORLD_METADATA_SIZE && bytes.len() != WORLD_METADATA_WITH_CONTENT_SIZE {
             return Err(WorldMetadataError::InvalidLength {
                 expected: WORLD_METADATA_SIZE,
                 actual: bytes.len(),
@@ -73,9 +100,15 @@ impl WorldMetadata {
         }
 
         let format_version = u16::from_le_bytes([bytes[4], bytes[5]]);
-        if format_version != WORLD_FORMAT_VERSION {
-            return Err(WorldMetadataError::UnsupportedFormatVersion {
-                found: format_version,
+        let expected_len = match format_version {
+            WORLD_FORMAT_VERSION => WORLD_METADATA_SIZE,
+            WORLD_FORMAT_VERSION_WITH_CONTENT => WORLD_METADATA_WITH_CONTENT_SIZE,
+            found => return Err(WorldMetadataError::UnsupportedFormatVersion { found }),
+        };
+        if bytes.len() != expected_len {
+            return Err(WorldMetadataError::InvalidLength {
+                expected: expected_len,
+                actual: bytes.len(),
             });
         }
 
@@ -96,7 +129,16 @@ impl WorldMetadata {
             amplitude: bytes[17],
             cell_size: bytes[18],
         };
-        Self::new_with_algorithm_version(seed, terrain_config, terrain_version)
+        let mut metadata = Self::new_with_algorithm_version(seed, terrain_config, terrain_version)?;
+        if format_version == WORLD_FORMAT_VERSION_WITH_CONTENT {
+            let content_version = u16::from_le_bytes([bytes[19], bytes[20]]);
+            let content_hash = u64::from_le_bytes([
+                bytes[21], bytes[22], bytes[23], bytes[24], bytes[25], bytes[26], bytes[27],
+                bytes[28],
+            ]);
+            metadata.content_fingerprint = Some((content_version, content_hash));
+        }
+        Ok(metadata)
     }
 }
 
@@ -225,6 +267,38 @@ mod tests {
             Err(WorldMetadataError::InvalidTerrainConfig(
                 TerrainConfigError::HeightRangeOutOfBounds { .. }
             ))
+        ));
+    }
+
+ 
+    #[test]
+    fn content_fingerprint_uses_v2_and_round_trips_without_changing_legacy_v1() {
+        let legacy = WorldMetadata::default_for_seed(7);
+        assert_eq!(legacy.to_bytes().len(), WORLD_METADATA_SIZE);
+        assert_eq!(WorldMetadata::from_bytes(&legacy.to_bytes()), Ok(legacy));
+
+        let bound = legacy.with_content_fingerprint(3, 0x1234_5678_9abc_def0);
+        let encoded = bound.to_bytes();
+        assert_eq!(encoded.len(), WORLD_METADATA_WITH_CONTENT_SIZE);
+        assert_eq!(
+            WorldMetadata::from_bytes(&encoded).unwrap().content_fingerprint,
+            Some((3, 0x1234_5678_9abc_def0))
+        );
+    }
+
+    #[test]
+    fn v2_requires_its_full_record_and_v1_rejects_trailing_fingerprint_bytes() {
+        let bound = WorldMetadata::default_for_seed(8).with_content_fingerprint(1, 99);
+        let encoded = bound.to_bytes();
+        assert!(matches!(
+            WorldMetadata::from_bytes(&encoded[..WORLD_METADATA_SIZE]),
+            Err(WorldMetadataError::InvalidLength { .. })
+        ));
+        let mut legacy_with_trailing = WorldMetadata::default_for_seed(8).to_bytes();
+        legacy_with_trailing.extend_from_slice(&[0; 10]);
+        assert!(matches!(
+            WorldMetadata::from_bytes(&legacy_with_trailing),
+            Err(WorldMetadataError::InvalidLength { .. })
         ));
     }
 
