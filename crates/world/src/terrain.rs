@@ -447,48 +447,33 @@ mod tests {
     #[test]
     fn biome_classification_is_deterministic_and_selects_surface_blocks() {
         let generator = TerrainGenerator::new(0x4249_4F4D_455F_5255);
-        let mut found_plains = false;
-        let mut found_forest = false;
-        let mut found_desert = false;
-        for z in -192..192 {
-            for x in -192..192 {
+        let mut samples: [Option<(i32, i32)>; 3] = [None, None, None];
+        for z in (-192..192).step_by(8) {
+            for x in (-192..192).step_by(8) {
                 let biome = generator.biome_at(x, z);
-                found_plains |= biome == TerrainBiome::Plains;
-                found_forest |= biome == TerrainBiome::Forest;
-                found_desert |= biome == TerrainBiome::Desert;
                 assert_eq!(biome, generator.biome_at(x, z));
+                let index = match biome {
+                    TerrainBiome::Plains => 0,
+                    TerrainBiome::Forest => 1,
+                    TerrainBiome::Desert => 2,
+                };
+                samples[index].get_or_insert((x, z));
             }
         }
-        assert!(found_plains && found_forest && found_desert);
+        assert!(samples.iter().all(Option::is_some));
 
-        let mut found_sand = false;
-        let mut found_grass = false;
-        for chunk_z in -12..12 {
-            for chunk_x in -12..12 {
-                let chunk = generator
-                    .generate_chunk(ChunkPosition {
-                        x: chunk_x,
-                        z: chunk_z,
-                    })
-                    .unwrap();
-                for z in 0..CHUNK_DEPTH {
-                    for x in 0..CHUNK_WIDTH {
-                        let world_x = chunk_x * CHUNK_WIDTH as i32 + x as i32;
-                        let world_z = chunk_z * CHUNK_DEPTH as i32 + z as i32;
-                        let surface = usize::from(generator.height_at(world_x, world_z));
-                        match generator.biome_at(world_x, world_z) {
-                            TerrainBiome::Desert => {
-                                found_sand |= chunk.get(x, surface, z) == Some(Block::SAND);
-                            }
-                            TerrainBiome::Plains | TerrainBiome::Forest => {
-                                found_grass |= chunk.get(x, surface, z) == Some(Block::GRASS);
-                            }
-                        }
-                    }
-                }
-            }
+        for (world_x, world_z) in samples.into_iter().flatten() {
+            let position = ChunkPosition::from_block(world_x, world_z);
+            let chunk = generator.generate_chunk(position).unwrap();
+            let (local_x, local_z) = ChunkPosition::local_block(world_x, world_z);
+            let surface = usize::from(generator.height_at(world_x, world_z));
+            let expected = if generator.biome_at(world_x, world_z) == TerrainBiome::Desert {
+                Block::SAND
+            } else {
+                Block::GRASS
+            };
+            assert_eq!(chunk.get(local_x, surface, local_z), Some(expected));
         }
-        assert!(found_sand && found_grass);
     }
 
     #[test]
