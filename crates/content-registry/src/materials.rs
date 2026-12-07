@@ -92,6 +92,9 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
         "rustoria:block_leaves",
         "rustoria:block_coal_ore",
         "rustoria:block_iron_ore",
+        "rustoria:item_wooden_pickaxe",
+        "rustoria:item_stone_pickaxe",
+        "rustoria:item_iron_pickaxe",
     ];
     for value in texture_keys {
         let key = ContentKey::new(value).map_err(|_| MaterialError::UnknownTexture)?;
