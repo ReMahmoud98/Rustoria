@@ -102,6 +102,12 @@ impl BlockRegistry {
             .insert_builtin("rustoria:leaves", Block::LEAVES, true, false, 0)
             .expect("builtin IDs are unique");
         registry
+            .insert_builtin("rustoria:coal_ore", Block::COAL_ORE, true, true, 0)
+            .expect("builtin IDs are unique");
+        registry
+            .insert_builtin("rustoria:iron_ore", Block::IRON_ORE, true, true, 0)
+            .expect("builtin IDs are unique");
+        registry
     }
 
     fn insert_builtin(
