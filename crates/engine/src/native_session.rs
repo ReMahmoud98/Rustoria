@@ -691,7 +691,14 @@ mod tests {
         );
         let (loaded_metadata, restored) =
             NativeTerrainSession::load_committed_stable(&mut storage, &registry).unwrap();
-        assert_eq!(loaded_metadata, metadata);
+        let expected_fingerprint = session.content.fingerprint();
+        assert_eq!(
+            loaded_metadata,
+            metadata.with_content_fingerprint(
+                expected_fingerprint.version,
+                expected_fingerprint.hash,
+            )
+        );
         assert!(!restored.gameplay.session().has_embedded_world());
         assert_eq!(
             restored.gameplay.session().player().position,
