@@ -569,3 +569,16 @@ Commits: `cf2a19c`, `19b394a`, `342ddb7`, `243c8e8`, `dce3fb8`, and `edcaab1`.
 - Biome classification and placement remain deterministic across chunk generation order; this is source-authored coverage only, not a test result.
 
 Commits: `822f1fe`, `fc4329d`, `ffd5b98`, and `93b06fa`.
+
+
+### WASM module policy gate — 2026-12-07
+
+- Added a dependency-free WASM binary policy validator for registered mod modules. It enforces the WASM v1 header, bounded module/section sizes, section ordering, duplicate-section rejection, and bounded import counts.
+- Denies WASI and all non-`rustoria` imports; only the initial explicit host-function allowlist is accepted. Imported memories/tables/globals/tags are rejected.
+- Requires explicitly bounded linear memory (maximum 64 pages / 4 MiB), allows at most one bounded `funcref` table (maximum 1,024 elements), and rejects start functions.
+- Connected the validator to `ModRegistry::validate_module_binary`, which requires a registered manifest identity before checking a module.
+- This is a policy gate only. It does not execute WASM, validate function bodies with a full engine, meter instructions, or implement host-call capability grants. Runtime selection and integration remain open.
+
+Commits: `5f0dd37`, `58762dd`, `27160ad`, and `7f59b59`.
+
+No tests or builds were run.
