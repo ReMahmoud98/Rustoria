@@ -9,6 +9,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int MAX_PACKED_MESH_BYTES_PER_CHUNK = 1_500_000;
     private long handle;
     private Thread ownerThread;
+    private final java.nio.ByteBuffer gameplayState = java.nio.ByteBuffer
+            .allocateDirect(12 * Float.BYTES).order(java.nio.ByteOrder.nativeOrder());
 
     static {
         System.loadLibrary("rustoria_engine");
@@ -113,27 +115,30 @@ public final class NativeTerrainBridge implements AutoCloseable {
         }
     }
 
-    /** Advances Rust-owned player simulation against the streamed terrain world.
-     * Call only on the terrain session owner thread; no per-frame result array is allocated.
+    /** Advances Rust-owned gameplay and fills the reusable player/target state buffer.
+     * Buffer float offsets: position 0..2, yaw 3, pitch 4, tick 5, target 6..9,
+     * interaction 10, HUD flags 11. Call only on the session owner thread.
      */
-    public synchronized void gameplayFrame(float moveX, float moveY, float lookDx, float lookDy,
+    public synchronized java.nio.ByteBuffer gameplayFrame(
+            float moveX, float moveY, float lookDx, float lookDy,
             boolean jump, boolean mine, boolean place, boolean pausePressed,
             boolean inventoryPressed, boolean resumePressed, int hotbarSlot,
             float deltaSeconds) {
         requireOwnerThread();
-        nativeGameplayFrame(requireHandle(), moveX, moveY, lookDx, lookDy,
+        int result = nativeGameplayFrame(requireHandle(), moveX, moveY, lookDx, lookDy,
                 jump, mine, place, pausePressed, inventoryPressed, resumePressed,
-                hotbarSlot, deltaSeconds);
+                hotbarSlot, deltaSeconds, gameplayState);
+        return result == 1 ? gameplayState : null;
     }
 
     private static native long nativeCreate(long seed);
     private static native void nativeDestroy(long handle);
     private static native int nativeTick(long handle, int centerX, int centerZ,
             long frameIntervalNanos, long targetFrameNanos);
-    private static native void nativeGameplayFrame(long handle, float moveX, float moveY,
+    private static native int nativeGameplayFrame(long handle, float moveX, float moveY,
             float lookDx, float lookDy, boolean jump, boolean mine, boolean place,
             boolean pausePressed, boolean inventoryPressed, boolean resumePressed,
-            int hotbarSlot, float deltaSeconds);
+            int hotbarSlot, float deltaSeconds, java.nio.ByteBuffer stateOutput);
     private static native int nativeNextMeshUploadInto(long handle, int[] positionOut, java.nio.ByteBuffer output);
     private static native boolean nativeAcknowledgeMeshUpload(long handle, int x, int z);
     private static native boolean nativeReleaseMeshUpload(long handle, int x, int z);
