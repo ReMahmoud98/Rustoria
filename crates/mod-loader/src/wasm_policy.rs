@@ -141,7 +141,9 @@ fn parse_import_section(
     for _ in 0..count {
         let module = read_name(payload, &mut cursor)?;
         let name = read_name(payload, &mut cursor)?;
-        let kind = *payload.get(cursor).ok_or(WasmPolicyError::MalformedSection)?;
+        let kind = *payload
+            .get(cursor)
+            .ok_or(WasmPolicyError::MalformedSection)?;
         cursor += 1;
         if kind != 0 {
             // Imported memories, tables, globals and tags are not part of the
@@ -170,7 +172,9 @@ fn parse_table_section(
         return Err(WasmPolicyError::UnsupportedTable);
     }
     if count == 1 {
-        let element_type = *payload.get(cursor).ok_or(WasmPolicyError::MalformedSection)?;
+        let element_type = *payload
+            .get(cursor)
+            .ok_or(WasmPolicyError::MalformedSection)?;
         cursor += 1;
         if element_type != 0x70 {
             return Err(WasmPolicyError::UnsupportedTable);
@@ -321,8 +325,7 @@ mod tests {
             validate_wasm_module(&module(&[section(4, &[1])])),
             Err(WasmPolicyError::MalformedSection)
         );
-        let table = validate_wasm_module(&module(&[section(4, &[1, 0x70, 1, 1, 128, 8])]))
-            .unwrap();
+        let table = validate_wasm_module(&module(&[section(4, &[1, 0x70, 1, 1, 128, 8])])).unwrap();
         assert_eq!(table.table_max_elements, 1_024);
         assert_eq!(
             validate_wasm_module(&module(&[section(4, &[1, 0x70, 1, 1, 129, 8])])),
