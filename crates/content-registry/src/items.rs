@@ -2,7 +2,8 @@
 
 #![forbid(unsafe_code)]
 
-use crate::{ContentKey, MAX_CONTENT_KEY_LENGTH};
+use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH};
+use rustoria_world::Block;
 use std::collections::BTreeMap;
 
 pub const MAX_RECIPE_INGREDIENTS: usize = 9;
@@ -15,6 +16,8 @@ pub struct ItemDefinition {
     pub max_stack: u16,
     /// Stable namespaced key for an atlas region; renderer resolves UVs separately.
     pub texture_key: ContentKey,
+    /// Block represented by this item, when it is placeable.
+    pub block_key: Option<ContentKey>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -49,18 +52,22 @@ pub enum ItemRegistryError {
     TooManyIngredients,
     InventoryFull,
     EmptyGrid,
+    InvalidHotbar,
+    NonBlockItem,
 }
 
 /// Stable-key inventory for recipes and future modded items.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ContentInventory {
     slots: [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS],
+    selected_hotbar: u8,
 }
 
 impl Default for ContentInventory {
     fn default() -> Self {
         Self {
             slots: std::array::from_fn(|_| None),
+            selected_hotbar: 0,
         }
     }
 }
