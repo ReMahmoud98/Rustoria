@@ -53,7 +53,8 @@ pub use persistence::{
     save_world, WorldFile, WorldPersistenceError, WorldStorage,
 };
 pub use player::{
-    DamageKind, DamageOutcome, PlayerState, PlayerStateError, HOTBAR_SLOT_COUNT, MAX_HEALTH_MILLI,
+    DamageKind, DamageOutcome, PlayerMovementConfig, PlayerMovementError, PlayerMovementInput,
+    PlayerMovementOutcome, PlayerState, PlayerStateError, HOTBAR_SLOT_COUNT, MAX_HEALTH_MILLI,
     MAX_HUNGER, PLAYER_STATE_SIZE,
 };
 pub use save_queue::{
