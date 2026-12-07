@@ -336,7 +336,78 @@ impl NativeTerrainSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustoria_world::Chunk;
+    use rustoria_world::{load_committed_snapshot_with_player, Chunk};
+
+    #[derive(Default)]
+    struct MemoryGenerationStorage {
+        manifest: Option<Vec<u8>>,
+        metadata: HashMap<u64, Vec<u8>>,
+        chunks: HashMap<(u64, ChunkPosition), Vec<u8>>,
+        players: HashMap<u64, Vec<u8>>,
+    }
+
+    impl GenerationWorldStorage for MemoryGenerationStorage {
+        type Error = &'static str;
+
+        fn read_committed_manifest(&mut self) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.manifest.clone())
+        }
+
+        fn write_generation_metadata(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.metadata.insert(generation, bytes.to_vec());
+            Ok(())
+        }
+
+        fn read_generation_metadata(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.metadata.get(&generation).cloned())
+        }
+
+        fn write_generation_chunk(
+            &mut self,
+            generation: u64,
+            position: ChunkPosition,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.chunks.insert((generation, position), bytes.to_vec());
+            Ok(())
+        }
+
+        fn read_generation_chunk(
+            &mut self,
+            generation: u64,
+            position: ChunkPosition,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.chunks.get(&(generation, position)).cloned())
+        }
+
+        fn write_generation_player(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.players.insert(generation, bytes.to_vec());
+            Ok(())
+        }
+
+        fn read_generation_player(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.players.get(&generation).cloned())
+        }
+
+        fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
+            self.manifest = Some(bytes.to_vec());
+            Ok(())
+        }
+    }
 
     #[test]
     fn native_gameplay_uses_streamed_world_for_collision_mining_and_placement() {
@@ -435,6 +506,50 @@ mod tests {
             .map(|(_, bytes)| Chunk::from_bytes(bytes).unwrap())
             .unwrap();
         assert_eq!(saved_chunk.get(8, 41, 9), Some(Block::STONE));
+    }
+
+    #[test]
+    fn gameplay_generation_commit_reopens_runtime_world_and_player_state() {
+        let mut session = NativeTerrainSession::new(52);
+        for _ in 0..10_000 {
+            if session
+                .runtime
+                .world()
+                .get_chunk(ChunkPosition::default())
+                .is_some()
+            {
+                break;
+            }
+            session.tick(ChunkPosition::default());
+            std::thread::yield_now();
+        }
+        assert!(session
+            .runtime
+            .world()
+            .get_chunk(ChunkPosition::default())
+            .is_some());
+        session.runtime.set_block(8, 41, 9, Block::STONE).unwrap();
+
+        let metadata = WorldMetadata::default_for_seed(52);
+        let registry = BlockRegistry::new();
+        let mut storage = MemoryGenerationStorage::default();
+        session
+            .commit_gameplay_save_snapshot(&mut storage, 1, &metadata, &registry)
+            .unwrap();
+
+        assert_eq!(
+            session.runtime.world().chunk_is_dirty(ChunkPosition::default()),
+            Some(false)
+        );
+        let (loaded_metadata, chunks, player) =
+            load_committed_snapshot_with_player(&mut storage).unwrap();
+        assert_eq!(loaded_metadata, metadata);
+        assert!(player.is_some());
+        let restored_chunk = chunks
+            .iter()
+            .find(|chunk| chunk.position() == ChunkPosition::default())
+            .unwrap();
+        assert_eq!(restored_chunk.get(8, 41, 9), Some(Block::STONE));
     }
 
     #[test]
