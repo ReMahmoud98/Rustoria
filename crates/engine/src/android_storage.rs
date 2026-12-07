@@ -449,12 +449,11 @@ pub(crate) fn save_native_session<'local>(
     env: &mut JNIEnv<'local>,
     storage: JObject<'local>,
     session: &mut NativeTerrainSession,
-    generation: u64,
-) -> Result<(), String> {
+) -> Result<u64, String> {
     let mut backend = JniGenerationWorldStorage::new(env, storage);
     session
-        .commit_current_world(&mut backend, generation, &BlockRegistry::new())
-        .map(|_| ())
+        .commit_current_world(&mut backend, &BlockRegistry::new())
+        .map(|manifest| manifest.generation())
         .map_err(|error| format!("{error:?}"))
 }
 
