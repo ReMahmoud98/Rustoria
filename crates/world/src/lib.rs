@@ -62,8 +62,8 @@ pub use persistence::{
 pub use player::{
     DamageKind, DamageOutcome, PlayerMovementConfig, PlayerMovementError, PlayerMovementInput,
     PlayerMovementOutcome, PlayerState, PlayerStateError, EXHAUSTION_PER_HUNGER, HOTBAR_SLOT_COUNT,
-    LEGACY_PLAYER_STATE_SIZE, MAX_HEALTH_MILLI, MAX_HUNGER, PLAYER_STATE_SIZE,
-    PREVIOUS_PLAYER_STATE_SIZE, MAX_VIEW_PITCH_MILLIDEGREES, MAX_VIEW_YAW_MILLIDEGREES,
+    LEGACY_PLAYER_STATE_SIZE, MAX_HEALTH_MILLI, MAX_HUNGER, MAX_VIEW_PITCH_MILLIDEGREES,
+    MAX_VIEW_YAW_MILLIDEGREES, PLAYER_STATE_SIZE, PREVIOUS_PLAYER_STATE_SIZE,
 };
 pub use save_queue::{
     SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason, SaveRequestOutcome, WorldSaveKey,
