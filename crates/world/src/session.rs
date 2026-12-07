@@ -514,6 +514,20 @@ impl WorldSession {
             if !remainder.is_empty() {
                 return Err(WorldSessionError::InventoryFull);
             }
+            if block == Block::OAK_LEAVES && oak_leaf_drops_apple(self.metadata.seed, x, y, z) {
+                let apple = ItemStack::new(ItemId::APPLE, 1).map_err(|source| {
+                    WorldSessionError::Inventory(InventoryError::InvalidStack {
+                        slot: crate::PLAYER_INVENTORY_SLOTS,
+                        source,
+                    })
+                })?;
+                let remainder = inventory
+                    .insert(apple)
+                    .map_err(WorldSessionError::Inventory)?;
+                if !remainder.is_empty() {
+                    return Err(WorldSessionError::InventoryFull);
+                }
+            }
         }
 
         let outcome = self.edit_block(x, y, z, Block::AIR)?;
@@ -594,6 +608,18 @@ impl WorldSession {
         self.closed = true;
         Ok(generation)
     }
+}
+
+
+fn oak_leaf_drops_apple(seed: u64, x: i32, y: usize, z: i32) -> bool {
+    let mixed = seed
+        ^ u64::from(x as u32).wrapping_mul(0xD6E8_FEB8_6659_FD93)
+        ^ (y as u64).wrapping_mul(0xA5A3_56E4_27F8_862B)
+        ^ u64::from(z as u32).wrapping_mul(0x9E37_79B1_85EB_CA87);
+    let mut value = mixed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    ((value ^ (value >> 31)) & 0x0F) == 0
 }
 
 #[cfg(test)]
@@ -1338,4 +1364,58 @@ mod tests {
         assert_eq!(session.inventory().count_item(ItemId::OAK_LOG), 1);
         assert_eq!(session.inventory().count_item(ItemId::OAK_LEAVES), 1);
     }
+
+    #[test]
+    fn oak_leaf_breaking_can_produce_a_seeded_apple_drop() {
+        let seed = 123;
+        let (x, z) = (0..10_000_i32)
+            .map(|x| (x, 2))
+            .find(|(x, z)| oak_leaf_drops_apple(seed, *x, 5, *z))
+            .unwrap();
+        let rules =
+            WorldRules::new(crate::GameMode::Survival, crate::Difficulty::Normal, false).unwrap();
+        let metadata = WorldMetadata::new_with_rules(seed, TerrainConfig::default(), rules).unwrap();
+        let mut session = WorldSession::create(metadata);
+        session
+            .insert_chunk(Chunk::new(ChunkPosition::from_block(x, z)))
+            .unwrap();
+        session.edit_block(x, 5, z, Block::OAK_LEAVES).unwrap();
+
+        session.break_block_to_inventory(x, 5, z).unwrap();
+        assert_eq!(session.inventory().count_item(ItemId::OAK_LEAVES), 1);
+        assert_eq!(session.inventory().count_item(ItemId::APPLE), 1);
+    }
+
+    #[test]
+    fn full_inventory_rolls_back_leaf_and_apple_drops() {
+        let seed = 123;
+        let (x, z) = (0..10_000_i32)
+            .map(|x| (x, 2))
+            .find(|(x, z)| oak_leaf_drops_apple(seed, *x, 5, *z))
+            .unwrap();
+        let mut session = WorldSession::create(WorldMetadata::new(seed, TerrainConfig::default()).unwrap());
+        session
+            .insert_chunk(Chunk::new(ChunkPosition::from_block(x, z)))
+            .unwrap();
+        session.edit_block(x, 5, z, Block::OAK_LEAVES).unwrap();
+        let mut inventory = PlayerInventory::default();
+        for slot in 0..crate::PLAYER_INVENTORY_SLOTS {
+            inventory
+                .set(slot, ItemStack::new(ItemId::OAK_LEAVES, 64).unwrap())
+                .unwrap();
+        }
+        inventory
+            .set(0, ItemStack::new(ItemId::OAK_LEAVES, 63).unwrap())
+            .unwrap();
+        session.set_inventory(inventory).unwrap();
+
+        assert_eq!(
+            session.break_block_to_inventory(x, 5, z),
+            Err(WorldSessionError::InventoryFull)
+        );
+        assert_eq!(session.inventory(), inventory);
+        assert_eq!(session.world().get_block(x, 5, z), Some(Block::OAK_LEAVES));
+    }
+
+
 }
