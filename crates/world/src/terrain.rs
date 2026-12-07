@@ -304,16 +304,15 @@ mod tests {
 
     #[test]
     fn oak_tree_canopies_are_consistent_across_chunk_boundaries() {
-        let generator = TerrainGenerator::new(0x0A11_CE55);
-        let center = (15..=15)
-            .flat_map(|x| (0..CHUNK_DEPTH as i32).map(move |z| (x, z)))
-            .find(|(x, z)| is_oak_tree_candidate(generator.seed, *x, *z))
-            .unwrap_or_else(|| {
-                (0..2_000)
-                    .map(|offset| (15, offset))
-                    .find(|(x, z)| is_oak_tree_candidate(generator.seed, *x, *z))
-                    .expect("deterministic candidate exists in the search range")
-            });
+        let (seed, center) = (0..10_000_u64)
+            .find_map(|seed| {
+                (0..CHUNK_DEPTH as i32)
+                    .map(|z| (15, z))
+                    .find(|(x, z)| is_oak_tree_candidate(seed, *x, *z))
+                    .map(|center| (seed, center))
+            })
+            .unwrap();
+        let generator = TerrainGenerator::new(seed);
         let surface = usize::from(generator.height_at(center.0, center.1));
         let west = generator
             .generate_chunk(ChunkPosition { x: 0, z: 0 })
