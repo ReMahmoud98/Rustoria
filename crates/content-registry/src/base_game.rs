@@ -31,6 +31,11 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
             ItemDefinition {
                 max_stack: 64,
                 texture_key: key(texture),
+                block_key: if name == "planks" || name == "stick" {
+                    None
+                } else {
+                    Some(key(name))
+                },
             },
         )?;
     }
@@ -182,6 +187,13 @@ impl BaseGameContent {
             hash.write_key(key);
             hash.write_u16(item.max_stack);
             hash.write_key(&item.texture_key);
+            match &item.block_key {
+                Some(block_key) => {
+                    hash.write_u8(1);
+                    hash.write_key(block_key);
+                }
+                None => hash.write_u8(0),
+            }
         }
         for recipe in self.items.recipes() {
             hash.write_u8(5);
@@ -296,6 +308,7 @@ mod fingerprint_tests {
                 ItemDefinition {
                     max_stack: 1,
                     texture_key: key("block_stone"),
+                    block_key: None,
                 },
             )
             .unwrap();
