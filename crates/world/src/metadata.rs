@@ -427,5 +427,4 @@ mod tests {
         assert_eq!(migrated.player_state().exhaustion_milli(), 0);
         assert_eq!(migrated.seed, 2718);
     }
-
 }
