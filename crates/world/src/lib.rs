@@ -68,7 +68,7 @@ pub use save_queue::{
     SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason, SaveRequestOutcome, WorldSaveKey,
     WorldSaveQueue, MAX_SAVE_QUEUE_CAPACITY,
 };
-pub use session::{WorldSession, WorldSessionError, WorldSessionOpenError};
+pub use session::{WorldSaveSnapshot, WorldSession, WorldSessionError, WorldSessionOpenError};
 pub use streaming::{
     plan_chunk_requests, plan_chunk_requests_into, ChunkPriority, ChunkRequest, StreamingConfig,
     MAX_GENERATION_JOBS, MAX_LOADED_CHUNKS, MAX_STREAM_RADIUS, MAX_VIEW_DISTANCE,
