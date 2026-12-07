@@ -538,6 +538,18 @@ mod tests {
     }
 
     #[test]
+    fn mesh_queue_can_remove_pending_work_for_an_evicted_mesh() {
+        let mut queue = MeshBuildQueue::new(3);
+        let first = ChunkPosition { x: 1, z: 0 };
+        let second = ChunkPosition { x: 2, z: 0 };
+        assert!(queue.enqueue(first));
+        assert!(queue.enqueue(second));
+        assert!(queue.remove(first));
+        assert!(!queue.remove(first));
+        assert_eq!(queue.take_budget(3), vec![second]);
+    }
+
+    #[test]
     fn queue_overflow_requests_authoritative_full_rescan() {
         let mut queue = MeshBuildQueue::new(1);
         let first = ChunkPosition { x: 1, z: 0 };
