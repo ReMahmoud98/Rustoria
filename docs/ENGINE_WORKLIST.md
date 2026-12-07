@@ -626,7 +626,10 @@ The formatting and fixture corrections are now committed after that run. No subs
 
 ## CI checkpoint — built-in catalogue integration (2026-12-07)
 
-- Run 1402 / commit 526bc0a: formatting, workspace check, and Clippy passed; the 23 content-registry tests passed.
-- The engine test suite reported 72 passed and one failure in the abrupt refresh-rate switch test. The test incorrectly expected NORMAL work budget before the eight-frame stability window had elapsed; its assertions now match the controller hysteresis (commit 611bddb).
-- Android JVM storage tests passed. ARMv7 and x86_64 native ABI checks passed without APK packaging. The smoke APK job remained skipped.
-- A new CI run for the corrected test is pending; do not treat the complete Rust test suite as green until it finishes.
+- [x] Run 1406 / commit f0aec416: Rust formatting, workspace check, Clippy with warnings denied, and the full workspace test suite passed.
+- [x] Android JVM storage transaction tests and SAF instrumentation compilation passed.
+- [x] Android ARMv7 and x86_64 native engine builds passed; native ELF/JNI export verification passed.
+- [x] Android smoke APK remained skipped. No APK was packaged and no physical-device test was started.
+- [x] Corrected the refresh-rate hysteresis test to respect its eight-stable-frame ramp-up and corrected the metadata test to use an actually unsupported terrain algorithm version.
+
+**Current gate:** source/CI checkpoint is green. Gameplay remains an early engine prototype; built-in content still needs inventory unification, catalogue fingerprinting, broader recipes/tools/entities/biomes, and integration into the actual Android gameplay renderer/UI.
