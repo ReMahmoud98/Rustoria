@@ -24,6 +24,7 @@ pub enum WorldSessionOpenError<E> {
 #[derive(Debug, PartialEq)]
 pub enum WorldSessionError<E> {
     Closed,
+    StaleSaveSnapshot,
     GenerationExhausted,
     MissingCommittedManifest,
     Manifest(WorldManifestError),
@@ -59,10 +60,26 @@ pub struct WorldSession {
     world: World,
     committed_generation: u64,
     snapshot_dirty: bool,
+    session_revision: u64,
     closed: bool,
 }
 
+/// Immutable save payload captured on the world-session owner thread.
+/// It owns all bytes and can be committed by a background storage worker.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct WorldSaveSnapshot {
+    pub generation: u64,
+    pub session_revision: u64,
+    pub chunk_revisions: Vec<(ChunkPosition, u64)>,
+    pub snapshot: WorldSnapshot,
+}
+
 impl WorldSession {
+    fn mark_snapshot_dirty(&mut self) {
+        self.snapshot_dirty = true;
+        self.session_revision = self.session_revision.saturating_add(1);
+    }
+
     /// Starts a new unsaved world. The first successful save commits generation 1.
     pub fn create(metadata: WorldMetadata) -> Self {
         Self {
@@ -70,6 +87,7 @@ impl WorldSession {
             world: World::new(),
             committed_generation: 0,
             snapshot_dirty: true,
+            session_revision: 0,
             closed: false,
         }
     }
@@ -147,6 +165,7 @@ impl WorldSession {
             world,
             committed_generation: manifest.generation(),
             snapshot_dirty: false,
+            session_revision: 0,
             closed: false,
         })
     }
@@ -187,7 +206,7 @@ impl WorldSession {
         }
         self.metadata.set_player_state(player_state);
         self.metadata.set_rules(rules);
-        self.snapshot_dirty = true;
+        self.mark_snapshot_dirty();
         Ok(())
     }
 
@@ -203,7 +222,7 @@ impl WorldSession {
         }
         if self.metadata.inventory() != inventory {
             self.metadata.set_inventory(inventory);
-            self.snapshot_dirty = true;
+            self.mark_snapshot_dirty();
         }
         Ok(())
     }
@@ -223,7 +242,7 @@ impl WorldSession {
         }
         if current != rules {
             self.metadata.set_rules(rules);
-            self.snapshot_dirty = true;
+            self.mark_snapshot_dirty();
         }
         Ok(())
     }
@@ -244,7 +263,7 @@ impl WorldSession {
         if player_state != self.metadata.player_state() || rules != self.metadata.rules() {
             self.metadata.set_player_state(player_state);
             self.metadata.set_rules(rules);
-            self.snapshot_dirty = true;
+            self.mark_snapshot_dirty();
         }
         Ok(outcome)
     }
@@ -287,7 +306,7 @@ impl WorldSession {
         let dirty_before = self.world.dirty_chunk_count();
         let result = crate::save_dirty_chunks(storage, &mut self.world);
         if self.world.dirty_chunk_count() < dirty_before {
-            self.snapshot_dirty = true;
+            self.mark_snapshot_dirty();
         }
         result
     }
@@ -321,7 +340,7 @@ impl WorldSession {
             ));
         }
         let (_, impact) = self.world.insert_chunk_with_impact(chunk);
-        self.snapshot_dirty = true;
+        self.mark_snapshot_dirty();
         Ok(impact)
     }
 
@@ -344,7 +363,7 @@ impl WorldSession {
         }
         let (removed, impact) = self.world.remove_chunk_with_impact(position);
         if removed.is_some() {
-            self.snapshot_dirty = true;
+            self.mark_snapshot_dirty();
         }
         Ok((removed, impact))
     }
@@ -377,7 +396,7 @@ impl WorldSession {
             .set_block_with_impact(x, y, z, block)
             .map_err(WorldSessionError::WorldEdit)?;
         if matches!(result.outcome, BlockEditOutcome::Changed { .. }) {
-            self.snapshot_dirty = true;
+            self.mark_snapshot_dirty();
         }
         Ok(result)
     }
@@ -397,7 +416,7 @@ impl WorldSession {
             .map_err(WorldSessionError::Inventory)?;
         if inventory != before {
             self.metadata.set_inventory(inventory);
-            self.snapshot_dirty = true;
+            self.mark_snapshot_dirty();
         }
         Ok(remainder)
     }
@@ -420,7 +439,7 @@ impl WorldSession {
             .map_err(WorldSessionError::Inventory)?;
         if !removed.is_empty() {
             self.metadata.set_inventory(inventory);
-            self.snapshot_dirty = true;
+            self.mark_snapshot_dirty();
         }
         Ok(removed)
     }
@@ -443,7 +462,7 @@ impl WorldSession {
             .map_err(WorldSessionError::Inventory)?;
         if inventory != self.metadata.inventory() {
             self.metadata.set_inventory(inventory);
-            self.snapshot_dirty = true;
+            self.mark_snapshot_dirty();
         }
         Ok(())
     }
@@ -492,7 +511,7 @@ impl WorldSession {
             .respawn(position)
             .map_err(WorldSessionError::PlayerState)?;
         self.metadata.set_player_state(player_state);
-        self.snapshot_dirty = true;
+        self.mark_snapshot_dirty();
         Ok(())
     }
 
@@ -592,7 +611,7 @@ impl WorldSession {
             .map_err(WorldSessionError::Inventory)?;
         self.metadata.set_inventory(inventory);
         self.metadata.set_player_state(player_state);
-        self.snapshot_dirty = true;
+        self.mark_snapshot_dirty();
         Ok(())
     }
 
@@ -611,7 +630,7 @@ impl WorldSession {
         let output =
             crate::craft_once(&mut inventory, recipe).map_err(WorldSessionError::Crafting)?;
         self.metadata.set_inventory(inventory);
-        self.snapshot_dirty = true;
+        self.mark_snapshot_dirty();
         Ok(output)
     }
 
@@ -652,7 +671,7 @@ impl WorldSession {
         }
         if player_state != previous {
             self.metadata.set_player_state(player_state);
-            self.snapshot_dirty = true;
+            self.mark_snapshot_dirty();
         }
         Ok(outcome)
     }
@@ -701,7 +720,7 @@ impl WorldSession {
         let outcome = self.edit_block(x, y, z, block)?;
         if matches!(outcome, BlockEditOutcome::Changed { .. }) && !creative {
             self.metadata.set_inventory(inventory);
-            self.snapshot_dirty = true;
+            self.mark_snapshot_dirty();
         }
         Ok(outcome)
     }
@@ -776,17 +795,16 @@ impl WorldSession {
         let outcome = self.edit_block(x, y, z, Block::AIR)?;
         if matches!(outcome, BlockEditOutcome::Changed { .. }) && !creative {
             self.metadata.set_inventory(inventory);
-            self.snapshot_dirty = true;
+            self.mark_snapshot_dirty();
         }
         Ok(outcome)
     }
 
-    /// Commits a complete immutable generation and acknowledges chunks only after
-    /// the manifest commit succeeds. A failed commit leaves all dirty revisions dirty.
-    pub fn save<S: GenerationWorldStorage>(
-        &mut self,
-        storage: &mut S,
-    ) -> Result<u64, WorldSessionError<S::Error>> {
+    /// Captures a complete immutable save payload for background persistence.
+    /// A clean, already-committed session returns None.
+    pub fn prepare_save_snapshot(
+        &self,
+    ) -> Result<Option<WorldSaveSnapshot>, WorldSessionError<()>> {
         if self.closed {
             return Err(WorldSessionError::Closed);
         }
@@ -794,7 +812,7 @@ impl WorldSession {
             && !self.snapshot_dirty
             && self.world.dirty_chunk_count() == 0
         {
-            return Ok(self.committed_generation);
+            return Ok(None);
         }
         if self.world.chunk_count() > MAX_SNAPSHOT_CHUNKS {
             return Err(WorldSessionError::SnapshotBuild(
@@ -809,34 +827,59 @@ impl WorldSession {
             .checked_add(1)
             .filter(|value| *value <= MAX_WORLD_GENERATION)
             .ok_or(WorldSessionError::GenerationExhausted)?;
-
-        let revisions: Vec<(ChunkPosition, u64)> = self
-            .world
-            .chunk_positions()
-            .into_iter()
-            .filter_map(|position| {
-                self.world
-                    .get_chunk(position)
-                    .map(|chunk| (position, chunk.revision()))
-            })
+        let chunk_revisions = self.world.chunk_positions().into_iter()
+            .filter_map(|position| self.world.get_chunk(position)
+                .map(|chunk| (position, chunk.revision())))
             .collect();
         let snapshot = WorldSnapshot::from_world(&self.metadata, &self.world)
             .map_err(WorldSessionError::SnapshotBuild)?;
-        commit_snapshot(storage, generation, &snapshot)
-            .map_err(WorldSessionError::SnapshotCommit)?;
+        Ok(Some(WorldSaveSnapshot {
+            generation,
+            session_revision: self.session_revision,
+            chunk_revisions,
+            snapshot,
+        }))
+    }
 
-        // The session is mutably borrowed throughout the synchronous commit, so
-        // these revisions are still the exact snapshots that were persisted.
-        for (position, revision) in revisions {
-            if revision > 0 {
-                if let Some(chunk) = self.world.get_chunk_mut(position) {
-                    let _ = chunk.mark_saved(revision);
+    /// Acknowledges a committed snapshot. Stale completions are rejected, and
+    /// mutations made after capture remain dirty for the next generation.
+    pub fn acknowledge_saved_snapshot(&mut self, saved: &WorldSaveSnapshot) -> bool {
+        if self.closed || saved.generation != self.committed_generation.saturating_add(1) {
+            return false;
+        }
+        for (position, revision) in &saved.chunk_revisions {
+            if *revision > 0 {
+                if let Some(chunk) = self.world.get_chunk_mut(*position) {
+                    let _ = chunk.mark_saved(*revision);
                 }
             }
         }
-        self.committed_generation = generation;
-        self.snapshot_dirty = false;
-        Ok(generation)
+        self.committed_generation = saved.generation;
+        self.snapshot_dirty = self.session_revision != saved.session_revision;
+        true
+    }
+
+    /// Commits a complete immutable generation and acknowledges chunks only after
+    /// the manifest commit succeeds. A failed commit leaves all dirty revisions dirty.
+    pub fn save<S: GenerationWorldStorage>(
+        &mut self,
+        storage: &mut S,
+    ) -> Result<u64, WorldSessionError<S::Error>> {
+        let Some(saved) = self.prepare_save_snapshot()
+            .map_err(|error| match error {
+                WorldSessionError::Closed => WorldSessionError::Closed,
+                WorldSessionError::GenerationExhausted => WorldSessionError::GenerationExhausted,
+                WorldSessionError::SnapshotBuild(error) => WorldSessionError::SnapshotBuild(error),
+                _ => WorldSessionError::StaleSaveSnapshot,
+            })? else {
+            return Ok(self.committed_generation);
+        };
+        commit_snapshot(storage, saved.generation, &saved.snapshot)
+            .map_err(WorldSessionError::SnapshotCommit)?;
+        if !self.acknowledge_saved_snapshot(&saved) {
+            return Err(WorldSessionError::StaleSaveSnapshot);
+        }
+        Ok(saved.generation)
     }
 
     /// Saves pending edits first. On failure the session remains open and retryable.
