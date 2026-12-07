@@ -367,6 +367,30 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerPos
     array.into_raw()
 }
 
+/// Returns the authoritative player's normalized view direction as [x, y, z].
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerViewDirection(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jfloatArray {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
+    let direction = session.player_view_direction();
+    let Ok(array) = env.new_float_array(direction.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_float_array_region(&array, 0, &direction).is_err() {
+        return std::ptr::null_mut();
+    }
+    array.into_raw()
+}
+
 /// Advances the session-owned player using a bounded delta supplied by the game loop.
 #[cfg(target_os = "android")]
 #[no_mangle]
