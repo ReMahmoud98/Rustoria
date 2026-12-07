@@ -255,10 +255,7 @@ impl TerrainGenerator {
         let ore_x = i64::from(cell_x) * 3 + ((hash >> 8) % 3) as i64;
         let ore_y = i64::from(cell_y) * 3 + ((hash >> 16) % 3) as i64;
         let ore_z = i64::from(cell_z) * 3 + ((hash >> 24) % 3) as i64;
-        if i64::from(world_x) != ore_x
-            || y as i64 != ore_y
-            || i64::from(world_z) != ore_z
-        {
+        if i64::from(world_x) != ore_x || y as i64 != ore_y || i64::from(world_z) != ore_z {
             return None;
         }
         Some(if y < 14 {
