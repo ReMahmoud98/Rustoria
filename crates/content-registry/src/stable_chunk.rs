@@ -6,9 +6,9 @@
 
 #![forbid(unsafe_code)]
 
-use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH, FIRST_MOD_BLOCK_ID};
+use crate::{BlockRegistry, ContentKey, FIRST_MOD_BLOCK_ID, MAX_CONTENT_KEY_LENGTH};
 use rustoria_world::{
-    Chunk, ChunkPosition, SnapshotBuildError, World, WorldMetadata, WorldSnapshot, CHUNK_DEPTH,
+    Block, Chunk, ChunkPosition, SnapshotBuildError, World, WorldMetadata, WorldSnapshot, CHUNK_DEPTH,
     CHUNK_HEIGHT, CHUNK_WIDTH, MAX_SNAPSHOT_CHUNKS,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -139,7 +139,9 @@ fn encode_stable_chunk_with(
     for y in 0..CHUNK_HEIGHT {
         for z in 0..CHUNK_DEPTH {
             for x in 0..CHUNK_WIDTH {
-                let block = chunk.get(x, y, z).ok_or(StableChunkError::InvalidBlockCount)?;
+                let block = chunk
+                    .get(x, y, z)
+                    .ok_or(StableChunkError::InvalidBlockCount)?;
                 unique_keys.insert(resolve_key(block)?);
             }
         }
