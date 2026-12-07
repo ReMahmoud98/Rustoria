@@ -89,6 +89,18 @@ impl BlockRegistry {
             .insert_builtin("rustoria:grass", Block::GRASS, true, true, 0)
             .expect("builtin IDs are unique");
         registry
+            .insert_builtin("rustoria:bedrock", Block::BEDROCK, true, true, 0)
+            .expect("builtin IDs are unique");
+        registry
+            .insert_builtin("rustoria:sand", Block::SAND, true, true, 0)
+            .expect("builtin IDs are unique");
+        registry
+            .insert_builtin("rustoria:log", Block::LOG, true, true, 0)
+            .expect("builtin IDs are unique");
+        registry
+            .insert_builtin("rustoria:leaves", Block::LEAVES, true, false, 0)
+            .expect("builtin IDs are unique");
+        registry
     }
 
     fn insert_builtin(
