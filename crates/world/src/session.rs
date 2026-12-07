@@ -23,6 +23,7 @@ pub enum WorldSessionError<E> {
     WorldEdit(BlockEditError),
     Inventory(InventoryError),
     Movement(crate::PlayerMovementError),
+    PlayerState(crate::PlayerStateError),
     WorldEditNotAllowed,
     HardcoreModeImmutable,
     HardcoreProgressionLocked,
@@ -250,6 +251,88 @@ impl WorldSession {
             self.snapshot_dirty = true;
         }
         Ok(outcome)
+    }
+
+
+    /// Inserts a stack into the persistent inventory and returns any remainder.
+    pub fn insert_items(
+        &mut self,
+        stack: ItemStack,
+    ) -> Result<ItemStack, WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        if self.metadata.rules().is_progression_locked() {
+            return Err(WorldSessionError::HardcoreProgressionLocked);
+        }
+        let mut inventory = self.metadata.inventory();
+        let before = inventory;
+        let remainder = inventory
+            .insert(stack)
+            .map_err(WorldSessionError::Inventory)?;
+        if inventory != before {
+            self.metadata.set_inventory(inventory);
+            self.snapshot_dirty = true;
+        }
+        Ok(remainder)
+    }
+
+    /// Removes up to count items from a persistent inventory slot.
+    pub fn take_inventory_items(
+        &mut self,
+        slot: usize,
+        count: u8,
+    ) -> Result<ItemStack, WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        if self.metadata.rules().is_progression_locked() {
+            return Err(WorldSessionError::HardcoreProgressionLocked);
+        }
+        let mut inventory = self.metadata.inventory();
+        let removed = inventory
+            .take(slot, count)
+            .map_err(WorldSessionError::Inventory)?;
+        if !removed.is_empty() {
+            self.metadata.set_inventory(inventory);
+            self.snapshot_dirty = true;
+        }
+        Ok(removed)
+    }
+
+    /// Swaps two persistent inventory slots, including hotbar/main-inventory moves.
+    pub fn swap_inventory_slots(
+        &mut self,
+        first: usize,
+        second: usize,
+    ) -> Result<(), WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        if self.metadata.rules().is_progression_locked() {
+            return Err(WorldSessionError::HardcoreProgressionLocked);
+        }
+        let mut inventory = self.metadata.inventory();
+        inventory
+            .swap(first, second)
+            .map_err(WorldSessionError::Inventory)?;
+        if inventory != self.metadata.inventory() {
+            self.metadata.set_inventory(inventory);
+            self.snapshot_dirty = true;
+        }
+        Ok(())
+    }
+
+    /// Selects one of the nine hotbar slots and persists the selection.
+    pub fn select_hotbar_slot(&mut self, slot: u8) -> Result<(), WorldSessionError<()>> {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        let mut player_state = self.metadata.player_state();
+        player_state
+            .select_hotbar_slot(slot)
+            .map_err(WorldSessionError::PlayerState)?;
+        self.set_player_state(player_state)
     }
 
     /// Advances the session-owned player against loaded world blocks and marks
