@@ -532,12 +532,14 @@ Execution rule: work strictly from top to bottom. Do not start APK packaging, me
 - [x] Add `GameSession` entry points for ticking, ray targeting, mining, placing and atomic snapshot construction against an explicitly supplied world.
 - [x] Add `GameplayController::frame_with_world` so a frame can read and edit the supplied runtime-owned world rather than the legacy embedded session copy.
 - [ ] Remove the duplicate live `World` from `GameSession` after every caller and persistence path has migrated.
-- [ ] Integrate the controller and terrain runtime into one native simulation owner; prove that streamed chunks are immediately visible to player collision/raycasting.
-- [ ] Add end-to-end runtime-backed mining/placing tests, including rejected edits, boundary-neighbor remesh scheduling and dirty-save eviction protection.
-- [ ] Build the atomic save snapshot from the same runtime world used by rendering and verify close/reopen.
+- [x] Integrate the controller and terrain runtime into one native simulation owner. The Android renderer calls this owner through JNI; a runtime-backed test verifies collision uses streamed chunks.
+- [x] Add runtime-backed collision, mining and placement tests through `NativeTerrainSession`, asserting the edited blocks and inventory changes are visible in the runtime world.
+- [ ] Extend runtime-backed tests to cover rejected edits, boundary-neighbor remesh scheduling and dirty-save eviction protection.
+- [x] Build the player/world snapshot from the same runtime world used by rendering and test that runtime block edits plus player data are included.
+- [ ] Commit that snapshot through the generation store and verify close/reopen restores both world and player.
 - [ ] Run formatting, workspace check, Clippy, all Rust tests and Android ARMv7/x86_64 native CI. APK and device validation remain separate gates.
 
-**Current caveat:** the external-world frame API is an integration seam, not yet the final single-owner architecture. The legacy `GameSession` still contains its original `World` for compatibility, and the Android renderer does not yet call `frame_with_world`. Do not mark the gameplay loop playable until the remaining gates above pass.
+**Current caveat:** the Android/native frame path now calls `frame_with_world` through `NativeTerrainSession`, and runtime-backed tests cover collision, mining, placing and snapshot construction. The legacy `GameSession` still contains its original `World` for compatibility, so that duplicate must be removed after all callers and durable persistence paths migrate. The renderer remains a minimal flat-color prototype and has not been tested on a physical ARMv7 device. Do not mark the gameplay loop playable until the remaining gates above pass.
 
 - [x] Make `NativeTerrainSession` own the Rust gameplay controller beside its `TerrainRuntime`; its gameplay frame uses the runtime as the supplied world authority.
 - [x] Add an allocation-free JNI gameplay-frame entry point and owner-thread Java wrapper. The diagnostic GLES preview now forwards accumulated touch-look deltas from the UI thread to Rust on the GL/session thread.
