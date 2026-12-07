@@ -282,32 +282,10 @@ impl TerrainRuntime {
         }
 
         for position in &positions {
+            // Mesh result acceptance is epoch-based; restored chunks need an
+            // initial epoch just like chunks inserted by the generation path.
+            self.bump_mesh_epoch(*position);
             self.mesh_queue.enqueue(*position);
-            for neighbor in [
-                position
-                    .x
-                    .checked_sub(1)
-                    .map(|x| ChunkPosition { x, z: position.z }),
-                position
-                    .x
-                    .checked_add(1)
-                    .map(|x| ChunkPosition { x, z: position.z }),
-                position
-                    .z
-                    .checked_sub(1)
-                    .map(|z| ChunkPosition { x: position.x, z }),
-                position
-                    .z
-                    .checked_add(1)
-                    .map(|z| ChunkPosition { x: position.x, z }),
-            ]
-            .into_iter()
-            .flatten()
-            {
-                if world.get_chunk(neighbor).is_some() {
-                    self.mesh_queue.enqueue(neighbor);
-                }
-            }
         }
         self.world = world;
         Ok(())
