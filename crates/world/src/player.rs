@@ -7,10 +7,14 @@ use crate::chunk::CHUNK_HEIGHT;
 use crate::{world::World, WorldRules};
 
 const MAGIC: [u8; 4] = *b"RSTP";
-const PLAYER_STATE_VERSION: u8 = 2;
+const PLAYER_STATE_VERSION: u8 = 3;
+const PREVIOUS_PLAYER_STATE_VERSION: u8 = 2;
 const LEGACY_PLAYER_STATE_VERSION: u8 = 1;
 pub const LEGACY_PLAYER_STATE_SIZE: usize = 35;
-pub const PLAYER_STATE_SIZE: usize = 37;
+pub const PREVIOUS_PLAYER_STATE_SIZE: usize = 37;
+pub const PLAYER_STATE_SIZE: usize = 45;
+pub const MAX_VIEW_YAW_MILLIDEGREES: i32 = 180_000;
+pub const MAX_VIEW_PITCH_MILLIDEGREES: i32 = 89_900;
 pub const EXHAUSTION_PER_HUNGER: u16 = 4_000;
 pub const MAX_HEALTH_MILLI: u16 = 20_000;
 pub const MAX_HUNGER: u8 = 20;
@@ -117,6 +121,8 @@ pub enum PlayerMovementError {
 pub struct PlayerState {
     position: [f32; 3],
     velocity: [f32; 3],
+    yaw_millidegrees: i32,
+    pitch_millidegrees: i32,
     health_milli: u16,
     hunger: u8,
     saturation_milli: u16,
@@ -133,6 +139,8 @@ impl Default for PlayerState {
         Self {
             position: [0.0, 64.0, 0.0],
             velocity: [0.0; 3],
+            yaw_millidegrees: 0,
+            pitch_millidegrees: 0,
             health_milli: MAX_HEALTH_MILLI,
             hunger: MAX_HUNGER,
             saturation_milli: 5_000,
@@ -157,6 +165,14 @@ impl PlayerState {
 
     pub const fn velocity(self) -> [f32; 3] {
         self.velocity
+    }
+
+    /// Returns the persisted first-person view angles in degrees (yaw, pitch).
+    pub fn view_rotation_degrees(self) -> [f32; 2] {
+        [
+            self.yaw_millidegrees as f32 / 1_000.0,
+            self.pitch_millidegrees as f32 / 1_000.0,
+        ]
     }
 
     pub const fn health_milli(self) -> u16 {
@@ -192,6 +208,26 @@ impl PlayerState {
     pub fn set_velocity(&mut self, velocity: [f32; 3]) -> Result<(), PlayerStateError> {
         validate_vector(velocity)?;
         self.velocity = velocity;
+        Ok(())
+    }
+
+    /// Stores a normalized yaw and a pitch clamped to the safe first-person range.
+    /// Angles are quantized to millidegrees for deterministic compact persistence.
+    pub fn set_view_rotation(
+        &mut self,
+        yaw_degrees: f32,
+        pitch_degrees: f32,
+    ) -> Result<(), PlayerStateError> {
+        if !yaw_degrees.is_finite() || !pitch_degrees.is_finite() {
+            return Err(PlayerStateError::InvalidViewRotation);
+        }
+        let mut yaw = yaw_degrees.rem_euclid(360.0);
+        if yaw >= 180.0 {
+            yaw -= 360.0;
+        }
+        let pitch = pitch_degrees.clamp(-89.9, 89.9);
+        self.yaw_millidegrees = (yaw * 1_000.0).round() as i32;
+        self.pitch_millidegrees = (pitch * 1_000.0).round() as i32;
         Ok(())
     }
 
@@ -352,8 +388,12 @@ impl PlayerState {
             [self.position[0], self.position[1] - 0.02, self.position[2]],
             config,
         );
-        self.velocity[0] = strafe * config.walk_speed;
-        self.velocity[2] = forward * config.walk_speed;
+        let yaw = self.yaw_millidegrees as f32 * (std::f32::consts::PI / 180_000.0);
+        let (sin_yaw, cos_yaw) = yaw.sin_cos();
+        let world_strafe = strafe * cos_yaw - forward * sin_yaw;
+        let world_forward = strafe * sin_yaw + forward * cos_yaw;
+        self.velocity[0] = world_strafe * config.walk_speed;
+        self.velocity[2] = world_forward * config.walk_speed;
         if input.jump && grounded {
             self.velocity[1] = config.jump_speed;
             grounded = false;
@@ -440,11 +480,18 @@ impl PlayerState {
         bytes[offset] = self.selected_hotbar_slot;
         offset += 1;
         bytes[offset..offset + 2].copy_from_slice(&self.exhaustion_milli.to_le_bytes());
+        offset += 2;
+        bytes[offset..offset + 4].copy_from_slice(&self.yaw_millidegrees.to_le_bytes());
+        offset += 4;
+        bytes[offset..offset + 4].copy_from_slice(&self.pitch_millidegrees.to_le_bytes());
         bytes
     }
 
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, PlayerStateError> {
-        if bytes.len() != LEGACY_PLAYER_STATE_SIZE && bytes.len() != PLAYER_STATE_SIZE {
+        if bytes.len() != LEGACY_PLAYER_STATE_SIZE
+            && bytes.len() != PREVIOUS_PLAYER_STATE_SIZE
+            && bytes.len() != PLAYER_STATE_SIZE
+        {
             return Err(PlayerStateError::InvalidLength {
                 expected: PLAYER_STATE_SIZE,
                 actual: bytes.len(),
@@ -457,6 +504,7 @@ impl PlayerState {
         if !matches!(
             (version, bytes.len()),
             (LEGACY_PLAYER_STATE_VERSION, LEGACY_PLAYER_STATE_SIZE)
+                | (PREVIOUS_PLAYER_STATE_VERSION, PREVIOUS_PLAYER_STATE_SIZE)
                 | (PLAYER_STATE_VERSION, PLAYER_STATE_SIZE)
         ) {
             return Err(PlayerStateError::UnsupportedVersion { found: version });
@@ -487,10 +535,23 @@ impl PlayerState {
         offset += 2;
         let selected_hotbar_slot = bytes[offset];
         offset += 1;
-        let exhaustion_milli = if version == PLAYER_STATE_VERSION {
+        let exhaustion_milli = if version >= PREVIOUS_PLAYER_STATE_VERSION {
             u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
         } else {
             0
+        };
+        let (yaw_millidegrees, pitch_millidegrees) = if version == PLAYER_STATE_VERSION {
+            let yaw = i32::from_le_bytes(bytes[offset..offset + 4].try_into().expect("fixed field"));
+            offset += 4;
+            let pitch = i32::from_le_bytes(bytes[offset..offset + 4].try_into().expect("fixed field"));
+            if !(-MAX_VIEW_YAW_MILLIDEGREES..MAX_VIEW_YAW_MILLIDEGREES).contains(&yaw)
+                || !(-MAX_VIEW_PITCH_MILLIDEGREES..=MAX_VIEW_PITCH_MILLIDEGREES).contains(&pitch)
+            {
+                return Err(PlayerStateError::InvalidViewRotation);
+            }
+            (yaw, pitch)
+        } else {
+            (0, 0)
         };
         if exhaustion_milli >= EXHAUSTION_PER_HUNGER {
             return Err(PlayerStateError::ExhaustionOutOfRange {
@@ -508,6 +569,8 @@ impl PlayerState {
         Ok(Self {
             position,
             velocity,
+            yaw_millidegrees,
+            pitch_millidegrees,
             health_milli,
             hunger,
             saturation_milli,
@@ -602,6 +665,7 @@ pub enum PlayerStateError {
         exhaustion_milli: u16,
         maximum_exclusive: u16,
     },
+    InvalidViewRotation,
     HotbarSlotOutOfRange {
         slot: u8,
     },
