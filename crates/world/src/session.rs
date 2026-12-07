@@ -5,10 +5,10 @@
 
 use crate::{
     commit_snapshot, item_definition, item_for_block, load_snapshot_for_manifest, Block,
-    BlockEditError, BlockEditOutcome, Chunk, ChunkPosition, CraftingError, GenerationWorldStorage, InventoryError,
-    ItemId, ItemStack, PlayerInventory, SnapshotBuildError, SnapshotCommitError, SnapshotLoadError,
-    World, WorldManifest, WorldManifestError, WorldMetadata, WorldRules, WorldSnapshot,
-    CHUNK_HEIGHT, MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
+    BlockEditError, BlockEditOutcome, Chunk, ChunkPosition, CraftingError, GenerationWorldStorage,
+    InventoryError, ItemId, ItemStack, PlayerInventory, SnapshotBuildError, SnapshotCommitError,
+    SnapshotLoadError, World, WorldManifest, WorldManifestError, WorldMetadata, WorldRules,
+    WorldSnapshot, CHUNK_HEIGHT, MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
 };
 
 #[derive(Debug, PartialEq)]
@@ -332,7 +332,6 @@ impl WorldSession {
         self.set_player_state(player_state)
     }
 
-
     /// Crafts one registered recipe and commits ingredient/output changes together.
     pub fn craft_recipe(
         &mut self,
@@ -345,8 +344,8 @@ impl WorldSession {
             return Err(WorldSessionError::HardcoreProgressionLocked);
         }
         let mut inventory = self.metadata.inventory();
-        let output = crate::craft_once(&mut inventory, recipe)
-            .map_err(WorldSessionError::Crafting)?;
+        let output =
+            crate::craft_once(&mut inventory, recipe).map_err(WorldSessionError::Crafting)?;
         self.metadata.set_inventory(inventory);
         self.snapshot_dirty = true;
         Ok(output)
@@ -1191,6 +1190,4 @@ mod tests {
         assert_eq!(reopened.inventory().count_item(ItemId::OAK_PLANKS), 4);
         assert!(!reopened.is_dirty());
     }
-
-
 }
