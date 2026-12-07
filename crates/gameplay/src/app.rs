@@ -9,7 +9,7 @@
 use crate::{
     controls::{map_touch_frame, HudState, InteractionIntent, TouchFrame, TouchSettings},
     session::{GameSession, InteractionError},
-    Block, BlockHit, PlayerState, MAX_INTERACTION_DISTANCE,
+    Block, BlockHit, GameplayWorldAccess, PlayerState, MAX_INTERACTION_DISTANCE,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -147,6 +147,90 @@ impl GameplayController {
             player: self.session.player(),
             target: if world_input_enabled {
                 self.session.target_block(MAX_INTERACTION_DISTANCE)
+            } else {
+                None
+            },
+            hud: self.hud,
+            world_input_enabled,
+            simulation_advanced: self.session.tick_number() > previous_tick,
+            interaction,
+        }
+    }
+
+    /// Runs the gameplay frame against the engine's authoritative world owner.
+    ///
+    /// Unlike `frame`, this path never reads or edits the session's legacy
+    /// embedded world. The supplied access object owns the exact world used by
+    /// terrain streaming and rendering.
+    pub fn frame_with_world<W: GameplayWorldAccess>(
+        &mut self,
+        input: GameFrameInput,
+        delta_seconds: f32,
+        world: &mut W,
+    ) -> GameFrameReport {
+        if input.resume_pressed {
+            self.hud.close_overlay();
+        } else if input.pause_pressed {
+            self.hud.open_pause();
+        } else if input.inventory_pressed {
+            self.hud.toggle_inventory();
+        }
+
+        if let Some(slot) = input.hotbar_slot {
+            let _ = self.hud.select_hotbar(self.session.inventory_mut(), slot);
+        }
+
+        let mapped = map_touch_frame(input.touch, self.touch_settings);
+        let mine_pressed = input.touch.mine && !self.mine_was_down;
+        let place_pressed = input.touch.place && !self.place_was_down;
+        self.mine_was_down = input.touch.mine;
+        self.place_was_down = input.touch.place;
+
+        let world_input_enabled = self.hud.accepts_world_input();
+        let previous_tick = self.session.tick_number();
+        let mut interaction = None;
+
+        if world_input_enabled {
+            self.session
+                .tick_in_world(mapped.player, delta_seconds, world.world());
+            let intent = if mine_pressed {
+                InteractionIntent::Mine
+            } else if place_pressed {
+                InteractionIntent::Place
+            } else {
+                InteractionIntent::None
+            };
+            interaction = match intent {
+                InteractionIntent::Mine => Some(
+                    match self
+                        .session
+                        .mine_target_in(world, MAX_INTERACTION_DISTANCE)
+                    {
+                        Ok(block) => InteractionResult::Success(InteractionOutcome::Mined(block)),
+                        Err(error) => InteractionResult::Failed(InteractionFailure::Mine(error)),
+                    },
+                ),
+                InteractionIntent::Place => Some(
+                    match self
+                        .session
+                        .place_selected_in(world, MAX_INTERACTION_DISTANCE)
+                    {
+                        Ok(position) => {
+                            InteractionResult::Success(InteractionOutcome::Placed(position))
+                        }
+                        Err(error) => InteractionResult::Failed(InteractionFailure::Place(error)),
+                    },
+                ),
+                InteractionIntent::None => None,
+            };
+        }
+
+        GameFrameReport {
+            tick_number: self.session.tick_number(),
+            player: self.session.player(),
+            target: if world_input_enabled {
+                self.session
+                    .target_block_in(world.world(), MAX_INTERACTION_DISTANCE)
             } else {
                 None
             },
