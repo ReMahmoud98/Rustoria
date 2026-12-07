@@ -102,7 +102,7 @@ impl From<BlockEditError> for TerrainEditError {
 
 const MOBILE_MESH_WORKERS: usize = 2;
 const MOBILE_MESH_QUEUE_CAPACITY: usize = 8;
-const ESTIMATED_CHUNK_PAYLOAD_BYTES: usize = 32 * 1024;
+const ESTIMATED_CHUNK_PAYLOAD_BYTES: usize = 128 * 1024;
 const ESTIMATED_MESH_RESULT_BYTES: usize = 8 * 1024 * 1024;
 /// Maximum expanded XYZ/RGB mesh payload transferred for one chunk.
 pub const MAX_PACKED_MESH_BYTES_PER_CHUNK: usize = 1_500_000;
