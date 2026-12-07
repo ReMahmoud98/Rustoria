@@ -617,3 +617,13 @@ No build, test, or device validation was run.
 - Wired the GLES2 gameplay preview to the user's persisted SAF tree URI. When a valid shared folder is selected, the preview opens the committed world through `NativeTerrainBridge(seed, storage)` and saves a new generation on pause before releasing the native session. If storage was selected but cannot be opened, it refuses to silently create an unsaved replacement world; without a selected folder it clearly reports that the session is temporary.
 
 Commit: `4a33f54`.
+
+
+### Terrain algorithm version pinning and legacy world continuity — 2026-12-07
+
+- Bumped the current terrain algorithm version to 2 for biome, cave, and ore generation while retaining algorithm version 1 as a supported legacy generator.
+- `WorldMetadata` now preserves the terrain algorithm version already stored in its fixed-size record. Version-1 metadata continues to decode and recreates the original grass/dirt/stone plus original tree-placement rules; it does not silently mix in new biome/cave/ore rules.
+- Native runtime restore now constructs the generator using the saved algorithm version, and subsequent saves preserve that version. New worlds use version 2.
+- Added source coverage for legacy metadata round-trip and legacy terrain behavior. No tests/builds were run.
+
+Commits: `1212ce3`, `2ad5110`, `bfbaa72`, `2da9e24`, `b81501b`, `b33efe8`, and `24e5284`.
