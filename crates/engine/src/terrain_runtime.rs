@@ -983,6 +983,7 @@ mod tests {
             Some(ChunkLifecycle::Resident)
         );
         assert!(!runtime.mesh_queue.is_empty());
+        assert!(runtime.mesh_epochs.contains_key(&ChunkPosition::default()));
     }
 
     #[test]
