@@ -769,9 +769,10 @@ mod tests {
     #[test]
     fn respawn_restores_vitals_movement_and_exhaustion() {
         let mut player = PlayerState::default();
+        player.set_vitals(20_000, 20, 5_000).unwrap();
+        player.apply_exhaustion(2_000);
         player.set_vitals(0, 0, 0).unwrap();
         player.set_velocity([3.0, -4.0, 2.0]).unwrap();
-        player.apply_exhaustion(2_000);
         player.respawn([8.5, 24.0, -3.5]).unwrap();
 
         assert_eq!(player.position(), [8.5, 24.0, -3.5]);
