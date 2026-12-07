@@ -758,9 +758,9 @@ impl TerrainRuntime {
             }
         }
 
-        // The pool has two workers and two queued slots. Count both active and
-        // queued submissions so the manager never hands out more work than the
-        // executor can retain without blocking or losing cancellation ownership.
+        // Count the single active worker and both queued slots so the manager
+        // never hands out more work than the mobile executor can retain without
+        // blocking or losing cancellation ownership.
         let generation_capacity = MAX_GENERATION_WORKERS + MAX_QUEUED_GENERATION_JOBS;
         let available_generation_slots =
             generation_capacity.saturating_sub(self.generation_jobs_in_flight.len());
