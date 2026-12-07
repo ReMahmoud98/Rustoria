@@ -103,7 +103,6 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativePrepareSave
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitSaveSnapshot
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCompleteSave
-            Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
             Java_dev_rustoria_app_NativeTerrainBridge_nativeTick
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUploadInto
             Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeMeshUpload
@@ -185,7 +184,6 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativePrepareSave
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitSaveSnapshot
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCompleteSave
-            Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
             Java_dev_rustoria_app_NativeTerrainBridge_nativeTick
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUploadInto
             Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeMeshUpload
