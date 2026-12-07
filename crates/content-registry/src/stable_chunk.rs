@@ -342,7 +342,7 @@ mod tests {
         world.insert_chunk(Chunk::new(ChunkPosition { x: -2, z: 5 }));
 
         let snapshot = build_stable_world_snapshot(&metadata, &world, &registry).unwrap();
-        assert_eq!(snapshot.metadata, metadata.to_bytes());
+        assert_eq!(snapshot.metadata, metadata.to_bytes().to_vec());
         assert_eq!(snapshot.chunks.len(), 1);
         assert!(snapshot.chunks[0].1.starts_with(MAGIC));
     }
