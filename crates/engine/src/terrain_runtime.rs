@@ -439,7 +439,7 @@ impl TerrainRuntime {
         let worker_payload_bytes = self
             .generation_jobs_in_flight
             .len()
-            .saturating_mul(ESTIMATED_CHUNK_BYTES)
+            .saturating_mul(ESTIMATED_CHUNK_PAYLOAD_BYTES)
             .saturating_add(mesh_snapshot_bytes)
             .saturating_add(mesh_result_bytes);
         TerrainMemoryStats {
