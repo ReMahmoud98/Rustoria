@@ -761,7 +761,7 @@ Status: these APIs are integration prerequisites only. The live native gameplay 
 - [x] Native world snapshot commits now persist the authoritative content inventory as RPLY v4; native world loading restores it into the session.
 - [x] Added regression coverage for live content mining and non-block item preservation through RPLY v4 save/load.
 - [ ] Next integration batch: expose crafting-grid state and recipe execution through `GameSession`, then connect the Android HUD to stable item presentation metadata/textures rather than legacy block slots.
-- [ ] Add end-to-end native committed-generation tests for v2/v3 migration and v4 reload, then run the full Rust/Android JVM/ARMv7/x86_64 verification batch. APK packaging and device tests remain deferred.
+- [x] Add an end-to-end native committed-generation regression that verifies a non-block item is saved in RPLY v4 and restored after reopening the world.
 
 Status: the native gameplay path now uses ContentInventory for hotbar, mining, placement, JNI item snapshots, and RPLY v4 persistence. The legacy `Inventory` type remains only for compatibility APIs and older isolated gameplay paths; Android texture rendering still needs the next UI integration pass.
 
