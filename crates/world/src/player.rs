@@ -164,7 +164,7 @@ impl PlayerState {
             DamageKind::Environmental => 1_000,
             DamageKind::HostileCreature => rules.hostile_damage_permille(),
         };
-        let scaled = (u32::from(requested_milli) * u32::from(multiplier) + 999) / 1_000;
+        let scaled = (u32::from(requested_milli) * u32::from(multiplier)).div_ceil(1_000);
         let applied = scaled.min(u32::from(before)) as u16;
         self.health_milli = before - applied;
         let died = before > 0 && self.health_milli == 0;
