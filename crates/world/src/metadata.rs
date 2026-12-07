@@ -354,10 +354,10 @@ mod tests {
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
-        bytes[6..8].copy_from_slice(&3_u16.to_le_bytes());
+        bytes[6..8].copy_from_slice(&4_u16.to_le_bytes());
         assert_eq!(
             WorldMetadata::from_bytes(&bytes),
-            Err(WorldMetadataError::UnsupportedTerrainAlgorithm { found: 3 })
+            Err(WorldMetadataError::UnsupportedTerrainAlgorithm { found: 4 })
         );
     }
 
@@ -375,7 +375,7 @@ mod tests {
             WorldMetadata::new(
                 1,
                 TerrainConfig {
-                    base_height: 63,
+                    base_height: 250,
                     amplitude: 8,
                     cell_size: 24,
                 }
@@ -391,6 +391,14 @@ mod tests {
         let bytes = WorldMetadata::default_for_seed(0x0102_0304_0506_0708).to_bytes();
         assert_eq!(&bytes[8..16], &[8, 7, 6, 5, 4, 3, 2, 1]);
     }
+    #[test]
+    fn metadata_v4_with_previous_terrain_algorithm_remains_readable() {
+        let metadata = WorldMetadata::default_for_seed(5150);
+        let mut previous = metadata.to_bytes();
+        previous[6..8].copy_from_slice(&PREVIOUS_TERRAIN_ALGORITHM_VERSION.to_le_bytes());
+        assert_eq!(WorldMetadata::from_bytes(&previous), Ok(metadata));
+    }
+
     #[test]
     fn metadata_v4_persists_player_view_rotation() {
         let mut metadata = WorldMetadata::default_for_seed(314);
