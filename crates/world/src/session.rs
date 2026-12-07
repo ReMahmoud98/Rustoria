@@ -850,7 +850,9 @@ mod tests {
             .neighbors_to_remesh
             .contains(&Some(first)));
 
-        let (removed, removal_impact) = session.remove_chunk_with_impact(first).unwrap();
+        let (removed, removal_impact) = session
+            .remove_chunk_with_impact(first)
+            .unwrap();
         assert!(removed.is_some());
         assert_eq!(removal_impact.chunk_to_build, None);
         assert!(removal_impact
