@@ -252,6 +252,20 @@ impl PlayerState {
         true
     }
 
+
+    /// Restores a dead player to a supplied spawn position without changing
+    /// world inventory. WorldSession enforces the world's respawn policy.
+    pub fn respawn(&mut self, position: [f32; 3]) -> Result<(), PlayerStateError> {
+        validate_vector(position)?;
+        self.position = position;
+        self.velocity = [0.0; 3];
+        self.health_milli = MAX_HEALTH_MILLI;
+        self.hunger = MAX_HUNGER;
+        self.saturation_milli = 5_000;
+        self.exhaustion_milli = 0;
+        Ok(())
+    }
+
     /// Applies damage using world rules. Creative and Spectator are invulnerable;
     /// Peaceful suppresses hostile damage but not environmental damage.
     /// Hardcore death is recorded on the rules object and never deletes world data.
@@ -752,4 +766,22 @@ mod tests {
         assert!(!player.restore_food(4, 2_000));
         assert_eq!(player.hunger(), 20);
     }
+
+    #[test]
+    fn respawn_restores_vitals_movement_and_exhaustion() {
+        let mut player = PlayerState::default();
+        player.set_vitals(0, 0, 0).unwrap();
+        player.set_velocity([3.0, -4.0, 2.0]).unwrap();
+        player.apply_exhaustion(2_000);
+        player.respawn([8.5, 24.0, -3.5]).unwrap();
+
+        assert_eq!(player.position(), [8.5, 24.0, -3.5]);
+        assert_eq!(player.velocity(), [0.0; 3]);
+        assert_eq!(player.health_milli(), MAX_HEALTH_MILLI);
+        assert_eq!(player.hunger(), MAX_HUNGER);
+        assert_eq!(player.saturation_milli(), 5_000);
+        assert_eq!(player.exhaustion_milli(), 0);
+    }
+
+
 }
