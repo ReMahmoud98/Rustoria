@@ -169,11 +169,11 @@ impl PlayerInventory {
 
         let mut inventory = Self::default();
         let mut offset = 6;
-        for slot in 0..PLAYER_INVENTORY_SLOTS {
+        for (slot, destination) in inventory.slots.iter_mut().enumerate() {
             let item = ItemId(u16::from_le_bytes([bytes[offset], bytes[offset + 1]]));
             let count = bytes[offset + 2];
             offset += 3;
-            inventory.slots[slot] = if count == 0 && item == ItemId::AIR {
+            *destination = if count == 0 && item == ItemId::AIR {
                 ItemStack::EMPTY
             } else {
                 ItemStack::new(item, count)
