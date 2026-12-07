@@ -55,7 +55,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Generic load-world validation and deterministic chunk enumeration.
 - [x] Add a versioned deterministic world-manifest codec with bounded inventory, sorted coordinates, metadata/chunk digests, and corruption checks. (Codec only; not wired into persistence.)
 - [x] Add generation-scoped snapshot commit/load API with staged-byte readback verification and manifest-last commit semantics; preserve previous generations on failure (portable backend contract; not yet used by gameplay sessions).
-- [x] Add Android SAF generation-named file operations and JNI adapter, plus a launcher diagnostic and instrumentation cases for generation files and manifest rollback (implemented, not yet built or executed).
+- [x] Add Android SAF generation-named file operations and JNI adapter, plus internal diagnostic and instrumentation cases for generation files and manifest rollback (implemented, not yet built or executed).
 - [ ] Integrate generation-scoped chunk storage, manifest commit point, crash recovery, and legacy-world migration policy.
 - [ ] Add a journal or generation-manifest protocol so a multi-chunk save can recover after process death.
 - [ ] Define backup rotation and restore UI/API; verify backup before replacing current data.
@@ -126,6 +126,21 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [ ] Add telemetry for queue depth, generation duration, mesh duration, cancellations, and evictions.
 
 **Acceptance gate:** moving rapidly across terrain does not grow queues without bound, stale jobs do not corrupt current state, and frame-thread work remains within a measured budget.
+
+## Milestone 5 — Complete gameplay content systems
+
+- [x] Add stable item identifiers, an initial item-definition registry, block-item mappings, and validated stack limits for the existing starter blocks.
+- [ ] Expand the item registry with tools, equipment, resources, food, utility items, and original content definitions.
+- [ ] Add versioned content identifiers and save compatibility rules before persisted inventories ship.
+- [ ] Implement player inventory, hotbar selection, stack splitting/merging, pickup/drop, and container slots.
+- [ ] Implement a data-driven recipe registry with shaped/shapeless recipes, ingredient counts, output counts, and deterministic matching.
+- [ ] Implement crafting UI that calls the same recipe matcher used by gameplay; no UI-only recipe results.
+- [ ] Implement Survival, Creative, Adventure, and Spectator as runtime game modes with explicit capability rules and save/load behavior.
+- [ ] Implement Creative item catalogue and bounded inventory population without allocating an unbounded item list.
+- [ ] Add original, licensed UI icons and textures with an asset attribution/license inventory; do not copy Minecraft artwork or interface assets.
+- [ ] Add content validation tests for duplicate IDs, missing item references, invalid stack sizes, recipe cycles/outputs, and save compatibility.
+
+**Acceptance gate:** items can be acquired, stored, moved, crafted, consumed or placed through the real gameplay runtime; mode rules are enforced by the engine and persist across save/reopen. A visual inventory alone does not pass this gate.
 
 ## Milestone 4 — Real renderer and Android gameplay loop
 
