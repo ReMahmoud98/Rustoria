@@ -130,6 +130,7 @@ public final class GlesPreviewActivity extends Activity {
         addActionControl(root, renderer, "PLACE", 2, Gravity.BOTTOM | Gravity.RIGHT, 180, 28, 0);
         addActionControl(root, renderer, "BAG", 4, Gravity.TOP | Gravity.RIGHT, 20, 0, 82);
         addActionControl(root, renderer, "PAUSE", 3, Gravity.TOP | Gravity.RIGHT, 100, 0, 82);
+        addActionControl(root, renderer, "PLAY", 5, Gravity.TOP | Gravity.RIGHT, 180, 0, 82);
         setContentView(root);
     }
 
@@ -249,6 +250,7 @@ public final class GlesPreviewActivity extends Activity {
         private final AtomicBoolean placeHeld = new AtomicBoolean();
         private final AtomicBoolean pausePressed = new AtomicBoolean();
         private final AtomicBoolean inventoryPressed = new AtomicBoolean();
+        private final AtomicBoolean resumePressed = new AtomicBoolean();
         private long lastTickNanos;
         private long lastFrameNanos;
         private long frameIntervalNanos = 16_666_667L;
@@ -300,6 +302,7 @@ public final class GlesPreviewActivity extends Activity {
                 case 2: placeHeld.set(pressed); break;
                 case 3: if (pressed) pausePressed.set(true); break;
                 case 4: if (pressed) inventoryPressed.set(true); break;
+                case 5: if (pressed) resumePressed.set(true); break;
                 default: break;
             }
         }
@@ -445,7 +448,7 @@ public final class GlesPreviewActivity extends Activity {
                     placeHeld.get(),
                     pausePressed.getAndSet(false),
                     inventoryPressed.getAndSet(false),
-                    false,
+                    resumePressed.getAndSet(false),
                     -1,
                     deltaSeconds);
 
