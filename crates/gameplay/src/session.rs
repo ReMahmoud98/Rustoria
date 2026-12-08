@@ -246,6 +246,9 @@ impl GameSession {
     pub fn player(&self) -> PlayerState {
         self.player
     }
+    pub fn player_mut(&mut self) -> &mut PlayerState {
+        &mut self.player
+    }
     pub fn inventory(&self) -> &Inventory {
         &self.inventory
     }
@@ -257,6 +260,10 @@ impl GameSession {
     }
     pub fn content_inventory_mut(&mut self) -> Option<&mut ContentInventory> {
         self.content_inventory.as_mut()
+    }
+    /// Installs a prevalidated stable-key inventory during legacy migration.
+    pub fn restore_content_inventory(&mut self, inventory: ContentInventory) {
+        self.content_inventory = Some(inventory);
     }
 
     pub fn crafting_grid(&self) -> &[Option<CraftingStack>; CRAFTING_GRID_SLOTS] {
