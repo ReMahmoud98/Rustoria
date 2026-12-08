@@ -417,3 +417,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] CI run [48094434934](https://github.com/ReMahmoud98/Rustoria/actions/runs/48094434934) passed Rust format/check/Clippy/tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 builds, and JNI/ELF checks.
 - [ ] Move remaining per-frame GL buffer binding, vertex attribute setup, and draw submission behind Rust renderer entry points.
 - [ ] Run opt-in APK/emulator instrumentation and physical ARMv7 GLES lifecycle acceptance.
+
+
+## Renderer execution follow-up — Rust-owned GLES draw path (2026-12-08)
+
+- [x] Moved per-frame terrain program binding, MVP/chunk uniforms, packed vertex attribute setup, chunk draw submission, and target-outline buffer update/draw into `crates/renderer/src/gles.rs::draw_terrain_commands`.
+- [x] Android forwards the Rust-planned command buffer, current matrix, opaque GLES names, and optional target block; it no longer makes per-frame visibility or vertex-layout decisions.
+- [x] Removed the obsolete Java target-outline packing JNI declaration/export and its CI symbol guard.
+- [ ] Re-run CI on the corrected latest `main` head. The preceding run failed at rustfmt; the follow-up formatting corrections have not yet received a successful CI result.
+- [ ] Execute opt-in APK/emulator instrumentation and physical ARMv7 GLES lifecycle acceptance.
+- [ ] Continue Rust-owned HUD/inventory/crafting/pause presentation and touch gesture policy; existing gameplay HUD state, inventory/crafting rules, and touch-to-game-input mapping already live in `crates/gameplay`.
