@@ -1,0 +1,437 @@
+//! Bounded, deterministic built-in creature simulation.
+//!
+//! This module is platform-independent. It owns creature state, simple
+//! steering/attack decisions, and voxel collision; renderers and Android only
+//! consume snapshots and forward player/world state. The manager is deliberately
+//! capped so low-memory devices never inherit an unbounded entity workload.
+
+use crate::{PlayerState, Vec3};
+use rustoria_world::{Block, Difficulty, World, CHUNK_HEIGHT};
+
+pub const MAX_LIVE_ENTITIES: usize = 64;
+pub const ENTITY_STEP_SECONDS: f32 = 0.05;
+pub const ENTITY_MAX_CATCH_UP_SECONDS: f32 = 0.25;
+const ENTITY_GRAVITY: f32 = 20.0;
+const ENTITY_RADIUS: f32 = 0.30;
+const ENTITY_HEIGHT: f32 = 1.40;
+const HOSTILE_NOTICE_DISTANCE: f32 = 14.0;
+const PASSIVE_FLEE_DISTANCE: f32 = 5.0;
+const HOSTILE_ATTACK_DISTANCE: f32 = 1.25;
+const HOSTILE_ATTACK_COOLDOWN: f32 = 1.0;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+pub struct EntityId(pub u64);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EntityKind {
+    Cow,
+    Sheep,
+    Zombie,
+}
+
+impl EntityKind {
+    pub const fn max_health(self) -> u8 {
+        match self {
+            Self::Cow => 10,
+            Self::Sheep => 8,
+            Self::Zombie => 20,
+        }
+    }
+
+    const fn move_speed(self) -> f32 {
+        match self {
+            Self::Cow => 1.05,
+            Self::Sheep => 1.15,
+            Self::Zombie => 1.35,
+        }
+    }
+
+    pub const fn is_hostile(self) -> bool {
+        matches!(self, Self::Zombie)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EntitySnapshot {
+    pub id: EntityId,
+    pub kind: EntityKind,
+    pub position: Vec3,
+    pub velocity: Vec3,
+    pub yaw: f32,
+    pub health: u8,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EntitySpawnError {
+    CapacityReached,
+    InvalidPosition,
+    InvalidIdSpace,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct EntityTickReport {
+    pub updated: u8,
+    pub removed: u8,
+    pub player_damage: u16,
+}
+
+/// A compact mutable simulation record. AI timers are not part of the public
+/// snapshot and are never owned by the presentation layer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Entity {
+    id: EntityId,
+    kind: EntityKind,
+    position: Vec3,
+    velocity: Vec3,
+    yaw: f32,
+    health: u8,
+    attack_cooldown: f32,
+    wander_timer: f32,
+    wander_angle: f32,
+}
+
+impl Entity {
+    fn snapshot(self) -> EntitySnapshot {
+        EntitySnapshot {
+            id: self.id,
+            kind: self.kind,
+            position: self.position,
+            velocity: self.velocity,
+            yaw: self.yaw,
+            health: self.health,
+        }
+    }
+}
+
+/// Bounded owner for built-in creature state. IDs are monotonic and stable for
+/// the lifetime of this manager; no platform object identity is required.
+#[derive(Clone, Debug, Default)]
+pub struct EntityManager {
+    entities: Vec<Entity>,
+    next_id: u64,
+    simulation_tick: u64,
+    world_seed: u64,
+}
+
+impl EntityManager {
+    pub fn new(world_seed: u64) -> Self {
+        Self {
+            entities: Vec::with_capacity(MAX_LIVE_ENTITIES),
+            next_id: 1,
+            simulation_tick: 0,
+            world_seed,
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.entities.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entities.is_empty()
+    }
+
+    pub fn snapshots(&self) -> impl ExactSizeIterator<Item = EntitySnapshot> + '_ {
+        self.entities.iter().copied().map(Entity::snapshot)
+    }
+
+    pub fn spawn(
+        &mut self,
+        kind: EntityKind,
+        position: Vec3,
+    ) -> Result<EntityId, EntitySpawnError> {
+        if self.entities.len() >= MAX_LIVE_ENTITIES {
+            return Err(EntitySpawnError::CapacityReached);
+        }
+        if !valid_position(position) {
+            return Err(EntitySpawnError::InvalidPosition);
+        }
+        let id = self.next_id;
+        self.next_id = self
+            .next_id
+            .checked_add(1)
+            .ok_or(EntitySpawnError::InvalidIdSpace)?;
+        let angle = unit_hash(self.world_seed ^ id.rotate_left(17)) * std::f32::consts::TAU;
+        let entity = Entity {
+            id: EntityId(id),
+            kind,
+            position,
+            velocity: Vec3::default(),
+            yaw: angle,
+            health: kind.max_health(),
+            attack_cooldown: 0.0,
+            wander_timer: 0.0,
+            wander_angle: angle,
+        };
+        self.entities.push(entity);
+        Ok(EntityId(id))
+    }
+
+    pub fn remove(&mut self, id: EntityId) -> bool {
+        let Some(index) = self.entities.iter().position(|entity| entity.id == id) else {
+            return false;
+        };
+        self.entities.swap_remove(index);
+        true
+    }
+
+    /// Advances all live entities by a bounded amount of simulation time.
+    /// The caller supplies the authoritative world and player snapshot. The
+    /// returned damage is advisory; the session applies it to survival state.
+    pub fn tick(
+        &mut self,
+        world: &World,
+        player: PlayerState,
+        difficulty: Difficulty,
+        delta_seconds: f32,
+    ) -> EntityTickReport {
+        if !delta_seconds.is_finite() || delta_seconds <= 0.0 || !valid_position(player.position) {
+            return EntityTickReport::default();
+        }
+        let mut remaining = delta_seconds.min(ENTITY_MAX_CATCH_UP_SECONDS);
+        let mut report = EntityTickReport::default();
+        let hostile_damage = difficulty.hostile_damage_permille();
+
+        while remaining > 0.0 {
+            let dt = remaining.min(ENTITY_STEP_SECONDS);
+            remaining -= dt;
+            self.simulation_tick = self.simulation_tick.wrapping_add(1);
+
+            let mut index = 0;
+            while index < self.entities.len() {
+                let entity = &mut self.entities[index];
+                if entity.kind.is_hostile() && !difficulty.capabilities().hostile_mobs_spawn {
+                    self.entities.swap_remove(index);
+                    report.removed = report.removed.saturating_add(1);
+                    continue;
+                }
+                let damage = tick_entity(entity, world, player, dt, hostile_damage);
+                report.player_damage = report.player_damage.saturating_add(damage);
+                report.updated = report.updated.saturating_add(1);
+                if entity.health == 0 || !valid_position(entity.position) {
+                    self.entities.swap_remove(index);
+                    report.removed = report.removed.saturating_add(1);
+                    continue;
+                }
+                index += 1;
+            }
+        }
+        report
+    }
+}
+
+fn tick_entity(
+    entity: &mut Entity,
+    world: &World,
+    player: PlayerState,
+    dt: f32,
+    hostile_damage_permille: u16,
+) -> u16 {
+    let dx = player.position.x - entity.position.x;
+    let dz = player.position.z - entity.position.z;
+    let distance_squared = dx * dx + dz * dz;
+    let mut desired = [0.0_f32, 0.0_f32];
+
+    if entity.kind.is_hostile() && distance_squared <= HOSTILE_NOTICE_DISTANCE.powi(2) {
+        let distance = distance_squared.sqrt().max(0.001);
+        desired = [dx / distance, dz / distance];
+        entity.yaw = dx.atan2(dz);
+    } else if !entity.kind.is_hostile() && distance_squared <= PASSIVE_FLEE_DISTANCE.powi(2) {
+        let distance = distance_squared.sqrt().max(0.001);
+        desired = [-dx / distance, -dz / distance];
+        entity.yaw = desired[0].atan2(desired[1]);
+    } else {
+        entity.wander_timer -= dt;
+        if entity.wander_timer <= 0.0 {
+            let bits = mix64(
+                entity.id.0
+                    ^ (entity.wander_timer.to_bits() as u64).rotate_left(11)
+                    ^ entity.position.x.to_bits() as u64
+                    ^ (entity.position.z.to_bits() as u64).rotate_left(29),
+            );
+            entity.wander_angle = unit_hash(bits) * std::f32::consts::TAU;
+            entity.wander_timer = 2.0 + unit_hash(bits.rotate_left(7)) * 3.0;
+        }
+        desired = [entity.wander_angle.sin(), entity.wander_angle.cos()];
+        entity.yaw = entity.wander_angle;
+    }
+
+    let speed = entity.kind.move_speed();
+    entity.velocity.x = desired[0] * speed;
+    entity.velocity.z = desired[1] * speed;
+    entity.velocity.y -= ENTITY_GRAVITY * dt;
+
+    let next_x = entity.position.x + entity.velocity.x * dt;
+    if !entity_collides(world, next_x, entity.position.y, entity.position.z) {
+        entity.position.x = next_x;
+    } else {
+        entity.velocity.x = 0.0;
+        entity.wander_timer = 0.0;
+    }
+
+    let next_z = entity.position.z + entity.velocity.z * dt;
+    if !entity_collides(world, entity.position.x, entity.position.y, next_z) {
+        entity.position.z = next_z;
+    } else {
+        entity.velocity.z = 0.0;
+        entity.wander_timer = 0.0;
+    }
+
+    let next_y = entity.position.y + entity.velocity.y * dt;
+    if !entity_collides(world, entity.position.x, next_y, entity.position.z) {
+        entity.position.y = next_y;
+    } else if entity.velocity.y < 0.0 {
+        entity.position.y = next_y.ceil();
+        entity.velocity.y = 0.0;
+    } else {
+        entity.velocity.y = 0.0;
+    }
+
+    if entity.kind.is_hostile() {
+        entity.attack_cooldown = (entity.attack_cooldown - dt).max(0.0);
+        if distance_squared <= HOSTILE_ATTACK_DISTANCE.powi(2) && entity.attack_cooldown <= 0.0 {
+            entity.attack_cooldown = HOSTILE_ATTACK_COOLDOWN;
+            return ((2_u32 * u32::from(hostile_damage_permille) + 500) / 1000) as u16;
+        }
+    }
+    0
+}
+
+fn entity_collides(world: &World, x: f32, feet_y: f32, z: f32) -> bool {
+    if !x.is_finite() || !feet_y.is_finite() || !z.is_finite() {
+        return true;
+    }
+    let min_x = (x - ENTITY_RADIUS).floor() as i32;
+    let max_x = (x + ENTITY_RADIUS - 0.001).floor() as i32;
+    let min_y = feet_y.floor() as i32;
+    let max_y = (feet_y + ENTITY_HEIGHT - 0.001).floor() as i32;
+    let min_z = (z - ENTITY_RADIUS).floor() as i32;
+    let max_z = (z + ENTITY_RADIUS - 0.001).floor() as i32;
+    for bx in min_x..=max_x {
+        for by in min_y..=max_y {
+            for bz in min_z..=max_z {
+                if by < 0
+                    || by >= CHUNK_HEIGHT as i32
+                    || world
+                        .get_block(bx, by as usize, bz)
+                        .map_or(true, |block| !block.is_air() && block != Block::AIR)
+                {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn valid_position(position: Vec3) -> bool {
+    position.x.is_finite()
+        && position.y.is_finite()
+        && position.z.is_finite()
+        && position.x.abs() <= i32::MAX as f32 / 2.0
+        && position.z.abs() <= i32::MAX as f32 / 2.0
+        && position.y >= 0.0
+        && position.y < CHUNK_HEIGHT as f32
+}
+
+fn mix64(mut value: u64) -> u64 {
+    value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    value ^ (value >> 31)
+}
+
+fn unit_hash(value: u64) -> f32 {
+    (mix64(value) >> 40) as f32 / ((1_u32 << 24) - 1) as f32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustoria_world::{Chunk, ChunkPosition};
+
+    fn flat_world() -> World {
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        world.insert_chunk(chunk);
+        world
+    }
+
+    fn player() -> PlayerState {
+        PlayerState::spawn(Vec3::new(8.0, 1.0, 8.0))
+    }
+
+    #[test]
+    fn entity_population_is_hard_bounded() {
+        let mut entities = EntityManager::new(7);
+        for _ in 0..MAX_LIVE_ENTITIES {
+            entities.spawn(EntityKind::Cow, Vec3::new(8.0, 1.0, 8.0)).unwrap();
+        }
+        assert_eq!(
+            entities.spawn(EntityKind::Sheep, Vec3::new(8.0, 1.0, 8.0)),
+            Err(EntitySpawnError::CapacityReached)
+        );
+    }
+
+    #[test]
+    fn invalid_spawn_positions_are_rejected_without_consuming_ids() {
+        let mut entities = EntityManager::new(9);
+        assert_eq!(
+            entities.spawn(EntityKind::Zombie, Vec3::new(f32::NAN, 1.0, 1.0)),
+            Err(EntitySpawnError::InvalidPosition)
+        );
+        assert_eq!(
+            entities.spawn(EntityKind::Cow, Vec3::new(1.0, 1.0, 1.0)),
+            Ok(EntityId(1))
+        );
+    }
+
+    #[test]
+    fn hostile_creatures_are_removed_in_peaceful_difficulty() {
+        let world = flat_world();
+        let mut entities = EntityManager::new(3);
+        entities.spawn(EntityKind::Zombie, Vec3::new(5.0, 1.0, 8.0)).unwrap();
+        let report = entities.tick(&world, player(), Difficulty::Peaceful, 1.0 / 20.0);
+        assert_eq!(report.removed, 1);
+        assert!(entities.is_empty());
+    }
+
+    #[test]
+    fn hostile_creature_chases_and_attacks_with_difficulty_scaling() {
+        let world = flat_world();
+        let mut entities = EntityManager::new(4);
+        entities.spawn(EntityKind::Zombie, Vec3::new(9.0, 1.0, 8.0)).unwrap();
+        let report = entities.tick(&world, player(), Difficulty::Normal, 0.05);
+        assert!(entities.snapshots().next().unwrap().position.x < 9.0);
+        let mut close = EntityManager::new(4);
+        close.spawn(EntityKind::Zombie, Vec3::new(8.8, 1.0, 8.0)).unwrap();
+        let report = close.tick(&world, player(), Difficulty::Hard, 0.05);
+        assert_eq!(report.player_damage, 3);
+    }
+
+    #[test]
+    fn passive_creature_moves_away_from_nearby_player() {
+        let world = flat_world();
+        let mut entities = EntityManager::new(5);
+        entities.spawn(EntityKind::Cow, Vec3::new(9.0, 1.0, 8.0)).unwrap();
+        entities.tick(&world, player(), Difficulty::Normal, 0.05);
+        assert!(entities.snapshots().next().unwrap().position.x > 9.0);
+    }
+
+    #[test]
+    fn catch_up_and_invalid_deltas_are_bounded() {
+        let world = flat_world();
+        let mut entities = EntityManager::new(6);
+        entities.spawn(EntityKind::Cow, Vec3::new(9.0, 1.0, 8.0)).unwrap();
+        let before = entities.snapshots().next().unwrap().position;
+        entities.tick(&world, player(), Difficulty::Normal, f32::NAN);
+        assert_eq!(entities.snapshots().next().unwrap().position, before);
+        let report = entities.tick(&world, player(), Difficulty::Normal, 10.0);
+        assert!(report.updated <= 10);
+    }
+}
