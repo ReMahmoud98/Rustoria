@@ -1318,14 +1318,19 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeHudAction
     _class: JClass,
 ) -> jobjectArray {
     let labels = ui_presentation::HUD_ACTION_LABELS;
-    let Ok(output) = env.new_object_array(labels.len() as jint, "java/lang/String", JObject::null()) else {
+    let Ok(output) =
+        env.new_object_array(labels.len() as jint, "java/lang/String", JObject::null())
+    else {
         return std::ptr::null_mut();
     };
     for (index, label) in labels.iter().enumerate() {
         let Ok(value) = env.new_string(*label) else {
             return std::ptr::null_mut();
         };
-        if env.set_object_array_element(&output, index as jint, value).is_err() {
+        if env
+            .set_object_array_element(&output, index as jint, value)
+            .is_err()
+        {
             return std::ptr::null_mut();
         }
     }
@@ -1340,14 +1345,19 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeHudStatic
     _class: JClass,
 ) -> jobjectArray {
     let labels = ui_presentation::HUD_STATIC_LABELS;
-    let Ok(output) = env.new_object_array(labels.len() as jint, "java/lang/String", JObject::null()) else {
+    let Ok(output) =
+        env.new_object_array(labels.len() as jint, "java/lang/String", JObject::null())
+    else {
         return std::ptr::null_mut();
     };
     for (index, label) in labels.iter().enumerate() {
         let Ok(value) = env.new_string(*label) else {
             return std::ptr::null_mut();
         };
-        if env.set_object_array_element(&output, index as jint, value).is_err() {
+        if env
+            .set_object_array_element(&output, index as jint, value)
+            .is_err()
+        {
             return std::ptr::null_mut();
         }
     }

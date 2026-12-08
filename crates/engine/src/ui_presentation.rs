@@ -10,12 +10,36 @@ pub const HUD_ACTION_DESCRIPTOR_STRIDE: usize = 5;
 
 /// Ordered records: action id, gravity id, right margin dp, bottom margin dp, top margin dp.
 pub const HUD_ACTION_DESCRIPTORS: [i32; 30] = [
-    0, HUD_GRAVITY_BOTTOM_RIGHT, 20, 20, 0,   // jump
-    1, HUD_GRAVITY_BOTTOM_RIGHT, 100, 20, 0,  // mine
-    2, HUD_GRAVITY_BOTTOM_RIGHT, 180, 20, 0,  // place
-    3, HUD_GRAVITY_TOP_RIGHT, 100, 0, 82,     // pause
-    4, HUD_GRAVITY_TOP_RIGHT, 20, 0, 82,      // inventory
-    5, HUD_GRAVITY_TOP_RIGHT, 180, 0, 82,    // resume
+    0,
+    HUD_GRAVITY_BOTTOM_RIGHT,
+    20,
+    20,
+    0, // jump
+    1,
+    HUD_GRAVITY_BOTTOM_RIGHT,
+    100,
+    20,
+    0, // mine
+    2,
+    HUD_GRAVITY_BOTTOM_RIGHT,
+    180,
+    20,
+    0, // place
+    3,
+    HUD_GRAVITY_TOP_RIGHT,
+    100,
+    0,
+    82, // pause
+    4,
+    HUD_GRAVITY_TOP_RIGHT,
+    20,
+    0,
+    82, // inventory
+    5,
+    HUD_GRAVITY_TOP_RIGHT,
+    180,
+    0,
+    82, // resume
 ];
 
 /// Labels are index-aligned with HUD_ACTION_DESCRIPTORS.
@@ -88,15 +112,21 @@ mod tests {
 
     #[test]
     fn hud_action_descriptors_and_labels_have_stable_matching_order() {
-        assert_eq!(HUD_ACTION_DESCRIPTORS.len(), HUD_ACTION_LABELS.len() * HUD_ACTION_DESCRIPTOR_STRIDE);
+        assert_eq!(
+            HUD_ACTION_DESCRIPTORS.len(),
+            HUD_ACTION_LABELS.len() * HUD_ACTION_DESCRIPTOR_STRIDE
+        );
         assert_eq!(HUD_ACTION_DESCRIPTORS[0], 0);
         assert_eq!(HUD_ACTION_DESCRIPTORS[HUD_ACTION_DESCRIPTOR_STRIDE], 1);
         assert_eq!(HUD_ACTION_LABELS[0], "JUMP");
         assert_eq!(HUD_ACTION_LABELS[5], "PLAY");
-        assert!(HUD_ACTION_DESCRIPTORS.chunks_exact(HUD_ACTION_DESCRIPTOR_STRIDE).all(|row| {
-            row[0] >= 0 && (row[1] == HUD_GRAVITY_BOTTOM_RIGHT || row[1] == HUD_GRAVITY_TOP_RIGHT)
-                && row[2..].iter().all(|value| *value >= 0)
-        }));
+        assert!(HUD_ACTION_DESCRIPTORS
+            .chunks_exact(HUD_ACTION_DESCRIPTOR_STRIDE)
+            .all(|row| {
+                row[0] >= 0
+                    && (row[1] == HUD_GRAVITY_BOTTOM_RIGHT || row[1] == HUD_GRAVITY_TOP_RIGHT)
+                    && row[2..].iter().all(|value| *value >= 0)
+            }));
     }
 
     #[test]
