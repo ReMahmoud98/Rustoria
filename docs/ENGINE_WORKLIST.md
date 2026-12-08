@@ -286,3 +286,19 @@ This is a supplementary engineering worklist and historical implementation log. 
 - Rechecked direct-buffer upload retry behavior, acknowledgement ordering, GPU removal acknowledgement, replacement-buffer accounting, and retired-buffer backpressure. No additional source defect was established, so no speculative renderer changes were made.
 - Remaining validation gap: the current automated push CI has no EGL/GLES instrumentation job. The manual Android job packages APKs and runs the SAF instrumentation suite; it is intentionally not dispatched during this source-repair phase. Context-loss/wake-resume, shader/link failure handling, real device GLES behavior, and target ARMv7 frame/memory/thermal measurements remain unverified.
 - CI run `47308069601` for current `main` commit `53373d32a7988cb0071b0524553cf29efd8456f1` passed formatting, workspace check, Clippy, all Rust tests, Android JVM tests, ARMv7 and x86_64 native builds, and ELF/JNI export checks. The Android APK job was skipped; no APK was built.
+
+## Rust-only game implementation gate — 2026-12-08
+
+The user has made Rust the only implementation language for Rustoria's game. This is a binding product rule, not merely a preference for where most code lives.
+
+- [x] Record the Rust-only architecture and audit the current Android source boundary in `docs/RUST_ONLY_ARCHITECTURE.md`.
+- [x] Correct the README so it does not claim that the current Java layer is already limited to platform glue.
+- [ ] Move pure frame pacing and frustum math from Java into Rust and add Rust regression tests.
+- [ ] Move GLES shader, matrix, culling, GPU-resource, upload, and draw implementation from `GlesPreviewActivity.java` into Rust while preserving Android GL-thread/context ownership.
+- [ ] Replace Android View-based in-game HUD, hotbar, inventory/crafting, pause, and touch interpretation with Rust-owned presentation and input handling.
+- [ ] Move game-facing menu and world-list presentation into Rust; retain only Android SAF picker/permission APIs in the platform adapter.
+- [ ] Add CI architecture guards against new gameplay/rendering logic in Java/Kotlin/C/C++.
+
+**Current status:** Rust owns the world, simulation, content, gameplay rules, and save policy, but the migration is not complete. `GlesPreviewActivity.java` still contains in-game UI and substantial GLES rendering logic; `MainActivity.java` still builds home/drawer screens; `TerrainFrustum.java`, `FramePacing.java`, and `HudItemLabels.java` still contain pure game-facing logic. Do not mark the Rust-only gate complete until those responsibilities have moved to Rust and the Android Java layer is reduced to the platform adapter described in the architecture document.
+
+Allowed non-Rust code is limited to Android lifecycle/surface integration, SAF and permission APIs, JNI boundary/ownership, raw platform input delivery, and build configuration. No external ModLoader or plug-in runtime is permitted.
