@@ -323,3 +323,10 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Ordinary soil/vegetation/sand blocks remain hand-harvestable. The rule is evaluated against the selected hotbar item and the compiled Rust item registry.
 - Added regression tests for missing/under-tier tools and bedrock; tests and CI have not been run in this implementation batch.
 - Bedrock protection also covers the legacy block-inventory and external-world compatibility mining APIs, closing the bypass around the stable-key harvest rule.
+
+## Timed mining and durable tools — 2026-12-08
+
+- Stable-content mining is no longer an instant edge-triggered action: held mining advances normalized progress using Rust-owned block hardness and selected-tool mining speed. Progress resets on release, target change, or disabled world input.
+- Tool durability is tracked per inventory slot, follows slot swaps/moves, is initialized for newly inserted and crafted tools, and decreases only after a successful block break. Broken tools are removed from inventory.
+- RPLY v5 persists the durability array alongside stable item keys. The decoder remains compatible with RPLY v4 and RITM v1, assigning full durability to tools in older saves.
+- GameFrameReport now exposes mining progress and per-slot durability for renderer/UI integration. Tests have been added but not run in this batch.
