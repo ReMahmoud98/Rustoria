@@ -399,8 +399,8 @@ impl GameSession {
                     continue;
                 }
                 let range = u64::from(drop.max_count - drop.min_count + 1);
-                let count = drop.min_count
-                    + (entity_drop_roll(id.0, drop.item.as_str(), 1) % range) as u16;
+                let count =
+                    drop.min_count + (entity_drop_roll(id.0, drop.item.as_str(), 1) % range) as u16;
                 next_inventory.insert_registered(drop.item.clone(), count, items)?;
             }
         }
