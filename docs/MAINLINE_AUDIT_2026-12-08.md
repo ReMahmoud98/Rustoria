@@ -207,3 +207,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Extended the existing Rust `HudState` so opening/closing inventory and pause overlays also updates crosshair/hotbar visibility.
 - Added a stable Rust presentation bitfield and routed it through the existing gameplay snapshot. Android now applies the crosshair/hotbar visibility flags instead of deriving them from pause/inventory booleans.
 - Inventory/crafting rules and hotbar selection remain in the existing gameplay crate; Android remains responsible for rendering native views.
+
+
+## Full GLES API moved behind Rust — 2026-12-08
+
+- Moved remaining renderer context state initialization (`glClearColor`, depth-test enable), viewport updates, and per-frame color/depth clears into `crates/renderer/src/gles.rs` and JNI.
+- Removed the Android Java `GLES20` import and all remaining `GLES20` references from `GlesPreviewActivity.java`. Java retains GLSurfaceView/EGL lifecycle callbacks and forwards the required dimensions/frame events.
+- Combined with the prior migrations, Rust now owns shader compilation/program lifecycle, GPU buffer lifecycle, terrain/outline draw submission, vertex attribute setup, uniforms, and frame state.
+- CI run [48097278533](https://github.com/ReMahmoud98/Rustoria/actions/runs/48097278533) passed formatting, workspace checks, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging and device GLES execution remain explicit release gates.

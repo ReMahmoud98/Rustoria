@@ -475,3 +475,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Make Android apply Rust visibility flags without duplicating overlay policy.
 - [ ] Continue moving UI layout/action descriptors into Rust while keeping Android native view rendering.
 - [ ] Confirm CI for the latest HUD snapshot changes.
+
+
+## Renderer migration — complete Java GLES call removal (2026-12-08)
+
+- [x] Move shader/program compilation, linking, interface lookup, and deletion to Rust.
+- [x] Move array-buffer allocation, upload, outline subdata, and deletion to Rust.
+- [x] Move draw command execution, vertex attribute setup, uniforms, and target-outline rendering to Rust.
+- [x] Move clear color/depth initialization, viewport updates, and frame clearing to Rust.
+- [x] Remove all `GLES20` references from `GlesPreviewActivity.java`; Java retains Android/EGL lifecycle and JNI forwarding only.
+- [x] CI run [48097278533](https://github.com/ReMahmoud98/Rustoria/actions/runs/48097278533) passed formatting, workspace, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks.
+- [ ] Package APK and run emulator/device GLES context creation, frame rendering, pause/resume, and context-loss recovery tests.

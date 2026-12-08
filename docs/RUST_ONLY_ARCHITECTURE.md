@@ -106,3 +106,13 @@ Rust is the only implementation language for all game and application behavior. 
 - [x] Removed Java calls to `glGenBuffers`, `glBufferData`, `glBufferSubData`, `glDeleteBuffers`, and `glGetError`. Java still binds buffers and configures vertex attributes while drawing; these are the next renderer migration targets.
 - [x] CI run [48094434934](https://github.com/ReMahmoud98/Rustoria/actions/runs/48094434934) passed Rust formatting, workspace check, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks.
 - [ ] Execute on-device GLES buffer allocation/upload/deletion and EGL context-loss tests. No APK packaging or device execution occurred in this run.
+
+
+## Complete GLES API ownership boundary — 2026-12-08
+
+- [x] Moved terrain shader/program creation and destruction into Rust.
+- [x] Moved GPU buffer creation, allocation, upload, subdata update, and deletion into Rust.
+- [x] Moved per-frame draw execution, vertex attribute binding, terrain submission, and target-outline rendering into Rust.
+- [x] Moved the remaining renderer clear-color/depth-test initialization, viewport updates, and color/depth clear calls into Rust.
+- Java now owns Android surface/EGL lifecycle and forwards surface dimensions/frame events; `GlesPreviewActivity.java` no longer references `GLES20`.
+- CI run [48097278533](https://github.com/ReMahmoud98/Rustoria/actions/runs/48097278533) passed formatting, workspace checks, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging and device execution remain pending.

@@ -102,3 +102,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - `HudState` now updates crosshair and hotbar visibility whenever inventory/pause overlays open or close.
 - `presentation_flags()` exports a stable bitfield for pause, inventory, crosshair, and hotbar state. The gameplay JNI snapshot carries this bitfield; Android applies the flags to native views without recomputing overlay visibility policy.
 - Android continues to construct and render platform-native views; gameplay overlay state and visibility decisions remain Rust-owned.
+
+
+## Complete GLES API ownership boundary
+
+- Java no longer references `GLES20`. Rust owns shader/program lifecycle, buffer lifecycle, draw submission, vertex attribute setup, outline rendering, clear/depth initialization, viewport updates, and frame clearing.
+- Android retains EGL/GLSurfaceView context and surface lifecycle responsibilities and forwards lifecycle/frame information through JNI.
+- CI run [48097278533](https://github.com/ReMahmoud98/Rustoria/actions/runs/48097278533) passed all configured host Rust, Android JVM/instrumentation-source, ARMv7/x86_64 native, and JNI/ELF checks. It did not package an APK or execute GLES on a device.
