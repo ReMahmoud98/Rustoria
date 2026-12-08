@@ -512,7 +512,12 @@ impl TerrainGenerator {
                 let surface = usize::from(self.height_at(tree_x, tree_z));
                 // Terrain v5's tallest canopy reaches two blocks above its trunk.
                 let tree_height = modern_tree_height(hash, self.algorithm_version);
-                if surface + tree_height + 1 >= CHUNK_HEIGHT {
+                let exceeds_tree_limit = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                    surface + tree_height + 1 >= CHUNK_HEIGHT
+                } else {
+                    surface + 6 >= CHUNK_HEIGHT
+                };
+                if exceeds_tree_limit {
                     continue;
                 }
 
