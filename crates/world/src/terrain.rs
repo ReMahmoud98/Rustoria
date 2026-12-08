@@ -545,7 +545,12 @@ mod tests {
 
     #[test]
     fn generated_columns_have_grass_dirt_stone_and_air_layers() {
-        let generator = TerrainGenerator::new(7);
+        let generator = TerrainGenerator::with_config_and_version(
+            7,
+            TerrainConfig { base_height: 64, amplitude: 16, cell_size: 24 },
+            THIRD_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
         let chunk = generator.generate_chunk(ChunkPosition::default()).unwrap();
 
         for z in 0..CHUNK_DEPTH {
@@ -572,7 +577,12 @@ mod tests {
                     .map(|center| (seed, center))
             })
             .unwrap();
-        let generator = TerrainGenerator::new(seed);
+        let generator = TerrainGenerator::with_config_and_version(
+            seed,
+            TerrainConfig { base_height: 64, amplitude: 16, cell_size: 24 },
+            THIRD_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
         let surface = usize::from(generator.height_at(center.0, center.1));
         let west = generator
             .generate_chunk(ChunkPosition { x: 0, z: 0 })
@@ -596,8 +606,29 @@ mod tests {
         let generator = TerrainGenerator::new(99);
         for (x, z) in [(-1, -1), (-16, -32), (-17, 15), (0, -24)] {
             let height = generator.height_at(x, z);
-            assert!((48..=80).contains(&height));
+            assert!((16..=32).contains(&height));
         }
+    }
+
+    #[test]
+    fn current_algorithm_places_bedrock_and_uses_stable_biomes() {
+        let generator = TerrainGenerator::new(0x5255_5354);
+        assert_eq!(generator.algorithm_version(), TERRAIN_ALGORITHM_VERSION);
+        assert_eq!(generator.biome_at(-97, 193), generator.biome_at(-97, 193));
+        let chunk = generator.generate_chunk(ChunkPosition::default()).unwrap();
+        for z in 0..CHUNK_DEPTH {
+            for x in 0..CHUNK_WIDTH {
+                assert_eq!(chunk.get(x, 0, z), Some(Block::BEDROCK));
+            }
+        }
+    }
+
+    #[test]
+    fn unsupported_terrain_algorithm_versions_are_rejected() {
+        assert_eq!(
+            TerrainGenerator::with_config_and_version(1, TerrainConfig::default(), 99),
+            Err(TerrainConfigError::UnsupportedAlgorithmVersion { version: 99 })
+        );
     }
 
     #[test]
@@ -642,7 +673,12 @@ mod tests {
 
     #[test]
     fn negative_chunk_uses_absolute_world_coordinates() {
-        let generator = TerrainGenerator::new(1234);
+        let generator = TerrainGenerator::with_config_and_version(
+            1234,
+            TerrainConfig { base_height: 64, amplitude: 16, cell_size: 24 },
+            THIRD_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
         let position = ChunkPosition { x: -2, z: -3 };
         let chunk = generator.generate_chunk(position).unwrap();
         let origin_x = position.x * CHUNK_WIDTH as i32;
