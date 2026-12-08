@@ -155,3 +155,12 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 
 
 - Inventory panel gesture set: tap once to select, tap a different slot to swap, tap the selected slot again to split half into the first empty visible slot, and long-press a slot to move its full stack into crafting. Rust owns all slot/count/target selection and transactional mutations; Android owns only the temporary selection highlight and gesture dispatch.
+
+
+## Rust-owned HUD presentation policy
+
+- `crates/engine/src/ui_presentation.rs` owns HUD/inventory/crafting stack-label formatting, selected-hotbar clamping, overlay visibility metadata, and crafting-output availability.
+- `crates/gameplay/src/controls.rs` owns HUD layout metrics, stable action descriptors/labels, and held/one-shot HUD action state.
+- Android builds native views from Rust-provided metrics/descriptors and applies Rust-formatted labels/metadata. It does not choose item labels, decode gameplay visibility flags, or maintain gameplay action booleans.
+- Inventory tap-select/swap, repeat-tap split-half, and long-press crafting placement are forwarded to Rust transactional session methods.
+- CI run [48103243773](https://github.com/ReMahmoud98/Rustoria/actions/runs/48103243773) passed all configured host Rust, Android JVM/instrumentation-source, ARMv7/x86_64 native, and JNI/ELF checks. Physical-device UI validation remains pending.
