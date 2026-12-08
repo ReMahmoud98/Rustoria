@@ -179,3 +179,7 @@ The renderer has since advanced beyond the state described in the initial audit:
 - The first CI run after this draw-path move exposed rustfmt differences in the JNI and GLES sources. Formatting corrections were committed to `main`; a successful CI result for the corrected head has not yet been confirmed.
 - This source migration does not constitute emulator or physical-device GLES acceptance. APK packaging, connected instrumentation, and device lifecycle/performance validation remain open.
 
+
+## JNI draw bridge follow-up — 2026-12-08
+
+The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTerrain`: its `matrix_array` argument was already a `JFloatArray` wrapper but was incorrectly passed through `JFloatArray::from_raw` again. The redundant conversion has been removed. The earlier ABI run is not a validation of this correction; the full CI and ARMv7/x86_64 builds must be rerun on the current `main` head.
