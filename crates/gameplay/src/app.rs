@@ -719,6 +719,8 @@ mod tests {
             .session()
             .target_block_in(&world, MAX_INTERACTION_DISTANCE)
             .is_some());
+        controller.session_mut().player_mut().on_ground = true;
+        controller.session_mut().player_mut().velocity = Vec3::new(0.0, 0.0, 0.0);
         let restarted = controller.frame_with_content_world(
             held,
             0.25,
