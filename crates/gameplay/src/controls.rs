@@ -388,8 +388,7 @@ mod tests {
             x: 500.0,
             y: -500.0,
         }];
-        let output =
-            tracker.handle_event(TouchGestureAction::Move, 1, 1000.0, 1.0, &moved, policy);
+        let output = tracker.handle_event(TouchGestureAction::Move, 1, 1000.0, 1.0, &moved, policy);
         assert_eq!((output.move_x, output.move_y), (1.0, 1.0));
         let output = tracker.handle_event(TouchGestureAction::Up, 1, 1000.0, 1.0, &moved, policy);
         assert!(!output.jump_pressed);
@@ -435,7 +434,14 @@ mod tests {
                 y: 200.0,
             },
         ];
-        tracker.handle_event(TouchGestureAction::PointerDown, 2, 1000.0, 1.0, &second, policy);
+        tracker.handle_event(
+            TouchGestureAction::PointerDown,
+            2,
+            1000.0,
+            1.0,
+            &second,
+            policy,
+        );
         let moved = [
             TouchPointerSample {
                 id: 1,
@@ -448,7 +454,8 @@ mod tests {
                 y: 190.0,
             },
         ];
-        let output = tracker.handle_event(TouchGestureAction::Move, -1, 1000.0, 1.0, &moved, policy);
+        let output =
+            tracker.handle_event(TouchGestureAction::Move, -1, 1000.0, 1.0, &moved, policy);
         assert!(output.move_x > 0.0);
         assert_eq!((output.look_dx, output.look_dy), (25.0, -10.0));
         let output = tracker.handle_event(TouchGestureAction::Move, -1, 1000.0, 1.0, &moved, policy);
@@ -467,9 +474,7 @@ mod tests {
         tracker.handle_event(TouchGestureAction::Down, 7, 500.0, 1.0, &pointer, policy);
         let output = tracker.handle_event(TouchGestureAction::Cancel, -1, 500.0, 1.0, &[], policy);
         assert_eq!(output, TouchGestureOutput::default());
-        let output = tracker.handle_event(
-            TouchGestureAction::Up, 7, 500.0, 1.0, &pointer, policy,
-        );
+        let output = tracker.handle_event(TouchGestureAction::Up, 7, 500.0, 1.0, &pointer, policy);
         assert!(!output.jump_pressed);
     }
 
