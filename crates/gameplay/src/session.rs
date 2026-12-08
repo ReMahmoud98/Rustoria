@@ -522,7 +522,10 @@ impl GameSession {
                 }
                 StableWorldSnapshotBuildError::TotalChunkBytesExceeded { found, maximum } => {
                     AtomicSaveBuildError::World(
-                        rustoria_world::SnapshotBuildError::TotalChunkBytesExceeded { found, maximum },
+                        rustoria_world::SnapshotBuildError::TotalChunkBytesExceeded {
+                            found,
+                            maximum,
+                        },
                     )
                 }
             },
@@ -562,7 +565,10 @@ impl GameSession {
                 }
                 StableWorldSnapshotBuildError::TotalChunkBytesExceeded { found, maximum } => {
                     AtomicSaveBuildError::World(
-                        rustoria_world::SnapshotBuildError::TotalChunkBytesExceeded { found, maximum },
+                        rustoria_world::SnapshotBuildError::TotalChunkBytesExceeded {
+                            found,
+                            maximum,
+                        },
                     )
                 }
             },
@@ -609,7 +615,10 @@ impl GameSession {
                 }
                 StableWorldSnapshotBuildError::TotalChunkBytesExceeded { found, maximum } => {
                     AtomicSaveBuildError::World(
-                        rustoria_world::SnapshotBuildError::TotalChunkBytesExceeded { found, maximum },
+                        rustoria_world::SnapshotBuildError::TotalChunkBytesExceeded {
+                            found,
+                            maximum,
+                        },
                     )
                 }
             })?;
