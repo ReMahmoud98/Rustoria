@@ -1275,6 +1275,23 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayU
     output.into_raw()
 }
 
+/// Returns Rust-owned dp metrics for the Android gameplay HUD layout.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeHudLayoutMetrics(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jintArray {
+    let values = rustoria_gameplay::controls::HUD_LAYOUT_METRICS;
+    let Ok(output) = env.new_int_array(values.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&output, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
+    output.into_raw()
+}
+
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
