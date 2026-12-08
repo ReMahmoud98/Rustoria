@@ -99,3 +99,5 @@ A migration is complete only when the Rust implementation is authoritative, the 
 - Rust now parses legacy `chunk_x_z.rstc` names, validates signed 32-bit coordinates, sorts coordinate pairs, rejects duplicates/overflow, and enforces the 1,024-entry cap.
 - Android SAF now only enumerates child documents, filters directories/prefix candidates, and forwards the bounded names to Rust. Java no longer owns the chunk filename regex, coordinate parsing, duplicate set, or listing cap.
 - JNI exports for the chunk listing parser and bound are included in the ARMv7/x86_64 symbol checks.
+
+- Generation-number range checks in the Android SAF adapter now also delegate to the Rust logical-file policy; Java only formats the logical filename for the platform document operation.
