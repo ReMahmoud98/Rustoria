@@ -44,7 +44,7 @@ use jni::objects::{
     JByteArray, JByteBuffer, JClass, JFloatArray, JIntArray, JObject, JObjectArray, JString,
 };
 #[cfg(target_os = "android")]
-use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray, jstring};
+use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray, jobjectArray, jstring};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
 #[cfg(target_os = "android")]
@@ -2173,6 +2173,80 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeItemLabel
         Ok(value) => value.into_raw(),
         Err(_) => std::ptr::null_mut(),
     }
+}
+
+/// Formats hotbar and inventory labels using the Rust base-game content registry.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeFormatHudLabels(
+    mut env: JNIEnv,
+    _class: JClass,
+    state: JIntArray,
+) -> jobjectArray {
+    if state.is_null() {
+        return std::ptr::null_mut();
+    }
+    let required = rustoria_gameplay::inventory::INVENTORY_SLOTS * 2 + 2;
+    if env.get_array_length(&state).unwrap_or(0) < required as jint {
+        return std::ptr::null_mut();
+    }
+    let mut values = vec![0_i32; required];
+    if env.get_int_array_region(&state, 0, &mut values).is_err() {
+        return std::ptr::null_mut();
+    }
+    let Some(labels) = ui_presentation::format_hud_labels(&values) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(output) = env.new_object_array(labels.len() as jint, "java/lang/String", JObject::null())
+    else {
+        return std::ptr::null_mut();
+    };
+    for (index, label) in labels.iter().enumerate() {
+        let Ok(value) = env.new_string(label) else {
+            return std::ptr::null_mut();
+        };
+        if env.set_object_array_element(&output, index as jint, value).is_err() {
+            return std::ptr::null_mut();
+        }
+    }
+    output.into_raw()
+}
+
+/// Formats crafting cells and recipe output using Rust content and empty-slot policy.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeFormatCraftingLabels(
+    mut env: JNIEnv,
+    _class: JClass,
+    state: JIntArray,
+) -> jobjectArray {
+    if state.is_null() {
+        return std::ptr::null_mut();
+    }
+    let required = rustoria_content_registry::items::CRAFTING_GRID_SLOTS * 2 + 2;
+    if env.get_array_length(&state).unwrap_or(0) < required as jint {
+        return std::ptr::null_mut();
+    }
+    let mut values = vec![0_i32; required];
+    if env.get_int_array_region(&state, 0, &mut values).is_err() {
+        return std::ptr::null_mut();
+    }
+    let Some(labels) = ui_presentation::format_crafting_labels(&values) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(output) = env.new_object_array(labels.len() as jint, "java/lang/String", JObject::null())
+    else {
+        return std::ptr::null_mut();
+    };
+    for (index, label) in labels.iter().enumerate() {
+        let Ok(value) = env.new_string(label) else {
+            return std::ptr::null_mut();
+        };
+        if env.set_object_array_element(&output, index as jint, value).is_err() {
+            return std::ptr::null_mut();
+        }
+    }
+    output.into_raw()
 }
 
 /// Updates a reusable Java matrix array with the Rust-owned camera transform.
