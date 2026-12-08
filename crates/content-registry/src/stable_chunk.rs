@@ -92,6 +92,7 @@ pub fn build_stable_world_snapshot(
     Ok(WorldSnapshot {
         metadata: metadata.to_bytes().to_vec(),
         chunks,
+        player: None,
     })
 }
 
