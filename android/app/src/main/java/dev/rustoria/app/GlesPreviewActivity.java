@@ -618,14 +618,14 @@ public final class GlesPreviewActivity extends Activity {
         private final float[] mvp = new float[16];
         private int surfaceWidth = 1;
         private int surfaceHeight = 1;
-        // Fixed direct buffers batch all visibility tests in Rust without per-frame allocation.
-        private final GpuChunk[] frameChunkScratch =
-                new GpuChunk[NativeTerrainBridge.MAX_FRUSTUM_SPHERES];
-        private final ByteBuffer frustumSphereBuffer = ByteBuffer.allocateDirect(
-                NativeTerrainBridge.MAX_FRUSTUM_SPHERES * 4 * Float.BYTES)
+        // Rust builds the visible draw list into reusable direct buffers.
+        private final ByteBuffer drawCandidateBuffer = ByteBuffer.allocateDirect(
+                NativeTerrainBridge.MAX_GPU_RESIDENT_CHUNKS * NativeTerrainBridge.GLES_DRAW_RECORD_BYTES)
                 .order(ByteOrder.nativeOrder());
-        private final ByteBuffer visibilityMaskBuffer = ByteBuffer.allocateDirect(
-                NativeTerrainBridge.MAX_FRUSTUM_SPHERES).order(ByteOrder.nativeOrder());
+        private final ByteBuffer drawCommandBuffer = ByteBuffer.allocateDirect(
+                NativeTerrainBridge.MAX_GPU_RESIDENT_CHUNKS * NativeTerrainBridge.GLES_DRAW_RECORD_BYTES)
+                .order(ByteOrder.nativeOrder());
+        private final int[] drawStats = new int[2];
         private int visibleGpuChunks;
         private int culledGpuChunks;
         private int drawCallsThisFrame;
@@ -1093,40 +1093,42 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
             GLES20.glEnableVertexAttribArray(positionLocation);
             GLES20.glEnableVertexAttribArray(colorLocation);
-            frustumSphereBuffer.clear();
-            int cullCount = 0;
+            drawCandidateBuffer.clear();
+            int candidateCount = 0;
             for (GpuChunk chunk : chunks.values()) {
-                if (cullCount >= frameChunkScratch.length) break;
-                frameChunkScratch[cullCount] = chunk;
-                // Coordinates and conservative radius are packed as platform data;
-                // the actual plane extraction and visibility decisions are Rust-owned.
-                frustumSphereBuffer.putFloat((chunk.x + 0.5f) * 0.28f);
-                frustumSphereBuffer.putFloat(0.025f);
-                frustumSphereBuffer.putFloat((chunk.z + 0.5f) * 0.28f);
-                frustumSphereBuffer.putFloat(0.72f);
-                cullCount++;
+                if (candidateCount >= NativeTerrainBridge.MAX_GPU_RESIDENT_CHUNKS) break;
+                drawCandidateBuffer.putInt(chunk.x);
+                drawCandidateBuffer.putInt(chunk.z);
+                drawCandidateBuffer.putInt(chunk.buffer);
+                drawCandidateBuffer.putInt(chunk.vertexCount);
+                candidateCount++;
             }
-            frustumSphereBuffer.flip();
-            visibilityMaskBuffer.clear();
-            int culledCount = NativeTerrainBridge.cullSpheres(
-                    mvp, frustumSphereBuffer, visibilityMaskBuffer, cullCount);
-            boolean hasVisibilityMask = culledCount == cullCount;
-            for (int i = 0; i < cullCount; i++) {
-                GpuChunk chunk = frameChunkScratch[i];
-                frameChunkScratch[i] = null;
-                if (hasVisibilityMask && visibilityMaskBuffer.get(i) == 0) {
-                    culledGpuChunks++;
-                    continue;
-                }
-                visibleGpuChunks++;
-                terrain.markGpuChunkUsed(chunk.x, chunk.z, frameNumber);
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, chunk.buffer);
+            drawCandidateBuffer.flip();
+            drawCommandBuffer.clear();
+            if (!NativeTerrainBridge.buildDrawCommands(
+                    mvp, drawCandidateBuffer, drawCommandBuffer, candidateCount, drawStats)) {
+                GLES20.glDisableVertexAttribArray(positionLocation);
+                GLES20.glDisableVertexAttribArray(colorLocation);
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+                return;
+            }
+            visibleGpuChunks = drawStats[0];
+            culledGpuChunks = drawStats[1];
+            drawCommandBuffer.position(0);
+            drawCommandBuffer.limit(visibleGpuChunks * NativeTerrainBridge.GLES_DRAW_RECORD_BYTES);
+            while (drawCommandBuffer.remaining() >= NativeTerrainBridge.GLES_DRAW_RECORD_BYTES) {
+                int chunkX = drawCommandBuffer.getInt();
+                int chunkZ = drawCommandBuffer.getInt();
+                int buffer = drawCommandBuffer.getInt();
+                int vertexCount = drawCommandBuffer.getInt();
+                terrain.markGpuChunkUsed(chunkX, chunkZ, frameNumber);
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer);
                 GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_SHORT,
                         false, 10, 0);
                 GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_UNSIGNED_BYTE,
                         true, 10, 6);
-                GLES20.glUniform2f(chunkOffsetLocation, chunk.x, chunk.z);
-                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, chunk.vertexCount);
+                GLES20.glUniform2f(chunkOffsetLocation, chunkX, chunkZ);
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertexCount);
                 drawCallsThisFrame++;
             }
             drawTargetOutline(gameplayState);
