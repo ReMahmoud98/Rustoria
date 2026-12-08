@@ -381,7 +381,7 @@ pub struct ContentPlayerSave {
 }
 
 impl ContentPlayerSave {
-    pub const VERSION: u16 = 4;
+    pub const VERSION: u16 = 5;
 
     pub fn new(
         player: PlayerState,
@@ -438,7 +438,8 @@ impl ContentPlayerSave {
         if &bytes[..4] != MAGIC {
             return Err(PlayerSaveError::InvalidMagic);
         }
-        if u16::from_le_bytes([bytes[4], bytes[5]]) != Self::VERSION {
+        let version = u16::from_le_bytes([bytes[4], bytes[5]]);
+        if version != 4 && version != Self::VERSION {
             return Err(PlayerSaveError::UnsupportedVersion);
         }
         let declared = u32::from_le_bytes(
