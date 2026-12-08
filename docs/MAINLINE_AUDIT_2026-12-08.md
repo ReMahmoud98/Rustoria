@@ -391,3 +391,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Both stable-key and content-key committed-session loaders unwrap and validate the bundle before applying player state; malformed entity data fails the load rather than silently dropping creatures. Older player-only payloads remain readable and initialize an empty entity manager from the world seed.
 - Raised the manifest's bounded player-payload maximum from 4 KiB to 8 KiB. The manifest record layout/version is unchanged; existing v1/v2 manifests remain decodable.
 - Added regression tests for bundle round-trip, legacy player-only compatibility, and checksum corruption. These tests have not yet been run.
+
+
+## Post-integration validation attempt — 2026-12-08
+
+- GitHub Actions run [48118582177](https://github.com/ReMahmoud98/Rustoria/actions/runs/48118582177) was started for the integration batch. Android JVM/storage transaction tests and instrumentation-source compilation passed.
+- The Rust formatting gate failed before workspace checks, Clippy, and Rust tests could run. Formatting differences reported by rustfmt were applied across the affected workspace files.
+- The ARMv7 native build also exposed a creature-simulation compile error: difficulty damage was read from a nonexistent direct method instead of Difficulty::capabilities().hostile_damage_permille. This call was corrected; a redundant steering initialization warning was removed.
+- The run above checked commit caadee00b1461dcc5f0d0a772b8e7070e535669f, before the formatting and compile corrections. No workflow run or status checks were available for the final corrected HEAD, so final formatting, compilation, Clippy, Rust tests, and ARMv7/x86_64 builds remain unverified. No APK or physical-device validation was performed.
