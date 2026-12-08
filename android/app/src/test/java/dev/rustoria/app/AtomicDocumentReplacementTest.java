@@ -38,6 +38,8 @@ public final class AtomicDocumentReplacementTest {
         boolean failTempDelete;
         boolean failBackupDelete;
         boolean returnNullInstall;
+        boolean createBackupDuringStage;
+        boolean copyBackupOnRecovery;
 
         @Override
         public Document find(String name) {
@@ -45,10 +47,21 @@ public final class AtomicDocumentReplacementTest {
         }
 
         @Override
+        public void validate(Document document, String name) throws IOException {
+            if (document.bytes.length != 3) {
+                throw new IOException("injected invalid document contents");
+            }
+        }
+
+        @Override
         public Document createAndWrite(String name, byte[] bytes) throws IOException {
             if (failStage) throw new IOException("injected stage failure");
             Document document = new Document(name, bytes);
             documents.put(name, document);
+            if (createBackupDuringStage) {
+                documents.put(TARGET + ".bak",
+                        new Document(TARGET + ".bak", new byte[] {7, 7, 7}));
+            }
             return document;
         }
 
@@ -65,6 +78,12 @@ public final class AtomicDocumentReplacementTest {
             }
             if (TARGET.equals(newName) && document.name.endsWith(".bak") && failRollback) {
                 throw new IOException("injected rollback failure");
+            }
+            if (TARGET.equals(newName) && document.name.endsWith(".bak")
+                    && copyBackupOnRecovery) {
+                Document copied = new Document(newName, document.bytes);
+                documents.put(newName, copied);
+                return copied;
             }
             documents.remove(document.name);
             Document renamed = new Document(newName, document.bytes);
@@ -160,6 +179,81 @@ public final class AtomicDocumentReplacementTest {
     }
 
     @Test
+    public void recoveryRejectsTargetAndBackupPairWithoutChangingEither() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        byte[] targetBytes = new byte[] {9, 9, 9};
+        byte[] backupBytes = OLD_DATA.clone();
+        ops.documents.put(TARGET, new Document(TARGET, targetBytes));
+        ops.documents.put(TARGET + ".bak", new Document(TARGET + ".bak", backupBytes));
+
+        try {
+            new AtomicDocumentReplacement<>(ops).recover(TARGET);
+            fail("Expected ambiguous target/backup recovery to be rejected");
+        } catch (IOException expected) {
+            assertEquals("Both the save file and its recovery backup exist; "
+                    + "refusing to replace either until the pair can be verified safely.",
+                    expected.getMessage());
+        }
+
+        assertArrayEquals(targetBytes, ops.documents.get(TARGET).bytes);
+        assertArrayEquals(backupBytes, ops.documents.get(TARGET + ".bak").bytes);
+    }
+
+    @Test
+    public void recoveryRejectsProviderCopyThatLeavesBackupBehind() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET + ".bak", new Document(TARGET + ".bak", OLD_DATA));
+        ops.copyBackupOnRecovery = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).recover(TARGET);
+            fail("Expected copy-style recovery leaving backup to be rejected");
+        } catch (IOException expected) {
+            assertEquals("Both the save file and its recovery backup exist; "
+                    + "refusing to replace either until the pair can be verified safely.",
+                    expected.getMessage());
+        }
+
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET + ".bak").bytes);
+    }
+
+    @Test
+    public void replacementRejectsTruncatedTargetBeforeStaging() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        byte[] truncated = new byte[] {1};
+        ops.documents.put(TARGET, new Document(TARGET, truncated));
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected invalid existing target to be rejected");
+        } catch (IOException expected) {
+            assertEquals("injected invalid document contents", expected.getMessage());
+        }
+
+        assertArrayEquals(truncated, ops.documents.get(TARGET).bytes);
+        assertFalse(ops.documents.containsKey(TARGET + ".tmp"));
+    }
+
+    @Test
+    public void recoveryRejectsTruncatedBackupWithoutRenamingIt() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        byte[] truncated = new byte[] {1};
+        ops.documents.put(TARGET + ".bak",
+                new Document(TARGET + ".bak", truncated));
+
+        try {
+            new AtomicDocumentReplacement<>(ops).recover(TARGET);
+            fail("Expected truncated backup to be rejected");
+        } catch (IOException expected) {
+            assertEquals("injected invalid document contents", expected.getMessage());
+        }
+
+        assertNull(ops.documents.get(TARGET));
+        assertArrayEquals(truncated, ops.documents.get(TARGET + ".bak").bytes);
+    }
+
+    @Test
     public void recoveryRestoresBackupAndIsIdempotent() throws Exception {
         FakeOperations ops = new FakeOperations();
         ops.documents.put(TARGET + ".bak", new Document(TARGET + ".bak", OLD_DATA));
@@ -207,21 +301,67 @@ public final class AtomicDocumentReplacementTest {
     }
 
     @Test
-    public void staleBackupCleanupFailureDoesNotMoveOriginal() throws Exception {
+    public void ambiguousTargetAndBackupArePreservedWithoutStartingReplacement()
+            throws Exception {
         FakeOperations ops = new FakeOperations();
         ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
-        ops.documents.put(TARGET + ".bak", new Document(TARGET + ".bak", new byte[] {8}));
-        ops.failBackupDelete = true;
+        ops.documents.put(TARGET + ".bak",
+                new Document(TARGET + ".bak", new byte[] {8}));
 
         try {
             new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
-            fail("Expected stale-backup cleanup failure");
+            fail("Expected ambiguous target/backup pair to be rejected");
         } catch (IOException expected) {
-            assertEquals("injected stale-backup cleanup failure", expected.getMessage());
+            assertEquals("Both the save file and its recovery backup exist; "
+                    + "refusing to replace either until the pair can be verified safely.",
+                    expected.getMessage());
         }
 
         assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
         assertArrayEquals(new byte[] {8}, ops.documents.get(TARGET + ".bak").bytes);
+        assertFalse(ops.documents.containsKey(TARGET + ".tmp"));
+    }
+
+    @Test
+    public void backupAppearingDuringStagingIsPreservedAndAbortsReplacement()
+            throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
+        ops.createBackupDuringStage = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected recovery backup appearing during staging to abort");
+        } catch (IOException expected) {
+            assertEquals("Both the save file and its recovery backup exist; "
+                    + "refusing to replace either until the pair can be verified safely.",
+                    expected.getMessage());
+        }
+
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET).bytes);
+        assertArrayEquals(new byte[] {7, 7, 7}, ops.documents.get(TARGET + ".bak").bytes);
+        assertFalse(ops.documents.containsKey(TARGET + ".tmp"));
+    }
+
+    @Test
+    public void backupCleanupFailureReportsCommittedButAmbiguousSave() throws Exception {
+        FakeOperations ops = new FakeOperations();
+        ops.documents.put(TARGET, new Document(TARGET, OLD_DATA));
+        ops.failBackupDelete = true;
+
+        try {
+            new AtomicDocumentReplacement<>(ops).replace(TARGET, NEW_DATA);
+            fail("Expected backup cleanup failure to be reported");
+        } catch (IOException expected) {
+            assertEquals("The new save was installed, but the provider could not "
+                    + "confirm cleanup of the previous backup. Verify the storage folder "
+                    + "before retrying.",
+                    expected.getMessage());
+            assertNotNull(expected.getCause());
+        }
+
+        assertArrayEquals(NEW_DATA, ops.documents.get(TARGET).bytes);
+        assertArrayEquals(OLD_DATA, ops.documents.get(TARGET + ".bak").bytes);
     }
 
     @Test
