@@ -13,6 +13,7 @@ Rust is authoritative for renderer policy and data:
 - `crates/renderer/src/mesh_format.rs`: shared packed vertex stride and field offsets.
 - `crates/renderer/src/draw.rs`: bounded visible draw-command generation.
 - `crates/renderer/src/gpu_memory.rs`: GPU allocation budget, reservations, LRU eviction, retirement, and memory statistics.
+- `crates/renderer/src/gles.rs`: context-bound program/buffer operations, vertex attribute setup, draw submission, and target-outline rendering.
 - `crates/engine/src/native_session.rs`: upload/revision acknowledgement, removal queue, and renderer session integration.
 
 Android Java is a thin GLES/context adapter. It owns the EGL/GL thread, receives platform lifecycle callbacks, holds opaque GLES buffer/program names, allocates reusable direct buffers, and invokes GLES APIs. It must not reintroduce an independent GPU budget, LRU policy, packed vertex layout, or visibility decision.
@@ -60,3 +61,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - JNI validates direct-buffer capacity and limits deletion batches to the maximum possible active, retired, and outline handles.
 - Java no longer invokes `glGenBuffers`, `glBufferData`, `glBufferSubData`, `glDeleteBuffers`, or `glGetError`. It still binds buffer names for vertex attribute capture/draw execution; this remains a migration gap.
 - CI run [48094434934](https://github.com/ReMahmoud98/Rustoria/actions/runs/48094434934) passed formatting, workspace check, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging and actual GLES device execution were skipped.
+
+
+## Rust-owned terrain draw execution
+
+- `crates/renderer/src/gles.rs::draw_terrain_commands` owns program binding, uniforms, vertex attribute setup, chunk draw submission, and target-outline updates/draws.
+- Android supplies the current GLES context, opaque GL names, Rust-planned draw commands, camera matrix, and optional target coordinates; it no longer owns per-frame draw policy or vertex attribute layout.
+- Device GLES lifecycle and visual acceptance remain unverified until opt-in emulator/device tests are executed.
