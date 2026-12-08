@@ -6,7 +6,7 @@
 use crate::save::{ContentPlayerSave, PlayerSave, PlayerSaveError};
 use rustoria_content_registry::{items::ItemRegistry, BlockRegistry, ContentKey};
 
-/// Decode a player payload and migrate v2/v3 block-only inventories into v4.
+/// Decode a player payload and migrate v2/v3 block-only inventories into v5.
 ///
 /// Version 2 numeric external IDs require an explicit mapping. Version 3 stable
 /// block keys still require a registered placeable-item binding. Version 4 keeps
@@ -103,7 +103,7 @@ mod tests {
     }
 
     #[test]
-    fn v4_preserves_non_block_items_without_coercion() {
+    fn v5_preserves_non_block_items_without_coercion() {
         let content = BaseGameContent::new();
         let mut inventory = rustoria_content_registry::items::ContentInventory::new();
         inventory
