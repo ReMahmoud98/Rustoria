@@ -637,3 +637,6 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Expose per-slot durability to the renderer-facing gameplay report.
 - [ ] Connect progress and durability values to the Android HUD rendering path.
 - [ ] Run deferred formatting, tests, CI, and Android release validation after the implementation batch.
+- [x] Extend the Rust-to-Android gameplay frame payload with mining progress and per-slot durability.
+- [x] Display selected mining progress and tool durability in the Android HUD item labels.
+- [x] Prevent moving durable tools into the temporary crafting grid until that grid can preserve per-instance metadata.
