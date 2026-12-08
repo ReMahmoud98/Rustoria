@@ -363,3 +363,5 @@ All feasible game and application behavior must be implemented in Rust. No new n
 - Rust owns cleanup planning and retains the committed generation plus its immediate predecessor.
 - Cleanup is invoked only after manifest publication; SAF deletion failures are best-effort and do not invalidate a successful save.
 - Provider enumeration is bounded at 8,192 candidate names; malformed names are ignored and duplicate candidate names fail closed.
+
+- Cleanup reads the committed manifest under the same SAF transaction lock and derives the current generation from its validated bytes; generation snapshot readers are serialized against deletion.
