@@ -391,7 +391,9 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static native String nativeAtomicReplace(WorldDocumentStorage storage, String logicalName, byte[] bytes);
     static native String nativeRecoverDocument(WorldDocumentStorage storage, String logicalName);
     static native boolean nativeIsValidWorldId(String worldId);
-    private static native int nativeBuildTargetOutline(int blockX, int blockY, int blockZ,\n            int[] chunkOut, java.nio.ByteBuffer output);\n    private static native boolean nativeCameraMatrix(float[] pose, int width, int height, float[] output);
+    private static native int nativeBuildTargetOutline(int blockX, int blockY, int blockZ,
+            int[] chunkOut, java.nio.ByteBuffer output);
+    private static native boolean nativeCameraMatrix(float[] pose, int width, int height, float[] output);
     private static native int nativeCullSpheres(float[] matrix,
             java.nio.ByteBuffer spheres, java.nio.ByteBuffer visibility, int count);
     private static native long nativeEstimateFrameInterval(long elapsedVsyncs,
