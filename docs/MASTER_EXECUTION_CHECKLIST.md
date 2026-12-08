@@ -694,3 +694,6 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Persist AI timers/behavior state where continuity requirements justify it; add migration policy for future entity versions.
 - [ ] Add drops, death effects, animation snapshots, and renderer integration.
 - [ ] Defer formatting, compilation, tests, CI, and Android acceptance until the requested implementation batch is complete.
+
+
+- [x] Add a payload checksum and reject accidental entity-state corruption before decoding records.
