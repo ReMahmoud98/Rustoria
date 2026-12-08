@@ -135,6 +135,7 @@ pub enum ItemRegistryError {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ContentInventory {
     slots: [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS],
+    tool_durability: [u16; CRAFTING_INVENTORY_SLOTS],
     selected_hotbar: u8,
 }
 
@@ -142,6 +143,7 @@ impl Default for ContentInventory {
     fn default() -> Self {
         Self {
             slots: std::array::from_fn(|_| None),
+            tool_durability: [0; CRAFTING_INVENTORY_SLOTS],
             selected_hotbar: 0,
         }
     }
@@ -158,6 +160,55 @@ impl ContentInventory {
 
     pub fn snapshot_slots(&self) -> [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS] {
         self.slots.clone()
+    }
+
+    /// Returns remaining durability for a registered tool in a slot.
+    pub fn tool_durability(&self, slot: usize) -> Option<u16> {
+        let stack = self.slots.get(slot)?.as_ref()?;
+        (self.tool_durability[slot] > 0).then_some(self.tool_durability[slot])
+    }
+
+    pub fn snapshot_tool_durability(&self) -> [u16; CRAFTING_INVENTORY_SLOTS] {
+        self.tool_durability
+    }
+
+    /// Damages the selected registered tool after a successful mining operation.
+    /// Returns true when the tool broke and was removed.
+    pub fn damage_selected_tool(
+        &mut self,
+        registry: &ItemRegistry,
+    ) -> Result<bool, ItemRegistryError> {
+        let slot_index = self.selected_hotbar as usize;
+        let stack = self.slots[slot_index].as_ref().ok_or(ItemRegistryError::EmptySlot)?;
+        let Some(tool) = registry.tool(&stack.item) else {
+            return Ok(false);
+        };
+        let durability = self.tool_durability[slot_index];
+        if durability == 0 || durability > tool.max_durability {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let remaining = durability - 1;
+        self.tool_durability[slot_index] = remaining;
+        if remaining == 0 {
+            self.slots[slot_index] = None;
+            return Ok(true);
+        }
+        Ok(false)
+    }
+
+    pub fn set_tool_durability(
+        &mut self,
+        slot: usize,
+        durability: u16,
+        registry: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        let stack = self.slots.get(slot).and_then(Option::as_ref).ok_or(ItemRegistryError::EmptySlot)?;
+        let tool = registry.tool(&stack.item).ok_or(ItemRegistryError::InvalidTool)?;
+        if durability == 0 || durability > tool.max_durability {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        self.tool_durability[slot] = durability;
+        Ok(())
     }
 
     pub const fn selected_hotbar(&self) -> usize {
@@ -272,10 +323,43 @@ impl ContentInventory {
                 return Err(ItemRegistryError::InvalidStack);
             }
         }
-        Ok(Self {
+        let mut result = Self {
             slots,
+            tool_durability: [0; CRAFTING_INVENTORY_SLOTS],
             selected_hotbar: selected_hotbar as u8,
-        })
+        };
+        for (index, stack) in result.slots.iter().enumerate() {
+            if let Some(stack) = stack {
+                if let Some(tool) = registry.tool(&stack.item) {
+                    result.tool_durability[index] = tool.max_durability;
+                }
+            }
+        }
+        Ok(result)
+    }
+
+    pub fn from_snapshot_with_tool_durability(
+        slots: [Option<CraftingStack>; CRAFTING_INVENTORY_SLOTS],
+        selected_hotbar: usize,
+        durability: [u16; CRAFTING_INVENTORY_SLOTS],
+        registry: &ItemRegistry,
+    ) -> Result<Self, ItemRegistryError> {
+        let mut result = Self::from_snapshot(slots, selected_hotbar, registry)?;
+        for (index, stack) in result.slots.iter().enumerate() {
+            match stack {
+                Some(stack) => match registry.tool(&stack.item) {
+                    Some(tool) if durability[index] > 0 && durability[index] <= tool.max_durability => {
+                        result.tool_durability[index] = durability[index];
+                    }
+                    Some(_) => return Err(ItemRegistryError::InvalidStack),
+                    None if durability[index] == 0 => {}
+                    None => return Err(ItemRegistryError::InvalidStack),
+                },
+                None if durability[index] == 0 => {}
+                None => return Err(ItemRegistryError::InvalidStack),
+            }
+        }
+        Ok(result)
     }
 
     pub fn insert_registered(
@@ -285,7 +369,16 @@ impl ContentInventory {
         registry: &ItemRegistry,
     ) -> Result<(), ItemRegistryError> {
         let definition = registry.item(&item).ok_or(ItemRegistryError::UnknownItem)?;
-        self.insert(item, count, definition.max_stack)
+        let tool = registry.tool(&item);
+        self.insert(item.clone(), count, definition.max_stack)?;
+        if let Some(tool) = tool {
+            if let Some(index) = self.slots.iter().position(|slot| slot.as_ref().is_some_and(|stack| stack.item == item)) {
+                if self.tool_durability[index] == 0 {
+                    self.tool_durability[index] = tool.max_durability;
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Swaps two inventory slots after validating both indices.
@@ -294,6 +387,7 @@ impl ContentInventory {
             return Err(ItemRegistryError::InvalidSlot);
         }
         self.slots.swap(first, second);
+        self.tool_durability.swap(first, second);
         Ok(())
     }
 
@@ -345,8 +439,15 @@ impl ContentInventory {
                 count: moved,
             }),
         };
+        let source_durability = self.tool_durability[from];
         self.slots[from] = (next_source.count != 0).then_some(next_source);
         self.slots[to] = next_destination;
+        if self.slots[from].is_none() {
+            self.tool_durability[from] = 0;
+            if self.slots[to].as_ref().is_some_and(|stack| registry.tool(&stack.item).is_some()) {
+                self.tool_durability[to] = source_durability;
+            }
+        }
         Ok(moved)
     }
 
@@ -415,6 +516,7 @@ impl ContentInventory {
         };
         if remaining == 0 {
             self.slots[slot] = None;
+            self.tool_durability[slot] = 0;
         }
         Ok(())
     }
