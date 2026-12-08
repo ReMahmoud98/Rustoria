@@ -18,6 +18,13 @@ public final class NativeTerrainBridge implements AutoCloseable {
         System.loadLibrary("rustoria_engine");
     }
 
+    /** Delegates frame timing policy to the Rust engine. */
+    static long estimateFrameInterval(long elapsedVsyncs, long targetIntervalNanos,
+            long observedVsyncGapNanos) {
+        return nativeEstimateFrameInterval(
+                elapsedVsyncs, targetIntervalNanos, observedVsyncGapNanos);
+    }
+
     public NativeTerrainBridge(long seed) {
         handle = nativeCreate(seed);
         if (handle == 0L) throw new IllegalStateException("Could not create native terrain session");
@@ -319,6 +326,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static native long nativeCreate(long seed);
+    private static native long nativeEstimateFrameInterval(long elapsedVsyncs,
+            long targetIntervalNanos, long observedVsyncGapNanos);
     private static native long nativeCreateOrLoad(long seed, WorldDocumentStorage storage);
     private static native int nativeGameplayFrame(long handle, float moveX, float moveY,
             float lookDx, float lookDy, boolean jump, boolean mine, boolean place,
