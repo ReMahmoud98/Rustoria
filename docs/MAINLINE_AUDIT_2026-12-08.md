@@ -263,3 +263,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added a Rust first-fit inventory-to-crafting operation that reads the authoritative item count and selects the first free crafting cell before using the existing transactional move implementation.
 - Android now forwards only the selected inventory slot. Removed Java's dependency on the latest HUD snapshot for stack counts and removed its first-empty-crafting-cell search.
 - Added the new JNI entry point to the shared ABI symbol guard. Full validation remains deferred as requested.
+
+
+## Inventory panel interaction expansion — 2026-12-08
+
+- Added tap-to-select/tap-to-swap inventory interactions using the existing Rust transactional slot-swap operation.
+- Added long-press to move a full stack into the first free crafting cell through the new Rust first-fit operation.
+- Added a visible selected-slot state and clear/reset behavior when crafting or closing the inventory overlay. Android stores only transient view-selection state; item/slot mutation remains Rust-owned.
+- Validation remains deferred until the implementation batch is complete.
