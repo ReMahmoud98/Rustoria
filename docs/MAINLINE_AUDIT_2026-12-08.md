@@ -417,3 +417,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - The first CI run for the creature-drop batch failed at the formatting gate. The diff identified formatting in base-game registration, item-registry methods, gameplay touch/combat routing, entity-save validation, and existing session/session-bundle code.
 - Applied the formatting changes from the CI diff. This is a source correction, not a successful formatting result; a new workflow run is required to confirm it.
 - The first run's workspace check, Clippy, and Rust tests were skipped because formatting failed. Android JVM and native ABI jobs were still running when inspected. A complete rerun on the corrected HEAD is pending.
+
+
+## CI findings and Clippy correction — 2026-12-08
+
+- CI run [48121748218](https://github.com/ReMahmoud98/Rustoria/actions/runs/48121748218) passed both `cargo fmt --all -- --check` and `cargo check --workspace --all-targets`.
+- Clippy then failed on an existing non-uniform hexadecimal literal grouping in `crates/world/src/terrain.rs`; corrected the grouping without changing the literal's numeric value.
+- The same run reported a test-only `STABLE_INVENTORY_SLOTS` import as unused in the library target; moved that import into the test module.
+- Rust tests were skipped because Clippy failed. A complete rerun is required before claiming success.
