@@ -667,3 +667,16 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Add bounded natural spawning, biome/light/time eligibility, and distance-based despawning.
 - [ ] Add entity save snapshots, item drops, player attack targeting/knockback, and renderer interpolation.
 - [ ] Defer formatting, compilation, tests, CI, and Android acceptance until the implementation batch is complete.
+
+
+## Creature spawning and melee — 2026-12-08
+
+- [x] Add deterministic passive/hostile spawn eligibility using loaded-chunk, light, difficulty, player-distance, density, and population-cap inputs.
+- [x] Add distance-based creature despawning.
+- [x] Add player look-ray targeting with nearest-creature selection.
+- [x] Add Rust-owned melee damage and bounded knockback with immediate defeated-creature removal.
+- [x] Expose spawn and attack operations through `GameSession`.
+- [x] Add regression tests for natural-spawn policy, deterministic rolls, targeting, knockback, and session melee (not executed yet).
+- [ ] Connect the natural-spawn API to a bounded world/chunk scheduler and actual lighting data.
+- [ ] Add creature drops, death effects, persistence, animation snapshots, and renderer integration.
+- [ ] Defer formatting, compilation, tests, CI, and Android acceptance until the implementation batch is complete.
