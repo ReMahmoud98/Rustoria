@@ -407,6 +407,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn storage_opened_world_session_remains_the_native_runtime_authority() {
+        let position = ChunkPosition { x: -2, z: 4 };
+        let mut world = WorldSession::create(rustoria_world::WorldMetadata::default_for_seed(808));
+        world.insert_chunk(crate::world::Chunk::new(position)).unwrap();
+        world.edit_block(-31, 12, 65, Block::STONE).unwrap();
+
+        let native = NativeTerrainSession::from_session(world);
+        assert_eq!(native.world_session().metadata().seed, 808);
+        assert_eq!(
+            native.world_session().world().get_block(-31, 12, 65),
+            Some(Block::STONE)
+        );
+        assert!(native.world_session().is_dirty());
+    }
+
+    #[test]
     fn native_save_queue_upgrades_priority_and_preserves_edits_during_io() {
         let mut session = NativeTerrainSession::new(31);
         let position = ChunkPosition { x: 0, z: 0 };
