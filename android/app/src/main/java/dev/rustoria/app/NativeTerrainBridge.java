@@ -8,7 +8,6 @@ import java.util.HashSet;
  * GPU deletion must run on the thread that owns the current GLES context.
  */
 public final class NativeTerrainBridge implements AutoCloseable {
-    static final int MAX_FRUSTUM_SPHERES = 96;
     private long handle;
     private final HashSet<Long> activeSaveTickets = new HashSet<>();
     private final java.nio.ByteBuffer gameplayState = java.nio.ByteBuffer
@@ -23,9 +22,10 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int MAX_GPU_RESIDENT_CHUNKS = requireGpuLimit(1);
     static final int MAX_RETIRED_GPU_BUFFERS = requireGpuLimit(2);
     static final int MAX_PACKED_MESH_BYTES_PER_CHUNK = requireGpuLimit(3);
+    static final int GLES_DRAW_RECORD_BYTES = requireGpuLimit(4);
 
     private static int requireGpuLimit(int index) {
-        if (GPU_LIMITS == null || GPU_LIMITS.length != 4 || GPU_LIMITS[index] <= 0) {
+        if (GPU_LIMITS == null || GPU_LIMITS.length != 5 || GPU_LIMITS[index] <= 0) {
             throw new IllegalStateException("Rust GPU residency limits are unavailable");
         }
         return GPU_LIMITS[index];
@@ -66,20 +66,22 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return source;
     }
 
-    /** Runs one allocation-free batch of visibility tests in the Rust renderer. */
-    static int cullSpheres(float[] matrix, java.nio.ByteBuffer spheres,
-            java.nio.ByteBuffer visibility, int count) {
-        if (matrix == null || matrix.length < 16 || count < 0 || count > MAX_FRUSTUM_SPHERES) {
-            throw new IllegalArgumentException("invalid frustum input");
+    /** Builds the visible GLES draw commands using Rust-owned renderer policy. */
+    static boolean buildDrawCommands(float[] matrix, java.nio.ByteBuffer candidates,
+            java.nio.ByteBuffer output, int count, int[] statsOut) {
+        if (matrix == null || matrix.length < 16 || count < 0
+                || count > MAX_GPU_RESIDENT_CHUNKS || statsOut == null || statsOut.length < 2) {
+            throw new IllegalArgumentException("invalid draw-list arguments");
         }
-        int sphereBytes = count * 4 * Float.BYTES;
-        if (spheres == null || !spheres.isDirect() || spheres.isReadOnly()
-                || spheres.position() != 0 || spheres.limit() < sphereBytes
-                || visibility == null || !visibility.isDirect() || visibility.isReadOnly()
-                || visibility.position() != 0 || visibility.limit() < count) {
-            throw new IllegalArgumentException("frustum buffers must be writable direct buffers with sufficient bounds");
+        int required = count * GLES_DRAW_RECORD_BYTES;
+        if (candidates == null || !candidates.isDirect() || candidates.isReadOnly()
+                || candidates.position() != 0 || candidates.limit() < required
+                || output == null || !output.isDirect() || output.isReadOnly()
+                || output.position() != 0 || output.limit() < required
+                || output.capacity() < required) {
+            throw new IllegalArgumentException("draw-list buffers must be writable direct buffers");
         }
-        return nativeCullSpheres(matrix, spheres, visibility, count);
+        return nativeBuildDrawCommands(matrix, candidates, output, count, statsOut) == 1;
     }
 
     /** Delegates frame timing policy to the Rust engine. */
@@ -471,8 +473,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int nativeBuildTargetOutline(int blockX, int blockY, int blockZ,
             int[] chunkOut, java.nio.ByteBuffer output);
     private static native boolean nativeCameraMatrix(float[] pose, int width, int height, float[] output);
-    private static native int nativeCullSpheres(float[] matrix,
-            java.nio.ByteBuffer spheres, java.nio.ByteBuffer visibility, int count);
+    private static native int nativeBuildDrawCommands(float[] matrix,
+            java.nio.ByteBuffer candidates, java.nio.ByteBuffer output, int count, int[] statsOut);
     private static native long nativeEstimateFrameInterval(long elapsedVsyncs,
             long targetIntervalNanos, long observedVsyncGapNanos);
     private static native long nativeCreateOrLoad(long seed, WorldDocumentStorage storage);

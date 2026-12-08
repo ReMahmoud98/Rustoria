@@ -1147,6 +1147,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGpuLimits
         MAX_GPU_RESIDENT_CHUNKS as jint,
         rustoria_renderer::MAX_RETIRED_GPU_BUFFERS as jint,
         MAX_PACKED_MESH_BYTES_PER_CHUNK as jint,
+        rustoria_renderer::GLES_DRAW_RECORD_BYTES as jint,
     ];
     let Ok(output) = env.new_int_array(values.len() as jint) else {
         return std::ptr::null_mut();
