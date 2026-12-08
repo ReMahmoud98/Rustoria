@@ -715,7 +715,7 @@ mod tests {
             );
         }
         let heights: std::collections::BTreeSet<_> = (0..32_u64)
-            .map(|hash| modern_tree_height(hash, TERRAIN_ALGORITHM_VERSION))
+            .map(|hash| modern_tree_height(hash << 32, TERRAIN_ALGORITHM_VERSION))
             .collect();
         assert_eq!(heights, [4, 5, 6].into_iter().collect());
     }
