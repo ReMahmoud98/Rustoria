@@ -256,15 +256,20 @@ impl NativeTerrainSession {
         };
         // Reject oversized generations from the manifest before decoding chunk
         // payloads into a second in-memory World on the constrained ARM target.
-        if let Ok(Some(manifest)) = storage.read_committed_manifest() {
-            let found = manifest.chunks().len();
-            if found > config.max_loaded_chunks {
-                return Err(NativeGameplayLoadError::Runtime(
-                    crate::TerrainRestoreError::TooManyChunks {
-                        found,
-                        maximum: config.max_loaded_chunks,
-                    },
-                ));
+        if let Ok(Some(manifest_bytes)) = storage.read_committed_manifest() {
+            // A manifest read is raw bytes; decode it before inspecting its chunk count.
+            // Invalid manifests are left to the authoritative loader below so it can
+            // return the canonical persistence error rather than masking it here.
+            if let Ok(manifest) = WorldManifest::from_bytes(&manifest_bytes) {
+                let found = manifest.chunks().len();
+                if found > config.max_loaded_chunks {
+                    return Err(NativeGameplayLoadError::Runtime(
+                        crate::TerrainRestoreError::TooManyChunks {
+                            found,
+                            maximum: config.max_loaded_chunks,
+                        },
+                    ));
+                }
             }
         }
         let (metadata, mut gameplay_session) =
