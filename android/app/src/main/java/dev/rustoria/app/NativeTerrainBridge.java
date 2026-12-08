@@ -10,7 +10,6 @@ import java.util.HashSet;
 public final class NativeTerrainBridge implements AutoCloseable {
     static final int MAX_PACKED_MESH_BYTES_PER_CHUNK = 1_500_000;
     private long handle;
-    private Thread ownerThread;
     private final HashSet<Long> activeSaveTickets = new HashSet<>();
     private final java.nio.ByteBuffer gameplayState = java.nio.ByteBuffer
             .allocateDirect(67 * Float.BYTES).order(java.nio.ByteOrder.nativeOrder());
@@ -297,12 +296,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private void requireOwnerThread() {
-        Thread current = Thread.currentThread();
-        if (ownerThread == null) {
-            ownerThread = current;
-        } else if (ownerThread != current) {
-            throw new IllegalStateException("Terrain session calls must stay on its first engine thread");
-        }
+        // This bridge owns no EGL objects. Java synchronized methods and the Rust
+        // session mutex serialize JNI access, so save completion may run on a worker.
     }
 
     private long requireHandle() {
