@@ -425,3 +425,13 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Clippy then failed on an existing non-uniform hexadecimal literal grouping in `crates/world/src/terrain.rs`; corrected the grouping without changing the literal's numeric value.
 - The same run reported a test-only `STABLE_INVENTORY_SLOTS` import as unused in the library target; moved that import into the test module.
 - Rust tests were skipped because Clippy failed. A complete rerun is required before claiming success.
+
+
+## Completed creature-drop validation — 2026-12-08
+
+- Validation run [48123217698](https://github.com/ReMahmoud98/Rustoria/actions/runs/48123217698), for source commit `631535690fa0828959138ab7045626e94090930a`, completed successfully for all executed jobs.
+- Passed: Rust formatting, workspace check, Clippy with warnings denied, and full workspace tests. The workspace test output included 49 content-registry tests, 95 world tests, and 108 gameplay tests, all passing.
+- Passed: Android storage transaction JVM tests and instrumentation-source compilation.
+- Passed: Android ARMv7 and x86_64 native ABI builds and JNI export verification.
+- Android smoke APK packaging was skipped by workflow configuration; no APK or physical-device acceptance is claimed.
+- The creature drop feature is integrated into the content-backed touch action and existing inventory. A lethal attack awards its registered drops; if the inventory cannot fit them all, the attack is rejected atomically. World-space dropped item entities and pickup physics remain the next gameplay milestone.
