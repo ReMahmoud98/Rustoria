@@ -58,6 +58,10 @@ public final class MainActivity extends Activity {
 
         checkNativeEngine();
         setContentView(buildAppShell());
+        if (engineLoaded) {
+            int currentSection = nativeShellCurrentSection();
+            if (currentSection >= 0 && currentSection <= 6) showSection(currentSection);
+        }
         refreshStorageStatus();
     }
 

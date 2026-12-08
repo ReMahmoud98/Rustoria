@@ -31,7 +31,9 @@ impl AppSection {
         }
     }
 
-    pub const fn id(self) -> i32 { self as i32 }
+    pub const fn id(self) -> i32 {
+        self as i32
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -41,16 +43,26 @@ pub struct AppShellState {
 }
 
 impl AppShellState {
-    pub const fn current_section(self) -> AppSection { self.current_section }
-    pub const fn current_section_id(self) -> i32 { self.current_section.id() }
-    pub const fn drawer_open(self) -> bool { self.drawer_open }
+    pub const fn current_section(self) -> AppSection {
+        self.current_section
+    }
+
+    pub const fn current_section_id(self) -> i32 {
+        self.current_section.id()
+    }
+
+    pub const fn drawer_open(self) -> bool {
+        self.drawer_open
+    }
 
     pub fn navigate(&mut self, section: AppSection) {
         self.current_section = section;
         self.drawer_open = false;
     }
 
-    pub fn set_drawer_open(&mut self, open: bool) { self.drawer_open = open; }
+    pub fn set_drawer_open(&mut self, open: bool) {
+        self.drawer_open = open;
+    }
 
     /// Invalid IDs do not mutate the current page or drawer state.
     pub fn navigate_id(&mut self, id: i32) -> Option<i32> {

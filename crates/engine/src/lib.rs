@@ -10,8 +10,8 @@ pub use rustoria_renderer as renderer;
 pub use rustoria_world as world;
 
 pub mod frame_budget;
-pub mod frame_metrics;
 pub mod app_shell;
+pub mod frame_metrics;
 pub mod frame_pacing;
 mod generation_worker_pool;
 pub mod mesh_jobs;
@@ -292,9 +292,13 @@ fn app_shell_state() -> &'static Mutex<app_shell::AppShellState> {
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellNavigate(
-    _env: JNIEnv, _class: JClass, section_id: jint,
+    _env: JNIEnv,
+    _class: JClass,
+    section_id: jint,
 ) -> jint {
-    let Ok(mut state) = app_shell_state().lock() else { return -1; };
+    let Ok(mut state) = app_shell_state().lock() else {
+        return -1;
+    };
     state.navigate_id(section_id).unwrap_or(-1) as jint
 }
 
@@ -302,9 +306,13 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellNavigate(
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellSetDrawerOpen(
-    _env: JNIEnv, _class: JClass, open: jboolean,
+    _env: JNIEnv,
+    _class: JClass,
+    open: jboolean,
 ) -> jboolean {
-    let Ok(mut state) = app_shell_state().lock() else { return 0; };
+    let Ok(mut state) = app_shell_state().lock() else {
+        return 0;
+    };
     state.set_drawer_open(open != 0);
     1
 }
@@ -313,9 +321,12 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellSetDrawerOp
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellCurrentSection(
-    _env: JNIEnv, _class: JClass,
+    _env: JNIEnv,
+    _class: JClass,
 ) -> jint {
-    let Ok(state) = app_shell_state().lock() else { return -1; };
+    let Ok(state) = app_shell_state().lock() else {
+        return -1;
+    };
     state.current_section_id() as jint
 }
 
