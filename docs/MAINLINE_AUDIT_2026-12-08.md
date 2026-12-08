@@ -256,3 +256,10 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added a JNI action-state entry point; Android now forwards stable action IDs and pressed/released state rather than maintaining gameplay action atomics or translating IDs into Java booleans.
 - The native session merges latched HUD actions into each authoritative gameplay frame and consumes overlay pulses once. Touch cancellation resets the action latch as well as pointer tracking.
 - Simplified the gameplay-frame JNI contract and added the new symbol to the shared ARMv7/x86_64 ABI guard. Validation remains deferred until the requested implementation batch is complete.
+
+
+## Inventory/crafting interaction ownership — 2026-12-08
+
+- Added a Rust first-fit inventory-to-crafting operation that reads the authoritative item count and selects the first free crafting cell before using the existing transactional move implementation.
+- Android now forwards only the selected inventory slot. Removed Java's dependency on the latest HUD snapshot for stack counts and removed its first-empty-crafting-cell search.
+- Added the new JNI entry point to the shared ABI symbol guard. Full validation remains deferred as requested.
