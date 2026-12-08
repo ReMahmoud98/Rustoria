@@ -510,17 +510,17 @@ impl TerrainGenerator {
                     continue;
                 }
                 let surface = usize::from(self.height_at(tree_x, tree_z));
-                if surface + 6 >= CHUNK_HEIGHT {
-                    continue;
-                }
-
-                // Terrain v5 adds deterministic height variation while v4
-                // keeps its exact four-log trunk and three canopy layers.
+                // Terrain v5's tallest canopy reaches two blocks above its trunk.
                 let tree_height = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
                     4 + ((hash >> 32) % 3) as usize
                 } else {
                     4
                 };
+                if surface + tree_height + 1 >= CHUNK_HEIGHT {
+                    continue;
+                }
+
+                // v4 keeps its exact four-log trunk and three canopy layers.
                 for y in surface + 1..=surface + tree_height {
                     set_chunk_world_block(chunk, position, tree_x, y, tree_z, Block::OAK_LOG);
                 }
