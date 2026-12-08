@@ -887,18 +887,18 @@ impl ItemRegistry {
     }
 
     /// Returns deterministic registered drops for a stable creature key.
-    pub fn drops_for_entity(
-        &self,
-        entity_key: &ContentKey,
-    ) -> &[EntityDropDefinition] {
-        self.entity_drops.get(entity_key).map(Vec::as_slice).unwrap_or(&[])
+    pub fn drops_for_entity(&self, entity_key: &ContentKey) -> &[EntityDropDefinition] {
+        self.entity_drops
+            .get(entity_key)
+            .map(Vec::as_slice)
+            .unwrap_or(&[])
     }
 
     /// Iterates creature drop tables in stable key order.
-    pub fn entity_drops(
-        &self,
-    ) -> impl Iterator<Item = (&ContentKey, &[EntityDropDefinition])> {
-        self.entity_drops.iter().map(|(key, drops)| (key, drops.as_slice()))
+    pub fn entity_drops(&self) -> impl Iterator<Item = (&ContentKey, &[EntityDropDefinition])> {
+        self.entity_drops
+            .iter()
+            .map(|(key, drops)| (key, drops.as_slice()))
     }
 
     /// Returns whether the selected hotbar item can harvest a block's registered drop.
@@ -1071,7 +1071,10 @@ mod tests {
         registry
             .register_entity_drop(key("rustoria:cow"), drop.clone())
             .unwrap();
-        assert_eq!(registry.drops_for_entity(&key("rustoria:cow")), &[drop.clone()]);
+        assert_eq!(
+            registry.drops_for_entity(&key("rustoria:cow")),
+            &[drop.clone()]
+        );
         assert_eq!(
             registry.register_entity_drop(key("rustoria:cow"), drop),
             Err(ItemRegistryError::DuplicateEntityDrop)
