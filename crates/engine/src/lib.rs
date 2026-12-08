@@ -331,6 +331,28 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellCurrentSect
     state.current_section_id() as jint
 }
 
+/// Returns Rust-owned minimum/maximum byte bounds for a logical world storage file.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeWorldFileBounds(
+    mut env: JNIEnv,
+    _class: JClass,
+    name: JString,
+) -> jni::sys::jlong {
+    if name.is_null() {
+        return 0;
+    }
+    let Ok(name) = env.get_string(&name) else {
+        return 0;
+    };
+    let Some((minimum, maximum)) =
+        rustoria_world::world_file_size_bounds(name.to_string_lossy().as_ref())
+    else {
+        return 0;
+    };
+    ((minimum as u64) << 32 | maximum as u64) as jni::sys::jlong
+}
+
 /// Returns the maximum number of directory entries accepted from an Android provider.
 #[cfg(target_os = "android")]
 #[no_mangle]
