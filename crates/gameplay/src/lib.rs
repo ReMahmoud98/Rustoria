@@ -14,7 +14,8 @@ pub mod survival;
 pub mod world_access;
 
 pub use entities::{
-    EntityId, EntityKind, EntityManager, EntitySnapshot, EntitySpawnError, EntitySaveError, EntityTickReport,
+    EntityId, EntityKind, EntityManager, EntitySaveError, EntitySnapshot, EntitySpawnError,
+    EntityTickReport,
     MAX_LIVE_ENTITIES,
 };
 pub use survival::{SurvivalSnapshot, SurvivalState};
