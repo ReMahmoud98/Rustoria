@@ -446,7 +446,7 @@ pub(crate) fn load_or_create_native_session<'local>(
     storage: JObject<'local>,
     seed: u64,
 ) -> Result<NativeTerrainSession, String> {
-    let mut backend = JniGenerationWorldStorage::new(env, storage);
+    let mut backend = JniWorldStorage::new(env, storage);
     let has_manifest = backend.read_committed_manifest()?.is_some();
     if !has_manifest {
         let legacy = WorldSession::open_or_create(&mut backend, seed)
@@ -478,7 +478,7 @@ pub(crate) fn commit_gameplay_snapshot<'local>(
     storage: JObject<'local>,
     ticket: &mut NativeGameplaySaveTicket,
 ) -> Result<u64, String> {
-    let mut backend = JniGenerationWorldStorage::new(env, storage);
+    let mut backend = JniWorldStorage::new(env, storage);
     let manifest = rustoria_world::commit_next_snapshot(&mut backend, ticket.snapshot())
         .map_err(|error| format!("{error:?}"))?;
     ticket.mark_committed(manifest.generation());
@@ -491,7 +491,7 @@ pub(crate) fn save_native_session<'local>(
     storage: JObject<'local>,
     session: &mut NativeTerrainSession,
 ) -> Result<u64, String> {
-    let mut backend = JniGenerationWorldStorage::new(env, storage);
+    let mut backend = JniWorldStorage::new(env, storage);
     session
         .commit_current_world(&mut backend)
         .map(|manifest| manifest.generation())
