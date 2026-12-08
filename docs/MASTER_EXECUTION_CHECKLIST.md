@@ -326,3 +326,12 @@ Do not create a second authoritative `World`, discard either persistence format,
 - [ ] Audit all 13 Java source files and migrate all non-platform behavior to Rust before deleting obsolete adapters.
 - [ ] Evaluate a Rust-owned Android entry point/runtime against lifecycle, storage, GLES2, and supported Android API requirements.
 - Policy: `docs/RUST_ONLY_IMPLEMENTATION_POLICY.md`.
+
+
+## Mainline implementation batch — Rust-owned world ID validation (2026-12-08)
+
+- [x] Added the canonical world-folder identifier validator to `crates/engine/src/world_catalogue.rs` with tests for accepted names, maximum length, path separators, punctuation, whitespace, and non-ASCII input.
+- [x] Replaced `WorldCatalogue.java`'s duplicated regular expression with the Rust JNI validator.
+- [x] Added the JNI declaration and ARMv7/x86_64 export guards.
+- [ ] Run the push CI checks and address any failures before taking the next migration step.
+- SAF document-provider traversal remains platform glue; catalogue filtering policy now belongs to Rust.
