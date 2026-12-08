@@ -52,10 +52,11 @@ pub trait GenerationWorldStorage {
     /// must remain authoritative and readable.
     fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error>;
 
-    /// Serializes a complete stage/verify/manifest transaction for this world.
-    /// Backends shared by multiple session objects should override this hook
-    /// with a world-scoped writer lock. The default is suitable for exclusive
-    /// in-memory/test storage already borrowed mutably by one caller.
+    /// Serializes a complete stage/verify/manifest transaction or a pinned
+    /// committed-generation read for this world. Backends shared by multiple
+    /// session objects should override this hook with a world-scoped lock so
+    /// readers cannot race post-commit generation cleanup. The default is
+    /// suitable for exclusive in-memory/test storage borrowed by one caller.
     fn with_transaction<R, E>(
         &mut self,
         operation: impl FnOnce(&mut Self) -> Result<R, E>,
