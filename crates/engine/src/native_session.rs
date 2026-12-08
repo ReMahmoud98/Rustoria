@@ -9,7 +9,8 @@ use std::collections::{HashMap, VecDeque};
 use rustoria_content_registry::items::{ContentInventory, CraftingStack};
 use rustoria_content_registry::{BaseGameContent, BlockRegistry, ContentKey};
 use rustoria_gameplay::controls::{
-    TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
+    HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker,
+    TouchPointerSample,
 };
 use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::{
@@ -80,6 +81,7 @@ pub struct NativeTerrainSession {
     content: BaseGameContent,
     gpu_memory: GpuMemoryBudget,
     touch_gesture: TouchGestureTracker,
+    hud_actions: HudActionState,
 }
 
 /// Immutable gameplay snapshot captured on the native owner thread and committed by a worker.
@@ -257,6 +259,7 @@ impl NativeTerrainSession {
             content,
             gpu_memory: GpuMemoryBudget::new(),
             touch_gesture: TouchGestureTracker::default(),
+            hud_actions: HudActionState::default(),
         }
     }
 
@@ -515,7 +518,14 @@ impl NativeTerrainSession {
 
     /// Advances Rust-owned player simulation and interactions against the same
     /// streamed world used by terrain rendering.
-    pub fn gameplay_frame(&mut self, input: GameFrameInput, delta_seconds: f32) -> GameFrameReport {
+    pub fn gameplay_frame(&mut self, mut input: GameFrameInput, delta_seconds: f32) -> GameFrameReport {
+        let actions = self.hud_actions.take_frame();
+        input.touch.jump |= actions.jump_held;
+        input.touch.mine |= actions.mine_held;
+        input.touch.place |= actions.place_held;
+        input.pause_pressed |= actions.pause_pressed;
+        input.inventory_pressed |= actions.inventory_pressed;
+        input.resume_pressed |= actions.resume_pressed;
         let report = self.gameplay.frame_with_content_world(
             input,
             delta_seconds,
@@ -565,6 +575,12 @@ impl NativeTerrainSession {
     /// Clears pointer ownership when the Android surface is cancelled or paused.
     pub fn reset_touch_gesture(&mut self) {
         self.touch_gesture.reset();
+        self.hud_actions.reset();
+    }
+
+    /// Latches one platform HUD action for the next authoritative gameplay frame.
+    pub fn set_hud_action_state(&mut self, action_id: i32, pressed: bool) -> bool {
+        self.hud_actions.set_action(action_id, pressed)
     }
 
     /// Returns nine crafting-grid [item index, count] pairs plus recipe output.
