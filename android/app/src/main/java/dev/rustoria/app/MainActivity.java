@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
     }
 
 
-    /** Main shell and navigation drawer. Play reports the missing runtime honestly. */
+    /** Main shell and navigation drawer for the standalone Rustoria game. */
     private View buildAppShell() {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(BG);
@@ -124,7 +124,7 @@ public final class MainActivity extends Activity {
         addDrawerItem("Multiplayer", "multiplayer");
         addDrawerItem("Settings", "settings");
         addDrawerItem("Engine status", "engine");
-        TextView note = text("Rust world simulation, inventory, crafting, and rendering are being integrated.", 11, MUTED, false);
+        TextView note = text("Rust world simulation, inventory, crafting, and rendering are connected as an early prototype.", 11, MUTED, false);
         note.setPadding(0, dp(20), 0, 0);
         drawerPanel.addView(note);
         root.addView(drawerPanel, new FrameLayout.LayoutParams(
@@ -204,7 +204,7 @@ public final class MainActivity extends Activity {
         } else if ("multiplayer".equals(section)) {
             page.addView(text("MULTIPLAYER", 11, ACCENT, true));
             page.addView(text("Local network play", 25, TEXT, true));
-            addSectionText(page, "LAN discovery, hosting, and joining are not implemented. This section will be connected after a playable game runtime exists.");
+            addSectionText(page, "LAN discovery, hosting, and joining are not implemented yet. Multiplayer follows world-session and save-lifecycle stabilization.");
         } else if ("settings".equals(section)) {
             page.addView(text("SETTINGS", 11, ACCENT, true));
             page.addView(text("Game preferences", 25, TEXT, true));
