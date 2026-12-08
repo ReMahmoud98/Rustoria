@@ -826,11 +826,13 @@ impl GameSession {
                     ItemRegistryError::UnknownItem,
                 ))?;
         let mut next_inventory = self.content_inventory.as_ref().unwrap().clone();
-        next_inventory
-            .insert_registered(item_key, 1, items)
-            .map_err(InteractionError::ContentInventory)?;
+        // Apply tool wear on the preflight clone first so a tool breaking on this
+        // block can free its slot for the resulting drop.
         next_inventory
             .damage_selected_tool(items)
+            .map_err(InteractionError::ContentInventory)?;
+        next_inventory
+            .insert_registered(item_key, 1, items)
             .map_err(InteractionError::ContentInventory)?;
         match world.edit_block(
             hit.position[0],
