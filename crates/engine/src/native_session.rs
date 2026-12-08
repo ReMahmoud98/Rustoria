@@ -157,6 +157,8 @@ impl NativeTerrainSession {
                 rustoria_world::ItemId::OAK_LOG => "log",
                 rustoria_world::ItemId::OAK_PLANKS => "planks",
                 rustoria_world::ItemId::OAK_LEAVES => "leaves",
+                rustoria_world::ItemId::APPLE => "apple",
+                rustoria_world::ItemId::BREAD => "bread",
                 _ => definition.key,
             };
             let Ok(key) = ContentKey::new(format!("rustoria:{stable_name}")) else {
