@@ -14,6 +14,7 @@ use rustoria_world::{
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const STABLE_CHUNK_VERSION: u16 = 1;
+pub const MAX_STABLE_WORLD_SNAPSHOT_CHUNK_BYTES: usize = 64 * 1024 * 1024;
 pub const STABLE_CHUNK_BLOCK_COUNT: usize = CHUNK_WIDTH * CHUNK_HEIGHT * CHUNK_DEPTH;
 const MAGIC: &[u8; 4] = b"RSCK";
 const HEADER_SIZE: usize = 4 + 2 + 4 + 4 + 4 + 2;
@@ -47,6 +48,7 @@ pub enum StableWorldSnapshotBuildError {
         position: ChunkPosition,
         error: StableChunkError,
     },
+    TotalChunkBytesExceeded { found: usize, maximum: usize },
 }
 
 /// Builds a generation snapshot whose chunk payloads use stable content keys.
@@ -76,20 +78,17 @@ pub fn build_stable_world_snapshot(
             .map_err(|error| StableWorldSnapshotBuildError::Chunk { position, error })?;
         total_chunk_bytes = total_chunk_bytes
             .checked_add(bytes.len())
-            .filter(|total| *total <= rustoria_world::MAX_SNAPSHOT_TOTAL_CHUNK_BYTES)
-            .ok_or(StableWorldSnapshotBuildError::Snapshot(
-                SnapshotBuildError::TotalChunkBytesExceeded {
+            .filter(|total| *total <= MAX_STABLE_WORLD_SNAPSHOT_CHUNK_BYTES)
+            .ok_or(StableWorldSnapshotBuildError::TotalChunkBytesExceeded {
                     found: total_chunk_bytes.saturating_add(bytes.len()),
-                    maximum: rustoria_world::MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
-                },
-            ))?;
+                    maximum: MAX_STABLE_WORLD_SNAPSHOT_CHUNK_BYTES,
+            })?;
         chunks.push((position, bytes));
     }
 
     Ok(WorldSnapshot {
         metadata: metadata.to_bytes().to_vec(),
         chunks,
-        player: None,
     })
 }
 
