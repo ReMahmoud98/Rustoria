@@ -55,8 +55,7 @@ impl Frustum {
 
         let mut planes = [[0.0; 4]; 6];
         for (output, plane) in planes.iter_mut().zip(raw_planes) {
-            let length = (plane[0] * plane[0] + plane[1] * plane[1] + plane[2] * plane[2])
-                .sqrt();
+            let length = (plane[0] * plane[0] + plane[1] * plane[1] + plane[2] * plane[2]).sqrt();
             if !length.is_finite() {
                 return None;
             }
@@ -78,11 +77,7 @@ impl Frustum {
 
     /// Returns false for invalid sphere data so bad input cannot leak into draw decisions.
     pub fn is_sphere_visible(&self, x: f32, y: f32, z: f32, radius: f32) -> bool {
-        if !x.is_finite()
-            || !y.is_finite()
-            || !z.is_finite()
-            || !radius.is_finite()
-            || radius < 0.0
+        if !x.is_finite() || !y.is_finite() || !z.is_finite() || !radius.is_finite() || radius < 0.0
         {
             return false;
         }
@@ -103,8 +98,7 @@ mod tests {
 
     fn identity() -> [f32; 16] {
         [
-            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0,
-            0.0, 1.0,
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
         ]
     }
 
