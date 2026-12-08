@@ -26,15 +26,10 @@ use crate::{
     MAX_PACKED_MESH_BYTES_PER_CHUNK,
 };
 
-/// Native preview GPU budget, kept in sync with the Android GLES renderer.
+/// Native mobile world-residency cap.
 pub const MAX_MOBILE_LOADED_CHUNKS: usize = 96;
-pub const MAX_GPU_MESH_BYTES: usize = 24 * 1024 * 1024;
-/// Keep one maximum-sized replacement slot free under the fixed GPU budget.
-pub const MAX_GPU_RESIDENT_CHUNKS: usize = MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_BYTES_PER_CHUNK - 1;
+use rustoria_renderer::{GpuMemoryBudget, GpuMemoryStats, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS, MAX_RETIRED_GPU_BUFFERS};
 const MAX_PENDING_GPU_REMOVALS: usize = MAX_GPU_RESIDENT_CHUNKS;
-
-const _: () =
-    assert!((MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK <= MAX_GPU_MESH_BYTES);
 
 /// Immutable payload and scheduler ticket for one background save.
 #[derive(Debug)]
@@ -78,6 +73,7 @@ pub struct NativeTerrainSession {
     last_gameplay_hotbar: usize,
     metadata: WorldMetadata,
     content: BaseGameContent,
+    gpu_memory: GpuMemoryBudget,
 }
 
 /// Immutable gameplay snapshot captured on the native owner thread and committed by a worker.
@@ -253,6 +249,7 @@ impl NativeTerrainSession {
             last_gameplay_hotbar: 0,
             metadata,
             content,
+            gpu_memory: GpuMemoryBudget::new(),
         }
     }
 
@@ -876,6 +873,9 @@ impl NativeTerrainSession {
         if self.runtime.mesh_revision(position) != Some(pending_revision) {
             return false;
         }
+        if !self.gpu_memory.commit_upload(position, 0) {
+            return false;
+        }
         self.uploaded_mesh_revisions
             .insert(position, pending_revision);
         true
@@ -895,6 +895,7 @@ impl NativeTerrainSession {
             return false;
         }
         self.pending_gpu_removals.pop_front();
+        let _ = self.gpu_memory.release_active(position, true);
         true
     }
 
@@ -909,6 +910,57 @@ impl NativeTerrainSession {
     pub fn release_mesh_upload(&mut self, position: ChunkPosition) -> bool {
         self.pending_mesh_uploads.remove(&position);
         self.uploaded_mesh_revisions.remove(&position).is_some()
+    }
+
+    /// Checks the Rust-owned GPU byte/resident budget before GLES allocation.
+    pub fn can_reserve_gpu_upload(&self, position: ChunkPosition, bytes: usize) -> bool {
+        self.gpu_memory.can_reserve_upload(position, bytes)
+    }
+
+    /// Reserves the complete replacement while the current VBO remains valid.
+    pub fn reserve_gpu_upload(&mut self, position: ChunkPosition, bytes: usize) -> bool {
+        self.gpu_memory.reserve_upload(position, bytes)
+    }
+
+    /// Cancels a staged upload and retains its charge if GLES deletion failed.
+    pub fn cancel_gpu_upload(&mut self, position: ChunkPosition, staged_buffer_deleted: bool) -> bool {
+        self.gpu_memory.cancel_upload(position, staged_buffer_deleted)
+    }
+
+    /// Releases an active VBO after its GLES deletion attempt.
+    pub fn release_gpu_buffer(&mut self, position: ChunkPosition, buffer_deleted: bool) -> bool {
+        self.gpu_memory.release_active(position, buffer_deleted).is_some()
+    }
+
+    /// Charges an old/replaced or staged GL handle whose deletion failed.
+    pub fn record_retired_gpu_bytes(&mut self, bytes: usize) -> bool {
+        self.gpu_memory.add_retired_bytes(bytes)
+    }
+
+    /// Releases a previously retired allocation after GLES confirms deletion.
+    pub fn release_retired_gpu_bytes(&mut self, bytes: usize) -> bool {
+        self.gpu_memory.release_retired_bytes(bytes)
+    }
+
+    /// Selects the least-recently-used resident in Rust, excluding a protected replacement.
+    pub fn oldest_gpu_chunk(&self, protected: ChunkPosition) -> Option<ChunkPosition> {
+        self.gpu_memory.oldest_evictable(protected)
+    }
+
+    pub fn mark_gpu_chunk_used(&mut self, position: ChunkPosition, frame: u64) -> bool {
+        self.gpu_memory.mark_used(position, frame)
+    }
+
+    pub fn gpu_memory_stats(&self) -> GpuMemoryStats {
+        self.gpu_memory.stats()
+    }
+
+    /// EGL context loss invalidates all GL names. CPU meshes remain available for re-upload.
+    pub fn reset_gpu_context(&mut self) {
+        self.gpu_memory.reset_context();
+        self.uploaded_mesh_revisions.clear();
+        self.pending_mesh_uploads.clear();
+        self.pending_gpu_removals.clear();
     }
 
     /// Records one rendered-frame interval supplied by the GLES owner thread.
@@ -1226,6 +1278,7 @@ mod tests {
             session.next_mesh_upload_into(&mut output),
             Some((position, 30))
         );
+        assert!(session.reserve_gpu_upload(position, 30));
         assert!(session.acknowledge_mesh_upload(position));
         session.tick(ChunkPosition::default());
         assert_eq!(session.next_mesh_upload_into(&mut output), None);

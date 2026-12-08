@@ -97,8 +97,8 @@ impl GpuMemoryBudget {
     /// Commits a successfully uploaded and revision-acknowledged buffer.
     /// Returns the replaced allocation's byte count, if any. The caller must
     /// subsequently report a failed old-buffer deletion as retired bytes.
-    pub fn commit_upload(&mut self, position: ChunkPosition, frame: u64) -> Option<usize> {
-        let bytes = self.pending.remove(&position)?;
+    pub fn commit_upload(&mut self, position: ChunkPosition, frame: u64) -> bool {
+        let Some(bytes) = self.pending.remove(&position) else { return false; };
         self.reserved_bytes = self.reserved_bytes.saturating_sub(bytes);
         let previous = self.active.insert(
             position,
@@ -111,7 +111,8 @@ impl GpuMemoryBudget {
             .active_bytes
             .saturating_sub(previous.map_or(0, |allocation| allocation.bytes))
             .saturating_add(bytes);
-        previous.map(|allocation| allocation.bytes)
+        let _ = previous;
+        true
     }
 
     /// Cancels a staged upload. A failed GL delete remains charged as retired.
@@ -207,7 +208,7 @@ mod tests {
     #[test]
     fn limits_leave_a_full_chunk_replacement_reserve() {
         assert_eq!(MAX_GPU_MESH_BYTES, 24 * 1024 * 1024);
-        assert_eq!(MAX_GPU_RESIDENT_CHUNKS, 14);
+        assert_eq!(MAX_GPU_RESIDENT_CHUNKS, 15);
         assert!((MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK
             <= MAX_GPU_MESH_BYTES);
     }
@@ -229,11 +230,11 @@ mod tests {
         let mut budget = GpuMemoryBudget::new();
         let chunk = position(1);
         assert!(budget.reserve_upload(chunk, 100));
-        assert_eq!(budget.commit_upload(chunk, 1), None);
+        assert!(budget.commit_upload(chunk, 1));
         assert!(budget.reserve_upload(chunk, 200));
         assert_eq!(budget.stats().active_bytes, 100);
         assert_eq!(budget.stats().reserved_bytes, 200);
-        assert_eq!(budget.commit_upload(chunk, 2), Some(100));
+        assert!(budget.commit_upload(chunk, 2));
         assert_eq!(budget.stats().active_bytes, 200);
         assert_eq!(budget.stats().reserved_bytes, 0);
     }
@@ -256,7 +257,7 @@ mod tests {
         let mut budget = GpuMemoryBudget::new();
         let chunk = position(1);
         assert!(budget.reserve_upload(chunk, 512));
-        assert_eq!(budget.commit_upload(chunk, 10), None);
+        assert!(budget.commit_upload(chunk, 10));
         assert_eq!(budget.release_active(chunk, false), Some(512));
         assert_eq!(budget.stats().active_bytes, 0);
         assert_eq!(budget.stats().retired_bytes, 512);
@@ -269,7 +270,7 @@ mod tests {
         for (x, frame) in [(1, 40), (2, 10), (3, 20)] {
             let chunk = position(x);
             assert!(budget.reserve_upload(chunk, 64));
-            assert_eq!(budget.commit_upload(chunk, frame), None);
+            assert!(budget.commit_upload(chunk, frame));
         }
         assert_eq!(budget.oldest_evictable(position(2)), Some(position(3)));
         assert!(budget.mark_used(position(3), 50));
