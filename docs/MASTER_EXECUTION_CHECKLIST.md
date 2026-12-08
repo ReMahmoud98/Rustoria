@@ -486,3 +486,12 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Remove all `GLES20` references from `GlesPreviewActivity.java`; Java retains Android/EGL lifecycle and JNI forwarding only.
 - [x] CI run [48097278533](https://github.com/ReMahmoud98/Rustoria/actions/runs/48097278533) passed formatting, workspace, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks.
 - [ ] Package APK and run emulator/device GLES context creation, frame rendering, pause/resume, and context-loss recovery tests.
+
+
+## Gameplay UI dimensions — 2026-12-08
+
+- [x] Expose Rust hotbar, inventory, crafting-slot, and crafting-column limits through JNI.
+- [x] Make Android allocate and iterate native UI views using Rust-owned limits.
+- [x] Add the new JNI symbol to the ARMv7/x86_64 export guard.
+- [ ] Confirm CI for the latest UI-dimension and HUD visibility changes.
+- [ ] Continue moving HUD control action/layout policy into Rust.
