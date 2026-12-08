@@ -465,6 +465,16 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeObsoleteG
     output.into_raw()
 }
 
+#[cfg(target_os = "android")]
+fn android_jni_error(env: &mut JNIEnv<'_>, message: &str) -> jstring {
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_clear();
+    }
+    env.new_string(message)
+        .map(|value| value.into_raw())
+        .unwrap_or(std::ptr::null_mut())
+}
+
 /// Runs the Rust-owned atomic replacement state machine against Android SAF primitives.
 #[cfg(target_os = "android")]
 #[no_mangle]
@@ -476,14 +486,14 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeAtomicRep
     bytes: JByteArray<'local>,
 ) -> jstring {
     if storage.is_null() || name.is_null() || bytes.is_null() {
-        return std::ptr::null_mut();
+        return android_jni_error(&mut env, "Invalid atomic replacement arguments");
     }
     let Ok(name) = env.get_string(&name) else {
-        return std::ptr::null_mut();
+        return android_jni_error(&mut env, "Could not read the logical save filename");
     };
     let name = name.to_string_lossy().into_owned();
     let Ok(bytes) = env.convert_byte_array(bytes) else {
-        return std::ptr::null_mut();
+        return android_jni_error(&mut env, "Could not read the save payload");
     };
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         android_storage::replace_world_document(&mut env, storage, &name, &bytes)
@@ -512,10 +522,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeRecoverDo
     name: JString<'local>,
 ) -> jstring {
     if storage.is_null() || name.is_null() {
-        return std::ptr::null_mut();
+        return android_jni_error(&mut env, "Invalid backup recovery arguments");
     }
     let Ok(name) = env.get_string(&name) else {
-        return std::ptr::null_mut();
+        return android_jni_error(&mut env, "Could not read the logical save filename");
     };
     let name = name.to_string_lossy().into_owned();
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
