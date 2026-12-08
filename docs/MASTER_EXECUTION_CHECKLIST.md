@@ -383,3 +383,13 @@ Detailed findings and remaining risks: `docs/MAINLINE_AUDIT_2026-12-08.md`.
 - [x] Ported atomic replacement/recovery/rollback to Rust and deleted the Java coordinator and its JVM policy tests after adding equivalent Rust fault-injection tests.
 - [x] Preserve actual SAF document URI handles across JNI rename/rollback operations; CI run `48079282217` passed Rust, JVM, instrumentation-source compilation and Android ABI/JNI checks.
 - [ ] Execute opt-in DocumentsProvider emulator tests and APK smoke test before claiming runtime provider behavior is verified.
+
+
+## Latest implementation batch — Rust-owned target-outline geometry (2026-12-08)
+
+- [x] Added renderer-owned outline geometry generation with validated world-height bounds and negative-coordinate-safe chunk mapping.
+- [x] Added a JNI direct-buffer bridge and migrated Java to upload Rust-generated outline vertices on the GLES context thread.
+- [x] Removed Java corner/edge geometry tables and Java-side outline packing.
+- [x] Added Rust tests for packed vertex layout, negative coordinates, the Y=256 upper edge, and invalid heights.
+- [ ] Validate formatting, workspace compilation, Clippy, Rust tests, Android JVM/instrumentation compilation, ARMv7/x86_64 native builds, and JNI export checks in the next push CI run.
+- [ ] Continue migrating GPU buffer residency/accounting, upload/replacement/retirement policy, and renderer draw policy into Rust while leaving actual GLES API calls on the Android-owned context thread.

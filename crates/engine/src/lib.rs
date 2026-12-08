@@ -1859,3 +1859,50 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeShaderSou
         Err(_) => std::ptr::null_mut(),
     }
 }
+
+
+/// Builds Rust-owned packed target-outline vertices into an Android-owned direct buffer.
+/// The GLES upload remains on the thread owning the active Android GL context.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildTargetOutline(
+    mut env: JNIEnv,
+    _class: JClass,
+    block_x: jint,
+    block_y: jint,
+    block_z: jint,
+    chunk_out: jintArray,
+    output_buffer: JObject,
+) -> jint {
+    use rustoria_renderer::{build_target_outline, TARGET_OUTLINE_BYTES};
+
+    if chunk_out.is_null() || output_buffer.is_null() {
+        return 0;
+    }
+    let chunk_out = unsafe { JIntArray::from_raw(chunk_out) };
+    if env.get_array_length(&chunk_out).unwrap_or(0) < 2 {
+        return 0;
+    }
+    let output_buffer = JByteBuffer::from(output_buffer);
+    if env.get_direct_buffer_capacity(&output_buffer).unwrap_or(0) < TARGET_OUTLINE_BYTES as jlong {
+        return 0;
+    }
+    let Ok(output_address) = env.get_direct_buffer_address(&output_buffer) else {
+        return 0;
+    };
+    if output_address.is_null() {
+        return 0;
+    }
+    let Some(outline) = build_target_outline(block_x, block_y, block_z) else {
+        return 0;
+    };
+    let coordinates = [outline.chunk_x, outline.chunk_z];
+    if env.set_int_array_region(&chunk_out, 0, &coordinates).is_err() {
+        return 0;
+    }
+    let output = unsafe {
+        std::slice::from_raw_parts_mut(output_address, TARGET_OUTLINE_BYTES)
+    };
+    output.copy_from_slice(&outline.vertices);
+    TARGET_OUTLINE_BYTES as jint
+}

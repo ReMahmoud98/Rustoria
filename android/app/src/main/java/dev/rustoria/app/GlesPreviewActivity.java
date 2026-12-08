@@ -637,17 +637,7 @@ public final class GlesPreviewActivity extends Activity {
         // One bounded reusable transfer buffer avoids a new JNI byte[] and a second copy per mesh.
         private ByteBuffer uploadBuffer;
         private final int[] positionScratch = new int[2];
-        private static final int OUTLINE_VERTEX_COUNT = 24;
-        private static final int OUTLINE_BUFFER_BYTES = OUTLINE_VERTEX_COUNT * 10;
-        private static final int[][] BLOCK_CORNERS = {
-                {0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0},
-                {0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}
-        };
-        private static final int[] BLOCK_EDGES = {
-                0, 1, 1, 2, 2, 3, 3, 0,
-                4, 5, 5, 6, 6, 7, 7, 4,
-                0, 4, 1, 5, 2, 6, 3, 7
-        };
+        private static final int OUTLINE_BUFFER_BYTES = NativeTerrainBridge.TARGET_OUTLINE_BYTES;
         private final ByteBuffer outlineVertices = ByteBuffer.allocateDirect(OUTLINE_BUFFER_BYTES)
                 .order(ByteOrder.nativeOrder());
         private int outlineBufferId;
@@ -1180,34 +1170,24 @@ public final class GlesPreviewActivity extends Activity {
             int blockX = (int) gameplayState.getFloat(28);
             int blockY = (int) gameplayState.getFloat(32);
             int blockZ = (int) gameplayState.getFloat(36);
-            int chunkX = Math.floorDiv(blockX, 16);
-            int chunkZ = Math.floorDiv(blockZ, 16);
-            int localX = Math.floorMod(blockX, 16);
-            int localZ = Math.floorMod(blockZ, 16);
-
             outlineVertices.clear();
-            for (int cornerIndex : BLOCK_EDGES) {
-                int[] corner = BLOCK_CORNERS[cornerIndex];
-                outlineVertices.putShort((short) (localX + corner[0]));
-                outlineVertices.putShort((short) (blockY + corner[1]));
-                outlineVertices.putShort((short) (localZ + corner[2]));
-                outlineVertices.put((byte) 255);
-                outlineVertices.put((byte) 240);
-                outlineVertices.put((byte) 32);
-            }
-            outlineVertices.flip();
+            int packedBytes = NativeTerrainBridge.buildTargetOutline(
+                    blockX, blockY, blockZ, positionScratch, outlineVertices);
+            if (packedBytes != OUTLINE_BUFFER_BYTES) return;
+            outlineVertices.position(0);
+            outlineVertices.limit(packedBytes);
 
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, outlineBufferId);
             GLES20.glBufferSubData(
-                    GLES20.GL_ARRAY_BUFFER, 0, outlineVertices.remaining(), outlineVertices);
+                    GLES20.GL_ARRAY_BUFFER, 0, packedBytes, outlineVertices);
             GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_SHORT,
                     false, 10, 0);
             GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_UNSIGNED_BYTE,
                     true, 10, 6);
-            GLES20.glUniform2f(chunkOffsetLocation, chunkX, chunkZ);
+            GLES20.glUniform2f(chunkOffsetLocation, positionScratch[0], positionScratch[1]);
             GLES20.glLineWidth(2f);
             GLES20.glDepthFunc(GLES20.GL_LEQUAL);
-            GLES20.glDrawArrays(GLES20.GL_LINES, 0, OUTLINE_VERTEX_COUNT);
+            GLES20.glDrawArrays(GLES20.GL_LINES, 0, packedBytes / 10);
             GLES20.glDepthFunc(GLES20.GL_LESS);
         }
 

@@ -133,6 +133,7 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeWorldFileBounds
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNewWorldId
             Java_dev_rustoria_app_NativeTerrainBridge_nativeIsValidWorldId
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildTargetOutline
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCullSpheres
             Java_dev_rustoria_app_NativeTerrainBridge_nativeEstimateFrameInterval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeRecordFrameInterval
@@ -237,6 +238,7 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeWorldFileBounds
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNewWorldId
             Java_dev_rustoria_app_NativeTerrainBridge_nativeIsValidWorldId
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildTargetOutline
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCullSpheres
             Java_dev_rustoria_app_NativeTerrainBridge_nativeEstimateFrameInterval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeRecordFrameInterval

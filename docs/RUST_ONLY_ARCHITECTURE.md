@@ -89,3 +89,11 @@ The Rust-only game rule is complete only when game simulation, content, UI state
 ## Binding language policy — 2026-12-08
 
 Rust is the only implementation language for all game and application behavior. No new Java/Kotlin/JS/Python/C/C++ logic may be added. Android manifests/resources and required packaging configuration may remain declarative; any unavoidable OS adapter must be minimal, documented, and contain no game/application policy. See `docs/RUST_ONLY_IMPLEMENTATION_POLICY.md` for the full rule and migration gate. Existing Java sources are migration targets until individually classified as mandatory Android API glue.
+
+
+## Rust-owned target-outline geometry — 2026-12-08
+
+- Added a renderer-owned target outline builder that validates the 0–255 world Y range, handles negative block coordinates with Euclidean chunk math, and emits the existing 24-vertex / 10-byte-stride packed GLES format.
+- Android now forwards the targeted block coordinates and uploads the returned direct-buffer payload; Java no longer owns block-corner/edge geometry, world-to-chunk conversion, or outline vertex packing.
+- The Android GLES context thread still performs buffer upload and draw calls, as required by the platform. This is a focused migration step, not completion of the GLES renderer migration.
+- Rust unit tests cover packed layout/color, negative coordinates, the Y=256 upper outline boundary, and invalid target heights.

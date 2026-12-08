@@ -6,6 +6,8 @@
 pub mod camera;
 pub mod frustum;
 pub mod shaders;
+pub mod target_outline;
+pub use target_outline::{build_target_outline, TargetOutline};
 pub use camera::view_projection_matrix;
 pub mod particles;
 pub use frustum::Frustum;

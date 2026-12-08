@@ -121,3 +121,12 @@ A migration is complete only when the Rust implementation is authoritative, the 
 - Deleted `AtomicDocumentReplacement.java` and `AtomicDocumentReplacementTest.java` after the Rust replacement tests were in place.
 - Android now returns opaque SAF document URI strings to Rust. Rust preserves those handles through lookup, validation, staging, rename, rollback and deletion; Java does not re-find a renamed document by display name.
 - CI run `48079282217` passed formatting, workspace checks, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI export checks. The opt-in emulator instrumentation tests and APK smoke workflow have not been run.
+
+
+## Rust-owned target-outline geometry — 2026-12-08
+
+- Added `crates/renderer/src/target_outline.rs` as the authoritative target-outline geometry generator.
+- Added a bounded JNI direct-buffer bridge and switched `GlesPreviewActivity` to consume Rust-generated packed vertices.
+- Removed Java-owned block-corner and edge tables plus local-coordinate packing. Android retains only the GLES calls that require the active EGL context.
+- Added four Rust regression tests for packed layout, negative coordinates, top-of-world coordinates, and out-of-range Y rejection.
+- Validation is pending the next push CI run; no emulator or physical-device GLES test is claimed.
