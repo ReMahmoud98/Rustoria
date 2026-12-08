@@ -1111,10 +1111,7 @@ mod tests {
 
         let reopened = WorldSession::open_or_create(&mut storage, 999).unwrap();
         assert_eq!(reopened.metadata().seed, 123);
-        assert_eq!(
-            reopened.world().get_block(-1, 3, 33),
-            Some(Block::STONE)
-        );
+        assert_eq!(reopened.world().get_block(-1, 3, 33), Some(Block::STONE));
         assert_eq!(reopened.committed_generation(), 1);
         assert!(!reopened.is_dirty());
     }
