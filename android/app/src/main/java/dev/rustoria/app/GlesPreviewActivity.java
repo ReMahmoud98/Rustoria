@@ -634,8 +634,6 @@ public final class GlesPreviewActivity extends Activity {
         private ByteBuffer uploadBuffer;
         private final int[] positionScratch = new int[2];
         private static final int OUTLINE_BUFFER_BYTES = NativeTerrainBridge.TARGET_OUTLINE_BYTES;
-        private final ByteBuffer outlineVertices = ByteBuffer.allocateDirect(OUTLINE_BUFFER_BYTES)
-                .order(ByteOrder.nativeOrder());
         private int outlineBufferId;
         private NativeTerrainBridge terrain;
         private int program;
@@ -1058,11 +1056,6 @@ public final class GlesPreviewActivity extends Activity {
             visibleGpuChunks = 0;
             culledGpuChunks = 0;
             drawCallsThisFrame = 0;
-            GLES20.glUseProgram(program);
-            GLES20.glUniformMatrix4fv(matrixLocation, 1, false, mvp, 0);
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
-            GLES20.glEnableVertexAttribArray(positionLocation);
-            GLES20.glEnableVertexAttribArray(colorLocation);
             drawCandidateBuffer.clear();
             int candidateCount = 0;
             for (GpuChunk chunk : chunks.values()) {
@@ -1077,38 +1070,31 @@ public final class GlesPreviewActivity extends Activity {
             drawCommandBuffer.clear();
             if (!NativeTerrainBridge.buildDrawCommands(
                     mvp, drawCandidateBuffer, drawCommandBuffer, candidateCount, drawStats)) {
-                GLES20.glDisableVertexAttribArray(positionLocation);
-                GLES20.glDisableVertexAttribArray(colorLocation);
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
                 return;
             }
             visibleGpuChunks = drawStats[0];
             culledGpuChunks = drawStats[1];
             drawCommandBuffer.position(0);
             drawCommandBuffer.limit(visibleGpuChunks * NativeTerrainBridge.GLES_DRAW_RECORD_BYTES);
-            while (drawCommandBuffer.remaining() >= NativeTerrainBridge.GLES_DRAW_RECORD_BYTES) {
-                int chunkX = drawCommandBuffer.getInt();
-                int chunkZ = drawCommandBuffer.getInt();
-                int buffer = drawCommandBuffer.getInt();
-                int vertexCount = drawCommandBuffer.getInt();
-                terrain.markGpuChunkUsed(chunkX, chunkZ, frameNumber);
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer);
-                GLES20.glVertexAttribPointer(positionLocation, NativeTerrainBridge.PACKED_POSITION_COMPONENTS,
-                        GLES20.GL_UNSIGNED_SHORT,
-                        false, NativeTerrainBridge.PACKED_VERTEX_STRIDE,
-                        NativeTerrainBridge.PACKED_POSITION_OFFSET);
-                GLES20.glVertexAttribPointer(colorLocation, NativeTerrainBridge.PACKED_COLOR_COMPONENTS,
-                        GLES20.GL_UNSIGNED_BYTE,
-                        true, NativeTerrainBridge.PACKED_VERTEX_STRIDE,
-                        NativeTerrainBridge.PACKED_COLOR_OFFSET);
-                GLES20.glUniform2f(chunkOffsetLocation, chunkX, chunkZ);
-                GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertexCount);
-                drawCallsThisFrame++;
+            for (int index = 0; index < visibleGpuChunks; index++) {
+                int offset = index * NativeTerrainBridge.GLES_DRAW_RECORD_BYTES;
+                terrain.markGpuChunkUsed(
+                        drawCommandBuffer.getInt(offset),
+                        drawCommandBuffer.getInt(offset + 4),
+                        frameNumber);
             }
-            drawTargetOutline(gameplayState);
-            GLES20.glDisableVertexAttribArray(positionLocation);
-            GLES20.glDisableVertexAttribArray(colorLocation);
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+
+            boolean outlineEnabled = gameplayState != null
+                    && gameplayState.getFloat(24) >= 0.5f;
+            int blockX = outlineEnabled ? (int) gameplayState.getFloat(28) : 0;
+            int blockY = outlineEnabled ? (int) gameplayState.getFloat(32) : 0;
+            int blockZ = outlineEnabled ? (int) gameplayState.getFloat(36) : 0;
+            int drawCalls = NativeTerrainBridge.drawTerrain(
+                    program, positionLocation, colorLocation, matrixLocation,
+                    chunkOffsetLocation, mvp, drawCommandBuffer, visibleGpuChunks,
+                    outlineBufferId, outlineEnabled, blockX, blockY, blockZ);
+            if (drawCalls < 0) return;
+            drawCallsThisFrame = drawCalls;
         }
 
         private static int[] readHudState(ByteBuffer state) {
@@ -1123,34 +1109,6 @@ public final class GlesPreviewActivity extends Activity {
             return values;
         }
 
-        private void drawTargetOutline(ByteBuffer gameplayState) {
-            if (outlineBufferId == 0 || gameplayState == null
-                    || gameplayState.getFloat(24) < 0.5f) {
-                return;
-            }
-            int blockX = (int) gameplayState.getFloat(28);
-            int blockY = (int) gameplayState.getFloat(32);
-            int blockZ = (int) gameplayState.getFloat(36);
-            outlineVertices.clear();
-            int packedBytes = NativeTerrainBridge.buildTargetOutline(
-                    blockX, blockY, blockZ, positionScratch, outlineVertices);
-            if (packedBytes != OUTLINE_BUFFER_BYTES) return;
-            outlineVertices.position(0);
-            outlineVertices.limit(packedBytes);
-
-            if (!NativeTerrainBridge.updateArrayBufferSubData(
-                    outlineBufferId, outlineVertices, packedBytes)) return;
-            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, outlineBufferId);
-            GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_SHORT,
-                    false, 10, 0);
-            GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_UNSIGNED_BYTE,
-                    true, 10, 6);
-            GLES20.glUniform2f(chunkOffsetLocation, positionScratch[0], positionScratch[1]);
-            GLES20.glLineWidth(2f);
-            GLES20.glDepthFunc(GLES20.GL_LEQUAL);
-            GLES20.glDrawArrays(GLES20.GL_LINES, 0, packedBytes / NativeTerrainBridge.PACKED_VERTEX_STRIDE);
-            GLES20.glDepthFunc(GLES20.GL_LESS);
-        }
 
         private void publishRuntimeTelemetry() {
             int[] frame = terrain.frameMetrics();

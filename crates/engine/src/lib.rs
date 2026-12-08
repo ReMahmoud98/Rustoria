@@ -2121,6 +2121,85 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDeleteTer
     let _ = rustoria_renderer::gles::delete_terrain_program(program);
 }
 
+/// Executes Rust-generated terrain draw commands on the active GLES context thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawTerrain(
+    mut env: JNIEnv,
+    _class: JClass,
+    program: jint,
+    position_location: jint,
+    color_location: jint,
+    matrix_location: jint,
+    chunk_offset_location: jint,
+    matrix_array: JFloatArray,
+    command_buffer: JObject,
+    count: jint,
+    outline_buffer: jint,
+    outline_enabled: jboolean,
+    block_x: jint,
+    block_y: jint,
+    block_z: jint,
+) -> jint {
+    use rustoria_renderer::GLES_DRAW_RECORD_BYTES;
+
+    if matrix_array.is_null() || command_buffer.is_null()
+        || count < 0 || count as usize > rustoria_renderer::MAX_GPU_RESIDENT_CHUNKS
+    {
+        return -1;
+    }
+    let matrix_array = unsafe { JFloatArray::from_raw(matrix_array) };
+    if env.get_array_length(&matrix_array).unwrap_or(0) < 16 {
+        return -1;
+    }
+    let mut matrix = [0.0_f32; 16];
+    if env.get_float_array_region(&matrix_array, 0, &mut matrix).is_err() {
+        return -1;
+    }
+
+    let required = match (count as usize).checked_mul(GLES_DRAW_RECORD_BYTES) {
+        Some(value) => value,
+        None => return -1,
+    };
+    let command_buffer = JByteBuffer::from(command_buffer);
+    if env.get_direct_buffer_capacity(&command_buffer).unwrap_or(0) < required {
+        return -1;
+    }
+    let Ok(address) = env.get_direct_buffer_address(&command_buffer) else {
+        return -1;
+    };
+    if address.is_null() && required > 0 {
+        return -1;
+    }
+    let commands = if required == 0 {
+        &[][..]
+    } else {
+        // SAFETY: JNI verified a direct buffer with at least required bytes;
+        // Rust reads only that immutable prefix during this synchronous call.
+        unsafe { std::slice::from_raw_parts(address.cast::<u8>(), required) }
+    };
+    let target = if outline_enabled != 0 {
+        Some([block_x, block_y, block_z])
+    } else {
+        None
+    };
+    match rustoria_renderer::gles::draw_terrain_commands(
+        program,
+        position_location,
+        color_location,
+        matrix_location,
+        chunk_offset_location,
+        &matrix,
+        commands,
+        count as usize,
+        outline_buffer,
+        target,
+    ) {
+        Some(draw_calls) => draw_calls as jint,
+        None => -1,
+    }
+}
+
 /// Creates an array buffer and optionally uploads the supplied direct-buffer data.
 #[cfg(target_os = "android")]
 #[no_mangle]

@@ -13,6 +13,12 @@ const GL_ARRAY_BUFFER: u32 = 0x8892;
 const GL_DYNAMIC_DRAW: u32 = 0x88E8;
 const GL_NO_ERROR: u32 = 0;
 const MAX_GL_ERROR_DRAINS: usize = 8;
+const GL_UNSIGNED_BYTE: u32 = 0x1401;
+const GL_UNSIGNED_SHORT: u32 = 0x1403;
+const GL_TRIANGLES: u32 = 0x0004;
+const GL_LINES: u32 = 0x0001;
+const GL_LEQUAL: u32 = 0x0203;
+const GL_LESS: u32 = 0x0201;
 
 #[link(name = "GLESv2")]
 extern "C" {
@@ -35,6 +41,22 @@ extern "C" {
     fn glBufferSubData(target: u32, offset: isize, size: isize, data: *const c_void);
     fn glDeleteBuffers(count: i32, buffers: *const u32);
     fn glGetError() -> u32;
+    fn glUseProgram(program: u32);
+    fn glUniformMatrix4fv(location: i32, count: i32, transpose: u8, value: *const f32);
+    fn glEnableVertexAttribArray(index: u32);
+    fn glDisableVertexAttribArray(index: u32);
+    fn glVertexAttribPointer(
+        index: u32,
+        size: i32,
+        value_type: u32,
+        normalized: u8,
+        stride: i32,
+        pointer: *const c_void,
+    );
+    fn glUniform2f(location: i32, x: f32, y: f32);
+    fn glDrawArrays(mode: u32, first: i32, count: i32);
+    fn glLineWidth(width: f32);
+    fn glDepthFunc(function: u32);
 }
 
 unsafe fn compile_shader(shader_type: u32, source: &str) -> Option<u32> {
@@ -225,4 +247,126 @@ pub fn clear_gl_errors() -> bool {
         }
     }
     false
+}
+
+
+/// Executes a Rust-planned terrain draw list and optional target outline.
+/// All calls must run on the thread owning the current GLES context.
+#[allow(clippy::too_many_arguments)]
+pub fn draw_terrain_commands(
+    program: i32,
+    position_location: i32,
+    color_location: i32,
+    matrix_location: i32,
+    chunk_offset_location: i32,
+    matrix: &[f32; 16],
+    commands: &[u8],
+    count: usize,
+    outline_buffer: i32,
+    target: Option<[i32; 3]>,
+) -> Option<usize> {
+    use crate::{build_target_outline, GLES_DRAW_RECORD_BYTES, PACKED_COLOR_COMPONENTS,
+        PACKED_COLOR_OFFSET, PACKED_POSITION_COMPONENTS, PACKED_POSITION_OFFSET,
+        PACKED_VERTEX_STRIDE, TARGET_OUTLINE_VERTEX_COUNT};
+
+    if program <= 0
+        || position_location < 0
+        || color_location < 0
+        || matrix_location < 0
+        || chunk_offset_location < 0
+        || count > crate::MAX_GPU_RESIDENT_CHUNKS
+        || commands.len() < count.checked_mul(GLES_DRAW_RECORD_BYTES)?
+        || matrix.iter().any(|value| !value.is_finite())
+    {
+        return None;
+    }
+
+    // SAFETY: JNI validates the command slice and invokes this function only
+    // while the Android thread owns the active GLES context.
+    unsafe {
+        glUseProgram(program as u32);
+        glUniformMatrix4fv(matrix_location, 1, 0, matrix.as_ptr());
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glEnableVertexAttribArray(position_location as u32);
+        glEnableVertexAttribArray(color_location as u32);
+
+        for record in commands[..count * GLES_DRAW_RECORD_BYTES]
+            .chunks_exact(GLES_DRAW_RECORD_BYTES)
+        {
+            let chunk_x = i32::from_ne_bytes(record[0..4].try_into().ok()?);
+            let chunk_z = i32::from_ne_bytes(record[4..8].try_into().ok()?);
+            let buffer = i32::from_ne_bytes(record[8..12].try_into().ok()?);
+            let vertex_count = i32::from_ne_bytes(record[12..16].try_into().ok()?);
+            if buffer <= 0 || vertex_count <= 0 {
+                glDisableVertexAttribArray(position_location as u32);
+                glDisableVertexAttribArray(color_location as u32);
+                glBindBuffer(GL_ARRAY_BUFFER, 0);
+                return None;
+            }
+
+            glBindBuffer(GL_ARRAY_BUFFER, buffer as u32);
+            glVertexAttribPointer(
+                position_location as u32,
+                PACKED_POSITION_COMPONENTS as i32,
+                GL_UNSIGNED_SHORT,
+                0,
+                PACKED_VERTEX_STRIDE as i32,
+                PACKED_POSITION_OFFSET as *const c_void,
+            );
+            glVertexAttribPointer(
+                color_location as u32,
+                PACKED_COLOR_COMPONENTS as i32,
+                GL_UNSIGNED_BYTE,
+                1,
+                PACKED_VERTEX_STRIDE as i32,
+                PACKED_COLOR_OFFSET as *const c_void,
+            );
+            glUniform2f(chunk_offset_location, chunk_x as f32, chunk_z as f32);
+            glDrawArrays(GL_TRIANGLES, 0, vertex_count);
+        }
+
+        let mut draw_calls = count;
+        if let (Some([block_x, block_y, block_z]), true) = (target, outline_buffer > 0) {
+            if let Some(outline) = build_target_outline(block_x, block_y, block_z) {
+                if update_array_buffer_sub_data(
+                    outline_buffer,
+                    outline.vertices.as_ptr().cast::<c_void>(),
+                    outline.vertices.len(),
+                ) {
+                    glBindBuffer(GL_ARRAY_BUFFER, outline_buffer as u32);
+                    glVertexAttribPointer(
+                        position_location as u32,
+                        PACKED_POSITION_COMPONENTS as i32,
+                        GL_UNSIGNED_SHORT,
+                        0,
+                        PACKED_VERTEX_STRIDE as i32,
+                        PACKED_POSITION_OFFSET as *const c_void,
+                    );
+                    glVertexAttribPointer(
+                        color_location as u32,
+                        PACKED_COLOR_COMPONENTS as i32,
+                        GL_UNSIGNED_BYTE,
+                        1,
+                        PACKED_VERTEX_STRIDE as i32,
+                        PACKED_COLOR_OFFSET as *const c_void,
+                    );
+                    glUniform2f(
+                        chunk_offset_location,
+                        outline.chunk_x as f32,
+                        outline.chunk_z as f32,
+                    );
+                    glLineWidth(2.0);
+                    glDepthFunc(GL_LEQUAL);
+                    glDrawArrays(GL_LINES, 0, TARGET_OUTLINE_VERTEX_COUNT as i32);
+                    glDepthFunc(GL_LESS);
+                    draw_calls += 1;
+                }
+            }
+        }
+
+        glDisableVertexAttribArray(position_location as u32);
+        glDisableVertexAttribArray(color_location as u32);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        Some(draw_calls)
+    }
 }

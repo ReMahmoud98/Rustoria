@@ -127,6 +127,22 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeBuildDrawCommands(matrix, candidates, output, count, statsOut) == 1;
     }
 
+    /** Executes the Rust-planned terrain and target-outline draw list on the GLES thread. */
+    static int drawTerrain(int program, int positionLocation, int colorLocation,
+            int matrixLocation, int chunkOffsetLocation, float[] matrix,
+            java.nio.ByteBuffer commands, int count, int outlineBuffer,
+            boolean outlineEnabled, int blockX, int blockY, int blockZ) {
+        if (matrix == null || matrix.length < 16 || count < 0
+                || count > MAX_GPU_RESIDENT_CHUNKS || commands == null
+                || !commands.isDirect() || commands.isReadOnly()
+                || commands.position() != 0 || commands.limit() < count * GLES_DRAW_RECORD_BYTES) {
+            return -1;
+        }
+        return nativeDrawTerrain(program, positionLocation, colorLocation,
+                matrixLocation, chunkOffsetLocation, matrix, commands, count,
+                outlineBuffer, outlineEnabled, blockX, blockY, blockZ);
+    }
+
     /** Delegates frame timing policy to the Rust engine. */
     static long estimateFrameInterval(long elapsedVsyncs, long targetIntervalNanos,
             long observedVsyncGapNanos) {
@@ -497,6 +513,10 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native String nativeItemLabel(int presentationIndex);
     private static native int[] nativeCreateTerrainProgram();
     private static native void nativeDeleteTerrainProgram(int program);
+    private static native int nativeDrawTerrain(int program, int positionLocation, int colorLocation,
+            int matrixLocation, int chunkOffsetLocation, float[] matrix,
+            java.nio.ByteBuffer commands, int count, int outlineBuffer,
+            boolean outlineEnabled, int blockX, int blockY, int blockZ);
     private static native int[] nativeCreateArrayBuffer(int size, java.nio.ByteBuffer data);
     private static native boolean nativeUpdateArrayBufferSubData(
             int buffer, java.nio.ByteBuffer data, int size);
