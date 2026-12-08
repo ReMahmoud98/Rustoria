@@ -365,3 +365,10 @@ All feasible game and application behavior must be implemented in Rust. No new n
 - Provider enumeration is bounded at 8,192 candidate names; malformed names are ignored and duplicate candidate names fail closed.
 
 - Cleanup reads the committed manifest under the same SAF transaction lock and derives the current generation from its validated bytes; generation snapshot readers are serialized against deletion.
+
+
+## Atomic document replacement — 2026-12-08
+
+- `crates/world/src/atomic_replace.rs` owns replace/recover/rollback ordering and has fault-injection unit tests.
+- `WorldDocumentStorage.java` is now a primitive SAF adapter; Rust carries opaque URI handles returned by lookup/create/rename, avoiding Java-side transaction decisions and URI re-discovery.
+- CI run `48079282217` passed Rust tests/Clippy, Android JVM tests, instrumentation-source compilation, and both Android native ABI/JNI checks. Emulator provider execution remains pending.
