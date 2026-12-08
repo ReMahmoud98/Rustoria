@@ -450,6 +450,7 @@ pub fn load_committed_snapshot_bytes_with_player<S: GenerationWorldStorage>(
 }
 
 /// Loads raw chunks from one already-pinned manifest and validates all digests.
+/// Callers using shared storage must hold `with_transaction` for the entire read.
 pub fn load_snapshot_bytes_for_manifest_with_player<S: GenerationWorldStorage>(
     storage: &mut S,
     manifest: &WorldManifest,
