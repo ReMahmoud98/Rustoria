@@ -119,6 +119,7 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseMeshUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRemoval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeGpuRemoval
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeEstimateFrameInterval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeRecordFrameInterval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeFrameMetrics
             Java_dev_rustoria_app_NativeTerrainBridge_nativeMemoryStats
@@ -207,6 +208,7 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseMeshUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRemoval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeGpuRemoval
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeEstimateFrameInterval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeRecordFrameInterval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeFrameMetrics
             Java_dev_rustoria_app_NativeTerrainBridge_nativeMemoryStats
