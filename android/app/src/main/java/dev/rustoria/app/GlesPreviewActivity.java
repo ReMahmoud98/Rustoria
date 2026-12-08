@@ -39,14 +39,8 @@ public final class GlesPreviewActivity extends Activity {
     private TextView pausePanel;
     private TextView crosshair;
     private boolean framePumpActive;
-    private float lastX;
-    private float lastY;
-    private float movementOriginX;
-    private float movementOriginY;
-    private boolean movementTouch;
-    private boolean movementMoved;
-    private int movementPointerId = -1;
-    private int lookPointerId = -1;
+    private final ByteBuffer touchPointerBuffer =
+            ByteBuffer.allocateDirect(10 * 12).order(ByteOrder.nativeOrder());
     private final Choreographer.FrameCallback framePump = new Choreographer.FrameCallback() {
         @Override public void doFrame(long frameTimeNanos) {
             if (!framePumpActive || surface == null || renderer == null) return;
@@ -91,71 +85,28 @@ public final class GlesPreviewActivity extends Activity {
         renderer.setSurface(surface);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
-        final float[] touchPolicy = NativeTerrainBridge.touchGesturePolicy();
         surface.setOnTouchListener((view, event) -> {
             int action = event.getActionMasked();
-            int actionIndex = event.getActionIndex();
-            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
-                int pointerId = event.getPointerId(actionIndex);
-                float x = event.getX(actionIndex);
-                float y = event.getY(actionIndex);
-                if (x < view.getWidth() * touchPolicy[0] && movementPointerId == -1) {
-                    movementPointerId = pointerId;
-                    movementTouch = true;
-                    movementMoved = false;
-                    movementOriginX = x;
-                    movementOriginY = y;
-                    renderer.setMoveInput(0f, 0f);
-                } else if (lookPointerId == -1) {
-                    lookPointerId = pointerId;
-                    lastX = x;
-                    lastY = y;
-                }
-                return true;
+            int pointerCount = Math.min(event.getPointerCount(), 10);
+            int actionPointerId = action == MotionEvent.ACTION_CANCEL
+                    || pointerCount == 0 ? -1 : event.getPointerId(event.getActionIndex());
+            touchPointerBuffer.clear();
+            for (int index = 0; index < pointerCount; index++) {
+                touchPointerBuffer.putInt(event.getPointerId(index));
+                touchPointerBuffer.putFloat(event.getX(index));
+                touchPointerBuffer.putFloat(event.getY(index));
             }
-            if (action == MotionEvent.ACTION_MOVE) {
-                float radius = touchPolicy[1] * getResources().getDisplayMetrics().density;
-                for (int index = 0; index < event.getPointerCount(); index++) {
-                    int pointerId = event.getPointerId(index);
-                    float x = event.getX(index);
-                    float y = event.getY(index);
-                    if (pointerId == movementPointerId) {
-                        float moveX = x - movementOriginX;
-                        float moveY = y - movementOriginY;
-                        movementMoved |= Math.abs(moveX) + Math.abs(moveY) > radius * touchPolicy[2];
-                        renderer.setMoveInput(clamp(moveX / radius), clamp(-moveY / radius));
-                    } else if (pointerId == lookPointerId) {
-                        float dx = x - lastX;
-                        float dy = y - lastY;
-                        lastX = x;
-                        lastY = y;
-                        renderer.rotate(dx, dy);
-                    }
-                }
-                surface.requestRender();
-                return true;
+            touchPointerBuffer.flip();
+            float[] mapped = renderer.mapTouchEvent(
+                    action, actionPointerId, view.getWidth(),
+                    getResources().getDisplayMetrics().density,
+                    touchPointerBuffer, pointerCount);
+            if (mapped != null && mapped.length >= 5) {
+                renderer.setMoveInput(mapped[0], mapped[1]);
+                renderer.rotate(mapped[2], mapped[3]);
+                if (mapped[4] >= 0.5f) renderer.requestJump();
             }
-            if (action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_UP) {
-                int pointerId = event.getPointerId(actionIndex);
-                if (pointerId == movementPointerId) {
-                    if (!movementMoved) renderer.requestJump();
-                    movementPointerId = -1;
-                    movementTouch = false;
-                    renderer.setMoveInput(0f, 0f);
-                }
-                if (pointerId == lookPointerId) lookPointerId = -1;
-                surface.requestRender();
-                return true;
-            }
-            if (action == MotionEvent.ACTION_CANCEL) {
-                movementPointerId = -1;
-                lookPointerId = -1;
-                movementTouch = false;
-                movementMoved = false;
-                renderer.setMoveInput(0f, 0f);
-                surface.requestRender();
-                return true;
-            }
+            surface.requestRender();
             return true;
         });
 
@@ -669,6 +620,7 @@ public final class GlesPreviewActivity extends Activity {
         private final AtomicInteger movementYMilli = new AtomicInteger();
         private final AtomicInteger pendingHotbarSlot = new AtomicInteger(-1);
         private final AtomicBoolean jumpHeld = new AtomicBoolean();
+        private final AtomicBoolean jumpPressed = new AtomicBoolean();
         private final AtomicBoolean mineHeld = new AtomicBoolean();
         private final AtomicBoolean placeHeld = new AtomicBoolean();
         private final AtomicBoolean pausePressed = new AtomicBoolean();
@@ -703,6 +655,12 @@ public final class GlesPreviewActivity extends Activity {
         long uploadedBytesThisFrame() { return uploadedBytesThisFrame; }
 
 
+        float[] mapTouchEvent(int action, int actionPointerId, int width, float density,
+                ByteBuffer pointers, int pointerCount) {
+            return terrain.mapTouchEvent(
+                    action, actionPointerId, width, density, pointers, pointerCount);
+        }
+
         void rotate(float dx, float dy) {
             pendingLookDxMilli.addAndGet(Math.round(dx * 1000f));
             pendingLookDyMilli.addAndGet(Math.round(dy * 1000f));
@@ -714,7 +672,7 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         void requestJump() {
-            jumpHeld.set(true);
+            jumpPressed.set(true);
         }
 
         void setActionState(int action, boolean pressed) {
@@ -771,6 +729,8 @@ public final class GlesPreviewActivity extends Activity {
             pendingLookDxMilli.set(0);
             pendingLookDyMilli.set(0);
             jumpHeld.set(false);
+            jumpPressed.set(false);
+            terrain.cancelTouchGesture();
             mineHeld.set(false);
             placeHeld.set(false);
             pausePressed.set(false);
@@ -998,7 +958,7 @@ public final class GlesPreviewActivity extends Activity {
                     spawnTerrainReady ? movementYMilli.get() / 1000f : 0f,
                     pendingLookDxMilli.getAndSet(0) / 1000f,
                     pendingLookDyMilli.getAndSet(0) / 1000f,
-                    spawnTerrainReady && jumpHeld.get(),
+                    spawnTerrainReady && (jumpHeld.get() || jumpPressed.getAndSet(false)),
                     spawnTerrainReady && mineHeld.get(),
                     spawnTerrainReady && placeHeld.get(),
                     pausePressed.getAndSet(false),

@@ -51,7 +51,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return GPU_LIMITS[index];
     }
 
-    static float[] mapTouchEvent(int action, int actionPointerId, int viewWidthPx,
+    synchronized float[] mapTouchEvent(int action, int actionPointerId, int viewWidthPx,
             float density, java.nio.ByteBuffer pointerBuffer, int pointerCount) {
         if (pointerBuffer == null || !pointerBuffer.isDirect() || pointerBuffer.isReadOnly()
                 || pointerBuffer.position() != 0 || pointerCount < 0 || pointerCount > 10
