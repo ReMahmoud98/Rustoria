@@ -1502,13 +1502,29 @@ mod tests {
         }
         chunk.set(1, 2, 4, Block::COAL_ORE);
         world.insert_chunk(chunk);
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:wooden_pickaxe").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
 
         assert_eq!(
             game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items),
             Ok(Block::COAL_ORE)
         );
-        let drop = game.content_inventory().unwrap().slot(0).unwrap();
-        assert_eq!(drop.item.as_str(), "rustoria:raw_coal");
+        let drop = game
+            .content_inventory()
+            .unwrap()
+            .snapshot_slots()
+            .into_iter()
+            .flatten()
+            .find(|stack| stack.item.as_str() == "rustoria:raw_coal")
+            .unwrap();
         assert_eq!(drop.count, 1);
         assert_eq!(world.get_block(1, 2, 4), Some(Block::AIR));
     }
@@ -1749,7 +1765,10 @@ mod tests {
                 .unwrap();
         let snapshot = game.build_atomic_save_snapshot(&metadata).unwrap();
         assert_eq!(snapshot.chunks.len(), 1);
-        let saved = PlayerSave::decode(snapshot.player.as_deref().unwrap()).unwrap();
+        let (player_bytes, entity_bytes) =
+            decode_session_bundle(snapshot.player.as_deref().unwrap()).unwrap();
+        assert!(entity_bytes.is_some());
+        let saved = PlayerSave::decode(&player_bytes).unwrap();
         assert_eq!(saved.player, game.player());
         assert_eq!(
             saved.inventory.snapshot_slots(),
@@ -1946,12 +1965,14 @@ mod tests {
         let snapshot = game
             .build_atomic_save_snapshot_stable(&metadata, &registry)
             .unwrap();
-        let saved_bytes = snapshot.player.as_deref().unwrap();
+        let (saved_bytes, entity_bytes) =
+            decode_session_bundle(snapshot.player.as_deref().unwrap()).unwrap();
+        assert!(entity_bytes.is_some());
         assert_eq!(u16::from_le_bytes([saved_bytes[4], saved_bytes[5]]), 3);
 
         let mut restored = session();
         restored
-            .load_player_state_stable(saved_bytes, &registry)
+            .load_player_state_stable(&saved_bytes, &registry)
             .unwrap();
         assert_eq!(restored.player(), game.player());
         assert_eq!(restored.inventory().slot(0), game.inventory().slot(0));
