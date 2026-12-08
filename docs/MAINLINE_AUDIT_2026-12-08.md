@@ -39,9 +39,9 @@ The GLES activity now receives Rust gameplay frames and uses the returned player
 
 ### Persistence and storage
 
-- Generation files are intentionally retained; **there is no safe generation garbage collector yet**. Disk usage therefore grows with repeated saves. Cleanup must pin the committed manifest, account for active readers/writers, preserve rollback/recovery data, and delete only generations proven unreachable.
+- A bounded best-effort generation garbage collector is now implemented. It runs after manifest publication, pins reads/writes through the storage transaction lock, and preserves the committed generation plus its predecessor. Provider-specific deletion failures leave extra files behind for a later cleanup attempt.
 - The provider-independent atomic replacement coordinator remains implemented in Java. It should be migrated as a Rust state machine while Java is reduced to SAF operation execution.
-- Android file-name validation and generation-name policy still contain Java regular expressions. These rules should be centralized in Rust and covered by shared boundary tests.
+- Java still formats logical generation filenames for SAF calls, but supported-name validation, numeric range checks, chunk-coordinate parsing, and file-size policy are Rust-owned.
 - The active content inventory is 27 slots. The remaining legacy inventory slots are preserved in world metadata as a compatibility backup; a full 36-slot player UI/save migration is unfinished.
 - The 3×3 crafting grid is session-local and is not persisted. Completed outputs are persisted in the player inventory.
 - Unknown/missing stable content keys currently fail closed; a recoverable opaque-content path is not implemented.
@@ -66,8 +66,8 @@ The GLES activity now receives Rust gameplay frames and uses the returned player
 ## Next execution order
 
 1. Complete and pass the current mainline CI after the fixes above; resolve every formatting, compile, Clippy, unit-test, JVM-test, and ABI failure before the next subsystem.
-2. Add a safe, bounded generation garbage collector with pinned-manifest/active-reader safety and fault-injection tests.
-3. Move atomic replacement decisions and logical file-name/size policy into Rust; keep Java only as the SAF operation adapter.
+2. Run the opt-in SAF emulator test for the new generation garbage collector and add provider failure/revocation fault-injection coverage.
+3. Move the atomic replacement state machine from Java into Rust; keep Java only as the SAF operation adapter.
 4. Add end-to-end Android instrumentation for a full gameplay player snapshot commit, reopen, and paused-inventory save race; run it in the opt-in emulator job.
 5. Continue migrating HUD, inventory/pause UI state, rendering policy, and resource ownership out of `GlesPreviewActivity.java`.
 6. Replace flat-color preview rendering with the Rust-owned material/texture pipeline and original assets.
