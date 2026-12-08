@@ -3,6 +3,34 @@
 use rustoria_content_registry::items::{base_presentation_label, CRAFTING_GRID_SLOTS};
 use rustoria_gameplay::inventory::{HOTBAR_SLOTS, INVENTORY_SLOTS};
 
+/// Platform-neutral gravity identifiers used by the Android view adapter.
+pub const HUD_GRAVITY_BOTTOM_RIGHT: i32 = 0;
+pub const HUD_GRAVITY_TOP_RIGHT: i32 = 1;
+pub const HUD_ACTION_DESCRIPTOR_STRIDE: usize = 5;
+
+/// Ordered records: action id, gravity id, right margin dp, bottom margin dp, top margin dp.
+pub const HUD_ACTION_DESCRIPTORS: [i32; 30] = [
+    0, HUD_GRAVITY_BOTTOM_RIGHT, 20, 20, 0,   // jump
+    1, HUD_GRAVITY_BOTTOM_RIGHT, 100, 20, 0,  // mine
+    2, HUD_GRAVITY_BOTTOM_RIGHT, 180, 20, 0,  // place
+    3, HUD_GRAVITY_TOP_RIGHT, 100, 0, 82,     // pause
+    4, HUD_GRAVITY_TOP_RIGHT, 20, 0, 82,      // inventory
+    5, HUD_GRAVITY_TOP_RIGHT, 180, 0, 82,    // resume
+];
+
+/// Labels are index-aligned with HUD_ACTION_DESCRIPTORS.
+pub const HUD_ACTION_LABELS: [&str; 6] = ["JUMP", "MINE", "PLACE", "PAUSE", "BAG", "PLAY"];
+
+/// Static built-in HUD labels: inventory, crafting, output, return, pause panel, banner.
+pub const HUD_STATIC_LABELS: [&str; 6] = [
+    "INVENTORY",
+    "CRAFTING",
+    "OUTPUT",
+    "RETURN",
+    "PAUSED\\nTap PLAY to resume",
+    "RUSTORIA · RUST PLAYER SESSION · GLES2\\nLeft finger: move · second finger: look · JUMP button",
+];
+
 /// Formats one stable content index/count pair without exposing item rules to Android.
 fn format_item_stack(presentation_index: i32, count: i32, empty_label: &str) -> String {
     if presentation_index <= 0 || count <= 0 {
@@ -57,6 +85,19 @@ pub fn format_crafting_labels(state: &[i32]) -> Option<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hud_action_descriptors_and_labels_have_stable_matching_order() {
+        assert_eq!(HUD_ACTION_DESCRIPTORS.len(), HUD_ACTION_LABELS.len() * HUD_ACTION_DESCRIPTOR_STRIDE);
+        assert_eq!(HUD_ACTION_DESCRIPTORS[0], 0);
+        assert_eq!(HUD_ACTION_DESCRIPTORS[HUD_ACTION_DESCRIPTOR_STRIDE], 1);
+        assert_eq!(HUD_ACTION_LABELS[0], "JUMP");
+        assert_eq!(HUD_ACTION_LABELS[5], "PLAY");
+        assert!(HUD_ACTION_DESCRIPTORS.chunks_exact(HUD_ACTION_DESCRIPTOR_STRIDE).all(|row| {
+            row[0] >= 0 && (row[1] == HUD_GRAVITY_BOTTOM_RIGHT || row[1] == HUD_GRAVITY_TOP_RIGHT)
+                && row[2..].iter().all(|value| *value >= 0)
+        }));
+    }
 
     #[test]
     fn hud_labels_format_stacks_and_empty_slot_numbers() {
