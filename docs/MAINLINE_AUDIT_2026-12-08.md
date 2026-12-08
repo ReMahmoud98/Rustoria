@@ -183,3 +183,9 @@ The renderer has since advanced beyond the state described in the initial audit:
 ## JNI draw bridge follow-up — 2026-12-08
 
 The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTerrain`: its `matrix_array` argument was already a `JFloatArray` wrapper but was incorrectly passed through `JFloatArray::from_raw` again. The redundant conversion has been removed. The earlier ABI run is not a validation of this correction; the full CI and ARMv7/x86_64 builds must be rerun on the current `main` head.
+
+## Shader contract follow-up — 2026-12-08
+
+- Centralized built-in terrain attribute/uniform names and fixed attribute locations in `crates/renderer/src/shaders.rs`; Rust GLES program creation consumes the constants rather than duplicating literals.
+- Centralized target-outline line-width policy beside the shader contract and added tests tying GLSL symbols to the Rust contract.
+- The draw executor remains Rust-owned. Android retains only EGL/GLES context lifecycle and JNI forwarding for the current path; no APK or device-level visual validation is implied.
