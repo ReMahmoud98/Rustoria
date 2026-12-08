@@ -123,3 +123,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - `crates/gameplay/src/controls.rs::HUD_LAYOUT_METRICS` is the canonical dp policy for the built-in action controls, jump margin, hotbar dimensions/position, inventory and pause panel dimensions, and crosshair size.
 - `nativeHudLayoutMetrics` exposes the ordered metric contract through JNI. `NativeTerrainBridge` validates its shape and positive values before Android constructs views.
 - `GlesPreviewActivity` still creates native Android views and converts dp to physical pixels, but no longer owns these gameplay HUD layout values. Android-specific typography, colors, padding, and view composition remain platform presentation details.
+
+
+## Rust-owned HUD actions, labels, and detailed layout
+
+- `crates/engine/src/ui_presentation.rs` now owns the ordered HUD action descriptors (action ID, platform-neutral anchor ID, and dp margins), action labels, and static panel/banner labels.
+- `nativeHudActionDescriptors`, `nativeHudActionLabels`, and `nativeHudStaticLabels` expose these contracts. The Android bridge validates descriptor count/order and label arrays before view creation.
+- `crates/gameplay/src/controls.rs::HUD_LAYOUT_METRICS` now also defines crafting cell/row/action sizes, inventory row/cell sizes, heading heights, and cell gaps. Android retains only density conversion, native view construction, event forwarding, and visual styling.
+- The dedicated jump view has been consolidated into the descriptor-driven action-control builder. Action touches request a frame so tap/hold input is not left waiting under render-when-dirty mode.
