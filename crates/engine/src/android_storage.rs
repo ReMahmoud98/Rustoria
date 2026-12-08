@@ -450,8 +450,7 @@ pub(crate) fn load_or_create_native_session<'local>(
     if !has_manifest {
         let legacy = WorldSession::open_or_create(&mut backend, seed)
             .map_err(|error| format!("{error:?}"))?;
-        return NativeTerrainSession::from_session(legacy)
-            .map_err(|error| format!("{error:?}"));
+        return NativeTerrainSession::from_session(legacy).map_err(|error| format!("{error:?}"));
     }
 
     match NativeTerrainSession::load_committed_stable(&mut backend, &BaseGameContent::new().blocks)
