@@ -858,7 +858,7 @@ mod tests {
             .unwrap();
         world.edit_block(0, 65, 3, Block::STONE).unwrap();
 
-        let mut native = NativeTerrainSession::from_session(world);
+        let mut native = NativeTerrainSession::from_session(world).expect("single-chunk world fits runtime budget");
         assert_eq!(native.targeted_block_position(), Some([0, 65, 3]));
         assert!(native.break_targeted_block());
         assert_eq!(
@@ -877,7 +877,7 @@ mod tests {
             .unwrap();
         world.edit_block(-31, 12, 65, Block::STONE).unwrap();
 
-        let native = NativeTerrainSession::from_session(world);
+        let native = NativeTerrainSession::from_session(world).expect("single-chunk world fits runtime budget");
         assert_eq!(native.world_session().metadata().seed, 808);
         assert_eq!(
             native.world_session().world().get_block(-31, 12, 65),
