@@ -8,6 +8,7 @@ use crate::{
     inventory::{Inventory, InventoryError},
     raycast_blocks,
     save::{ContentPlayerSave, PlayerSave, PlayerSaveError},
+    session_bundle::{decode_session_bundle, encode_session_bundle},
     survival::SurvivalState,
     tick_player, BlockHit, PlayerInput, PlayerState, SimulationClock, Vec3,
     SIMULATION_STEP_SECONDS,
@@ -39,6 +40,7 @@ pub enum CommittedSessionLoadError<E> {
         error: StableChunkError,
     },
     Player(PlayerSaveError),
+    Entities(EntitySaveError),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -50,6 +52,7 @@ pub enum AtomicSaveBuildError {
         error: StableChunkError,
     },
     Player(PlayerSaveError),
+    Entities(EntitySaveError),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -106,6 +109,13 @@ impl GameSession {
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
+        let (player_bytes, entity_bytes) = decode_session_bundle(&player_bytes)
+            .map_err(CommittedSessionLoadError::Entities)?;
+        let restored_entities = entity_bytes
+            .as_deref()
+            .map(EntityManager::decode_save)
+            .transpose()
+            .map_err(CommittedSessionLoadError::Entities)?;
         let player_version = player_bytes
             .get(4..6)
             .map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]]));
@@ -145,7 +155,7 @@ impl GameSession {
             tick: saved.tick,
             survival: saved.survival,
             difficulty: metadata.rules().difficulty(),
-            entities: EntityManager::new(metadata.seed),
+            entities: restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed)),
             simulation_clock: SimulationClock::new(),
         };
         Ok((metadata, session))
@@ -163,6 +173,13 @@ impl GameSession {
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
+        let (player_bytes, entity_bytes) = decode_session_bundle(&player_bytes)
+            .map_err(CommittedSessionLoadError::Entities)?;
+        let restored_entities = entity_bytes
+            .as_deref()
+            .map(EntityManager::decode_save)
+            .transpose()
+            .map_err(CommittedSessionLoadError::Entities)?;
         let saved = crate::content_save_migration::decode_content_player_save(
             &player_bytes,
             blocks,
@@ -198,7 +215,7 @@ impl GameSession {
             tick: saved.tick,
             survival: saved.survival,
             difficulty: metadata.rules().difficulty(),
-            entities: EntityManager::new(metadata.seed),
+            entities: restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed)),
             simulation_clock: SimulationClock::new(),
         };
         Ok((metadata, session))
@@ -600,7 +617,10 @@ impl GameSession {
         let player = self
             .save_player_state()
             .map_err(AtomicSaveBuildError::Player)?;
-        snapshot.player = Some(player);
+        snapshot.player = Some(
+            encode_session_bundle(&player, &self.entities)
+                .map_err(AtomicSaveBuildError::Entities)?,
+        );
         Ok(snapshot)
     }
 
@@ -639,7 +659,10 @@ impl GameSession {
                 .encode_stable(registry)
                 .map_err(AtomicSaveBuildError::Player)?
         };
-        snapshot.player = Some(player);
+        snapshot.player = Some(
+            encode_session_bundle(&player, &self.entities)
+                .map_err(AtomicSaveBuildError::Entities)?,
+        );
         Ok(snapshot)
     }
 
@@ -676,7 +699,10 @@ impl GameSession {
             .with_survival(self.survival)
             .encode_stable(registry)
             .map_err(AtomicSaveBuildError::Player)?;
-        snapshot.player = Some(player);
+        snapshot.player = Some(
+            encode_session_bundle(&player, &self.entities)
+                .map_err(AtomicSaveBuildError::Entities)?,
+        );
         Ok(snapshot)
     }
 
