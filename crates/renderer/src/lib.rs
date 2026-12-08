@@ -4,12 +4,14 @@
 //! Four vertices plus six u32 indices describe each visible quad.
 
 pub mod camera;
+pub mod draw;
 pub mod frustum;
 pub mod gpu_memory;
 pub mod particles;
 pub mod shaders;
 pub mod target_outline;
 pub use camera::view_projection_matrix;
+pub use draw::{build_gles_draw_commands, DrawListStats, GLES_DRAW_RECORD_BYTES};
 pub use frustum::Frustum;
 pub use gpu_memory::{
     GpuMemoryBudget, GpuMemoryStats, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS,
