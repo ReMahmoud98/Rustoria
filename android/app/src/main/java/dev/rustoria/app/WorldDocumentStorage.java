@@ -38,7 +38,6 @@ final class WorldDocumentStorage {
     private final ContentResolver resolver;
     private final Uri treeUri;
     private final Uri worldDirectory;
-    private final AtomicDocumentReplacement<Uri> replacement;
 
     WorldDocumentStorage(Context context, Uri selectedTree, String worldId)
             throws IOException {
@@ -60,60 +59,6 @@ final class WorldDocumentStorage {
         }
         Uri worlds = findOrCreateDirectory(rustoria, "Worlds");
         worldDirectory = findOrCreateDirectory(worlds, worldId);
-        replacement = new AtomicDocumentReplacement<>(new AtomicDocumentReplacement.Operations<Uri>() {
-            @Override
-            public Uri find(String name) throws IOException {
-                return findFile(name);
-            }
-
-            @Override
-            public void validate(Uri document, String name) throws IOException {
-                readDocumentBytes(document, name);
-            }
-
-            @Override
-            public Uri createAndWrite(String name, byte[] bytes) throws IOException {
-                Uri document = DocumentsContract.createDocument(
-                        resolver, worldDirectory, FILE_MIME, name);
-                if (document == null) {
-                    throw new IOException("Could not create temporary save file.");
-                }
-                try (android.os.ParcelFileDescriptor descriptor =
-                             resolver.openFileDescriptor(document, "w")) {
-                    if (descriptor == null) {
-                        throw new IOException("Could not open temporary save file.");
-                    }
-                    try (java.io.FileOutputStream output =
-                                 new java.io.FileOutputStream(descriptor.getFileDescriptor())) {
-                        output.write(bytes);
-                        output.flush();
-                        output.getFD().sync();
-                    }
-                } catch (SecurityException error) {
-                    deleteDocumentQuietly(document);
-                    throw new IOException("Permission to write the save file was denied.", error);
-                } catch (IOException error) {
-                    deleteDocumentQuietly(document);
-                    throw error;
-                }
-                return document;
-            }
-
-            @Override
-            public Uri rename(Uri document, String newName) throws IOException {
-                return renameDocument(document, newName);
-            }
-
-            @Override
-            public void delete(Uri document) throws IOException {
-                deleteDocument(document);
-            }
-
-            @Override
-            public void deleteQuietly(Uri document) {
-                deleteDocumentQuietly(document);
-            }
-        });
     }
 
     byte[] readMetadata() throws IOException {
@@ -375,7 +320,8 @@ final class WorldDocumentStorage {
     }
 
     private void recoverBackup(String name) throws IOException {
-        replacement.recover(name);
+        String error = NativeTerrainBridge.nativeRecoverDocument(this, name);
+        if (error != null) throw new IOException(error);
     }
 
     private void writeAtomic(String name, byte[] bytes) throws IOException {
@@ -387,8 +333,8 @@ final class WorldDocumentStorage {
             if (bytes.length < minimum || bytes.length > maximum) {
                 throw new IOException("World file does not match its format-specific size bounds: " + name);
             }
-            replacement.replace(name, bytes);
-        
+            String error = NativeTerrainBridge.nativeAtomicReplace(this, name, bytes);
+            if (error != null) throw new IOException(error);
         } finally {
             WORLD_TRANSACTION_LOCK.unlock();
         }
@@ -434,6 +380,59 @@ final class WorldDocumentStorage {
         
         } finally {
             WORLD_TRANSACTION_LOCK.unlock();
+        }
+    }
+
+    // Primitive SAF operations only. Rust owns the replacement/recovery state machine.
+    boolean atomicFindFile(String name) throws IOException {
+        return findFile(name) != null;
+    }
+
+    void atomicValidateFile(String documentName, String logicalName) throws IOException {
+        Uri document = findFile(documentName);
+        if (document == null) throw new IOException("Missing document " + documentName);
+        readDocumentBytes(document, logicalName);
+    }
+
+    boolean atomicCreateAndWriteFile(String name, byte[] bytes) throws IOException {
+        Uri document = DocumentsContract.createDocument(resolver, worldDirectory, FILE_MIME, name);
+        if (document == null) return false;
+        try (android.os.ParcelFileDescriptor descriptor =
+                     resolver.openFileDescriptor(document, "w")) {
+            if (descriptor == null) throw new IOException("Could not open temporary save file.");
+            try (java.io.FileOutputStream output =
+                         new java.io.FileOutputStream(descriptor.getFileDescriptor())) {
+                output.write(bytes);
+                output.flush();
+                output.getFD().sync();
+            }
+        } catch (SecurityException error) {
+            deleteDocumentQuietly(document);
+            throw new IOException("Permission to write the save file was denied.", error);
+        } catch (IOException error) {
+            deleteDocumentQuietly(document);
+            throw error;
+        }
+        return true;
+    }
+
+    boolean atomicRenameFile(String oldName, String newName) throws IOException {
+        Uri document = findFile(oldName);
+        return document != null && renameDocument(document, newName) != null;
+    }
+
+    void atomicDeleteFile(String name) throws IOException {
+        Uri document = findFile(name);
+        if (document == null) throw new IOException("Missing document " + name);
+        deleteDocument(document);
+    }
+
+    void atomicDeleteFileQuietly(String name) {
+        try {
+            Uri document = findFile(name);
+            if (document != null) deleteDocumentQuietly(document);
+        } catch (Exception ignored) {
+            // A failed cleanup leaves the staged document available for recovery.
         }
     }
 
