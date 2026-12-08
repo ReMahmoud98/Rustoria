@@ -539,3 +539,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Reset latched actions when touch/surface input is cancelled.
 - [x] Guard the new JNI action-state export in the shared ABI checks.
 - [ ] Run the deferred full CI and Android device input acceptance after the implementation batch is complete.
+
+
+## Rust-owned inventory-to-crafting interaction — 2026-12-08
+
+- [x] Move source stack-count lookup into the Rust content inventory.
+- [x] Move first-available crafting-cell selection into the Rust gameplay session.
+- [x] Keep the inventory/grid transfer transactional through the existing Rust session method.
+- [x] Simplify Android interaction to forward only the source inventory slot.
+- [x] Add the JNI export to the shared ARMv7/x86_64 symbol guard.
+- [ ] Implement explicit drag/drop and split-stack UI interactions through Rust-owned operations.
+- [ ] Run deferred CI and device interaction validation after the implementation batch.
