@@ -278,3 +278,12 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added a Rust session operation that splits half of a source stack into the first empty visible inventory slot, rejecting empty/one-item stacks or a full inventory without mutation.
 - Exposed the operation through JNI and connected the inventory panel's second tap on the selected slot to the Rust split operation.
 - Added the new JNI symbol to the shared ABI guard. Validation remains intentionally deferred.
+
+
+## HUD and inventory presentation policy — 2026-12-08
+
+- Added `crates/engine/src/ui_presentation.rs` for Rust-owned hotbar/inventory/crafting labels, selected-slot clamping, HUD visibility metadata, and crafting-output availability.
+- Removed the old per-item JNI label call; Java now receives formatted label arrays and metadata snapshots in bounded bulk calls.
+- Added Rust-owned HUD layout metrics, action descriptors, action/static labels, and held/one-shot action state.
+- Moved tap-select/swap, repeat-tap split-half, and long-press inventory-to-crafting placement into Rust session operations. Java retains only native view selection/highlight and gesture forwarding.
+- CI run [48103243773](https://github.com/ReMahmoud98/Rustoria/actions/runs/48103243773) passed formatting, workspace, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks. Explicit drag/drop and physical-device UI acceptance remain pending.
