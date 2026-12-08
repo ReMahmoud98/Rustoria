@@ -279,6 +279,67 @@ final class WorldDocumentStorage {
         }
     }
 
+    /**
+     * Best-effort post-commit cleanup. Rust decides which immutable generations are obsolete;
+     * this adapter only enumerates and deletes the corresponding SAF documents.
+     *
+     * @return number of removed files, or -1 when cleanup could not be completed
+     */
+    int cleanupObsoleteGenerationFiles(long committedGeneration) {
+        WORLD_TRANSACTION_LOCK.lock();
+        try {
+            if (committedGeneration <= 0
+                    || NativeTerrainBridge.nativeWorldFileBounds(
+                            "g" + committedGeneration + "_world.rstw") == 0L) {
+                return -1;
+            }
+            int maximumEntries = NativeTerrainBridge.nativeMaxGenerationCleanupFiles();
+            if (maximumEntries <= 0) return -1;
+
+            ArrayList<String> names = new ArrayList<>();
+            String[] projection = {
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+            };
+            try (Cursor cursor = resolver.query(
+                    childrenUri(worldDirectory), projection, null, null, null)) {
+                if (cursor == null) return -1;
+                int nameColumn = cursor.getColumnIndexOrThrow(
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                int mimeColumn = cursor.getColumnIndexOrThrow(
+                        DocumentsContract.Document.COLUMN_MIME_TYPE);
+                while (cursor.moveToNext()) {
+                    String name = cursor.getString(nameColumn);
+                    if (name == null) return -1;
+                    if (DIR_MIME.equals(cursor.getString(mimeColumn))
+                            || !name.startsWith("g")) {
+                        continue;
+                    }
+                    if (names.size() >= maximumEntries) return -1;
+                    names.add(name);
+                }
+            }
+
+            String[] obsolete = NativeTerrainBridge.nativeObsoleteGenerationFiles(
+                    names.toArray(new String[0]), committedGeneration);
+            if (obsolete == null) return -1;
+            int deleted = 0;
+            for (String name : obsolete) {
+                if (name == null || worldFileBounds(name) == 0L) return -1;
+                Uri document = findFile(name);
+                if (document != null) {
+                    deleteDocument(document);
+                    deleted++;
+                }
+            }
+            return deleted;
+        } catch (IOException | SecurityException error) {
+            return -1;
+        } finally {
+            WORLD_TRANSACTION_LOCK.unlock();
+        }
+    }
+
     private byte[] readNamed(String name) throws IOException {
         WORLD_TRANSACTION_LOCK.lock();
         try {
