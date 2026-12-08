@@ -271,7 +271,7 @@ public final class GlesPreviewActivity extends Activity {
                 -2, dp(48), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         params.setMargins(0, 0, 0, dp(112));
         root.addView(hotbar, params);
-        TextView[] cells = new TextView[9];
+        TextView[] cells = new TextView[NativeTerrainBridge.HOTBAR_SLOTS];
         hotbarViews = cells;
         for (int slot = 0; slot < cells.length; slot++) {
             final int selectedSlot = slot;
@@ -329,13 +329,13 @@ public final class GlesPreviewActivity extends Activity {
         craftingHeading.setGravity(Gravity.CENTER);
         inventoryPanel.addView(craftingHeading, new LinearLayout.LayoutParams(-1, dp(24)));
 
-        craftingViews = new TextView[9];
-        for (int rowIndex = 0; rowIndex < 3; rowIndex++) {
+        craftingViews = new TextView[NativeTerrainBridge.CRAFTING_GRID_SLOTS];
+        for (int rowIndex = 0; rowIndex < NativeTerrainBridge.CRAFTING_GRID_SLOTS / NativeTerrainBridge.CRAFTING_GRID_COLUMNS; rowIndex++) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER);
             inventoryPanel.addView(row, new LinearLayout.LayoutParams(-1, dp(36)));
-            for (int column = 0; column < 3; column++) {
+            for (int column = 0; column < NativeTerrainBridge.CRAFTING_GRID_COLUMNS; column++) {
                 int gridSlot = rowIndex * 3 + column;
                 TextView cell = new TextView(this);
                 cell.setText("·");
@@ -386,7 +386,7 @@ public final class GlesPreviewActivity extends Activity {
                     if (renderer != null) renderer.returnAllCrafting();
                 }));
 
-        inventoryViews = new TextView[27];
+        inventoryViews = new TextView[NativeTerrainBridge.INVENTORY_SLOTS];
         for (int rowIndex = 0; rowIndex < 3; rowIndex++) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -401,7 +401,7 @@ public final class GlesPreviewActivity extends Activity {
                 cell.setTextColor(0xFFF3F7FC);
                 cell.setTextSize(10);
                 cell.setGravity(Gravity.CENTER);
-                cell.setBackground(slot < 9
+                cell.setBackground(slot < NativeTerrainBridge.HOTBAR_SLOTS
                         ? selectedControlBackground() : controlBackground());
                 LinearLayout.LayoutParams cellParams =
                         new LinearLayout.LayoutParams(dp(32), dp(42));
@@ -444,13 +444,13 @@ public final class GlesPreviewActivity extends Activity {
     private void publishHudState(int[] state) {
         if (hotbarViews == null || inventoryViews == null || state == null) return;
         int selected = state[0];
-        int flags = state[55];
+        int flags = state[1 + 2 * NativeTerrainBridge.INVENTORY_SLOTS];
         boolean paused = (flags & 1) != 0;
         boolean inventoryOpen = (flags & 2) != 0;
         boolean crosshairVisible = (flags & 4) != 0;
         boolean hotbarVisible = (flags & 8) != 0;
         runOnUiThread(() -> {
-            for (int slot = 0; slot < 9; slot++) {
+            for (int slot = 0; slot < NativeTerrainBridge.HOTBAR_SLOTS; slot++) {
                 int itemIndex = state[1 + slot * 2];
                 int count = state[2 + slot * 2];
                 String label = NativeTerrainBridge.itemLabel(itemIndex);
@@ -460,7 +460,7 @@ public final class GlesPreviewActivity extends Activity {
                 hotbarViews[slot].setBackground(slot == selected
                         ? selectedControlBackground() : controlBackground());
             }
-            for (int slot = 0; slot < 27; slot++) {
+            for (int slot = 0; slot < NativeTerrainBridge.INVENTORY_SLOTS; slot++) {
                 int itemIndex = state[1 + slot * 2];
                 int count = state[2 + slot * 2];
                 String label = NativeTerrainBridge.itemLabel(itemIndex);
@@ -478,9 +478,9 @@ public final class GlesPreviewActivity extends Activity {
     }
 
     private void publishCraftingState(int[] state) {
-        if (craftingViews == null || craftingOutput == null || state == null || state.length < 20) return;
+        if (craftingViews == null || craftingOutput == null || state == null || state.length < 2 * NativeTerrainBridge.CRAFTING_GRID_SLOTS + 2) return;
         runOnUiThread(() -> {
-            for (int slot = 0; slot < 9; slot++) {
+            for (int slot = 0; slot < NativeTerrainBridge.CRAFTING_GRID_SLOTS; slot++) {
                 int item = state[slot * 2];
                 int count = state[slot * 2 + 1];
                 craftingViews[slot].setText(count > 0
@@ -674,7 +674,7 @@ public final class GlesPreviewActivity extends Activity {
         private final AtomicBoolean pausePressed = new AtomicBoolean();
         private final AtomicBoolean inventoryPressed = new AtomicBoolean();
         private final AtomicBoolean resumePressed = new AtomicBoolean();
-        private int[] latestHudState = new int[56];
+        private int[] latestHudState = new int[2 * NativeTerrainBridge.INVENTORY_SLOTS + 2];
         private float playerWorldX = 8.5f;
         private float playerWorldZ = 8.5f;
         private long lastHotbarUiUpdateNanos;
@@ -730,7 +730,7 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         void selectHotbar(int slot) {
-            if (slot >= 0 && slot < 9) pendingHotbarSlot.set(slot);
+            if (slot >= 0 && slot < NativeTerrainBridge.HOTBAR_SLOTS) pendingHotbarSlot.set(slot);
         }
 
         void moveInventoryIntoCrafting(int inventorySlot) {
@@ -738,7 +738,7 @@ public final class GlesPreviewActivity extends Activity {
             int count = latestHudState[2 + inventorySlot * 2];
             if (count <= 0) return;
             int[] state = terrain.craftingState();
-            for (int gridSlot = 0; gridSlot < 9; gridSlot++) {
+            for (int gridSlot = 0; gridSlot < NativeTerrainBridge.CRAFTING_GRID_SLOTS; gridSlot++) {
                 if (state[gridSlot * 2 + 1] == 0) {
                     if (terrain.moveInventoryToCrafting(inventorySlot, gridSlot, count)) {
                         craftingSink.accept(terrain.craftingState());
@@ -1101,7 +1101,7 @@ public final class GlesPreviewActivity extends Activity {
         private static int[] readHudState(ByteBuffer state) {
             int[] values = new int[56];
             values[0] = Math.max(0, Math.min(8, (int) state.getFloat(48)));
-            for (int slot = 0; slot < 27; slot++) {
+            for (int slot = 0; slot < NativeTerrainBridge.INVENTORY_SLOTS; slot++) {
                 int sourceOffset = 52 + slot * 8;
                 values[1 + slot * 2] = (int) state.getFloat(sourceOffset);
                 values[2 + slot * 2] = (int) state.getFloat(sourceOffset + 4);
