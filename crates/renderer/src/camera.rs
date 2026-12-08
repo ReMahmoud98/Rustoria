@@ -29,7 +29,11 @@ pub fn view_projection_matrix(pose: &[f32; 5], width: u32, height: u32) -> Optio
         eye[1] - sin_pitch * VERTICAL_WORLD_SCALE,
         eye[2] + cos_yaw * cos_pitch * HORIZONTAL_WORLD_SCALE,
     ];
-    if !eye.iter().chain(target.iter()).all(|value| value.is_finite()) {
+    if !eye
+        .iter()
+        .chain(target.iter())
+        .all(|value| value.is_finite())
+    {
         return None;
     }
 
@@ -37,7 +41,10 @@ pub fn view_projection_matrix(pose: &[f32; 5], width: u32, height: u32) -> Optio
     let aspect = width as f32 / height as f32;
     let projection = perspective(FIELD_OF_VIEW_DEGREES, aspect, NEAR_PLANE, FAR_PLANE)?;
     let result = multiply4(&projection, &view);
-    result.iter().all(|value| value.is_finite()).then_some(result)
+    result
+        .iter()
+        .all(|value| value.is_finite())
+        .then_some(result)
 }
 
 fn perspective(field_of_view_degrees: f32, aspect: f32, near: f32, far: f32) -> Option<[f32; 16]> {
@@ -52,7 +59,10 @@ fn perspective(field_of_view_degrees: f32, aspect: f32, near: f32, far: f32) -> 
     matrix[10] = (far + near) * range_inverse;
     matrix[11] = -1.0;
     matrix[14] = 2.0 * far * near * range_inverse;
-    matrix.iter().all(|value| value.is_finite()).then_some(matrix)
+    matrix
+        .iter()
+        .all(|value| value.is_finite())
+        .then_some(matrix)
 }
 
 fn look_at(eye: [f32; 3], target: [f32; 3], up: [f32; 3]) -> Option<[f32; 16]> {
@@ -91,11 +101,7 @@ fn multiply4(left: &[f32; 16], right: &[f32; 16]) -> [f32; 16] {
 }
 
 fn subtract(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
-    [
-        left[0] - right[0],
-        left[1] - right[1],
-        left[2] - right[2],
-    ]
+    [left[0] - right[0], left[1] - right[1], left[2] - right[2]]
 }
 
 fn cross(left: [f32; 3], right: [f32; 3]) -> [f32; 3] {
