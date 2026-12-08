@@ -32,6 +32,26 @@ pub struct MappedInput {
     pub interaction: InteractionIntent,
 }
 
+/// Platform-independent defaults for Android's pointer gesture geometry.
+/// Android converts the radius from dp to physical pixels but does not choose
+/// the thresholds or movement-zone policy.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TouchGesturePolicy {
+    pub movement_zone_width_ratio: f32,
+    pub movement_radius_dp: f32,
+    pub tap_jump_threshold_ratio: f32,
+}
+
+impl Default for TouchGesturePolicy {
+    fn default() -> Self {
+        Self {
+            movement_zone_width_ratio: 0.42,
+            movement_radius_dp: 72.0,
+            tap_jump_threshold_ratio: 0.18,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TouchSettings {
     pub sensitivity: f32,
@@ -128,6 +148,14 @@ impl HudState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_gesture_policy_has_bounded_geometry() {
+        let policy = TouchGesturePolicy::default();
+        assert!((0.0..=1.0).contains(&policy.movement_zone_width_ratio));
+        assert!(policy.movement_radius_dp.is_finite() && policy.movement_radius_dp > 0.0);
+        assert!((0.0..=1.0).contains(&policy.tap_jump_threshold_ratio));
+    }
 
     #[test]
     fn touch_mapping_clamps_axes_and_rejects_nan() {
