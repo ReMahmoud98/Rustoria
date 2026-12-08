@@ -166,7 +166,11 @@ impl TerrainRuntime {
         let _validated = TerrainGenerator::with_config(seed, terrain_config)?;
         let mut metadata = WorldMetadata::default_for_seed(seed);
         metadata.terrain_config = terrain_config;
-        Ok(Self::from_session(WorldSession::create(metadata), config, mesh_budget))
+        Ok(Self::from_session(
+            WorldSession::create(metadata),
+            config,
+            mesh_budget,
+        ))
     }
 
     /// Creates a runtime around an existing authoritative session, including
