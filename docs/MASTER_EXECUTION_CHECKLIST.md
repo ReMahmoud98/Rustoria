@@ -442,3 +442,9 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Move target-outline line-width policy into the Rust renderer shader/draw contract and cover the interface with unit tests.
 - [ ] Confirm CI on the latest shader-contract commits.
 - [ ] Continue HUD/inventory/crafting/pause UI policy and Android touch gesture policy migration, reusing existing gameplay state and input mapping.
+
+
+## Shader contract CI correction — 2026-12-08
+
+- [x] Corrected a Clippy `assertions_on_constants` failure in the new shader contract test by routing value checks through test helpers.
+- [ ] Confirm the complete CI run for the corrected source commit `eb0778333c422ebc8ba680caaab13909f3d8a62a`; the immediately preceding run [48096502710](https://github.com/ReMahmoud98/Rustoria/actions/runs/48096502710) failed Clippy on the constant assertion before this correction.
