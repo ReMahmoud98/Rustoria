@@ -77,3 +77,10 @@ The current Android Java layer is therefore **not yet a thin platform adapter**:
 ## Acceptance criteria
 
 The Rust-only game rule is complete only when game simulation, content, UI state/presentation, rendering policy, shader and draw logic, input interpretation, and performance policy live in Rust. Android Java remains only for Android APIs and the minimal surface/SAF/JNI adapter. Rust host tests, Clippy, ARMv7 and x86_64 native ABI/JNI checks must pass; real-device rendering, input, lifecycle, save/reload, and performance still require separate acceptance evidence.
+
+
+## Renderer migration update — 2026-12-08
+
+- [x] Terrain vertex and fragment shader source strings now live in `crates/renderer/src/shaders.rs`, are tested in Rust, and are retrieved by Android through a checked JNI function.
+- [ ] GLES shader compilation/linking, program lifetime, GPU buffers, upload/replacement/retirement, target-outline buffers, and draw submission still live in `GlesPreviewActivity.java`. These operations must move behind Rust renderer APIs and execute on the Android-owned current GL context thread.
+- The migration is incremental: Android remains the owner of the EGL/GLES context, while Rust becomes the owner of shader and draw policy and invokes the platform GLES operations through a narrow context-bound adapter. The source-only shader move does not complete the Rust-only renderer gate.
