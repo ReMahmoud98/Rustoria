@@ -588,3 +588,12 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Keep biome and modern tree generation active across v4 and v5.
 - [x] Add regression coverage for deterministic output and cave coverage relative to v4.
 - [ ] Run deferred world-generation tests, workspace validation, and Android builds after the implementation batch.
+
+## Terrain v5 ore veins and metadata compatibility — 2026-12-08
+
+- [x] Generate larger seed-deterministic coal and iron veins in terrain v5.
+- [x] Keep iron deposits in deeper strata and coal deposits in higher underground strata.
+- [x] Preserve v4 ore placement for version-pinned worlds.
+- [x] Allow world metadata to load and round-trip terrain versions 4 and 5 without changing the metadata binary layout.
+- [x] Add regression coverage for terrain-version metadata round trips.
+- [ ] Run the deferred world-generation and metadata tests, workspace validation, and Android builds after the implementation batch.
