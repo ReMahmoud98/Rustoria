@@ -241,7 +241,12 @@ impl TerrainGenerator {
                         } {
                             Block::AIR
                         } else {
-                            self.ore_at(world_x, y, world_z).unwrap_or(Block::STONE)
+                            let ore = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                                self.ore_at_v5(world_x, y, world_z)
+                            } else {
+                                self.ore_at(world_x, y, world_z)
+                            };
+                            ore.unwrap_or(Block::STONE)
                         };
                         chunk.set(local_x, y, local_z, block);
                     }
@@ -403,6 +408,45 @@ impl TerrainGenerator {
             return None;
         }
         Some(if y < 14 {
+            Block::IRON_ORE
+        } else {
+            Block::COAL_ORE
+        })
+    }
+
+    /// Places broader v5 ore veins from absolute 6x5x6 cells.
+    ///
+    /// The cell hash determines a single vein center and shape, keeping deposits
+    /// stable when adjacent chunks are generated in a different order.
+    fn ore_at_v5(&self, world_x: i32, y: usize, world_z: i32) -> Option<Block> {
+        let cell_x = world_x.div_euclid(6);
+        let cell_y = (y as i32).div_euclid(5);
+        let cell_z = world_z.div_euclid(6);
+        let hash = splitmix64(
+            self.seed
+                ^ (cell_x as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93)
+                ^ (cell_y as u64).wrapping_mul(0xA5A3_564E_27F8_862B)
+                ^ (cell_z as u64).wrapping_mul(0x94D0_49BB_1331_11EB)
+                ^ 0x0E_A5_EE_2026_0005,
+        );
+        if hash % 13 != 0 {
+            return None;
+        }
+        let center_x = i64::from(cell_x) * 6 + ((hash >> 8) % 6) as i64;
+        let center_y = i64::from(cell_y) * 5 + ((hash >> 16) % 5) as i64;
+        let center_z = i64::from(cell_z) * 6 + ((hash >> 24) % 6) as i64;
+        let dx = i64::from(world_x) - center_x;
+        let dy = y as i64 - center_y;
+        let dz = i64::from(world_z) - center_z;
+        let horizontal = if hash & (1 << 40) == 0 {
+            dx * dx + dz * dz
+        } else {
+            2 * dx * dx + dz * dz
+        };
+        if horizontal + 2 * dy * dy > 5 {
+            return None;
+        }
+        Some(if y < 20 {
             Block::IRON_ORE
         } else {
             Block::COAL_ORE
