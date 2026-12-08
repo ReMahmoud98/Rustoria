@@ -222,8 +222,9 @@ final class WorldDocumentStorage {
     }
 
     private static void validateGeneration(long generation) throws IOException {
-        if (generation <= 0) {
-            throw new IOException("World save generation must be a positive integer.");
+        if (NativeTerrainBridge.nativeWorldFileBounds(
+                "g" + generation + "_world.rstw") == 0L) {
+            throw new IOException("World save generation is outside the supported range.");
         }
     }
 
