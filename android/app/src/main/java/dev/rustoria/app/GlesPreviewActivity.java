@@ -1100,13 +1100,15 @@ public final class GlesPreviewActivity extends Activity {
 
         private static int[] readHudState(ByteBuffer state) {
             int[] values = new int[2 * NativeTerrainBridge.INVENTORY_SLOTS + 2];
-            values[0] = Math.max(0, Math.min(8, (int) state.getFloat(48)));
+            values[0] = Math.max(0, Math.min(NativeTerrainBridge.HOTBAR_SLOTS - 1,
+                    (int) state.getFloat(12 * Float.BYTES)));
             for (int slot = 0; slot < NativeTerrainBridge.INVENTORY_SLOTS; slot++) {
-                int sourceOffset = 52 + slot * 8;
+                int sourceOffset = 13 * Float.BYTES + slot * 2 * Float.BYTES;
                 values[1 + slot * 2] = (int) state.getFloat(sourceOffset);
-                values[2 + slot * 2] = (int) state.getFloat(sourceOffset + 4);
+                values[2 + slot * 2] = (int) state.getFloat(sourceOffset + Float.BYTES);
             }
-            values[1 + 2 * NativeTerrainBridge.INVENTORY_SLOTS] = (int) state.getFloat(44);
+            values[1 + 2 * NativeTerrainBridge.INVENTORY_SLOTS] =
+                    (int) state.getFloat(11 * Float.BYTES);
             return values;
         }
 
