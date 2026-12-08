@@ -1,0 +1,436 @@
+//! Built-in Rustoria items and crafting recipes.
+//!
+//! This catalogue is compiled into the game and is deterministic across
+//! platforms and launch sessions. It is never loaded from external packages.
+
+#![forbid(unsafe_code)]
+
+use crate::items::{CraftingStack, ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient, ToolDefinition, ToolKind};
+use crate::materials::{register_base_materials, MaterialRegistry};
+use crate::BlockRegistry;
+use crate::ContentKey;
+
+/// Registers the original base-game item catalogue and its starter recipes.
+pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemRegistryError> {
+    let items = [
+        ("stone", "block_stone"),
+        ("dirt", "block_dirt"),
+        ("grass", "block_grass_top"),
+        ("bedrock", "block_bedrock"),
+        ("sand", "block_sand"),
+        ("log", "block_wood_side"),
+        ("leaves", "block_leaves"),
+        ("coal_ore", "block_coal_ore"),
+        ("iron_ore", "block_iron_ore"),
+        ("planks", "block_wood_side"),
+        ("stick", "block_wood_side"),
+        ("raw_coal", "block_coal_ore"),
+        ("raw_iron", "block_iron_ore"),
+        ("wooden_pickaxe", "item_wooden_pickaxe"),
+        ("stone_pickaxe", "item_stone_pickaxe"),
+        ("iron_pickaxe", "item_iron_pickaxe"),
+    ];
+    for (name, texture) in items {
+        registry.register_item(
+            key(name),
+            ItemDefinition {
+                max_stack: if name.ends_with("_pickaxe") { 1 } else { 64 },
+                texture_key: key(texture),
+                block_key: if matches!(name, "planks" | "stick" | "raw_coal" | "raw_iron") || name.ends_with("_pickaxe") {
+                    None
+                } else {
+                    Some(key(name))
+                },
+            },
+        )?;
+    }
+    registry.register_recipe(Recipe {
+        key: key("recipe_planks_from_log"),
+        ingredients: vec![RecipeIngredient {
+            item: key("log"),
+            count: 1,
+        }],
+        output_item: key("planks"),
+        output_count: 4,
+    })?;
+    registry.register_recipe(Recipe {
+        key: key("recipe_sticks_from_planks"),
+        ingredients: vec![RecipeIngredient {
+            item: key("planks"),
+            count: 2,
+        }],
+        output_item: key("stick"),
+        output_count: 4,
+    })?;
+    registry.register_tool(key("wooden_pickaxe"), ToolDefinition {
+        kind: ToolKind::Pickaxe, max_durability: 59, mining_speed: 2.0, harvest_level: 0,
+    })?;
+    registry.register_tool(key("stone_pickaxe"), ToolDefinition {
+        kind: ToolKind::Pickaxe, max_durability: 131, mining_speed: 4.0, harvest_level: 1,
+    })?;
+    registry.register_tool(key("iron_pickaxe"), ToolDefinition {
+        kind: ToolKind::Pickaxe, max_durability: 250, mining_speed: 6.0, harvest_level: 2,
+    })?;
+    registry.register_recipe(Recipe {
+        key: key("recipe_wooden_pickaxe"),
+        ingredients: vec![
+            RecipeIngredient { item: key("planks"), count: 3 },
+            RecipeIngredient { item: key("stick"), count: 2 },
+        ],
+        output_item: key("wooden_pickaxe"), output_count: 1,
+    })?;
+    registry.register_recipe(Recipe {
+        key: key("recipe_stone_pickaxe"),
+        ingredients: vec![
+            RecipeIngredient { item: key("stone"), count: 3 },
+            RecipeIngredient { item: key("stick"), count: 2 },
+        ],
+        output_item: key("stone_pickaxe"), output_count: 1,
+    })?;
+    registry.register_recipe(Recipe {
+        key: key("recipe_iron_pickaxe"),
+        ingredients: vec![
+            RecipeIngredient { item: key("raw_iron"), count: 3 },
+            RecipeIngredient { item: key("stick"), count: 2 },
+        ],
+        output_item: key("iron_pickaxe"), output_count: 1,
+    })?;
+    registry.register_block_drop(key("coal_ore"), key("raw_coal"))?;
+    registry.register_block_drop(key("iron_ore"), key("raw_iron"))?;
+    Ok(())
+}
+
+fn key(name: &str) -> ContentKey {
+    ContentKey::new(format!("rustoria:{name}")).expect("static base-game content keys are valid")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ore_blocks_resolve_to_raw_resources_instead_of_placeable_ore_blocks() {
+        let mut registry = ItemRegistry::new();
+        register_base_game_items(&mut registry).unwrap();
+        assert_eq!(
+            registry.drop_for_block(&key("coal_ore")).map(ContentKey::as_str),
+            Some("rustoria:raw_coal")
+        );
+        assert_eq!(
+            registry.drop_for_block(&key("iron_ore")).map(ContentKey::as_str),
+            Some("rustoria:raw_iron")
+        );
+        assert!(registry.item(&key("raw_coal")).unwrap().block_key.is_none());
+        assert!(registry.item(&key("raw_iron")).unwrap().block_key.is_none());
+        assert_eq!(
+            registry.drop_for_block(&key("stone")).map(ContentKey::as_str),
+            Some("rustoria:stone")
+        );
+    }
+
+    #[test]
+    fn pickaxe_recipes_resolve_to_non_stackable_tools_with_tiered_stats() {
+        let mut registry = ItemRegistry::new();
+        register_base_game_items(&mut registry).unwrap();
+        for (material, expected) in [("planks", "wooden_pickaxe"), ("stone", "stone_pickaxe"), ("raw_iron", "iron_pickaxe")] {
+            let mut grid: [Option<CraftingStack>; 9] = std::array::from_fn(|_| None);
+            grid[0] = Some(CraftingStack { item: key(material), count: 3 });
+            grid[1] = Some(CraftingStack { item: key("stick"), count: 2 });
+            let recipe = registry.match_shapeless(&grid).unwrap();
+            assert_eq!(recipe.output_item.as_str(), format!("rustoria:{expected}"));
+            assert_eq!(recipe.output_count, 1);
+            assert_eq!(registry.item(&recipe.output_item).unwrap().max_stack, 1);
+            assert_eq!(registry.tool(&recipe.output_item).unwrap().kind, ToolKind::Pickaxe);
+        }
+    }
+
+    #[test]
+    fn base_game_items_and_recipes_are_registered_deterministically() {
+        let mut registry = ItemRegistry::new();
+        register_base_game_items(&mut registry).unwrap();
+        assert_eq!(registry.item_count(), 16);
+        assert_eq!(registry.recipe_count(), 5);
+        assert!(registry.recipe(&key("recipe_planks_from_log")).is_some());
+        assert!(registry.recipe(&key("recipe_sticks_from_planks")).is_some());
+        assert!(registry.recipe(&key("recipe_wooden_pickaxe")).is_some());
+        assert!(registry.recipe(&key("recipe_stone_pickaxe")).is_some());
+        assert!(registry.recipe(&key("recipe_iron_pickaxe")).is_some());
+        assert_eq!(registry.tool(&key("wooden_pickaxe")).unwrap().max_durability, 59);
+        assert_eq!(registry.tool(&key("stone_pickaxe")).unwrap().max_durability, 131);
+        assert_eq!(registry.tool(&key("iron_pickaxe")).unwrap().max_durability, 250);
+    }
+}
+
+/// Complete catalogue compiled into the base game.
+pub struct BaseGameContent {
+    pub blocks: BlockRegistry,
+    pub materials: MaterialRegistry,
+    pub items: ItemRegistry,
+}
+
+impl BaseGameContent {
+    /// Constructs the complete built-in catalogue. All definitions are static
+    /// Rust source, so registration failures indicate a programmer error.
+    pub fn new() -> Self {
+        let mut materials = MaterialRegistry::new();
+        register_base_materials(&mut materials)
+            .expect("compiled-in base-game materials must be valid");
+
+        let mut items = ItemRegistry::new();
+        register_base_game_items(&mut items)
+            .expect("compiled-in base-game items and recipes must be valid");
+        for (_, item) in items.items() {
+            assert!(
+                materials.atlas_region(&item.texture_key).is_some(),
+                "every compiled-in item texture must exist in the base atlas"
+            );
+        }
+
+        let blocks = BlockRegistry::new();
+        for (_, item) in items.items() {
+            if let Some(block_key) = item.block_key.as_ref() {
+                assert!(
+                    blocks.get(block_key).is_some(),
+                    "every placeable base-game item must reference a registered block"
+                );
+            }
+        }
+        Self {
+            blocks,
+            materials,
+            items,
+        }
+    }
+}
+
+impl Default for BaseGameContent {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod catalogue_tests {
+    use super::*;
+
+    #[test]
+    fn complete_base_catalogue_has_resolved_textures_and_stable_content() {
+        let content = BaseGameContent::new();
+        assert_eq!(content.blocks.len(), 10);
+        assert_eq!(content.materials.texture_count(), 14);
+        assert_eq!(content.materials.material_count(), 9);
+        assert_eq!(content.items.item_count(), 16);
+        assert_eq!(content.items.recipe_count(), 5);
+        for (_, item) in content.items.items() {
+            assert!(content.materials.atlas_region(&item.texture_key).is_some());
+        }
+    }
+}
+
+/// Version of the canonical built-in content schema included in fingerprints.
+pub const BASE_GAME_CONTENT_VERSION: u16 = 4;
+
+/// Deterministic fingerprint of the complete built-in content catalogue.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ContentFingerprint {
+    pub version: u16,
+    pub hash: u64,
+}
+
+impl BaseGameContent {
+    /// Hashes every stable key and gameplay/rendering property in sorted key
+    /// order. This can be embedded in future save metadata to detect content
+    /// catalogue mismatches without persisting transient runtime IDs.
+    pub fn fingerprint(&self) -> ContentFingerprint {
+        let mut hash = FingerprintBuilder::default();
+        hash.write_bytes(b"rustoria:base-game-content");
+        hash.write_u16(BASE_GAME_CONTENT_VERSION);
+
+        for (key, definition) in self.blocks.entries() {
+            hash.write_u8(1);
+            hash.write_key(key);
+            hash.write_u16(definition.runtime_id.0);
+            hash.write_u8(u8::from(definition.solid));
+            hash.write_u8(u8::from(definition.opaque));
+            hash.write_u8(definition.luminance);
+        }
+
+        for (key, region) in self.materials.textures() {
+            hash.write_u8(2);
+            hash.write_key(key);
+            hash.write_u16(region.x);
+            hash.write_u16(region.y);
+            hash.write_u16(region.width);
+            hash.write_u16(region.height);
+        }
+        for (key, material) in self.materials.materials() {
+            hash.write_u8(3);
+            hash.write_key(key);
+            for face in &material.faces {
+                hash.write_key(face);
+            }
+            hash.write_u8(u8::from(material.transparent));
+            hash.write_u8(u8::from(material.emissive));
+        }
+
+        for (key, item) in self.items.items() {
+            hash.write_u8(4);
+            hash.write_key(key);
+            hash.write_u16(item.max_stack);
+            hash.write_key(&item.texture_key);
+            match &item.block_key {
+                Some(block_key) => {
+                    hash.write_u8(1);
+                    hash.write_key(block_key);
+                }
+                None => hash.write_u8(0),
+            }
+        }
+        for (block_key, drop_item) in self.items.block_drops() {
+            hash.write_u8(6);
+            hash.write_key(block_key);
+            hash.write_key(drop_item);
+        }
+        for recipe in self.items.recipes() {
+            hash.write_u8(5);
+            hash.write_key(&recipe.key);
+            let mut ingredients: Vec<_> = recipe
+                .ingredients
+                .iter()
+                .map(|ingredient| (ingredient.item.as_str(), ingredient.count))
+                .collect();
+            ingredients.sort_unstable();
+            hash.write_u64(ingredients.len() as u64);
+            for (key, count) in ingredients {
+                hash.write_bytes(key.as_bytes());
+                hash.write_u16(count);
+            }
+            hash.write_key(&recipe.output_item);
+            hash.write_u16(recipe.output_count);
+        }
+
+        for (key, tool) in self.items.tools() {
+            hash.write_u8(7);
+            hash.write_key(key);
+            hash.write_u8(match tool.kind {
+                ToolKind::Pickaxe => 1,
+                ToolKind::Axe => 2,
+                ToolKind::Shovel => 3,
+            });
+            hash.write_u16(tool.max_durability);
+            hash.write_u32(tool.mining_speed.to_bits());
+            hash.write_u8(tool.harvest_level);
+        }
+
+        ContentFingerprint {
+            version: BASE_GAME_CONTENT_VERSION,
+            hash: hash.finish(),
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct FingerprintBuilder(u64);
+
+impl Default for FingerprintBuilder {
+    fn default() -> Self {
+        Self(0xcbf2_9ce4_8422_2325)
+    }
+}
+
+impl FingerprintBuilder {
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+
+    fn write_u8(&mut self, value: u8) {
+        self.0 ^= value as u64;
+        self.0 = self.0.wrapping_mul(Self::PRIME);
+    }
+
+    fn write_u32(&mut self, value: u32) {
+        for byte in value.to_le_bytes() {
+            self.write_u8(byte);
+        }
+    }
+
+    fn write_u16(&mut self, value: u16) {
+        for byte in value.to_le_bytes() {
+            self.write_u8(byte);
+        }
+    }
+
+    fn write_u64(&mut self, value: u64) {
+        for byte in value.to_le_bytes() {
+            self.write_u8(byte);
+        }
+    }
+
+    fn write_bytes(&mut self, bytes: &[u8]) {
+        self.write_u64(bytes.len() as u64);
+        for byte in bytes {
+            self.write_u8(*byte);
+        }
+    }
+
+    fn write_key(&mut self, key: &ContentKey) {
+        self.write_bytes(key.as_str().as_bytes());
+    }
+
+    fn finish(self) -> u64 {
+        self.0
+    }
+}
+
+#[cfg(test)]
+mod fingerprint_tests {
+    use super::*;
+
+    #[test]
+    fn base_content_fingerprint_is_deterministic_and_versioned() {
+        let first = BaseGameContent::new().fingerprint();
+        let second = BaseGameContent::new().fingerprint();
+        assert_eq!(first, second);
+        assert_eq!(first.version, BASE_GAME_CONTENT_VERSION);
+        assert_ne!(first.hash, 0);
+    }
+
+    #[test]
+    fn fingerprint_ignores_registration_order_but_tracks_content_changes() {
+        let mut first = BaseGameContent::new();
+        first
+            .blocks
+            .register_builtin_block(key("copper_ore"), rustoria_world::Block(10), true, true, 0)
+            .unwrap();
+        first
+            .blocks
+            .register_builtin_block(key("gold_ore"), rustoria_world::Block(11), true, true, 0)
+            .unwrap();
+
+        let mut second = BaseGameContent::new();
+        second
+            .blocks
+            .register_builtin_block(key("gold_ore"), rustoria_world::Block(11), true, true, 0)
+            .unwrap();
+        second
+            .blocks
+            .register_builtin_block(key("copper_ore"), rustoria_world::Block(10), true, true, 0)
+            .unwrap();
+        assert_eq!(first.fingerprint(), second.fingerprint());
+
+        second
+            .items
+            .register_item(
+                key("extra_item"),
+                ItemDefinition {
+                    max_stack: 1,
+                    texture_key: key("block_stone"),
+                    block_key: None,
+                },
+            )
+            .unwrap();
+        assert_ne!(first.fingerprint(), second.fingerprint());
+    }
+
+    fn key(name: &str) -> ContentKey {
+        ContentKey::new(format!("rustoria:{name}")).unwrap()
+    }
+}
