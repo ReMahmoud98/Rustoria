@@ -135,10 +135,10 @@ impl Chunk {
             z: i32::from_le_bytes(bytes[10..14].try_into().map_err(|_| ChunkCodecError::InvalidLength)?),
         };
         let count = u32::from_le_bytes(bytes[14..18].try_into().map_err(|_| ChunkCodecError::InvalidLength)?) as usize;
-        if count != CHUNK_BLOCK_COUNT {
-            return Err(ChunkCodecError::InvalidBlockCount);
-        }
         if stable {
+            if count != CHUNK_BLOCK_COUNT {
+                return Err(ChunkCodecError::InvalidBlockCount);
+            }
             if version != STABLE_CHUNK_VERSION {
                 return Err(ChunkCodecError::UnsupportedVersion);
             }
