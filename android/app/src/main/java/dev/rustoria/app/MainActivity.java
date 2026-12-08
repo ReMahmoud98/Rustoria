@@ -1,7 +1,6 @@
 package dev.rustoria.app;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
@@ -284,7 +283,7 @@ public final class MainActivity extends Activity {
         page.addView(headline, headlineParams);
 
         TextView intro = text(
-                "Rustoria is targeting Minecraft Java 1.10.2 + Forge + mods on Android ARMv7. Launcher runtime integration is in progress.",
+                "Rustoria is an independent voxel sandbox written in Rust, targeting Android ARMv7. World, player, inventory, crafting, and rendering systems are built into the game.",
                 15, MUTED, false);
         intro.setLineSpacing(dp(5), 1.0f);
         LinearLayout.LayoutParams introParams = new LinearLayout.LayoutParams(-1, -2);
