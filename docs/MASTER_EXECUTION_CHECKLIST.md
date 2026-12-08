@@ -466,3 +466,12 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Remove Android-side look sensitivity multiplier and forward raw look deltas.
 - [ ] Confirm CI for the latest JNI and Android touch-policy bridge changes.
 - [ ] Continue migrating HUD layout/visibility and inventory/crafting/pause presentation policy while retaining native Android view rendering.
+
+
+## HUD visibility policy — 2026-12-08
+
+- [x] Move crosshair/hotbar visibility decisions into Rust `HudState` overlay transitions.
+- [x] Export stable pause/inventory/crosshair/hotbar flags in the existing gameplay snapshot.
+- [x] Make Android apply Rust visibility flags without duplicating overlay policy.
+- [ ] Continue moving UI layout/action descriptors into Rust while keeping Android native view rendering.
+- [ ] Confirm CI for the latest HUD snapshot changes.
