@@ -10,8 +10,9 @@ The prototype is not feature-complete and has not yet passed target-device accep
 
 ## Product rules
 
-- Rust owns world data, generation, simulation, gameplay rules, content, inventory/crafting, save snapshots, and renderer policy.
-- Android Java is platform glue for lifecycle, SAF/permissions, JNI, and GLES context-bound operations.
+- Rust is the only implementation language for the game: world data, generation, simulation, gameplay rules, content, inventory/crafting, save policy, game UI, input interpretation, renderer, and GPU policy belong in Rust.
+- Non-Rust code is permitted only for Android platform integration and build configuration. The current Java GLES activity still contains game UI and rendering code; this is a known migration gap, not a completed Rust-only architecture.
+- Follow `docs/RUST_ONLY_ARCHITECTURE.md` for the audited Java boundary and ordered migration gates.
 - All gameplay and content are built into Rustoria. There is no external ModLoader, mod API, mod manifest runtime, plug-in host, or downloadable mod installation.
 - Do not bundle Minecraft/Forge code, proprietary assets, names, logos, or branding. Use original or properly licensed code and assets.
 - Preserve user worlds across upgrades, permission failures, interrupted writes, and recovery.
@@ -27,6 +28,7 @@ The prototype is not feature-complete and has not yet passed target-device accep
 - `android/app` — SAF, world catalogue, JNI bridge, GLES2 rendering, and the early gameplay interface.
 - `docs/MAINLINE_AUDIT_2026-12-08.md` — current integration audit, validation state, and known constraints.
 - `docs/ENGINE_WORKLIST.md` — main-only engineering worklist and acceptance gates.
+- `docs/RUST_ONLY_ARCHITECTURE.md` — binding Rust-only game rule, current Android-language audit, and migration plan.
 - `docs/ROADMAP.md` — longer-term milestone checklist.
 
 ## Build and test
