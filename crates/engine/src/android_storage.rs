@@ -10,8 +10,8 @@ use jni::JNIEnv;
 use rustoria_content_registry::BaseGameContent;
 use rustoria_world::{
     commit_snapshot, load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage,
-    TerrainConfig, World, WorldFile, WorldMetadata, WorldSaveSnapshot, WorldSession, WorldStorage,
-    MAX_LOADED_CHUNKS,
+    AtomicReplaceOperations, TerrainConfig, World, WorldFile, WorldMetadata, WorldSaveSnapshot,
+    WorldSession, WorldStorage, MAX_LOADED_CHUNKS,
 };
 
 struct JniAtomicReplaceOperations<'env, 'local> {
@@ -50,41 +50,6 @@ impl<'env, 'local> JniAtomicReplaceOperations<'env, 'local> {
         }
     }
 
-    fn call_boolean(
-        &mut self,
-        method: &str,
-        signature: &str,
-        arguments: &[JValue],
-    ) -> Result<bool, String> {
-        let result = self
-            .env
-            .call_method(&self.storage, method, signature, arguments);
-        match result {
-            Ok(value) => value.z().map_err(|error| error.to_string()),
-            Err(error) => {
-                self.clear_pending_exception();
-                Err(error.to_string())
-            }
-        }
-    }
-
-    fn call_void(
-        &mut self,
-        method: &str,
-        signature: &str,
-        arguments: &[JValue],
-    ) -> Result<(), String> {
-        let result = self
-            .env
-            .call_method(&self.storage, method, signature, arguments);
-        match result {
-            Ok(_) => Ok(()),
-            Err(error) => {
-                self.clear_pending_exception();
-                Err(error.to_string())
-            }
-        }
-    }
 }
 
 impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
@@ -92,12 +57,22 @@ impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
 
     fn find(&mut self, name: &str) -> Result<Option<Self::Document>, String> {
         let java_name = self.java_string(name)?;
-        self.call_boolean(
+        let result = self.env.call_method(
+            &self.storage,
             "atomicFindFile",
             "(Ljava/lang/String;)Z",
             &[JValue::Object(java_name.as_ref())],
-        )
-        .map(|found| found.then(|| name.to_owned()))
+        );
+        match result {
+            Ok(value) => value
+                .z()
+                .map(|found| found.then(|| name.to_owned()))
+                .map_err(|error| error.to_string()),
+            Err(error) => {
+                self.clear_pending_exception();
+                Err(error.to_string())
+            }
+        }
     }
 
     fn validate(
@@ -107,14 +82,22 @@ impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
     ) -> Result<(), String> {
         let java_document = self.java_string(document)?;
         let java_logical_name = self.java_string(logical_name)?;
-        self.call_void(
+        let result = self.env.call_method(
+            &self.storage,
             "atomicValidateFile",
             "(Ljava/lang/String;Ljava/lang/String;)V",
             &[
                 JValue::Object(java_document.as_ref()),
                 JValue::Object(java_logical_name.as_ref()),
             ],
-        )
+        );
+        match result {
+            Ok(_) => Ok(()),
+            Err(error) => {
+                self.clear_pending_exception();
+                Err(error.to_string())
+            }
+        }
     }
 
     fn create_and_write(
@@ -124,15 +107,25 @@ impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
     ) -> Result<Option<Self::Document>, String> {
         let java_name = self.java_string(name)?;
         let java_bytes = self.java_bytes(bytes)?;
-        self.call_boolean(
+        let result = self.env.call_method(
+            &self.storage,
             "atomicCreateAndWriteFile",
             "(Ljava/lang/String;[B)Z",
             &[
                 JValue::Object(java_name.as_ref()),
                 JValue::Object(java_bytes.as_ref()),
             ],
-        )
-        .map(|created| created.then(|| name.to_owned()))
+        );
+        match result {
+            Ok(value) => value
+                .z()
+                .map(|created| created.then(|| name.to_owned()))
+                .map_err(|error| error.to_string()),
+            Err(error) => {
+                self.clear_pending_exception();
+                Err(error.to_string())
+            }
+        }
     }
 
     fn rename(
@@ -142,35 +135,57 @@ impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
     ) -> Result<Option<Self::Document>, String> {
         let java_document = self.java_string(document)?;
         let java_new_name = self.java_string(new_name)?;
-        self.call_boolean(
+        let result = self.env.call_method(
+            &self.storage,
             "atomicRenameFile",
             "(Ljava/lang/String;Ljava/lang/String;)Z",
             &[
                 JValue::Object(java_document.as_ref()),
                 JValue::Object(java_new_name.as_ref()),
             ],
-        )
-        .map(|renamed| renamed.then(|| new_name.to_owned()))
+        );
+        match result {
+            Ok(value) => value
+                .z()
+                .map(|renamed| renamed.then(|| new_name.to_owned()))
+                .map_err(|error| error.to_string()),
+            Err(error) => {
+                self.clear_pending_exception();
+                Err(error.to_string())
+            }
+        }
     }
 
     fn delete(&mut self, document: &Self::Document) -> Result<(), String> {
         let java_document = self.java_string(document)?;
-        self.call_void(
+        let result = self.env.call_method(
+            &self.storage,
             "atomicDeleteFile",
             "(Ljava/lang/String;)V",
             &[JValue::Object(java_document.as_ref())],
-        )
+        );
+        match result {
+            Ok(_) => Ok(()),
+            Err(error) => {
+                self.clear_pending_exception();
+                Err(error.to_string())
+            }
+        }
     }
 
     fn delete_quietly(&mut self, document: &Self::Document) {
         let Ok(java_document) = self.java_string(document) else {
             return;
         };
-        let _ = self.call_void(
+        let result = self.env.call_method(
+            &self.storage,
             "atomicDeleteFileQuietly",
             "(Ljava/lang/String;)V",
             &[JValue::Object(java_document.as_ref())],
         );
+        if result.is_err() {
+            self.clear_pending_exception();
+        }
     }
 }
 
