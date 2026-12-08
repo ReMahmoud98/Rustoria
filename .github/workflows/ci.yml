@@ -49,6 +49,9 @@ jobs:
       - name: Run Android storage transaction unit tests
         run: gradle --no-daemon :android:app:testDebugUnitTest
 
+      - name: Compile Android DocumentsProvider instrumentation sources (no APK packaging)
+        run: gradle --no-daemon :android:app:compileDebugAndroidTestJavaWithJavac
+
   android-native-check:
     name: Android ARMv7 and x86_64 native ABI checks (no APK)
     if: github.event_name != 'workflow_dispatch'
