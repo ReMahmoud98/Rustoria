@@ -28,7 +28,6 @@ pub enum ChunkCodecError {
     InvalidChecksum,
 }
 
-
 fn stable_chunk_checksum32(bytes: &[u8]) -> u32 {
     let mut hash = 0x811c9dc5u32;
     for byte in bytes {
@@ -67,7 +66,9 @@ fn validate_stable_chunk_envelope(bytes: &[u8]) -> Result<(), ChunkCodecError> {
         cursor += 1;
         if key_len == 0
             || key_len > 96
-            || cursor.checked_add(key_len).map_or(true, |end| end > payload_end)
+            || cursor
+                .checked_add(key_len)
+                .map_or(true, |end| end > payload_end)
         {
             return Err(ChunkCodecError::InvalidDictionary);
         }
@@ -131,10 +132,22 @@ impl Chunk {
         };
         let version = u16::from_le_bytes([bytes[4], bytes[5]]);
         let position = ChunkPosition {
-            x: i32::from_le_bytes(bytes[6..10].try_into().map_err(|_| ChunkCodecError::InvalidLength)?),
-            z: i32::from_le_bytes(bytes[10..14].try_into().map_err(|_| ChunkCodecError::InvalidLength)?),
+            x: i32::from_le_bytes(
+                bytes[6..10]
+                    .try_into()
+                    .map_err(|_| ChunkCodecError::InvalidLength)?,
+            ),
+            z: i32::from_le_bytes(
+                bytes[10..14]
+                    .try_into()
+                    .map_err(|_| ChunkCodecError::InvalidLength)?,
+            ),
         };
-        let count = u32::from_le_bytes(bytes[14..18].try_into().map_err(|_| ChunkCodecError::InvalidLength)?) as usize;
+        let count = u32::from_le_bytes(
+            bytes[14..18]
+                .try_into()
+                .map_err(|_| ChunkCodecError::InvalidLength)?,
+        ) as usize;
         if stable {
             if count != CHUNK_BLOCK_COUNT {
                 return Err(ChunkCodecError::InvalidBlockCount);
@@ -150,7 +163,11 @@ impl Chunk {
                 _ => return Err(ChunkCodecError::UnsupportedVersion),
             };
             if count != expected || bytes.len() != CHUNK_HEADER_SIZE + expected * 2 {
-                return Err(if count != expected { ChunkCodecError::InvalidBlockCount } else { ChunkCodecError::InvalidLength });
+                return Err(if count != expected {
+                    ChunkCodecError::InvalidBlockCount
+                } else {
+                    ChunkCodecError::InvalidLength
+                });
             }
         }
         Ok(position)
