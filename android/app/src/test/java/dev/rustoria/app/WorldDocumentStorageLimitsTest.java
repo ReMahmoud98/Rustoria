@@ -7,39 +7,36 @@ import java.io.IOException;
 
 import org.junit.Test;
 
-/** JVM-only guards for Android SAF file-size policy shared with Rust codecs. */
+/** JVM-only guards for unpacking the Rust-owned SAF file-size contract. */
 public final class WorldDocumentStorageLimitsTest {
     @Test
-    public void playerGenerationFilesHaveTheSameBoundOnWriteAndRead() throws Exception {
-        String player = "g17_player.rply";
-        assertEquals(1, WorldDocumentStorage.minimumFileBytes(player));
-        assertEquals(4_096, WorldDocumentStorage.maximumFileBytes(player));
+    public void decodesPlayerSnapshotBoundsFromTheRustPackedValue() throws Exception {
+        long bounds = (1L << 32) | 4_096L;
+        assertEquals(1, WorldDocumentStorage.minimumFileBytesFromPackedBounds(bounds));
+        assertEquals(4_096, WorldDocumentStorage.maximumFileBytesFromPackedBounds(bounds));
     }
 
     @Test
-    public void generationMetadataAndChunkLimitsMatchTheAndroidStorageContract()
-            throws Exception {
-        assertEquals(19, WorldDocumentStorage.minimumFileBytes("g17_world.rstw"));
-        assertEquals(512, WorldDocumentStorage.maximumFileBytes("g17_world.rstw"));
-        assertEquals(18 + 16 * 64 * 16 * 2,
-                WorldDocumentStorage.minimumFileBytes("g17_chunk_-8_5.rstc"));
+    public void decodesChunkBoundsWithoutLosingTheUnsignedMaximum() throws Exception {
+        long bounds = (32_786L << 32) | (2L * 1024L * 1024L);
+        assertEquals(32_786, WorldDocumentStorage.minimumFileBytesFromPackedBounds(bounds));
         assertEquals(2 * 1024 * 1024,
-                WorldDocumentStorage.maximumFileBytes("g17_chunk_-8_5.rstc"));
+                WorldDocumentStorage.maximumFileBytesFromPackedBounds(bounds));
     }
 
     @Test
-    public void unsupportedNamesAreRejectedByBothBounds() throws Exception {
-        for (boolean maximum : new boolean[] {false, true}) {
-            try {
-                if (maximum) {
-                    WorldDocumentStorage.maximumFileBytes("../world");
-                } else {
-                    WorldDocumentStorage.minimumFileBytes("../world");
-                }
-                fail("Expected unsupported logical name to be rejected");
-            } catch (IOException expected) {
-                // Expected: names cannot escape the SAF world directory.
-            }
+    public void rejectsTheZeroSentinelForUnsupportedNames() throws Exception {
+        try {
+            WorldDocumentStorage.minimumFileBytesFromPackedBounds(0L);
+            fail("Expected unsupported logical name to be rejected");
+        } catch (IOException expected) {
+            // Rust uses zero to indicate an unsupported logical name.
+        }
+        try {
+            WorldDocumentStorage.maximumFileBytesFromPackedBounds(0L);
+            fail("Expected unsupported logical name to be rejected");
+        } catch (IOException expected) {
+            // Rust uses zero to indicate an unsupported logical name.
         }
     }
 }
