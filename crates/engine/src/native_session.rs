@@ -12,6 +12,7 @@ use rustoria_gameplay::controls::{
     HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
 };
 use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
+use rustoria_gameplay::inventory::INVENTORY_SLOTS;
 use rustoria_gameplay::{
     GameFrameInput, GameFrameReport, GameplayController, SurvivalSnapshot, SurvivalState, Vec3,
 };
@@ -609,6 +610,28 @@ impl NativeTerrainSession {
 
     /// Moves the entire selected inventory stack into the first available crafting cell.
     /// Slot selection and stack-count policy stay with the Rust inventory/session.
+    /// Splits half of a stack into the first empty visible inventory slot.
+    pub fn split_inventory_stack_to_first_empty_slot(&mut self, source_slot: usize) -> bool {
+        let Some((amount, target_slot)) = self
+            .gameplay
+            .session()
+            .content_inventory()
+            .and_then(|inventory| {
+                let source = inventory.slot(source_slot)?;
+                let amount = source.count / 2;
+                if amount == 0 {
+                    return None;
+                }
+                let target = (0..INVENTORY_SLOTS)
+                    .find(|slot| *slot != source_slot && inventory.slot(*slot).is_none())?;
+                Some((amount, target))
+            })
+        else {
+            return false;
+        };
+        self.split_inventory_stack(source_slot, target_slot, amount)
+    }
+
     pub fn move_inventory_to_first_crafting_slot(&mut self, inventory_slot: usize) -> bool {
         let Some(amount) = self
             .gameplay
