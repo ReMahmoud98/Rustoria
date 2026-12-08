@@ -55,6 +55,8 @@ pub struct GameFrameReport {
     pub item_inventory: [(u16, u16); INVENTORY_SLOTS],
     /// False when a legacy inventory contains content without a safe built-in item binding.
     pub item_inventory_valid: bool,
+    /// Remaining durability for each stable-key inventory slot; zero means not a tool or empty.
+    pub item_durability: [u16; INVENTORY_SLOTS],
     /// Normalized progress toward breaking the currently targeted block (0..=1).
     pub mining_progress: f32,
 }
@@ -171,6 +173,7 @@ impl GameplayController {
             inventory: self.session.inventory().snapshot_slots(),
             item_inventory: [(0, 0); INVENTORY_SLOTS],
             item_inventory_valid: false,
+            item_durability: [0; INVENTORY_SLOTS],
             mining_progress: 0.0,
         }
     }
@@ -388,6 +391,9 @@ impl GameplayController {
             inventory: self.session.inventory().snapshot_slots(),
             item_inventory,
             item_inventory_valid,
+            item_durability: self.session.content_inventory()
+                .map(|inventory| inventory.snapshot_tool_durability())
+                .unwrap_or([0; INVENTORY_SLOTS]),
             mining_progress: self.mining_progress,
         }
     }
