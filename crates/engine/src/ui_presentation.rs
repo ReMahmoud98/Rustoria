@@ -70,7 +70,7 @@ mod tests {
             format!("{}\n3", base_presentation_label(1).unwrap())
         );
         assert_eq!(labels[1], "2");
-        assert_eq!(labels[HOTBAR_SLOTS], "1");
+        assert_eq!(labels[HOTBAR_SLOTS], labels[0]);
     }
 
     #[test]

@@ -124,11 +124,6 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return labels;
     }
 
-    /** Resolves a compact item label from the Rust base-game catalogue. */
-    static String itemLabel(int presentationIndex) {
-        return nativeItemLabel(presentationIndex);
-    }
-
     /** Creates the built-in terrain GLES2 program on the current GL thread. */
     static int[] createTerrainProgram() {
         int[] program = nativeCreateTerrainProgram();
@@ -596,7 +591,6 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native long nativeCreate(long seed);
     private static native String[] nativeFormatHudLabels(int[] state);
     private static native String[] nativeFormatCraftingLabels(int[] state);
-    private static native String nativeItemLabel(int presentationIndex);
     private static native int[] nativeCreateTerrainProgram();
     private static native void nativeDeleteTerrainProgram(int program);
     private static native void nativeInitializeGlesContext();
