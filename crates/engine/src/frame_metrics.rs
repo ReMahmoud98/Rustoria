@@ -10,6 +10,9 @@ use std::collections::VecDeque;
 pub struct FrameMetrics {
     pub samples: usize,
     pub average_frame_ms: f32,
+    pub p50_frame_ms: f32,
+    pub p95_frame_ms: f32,
+    pub p99_frame_ms: f32,
     pub worst_frame_ms: f32,
     pub estimated_fps: f32,
 }
@@ -62,9 +65,21 @@ impl FrameTimeWindow {
             return FrameMetrics::default();
         }
         let average_frame_ms = (self.sum_ms / samples as f64) as f32;
+        let mut sorted = [0.0_f32; 240];
+        for (index, sample) in self.samples.iter().copied().enumerate() {
+            sorted[index] = sample;
+        }
+        sorted[..samples].sort_unstable_by(f32::total_cmp);
+        let nearest_rank = |percent: usize| {
+            let rank = (samples * percent).div_ceil(100).max(1);
+            sorted[rank - 1]
+        };
         FrameMetrics {
             samples,
             average_frame_ms,
+            p50_frame_ms: nearest_rank(50),
+            p95_frame_ms: nearest_rank(95),
+            p99_frame_ms: nearest_rank(99),
             worst_frame_ms: self.worst_ms,
             estimated_fps: 1000.0 / average_frame_ms,
         }
@@ -114,6 +129,20 @@ mod tests {
         assert_eq!(metrics.samples, 2);
         assert_eq!(metrics.average_frame_ms, 15.0);
         assert_eq!(metrics.worst_frame_ms, 20.0);
+    }
+
+    #[test]
+    fn computes_nearest_rank_percentiles_without_changing_average() {
+        let mut window = FrameTimeWindow::new(5);
+        for sample in [50.0, 10.0, 40.0, 20.0, 30.0] {
+            window.record(sample);
+        }
+        let metrics = window.metrics();
+        assert_eq!(metrics.average_frame_ms, 30.0);
+        assert_eq!(metrics.p50_frame_ms, 30.0);
+        assert_eq!(metrics.p95_frame_ms, 50.0);
+        assert_eq!(metrics.p99_frame_ms, 50.0);
+        assert_eq!(metrics.worst_frame_ms, 50.0);
     }
 
     #[test]
