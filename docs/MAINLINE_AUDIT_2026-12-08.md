@@ -167,3 +167,15 @@ A migration is complete only when the Rust implementation is authoritative, the 
 - Android direct buffers are validated at the JNI boundary for directness, writability, position/limit, and capacity before Rust receives their native address.
 - Removed Java GLES resource calls for shader compilation/program lifecycle and array-buffer allocation/upload/subdata/deletion/error retrieval. Remaining Java draw code still binds buffers, configures vertex attributes, sets draw uniforms/state, and submits draw calls.
 - CI run [48094434934](https://github.com/ReMahmoud98/Rustoria/actions/runs/48094434934) passed all configured source, host Rust, JVM/instrumentation-source, ARMv7/x86_64 native, and JNI/ELF checks. APK packaging and device GLES tests remain unperformed.
+
+
+## Renderer follow-up after the audit — 2026-12-08
+
+The renderer has since advanced beyond the state described in the initial audit:
+
+- Rust now owns the GLES2 terrain program binding, matrix/chunk uniform updates, packed vertex attribute setup, terrain draw submission, and target-outline update/draw through `crates/renderer/src/gles.rs::draw_terrain_commands`.
+- Android retains EGL/GL context lifecycle, opaque GLES object names, input/lifecycle callbacks, and JNI forwarding. It no longer chooses visible chunks or configures the packed vertex layout in the per-frame draw path.
+- The obsolete Java target-outline geometry JNI bridge and its ABI export guard were removed.
+- The first CI run after this draw-path move exposed rustfmt differences in the JNI and GLES sources. Formatting corrections were committed to `main`; a successful CI result for the corrected head has not yet been confirmed.
+- This source migration does not constitute emulator or physical-device GLES acceptance. APK packaging, connected instrumentation, and device lifecycle/performance validation remain open.
+
