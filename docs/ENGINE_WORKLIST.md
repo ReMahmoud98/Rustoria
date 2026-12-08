@@ -346,3 +346,10 @@ All feasible game and application behavior must be implemented in Rust. No new n
 - Rust owns world ID generation/validation, filtering, deterministic sorting, duplicate rejection, and the 4,096-entry catalogue cap.
 - Android SAF code only enumerates directory documents and forwards the bounded list through JNI.
 - Added ABI symbol guards for the new catalogue functions; latest CI has Rust tests and Android JVM tests passing, with ABI/source compilation still running at the time of this note.
+
+
+## Rust-owned SAF logical file policy — 2026-12-08
+
+- Rust now validates supported world logical filenames and owns min/max byte bounds for manifests, metadata, legacy/generation chunks, and generation player payloads.
+- Android SAF read/write paths call the Rust JNI policy; Java only unpacks the returned bounds before performing stream I/O.
+- Remaining Java storage policy: legacy chunk filename parsing/coordinate extraction and listing cap.
