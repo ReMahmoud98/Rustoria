@@ -6,9 +6,12 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use rustoria_content_registry::{BaseGameContent, BlockRegistry};
+use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_INVENTORY_SLOTS};
+use rustoria_content_registry::{BaseGameContent, BlockRegistry, ContentKey};
 use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
-use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
+use rustoria_gameplay::{
+    GameFrameInput, GameFrameReport, GameplayController, SurvivalSnapshot, SurvivalState, Vec3,
+};
 use rustoria_world::{
     commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
     GenerationWorldStorage, PlayerMovementInput, PlayerMovementOutcome, SaveFinishOutcome, SaveJob,
@@ -116,8 +119,80 @@ impl NativeTerrainSession {
             max_loaded_chunks: 96,
             max_generation_jobs: settings.generation_budget_per_tick,
         };
+        let metadata = session.metadata();
+        let legacy_player = metadata.player_state();
+        let legacy_inventory = metadata.inventory();
+        let content = BaseGameContent::new();
+
+        let position = legacy_player.position();
+        let velocity = legacy_player.velocity();
+        let rotation = legacy_player.view_rotation_degrees();
+        let mut gameplay = GameSession::new_without_world(Vec3::new(
+            position[0], position[1], position[2],
+        ));
+        {
+            let player = gameplay.player_mut();
+            player.position = Vec3::new(position[0], position[1], position[2]);
+            player.velocity = Vec3::new(velocity[0], velocity[1], velocity[2]);
+            player.yaw = rotation[0].to_radians();
+            // Gameplay look direction uses negative pitch for upward view.
+            player.pitch = -rotation[1].to_radians();
+            player.on_ground = false;
+        }
+
+        // Migrate the first 27 legacy slots into the current built-in content
+        // inventory. The remaining legacy slots stay in WorldMetadata unchanged
+        // as a lossless backup until the full 36-slot UI is implemented.
+        let mut slots = [None; CRAFTING_INVENTORY_SLOTS];
+        for (slot, destination) in slots.iter_mut().enumerate() {
+            let Some(stack) = legacy_inventory.get(slot) else {
+                continue;
+            };
+            if stack.is_empty() {
+                continue;
+            }
+            let Some(definition) = rustoria_world::item_definition(stack.item) else {
+                continue;
+            };
+            let Ok(key) = ContentKey::new(format!("rustoria:{}", definition.key)) else {
+                continue;
+            };
+            let Some(item) = content.items.item(&key) else {
+                continue;
+            };
+            if stack.count > 0 && u16::from(stack.count) <= item.max_stack {
+                *destination = Some(CraftingStack {
+                    item: key,
+                    count: u16::from(stack.count),
+                });
+            }
+        }
+        if let Ok(inventory) = ContentInventory::from_snapshot(
+            slots,
+            usize::from(legacy_player.selected_hotbar_slot()),
+            &content.items,
+        ) {
+            gameplay.restore_content_inventory(inventory);
+        }
+        let survival = SurvivalSnapshot {
+            health: (legacy_player.health_milli() / 1_000) as u8,
+            food: legacy_player.hunger(),
+            saturation: f32::from(legacy_player.saturation_milli()) / 1_000.0,
+            exhaustion: f32::from(legacy_player.exhaustion_milli()) / 1_000.0,
+            regen_elapsed: 0.0,
+            starvation_elapsed: 0.0,
+            enabled: true,
+        };
+        if let Ok(survival) = SurvivalState::from_snapshot(survival) {
+            *gameplay.survival_mut() = survival;
+        }
+
         let runtime = TerrainRuntime::from_session(session, config, settings.mesh_budget_per_tick);
-        Self::from_runtime(runtime, config)
+        let mut native = Self::from_runtime(runtime, config);
+        native.gameplay = GameplayController::new(gameplay);
+        native.content = content;
+        native.metadata = metadata;
+        native
     }
 
     fn from_runtime(mut runtime: TerrainRuntime, config: StreamingConfig) -> Self {
