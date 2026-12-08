@@ -8,6 +8,9 @@ use crate::{
     PlayerInput,
 };
 
+/// Built-in crafting presentation grid width; the content registry owns slot count.
+pub const CRAFTING_GRID_COLUMNS: usize = 3;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TouchFrame {
     pub move_x: f32,
