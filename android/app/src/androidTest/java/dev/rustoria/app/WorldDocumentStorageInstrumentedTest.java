@@ -445,6 +445,7 @@ public final class WorldDocumentStorageInstrumentedTest {
         storage.writeGenerationMetadata(2L, metadataBytes(42));
         storage.writeGenerationMetadata(3L, metadataBytes(43));
         storage.writeGenerationMetadata(4L, metadataBytes(44));
+        storage.commitManifest(committedManifestBytes(3L));
 
         int removed = storage.cleanupObsoleteGenerationFiles();
 
@@ -899,6 +900,24 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     private static byte[] manifestBytes(int seed) {
         return filledBytes(28 + 8, seed);
+    }
+
+    private static byte[] committedManifestBytes(long generation) {
+        java.nio.ByteBuffer manifest = java.nio.ByteBuffer.allocate(36)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        manifest.put(new byte[] {'R', 'S', 'T', 'M'});
+        manifest.putShort((short) 1);
+        manifest.putShort((short) 0);
+        manifest.putLong(generation);
+        manifest.putLong(0L);
+        manifest.putInt(0);
+        long digest = 0xcbf29ce484222325L;
+        for (int index = 0; index < 28; index++) {
+            digest ^= manifest.array()[index] & 0xffL;
+            digest *= 0x100000001b3L;
+        }
+        manifest.putLong(digest);
+        return manifest.array();
     }
 
     private Uri findChild(Uri childrenUri, String expectedName) throws Exception {
