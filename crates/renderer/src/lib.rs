@@ -46,7 +46,7 @@ pub struct MeshBuildQueue {
 
 impl MeshBuildQueue {
     pub fn new(capacity: usize) -> Self {
-        let capacity = capacity.min(MAX_MESH_QUEUE_CAPACITY);
+        let capacity = capacity.clamp(1, MAX_MESH_QUEUE_CAPACITY);
         Self {
             capacity,
             queued: VecDeque::with_capacity(capacity),
@@ -505,6 +505,10 @@ fn block_color(block: Block) -> [u8; 3] {
         Block::GRASS => [64, 158, 71],
         Block::OAK_LOG => [112, 83, 52],
         Block::OAK_LEAVES => [58, 133, 62],
+        Block::BEDROCK => [48, 51, 58],
+        Block::SAND => [218, 201, 145],
+        Block::COAL_ORE => [93, 96, 103],
+        Block::IRON_ORE => [177, 124, 93],
         _ => [191, 191, 191],
     }
 }
