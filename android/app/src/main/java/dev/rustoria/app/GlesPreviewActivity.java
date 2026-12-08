@@ -883,7 +883,7 @@ public final class GlesPreviewActivity extends Activity {
 
         /** Releases only objects owned by the currently active EGL context. */
         private void releaseGpuResources() {
-            int bufferCount = chunks.size() + retiredBufferCount;
+            int bufferCount = chunks.size() + retiredBufferCount + (outlineBufferId == 0 ? 0 : 1);
             if (bufferCount > 0) {
                 int[] buffers = new int[bufferCount];
                 int index = 0;
@@ -891,9 +891,11 @@ public final class GlesPreviewActivity extends Activity {
                 for (int retired = 0; retired < retiredBufferCount; retired++) {
                     buffers[index++] = retiredBufferIds[retired];
                 }
+                if (outlineBufferId != 0) buffers[index++] = outlineBufferId;
                 GLES20.glDeleteBuffers(buffers.length, buffers, 0);
             }
             chunks.clear();
+            outlineBufferId = 0;
             retiredBufferCount = 0;
             gpuMeshBytes = 0;
             if (program != 0) {
@@ -1146,6 +1148,75 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glDisableVertexAttribArray(positionLocation);
             GLES20.glDisableVertexAttribArray(colorLocation);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+        }
+
+        private static int[] readHudState(ByteBuffer state) {
+            int[] values = new int[56];
+            values[0] = Math.max(0, Math.min(8, (int) state.getFloat(48)));
+            for (int slot = 0; slot < 27; slot++) {
+                int sourceOffset = 52 + slot * 8;
+                values[1 + slot * 2] = (int) state.getFloat(sourceOffset);
+                values[2 + slot * 2] = (int) state.getFloat(sourceOffset + 4);
+            }
+            values[55] = (int) state.getFloat(44);
+            return values;
+        }
+
+        private void drawTargetOutline(ByteBuffer gameplayState) {
+            if (outlineBufferId == 0 || gameplayState == null
+                    || gameplayState.getFloat(24) < 0.5f) {
+                return;
+            }
+            int blockX = (int) gameplayState.getFloat(28);
+            int blockY = (int) gameplayState.getFloat(32);
+            int blockZ = (int) gameplayState.getFloat(36);
+            int chunkX = Math.floorDiv(blockX, 16);
+            int chunkZ = Math.floorDiv(blockZ, 16);
+            int localX = Math.floorMod(blockX, 16);
+            int localZ = Math.floorMod(blockZ, 16);
+
+            outlineVertices.clear();
+            for (int cornerIndex : BLOCK_EDGES) {
+                int[] corner = BLOCK_CORNERS[cornerIndex];
+                outlineVertices.putShort((short) (localX + corner[0]));
+                outlineVertices.putShort((short) (blockY + corner[1]));
+                outlineVertices.putShort((short) (localZ + corner[2]));
+                outlineVertices.put((byte) 255);
+                outlineVertices.put((byte) 240);
+                outlineVertices.put((byte) 32);
+            }
+            outlineVertices.flip();
+
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, outlineBufferId);
+            GLES20.glBufferSubData(
+                    GLES20.GL_ARRAY_BUFFER, 0, outlineVertices.remaining(), outlineVertices);
+            GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_SHORT,
+                    false, 10, 0);
+            GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_UNSIGNED_BYTE,
+                    true, 10, 6);
+            GLES20.glUniform2f(chunkOffsetLocation, chunkX, chunkZ);
+            GLES20.glLineWidth(2f);
+            GLES20.glDepthFunc(GLES20.GL_LEQUAL);
+            GLES20.glDrawArrays(GLES20.GL_LINES, 0, OUTLINE_VERTEX_COUNT);
+            GLES20.glDepthFunc(GLES20.GL_LESS);
+        }
+
+        private void publishRuntimeTelemetry() {
+            int[] frame = terrain.frameMetrics();
+            int[] memory = terrain.memoryStats();
+            if (frame == null || memory == null || frame.length < 4 || memory.length < 7) return;
+            String value = String.format(Locale.US,
+                    "Frame avg %.2f ms · worst %.2f ms · est. %.1f FPS\n"
+                            + "CPU meshes %.1f MiB · worker estimate %.1f MiB\n"
+                            + "Loaded chunks %d · CPU meshes %d · excludes scratch/direct/GPU memory",
+                    frame[1] / 1000.0,
+                    frame[2] / 1000.0,
+                    frame[3] / 1000.0,
+                    memory[4] / (1024.0 * 1024.0),
+                    memory[3] / (1024.0 * 1024.0),
+                    memory[5],
+                    memory[6]);
+            telemetrySink.accept(value);
         }
 
         private void drainMeshUploads(int maximum) {
