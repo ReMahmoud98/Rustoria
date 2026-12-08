@@ -10,11 +10,11 @@ use rustoria_content_registry::{BaseGameContent, BlockRegistry};
 use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{
-    commit_next_snapshot, commit_snapshot, GenerationWorldStorage, SnapshotCommitError,
-    TerrainConfigError, WorldManifest, WorldMetadata, WorldSnapshot,
-    Block, BlockEditResult, ChunkPosition, PlayerMovementInput, PlayerMovementOutcome,
-    SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason, SaveRequestOutcome, StreamingConfig,
-    WorldSaveKey, WorldSaveQueue, WorldSaveSnapshot, WorldSession, WorldSessionError,
+    commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
+    GenerationWorldStorage, PlayerMovementInput, PlayerMovementOutcome, SaveFinishOutcome, SaveJob,
+    SaveQueueError, SaveReason, SaveRequestOutcome, SnapshotCommitError, StreamingConfig,
+    TerrainConfigError, WorldManifest, WorldMetadata, WorldSaveKey, WorldSaveQueue,
+    WorldSaveSnapshot, WorldSession, WorldSessionError, WorldSnapshot,
 };
 
 use crate::{
@@ -138,7 +138,9 @@ impl NativeTerrainSession {
             // Each native session currently owns one world. The app-level
             // storage executor serializes commits across sessions.
             save_queue: WorldSaveQueue::new(1),
-            gameplay: GameplayController::new(GameSession::new_without_world(Vec3::new(8.5, 40.0, 8.5))),
+            gameplay: GameplayController::new(GameSession::new_without_world(Vec3::new(
+                8.5, 40.0, 8.5,
+            ))),
             metadata,
             content: BaseGameContent::new(),
         }
@@ -412,41 +414,50 @@ impl NativeTerrainSession {
         grid_slot: usize,
         amount: u16,
     ) -> bool {
-        self.gameplay.session_mut()
+        self.gameplay
+            .session_mut()
             .move_inventory_to_crafting(inventory_slot, grid_slot, amount, &self.content.items)
             .is_ok()
     }
 
     pub fn return_crafting_slot(&mut self, grid_slot: usize) -> bool {
-        self.gameplay.session_mut()
+        self.gameplay
+            .session_mut()
             .return_crafting_to_inventory(grid_slot, &self.content.items)
             .is_ok()
     }
 
     pub fn return_all_crafting(&mut self) -> bool {
-        self.gameplay.session_mut()
+        self.gameplay
+            .session_mut()
             .return_all_crafting_to_inventory(&self.content.items)
             .is_ok()
     }
 
     pub fn craft_one(&mut self) -> bool {
-        self.gameplay.session_mut().craft_one(&self.content.items).is_ok()
+        self.gameplay
+            .session_mut()
+            .craft_one(&self.content.items)
+            .is_ok()
     }
 
     pub fn move_inventory_stack(&mut self, from: usize, to: usize) -> u16 {
-        self.gameplay.session_mut()
+        self.gameplay
+            .session_mut()
             .move_inventory_stack(from, to, &self.content.items)
             .unwrap_or(0)
     }
 
     pub fn split_inventory_stack(&mut self, from: usize, to: usize, amount: u16) -> bool {
-        self.gameplay.session_mut()
+        self.gameplay
+            .session_mut()
             .split_inventory_stack(from, to, amount, &self.content.items)
             .is_ok()
     }
 
     pub fn swap_inventory_slots(&mut self, first: usize, second: usize) -> bool {
-        self.gameplay.session_mut()
+        self.gameplay
+            .session_mut()
             .swap_inventory_slots(first, second, &self.content.items)
             .is_ok()
     }
@@ -457,12 +468,14 @@ impl NativeTerrainSession {
         metadata: &WorldMetadata,
         registry: &BlockRegistry,
     ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
-        self.gameplay.session().build_atomic_save_snapshot_from_world_content(
-            metadata,
-            self.runtime.world(),
-            registry,
-            &self.content.items,
-        )
+        self.gameplay
+            .session()
+            .build_atomic_save_snapshot_from_world_content(
+                metadata,
+                self.runtime.world(),
+                registry,
+                &self.content.items,
+            )
     }
 
     /// Captures a stable-key world/player payload before background storage I/O.
@@ -470,10 +483,16 @@ impl NativeTerrainSession {
         &self,
     ) -> Result<NativeGameplaySaveTicket, AtomicSaveBuildError> {
         let snapshot = self.build_gameplay_save_snapshot(&self.metadata, &self.content.blocks)?;
-        let chunk_revisions = snapshot.chunks.iter().filter_map(|(position, _)| {
-            self.runtime.world().get_chunk(*position)
-                .map(|chunk| (*position, chunk.revision()))
-        }).collect();
+        let chunk_revisions = snapshot
+            .chunks
+            .iter()
+            .filter_map(|(position, _)| {
+                self.runtime
+                    .world()
+                    .get_chunk(*position)
+                    .map(|chunk| (*position, chunk.revision()))
+            })
+            .collect();
         Ok(NativeGameplaySaveTicket {
             snapshot,
             chunk_revisions,
@@ -505,12 +524,19 @@ impl NativeTerrainSession {
         metadata: &WorldMetadata,
         registry: &BlockRegistry,
     ) -> Result<WorldManifest, NativeGameplaySaveError<S::Error>> {
-        let snapshot = self.build_gameplay_save_snapshot(metadata, registry)
+        let snapshot = self
+            .build_gameplay_save_snapshot(metadata, registry)
             .map_err(NativeGameplaySaveError::Build)?;
-        let saved_revisions: Vec<_> = snapshot.chunks.iter().filter_map(|(position, _)| {
-            self.runtime.world().get_chunk(*position)
-                .map(|chunk| (*position, chunk.revision()))
-        }).collect();
+        let saved_revisions: Vec<_> = snapshot
+            .chunks
+            .iter()
+            .filter_map(|(position, _)| {
+                self.runtime
+                    .world()
+                    .get_chunk(*position)
+                    .map(|chunk| (*position, chunk.revision()))
+            })
+            .collect();
         let manifest = commit_snapshot(storage, generation, &snapshot)
             .map_err(NativeGameplaySaveError::Commit)?;
         for (position, revision) in saved_revisions {
@@ -525,14 +551,21 @@ impl NativeTerrainSession {
         &mut self,
         storage: &mut S,
     ) -> Result<WorldManifest, NativeGameplaySaveError<S::Error>> {
-        let snapshot = self.build_gameplay_save_snapshot(&self.metadata, &self.content.blocks)
+        let snapshot = self
+            .build_gameplay_save_snapshot(&self.metadata, &self.content.blocks)
             .map_err(NativeGameplaySaveError::Build)?;
-        let saved_revisions: Vec<_> = snapshot.chunks.iter().filter_map(|(position, _)| {
-            self.runtime.world().get_chunk(*position)
-                .map(|chunk| (*position, chunk.revision()))
-        }).collect();
-        let manifest = commit_next_snapshot(storage, &snapshot)
-            .map_err(NativeGameplaySaveError::Commit)?;
+        let saved_revisions: Vec<_> = snapshot
+            .chunks
+            .iter()
+            .filter_map(|(position, _)| {
+                self.runtime
+                    .world()
+                    .get_chunk(*position)
+                    .map(|chunk| (*position, chunk.revision()))
+            })
+            .collect();
+        let manifest =
+            commit_next_snapshot(storage, &snapshot).map_err(NativeGameplaySaveError::Commit)?;
         for (position, revision) in saved_revisions {
             self.runtime.mark_chunk_saved(position, revision);
         }
@@ -548,7 +581,10 @@ impl NativeTerrainSession {
     }
 
     pub fn gameplay_report_state(&self) -> (u64, rustoria_gameplay::PlayerState) {
-        (self.gameplay.session().tick_number(), self.gameplay.session().player())
+        (
+            self.gameplay.session().tick_number(),
+            self.gameplay.session().player(),
+        )
     }
 
     /// Applies a block edit on the session's owner thread.
