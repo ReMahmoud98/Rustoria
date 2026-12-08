@@ -330,3 +330,5 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Tool durability is tracked per inventory slot, follows slot swaps/moves, is initialized for newly inserted and crafted tools, and decreases only after a successful block break. Broken tools are removed from inventory.
 - RPLY v5 persists the durability array alongside stable item keys. The decoder remains compatible with RPLY v4 and RITM v1, assigning full durability to tools in older saves.
 - GameFrameReport now exposes mining progress and per-slot durability for renderer/UI integration. Tests have been added but not run in this batch.
+- Android's reusable gameplay buffer was extended from 67 to 95 floats. The final 28 values carry normalized mining progress and 27 slot durability values; the HUD reads and displays these values without moving gameplay rules into Java.
+- Tool-to-crafting-grid transfers are rejected until that temporary grid can represent per-instance durability, preventing silent reset of worn tools.
