@@ -286,14 +286,11 @@ final class WorldDocumentStorage {
      *
      * @return number of removed files, or -1 when cleanup could not be completed
      */
-    int cleanupObsoleteGenerationFiles(long committedGeneration) {
+    int cleanupObsoleteGenerationFiles() {
         WORLD_TRANSACTION_LOCK.lock();
         try {
-            if (committedGeneration <= 0
-                    || NativeTerrainBridge.nativeWorldFileBounds(
-                            "g" + committedGeneration + "_world.rstw") == 0L) {
-                return -1;
-            }
+            byte[] committedManifest = readNamed("world.manifest");
+            if (committedManifest == null) return -1;
             int maximumEntries = NativeTerrainBridge.nativeMaxGenerationCleanupFiles();
             if (maximumEntries <= 0) return -1;
 
@@ -322,7 +319,7 @@ final class WorldDocumentStorage {
             }
 
             String[] obsolete = NativeTerrainBridge.nativeObsoleteGenerationFiles(
-                    names.toArray(new String[0]), committedGeneration);
+                    names.toArray(new String[0]), committedManifest);
             if (obsolete == null) return -1;
             int deleted = 0;
             for (String name : obsolete) {
