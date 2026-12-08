@@ -38,7 +38,7 @@ Each input/output record is four native-endian signed 32-bit integers:
 3. opaque GLES array-buffer name
 4. vertex count
 
-The record stride is 16 bytes and the batch is capped by the Rust resident-chunk limit. Rust validates the buffer name and vertex count, applies the camera frustum, and writes only visible commands. Java executes each command with GLES; it does not decide visibility.
+The record stride is 16 bytes and the batch is capped by the Rust resident-chunk limit. Rust validates the buffer name and vertex count, applies the camera frustum, and writes only visible commands. Rust then binds each buffer, configures the packed vertex attributes, updates uniforms, and submits terrain/outline draw calls through `draw_terrain_commands`; Java forwards the bounded command buffer and opaque GLES names.
 
 ## Packed terrain/outline vertex contract
 
@@ -82,3 +82,16 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Android now forwards raw look deltas without applying a platform-side sensitivity multiplier.
 - `crates/gameplay/src/controls.rs::TouchSettings` owns the default sensitivity and invalid-value fallback; the effective default is preserved from the former Android multiplier × Rust sensitivity combination.
 - Gesture recognition/pointer ownership and density-based touch geometry remain Android adapter responsibilities; movement clamping, look scaling, input gating, and mine/place intent remain Rust gameplay policy.
+
+
+## Rust-owned GLES frame setup
+
+- `initialize_context` owns the terrain renderer's clear color and depth-test enable policy.
+- `resize_viewport` validates positive surface dimensions and calls GLES viewport setup.
+- `clear_frame` owns color/depth buffer clearing.
+- Android retains GLSurfaceView/EGL lifecycle and forwards surface callbacks to these Rust entry points.
+
+## Rust-owned touch gesture geometry
+
+- `crates/gameplay/src/controls.rs::TouchGesturePolicy` owns the movement-zone ratio, movement radius in dp, and tap-to-jump movement threshold.
+- Android retrieves the compact policy once per Activity and performs only pointer capture and dp-to-pixel conversion. Look deltas are forwarded raw; sensitivity is applied by Rust `TouchSettings`.
