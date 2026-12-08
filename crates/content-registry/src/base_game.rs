@@ -32,6 +32,8 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         ("wooden_pickaxe", "item_wooden_pickaxe"),
         ("stone_pickaxe", "item_stone_pickaxe"),
         ("iron_pickaxe", "item_iron_pickaxe"),
+        ("apple", "item_apple"),
+        ("bread", "item_bread"),
     ];
     for (name, texture) in items {
         registry.register_item(
