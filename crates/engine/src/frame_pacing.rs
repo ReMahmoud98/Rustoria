@@ -14,8 +14,7 @@ pub fn estimate_frame_interval(
     observed_vsync_gap_nanos: i64,
 ) -> i64 {
     if elapsed_vsyncs <= 0
-        || !(MIN_TARGET_INTERVAL_NANOS..=MAX_TARGET_INTERVAL_NANOS)
-            .contains(&target_interval_nanos)
+        || !(MIN_TARGET_INTERVAL_NANOS..=MAX_TARGET_INTERVAL_NANOS).contains(&target_interval_nanos)
     {
         return 0;
     }
