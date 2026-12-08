@@ -23,12 +23,19 @@ This is an audit of the current tree, not a claim that migration is complete.
 | `MainActivity.java` | Android Activity shell and SAF selection/status; it still constructs home, drawer, and section Views. Current-section and drawer visibility state are now Rust-owned in `crates/engine/src/app_shell.rs` through JNI | Keep Android bootstrap and SAF operations; move game-facing menu content and View presentation to Rust |
 | `TerrainFrustum.java` | Removed; equivalent plane extraction and sphere visibility are implemented and tested in `crates/renderer/src/frustum.rs` | Keep the Rust implementation and prevent a Java duplicate |
 | `FramePacing.java` | Removed; frame interval estimation and coalesced-vsync handling are implemented and tested in `crates/engine/src/frame_pacing.rs` | Keep the Rust implementation; Android only forwards Choreographer timestamps |
-| `HudItemLabels.java` | Item presentation labels | Resolve labels from the Rust content registry and expose them through a narrow presentation API |
+| `HudItemLabels.java` | Removed; frozen base-game labels now live beside presentation IDs in `crates/content-registry/src/items.rs` and are exposed through JNI | Keep labels and content presentation identities in Rust |
 | `NativeTerrainBridge.java` | JNI declarations, session handle checks, and owner-thread guards | Keep as a thin Android/JNI adapter; no game rules or presentation policy |
 | `StorageAccess.java`, `WorldDocumentStorage.java`, `AtomicDocumentReplacement.java`, `WorldSaveWorker.java` | SAF permissions, Android document I/O, and platform worker integration | May remain platform adapters; portable validation, save policy, and world state stay in Rust |
 | `WorldPickerActivity.java`, `WorldCatalogue.java` | Android world-picker/catalogue integration | Keep only the SAF/document-provider bridge in Android; move game-facing world list state and presentation to Rust |
 
 The current Android Java layer is therefore **not yet a thin platform adapter**: the GLES activity still contains substantial game UI and rendering implementation. This must be migrated in stages rather than described as already Rust-only.
+
+## Completed Rust migrations
+
+- [x] Frame interval estimation moved from `FramePacing.java` to `crates/engine/src/frame_pacing.rs`; Rust tests cover normal cadence, coalesced callbacks, elapsed vsyncs, saturation, and invalid input.
+- [x] Frustum plane extraction and sphere visibility moved from `TerrainFrustum.java` to `crates/renderer/src/frustum.rs`; a single JNI batch processes all visible-region candidates using reusable direct buffers.
+- [x] Frozen HUD item labels moved from `HudItemLabels.java` to `crates/content-registry/src/items.rs`; Rust tests pin the labels to the stable one-based item IDs.
+- [x] JNI exports for these Rust-owned features are included in the Android ABI symbol verification.
 
 ## Ordered migration gates
 
