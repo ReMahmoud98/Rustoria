@@ -186,3 +186,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Terrain v4 retains its fixed four-block trunk, original canopy layers, and original upper-world placement cutoff.
 - The existing biome density policy remains in force: forests are denser, plains are sparse, and deserts do not spawn oak trees.
 - Added a focused regression test for the v4 fixed-height contract and all three v5 height variants. Validation remains deferred.
+
+## Terrain v5 biome region shaping
+
+- Terrain v5 selects biome regions using seed-derived, jittered cell centers and nearest-center ownership, replacing the square 96×96 biome boundaries used by v4 with more natural irregular regions.
+- Biome identity remains deterministic from the selected cell hash. Forest/plains/desert proportions and the existing tree-density policy are retained.
+- Terrain v4 keeps its original direct grid-cell biome assignment; saved v4 worlds do not inherit the v5 region reshaping.
+- Added regression coverage across positive and negative coordinates and for the v4 selection contract. Validation remains deferred.
