@@ -418,6 +418,24 @@ public final class GlesPreviewActivity extends Activity {
         String[] labels = NativeTerrainBridge.formatHudLabels(state);
         int[] metadata = NativeTerrainBridge.hudMetadata(state);
         int selected = metadata[0];
+        int progress = state.length > 2 * NativeTerrainBridge.INVENTORY_SLOTS + 2
+                ? state[2 * NativeTerrainBridge.INVENTORY_SLOTS + 2] : 0;
+        int durabilityOffset = 2 * NativeTerrainBridge.INVENTORY_SLOTS + 3;
+        if (state.length >= durabilityOffset + NativeTerrainBridge.INVENTORY_SLOTS) {
+            for (int slot = 0; slot < NativeTerrainBridge.INVENTORY_SLOTS; slot++) {
+                int durability = state[durabilityOffset + slot];
+                if (durability > 0) {
+                    labels[NativeTerrainBridge.HOTBAR_SLOTS + slot] += " " + durability;
+                    if (slot < NativeTerrainBridge.HOTBAR_SLOTS) labels[slot] += " " + durability;
+                }
+            }
+        }
+        if (progress > 0 && selected < labels.length) {
+            labels[selected] += " " + progress + "%";
+            if (selected < NativeTerrainBridge.HOTBAR_SLOTS) {
+                labels[NativeTerrainBridge.HOTBAR_SLOTS + selected] += " " + progress + "%";
+            }
+        }
         boolean paused = metadata[1] != 0;
         boolean inventoryOpen = metadata[2] != 0;
         boolean crosshairVisible = metadata[3] != 0;
@@ -1054,7 +1072,8 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         private static int[] readHudState(ByteBuffer state) {
-            int[] values = new int[2 * NativeTerrainBridge.INVENTORY_SLOTS + 2];
+            int slots = NativeTerrainBridge.INVENTORY_SLOTS;
+            int[] values = new int[2 * slots + 3 + slots];
             values[0] = Math.max(0, Math.min(NativeTerrainBridge.HOTBAR_SLOTS - 1,
                     (int) state.getFloat(12 * Float.BYTES)));
             for (int slot = 0; slot < NativeTerrainBridge.INVENTORY_SLOTS; slot++) {
@@ -1062,8 +1081,12 @@ public final class GlesPreviewActivity extends Activity {
                 values[1 + slot * 2] = (int) state.getFloat(sourceOffset);
                 values[2 + slot * 2] = (int) state.getFloat(sourceOffset + Float.BYTES);
             }
-            values[1 + 2 * NativeTerrainBridge.INVENTORY_SLOTS] =
-                    (int) state.getFloat(11 * Float.BYTES);
+            values[1 + 2 * slots] = (int) state.getFloat(11 * Float.BYTES);
+            values[2 * slots + 2] = Math.round(state.getFloat(67 * Float.BYTES) * 100f);
+            for (int slot = 0; slot < slots; slot++) {
+                values[2 * slots + 3 + slot] =
+                        (int) state.getFloat((68 + slot) * Float.BYTES);
+            }
             return values;
         }
 
