@@ -77,8 +77,8 @@ pub use session::{WorldSaveSnapshot, WorldSession, WorldSessionError, WorldSessi
 pub use storage_policy::{
     legacy_chunk_coordinates, obsolete_generation_files, world_file_size_bounds,
     GenerationCleanupError, LegacyChunkListingError, MAX_GENERATION_CLEANUP_FILES,
-    MAX_LEGACY_CHUNK_LISTING_ENTRIES, MAX_WORLD_CHUNK_FILE_BYTES,
-    MAX_WORLD_MANIFEST_FILE_BYTES, MAX_WORLD_METADATA_FILE_BYTES,
+    MAX_LEGACY_CHUNK_LISTING_ENTRIES, MAX_WORLD_CHUNK_FILE_BYTES, MAX_WORLD_MANIFEST_FILE_BYTES,
+    MAX_WORLD_METADATA_FILE_BYTES,
 };
 pub use streaming::{
     plan_chunk_requests, plan_chunk_requests_into, ChunkPriority, ChunkRequest, StreamingConfig,
