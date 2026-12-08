@@ -86,12 +86,12 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
 
     /// Cleanup is deliberately best-effort and runs only after manifest publication.
     /// The Rust planner chooses deletions; Java performs the SAF document operations.
-    fn cleanup_obsolete_generations(&mut self, committed_generation: u64) {
+    fn cleanup_obsolete_generations(&mut self) {
         let result = self.env.call_method(
             &self.storage,
             "cleanupObsoleteGenerationFiles",
-            "(J)I",
-            &[JValue::Long(committed_generation as i64)],
+            "()I",
+            &[],
         );
         if result.is_err() && self.env.exception_check().unwrap_or(false) {
             let _ = self.env.exception_clear();
@@ -450,7 +450,7 @@ pub(crate) fn commit_world_save_snapshot<'local>(
     let mut backend = JniWorldStorage::new(env, storage);
     let manifest = commit_snapshot(&mut backend, saved.generation, &saved.snapshot)
         .map_err(|error| format!("background world snapshot commit failed: {error:?}"))?;
-    backend.cleanup_obsolete_generations(manifest.generation());
+    backend.cleanup_obsolete_generations();
     Ok(())
 }
 
