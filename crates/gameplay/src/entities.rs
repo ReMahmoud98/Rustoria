@@ -751,7 +751,7 @@ fn unit_hash(value: u64) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustoria_world::{Chunk, ChunkPosition};
+    use rustoria_world::{Block, Chunk, ChunkPosition};
 
     fn flat_world() -> World {
         let mut world = World::new();
@@ -815,7 +815,7 @@ mod tests {
         entities
             .spawn(EntityKind::Zombie, Vec3::new(9.0, 1.0, 8.0))
             .unwrap();
-        let report = entities.tick(&world, player(), Difficulty::Normal, 0.05);
+        let _report = entities.tick(&world, player(), Difficulty::Normal, 0.05);
         assert!(entities.snapshots().next().unwrap().position.x < 9.0);
         let mut close = EntityManager::new(4);
         close
@@ -966,7 +966,7 @@ mod tests {
         let expected: Vec<_> = entities.snapshots().collect();
 
         let encoded = entities.encode_save().unwrap();
-        let restored = EntityManager::decode_save(&encoded).unwrap();
+        let mut restored = EntityManager::decode_save(&encoded).unwrap();
 
         assert_eq!(restored.world_seed, entities.world_seed);
         assert_eq!(restored.next_id, entities.next_id);
