@@ -40,7 +40,7 @@ mod android_storage;
 #[cfg(target_os = "android")]
 use jni::objects::{JByteBuffer, JClass, JFloatArray, JIntArray, JObject};
 #[cfg(target_os = "android")]
-use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray, jlong};
+use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
 #[cfg(target_os = "android")]
@@ -1414,11 +1414,11 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCullSpher
     let sphere_buffer = JByteBuffer::from(sphere_buffer);
     let visibility_buffer = JByteBuffer::from(visibility_buffer);
     let required_sphere_bytes = count * FLOATS_PER_SPHERE * std::mem::size_of::<f32>();
-    let sphere_capacity = env.get_direct_buffer_capacity(&sphere_buffer).unwrap_or(-1);
+    let sphere_capacity = env.get_direct_buffer_capacity(&sphere_buffer).unwrap_or(0);
     let visibility_capacity = env
         .get_direct_buffer_capacity(&visibility_buffer)
-        .unwrap_or(-1);
-    if sphere_capacity < required_sphere_bytes as jlong || visibility_capacity < count as jlong {
+        .unwrap_or(0);
+    if sphere_capacity < required_sphere_bytes || visibility_capacity < count {
         return -1;
     }
     let Ok(sphere_address) = env.get_direct_buffer_address(&sphere_buffer) else {
