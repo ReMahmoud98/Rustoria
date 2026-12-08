@@ -48,7 +48,10 @@ pub enum StableWorldSnapshotBuildError {
         position: ChunkPosition,
         error: StableChunkError,
     },
-    TotalChunkBytesExceeded { found: usize, maximum: usize },
+    TotalChunkBytesExceeded {
+        found: usize,
+        maximum: usize,
+    },
 }
 
 /// Builds a generation snapshot whose chunk payloads use stable content keys.
@@ -80,8 +83,8 @@ pub fn build_stable_world_snapshot(
             .checked_add(bytes.len())
             .filter(|total| *total <= MAX_STABLE_WORLD_SNAPSHOT_CHUNK_BYTES)
             .ok_or(StableWorldSnapshotBuildError::TotalChunkBytesExceeded {
-                    found: total_chunk_bytes.saturating_add(bytes.len()),
-                    maximum: MAX_STABLE_WORLD_SNAPSHOT_CHUNK_BYTES,
+                found: total_chunk_bytes.saturating_add(bytes.len()),
+                maximum: MAX_STABLE_WORLD_SNAPSHOT_CHUNK_BYTES,
             })?;
         chunks.push((position, bytes));
     }
