@@ -375,11 +375,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSortWorld
     let Ok(sorted) = world_catalogue::sort_world_ids(values) else {
         return std::ptr::null_mut();
     };
-    let Ok(output) = env.new_object_array(
-        sorted.len() as jint,
-        "java/lang/String",
-        JObject::null(),
-    ) else {
+    let Ok(output) =
+        env.new_object_array(sorted.len() as jint, "java/lang/String", JObject::null())
+    else {
         return std::ptr::null_mut();
     };
     for (index, value) in sorted.into_iter().enumerate() {
