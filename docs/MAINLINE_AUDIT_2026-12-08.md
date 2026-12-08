@@ -158,3 +158,12 @@ A migration is complete only when the Rust implementation is authoritative, the 
 2. Move HUD, inventory, crafting, pause-menu, and touch-control state/layout policy into Rust-owned UI models, leaving Android view/lifecycle/input forwarding as thin glue.
 3. Continue built-in base-game systems: block/item registry completeness, world generation, entities/AI, interaction, crafting, lighting/materials, and progression.
 4. Add opt-in APK/emulator instrumentation and physical ARMv7 device acceptance before claiming install/launch, GLES lifecycle, or sustained-performance support.
+
+
+## Rust-owned GLES program and array-buffer operations — 2026-12-08
+
+- Rust now compiles/links the terrain program, binds fixed shader attributes, resolves/validates shader interface locations, and deletes the program on the active GLES thread.
+- Rust now generates/allocates array buffers, uploads packed chunk data, updates target-outline buffer contents, deletes active/retired/staged buffer handles, and drains bounded stale GL errors.
+- Android direct buffers are validated at the JNI boundary for directness, writability, position/limit, and capacity before Rust receives their native address.
+- Removed Java GLES resource calls for shader compilation/program lifecycle and array-buffer allocation/upload/subdata/deletion/error retrieval. Remaining Java draw code still binds buffers, configures vertex attributes, sets draw uniforms/state, and submits draw calls.
+- CI run [48094434934](https://github.com/ReMahmoud98/Rustoria/actions/runs/48094434934) passed all configured source, host Rust, JVM/instrumentation-source, ARMv7/x86_64 native, and JNI/ELF checks. APK packaging and device GLES tests remain unperformed.

@@ -407,3 +407,13 @@ Detailed findings and remaining risks: `docs/MAINLINE_AUDIT_2026-12-08.md`.
 - [ ] Continue migrating shader/program contract data and HUD/inventory/crafting/pause UI policy into Rust.
 
 Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
+
+
+## Renderer migration — Rust-owned GLES program and buffer operations (2026-12-08)
+
+- [x] Move terrain shader compilation/linking, program interface lookup, and program deletion into Rust.
+- [x] Move array-buffer generation/allocation, packed mesh uploads, outline subdata updates, buffer deletion, and bounded GL error draining into Rust.
+- [x] Remove corresponding Java GLES resource calls; Java now retains opaque names and forwards direct buffers to Rust.
+- [x] CI run [48094434934](https://github.com/ReMahmoud98/Rustoria/actions/runs/48094434934) passed Rust format/check/Clippy/tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 builds, and JNI/ELF checks.
+- [ ] Move remaining per-frame GL buffer binding, vertex attribute setup, and draw submission behind Rust renderer entry points.
+- [ ] Run opt-in APK/emulator instrumentation and physical ARMv7 GLES lifecycle acceptance.

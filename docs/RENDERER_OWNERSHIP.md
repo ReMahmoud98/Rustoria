@@ -52,3 +52,11 @@ The record stride is 16 bytes and the batch is capped by the Rust resident-chunk
 Push CI run [48091054471](https://github.com/ReMahmoud98/Rustoria/actions/runs/48091054471) passed Rust format/check/Clippy/tests, Android JVM tests, Android instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks.
 
 That run did not package an APK, execute emulator instrumentation, or validate a physical device. Those remain explicit release gates.
+
+
+## Rust-owned GLES buffer operations
+
+- `crates/renderer/src/gles.rs` now owns GLES array-buffer generation/allocation, direct-buffer data upload, target-outline subdata update, buffer deletion, and bounded GL error draining.
+- JNI validates direct-buffer capacity and limits deletion batches to the maximum possible active, retired, and outline handles.
+- Java no longer invokes `glGenBuffers`, `glBufferData`, `glBufferSubData`, `glDeleteBuffers`, or `glGetError`. It still binds buffer names for vertex attribute capture/draw execution; this remains a migration gap.
+- CI run [48094434934](https://github.com/ReMahmoud98/Rustoria/actions/runs/48094434934) passed formatting, workspace check, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging and actual GLES device execution were skipped.

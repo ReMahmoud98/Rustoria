@@ -97,3 +97,12 @@ Rust is the only implementation language for all game and application behavior. 
 - Android now forwards the targeted block coordinates and uploads the returned direct-buffer payload; Java no longer owns block-corner/edge geometry, world-to-chunk conversion, or outline vertex packing.
 - The Android GLES context thread still performs buffer upload and draw calls, as required by the platform. This is a focused migration step, not completion of the GLES renderer migration.
 - Rust unit tests cover packed layout/color, negative coordinates, the Y=256 upper outline boundary, and invalid target heights.
+
+
+## Rust-owned GLES array-buffer operations — 2026-12-08
+
+- [x] Added direct GLESv2 FFI for array-buffer generation/allocation, packed data upload, outline subdata update, deletion, and bounded stale-error draining.
+- [x] Android passes bounded direct buffers and opaque buffer names through JNI; Rust executes the context-bound buffer operations and reports allocation/deletion success.
+- [x] Removed Java calls to `glGenBuffers`, `glBufferData`, `glBufferSubData`, `glDeleteBuffers`, and `glGetError`. Java still binds buffers and configures vertex attributes while drawing; these are the next renderer migration targets.
+- [x] CI run [48094434934](https://github.com/ReMahmoud98/Rustoria/actions/runs/48094434934) passed Rust formatting, workspace check, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks.
+- [ ] Execute on-device GLES buffer allocation/upload/deletion and EGL context-loss tests. No APK packaging or device execution occurred in this run.
