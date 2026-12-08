@@ -21,16 +21,18 @@ mod tests {
 
     #[test]
     fn accepts_supported_world_identifiers() {
-        for value in ["a", "world_123", "WORLD-9", "a".repeat(48).as_str()] {
+        let maximum_length = "a".repeat(48);
+        for value in ["a", "world_123", "WORLD-9", maximum_length.as_str()] {
             assert!(is_valid_world_id(value), "{value:?}");
         }
     }
 
     #[test]
     fn rejects_empty_oversized_or_unsafe_identifiers() {
+        let oversized = "a".repeat(49);
         for value in [
             "",
-            "a".repeat(49).as_str(),
+            oversized.as_str(),
             "../world",
             "world/name",
             "world name",
