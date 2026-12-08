@@ -114,6 +114,8 @@
 - [x] Persist bounded first-person yaw/pitch in player-state v3 and world-metadata v4; normalize yaw, clamp pitch, and make horizontal movement relative to yaw.
 - [x] Preserve player-state v1/v2 and world-metadata v1/v2/v3 decoding with zero-angle migration defaults.
 - [x] Expose persisted player pose, yaw-relative movement, and view-rotation updates through NativeTerrainSession and the owner-thread JNI bridge.
+- [x] Add a storage-backed JNI constructor that opens the committed manifest/legacy save through Rust or creates an empty Rust session only when no save metadata exists; corrupt existing saves fail closed.
+- [ ] Connect the Android world catalogue/create/open/resume flow and renderer to the storage-backed native session; wire autosave, pause, close, and reopen before claiming gameplay persistence.
 - [ ] Connect Android touch-look input and camera matrices to the Rust-owned player rotation; integrate the bridge into the actual gameplay surface.
 - [ ] Replace eager full-snapshot chunk residency with manifest-backed chunk paging/carry-forward before expanding beyond the current 512-chunk save ceiling; unloading a clean chunk must not remove it from the committed world.
 
