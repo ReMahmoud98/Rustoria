@@ -1,0 +1,1668 @@
+//! Minimal authoritative single-player session for the first playable voxel loop.
+
+#![forbid(unsafe_code)]
+
+use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
+use crate::{
+    inventory::{Inventory, InventoryError},
+    raycast_blocks,
+    save::{ContentPlayerSave, PlayerSave, PlayerSaveError},
+    survival::SurvivalState,
+    tick_player, BlockHit, PlayerInput, PlayerState, SimulationClock, Vec3,
+    SIMULATION_STEP_SECONDS,
+};
+use rustoria_content_registry::stable_chunk::{
+    build_stable_world_snapshot, decode_stable_chunk, encode_legacy_chunk_with_mapping,
+    StableChunkError, StableWorldSnapshotBuildError,
+};
+use rustoria_content_registry::{
+    items::{
+        ContentInventory, CraftingStack, ItemRegistry, ItemRegistryError, Recipe,
+        CRAFTING_GRID_SLOTS, CRAFTING_INVENTORY_SLOTS,
+    },
+    BlockRegistry, ContentKey,
+};
+use rustoria_world::{
+    load_committed_snapshot_bytes_with_player, Block, BlockEditError, BlockEditOutcome, Chunk,
+    ChunkCodecError, GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError, World,
+    WorldMetadata, WorldSnapshot,
+};
+
+#[derive(Debug, PartialEq)]
+pub enum CommittedSessionLoadError<E> {
+    Snapshot(SnapshotLoadError<E>),
+    MissingPlayerSnapshot,
+    ChunkCodec(ChunkCodecError),
+    StableChunk {
+        position: rustoria_world::ChunkPosition,
+        error: StableChunkError,
+    },
+    Player(PlayerSaveError),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AtomicSaveBuildError {
+    WorldUnavailable,
+    World(SnapshotBuildError),
+    StableChunk {
+        position: rustoria_world::ChunkPosition,
+        error: StableChunkError,
+    },
+    Player(PlayerSaveError),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InteractionError {
+    NoTarget,
+    NotEmpty,
+    World(BlockEditError),
+    Inventory(InventoryError),
+    ContentInventory(ItemRegistryError),
+    PlayerOverlap,
+    PlayerDead,
+    WorldNotEditable,
+    Save(PlayerSaveError),
+}
+
+pub struct GameSession {
+    // Legacy isolated-session world. Native gameplay sessions use None and
+    // receive the TerrainRuntime world explicitly on every frame.
+    world: Option<World>,
+    player: PlayerState,
+    inventory: Inventory,
+    content_inventory: Option<ContentInventory>,
+    /// Temporary 3x3 crafting grid. It is intentionally session-local and
+    /// cleared on reload; only completed outputs enter the persisted inventory.
+    crafting_grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS],
+    tick: u64,
+    survival: SurvivalState,
+    simulation_clock: SimulationClock,
+}
+
+impl GameSession {
+    /// Loads world chunks and the player payload from one pinned committed
+    /// manifest. Legacy v1 generations without player data are rejected here
+    /// and must pass through an explicit migration path.
+    pub fn load_committed_stable<S: GenerationWorldStorage>(
+        storage: &mut S,
+        registry: &BlockRegistry,
+    ) -> Result<(WorldMetadata, Self), CommittedSessionLoadError<S::Error>> {
+        Self::load_committed_stable_with_legacy_mapping(storage, registry, &[])
+    }
+
+    /// Loads a committed snapshot and migrates legacy numeric external-content IDs only
+    /// through caller-supplied mappings. Built-in IDs resolve through the stable
+    /// built-in registry; unknown legacy IDs never inherit meaning from load order.
+    pub fn load_committed_stable_with_legacy_mapping<S: GenerationWorldStorage>(
+        storage: &mut S,
+        registry: &BlockRegistry,
+        legacy_mapping: &[(Block, rustoria_content_registry::ContentKey)],
+    ) -> Result<(WorldMetadata, Self), CommittedSessionLoadError<S::Error>> {
+        let (metadata, raw_chunks, player_bytes) =
+            load_committed_snapshot_bytes_with_player(storage)
+                .map_err(CommittedSessionLoadError::Snapshot)?;
+        let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
+        let player_version = player_bytes
+            .get(4..6)
+            .map(|bytes| u16::from_le_bytes([bytes[0], bytes[1]]));
+        let stable_player = if player_version == Some(3) {
+            player_bytes
+        } else {
+            PlayerSave::migrate_v2_to_stable(&player_bytes, legacy_mapping, registry)
+                .map_err(CommittedSessionLoadError::Player)?
+        };
+        let saved = PlayerSave::decode_stable(&stable_player, registry)
+            .map_err(CommittedSessionLoadError::Player)?;
+
+        let mut world = World::new();
+        for (position, bytes) in raw_chunks {
+            let chunk = if bytes.starts_with(b"RSCK") {
+                decode_stable_chunk(&bytes, registry)
+                    .map_err(|error| CommittedSessionLoadError::StableChunk { position, error })?
+            } else {
+                let legacy =
+                    Chunk::from_bytes(&bytes).map_err(CommittedSessionLoadError::ChunkCodec)?;
+                let stable_bytes =
+                    encode_legacy_chunk_with_mapping(&legacy, registry, legacy_mapping).map_err(
+                        |error| CommittedSessionLoadError::StableChunk { position, error },
+                    )?;
+                decode_stable_chunk(&stable_bytes, registry)
+                    .map_err(|error| CommittedSessionLoadError::StableChunk { position, error })?
+            };
+            world.insert_chunk(chunk);
+        }
+
+        let session = Self {
+            world: Some(world),
+            player: saved.player,
+            inventory: saved.inventory,
+            content_inventory: None,
+            crafting_grid: std::array::from_fn(|_| None),
+            tick: saved.tick,
+            survival: saved.survival,
+            simulation_clock: SimulationClock::new(),
+        };
+        Ok((metadata, session))
+    }
+
+    /// Loads a committed world generation and decodes player inventory as
+    /// content-key RPLY v4, migrating v2/v3 only through explicit registry mappings.
+    pub fn load_committed_content_with_legacy_mapping<S: GenerationWorldStorage>(
+        storage: &mut S,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+        legacy_mapping: &[(Block, ContentKey)],
+    ) -> Result<(WorldMetadata, Self), CommittedSessionLoadError<S::Error>> {
+        let (metadata, raw_chunks, player_bytes) =
+            load_committed_snapshot_bytes_with_player(storage)
+                .map_err(CommittedSessionLoadError::Snapshot)?;
+        let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
+        let saved = crate::content_save_migration::decode_content_player_save(
+            &player_bytes,
+            blocks,
+            items,
+            legacy_mapping,
+        )
+        .map_err(CommittedSessionLoadError::Player)?;
+
+        let mut world = World::new();
+        for (position, bytes) in raw_chunks {
+            let chunk = if bytes.starts_with(b"RSCK") {
+                decode_stable_chunk(&bytes, blocks)
+                    .map_err(|error| CommittedSessionLoadError::StableChunk { position, error })?
+            } else {
+                let legacy =
+                    Chunk::from_bytes(&bytes).map_err(CommittedSessionLoadError::ChunkCodec)?;
+                let stable_bytes =
+                    encode_legacy_chunk_with_mapping(&legacy, blocks, legacy_mapping).map_err(
+                        |error| CommittedSessionLoadError::StableChunk { position, error },
+                    )?;
+                decode_stable_chunk(&stable_bytes, blocks)
+                    .map_err(|error| CommittedSessionLoadError::StableChunk { position, error })?
+            };
+            world.insert_chunk(chunk);
+        }
+
+        let session = Self {
+            world: Some(world),
+            player: saved.player,
+            inventory: Inventory::new(),
+            content_inventory: Some(saved.inventory),
+            crafting_grid: std::array::from_fn(|_| None),
+            tick: saved.tick,
+            survival: saved.survival,
+            simulation_clock: SimulationClock::new(),
+        };
+        Ok((metadata, session))
+    }
+
+    /// Creates a compatibility session with its own isolated test/legacy world.
+    pub fn new(world: World, spawn: Vec3) -> Self {
+        Self::new_with_optional_world(Some(world), spawn)
+    }
+
+    /// Creates a production gameplay session with no embedded world copy.
+    /// Every world-dependent operation must receive the engine-owned world.
+    pub fn new_without_world(spawn: Vec3) -> Self {
+        Self::new_with_optional_world(None, spawn)
+    }
+
+    fn new_with_optional_world(world: Option<World>, spawn: Vec3) -> Self {
+        Self {
+            world,
+            player: PlayerState::spawn(spawn),
+            inventory: Inventory::new(),
+            content_inventory: None,
+            crafting_grid: std::array::from_fn(|_| None),
+            tick: 0,
+            survival: SurvivalState::new(),
+            simulation_clock: SimulationClock::new(),
+        }
+    }
+
+    /// Legacy accessor for isolated sessions. Production sessions should use
+    /// the explicit world argument accepted by the *_in_world methods.
+    pub fn world(&self) -> &World {
+        self.world
+            .as_ref()
+            .expect("this gameplay session has no embedded world")
+    }
+
+    pub fn world_mut(&mut self) -> &mut World {
+        self.world
+            .as_mut()
+            .expect("this gameplay session has no embedded world")
+    }
+
+    pub const fn has_embedded_world(&self) -> bool {
+        self.world.is_some()
+    }
+
+    /// Transfers the compatibility world's ownership to the engine runtime.
+    /// The session becomes worldless and must use explicit world access methods.
+    pub fn take_embedded_world(&mut self) -> Option<World> {
+        self.world.take()
+    }
+    pub fn player(&self) -> PlayerState {
+        self.player
+    }
+    pub fn inventory(&self) -> &Inventory {
+        &self.inventory
+    }
+    pub fn inventory_mut(&mut self) -> &mut Inventory {
+        &mut self.inventory
+    }
+    pub fn content_inventory(&self) -> Option<&ContentInventory> {
+        self.content_inventory.as_ref()
+    }
+    pub fn content_inventory_mut(&mut self) -> Option<&mut ContentInventory> {
+        self.content_inventory.as_mut()
+    }
+
+    pub fn crafting_grid(&self) -> &[Option<CraftingStack>; CRAFTING_GRID_SLOTS] {
+        &self.crafting_grid
+    }
+
+    /// Read-only recipe preview for the current 3x3 grid.
+    pub fn matching_crafting_recipe<'a>(&self, items: &'a ItemRegistry) -> Option<&'a Recipe> {
+        items.match_shapeless(&self.crafting_grid)
+    }
+
+    /// Returns every occupied crafting cell to the inventory as one transaction.
+    /// If any stack cannot fit, neither the grid nor inventory is changed.
+    pub fn return_all_crafting_to_inventory(
+        &mut self,
+        items: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        let mut inventory = self
+            .content_inventory
+            .clone()
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        for stack in self.crafting_grid.iter().flatten() {
+            inventory.insert_registered(stack.item.clone(), stack.count, items)?;
+        }
+        self.content_inventory = Some(inventory);
+        self.crafting_grid = std::array::from_fn(|_| None);
+        Ok(())
+    }
+
+    /// Swaps two live content-inventory cells without exposing mutable slot storage.
+    pub fn swap_inventory_slots(
+        &mut self,
+        first: usize,
+        second: usize,
+    ) -> Result<(), ItemRegistryError> {
+        self.content_inventory
+            .as_mut()
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .swap_slots(first, second)
+    }
+
+    /// Moves as much as possible between two registered inventory stacks.
+    pub fn move_inventory_stack(
+        &mut self,
+        from: usize,
+        to: usize,
+        items: &ItemRegistry,
+    ) -> Result<u16, ItemRegistryError> {
+        self.content_inventory
+            .as_mut()
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .move_stack(from, to, items)
+    }
+
+    /// Splits an exact count into another inventory cell.
+    pub fn split_inventory_stack(
+        &mut self,
+        from: usize,
+        to: usize,
+        amount: u16,
+        items: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        self.content_inventory
+            .as_mut()
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .split_stack(from, to, amount, items)
+    }
+
+
+    /// Moves an exact amount from the player inventory into one crafting cell.
+    /// Both sides are preflighted on clones, so a failed move changes nothing.
+    pub fn move_inventory_to_crafting(
+        &mut self,
+        inventory_slot: usize,
+        grid_slot: usize,
+        amount: u16,
+        items: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        if inventory_slot >= CRAFTING_INVENTORY_SLOTS || grid_slot >= CRAFTING_GRID_SLOTS {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        if amount == 0 {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let mut inventory = self
+            .content_inventory
+            .clone()
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        let source = inventory
+            .slot(inventory_slot)
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .clone();
+        let definition = items.item(&source.item).ok_or(ItemRegistryError::UnknownItem)?;
+        if amount > source.count {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let destination_count = match self.crafting_grid[grid_slot].as_ref() {
+            Some(destination) if destination.item != source.item => {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            Some(destination) => destination.count,
+            None => 0,
+        };
+        if destination_count.saturating_add(amount) > definition.max_stack {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        inventory.consume_slot(inventory_slot, amount)?;
+        let mut grid = self.crafting_grid.clone();
+        grid[grid_slot] = Some(CraftingStack {
+            item: source.item,
+            count: destination_count + amount,
+        });
+        self.content_inventory = Some(inventory);
+        self.crafting_grid = grid;
+        Ok(())
+    }
+
+    /// Returns one crafting cell to the inventory. Capacity is checked before
+    /// either the grid or inventory is changed.
+    pub fn return_crafting_to_inventory(
+        &mut self,
+        grid_slot: usize,
+        items: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        if grid_slot >= CRAFTING_GRID_SLOTS {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        let stack = self.crafting_grid[grid_slot]
+            .as_ref()
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .clone();
+        let mut inventory = self
+            .content_inventory
+            .clone()
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        inventory.insert_registered(stack.item, stack.count, items)?;
+        let mut grid = self.crafting_grid.clone();
+        grid[grid_slot] = None;
+        self.content_inventory = Some(inventory);
+        self.crafting_grid = grid;
+        Ok(())
+    }
+
+    /// Crafts one exact shapeless recipe. Recipe consumption and output insertion
+    /// are committed together; failed output capacity leaves all state unchanged.
+    pub fn craft_one(
+        &mut self,
+        items: &ItemRegistry,
+    ) -> Result<Recipe, ItemRegistryError> {
+        let mut inventory = self
+            .content_inventory
+            .clone()
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        let mut grid = self.crafting_grid.clone();
+        let recipe = items.craft_shapeless(&mut grid, &mut inventory)?;
+        self.content_inventory = Some(inventory);
+        self.crafting_grid = grid;
+        Ok(recipe)
+    }
+
+
+    /// Converts the compatibility block inventory once and then keeps the
+    /// content-key inventory authoritative for native gameplay.
+    pub fn activate_content_inventory(
+        &mut self,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<(), PlayerSaveError> {
+        if self.content_inventory.is_none() {
+            let legacy = PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+                .with_survival(self.survival);
+            let migrated = ContentPlayerSave::from_legacy(legacy, blocks, items)?;
+            self.content_inventory = Some(migrated.inventory);
+        }
+        Ok(())
+    }
+
+    pub fn selected_hotbar(&self) -> usize {
+        self.content_inventory
+            .as_ref()
+            .map_or_else(|| self.inventory.selected_hotbar(), ContentInventory::selected_hotbar)
+    }
+
+    pub fn select_content_hotbar(&mut self, slot: usize) -> bool {
+        self.content_inventory
+            .as_mut()
+            .is_some_and(|inventory| inventory.select_hotbar(slot))
+    }
+
+    /// Encodes the authoritative content inventory as RPLY v4.
+    pub fn save_content_player_state(
+        &self,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<Vec<u8>, PlayerSaveError> {
+        let inventory = match self.content_inventory.as_ref() {
+            Some(inventory) => inventory.clone(),
+            None => {
+                let legacy = PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+                    .with_survival(self.survival);
+                ContentPlayerSave::from_legacy(legacy, blocks, items)?.inventory
+            }
+        };
+        ContentPlayerSave::new(self.player, inventory, self.tick, self.survival).encode()
+    }
+
+    /// Restores RPLY v4 atomically after validating every stable item key.
+    pub fn load_content_player_state(
+        &mut self,
+        bytes: &[u8],
+        items: &ItemRegistry,
+    ) -> Result<(), InteractionError> {
+        let saved = ContentPlayerSave::decode(bytes, items).map_err(InteractionError::Save)?;
+        self.player = saved.player;
+        self.content_inventory = Some(saved.inventory);
+        self.tick = saved.tick;
+        self.survival = saved.survival;
+        self.simulation_clock = SimulationClock::new();
+        Ok(())
+    }
+    pub const fn tick_number(&self) -> u64 {
+        self.tick
+    }
+    pub fn survival(&self) -> &SurvivalState {
+        &self.survival
+    }
+    pub fn survival_mut(&mut self) -> &mut SurvivalState {
+        &mut self.survival
+    }
+
+    /// Builds one immutable world+player payload for the generation transaction.
+    /// The caller must pass the result to rustoria-world::commit_snapshot; do not
+    /// persist the returned player bytes independently.
+    pub fn build_atomic_save_snapshot(
+        &self,
+        metadata: &WorldMetadata,
+    ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
+        let world = self
+            .world
+            .as_ref()
+            .ok_or(AtomicSaveBuildError::WorldUnavailable)?;
+        let mut snapshot =
+            WorldSnapshot::from_world(metadata, world).map_err(AtomicSaveBuildError::World)?;
+        let player = self
+            .save_player_state()
+            .map_err(AtomicSaveBuildError::Player)?;
+        snapshot.player = Some(player);
+        Ok(snapshot)
+    }
+
+    /// Builds the atomic snapshot from an externally owned authoritative world.
+    pub fn build_atomic_save_snapshot_from_world(
+        &self,
+        metadata: &WorldMetadata,
+        world: &World,
+        registry: &BlockRegistry,
+    ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
+        let mut snapshot = build_stable_world_snapshot(metadata, world, registry).map_err(
+            |error| match error {
+                StableWorldSnapshotBuildError::Snapshot(error) => {
+                    AtomicSaveBuildError::World(error)
+                }
+                StableWorldSnapshotBuildError::Chunk { position, error } => {
+                    AtomicSaveBuildError::StableChunk { position, error }
+                }
+            },
+        )?;
+        let player = if let Some(inventory) = self.content_inventory.as_ref() {
+            ContentPlayerSave::new(self.player, inventory.clone(), self.tick, self.survival)
+                .encode()
+                .map_err(AtomicSaveBuildError::Player)?
+        } else {
+            PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+                .with_survival(self.survival)
+                .encode_stable(registry)
+                .map_err(AtomicSaveBuildError::Player)?
+        };
+        snapshot.player = Some(player);
+        Ok(snapshot)
+    }
+
+    /// Builds an atomic world snapshot using stable content keys for chunks and inventory.
+    /// Use this path for all new saves; the legacy method remains for explicit migration.
+    pub fn build_atomic_save_snapshot_stable(
+        &self,
+        metadata: &WorldMetadata,
+        registry: &BlockRegistry,
+    ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
+        let world = self
+            .world
+            .as_ref()
+            .ok_or(AtomicSaveBuildError::WorldUnavailable)?;
+        let mut snapshot = build_stable_world_snapshot(metadata, world, registry).map_err(
+            |error| match error {
+                StableWorldSnapshotBuildError::Snapshot(error) => {
+                    AtomicSaveBuildError::World(error)
+                }
+                StableWorldSnapshotBuildError::Chunk { position, error } => {
+                    AtomicSaveBuildError::StableChunk { position, error }
+                }
+            },
+        )?;
+        let player = PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+            .with_survival(self.survival)
+            .encode_stable(registry)
+            .map_err(AtomicSaveBuildError::Player)?;
+        snapshot.player = Some(player);
+        Ok(snapshot)
+    }
+
+    /// Validates and resolves a v3 stable-key player snapshot before changing
+    /// any live session state. Legacy v2 migration remains an explicit caller path.
+    pub fn load_player_state_stable(
+        &mut self,
+        bytes: &[u8],
+        registry: &BlockRegistry,
+    ) -> Result<(), InteractionError> {
+        let saved = PlayerSave::decode_stable(bytes, registry).map_err(InteractionError::Save)?;
+        self.player = saved.player;
+        self.inventory = saved.inventory;
+        self.tick = saved.tick;
+        self.survival = saved.survival;
+        self.simulation_clock = SimulationClock::new();
+        Ok(())
+    }
+
+    /// Builds a world snapshot whose player payload is always content-key RPLY v4.
+    pub fn build_atomic_save_snapshot_from_world_content(
+        &self,
+        metadata: &WorldMetadata,
+        world: &World,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
+        let mut snapshot = build_stable_world_snapshot(metadata, world, blocks).map_err(
+            |error| match error {
+                StableWorldSnapshotBuildError::Snapshot(error) => AtomicSaveBuildError::World(error),
+                StableWorldSnapshotBuildError::Chunk { position, error } => {
+                    AtomicSaveBuildError::StableChunk { position, error }
+                }
+            },
+        )?;
+        snapshot.player = Some(
+            self.save_content_player_state(blocks, items)
+                .map_err(AtomicSaveBuildError::Player)?,
+        );
+        Ok(snapshot)
+    }
+
+    /// Encodes player and inventory state for a world generation transaction.
+    pub fn save_player_state(&self) -> Result<Vec<u8>, PlayerSaveError> {
+        PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+            .with_survival(self.survival)
+            .encode()
+    }
+
+    /// Converts the current block-only session inventory into the content-aware v4 save model.
+    /// This is an explicit migration boundary: it does not change the live inventory or
+    /// make v4 the automatic session save/load format. Every occupied block must have a
+    /// registered placeable-item binding; unknown or non-placeable content fails closed.
+    pub fn migrate_block_inventory_to_content_save(
+        &self,
+        blocks: &BlockRegistry,
+        items: &rustoria_content_registry::items::ItemRegistry,
+    ) -> Result<ContentPlayerSave, PlayerSaveError> {
+        let legacy = PlayerSave::new(self.player, self.inventory.clone(), self.tick)
+            .with_survival(self.survival);
+        ContentPlayerSave::from_legacy(legacy, blocks, items)
+    }
+
+    /// Restores a validated player snapshot without changing the world.
+    pub fn load_player_state(&mut self, bytes: &[u8]) -> Result<(), InteractionError> {
+        let saved = PlayerSave::decode(bytes).map_err(InteractionError::Save)?;
+        self.player = saved.player;
+        self.inventory = saved.inventory;
+        self.tick = saved.tick;
+        self.survival = saved.survival;
+        self.simulation_clock = SimulationClock::new();
+        Ok(())
+    }
+
+    /// Advances authoritative gameplay using a fixed 60 Hz simulation clock.
+    /// The render frame delta only feeds the bounded accumulator; simulation
+    /// systems never receive a variable render delta.
+    pub fn tick(&mut self, input: PlayerInput, frame_delta_seconds: f32) {
+        // A dead player cannot move, mine, place, or advance survival timers.
+        if !self.survival.is_alive() {
+            return;
+        }
+        let steps = self.simulation_clock.advance(frame_delta_seconds);
+        for step in 0..steps {
+            let mut step_input = input;
+            if step > 0 {
+                // Look deltas are frame events, not persistent per-step axes.
+                step_input.yaw_delta = 0.0;
+                step_input.pitch_delta = 0.0;
+            }
+            let Some(world) = self.world.as_ref() else {
+                return;
+            };
+            tick_player(&mut self.player, step_input, world, SIMULATION_STEP_SECONDS);
+            self.survival.tick(SIMULATION_STEP_SECONDS);
+            self.tick = self.tick.wrapping_add(1);
+        }
+    }
+
+    /// Respawns the player at the supplied spawn position. The current
+    /// inventory and world edits are preserved until a world-drop system exists.
+    /// Returns false when the player is already alive.
+    pub fn respawn(&mut self, spawn: Vec3) -> bool {
+        if self.survival.is_alive() {
+            return false;
+        }
+        self.player = PlayerState::spawn(spawn);
+        self.survival = SurvivalState::new();
+        self.simulation_clock = SimulationClock::new();
+        true
+    }
+
+    pub fn target_block(&self, max_distance: f32) -> Option<BlockHit> {
+        self.target_block_in(self.world.as_ref()?, max_distance)
+    }
+
+    /// Finds the target against an explicitly supplied authoritative world.
+    pub fn target_block_in(&self, world: &World, max_distance: f32) -> Option<BlockHit> {
+        raycast_blocks(
+            world,
+            self.player.eye_position(),
+            self.player.look_direction(),
+            max_distance,
+        )
+    }
+
+    /// Advances the session against an externally owned authoritative world.
+    /// This is the engine integration path; the legacy `tick` method remains
+    /// for isolated gameplay tests and migration callers.
+    pub fn tick_in_world(&mut self, input: PlayerInput, frame_delta_seconds: f32, world: &World) {
+        if !self.survival.is_alive() {
+            return;
+        }
+        let steps = self.simulation_clock.advance(frame_delta_seconds);
+        for step in 0..steps {
+            let mut step_input = input;
+            if step > 0 {
+                step_input.yaw_delta = 0.0;
+                step_input.pitch_delta = 0.0;
+            }
+            tick_player(&mut self.player, step_input, world, SIMULATION_STEP_SECONDS);
+            self.survival.tick(SIMULATION_STEP_SECONDS);
+            self.tick = self.tick.wrapping_add(1);
+        }
+    }
+
+    /// Mines a target in the supplied world. Runtime-backed implementations
+    /// retain their own dirty tracking and mesh invalidation behavior.
+    pub fn mine_target_in<W: GameplayWorldAccess>(
+        &mut self,
+        world: &mut W,
+        max_distance: f32,
+    ) -> Result<Block, InteractionError> {
+        if !self.survival.is_alive() {
+            return Err(InteractionError::PlayerDead);
+        }
+        let hit = self
+            .target_block_in(world.world(), max_distance)
+            .ok_or(InteractionError::NoTarget)?;
+        self.inventory
+            .insert(hit.block, 1)
+            .map_err(InteractionError::Inventory)?;
+        match world.edit_block(
+            hit.position[0],
+            hit.position[1] as usize,
+            hit.position[2],
+            Block::AIR,
+        ) {
+            Ok(BlockEditOutcome::Changed { previous, .. }) => Ok(previous),
+            Ok(BlockEditOutcome::Unchanged { .. }) => {
+                let _ = self.inventory.remove_one_of(hit.block);
+                Err(InteractionError::NoTarget)
+            }
+            Err(GameplayWorldEditError::Block(error)) => {
+                let _ = self.inventory.remove_one_of(hit.block);
+                Err(InteractionError::World(error))
+            }
+            Err(GameplayWorldEditError::ChunkNotEditable) => {
+                let _ = self.inventory.remove_one_of(hit.block);
+                Err(InteractionError::WorldNotEditable)
+            }
+        }
+    }
+
+    /// Mines a block into the stable-key inventory. Inventory capacity is
+    /// reserved on a clone before the world is edited, so failures leave both
+    /// world and inventory unchanged.
+    pub fn mine_target_content_in<W: GameplayWorldAccess>(
+        &mut self,
+        world: &mut W,
+        max_distance: f32,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<Block, InteractionError> {
+        if !self.survival.is_alive() {
+            return Err(InteractionError::PlayerDead);
+        }
+        self.activate_content_inventory(blocks, items)
+            .map_err(InteractionError::Save)?;
+        let hit = self
+            .target_block_in(world.world(), max_distance)
+            .ok_or(InteractionError::NoTarget)?;
+        let block_key = blocks.key_for(hit.block).ok_or(InteractionError::ContentInventory(
+            ItemRegistryError::UnknownItem,
+        ))?;
+        let item_key = items
+            .drop_for_block(block_key)
+            .cloned()
+            .ok_or(InteractionError::ContentInventory(ItemRegistryError::UnknownItem))?;
+        let mut next_inventory = self.content_inventory.as_ref().unwrap().clone();
+        next_inventory
+            .insert_registered(item_key, 1, items)
+            .map_err(InteractionError::ContentInventory)?;
+        match world.edit_block(
+            hit.position[0],
+            hit.position[1] as usize,
+            hit.position[2],
+            Block::AIR,
+        ) {
+            Ok(BlockEditOutcome::Changed { previous, .. }) => {
+                self.content_inventory = Some(next_inventory);
+                Ok(previous)
+            }
+            Ok(BlockEditOutcome::Unchanged { .. }) => Err(InteractionError::NoTarget),
+            Err(GameplayWorldEditError::Block(error)) => Err(InteractionError::World(error)),
+            Err(GameplayWorldEditError::ChunkNotEditable) => {
+                Err(InteractionError::WorldNotEditable)
+            }
+        }
+    }
+
+    /// Places the selected content item only when it has a registered block
+    /// binding. Consumption is preflighted on a clone before the world edit.
+    pub fn place_selected_content_in<W: GameplayWorldAccess>(
+        &mut self,
+        world: &mut W,
+        max_distance: f32,
+        blocks: &BlockRegistry,
+        items: &ItemRegistry,
+    ) -> Result<[i32; 3], InteractionError> {
+        if !self.survival.is_alive() {
+            return Err(InteractionError::PlayerDead);
+        }
+        self.activate_content_inventory(blocks, items)
+            .map_err(InteractionError::Save)?;
+        let hit = self
+            .target_block_in(world.world(), max_distance)
+            .ok_or(InteractionError::NoTarget)?;
+        let position = hit.placement_position;
+        if position[1] < 0 || position[1] as usize >= rustoria_world::CHUNK_HEIGHT {
+            return Err(InteractionError::NotEmpty);
+        }
+        if world
+            .world()
+            .get_block(position[0], position[1] as usize, position[2])
+            .is_some_and(|block| !block.is_air())
+        {
+            return Err(InteractionError::NotEmpty);
+        }
+        if player_overlaps_block(self.player, position) {
+            return Err(InteractionError::PlayerOverlap);
+        }
+        let mut next_inventory = self.content_inventory.as_ref().unwrap().clone();
+        let block = next_inventory
+            .selected_block(blocks, items)
+            .map_err(InteractionError::ContentInventory)?;
+        next_inventory
+            .consume_selected()
+            .map_err(InteractionError::ContentInventory)?;
+        world
+            .edit_block(position[0], position[1] as usize, position[2], block)
+            .map_err(|error| match error {
+                GameplayWorldEditError::Block(error) => InteractionError::World(error),
+                GameplayWorldEditError::ChunkNotEditable => InteractionError::WorldNotEditable,
+            })?;
+        self.content_inventory = Some(next_inventory);
+        Ok(position)
+    }
+
+    /// Places the selected inventory block through the supplied world owner.
+    pub fn place_selected_in<W: GameplayWorldAccess>(
+        &mut self,
+        world: &mut W,
+        max_distance: f32,
+    ) -> Result<[i32; 3], InteractionError> {
+        if !self.survival.is_alive() {
+            return Err(InteractionError::PlayerDead);
+        }
+        let hit = self
+            .target_block_in(world.world(), max_distance)
+            .ok_or(InteractionError::NoTarget)?;
+        let position = hit.placement_position;
+        if position[1] < 0 || position[1] as usize >= rustoria_world::CHUNK_HEIGHT {
+            return Err(InteractionError::NotEmpty);
+        }
+        if world
+            .world()
+            .get_block(position[0], position[1] as usize, position[2])
+            .is_some_and(|block| !block.is_air())
+        {
+            return Err(InteractionError::NotEmpty);
+        }
+        let stack = self.inventory.selected_stack();
+        if stack.is_empty() {
+            return Err(InteractionError::Inventory(InventoryError::EmptySlot));
+        }
+        if player_overlaps_block(self.player, position) {
+            return Err(InteractionError::PlayerOverlap);
+        }
+        world
+            .edit_block(position[0], position[1] as usize, position[2], stack.block)
+            .map_err(|error| match error {
+                GameplayWorldEditError::Block(error) => InteractionError::World(error),
+                GameplayWorldEditError::ChunkNotEditable => InteractionError::WorldNotEditable,
+            })?;
+        self.inventory
+            .consume_selected()
+            .map_err(InteractionError::Inventory)?;
+        Ok(position)
+    }
+
+    /// Removes the targeted block and transfers one matching block into inventory.
+    /// If inventory is full, the world is left unchanged.
+    pub fn mine_target(&mut self, max_distance: f32) -> Result<Block, InteractionError> {
+        if !self.survival.is_alive() {
+            return Err(InteractionError::PlayerDead);
+        }
+        let Some(world) = self.world.as_mut() else {
+            return Err(InteractionError::WorldNotEditable);
+        };
+        let hit = raycast_blocks(
+            world,
+            self.player.eye_position(),
+            self.player.look_direction(),
+            max_distance,
+        )
+        .ok_or(InteractionError::NoTarget)?;
+        // Reserve inventory capacity before mutating the world. Insert then roll
+        // back if the world edit unexpectedly fails.
+        self.inventory
+            .insert(hit.block, 1)
+            .map_err(InteractionError::Inventory)?;
+        match world.set_block(
+            hit.position[0],
+            hit.position[1] as usize,
+            hit.position[2],
+            Block::AIR,
+        ) {
+            Ok(BlockEditOutcome::Changed { previous, .. }) => Ok(previous),
+            Ok(BlockEditOutcome::Unchanged { .. }) => {
+                let _ = self.inventory.remove_one_of(hit.block);
+                Err(InteractionError::NoTarget)
+            }
+            Err(error) => {
+                // Roll back the newly added item from the first matching slot.
+                let _ = self.inventory.remove_one_of(hit.block);
+                Err(InteractionError::World(error))
+            }
+        }
+    }
+
+    /// Places the selected block against the targeted face if the destination
+    /// is air and does not intersect the player's current body.
+    pub fn place_selected(&mut self, max_distance: f32) -> Result<[i32; 3], InteractionError> {
+        if !self.survival.is_alive() {
+            return Err(InteractionError::PlayerDead);
+        }
+        let Some(world) = self.world.as_mut() else {
+            return Err(InteractionError::WorldNotEditable);
+        };
+        let hit = raycast_blocks(
+            world,
+            self.player.eye_position(),
+            self.player.look_direction(),
+            max_distance,
+        )
+        .ok_or(InteractionError::NoTarget)?;
+        let p = hit.placement_position;
+        if p[1] < 0 || p[1] as usize >= rustoria_world::CHUNK_HEIGHT {
+            return Err(InteractionError::NotEmpty);
+        }
+        if world
+            .get_block(p[0], p[1] as usize, p[2])
+            .is_some_and(|b| !b.is_air())
+        {
+            return Err(InteractionError::NotEmpty);
+        }
+        let block = self.inventory.selected_stack();
+        if block.is_empty() {
+            return Err(InteractionError::Inventory(InventoryError::EmptySlot));
+        }
+        if player_overlaps_block(self.player, p) {
+            return Err(InteractionError::PlayerOverlap);
+        }
+        world
+            .set_block(p[0], p[1] as usize, p[2], block.block)
+            .map_err(InteractionError::World)?;
+        self.inventory
+            .consume_selected()
+            .map_err(InteractionError::Inventory)?;
+        Ok(p)
+    }
+}
+
+fn player_overlaps_block(player: PlayerState, block: [i32; 3]) -> bool {
+    let min_x = player.position.x - crate::PLAYER_WIDTH * 0.5;
+    let max_x = player.position.x + crate::PLAYER_WIDTH * 0.5;
+    let min_y = player.position.y;
+    let max_y = player.position.y + crate::PLAYER_HEIGHT;
+    let min_z = player.position.z - crate::PLAYER_WIDTH * 0.5;
+    let max_z = player.position.z + crate::PLAYER_WIDTH * 0.5;
+    let bx = block[0] as f32;
+    let by = block[1] as f32;
+    let bz = block[2] as f32;
+    min_x < bx + 1.0
+        && max_x > bx
+        && min_y < by + 1.0
+        && max_y > by
+        && min_z < bz + 1.0
+        && max_z > bz
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rustoria_world::{Chunk, ChunkPosition};
+
+    #[derive(Default)]
+    struct SessionStorage {
+        manifest: Option<Vec<u8>>,
+        metadata: std::collections::HashMap<u64, Vec<u8>>,
+        chunks: std::collections::HashMap<(u64, ChunkPosition), Vec<u8>>,
+        players: std::collections::HashMap<u64, Vec<u8>>,
+    }
+
+    impl GenerationWorldStorage for SessionStorage {
+        type Error = &'static str;
+
+        fn read_committed_manifest(&mut self) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.manifest.clone())
+        }
+        fn write_generation_metadata(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.metadata.insert(generation, bytes.to_vec());
+            Ok(())
+        }
+        fn read_generation_metadata(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.metadata.get(&generation).cloned())
+        }
+        fn write_generation_chunk(
+            &mut self,
+            generation: u64,
+            position: ChunkPosition,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.chunks.insert((generation, position), bytes.to_vec());
+            Ok(())
+        }
+        fn read_generation_chunk(
+            &mut self,
+            generation: u64,
+            position: ChunkPosition,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.chunks.get(&(generation, position)).cloned())
+        }
+        fn write_generation_player(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.players.insert(generation, bytes.to_vec());
+            Ok(())
+        }
+        fn read_generation_player(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.players.get(&generation).cloned())
+        }
+        fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
+            self.manifest = Some(bytes.to_vec());
+            Ok(())
+        }
+    }
+
+    fn session() -> GameSession {
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        // Target block is directly in front of the player, eye height at 2.62.
+        chunk.set(1, 2, 4, Block::DIRT);
+        world.insert_chunk(chunk);
+        let mut game = GameSession::new(world, Vec3::new(1.5, 1.0, 2.5));
+        game.player.yaw = 0.0;
+        game.player.pitch = 0.0;
+        game
+    }
+
+    #[test]
+    fn session_inventory_stack_operations_are_available_to_gameplay() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:stick").unwrap(),
+                20,
+                &content.items,
+            )
+            .unwrap();
+
+        assert_eq!(game.move_inventory_stack(0, 1, &content.items), Ok(20));
+        game.split_inventory_stack(1, 2, 5, &content.items).unwrap();
+        assert_eq!(game.content_inventory().unwrap().slot(1).unwrap().count, 15);
+        assert_eq!(game.content_inventory().unwrap().slot(2).unwrap().count, 5);
+        game.swap_inventory_slots(1, 2).unwrap();
+        assert_eq!(game.content_inventory().unwrap().slot(1).unwrap().count, 5);
+        assert_eq!(game.content_inventory().unwrap().slot(2).unwrap().count, 15);
+    }
+
+    #[test]
+    fn session_crafting_moves_items_and_commits_recipe_atomically() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:log").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
+
+        game.move_inventory_to_crafting(0, 4, 1, &content.items)
+            .unwrap();
+        assert!(game.content_inventory().unwrap().slot(0).is_none());
+        assert_eq!(
+            game.crafting_grid()[4].as_ref().unwrap().item.as_str(),
+            "rustoria:log"
+        );
+        let recipe = game.craft_one(&content.items).unwrap();
+        assert_eq!(recipe.key.as_str(), "rustoria:recipe_planks_from_log");
+        assert!(game.crafting_grid().iter().all(Option::is_none));
+        let output = game.content_inventory().unwrap().slot(0).unwrap();
+        assert_eq!(output.item.as_str(), "rustoria:planks");
+        assert_eq!(output.count, 4);
+    }
+
+    #[test]
+    fn crafting_recipe_preview_and_return_all_are_transactional() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:log").unwrap(),
+                2,
+                &content.items,
+            )
+            .unwrap();
+        game.move_inventory_to_crafting(0, 0, 1, &content.items)
+            .unwrap();
+        assert_eq!(
+            game.matching_crafting_recipe(&content.items)
+                .unwrap()
+                .key
+                .as_str(),
+            "rustoria:recipe_planks_from_log"
+        );
+        game.return_all_crafting_to_inventory(&content.items).unwrap();
+        assert!(game.crafting_grid().iter().all(Option::is_none));
+        assert_eq!(
+            game.content_inventory().unwrap().slot(0).unwrap().count,
+            2
+        );
+    }
+
+    #[test]
+    fn failed_session_craft_preserves_grid_and_inventory() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:log").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
+        game.move_inventory_to_crafting(0, 0, 1, &content.items)
+            .unwrap();
+        for slot in 0..CRAFTING_INVENTORY_SLOTS {
+            game.content_inventory_mut()
+                .unwrap()
+                .insert(
+                    ContentKey::new(format!("rustoria:test_item_{slot}")).unwrap(),
+                    64,
+                    64,
+                )
+                .unwrap();
+        }
+        let grid_before = game.crafting_grid().clone();
+        let inventory_before = game.content_inventory().unwrap().snapshot_slots();
+        assert_eq!(
+            game.craft_one(&content.items),
+            Err(ItemRegistryError::InventoryFull)
+        );
+        assert_eq!(game.crafting_grid(), &grid_before);
+        assert_eq!(
+            game.content_inventory().unwrap().snapshot_slots(),
+            inventory_before
+        );
+    }
+
+    #[test]
+    fn native_content_inventory_mining_is_authoritative_and_transactional() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.5, 1.0, 2.5));
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        chunk.set(1, 2, 4, Block::DIRT);
+        world.insert_chunk(chunk);
+
+        assert_eq!(
+            game.mine_target_content_in(
+                &mut world,
+                6.0,
+                &content.blocks,
+                &content.items,
+            ),
+            Ok(Block::DIRT)
+        );
+        assert_eq!(world.get_block(1, 2, 4), Some(Block::AIR));
+        assert!(game.inventory().slot(0).unwrap().is_empty());
+        let stack = game.content_inventory().unwrap().slot(0).unwrap();
+        assert_eq!(stack.item.as_str(), "rustoria:dirt");
+        assert_eq!(stack.count, 1);
+    }
+
+    #[test]
+    fn mining_ores_yields_registered_raw_resources() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.5, 1.0, 2.5));
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        chunk.set(1, 2, 4, Block::COAL_ORE);
+        world.insert_chunk(chunk);
+
+        assert_eq!(
+            game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items),
+            Ok(Block::COAL_ORE)
+        );
+        let drop = game.content_inventory().unwrap().slot(0).unwrap();
+        assert_eq!(drop.item.as_str(), "rustoria:raw_coal");
+        assert_eq!(drop.count, 1);
+        assert_eq!(world.get_block(1, 2, 4), Some(Block::AIR));
+    }
+
+    #[test]
+    fn content_player_save_round_trip_preserves_non_block_items() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(2.0, 4.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:stick").unwrap(),
+                7,
+                &content.items,
+            )
+            .unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .select_hotbar(2);
+
+        let bytes = game
+            .save_content_player_state(&content.blocks, &content.items)
+            .unwrap();
+        assert_eq!(u16::from_le_bytes([bytes[4], bytes[5]]), 4);
+
+        let mut restored = GameSession::new_without_world(Vec3::new(0.0, 1.0, 0.0));
+        restored
+            .load_content_player_state(&bytes, &content.items)
+            .unwrap();
+        assert_eq!(restored.selected_hotbar(), 2);
+        let stack = restored.content_inventory().unwrap().slot(0).unwrap();
+        assert_eq!(stack.item.as_str(), "rustoria:stick");
+        assert_eq!(stack.count, 7);
+    }
+
+    #[test]
+    fn session_uses_fixed_steps_and_accumulates_short_frames() {
+        let mut game = session();
+        game.tick(PlayerInput::default(), 1.0 / 120.0);
+        assert_eq!(game.tick_number(), 0);
+        game.tick(PlayerInput::default(), 1.0 / 120.0);
+        assert_eq!(game.tick_number(), 1);
+        game.tick(PlayerInput::default(), 1.0 / 30.0);
+        assert_eq!(game.tick_number(), 3);
+    }
+
+    #[test]
+    fn session_caps_simulation_catch_up_per_frame() {
+        let mut game = session();
+        game.tick(PlayerInput::default(), 10.0);
+        assert_eq!(
+            game.tick_number(),
+            crate::MAX_SIMULATION_STEPS_PER_FRAME as u64
+        );
+    }
+
+    #[test]
+    fn dead_player_cannot_advance_gameplay_until_respawn() {
+        let mut game = session();
+        game.survival_mut().apply_damage(20);
+        let before_player = game.player();
+        let before_tick = game.tick_number();
+        game.tick(PlayerInput::default(), 1.0);
+        assert_eq!(game.player(), before_player);
+        assert_eq!(game.tick_number(), before_tick);
+        assert_eq!(game.mine_target(5.0), Err(InteractionError::PlayerDead));
+        assert_eq!(game.place_selected(5.0), Err(InteractionError::PlayerDead));
+        assert!(game.respawn(Vec3::new(8.5, 3.0, 8.5)));
+        assert!(game.survival().is_alive());
+        assert_eq!(game.player().position, Vec3::new(8.5, 3.0, 8.5));
+        assert!(game.inventory().slot(0).unwrap().is_empty());
+        assert!(!game.respawn(Vec3::new(0.5, 2.0, 0.5)));
+    }
+
+    #[test]
+    fn session_ticks_and_mines_targeted_block() {
+        let mut game = session();
+        assert_eq!(game.target_block(5.0).unwrap().position, [1, 2, 4]);
+        assert_eq!(game.mine_target(5.0), Ok(Block::DIRT));
+        assert_eq!(game.world().get_block(1, 2, 4), Some(Block::AIR));
+        assert_eq!(game.inventory.slot(0).unwrap().block, Block::DIRT);
+    }
+
+    #[test]
+    fn atomic_snapshot_contains_world_and_decodable_player_state() {
+        let game = session();
+        let metadata =
+            rustoria_world::WorldMetadata::new(42, rustoria_world::TerrainConfig::default())
+                .unwrap();
+        let snapshot = game.build_atomic_save_snapshot(&metadata).unwrap();
+        assert_eq!(snapshot.chunks.len(), 1);
+        let saved = PlayerSave::decode(snapshot.player.as_deref().unwrap()).unwrap();
+        assert_eq!(saved.player, game.player());
+        assert_eq!(
+            saved.inventory.snapshot_slots(),
+            game.inventory().snapshot_slots()
+        );
+        assert_eq!(saved.tick, game.tick_number());
+    }
+
+    #[test]
+    fn session_migration_bridge_encodes_block_inventory_as_v4_content_items() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = session();
+        game.inventory_mut().insert(Block::STONE, 12).unwrap();
+        game.inventory_mut().select_hotbar(2);
+        game.survival_mut().apply_damage(3);
+
+        let migrated = game
+            .migrate_block_inventory_to_content_save(&content.blocks, &content.items)
+            .unwrap();
+        let bytes = migrated.encode().unwrap();
+        assert_eq!(
+            u16::from_le_bytes([bytes[4], bytes[5]]),
+            ContentPlayerSave::VERSION
+        );
+        let restored = ContentPlayerSave::decode(&bytes, &content.items).unwrap();
+        assert_eq!(restored.player, game.player());
+        assert_eq!(restored.tick, game.tick_number());
+        assert_eq!(restored.survival, *game.survival());
+        assert_eq!(restored.inventory.selected_hotbar(), 2);
+        let stack = restored.inventory.slot(0).unwrap();
+        assert_eq!(stack.item.as_str(), "rustoria:stone");
+        assert_eq!(stack.count, 12);
+        // The conversion is deliberately non-mutating until the v4 runtime path exists.
+        assert_eq!(game.inventory().slot(0).unwrap().block, Block::STONE);
+        assert_eq!(game.inventory().slot(0).unwrap().count, 12);
+    }
+
+    #[test]
+    fn session_migration_bridge_rejects_unbound_legacy_blocks() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = session();
+        game.inventory_mut().insert(Block(777), 1).unwrap();
+        assert!(matches!(
+            game.migrate_block_inventory_to_content_save(&content.blocks, &content.items),
+            Err(PlayerSaveError::InvalidInventory)
+        ));
+        assert_eq!(game.inventory().slot(0).unwrap().block, Block(777));
+    }
+
+    #[test]
+    fn committed_stable_restore_rehydrates_world_and_player_from_one_generation() {
+        let registry = BlockRegistry::new();
+        let mut original = session();
+        original.inventory_mut().insert(Block::DIRT, 6).unwrap();
+        original.survival_mut().apply_damage(4);
+        let metadata = WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
+        let snapshot = original
+            .build_atomic_save_snapshot_stable(&metadata, &registry)
+            .unwrap();
+        let mut storage = SessionStorage::default();
+        rustoria_world::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
+
+        let (loaded_metadata, restored) =
+            GameSession::load_committed_stable(&mut storage, &registry).unwrap();
+        assert_eq!(loaded_metadata, metadata);
+        assert_eq!(restored.world().get_block(1, 2, 4), Some(Block::DIRT));
+        assert_eq!(restored.player(), original.player());
+        assert_eq!(
+            restored.inventory().snapshot_slots(),
+            original.inventory().snapshot_slots()
+        );
+        assert_eq!(restored.survival(), original.survival());
+    }
+
+    #[test]
+    fn stable_world_restore_uses_builtin_keys_independent_of_registration_order() {
+        let mut source_registry = BlockRegistry::new();
+        let ruby_key = rustoria_content_registry::ContentKey::new("rustoria:ruby").unwrap();
+        let sapphire_key = rustoria_content_registry::ContentKey::new("rustoria:sapphire").unwrap();
+        source_registry
+            .register_builtin_block(ruby_key.clone(), Block(10), true, true, 0)
+            .unwrap();
+        source_registry
+            .register_builtin_block(sapphire_key.clone(), Block(11), true, true, 0)
+            .unwrap();
+
+        let mut original = session();
+        original.world_mut().set_block(6, 12, 6, Block(10)).unwrap();
+        original.inventory_mut().insert(Block(10), 3).unwrap();
+        let metadata = WorldMetadata::default_for_seed(44);
+        let snapshot = original
+            .build_atomic_save_snapshot_stable(&metadata, &source_registry)
+            .unwrap();
+        let mut storage = SessionStorage::default();
+        rustoria_world::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
+
+        let mut target_registry = BlockRegistry::new();
+        target_registry
+            .register_builtin_block(sapphire_key, Block(11), true, true, 0)
+            .unwrap();
+        target_registry
+            .register_builtin_block(ruby_key, Block(10), true, true, 0)
+            .unwrap();
+
+        let (_, restored) =
+            GameSession::load_committed_stable(&mut storage, &target_registry).unwrap();
+        assert_eq!(restored.world().get_block(6, 12, 6), Some(Block(10)));
+        assert_eq!(restored.inventory().slot(0).unwrap().block, Block(10));
+        assert_eq!(restored.inventory().slot(0).unwrap().count, 3);
+    }
+
+    #[test]
+    fn legacy_world_with_external_numeric_ids_requires_explicit_mapping() {
+        let registry = BlockRegistry::new();
+        let legacy_block = Block(rustoria_content_registry::LEGACY_EXTERNAL_BLOCK_ID_START);
+        let mut original = session();
+        original
+            .world_mut()
+            .set_block(6, 12, 6, legacy_block)
+            .unwrap();
+        let metadata = WorldMetadata::default_for_seed(45);
+        let mut snapshot = WorldSnapshot::from_world(&metadata, original.world()).unwrap();
+        snapshot.player = Some(original.save_player_state().unwrap());
+        let mut storage = SessionStorage::default();
+        rustoria_world::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
+
+        assert!(matches!(
+            GameSession::load_committed_stable(&mut storage, &registry),
+            Err(CommittedSessionLoadError::StableChunk {
+                error: StableChunkError::MissingLegacyMapping(block_id),
+                ..
+            }) if block_id == legacy_block.0
+        ));
+    }
+
+    #[test]
+    fn explicit_legacy_mapping_migrates_external_ids_to_builtin_content() {
+        let legacy_ore = Block(rustoria_content_registry::LEGACY_EXTERNAL_BLOCK_ID_START);
+        let mut original = session();
+        original
+            .world_mut()
+            .set_block(6, 12, 6, legacy_ore)
+            .unwrap();
+        original.inventory_mut().insert(Block::DIRT, 5).unwrap();
+        original.inventory_mut().insert(legacy_ore, 2).unwrap();
+
+        let metadata = WorldMetadata::default_for_seed(46);
+        let mut snapshot = WorldSnapshot::from_world(&metadata, original.world()).unwrap();
+        snapshot.player = Some(original.save_player_state().unwrap());
+        let mut storage = SessionStorage::default();
+        rustoria_world::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
+
+        let mut target_registry = BlockRegistry::new();
+        let legacy_key = rustoria_content_registry::ContentKey::new("rustoria:old_ore").unwrap();
+        target_registry
+            .register_builtin_block(legacy_key.clone(), Block(10), true, true, 0)
+            .unwrap();
+        let mapping = [(legacy_ore, legacy_key)];
+
+        let (_, restored) = GameSession::load_committed_stable_with_legacy_mapping(
+            &mut storage,
+            &target_registry,
+            &mapping,
+        )
+        .unwrap();
+        assert_eq!(restored.world().get_block(6, 12, 6), Some(Block(10)));
+        assert_eq!(restored.inventory().slot(0).unwrap().block, Block::DIRT);
+        assert_eq!(restored.inventory().slot(0).unwrap().count, 5);
+        assert_eq!(restored.inventory().slot(1).unwrap().block, Block(10));
+        assert_eq!(restored.inventory().slot(1).unwrap().count, 2);
+    }
+
+    #[test]
+    fn committed_stable_restore_rejects_legacy_generation_without_player() {
+        let metadata = WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
+        let mut storage = SessionStorage::default();
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(ChunkPosition::default()));
+        let legacy = WorldSnapshot::from_world(&metadata, &world).unwrap();
+        rustoria_world::commit_snapshot(&mut storage, 1, &legacy).unwrap();
+
+        assert!(matches!(
+            GameSession::load_committed_stable(&mut storage, &BlockRegistry::new()),
+            Err(CommittedSessionLoadError::MissingPlayerSnapshot)
+        ));
+    }
+
+    #[test]
+    fn stable_atomic_snapshot_and_restore_use_same_content_registry() {
+        let registry = BlockRegistry::new();
+        let mut game = session();
+        game.inventory_mut().insert(Block::STONE, 9).unwrap();
+        let metadata = WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
+        let snapshot = game
+            .build_atomic_save_snapshot_stable(&metadata, &registry)
+            .unwrap();
+        let saved_bytes = snapshot.player.as_deref().unwrap();
+        assert_eq!(u16::from_le_bytes([saved_bytes[4], saved_bytes[5]]), 3);
+
+        let mut restored = session();
+        restored
+            .load_player_state_stable(saved_bytes, &registry)
+            .unwrap();
+        assert_eq!(restored.player(), game.player());
+        assert_eq!(restored.inventory().slot(0), game.inventory().slot(0));
+        assert_eq!(restored.tick_number(), game.tick_number());
+    }
+
+    #[test]
+    fn stable_restore_failure_does_not_mutate_live_session() {
+        let mut source_registry = BlockRegistry::new();
+        let mut source = session();
+        let block = Block(10);
+        source_registry
+            .register_builtin_block(
+                rustoria_content_registry::ContentKey::new("rustoria:missing").unwrap(),
+                block,
+                true,
+                true,
+                0,
+            )
+            .unwrap();
+        source.inventory_mut().insert(block, 1).unwrap();
+        let bytes = PlayerSave::new(
+            source.player(),
+            source.inventory().clone(),
+            source.tick_number(),
+        )
+        .encode_stable(&source_registry)
+        .unwrap();
+
+        let target_registry = BlockRegistry::new();
+        let mut target = session();
+        let before_player = target.player();
+        let before_inventory = target.inventory().snapshot_slots();
+        assert!(matches!(
+            target.load_player_state_stable(&bytes, &target_registry),
+            Err(InteractionError::Save(PlayerSaveError::StableInventory(
+                rustoria_content_registry::stable_inventory::StableInventoryError::UnknownContentKey
+            )))
+        ));
+        assert_eq!(target.player(), before_player);
+        assert_eq!(target.inventory().snapshot_slots(), before_inventory);
+    }
+
+    #[test]
+    fn player_and_survival_state_round_trip_through_session() {
+        let mut game = session();
+        game.survival_mut().apply_damage(5);
+        game.survival_mut().consume_food(3, 2.0).unwrap();
+        let bytes = game.save_player_state().unwrap();
+        let mut restored = session();
+        restored.load_player_state(&bytes).unwrap();
+        assert_eq!(restored.survival(), game.survival());
+        assert_eq!(restored.player(), game.player());
+    }
+
+    #[test]
+    fn invalid_player_save_does_not_mutate_session() {
+        let mut game = session();
+        let before_player = game.player();
+        let before_tick = game.tick_number();
+        let before_survival = *game.survival();
+        assert!(matches!(
+            game.load_player_state(b"bad"),
+            Err(InteractionError::Save(_))
+        ));
+        assert_eq!(game.player(), before_player);
+        assert_eq!(game.tick_number(), before_tick);
+        assert_eq!(*game.survival(), before_survival);
+    }
+
+    #[test]
+    fn mining_with_external_world_updates_runtime_world_and_inventory() {
+        let mut game = session();
+        let mut authoritative = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        chunk.set(1, 2, 4, Block::DIRT);
+        authoritative.insert_chunk(chunk);
+
+        assert_eq!(
+            game.mine_target_in(&mut authoritative, 5.0),
+            Ok(Block::DIRT)
+        );
+        assert_eq!(authoritative.get_block(1, 2, 4), Some(Block::AIR));
+        assert_eq!(game.inventory().slot(0).unwrap().count, 1);
+    }
+
+    #[test]
+    fn placing_with_external_world_consumes_inventory_after_runtime_edit() {
+        let mut game = session();
+        game.inventory_mut().insert(Block::DIRT, 1).unwrap();
+        game.player.position.x = 1.0;
+        let mut authoritative = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        chunk.set(1, 2, 4, Block::STONE);
+        authoritative.insert_chunk(chunk);
+
+        assert_eq!(
+            game.place_selected_in(&mut authoritative, 5.0),
+            Ok([1, 2, 3])
+        );
+        assert_eq!(authoritative.get_block(1, 2, 3), Some(Block::DIRT));
+        assert!(game.inventory().selected_stack().is_empty());
+    }
+
+    #[test]
+    fn placing_selected_block_consumes_one_item() {
+        let mut game = session();
+        assert_eq!(game.mine_target(5.0), Ok(Block::DIRT));
+        // Restore a solid backing face so the mined cell is the placement target.
+        game.world_mut().set_block(1, 2, 4, Block::STONE).unwrap();
+        // Move the player clear of the placement cell.
+        game.player.position.x = 1.0;
+        let placed = game.place_selected(5.0).unwrap();
+        assert_eq!(placed, [1, 2, 3]);
+        assert_eq!(game.world().get_block(1, 2, 3), Some(Block::DIRT));
+        assert!(game.inventory.selected_stack().is_empty());
+    }
+}
