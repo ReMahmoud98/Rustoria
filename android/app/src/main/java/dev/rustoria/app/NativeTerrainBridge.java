@@ -11,7 +11,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private long handle;
     private final HashSet<Long> activeSaveTickets = new HashSet<>();
     private final java.nio.ByteBuffer gameplayState = java.nio.ByteBuffer
-            .allocateDirect(67 * Float.BYTES).order(java.nio.ByteOrder.nativeOrder());
+            .allocateDirect(95 * Float.BYTES).order(java.nio.ByteOrder.nativeOrder());
 
     static {
         System.loadLibrary("rustoria_engine");
@@ -530,7 +530,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeCompleteSave(requireHandle(), ticket, succeeded);
     }
 
-    /** Advances built-in Rust gameplay and fills the reusable 67-float state buffer. */
+    /** Advances built-in Rust gameplay and fills the reusable 95-float state buffer. */
     public synchronized boolean setHudActionState(int actionId, boolean pressed) {
         requireOwnerThread();
         return nativeSetHudActionState(requireHandle(), actionId, pressed);
