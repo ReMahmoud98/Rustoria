@@ -10,7 +10,7 @@ use jni::JNIEnv;
 use rustoria_content_registry::BaseGameContent;
 use rustoria_world::{
     commit_snapshot, load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage,
-    StreamingConfig, TerrainConfig, World, WorldFile, WorldMetadata, WorldSaveSnapshot,
+    TerrainConfig, World, WorldFile, WorldMetadata, WorldSaveSnapshot,
     WorldSession, WorldStorage, MAX_LOADED_CHUNKS,
 };
 
@@ -450,9 +450,7 @@ pub(crate) fn load_or_create_native_session<'local>(
     if !has_manifest {
         let legacy = WorldSession::open_or_create(&mut backend, seed)
             .map_err(|error| format!("{error:?}"))?;
-        return Ok(NativeTerrainSession::from_session(
-            legacy,
-        ));
+        return Ok(NativeTerrainSession::from_session(legacy));
     }
 
     match NativeTerrainSession::load_committed_stable(&mut backend, &BaseGameContent::new().blocks)
@@ -465,10 +463,7 @@ pub(crate) fn load_or_create_native_session<'local>(
             // Keep their world and legacy player metadata intact rather than
             // treating the save as corrupt or replacing it with a new world.
             let legacy = WorldSession::load(&mut backend).map_err(|error| format!("{error:?}"))?;
-            Ok(NativeTerrainSession::from_session(
-                legacy,
-                StreamingConfig::default(),
-            ))
+            Ok(NativeTerrainSession::from_session(legacy))
         }
         Err(error) => Err(format!("{error:?}")),
     }
