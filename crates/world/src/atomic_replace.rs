@@ -8,8 +8,7 @@ pub trait AtomicReplaceOperations {
     type Document: Clone;
 
     fn find(&mut self, name: &str) -> Result<Option<Self::Document>, String>;
-    fn validate(&mut self, document: &Self::Document, logical_name: &str)
-        -> Result<(), String>;
+    fn validate(&mut self, document: &Self::Document, logical_name: &str) -> Result<(), String>;
     fn create_and_write(
         &mut self,
         name: &str,
