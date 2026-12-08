@@ -49,10 +49,15 @@ pub fn decode_session_bundle(bytes: &[u8]) -> Result<(Vec<u8>, Option<Vec<u8>>),
     }
     let player_len = read_u32(bytes, 8) as usize;
     let entity_len = read_u32(bytes, 12) as usize;
-    if player_len == 0 || player_len > MAX_PLAYER_BYTES || entity_len == 0 || entity_len > MAX_ENTITY_BYTES {
+    if player_len == 0
+        || player_len > MAX_PLAYER_BYTES
+        || entity_len == 0
+        || entity_len > MAX_ENTITY_BYTES
+    {
         return Err(EntitySaveError::InvalidLength);
     }
-    let expected = HEADER.checked_add(player_len)
+    let expected = HEADER
+        .checked_add(player_len)
         .and_then(|size| size.checked_add(entity_len))
         .and_then(|size| size.checked_add(TRAILER))
         .ok_or(EntitySaveError::InvalidLength)?;
@@ -74,10 +79,18 @@ fn read_u16(bytes: &[u8], offset: usize) -> u16 {
     u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
 }
 fn read_u32(bytes: &[u8], offset: usize) -> u32 {
-    u32::from_le_bytes(bytes[offset..offset + 4].try_into().expect("bounded header"))
+    u32::from_le_bytes(
+        bytes[offset..offset + 4]
+            .try_into()
+            .expect("bounded header"),
+    )
 }
 fn read_u64(bytes: &[u8], offset: usize) -> u64 {
-    u64::from_le_bytes(bytes[offset..offset + 8].try_into().expect("bounded checksum"))
+    u64::from_le_bytes(
+        bytes[offset..offset + 8]
+            .try_into()
+            .expect("bounded checksum"),
+    )
 }
 fn digest64(bytes: &[u8]) -> u64 {
     let mut hash = 0xcbf29ce484222325_u64;
