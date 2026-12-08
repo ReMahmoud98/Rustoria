@@ -9,8 +9,8 @@ pub use frame_metrics::{FrameMetrics, FrameTimeWindow};
 pub use rustoria_renderer as renderer;
 pub use rustoria_world as world;
 
-pub mod frame_budget;
 pub mod app_shell;
+pub mod frame_budget;
 pub mod frame_metrics;
 pub mod frame_pacing;
 mod generation_worker_pool;
