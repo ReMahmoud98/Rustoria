@@ -335,3 +335,19 @@ Do not create a second authoritative `World`, discard either persistence format,
 - [x] Added the JNI declaration and ARMv7/x86_64 export guards.
 - [ ] Run the push CI checks and address any failures before taking the next migration step.
 - SAF document-provider traversal remains platform glue; catalogue filtering policy now belongs to Rust.
+
+
+## Mainline detailed audit — 2026-12-08
+
+- [x] Reviewed the Rust workspace, Android source boundaries, build/CI configuration, persistence protocol, gameplay session, renderer, and current product documents.
+- [x] Fixed Android SAF rejection of generation player files by adding the missing 4,096-byte maximum and JVM regression tests.
+- [x] Added a gameplay mutation revision so paused inventory/crafting changes during an in-flight save request a follow-up commit even when the simulation tick does not advance.
+- [x] Aligned stable chunk and aggregate snapshot limits with the authoritative world transaction and Android SAF bounds.
+- [x] Moved world ID creation into Rust and guarded its JNI export on ARMv7/x86_64.
+- [x] Preflight legacy world chunk count against the mobile 96-chunk runtime budget before loading it.
+- [ ] Implement safe generation garbage collection with pinned-manifest/active-reader guarantees.
+- [ ] Migrate Java atomic replacement and logical file-name/size policy into Rust.
+- [ ] Continue the Rust-owned UI/render migration; `GlesPreviewActivity.java` remains a mixed platform/renderer file.
+- [ ] Run the opt-in connected Android instrumentation job and physical ARMv7 device acceptance.
+
+Detailed findings and remaining risks: `docs/MAINLINE_AUDIT_2026-12-08.md`.
