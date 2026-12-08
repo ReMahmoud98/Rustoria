@@ -379,6 +379,18 @@ impl WorldSession {
         self.snapshot_dirty || self.world.dirty_chunk_count() > 0
     }
 
+    /// Installs a fully decoded committed world into a newly created session.
+    /// This is reserved for the native runtime restore path; existing session
+    /// contents are never overwritten.
+    pub fn restore_world(&mut self, world: World) -> bool {
+        if self.closed || self.world.chunk_count() != 0 || world.chunk_count() > MAX_SNAPSHOT_CHUNKS {
+            return false;
+        }
+        self.world = world;
+        self.mark_snapshot_dirty();
+        true
+    }
+
     pub fn insert_chunk(&mut self, chunk: Chunk) -> Result<(), WorldSessionError<()>> {
         self.insert_chunk_with_impact(chunk).map(|_| ())
     }
