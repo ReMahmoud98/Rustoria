@@ -233,7 +233,7 @@ impl EntityManager {
     /// Restores only a fully validated payload. No partially decoded state is
     /// exposed if a length, ID, entity field, or version check fails.
     pub fn decode_save(bytes: &[u8]) -> Result<Self, EntitySaveError> {
-        if bytes.len() < ENTITY_SAVE_HEADER_SIZE || bytes.get(..4) != Some(&ENTITY_SAVE_MAGIC) {
+        if bytes.len() < ENTITY_SAVE_HEADER_SIZE || bytes.get(..4) != Some(&ENTITY_SAVE_MAGIC[..]) {
             return Err(EntitySaveError::InvalidHeader);
         }
         let version = u16::from_le_bytes([bytes[4], bytes[5]]);
@@ -892,6 +892,86 @@ mod tests {
         assert!(moved.velocity.z > 0.0);
         assert_eq!(entities.damage_entity(near, 10), Some(0));
         assert!(entities.target_entity(player, 6.0).is_some());
+    }
+
+    #[test]
+    fn entity_state_round_trip_preserves_population_seed_ids_and_motion() {
+        let mut entities = EntityManager::new(0x5255_5354);
+        let cow = entities.spawn(EntityKind::Cow, Vec3::new(3.5, 1.0, 4.5)).unwrap();
+        let zombie = entities.spawn(EntityKind::Zombie, Vec3::new(9.5, 1.0, 8.5)).unwrap();
+        entities.damage_entity(cow, 2);
+        entities.knockback_entity(zombie, Vec3::new(8.0, 1.0, 8.0), 3.0, 1.0);
+        let expected: Vec<_> = entities.snapshots().collect();
+
+        let encoded = entities.encode_save().unwrap();
+        let restored = EntityManager::decode_save(&encoded).unwrap();
+
+        assert_eq!(restored.world_seed, entities.world_seed);
+        assert_eq!(restored.next_id, entities.next_id);
+        assert_eq!(restored.simulation_tick, entities.simulation_tick);
+        assert_eq!(restored.snapshots().collect::<Vec<_>>(), expected);
+        assert_eq!(
+            restored.spawn(EntityKind::Sheep, Vec3::new(5.0, 1.0, 5.0)),
+            Ok(EntityId(3))
+        );
+    }
+
+    #[test]
+    fn entity_state_decoder_rejects_bad_header_length_ids_and_entity_fields() {
+        let mut entities = EntityManager::new(4);
+        entities.spawn(EntityKind::Cow, Vec3::new(3.0, 1.0, 3.0)).unwrap();
+        let encoded = entities.encode_save().unwrap();
+
+        let mut bad_header = encoded.clone();
+        bad_header[0] = b'X';
+        assert_eq!(
+            EntityManager::decode_save(&bad_header).err(),
+            Some(EntitySaveError::InvalidHeader)
+        );
+
+        assert_eq!(
+            EntityManager::decode_save(&encoded[..encoded.len() - 1]).err(),
+            Some(EntitySaveError::InvalidLength)
+        );
+
+        let mut invalid_kind = encoded.clone();
+        invalid_kind[ENTITY_SAVE_HEADER_SIZE + 8] = 99;
+        assert_eq!(
+            EntityManager::decode_save(&invalid_kind).err(),
+            Some(EntitySaveError::InvalidEntity)
+        );
+
+        let mut invalid_position = encoded.clone();
+        let position_x = ENTITY_SAVE_HEADER_SIZE + 12;
+        invalid_position[position_x..position_x + 4].copy_from_slice(&f32::NAN.to_le_bytes());
+        assert_eq!(
+            EntityManager::decode_save(&invalid_position).err(),
+            Some(EntitySaveError::InvalidEntity)
+        );
+    }
+
+    #[test]
+    fn entity_state_decoder_rejects_duplicate_ids_and_non_monotonic_next_id() {
+        let mut entities = EntityManager::new(5);
+        entities.spawn(EntityKind::Cow, Vec3::new(2.0, 1.0, 2.0)).unwrap();
+        entities.spawn(EntityKind::Sheep, Vec3::new(3.0, 1.0, 3.0)).unwrap();
+        let encoded = entities.encode_save().unwrap();
+
+        let mut duplicate = encoded.clone();
+        let first_id = duplicate[ENTITY_SAVE_HEADER_SIZE..ENTITY_SAVE_HEADER_SIZE + 8].to_vec();
+        let second_id = ENTITY_SAVE_HEADER_SIZE + ENTITY_SAVE_ENTRY_SIZE;
+        duplicate[second_id..second_id + 8].copy_from_slice(&first_id);
+        assert_eq!(
+            EntityManager::decode_save(&duplicate).err(),
+            Some(EntitySaveError::DuplicateEntityId)
+        );
+
+        let mut stale_next_id = encoded;
+        stale_next_id[16..24].copy_from_slice(&1u64.to_le_bytes());
+        assert_eq!(
+            EntityManager::decode_save(&stale_next_id).err(),
+            Some(EntitySaveError::InvalidIdSpace)
+        );
     }
 
 }
