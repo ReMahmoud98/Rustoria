@@ -39,7 +39,7 @@ use rustoria_world::{ChunkPosition, TerrainGenerator};
 mod android_storage;
 
 #[cfg(target_os = "android")]
-use jni::objects::{JByteBuffer, JClass, JFloatArray, JIntArray, JObject, JString};
+use jni::objects::{JByteBuffer, JClass, JFloatArray, JIntArray, JObject, JObjectArray, JString};
 #[cfg(target_os = "android")]
 use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray, jstring};
 #[cfg(target_os = "android")]
@@ -329,6 +329,71 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellCurrentSect
         return -1;
     };
     state.current_section_id() as jint
+}
+
+/// Returns the maximum number of directory entries accepted from an Android provider.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMaxWorldCatalogueEntries(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jint {
+    world_catalogue::MAX_WORLD_CATALOGUE_ENTRIES as jint
+}
+
+/// Filters, sorts, and duplicate-checks world IDs using Rust-owned catalogue policy.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSortWorldIds(
+    mut env: JNIEnv,
+    _class: JClass,
+    ids: JObjectArray,
+) -> jni::sys::jobjectArray {
+    if ids.is_null() {
+        return std::ptr::null_mut();
+    }
+    let Ok(length) = env.get_array_length(&ids) else {
+        return std::ptr::null_mut();
+    };
+    if length < 0 || length as usize > world_catalogue::MAX_WORLD_CATALOGUE_ENTRIES {
+        return std::ptr::null_mut();
+    }
+    let mut values = Vec::with_capacity(length as usize);
+    for index in 0..length {
+        let Ok(object) = env.get_object_array_element(&ids, index) else {
+            return std::ptr::null_mut();
+        };
+        if object.is_null() {
+            continue;
+        }
+        let value = JString::from(object);
+        let Ok(value) = env.get_string(&value) else {
+            return std::ptr::null_mut();
+        };
+        values.push(value.to_string_lossy().into_owned());
+    }
+    let Ok(sorted) = world_catalogue::sort_world_ids(values) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(output) = env.new_object_array(
+        sorted.len() as jint,
+        "java/lang/String",
+        JObject::null(),
+    ) else {
+        return std::ptr::null_mut();
+    };
+    for (index, value) in sorted.into_iter().enumerate() {
+        let Ok(value) = env.new_string(value) else {
+            return std::ptr::null_mut();
+        };
+        if env
+            .set_object_array_element(&output, index as jint, value)
+            .is_err()
+        {
+            return std::ptr::null_mut();
+        }
+    }
+    output.into_raw()
 }
 
 /// Creates a new world catalogue identifier using Rust-owned uniqueness policy.
