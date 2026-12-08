@@ -195,3 +195,9 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Removed the Android hard-coded look sensitivity multiplier; the activity forwards raw look deltas.
 - Moved the equivalent effective sensitivity into Rust `TouchSettings`, including the invalid-value fallback, and added a regression assertion for the mapped yaw delta.
 - Android still owns pointer IDs, gesture recognition, and density-based touch geometry; Rust owns clamping, sensitivity, world-input gating, and interaction intent.
+
+## GLES frame and touch gesture policy follow-up — 2026-12-08
+
+- The latest renderer update moves GLES context initialization, depth-test enable, clear color, viewport validation/setup, and color/depth clearing behind Rust GLES entry points. Android now forwards GLSurfaceView callbacks rather than calling GLES directly for these operations.
+- Touch movement-zone ratio, dp radius, and tap threshold are now supplied by a Rust-owned `TouchGesturePolicy` JNI snapshot. Android retains pointer-ID capture and density conversion only; Rust owns look sensitivity and gameplay input mapping.
+- The JNI export for `nativeTouchGesturePolicy` was restored after a concurrent mainline renderer commit replaced the same engine source region. The latest source has been rechecked; its CI run remains pending.
