@@ -8,8 +8,9 @@ use crate::{NativeGameplaySaveTicket, NativeTerrainSession, MAX_MOBILE_LOADED_CH
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
 use rustoria_content_registry::BaseGameContent;
+use rustoria_world::atomic_replace::AtomicReplaceOperations;
 use rustoria_world::{
-    commit_snapshot, load_world, save_world, AtomicReplaceOperations, Block, Chunk, ChunkPosition,
+    commit_snapshot, load_world, save_world, Block, Chunk, ChunkPosition,
     GenerationWorldStorage, TerrainConfig, World, WorldFile, WorldMetadata, WorldSaveSnapshot,
     WorldSession, WorldStorage, MAX_LOADED_CHUNKS,
 };
