@@ -35,6 +35,9 @@ public final class MainActivity extends Activity {
     private static final String STORAGE_TREE_URI = "tree_uri";
 
     private static native int nativeSmoke();
+    private static native int nativeShellNavigate(int sectionId);
+    private static native boolean nativeShellSetDrawerOpen(boolean open);
+    private static native int nativeShellCurrentSection();
     private static native int nativeStorageRoundTrip(WorldDocumentStorage storage);
     private static native int nativeGenerationStorageRoundTrip(WorldDocumentStorage storage);
 
@@ -117,13 +120,13 @@ public final class MainActivity extends Activity {
         drawerPanel.setVisibility(View.GONE);
         drawerPanel.addView(text("RUSTORIA", 20, TEXT, true));
         drawerPanel.addView(text("NAVIGATION", 10, ACCENT, true));
-        addDrawerItem("Home", "home");
-        addDrawerItem("Play Rustoria", "play");
-        addDrawerItem("Worlds", "worlds");
-        addDrawerItem("Storage", "storage");
-        addDrawerItem("Multiplayer", "multiplayer");
-        addDrawerItem("Settings", "settings");
-        addDrawerItem("Engine status", "engine");
+        addDrawerItem("Home", 0);
+        addDrawerItem("Play Rustoria", 1);
+        addDrawerItem("Worlds", 2);
+        addDrawerItem("Storage", 3);
+        addDrawerItem("Multiplayer", 4);
+        addDrawerItem("Settings", 5);
+        addDrawerItem("Engine status", 6);
         TextView note = text("Rust world simulation, inventory, crafting, and rendering are connected as an early prototype.", 11, MUTED, false);
         note.setPadding(0, dp(20), 0, 0);
         drawerPanel.addView(note);
@@ -132,7 +135,7 @@ public final class MainActivity extends Activity {
         return root;
     }
 
-    private void addDrawerItem(String label, String section) {
+    private void addDrawerItem(String label, int sectionId) {
         Button item = new Button(this);
         item.setText(label);
         item.setAllCaps(false);
@@ -144,32 +147,36 @@ public final class MainActivity extends Activity {
         params.topMargin = dp(8);
         drawerPanel.addView(item, params);
         item.setOnClickListener(view -> {
-            showSection(section);
+            showSection(sectionId);
             closeDrawer();
         });
     }
 
     private void openDrawer() {
         if (drawerPanel == null || drawerScrim == null) return;
+        if (engineLoaded && !nativeShellSetDrawerOpen(true)) return;
         drawerScrim.setVisibility(View.VISIBLE);
         drawerPanel.setVisibility(View.VISIBLE);
     }
 
     private void closeDrawer() {
         if (drawerPanel == null || drawerScrim == null) return;
+        if (engineLoaded) nativeShellSetDrawerOpen(false);
         drawerPanel.setVisibility(View.GONE);
         drawerScrim.setVisibility(View.GONE);
     }
 
-    private void showSection(String section) {
+    private void showSection(int requestedSectionId) {
         if (appContent == null) return;
+        int sectionId = engineLoaded ? nativeShellNavigate(requestedSectionId) : requestedSectionId;
+        if (sectionId < 0 || sectionId > 6) sectionId = 0;
         appContent.removeAllViews();
-        View page = "home".equals(section) ? buildHomeScreen() : buildSectionScreen(section);
+        View page = sectionId == 0 ? buildHomeScreen() : buildSectionScreen(sectionId);
         appContent.addView(page, new FrameLayout.LayoutParams(-1, -1));
-        if ("storage".equals(section)) refreshStorageStatus();
+        if (sectionId == 3) refreshStorageStatus();
     }
 
-    private View buildSectionScreen(String section) {
+    private View buildSectionScreen(int sectionId) {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(BG);
@@ -177,7 +184,7 @@ public final class MainActivity extends Activity {
         page.setOrientation(LinearLayout.VERTICAL);
         page.setPadding(dp(22), dp(24), dp(22), dp(28));
         scroll.addView(page);
-        if ("play".equals(section)) {
+        if (sectionId == 1) {
             page.addView(text("PLAY", 11, ACCENT, true));
             page.addView(text("Rustoria world", 28, TEXT, true));
             addSectionText(page, "Rustoria is an independent voxel sandbox. Its Rust world, player simulation, inventory, crafting, and GLES renderer are connected as an early playable prototype.");
@@ -185,11 +192,11 @@ public final class MainActivity extends Activity {
             Button launch = sectionButton("Open Rustoria worlds", true);
             launch.setOnClickListener(view -> startActivity(new Intent(this, WorldPickerActivity.class)));
             page.addView(launch, sectionButtonParams());
-        } else if ("worlds".equals(section)) {
+        } else if (sectionId == 2) {
             page.addView(text("WORLDS", 11, ACCENT, true));
             page.addView(text("World catalogue", 25, TEXT, true));
             addSectionText(page, "Create, browse, or resume saved Rustoria worlds. The current renderer and player loop are an early prototype; stability and content coverage are still being expanded.");
-        } else if ("storage".equals(section)) {
+        } else if (sectionId == 3) {
             page.addView(text("STORAGE", 11, ACCENT, true));
             page.addView(text("Game files and worlds", 25, TEXT, true));
             storageStatus = text("Checking shared storage…", 13, MUTED, false);
@@ -201,15 +208,15 @@ public final class MainActivity extends Activity {
             Button test = sectionButton("Test Rust ↔ Android storage", false);
             test.setOnClickListener(view -> runStorageBridgeTest());
             page.addView(test, sectionButtonParams());
-        } else if ("multiplayer".equals(section)) {
+        } else if (sectionId == 4) {
             page.addView(text("MULTIPLAYER", 11, ACCENT, true));
             page.addView(text("Local network play", 25, TEXT, true));
             addSectionText(page, "LAN discovery, hosting, and joining are not implemented yet. Multiplayer follows world-session and save-lifecycle stabilization.");
-        } else if ("settings".equals(section)) {
+        } else if (sectionId == 5) {
             page.addView(text("SETTINGS", 11, ACCENT, true));
             page.addView(text("Game preferences", 25, TEXT, true));
             addSectionText(page, "Settings will appear here when each option is connected to a real runtime behavior. No non-functional performance switches are exposed.");
-        } else if ("engine".equals(section)) {
+        } else if (sectionId == 6) {
             page.addView(text("ENGINE", 11, ACCENT, true));
             page.addView(text(engineLoaded ? "Rust engine connected" : "Engine needs attention", 25, TEXT, true));
             addSectionText(page, engineStatus);
@@ -307,7 +314,7 @@ public final class MainActivity extends Activity {
         playInfoParams.topMargin = dp(8);
         playCard.addView(playInfo, playInfoParams);
         Button playNow = sectionButton("Play Rustoria", true);
-        playNow.setOnClickListener(view -> showSection("play"));
+        playNow.setOnClickListener(view -> showSection(1));
         playCard.addView(playNow, sectionButtonParams());
 
         LinearLayout engineCard = card();

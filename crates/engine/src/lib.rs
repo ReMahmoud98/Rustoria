@@ -1,8 +1,8 @@
-//! Rustoria's small top-level engine facade.
+//! Rustoria's top-level Rust engine and application-state facade.
 //!
-//! This crate intentionally starts with no platform or graphics dependencies.
-//! Android lifecycle and a concrete GPU backend will be added after the
-//! ARMv7 toolchain and device capabilities are validated.
+//! Gameplay, world simulation, input mapping, navigation state and session
+//! orchestration are authoritative in Rust. Android-specific JNI and SAF
+//! adapters forward platform events and storage operations at the OS boundary.
 
 pub use frame_budget::{FrameBudgetController, FrameWorkBudget};
 pub use frame_metrics::{FrameMetrics, FrameTimeWindow};
@@ -11,6 +11,7 @@ pub use rustoria_world as world;
 
 pub mod frame_budget;
 pub mod frame_metrics;
+pub mod app_shell;
 pub mod frame_pacing;
 mod generation_worker_pool;
 pub mod mesh_jobs;
@@ -43,7 +44,7 @@ use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
 #[cfg(target_os = "android")]
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 /// Runs a native save/load round trip through the Java SAF document adapter.
 /// This is a diagnostic integration entry point; it writes only to the
@@ -276,6 +277,46 @@ pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");
 #[no_mangle]
 pub extern "C" fn rustoria_android_smoke_value() -> u32 {
     0x5253_5452
+}
+
+/// Process-wide Rust owner for the Android-rendered application shell.
+#[cfg(target_os = "android")]
+static APP_SHELL_STATE: OnceLock<Mutex<app_shell::AppShellState>> = OnceLock::new();
+
+#[cfg(target_os = "android")]
+fn app_shell_state() -> &'static Mutex<app_shell::AppShellState> {
+    APP_SHELL_STATE.get_or_init(|| Mutex::new(app_shell::AppShellState::default()))
+}
+
+/// Navigates to a stable section ID. Invalid IDs are rejected without mutation.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellNavigate(
+    _env: JNIEnv, _class: JClass, section_id: jint,
+) -> jint {
+    let Ok(mut state) = app_shell_state().lock() else { return -1; };
+    state.navigate_id(section_id).unwrap_or(-1) as jint
+}
+
+/// Sets the Rust-owned navigation drawer visibility.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellSetDrawerOpen(
+    _env: JNIEnv, _class: JClass, open: jboolean,
+) -> jboolean {
+    let Ok(mut state) = app_shell_state().lock() else { return 0; };
+    state.set_drawer_open(open != 0);
+    1
+}
+
+/// Returns the current Rust-owned application section ID.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellCurrentSection(
+    _env: JNIEnv, _class: JClass,
+) -> jint {
+    let Ok(state) = app_shell_state().lock() else { return -1; };
+    state.current_section_id() as jint
 }
 
 /// JNI entry point called by the minimal Android shell.
