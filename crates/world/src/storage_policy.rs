@@ -9,6 +9,7 @@ use crate::{
     WORLD_MANIFEST_TRAILER_SIZE, WORLD_MANIFEST_V1_HEADER_SIZE,
 };
 
+pub const MAX_GENERATION_CLEANUP_FILES: usize = 8_192;
 pub const MAX_LEGACY_CHUNK_LISTING_ENTRIES: usize = 1_024;
 pub const MAX_WORLD_METADATA_FILE_BYTES: usize = 512;
 pub const MAX_WORLD_CHUNK_FILE_BYTES: usize = crate::chunk_codec::MAX_STABLE_CHUNK_ENCODED_SIZE;
@@ -70,6 +71,56 @@ fn valid_generation(value: &str) -> bool {
         && value
             .parse::<u64>()
             .is_ok_and(|generation| generation > 0 && generation <= i64::MAX as u64)
+}
+
+/// Plans deletion of generation files while preserving the committed and previous generation.
+pub fn obsolete_generation_files(
+    names: Vec<String>,
+    committed_generation: u64,
+) -> Result<Vec<String>, GenerationCleanupError> {
+    if committed_generation == 0 || committed_generation > i64::MAX as u64 {
+        return Err(GenerationCleanupError::InvalidCommittedGeneration);
+    }
+    if names.len() > MAX_GENERATION_CLEANUP_FILES {
+        return Err(GenerationCleanupError::TooManyFiles);
+    }
+    let previous_generation = committed_generation.checked_sub(1);
+    let mut seen = std::collections::BTreeSet::new();
+    let mut obsolete = Vec::new();
+    for name in names {
+        let Some(generation) = generation_from_file_name(&name) else {
+            continue;
+        };
+        if !seen.insert(name.clone()) {
+            return Err(GenerationCleanupError::DuplicateFileName);
+        }
+        if generation != committed_generation && Some(generation) != previous_generation {
+            obsolete.push(name);
+        }
+    }
+    obsolete.sort_unstable();
+    Ok(obsolete)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GenerationCleanupError {
+    InvalidCommittedGeneration,
+    TooManyFiles,
+    DuplicateFileName,
+}
+
+fn generation_from_file_name(name: &str) -> Option<u64> {
+    let rest = name.strip_prefix('g')?;
+    let (generation, suffix) = rest.split_once('_')?;
+    if !valid_generation(generation) {
+        return None;
+    }
+    let valid_suffix = suffix == "world.rstw"
+        || suffix == "player.rply"
+        || suffix
+            .strip_prefix("chunk_")
+            .is_some_and(|coordinates| valid_chunk_coordinates(coordinates, ".rstc"));
+    valid_suffix.then(|| generation.parse().ok()).flatten()
 }
 
 /// Parses and sorts legacy chunk coordinates from SAF display names.
@@ -215,6 +266,55 @@ mod tests {
                 MAX_LEGACY_CHUNK_LISTING_ENTRIES + 1
             ]),
             Err(LegacyChunkListingError::TooManyEntries)
+        );
+    }
+
+    #[test]
+    fn generation_cleanup_preserves_current_and_previous_and_ignores_legacy_files() {
+        use super::{
+            obsolete_generation_files, GenerationCleanupError, MAX_GENERATION_CLEANUP_FILES,
+        };
+
+        let obsolete = obsolete_generation_files(
+            vec![
+                "g1_world.rstw".to_owned(),
+                "g1_chunk_0_0.rstc".to_owned(),
+                "g2_world.rstw".to_owned(),
+                "g2_player.rply".to_owned(),
+                "g3_world.rstw".to_owned(),
+                "g3_chunk_-1_4.rstc".to_owned(),
+                "g4_world.rstw".to_owned(),
+                "g4_chunk_0_0.rstc".to_owned(),
+                "world.rstw".to_owned(),
+                "chunk_0_0.rstc".to_owned(),
+                "g5_chunk_bad_name.rstc".to_owned(),
+                "g0_world.rstw".to_owned(),
+            ],
+            3,
+        )
+        .unwrap();
+        assert_eq!(
+            obsolete,
+            ["g1_chunk_0_0.rstc", "g1_world.rstw", "g4_world.rstw"]
+        );
+
+        assert_eq!(
+            obsolete_generation_files(vec!["g1_world.rstw".to_owned()], 0),
+            Err(GenerationCleanupError::InvalidCommittedGeneration)
+        );
+        assert_eq!(
+            obsolete_generation_files(
+                vec!["g1_world.rstw".to_owned(); MAX_GENERATION_CLEANUP_FILES + 1],
+                3
+            ),
+            Err(GenerationCleanupError::TooManyFiles)
+        );
+        assert_eq!(
+            obsolete_generation_files(
+                vec!["g1_world.rstw".to_owned(), "g1_world.rstw".to_owned()],
+                3
+            ),
+            Err(GenerationCleanupError::DuplicateFileName)
         );
     }
 
