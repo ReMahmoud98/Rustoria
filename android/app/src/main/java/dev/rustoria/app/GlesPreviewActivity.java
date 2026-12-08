@@ -416,12 +416,12 @@ public final class GlesPreviewActivity extends Activity {
     private void publishHudState(int[] state) {
         if (hotbarViews == null || inventoryViews == null || state == null) return;
         String[] labels = NativeTerrainBridge.formatHudLabels(state);
-        int selected = state[0];
-        int flags = state[1 + 2 * NativeTerrainBridge.INVENTORY_SLOTS];
-        boolean paused = (flags & 1) != 0;
-        boolean inventoryOpen = (flags & 2) != 0;
-        boolean crosshairVisible = (flags & 4) != 0;
-        boolean hotbarVisible = (flags & 8) != 0;
+        int[] metadata = NativeTerrainBridge.hudMetadata(state);
+        int selected = metadata[0];
+        boolean paused = metadata[1] != 0;
+        boolean inventoryOpen = metadata[2] != 0;
+        boolean crosshairVisible = metadata[3] != 0;
+        boolean hotbarVisible = metadata[4] != 0;
         runOnUiThread(() -> {
             if (!inventoryOpen) selectedInventorySlot = -1;
             for (int slot = 0; slot < NativeTerrainBridge.HOTBAR_SLOTS; slot++) {
@@ -447,13 +447,13 @@ public final class GlesPreviewActivity extends Activity {
         if (craftingViews == null || craftingOutput == null || state == null
                 || state.length < 2 * NativeTerrainBridge.CRAFTING_GRID_SLOTS + 2) return;
         String[] labels = NativeTerrainBridge.formatCraftingLabels(state);
-        int outputCount = state[2 * NativeTerrainBridge.CRAFTING_GRID_SLOTS + 1];
+        boolean outputAvailable = NativeTerrainBridge.craftingOutputAvailable(state);
         runOnUiThread(() -> {
             for (int slot = 0; slot < NativeTerrainBridge.CRAFTING_GRID_SLOTS; slot++) {
                 craftingViews[slot].setText(labels[slot]);
             }
             craftingOutput.setText(labels[NativeTerrainBridge.CRAFTING_GRID_SLOTS]);
-            craftingOutput.setAlpha(outputCount > 0 ? 1f : 0.55f);
+            craftingOutput.setAlpha(outputAvailable ? 1f : 0.55f);
         });
     }
 

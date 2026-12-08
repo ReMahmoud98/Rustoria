@@ -2287,6 +2287,59 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDraw
 #[cfg(target_os = "android")]
 #[no_mangle]
 
+/// Returns decoded Rust HUD selection and visibility metadata.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeHudMetadata(
+    mut env: JNIEnv,
+    _class: JClass,
+    state: JIntArray,
+) -> jintArray {
+    if state.is_null() {
+        return std::ptr::null_mut();
+    }
+    let required = rustoria_gameplay::inventory::INVENTORY_SLOTS * 2 + 2;
+    if env.get_array_length(&state).unwrap_or(0) < required as jint {
+        return std::ptr::null_mut();
+    }
+    let mut values = vec![0_i32; required];
+    if env.get_int_array_region(&state, 0, &mut values).is_err() {
+        return std::ptr::null_mut();
+    }
+    let Some(metadata) = ui_presentation::hud_metadata(&values) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(output) = env.new_int_array(metadata.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&output, 0, &metadata).is_err() {
+        return std::ptr::null_mut();
+    }
+    output.into_raw()
+}
+
+/// Returns whether the Rust crafting output stack is currently available.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingOutputAvailable(
+    mut env: JNIEnv,
+    _class: JClass,
+    state: JIntArray,
+) -> jboolean {
+    if state.is_null() {
+        return 0;
+    }
+    let required = rustoria_content_registry::items::CRAFTING_GRID_SLOTS * 2 + 2;
+    if env.get_array_length(&state).unwrap_or(0) < required as jint {
+        return 0;
+    }
+    let mut values = vec![0_i32; required];
+    if env.get_int_array_region(&state, 0, &mut values).is_err() {
+        return 0;
+    }
+    ui_presentation::crafting_output_available(&values).unwrap_or(false) as jboolean
+}
+
 /// Formats hotbar and inventory labels using the Rust base-game content registry.
 #[cfg(target_os = "android")]
 #[no_mangle]

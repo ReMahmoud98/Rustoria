@@ -148,6 +148,24 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeCameraMatrix(pose, width, height, output);
     }
 
+    static int[] hudMetadata(int[] state) {
+        if (state == null || state.length < 2 * INVENTORY_SLOTS + 2) {
+            throw new IllegalArgumentException("invalid HUD metadata state");
+        }
+        int[] metadata = nativeHudMetadata(state);
+        if (metadata == null || metadata.length != 5) {
+            throw new IllegalStateException("Rust HUD metadata is unavailable");
+        }
+        return metadata;
+    }
+
+    static boolean craftingOutputAvailable(int[] state) {
+        if (state == null || state.length < 2 * CRAFTING_GRID_SLOTS + 2) {
+            throw new IllegalArgumentException("invalid crafting state");
+        }
+        return nativeCraftingOutputAvailable(state);
+    }
+
     static String[] formatHudLabels(int[] state) {
         if (state == null || state.length < 2 * INVENTORY_SLOTS + 2) {
             throw new IllegalArgumentException("invalid HUD presentation state");
@@ -650,6 +668,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int[] nativeGpuMemoryStats(long handle);
     private static native void nativeResetGpuContext(long handle);
     private static native long nativeCreate(long seed);
+    private static native int[] nativeHudMetadata(int[] state);
+    private static native boolean nativeCraftingOutputAvailable(int[] state);
     private static native String[] nativeFormatHudLabels(int[] state);
     private static native String[] nativeFormatCraftingLabels(int[] state);
     private static native int[] nativeCreateTerrainProgram();

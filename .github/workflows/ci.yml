@@ -153,6 +153,8 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeHudActionDescriptors
             Java_dev_rustoria_app_NativeTerrainBridge_nativeHudActionLabels
             Java_dev_rustoria_app_NativeTerrainBridge_nativeHudStaticLabels
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeHudMetadata
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingOutputAvailable
             Java_dev_rustoria_app_NativeTerrainBridge_nativeFormatHudLabels
             Java_dev_rustoria_app_NativeTerrainBridge_nativeFormatCraftingLabels
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCanReserveGpuUpload
