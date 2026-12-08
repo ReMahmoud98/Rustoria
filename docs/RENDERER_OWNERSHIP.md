@@ -209,3 +209,5 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Successful mining damages the selected registered tool transactionally with the world edit and drop insertion. A tool is removed when its durability reaches zero; failed mining does not consume durability.
 - Content player saves are now RPLY v5 and persist tool durability in the stable RITM inventory payload. RPLY v4 / RITM v1 remains readable and initializes existing tools at full durability.
 - Regression coverage was added for mining progress, tool wear/breakage, and durability save round-trips. Validation remains deferred; no test or CI result is claimed.
+- The JNI gameplay-frame buffer carries normalized mining progress and all 27 durability values to Android; the HUD now appends live durability and progress percentages to the corresponding item labels.
+- Durable tools are kept out of the temporary crafting grid because that grid intentionally stores recipe item/count pairs only; rejecting this transfer prevents accidental durability loss.
