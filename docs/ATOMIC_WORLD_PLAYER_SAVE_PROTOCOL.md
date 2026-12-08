@@ -89,4 +89,4 @@ Storage requirements:
 
 ## Current implementation status
 
-The repository currently has v1 world manifests and generation transactions for metadata/chunks only, plus a separate player-save v2 using numeric block IDs. This document specifies the next compatible protocol; it does not claim the protocol has been implemented.
+The repository now implements v2 generation manifests that authenticate metadata, stable-key chunk payloads, and a player snapshot in one committed generation. The active gameplay path builds a stable-key world/player snapshot in Rust, stages and reads back each generation file through the Android SAF adapter, then publishes the manifest as the final commit point. Player payloads use the content-aware RPLY v4 format; legacy v1 manifests without a separate player snapshot have an explicit compatibility path. The Android save worker commits immutable snapshots off the GL thread and reports completion to the native owner. The protocol is implemented, but not yet fully release-validated: safe orphan-generation garbage collection, opaque recovery for missing content keys, provider/device matrix testing, and process-death fault testing remain open.
