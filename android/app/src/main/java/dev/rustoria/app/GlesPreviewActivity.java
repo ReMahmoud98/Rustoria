@@ -188,6 +188,7 @@ public final class GlesPreviewActivity extends Activity {
         private GLSurfaceView ownerSurface;
         private final WorldSaveWorker saveWorker = new WorldSaveWorker();
         private boolean saveInFlight;
+        private int finalSaveAttempts;
         private long lastAutosaveNanos;
 
         TerrainRenderer(Context context, Uri treeUri, String worldId, long worldSeed) {
@@ -359,27 +360,46 @@ public final class GlesPreviewActivity extends Activity {
                 android.util.Log.e("Rustoria", "Could not capture world save snapshot", failure);
                 return;
             }
-            if (ticket <= 0L) return;
+            if (ticket <= 0L) {
+                if (disposed && reason == 2) finishClose();
+                return;
+            }
+            if (reason == 2) finalSaveAttempts++;
             saveInFlight = true;
             boolean accepted = saveWorker.submit(ticket, activeStorage, (completedTicket, succeeded) -> {
                 GLSurfaceView surface = ownerSurface;
                 if (surface == null) return;
                 surface.queueEvent(() -> {
+                    boolean completed = false;
                     if (terrain != null) {
                         try {
-                            terrain.completeSave(completedTicket, succeeded);
+                            completed = terrain.completeSave(completedTicket, succeeded);
                         } catch (RuntimeException failure) {
                             android.util.Log.e("Rustoria", "Could not complete world save", failure);
                         }
                     }
                     saveInFlight = false;
-                    if (disposed) closeNativeSession();
+                    if (disposed) {
+                        if (finalSaveAttempts < 3) requestSave(2);
+                        else finishClose();
+                    } else if (succeeded && completed) {
+                        requestSave(0);
+                    }
                 });
             });
             if (!accepted) {
                 saveInFlight = false;
                 terrain.completeSave(ticket, false);
+                if (disposed) {
+                    if (finalSaveAttempts < 3) requestSave(2);
+                    else finishClose();
+                }
             }
+        }
+
+        private void finishClose() {
+            saveWorker.close();
+            closeNativeSession();
         }
 
         private void closeNativeSession() {
@@ -415,15 +435,14 @@ public final class GlesPreviewActivity extends Activity {
             jumpRequested = false;
             simulationAccumulatorNanos = 0L;
             lastSimulationNanos = 0L;
-            requestSave(2);
             disposed = true;
-            saveWorker.close();
+            requestSave(2);
             NativeTerrainBridge pending = pendingTerrain;
             pendingTerrain = null;
             if (pending != null) {
                 try { pending.close(); } catch (RuntimeException ignored) { }
             }
-            if (!saveInFlight) closeNativeSession();
+            if (terrain == null && !saveInFlight) saveWorker.close();
             releaseGpuResources();
             sessionOpener.shutdown();
         }
