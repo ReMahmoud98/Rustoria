@@ -53,6 +53,23 @@ impl EntityKind {
     pub const fn is_hostile(self) -> bool {
         matches!(self, Self::Zombie)
     }
+
+    const fn save_tag(self) -> u8 {
+        match self {
+            Self::Cow => 1,
+            Self::Sheep => 2,
+            Self::Zombie => 3,
+        }
+    }
+
+    const fn from_save_tag(tag: u8) -> Option<Self> {
+        match tag {
+            1 => Some(Self::Cow),
+            2 => Some(Self::Sheep),
+            3 => Some(Self::Zombie),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -71,6 +88,22 @@ pub enum EntitySpawnError {
     InvalidPosition,
     InvalidIdSpace,
 }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EntitySaveError {
+    InvalidHeader,
+    UnsupportedVersion,
+    InvalidLength,
+    CapacityExceeded,
+    InvalidEntity,
+    DuplicateEntityId,
+    InvalidIdSpace,
+}
+
+const ENTITY_SAVE_MAGIC: [u8; 4] = *b"RENT";
+const ENTITY_SAVE_VERSION: u16 = 1;
+const ENTITY_SAVE_HEADER_SIZE: usize = 32;
+const ENTITY_SAVE_ENTRY_SIZE: usize = 40;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct EntityTickReport {
@@ -143,6 +176,147 @@ impl EntityManager {
 
     pub fn snapshots(&self) -> impl ExactSizeIterator<Item = EntitySnapshot> + '_ {
         self.entities.iter().copied().map(Entity::snapshot)
+    }
+
+    /// Serializes the complete bounded creature population into a versioned,
+    /// endian-stable payload. Presentation-only interpolation is intentionally
+    /// excluded; AI timers restart deterministically after loading.
+    pub fn encode_save(&self) -> Result<Vec<u8>, EntitySaveError> {
+        if self.entities.len() > MAX_LIVE_ENTITIES || self.next_id == 0 {
+            return Err(EntitySaveError::InvalidIdSpace);
+        }
+        let mut output = Vec::with_capacity(
+            ENTITY_SAVE_HEADER_SIZE + self.entities.len() * ENTITY_SAVE_ENTRY_SIZE,
+        );
+        output.extend_from_slice(&ENTITY_SAVE_MAGIC);
+        output.extend_from_slice(&ENTITY_SAVE_VERSION.to_le_bytes());
+        output.extend_from_slice(&(self.entities.len() as u16).to_le_bytes());
+        output.extend_from_slice(&self.world_seed.to_le_bytes());
+        output.extend_from_slice(&self.next_id.to_le_bytes());
+        output.extend_from_slice(&self.simulation_tick.to_le_bytes());
+
+        for entity in &self.entities {
+            if entity.id.0 == 0
+                || !valid_position(entity.position)
+                || ![
+                    entity.velocity.x,
+                    entity.velocity.y,
+                    entity.velocity.z,
+                    entity.yaw,
+                ]
+                .iter()
+                .all(|value| value.is_finite())
+                || entity.health == 0
+                || entity.health > entity.kind.max_health()
+            {
+                return Err(EntitySaveError::InvalidEntity);
+            }
+            output.extend_from_slice(&entity.id.0.to_le_bytes());
+            output.push(entity.kind.save_tag());
+            output.push(entity.health);
+            output.extend_from_slice(&[0, 0]);
+            for value in [
+                entity.position.x,
+                entity.position.y,
+                entity.position.z,
+                entity.velocity.x,
+                entity.velocity.y,
+                entity.velocity.z,
+                entity.yaw,
+            ] {
+                output.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+        Ok(output)
+    }
+
+    /// Restores only a fully validated payload. No partially decoded state is
+    /// exposed if a length, ID, entity field, or version check fails.
+    pub fn decode_save(bytes: &[u8]) -> Result<Self, EntitySaveError> {
+        if bytes.len() < ENTITY_SAVE_HEADER_SIZE || bytes.get(..4) != Some(&ENTITY_SAVE_MAGIC) {
+            return Err(EntitySaveError::InvalidHeader);
+        }
+        let version = u16::from_le_bytes([bytes[4], bytes[5]]);
+        if version != ENTITY_SAVE_VERSION {
+            return Err(EntitySaveError::UnsupportedVersion);
+        }
+        let count = u16::from_le_bytes([bytes[6], bytes[7]]) as usize;
+        if count > MAX_LIVE_ENTITIES {
+            return Err(EntitySaveError::CapacityExceeded);
+        }
+        let expected = ENTITY_SAVE_HEADER_SIZE
+            .checked_add(count.checked_mul(ENTITY_SAVE_ENTRY_SIZE).ok_or(EntitySaveError::InvalidLength)?)
+            .ok_or(EntitySaveError::InvalidLength)?;
+        if bytes.len() != expected {
+            return Err(EntitySaveError::InvalidLength);
+        }
+        let world_seed = read_u64(bytes, 8);
+        let next_id = read_u64(bytes, 16);
+        let simulation_tick = read_u64(bytes, 24);
+        if next_id == 0 {
+            return Err(EntitySaveError::InvalidIdSpace);
+        }
+
+        let mut entities = Vec::with_capacity(MAX_LIVE_ENTITIES);
+        let mut maximum_id = 0u64;
+        for index in 0..count {
+            let offset = ENTITY_SAVE_HEADER_SIZE + index * ENTITY_SAVE_ENTRY_SIZE;
+            let id = read_u64(bytes, offset);
+            let kind = EntityKind::from_save_tag(bytes[offset + 8])
+                .ok_or(EntitySaveError::InvalidEntity)?;
+            let health = bytes[offset + 9];
+            if bytes[offset + 10] != 0 || bytes[offset + 11] != 0 {
+                return Err(EntitySaveError::InvalidEntity);
+            }
+            let mut values = [0.0f32; 7];
+            for (value_index, value) in values.iter_mut().enumerate() {
+                let start = offset + 12 + value_index * 4;
+                *value = f32::from_le_bytes([
+                    bytes[start],
+                    bytes[start + 1],
+                    bytes[start + 2],
+                    bytes[start + 3],
+                ]);
+            }
+            let entity = Entity {
+                id: EntityId(id),
+                kind,
+                position: Vec3::new(values[0], values[1], values[2]),
+                velocity: Vec3::new(values[3], values[4], values[5]),
+                yaw: values[6],
+                health,
+                attack_cooldown: 0.0,
+                wander_timer: 0.0,
+                wander_angle: 0.0,
+            };
+            if id == 0
+                || !valid_position(entity.position)
+                || !values.iter().all(|value| value.is_finite())
+                || health == 0
+                || health > kind.max_health()
+                || entities.iter().any(|existing: &Entity| existing.id == entity.id)
+            {
+                return Err(if id == 0 || health == 0 || health > kind.max_health()
+                    || !valid_position(entity.position)
+                    || !values.iter().all(|value| value.is_finite())
+                {
+                    EntitySaveError::InvalidEntity
+                } else {
+                    EntitySaveError::DuplicateEntityId
+                });
+            }
+            maximum_id = maximum_id.max(id);
+            entities.push(entity);
+        }
+        if next_id <= maximum_id {
+            return Err(EntitySaveError::InvalidIdSpace);
+        }
+        Ok(Self {
+            entities,
+            next_id,
+            simulation_tick,
+            world_seed,
+        })
     }
 
     pub fn spawn(
@@ -492,6 +666,19 @@ fn entity_collides(world: &World, x: f32, feet_y: f32, z: f32) -> bool {
         }
     }
     false
+}
+
+fn read_u64(bytes: &[u8], offset: usize) -> u64 {
+    u64::from_le_bytes([
+        bytes[offset],
+        bytes[offset + 1],
+        bytes[offset + 2],
+        bytes[offset + 3],
+        bytes[offset + 4],
+        bytes[offset + 5],
+        bytes[offset + 6],
+        bytes[offset + 7],
+    ])
 }
 
 fn valid_position(position: Vec3) -> bool {
