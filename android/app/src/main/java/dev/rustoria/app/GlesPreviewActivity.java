@@ -129,7 +129,7 @@ public final class GlesPreviewActivity extends Activity {
                         float dy = y - lastY;
                         lastX = x;
                         lastY = y;
-                        renderer.rotate(dx * 0.28f, dy * 0.28f);
+                        renderer.rotate(dx, dy);
                     }
                 }
                 surface.requestRender();
