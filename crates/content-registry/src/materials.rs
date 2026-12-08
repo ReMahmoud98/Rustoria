@@ -97,6 +97,11 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
         "rustoria:item_iron_pickaxe",
         "rustoria:item_apple",
         "rustoria:item_bread",
+        "rustoria:item_raw_beef",
+        "rustoria:item_leather",
+        "rustoria:item_wool",
+        "rustoria:item_mutton",
+        "rustoria:item_rotten_flesh",
     ];
     for value in texture_keys {
         let key = ContentKey::new(value).map_err(|_| MaterialError::UnknownTexture)?;
