@@ -264,7 +264,9 @@ impl ContentInventory {
     /// Consumes one item from the selected hotbar stack.
     pub fn consume_selected(&mut self) -> Result<(), ItemRegistryError> {
         let index = self.selected_hotbar as usize;
-        let stack = self.slots[index].as_mut().ok_or(ItemRegistryError::EmptySlot)?;
+        let stack = self.slots[index]
+            .as_mut()
+            .ok_or(ItemRegistryError::EmptySlot)?;
         if stack.count == 0 {
             return Err(ItemRegistryError::InvalidStack);
         }
@@ -284,7 +286,9 @@ impl ContentInventory {
             .iter()
             .position(|slot| slot.as_ref().is_some_and(|stack| &stack.item == item))
             .ok_or(ItemRegistryError::EmptySlot)?;
-        let stack = self.slots[index].as_mut().ok_or(ItemRegistryError::EmptySlot)?;
+        let stack = self.slots[index]
+            .as_mut()
+            .ok_or(ItemRegistryError::EmptySlot)?;
         if stack.count == 0 {
             return Err(ItemRegistryError::InvalidStack);
         }
@@ -358,7 +362,9 @@ impl ContentInventory {
         for (index, stack) in result.slots.iter().enumerate() {
             match stack {
                 Some(stack) => match registry.tool(&stack.item) {
-                    Some(tool) if durability[index] > 0 && durability[index] <= tool.max_durability => {
+                    Some(tool)
+                        if durability[index] > 0 && durability[index] <= tool.max_durability =>
+                    {
                         result.tool_durability[index] = durability[index];
                     }
                     Some(_) => return Err(ItemRegistryError::InvalidStack),
@@ -385,7 +391,11 @@ impl ContentInventory {
         let tool = registry.tool(&item);
         self.insert(item.clone(), count, definition.max_stack)?;
         if let Some(tool) = tool {
-            if let Some(index) = self.slots.iter().position(|slot| slot.as_ref().is_some_and(|stack| stack.item == item)) {
+            if let Some(index) = self
+                .slots
+                .iter()
+                .position(|slot| slot.as_ref().is_some_and(|stack| stack.item == item))
+            {
                 if self.tool_durability[index] == 0 {
                     self.tool_durability[index] = tool.max_durability;
                 }
@@ -457,7 +467,10 @@ impl ContentInventory {
         self.slots[to] = next_destination;
         if self.slots[from].is_none() {
             self.tool_durability[from] = 0;
-            if self.slots[to].as_ref().is_some_and(|stack| registry.tool(&stack.item).is_some()) {
+            if self.slots[to]
+                .as_ref()
+                .is_some_and(|stack| registry.tool(&stack.item).is_some())
+            {
                 self.tool_durability[to] = source_durability;
             }
         }
@@ -789,11 +802,7 @@ impl ItemRegistry {
             .ok_or(ItemRegistryError::UnknownItem)?;
         // Preflight output capacity and initialize tool durability on a clone.
         let mut next_inventory = inventory.clone();
-        next_inventory.insert_registered(
-            recipe.output_item.clone(),
-            recipe.output_count,
-            self,
-        )?;
+        next_inventory.insert_registered(recipe.output_item.clone(), recipe.output_count, self)?;
         let mut next_grid = grid.clone();
         for ingredient in &recipe.ingredients {
             let mut remaining = ingredient.count;
@@ -1234,8 +1243,7 @@ mod tests {
     #[test]
     fn crafted_pickaxes_receive_full_initial_durability() {
         let content = crate::BaseGameContent::new();
-        let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] =
-            std::array::from_fn(|_| None);
+        let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] = std::array::from_fn(|_| None);
         for slot in 0..3 {
             grid[slot] = Some(CraftingStack {
                 item: key("rustoria:planks"),
@@ -1260,7 +1268,9 @@ mod tests {
         let content = crate::BaseGameContent::new();
         let wooden = key("rustoria:wooden_pickaxe");
         let mut inventory = ContentInventory::new();
-        inventory.insert_registered(wooden.clone(), 1, &content.items).unwrap();
+        inventory
+            .insert_registered(wooden.clone(), 1, &content.items)
+            .unwrap();
         assert_eq!(inventory.tool_durability(0), Some(59));
         inventory.set_tool_durability(0, 2, &content.items).unwrap();
         inventory.swap_slots(0, 4).unwrap();
