@@ -11,7 +11,7 @@ pub mod target_outline;
 pub use camera::view_projection_matrix;
 pub use frustum::Frustum;
 pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
-pub use target_outline::{build_target_outline, TargetOutline};
+pub use target_outline::{build_target_outline, TargetOutline, TARGET_OUTLINE_BYTES};
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
