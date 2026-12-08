@@ -6,7 +6,7 @@
 #![forbid(unsafe_code)]
 
 use crate::items::{
-    ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient, ToolDefinition,
+    EntityDropDefinition, ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient, ToolDefinition,
     ToolKind,
 };
 use crate::materials::{register_base_materials, MaterialRegistry};
@@ -34,6 +34,11 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         ("iron_pickaxe", "item_iron_pickaxe"),
         ("apple", "item_apple"),
         ("bread", "item_bread"),
+        ("raw_beef", "item_raw_beef"),
+        ("leather", "item_leather"),
+        ("wool", "item_wool"),
+        ("mutton", "item_mutton"),
+        ("rotten_flesh", "item_rotten_flesh"),
     ];
     for (name, texture) in items {
         registry.register_item(
@@ -43,7 +48,7 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
                 texture_key: key(texture),
                 block_key: if matches!(
                     name,
-                    "planks" | "stick" | "raw_coal" | "raw_iron" | "apple" | "bread"
+                    "planks" | "stick" | "raw_coal" | "raw_iron" | "apple" | "bread" | "raw_beef" | "leather" | "wool" | "mutton" | "rotten_flesh"
                 ) || name.ends_with("_pickaxe")
                 {
                     None
@@ -145,6 +150,11 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
     })?;
     registry.register_block_drop(key("coal_ore"), key("raw_coal"))?;
     registry.register_block_drop(key("iron_ore"), key("raw_iron"))?;
+    registry.register_entity_drop(key("cow"), EntityDropDefinition { item: key("raw_beef"), min_count: 1, max_count: 2, chance_permille: 1_000 })?;
+    registry.register_entity_drop(key("cow"), EntityDropDefinition { item: key("leather"), min_count: 1, max_count: 1, chance_permille: 500 })?;
+    registry.register_entity_drop(key("sheep"), EntityDropDefinition { item: key("wool"), min_count: 1, max_count: 1, chance_permille: 1_000 })?;
+    registry.register_entity_drop(key("sheep"), EntityDropDefinition { item: key("mutton"), min_count: 1, max_count: 2, chance_permille: 1_000 })?;
+    registry.register_entity_drop(key("zombie"), EntityDropDefinition { item: key("rotten_flesh"), min_count: 1, max_count: 2, chance_permille: 750 })?;
     Ok(())
 }
 
@@ -216,7 +226,7 @@ mod tests {
     fn base_game_items_and_recipes_are_registered_deterministically() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
-        assert_eq!(registry.item_count(), 18);
+        assert_eq!(registry.item_count(), 23);
         assert_eq!(registry.recipe_count(), 5);
         assert!(registry.recipe(&key("recipe_planks_from_log")).is_some());
         assert!(registry.recipe(&key("recipe_sticks_from_planks")).is_some());
@@ -299,7 +309,7 @@ mod catalogue_tests {
         assert_eq!(content.blocks.len(), 10);
         assert_eq!(content.materials.texture_count(), 16);
         assert_eq!(content.materials.material_count(), 9);
-        assert_eq!(content.items.item_count(), 18);
+        assert_eq!(content.items.item_count(), 23);
         assert_eq!(content.items.recipe_count(), 5);
         for (_, item) in content.items.items() {
             assert!(content.materials.atlas_region(&item.texture_key).is_some());
@@ -308,7 +318,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 5;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 6;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -371,6 +381,18 @@ impl BaseGameContent {
             hash.write_key(block_key);
             hash.write_key(drop_item);
         }
+        for (entity_key, drops) in self.items.entity_drops() {
+            hash.write_u8(8);
+            hash.write_key(entity_key);
+            hash.write_u64(drops.len() as u64);
+            for drop in drops {
+                hash.write_key(&drop.item);
+                hash.write_u16(drop.min_count);
+                hash.write_u16(drop.max_count);
+                hash.write_u16(drop.chance_permille);
+            }
+        }
+
         for recipe in self.items.recipes() {
             hash.write_u8(5);
             hash.write_key(&recipe.key);
