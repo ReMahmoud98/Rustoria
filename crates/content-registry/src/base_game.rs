@@ -5,7 +5,10 @@
 
 #![forbid(unsafe_code)]
 
-use crate::items::{ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient, ToolDefinition, ToolKind};
+use crate::items::{
+    ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient, ToolDefinition,
+    ToolKind,
+};
 use crate::materials::{register_base_materials, MaterialRegistry};
 use crate::BlockRegistry;
 use crate::ContentKey;
@@ -36,7 +39,9 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
             ItemDefinition {
                 max_stack: if name.ends_with("_pickaxe") { 1 } else { 64 },
                 texture_key: key(texture),
-                block_key: if matches!(name, "planks" | "stick" | "raw_coal" | "raw_iron") || name.ends_with("_pickaxe") {
+                block_key: if matches!(name, "planks" | "stick" | "raw_coal" | "raw_iron")
+                    || name.ends_with("_pickaxe")
+                {
                     None
                 } else {
                     Some(key(name))
@@ -62,38 +67,77 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         output_item: key("stick"),
         output_count: 4,
     })?;
-    registry.register_tool(key("wooden_pickaxe"), ToolDefinition {
-        kind: ToolKind::Pickaxe, max_durability: 59, mining_speed: 2.0, harvest_level: 0,
-    })?;
-    registry.register_tool(key("stone_pickaxe"), ToolDefinition {
-        kind: ToolKind::Pickaxe, max_durability: 131, mining_speed: 4.0, harvest_level: 1,
-    })?;
-    registry.register_tool(key("iron_pickaxe"), ToolDefinition {
-        kind: ToolKind::Pickaxe, max_durability: 250, mining_speed: 6.0, harvest_level: 2,
-    })?;
+    registry.register_tool(
+        key("wooden_pickaxe"),
+        ToolDefinition {
+            kind: ToolKind::Pickaxe,
+            max_durability: 59,
+            mining_speed: 2.0,
+            harvest_level: 0,
+        },
+    )?;
+    registry.register_tool(
+        key("stone_pickaxe"),
+        ToolDefinition {
+            kind: ToolKind::Pickaxe,
+            max_durability: 131,
+            mining_speed: 4.0,
+            harvest_level: 1,
+        },
+    )?;
+    registry.register_tool(
+        key("iron_pickaxe"),
+        ToolDefinition {
+            kind: ToolKind::Pickaxe,
+            max_durability: 250,
+            mining_speed: 6.0,
+            harvest_level: 2,
+        },
+    )?;
     registry.register_recipe(Recipe {
         key: key("recipe_wooden_pickaxe"),
         ingredients: vec![
-            RecipeIngredient { item: key("planks"), count: 3 },
-            RecipeIngredient { item: key("stick"), count: 2 },
+            RecipeIngredient {
+                item: key("planks"),
+                count: 3,
+            },
+            RecipeIngredient {
+                item: key("stick"),
+                count: 2,
+            },
         ],
-        output_item: key("wooden_pickaxe"), output_count: 1,
+        output_item: key("wooden_pickaxe"),
+        output_count: 1,
     })?;
     registry.register_recipe(Recipe {
         key: key("recipe_stone_pickaxe"),
         ingredients: vec![
-            RecipeIngredient { item: key("stone"), count: 3 },
-            RecipeIngredient { item: key("stick"), count: 2 },
+            RecipeIngredient {
+                item: key("stone"),
+                count: 3,
+            },
+            RecipeIngredient {
+                item: key("stick"),
+                count: 2,
+            },
         ],
-        output_item: key("stone_pickaxe"), output_count: 1,
+        output_item: key("stone_pickaxe"),
+        output_count: 1,
     })?;
     registry.register_recipe(Recipe {
         key: key("recipe_iron_pickaxe"),
         ingredients: vec![
-            RecipeIngredient { item: key("raw_iron"), count: 3 },
-            RecipeIngredient { item: key("stick"), count: 2 },
+            RecipeIngredient {
+                item: key("raw_iron"),
+                count: 3,
+            },
+            RecipeIngredient {
+                item: key("stick"),
+                count: 2,
+            },
         ],
-        output_item: key("iron_pickaxe"), output_count: 1,
+        output_item: key("iron_pickaxe"),
+        output_count: 1,
     })?;
     registry.register_block_drop(key("coal_ore"), key("raw_coal"))?;
     registry.register_block_drop(key("iron_ore"), key("raw_iron"))?;
@@ -107,23 +151,30 @@ fn key(name: &str) -> ContentKey {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::items::CraftingStack;
 
     #[test]
     fn ore_blocks_resolve_to_raw_resources_instead_of_placeable_ore_blocks() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
         assert_eq!(
-            registry.drop_for_block(&key("coal_ore")).map(ContentKey::as_str),
+            registry
+                .drop_for_block(&key("coal_ore"))
+                .map(ContentKey::as_str),
             Some("rustoria:raw_coal")
         );
         assert_eq!(
-            registry.drop_for_block(&key("iron_ore")).map(ContentKey::as_str),
+            registry
+                .drop_for_block(&key("iron_ore"))
+                .map(ContentKey::as_str),
             Some("rustoria:raw_iron")
         );
         assert!(registry.item(&key("raw_coal")).unwrap().block_key.is_none());
         assert!(registry.item(&key("raw_iron")).unwrap().block_key.is_none());
         assert_eq!(
-            registry.drop_for_block(&key("stone")).map(ContentKey::as_str),
+            registry
+                .drop_for_block(&key("stone"))
+                .map(ContentKey::as_str),
             Some("rustoria:stone")
         );
     }
@@ -132,15 +183,28 @@ mod tests {
     fn pickaxe_recipes_resolve_to_non_stackable_tools_with_tiered_stats() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
-        for (material, expected) in [("planks", "wooden_pickaxe"), ("stone", "stone_pickaxe"), ("raw_iron", "iron_pickaxe")] {
+        for (material, expected) in [
+            ("planks", "wooden_pickaxe"),
+            ("stone", "stone_pickaxe"),
+            ("raw_iron", "iron_pickaxe"),
+        ] {
             let mut grid: [Option<CraftingStack>; 9] = std::array::from_fn(|_| None);
-            grid[0] = Some(CraftingStack { item: key(material), count: 3 });
-            grid[1] = Some(CraftingStack { item: key("stick"), count: 2 });
+            grid[0] = Some(CraftingStack {
+                item: key(material),
+                count: 3,
+            });
+            grid[1] = Some(CraftingStack {
+                item: key("stick"),
+                count: 2,
+            });
             let recipe = registry.match_shapeless(&grid).unwrap();
             assert_eq!(recipe.output_item.as_str(), format!("rustoria:{expected}"));
             assert_eq!(recipe.output_count, 1);
             assert_eq!(registry.item(&recipe.output_item).unwrap().max_stack, 1);
-            assert_eq!(registry.tool(&recipe.output_item).unwrap().kind, ToolKind::Pickaxe);
+            assert_eq!(
+                registry.tool(&recipe.output_item).unwrap().kind,
+                ToolKind::Pickaxe
+            );
         }
     }
 
@@ -155,9 +219,21 @@ mod tests {
         assert!(registry.recipe(&key("recipe_wooden_pickaxe")).is_some());
         assert!(registry.recipe(&key("recipe_stone_pickaxe")).is_some());
         assert!(registry.recipe(&key("recipe_iron_pickaxe")).is_some());
-        assert_eq!(registry.tool(&key("wooden_pickaxe")).unwrap().max_durability, 59);
-        assert_eq!(registry.tool(&key("stone_pickaxe")).unwrap().max_durability, 131);
-        assert_eq!(registry.tool(&key("iron_pickaxe")).unwrap().max_durability, 250);
+        assert_eq!(
+            registry
+                .tool(&key("wooden_pickaxe"))
+                .unwrap()
+                .max_durability,
+            59
+        );
+        assert_eq!(
+            registry.tool(&key("stone_pickaxe")).unwrap().max_durability,
+            131
+        );
+        assert_eq!(
+            registry.tool(&key("iron_pickaxe")).unwrap().max_durability,
+            250
+        );
     }
 }
 
