@@ -16,6 +16,7 @@ pub mod player;
 pub mod save_queue;
 pub mod session;
 pub mod streaming;
+pub mod storage_policy;
 pub mod terrain;
 pub mod transaction;
 pub mod world;
@@ -73,6 +74,10 @@ pub use save_queue::{
     WorldSaveQueue, MAX_SAVE_QUEUE_CAPACITY,
 };
 pub use session::{WorldSaveSnapshot, WorldSession, WorldSessionError, WorldSessionOpenError};
+pub use storage_policy::{
+    world_file_size_bounds, MAX_WORLD_CHUNK_FILE_BYTES, MAX_WORLD_MANIFEST_FILE_BYTES,
+    MAX_WORLD_METADATA_FILE_BYTES,
+};
 pub use streaming::{
     plan_chunk_requests, plan_chunk_requests_into, ChunkPriority, ChunkRequest, StreamingConfig,
     MAX_GENERATION_JOBS, MAX_LOADED_CHUNKS, MAX_STREAM_RADIUS, MAX_VIEW_DISTANCE,
