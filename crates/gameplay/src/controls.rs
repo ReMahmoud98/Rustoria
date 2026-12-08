@@ -84,6 +84,179 @@ impl TouchSettings {
     }
 }
 
+/// Maximum number of simultaneous Android pointers accepted by the built-in gesture mapper.
+pub const MAX_TOUCH_POINTERS: usize = 10;
+
+/// Android MotionEvent action codes used only at the platform boundary.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum TouchGestureAction {
+    Down,
+    PointerDown,
+    Move,
+    Up,
+    PointerUp,
+    Cancel,
+    #[default]
+    Other,
+}
+
+impl TouchGestureAction {
+    pub const fn from_android_action(action: i32) -> Self {
+        match action {
+            0 => Self::Down,
+            1 => Self::Up,
+            2 => Self::Move,
+            3 => Self::Cancel,
+            5 => Self::PointerDown,
+            6 => Self::PointerUp,
+            _ => Self::Other,
+        }
+    }
+}
+
+/// One raw Android pointer sample. Coordinates are physical pixels.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TouchPointerSample {
+    pub id: i32,
+    pub x: f32,
+    pub y: f32,
+}
+
+/// Normalized gesture result consumed by the Rust gameplay frame.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TouchGestureOutput {
+    pub move_x: f32,
+    pub move_y: f32,
+    pub look_dx: f32,
+    pub look_dy: f32,
+    pub jump_pressed: bool,
+}
+
+/// Stateful mapping of raw multi-pointer events into movement/look/jump intent.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct TouchGestureTracker {
+    movement_pointer_id: Option<i32>,
+    look_pointer_id: Option<i32>,
+    movement_origin: [f32; 2],
+    last_look_position: [f32; 2],
+    movement_moved: bool,
+    move_x: f32,
+    move_y: f32,
+}
+
+impl TouchGestureTracker {
+    pub fn reset(&mut self) {
+        *self = Self::default();
+    }
+
+    pub fn handle_event(
+        &mut self,
+        action: TouchGestureAction,
+        action_pointer_id: i32,
+        view_width_px: f32,
+        density: f32,
+        pointers: &[TouchPointerSample],
+        policy: TouchGesturePolicy,
+    ) -> TouchGestureOutput {
+        if action == TouchGestureAction::Cancel {
+            self.reset();
+            return TouchGestureOutput::default();
+        }
+
+        let width = finite_non_negative(view_width_px);
+        let density = if density.is_finite() && density > 0.0 {
+            density
+        } else {
+            1.0
+        };
+        let zone_ratio = if policy.movement_zone_width_ratio.is_finite() {
+            policy.movement_zone_width_ratio.clamp(0.0, 1.0)
+        } else {
+            0.42
+        };
+        let radius_dp = if policy.movement_radius_dp.is_finite()
+            && policy.movement_radius_dp > 0.0
+        {
+            policy.movement_radius_dp
+        } else {
+            72.0
+        };
+        let tap_threshold = if policy.tap_jump_threshold_ratio.is_finite() {
+            policy.tap_jump_threshold_ratio.clamp(0.0, 1.0)
+        } else {
+            0.18
+        };
+        let radius_px = (radius_dp * density).max(1.0);
+        let mut output = TouchGestureOutput {
+            move_x: self.move_x,
+            move_y: self.move_y,
+            ..TouchGestureOutput::default()
+        };
+
+        match action {
+            TouchGestureAction::Down | TouchGestureAction::PointerDown => {
+                if let Some(pointer) = pointers.iter().find(|pointer| {
+                    pointer.id == action_pointer_id && pointer.x.is_finite() && pointer.y.is_finite()
+                }) {
+                    if self.movement_pointer_id.is_none() && pointer.x < width * zone_ratio {
+                        self.movement_pointer_id = Some(pointer.id);
+                        self.movement_origin = [pointer.x, pointer.y];
+                        self.movement_moved = false;
+                        self.move_x = 0.0;
+                        self.move_y = 0.0;
+                    } else if self.look_pointer_id.is_none() {
+                        self.look_pointer_id = Some(pointer.id);
+                        self.last_look_position = [pointer.x, pointer.y];
+                    }
+                }
+            }
+            TouchGestureAction::Move => {
+                for pointer in pointers {
+                    if !pointer.x.is_finite() || !pointer.y.is_finite() {
+                        continue;
+                    }
+                    if self.movement_pointer_id == Some(pointer.id) {
+                        let dx = pointer.x - self.movement_origin[0];
+                        let dy = pointer.y - self.movement_origin[1];
+                        self.movement_moved |= dx.abs() + dy.abs() > radius_px * tap_threshold;
+                        self.move_x = (dx / radius_px).clamp(-1.0, 1.0);
+                        self.move_y = (-dy / radius_px).clamp(-1.0, 1.0);
+                    } else if self.look_pointer_id == Some(pointer.id) {
+                        output.look_dx += pointer.x - self.last_look_position[0];
+                        output.look_dy += pointer.y - self.last_look_position[1];
+                        self.last_look_position = [pointer.x, pointer.y];
+                    }
+                }
+            }
+            TouchGestureAction::Up | TouchGestureAction::PointerUp => {
+                if self.movement_pointer_id == Some(action_pointer_id) {
+                    output.jump_pressed = !self.movement_moved;
+                    self.movement_pointer_id = None;
+                    self.movement_moved = false;
+                    self.move_x = 0.0;
+                    self.move_y = 0.0;
+                }
+                if self.look_pointer_id == Some(action_pointer_id) {
+                    self.look_pointer_id = None;
+                }
+            }
+            TouchGestureAction::Cancel | TouchGestureAction::Other => {}
+        }
+
+        output.move_x = self.move_x;
+        output.move_y = self.move_y;
+        output
+    }
+}
+
+fn finite_non_negative(value: f32) -> f32 {
+    if value.is_finite() {
+        value.max(0.0)
+    } else {
+        0.0
+    }
+}
+
 pub fn map_touch_frame(frame: TouchFrame, settings: TouchSettings) -> MappedInput {
     let settings = settings.validate();
     let finite = |value: f32| if value.is_finite() { value } else { 0.0 };
@@ -195,6 +368,85 @@ mod tests {
         assert!((mapped.player.yaw_delta - 0.0098).abs() < 0.00001);
         assert!(mapped.player.jump_pressed);
         assert_eq!(mapped.interaction, InteractionIntent::Mine);
+    }
+
+    #[test]
+    fn gesture_tracker_maps_movement_and_clamps_axes() {
+        let mut tracker = TouchGestureTracker::default();
+        let policy = TouchGesturePolicy::default();
+        let down = [TouchPointerSample { id: 1, x: 20.0, y: 50.0 }];
+        let output = tracker.handle_event(
+            TouchGestureAction::Down, 1, 1000.0, 1.0, &down, policy,
+        );
+        assert_eq!((output.move_x, output.move_y), (0.0, 0.0));
+
+        let moved = [TouchPointerSample { id: 1, x: 500.0, y: -500.0 }];
+        let output = tracker.handle_event(
+            TouchGestureAction::Move, 1, 1000.0, 1.0, &moved, policy,
+        );
+        assert_eq!((output.move_x, output.move_y), (1.0, 1.0));
+        let output = tracker.handle_event(
+            TouchGestureAction::Up, 1, 1000.0, 1.0, &moved, policy,
+        );
+        assert!(!output.jump_pressed);
+        assert_eq!((output.move_x, output.move_y), (0.0, 0.0));
+    }
+
+    #[test]
+    fn gesture_tracker_turns_a_movement_zone_tap_into_one_jump_pulse() {
+        let mut tracker = TouchGestureTracker::default();
+        let policy = TouchGesturePolicy::default();
+        let pointer = [TouchPointerSample { id: 4, x: 10.0, y: 10.0 }];
+        tracker.handle_event(TouchGestureAction::Down, 4, 500.0, 1.0, &pointer, policy);
+        let output =
+            tracker.handle_event(TouchGestureAction::Up, 4, 500.0, 1.0, &pointer, policy);
+        assert!(output.jump_pressed);
+        let output = tracker.handle_event(
+            TouchGestureAction::Other, -1, 500.0, 1.0, &[], policy,
+        );
+        assert!(!output.jump_pressed);
+        assert_eq!((output.move_x, output.move_y), (0.0, 0.0));
+    }
+
+    #[test]
+    fn gesture_tracker_separates_movement_and_look_pointers() {
+        let mut tracker = TouchGestureTracker::default();
+        let policy = TouchGesturePolicy::default();
+        let first = [TouchPointerSample { id: 1, x: 10.0, y: 10.0 }];
+        tracker.handle_event(TouchGestureAction::Down, 1, 1000.0, 1.0, &first, policy);
+        let second = [
+            TouchPointerSample { id: 1, x: 10.0, y: 10.0 },
+            TouchPointerSample { id: 2, x: 800.0, y: 200.0 },
+        ];
+        tracker.handle_event(TouchGestureAction::PointerDown, 2, 1000.0, 1.0, &second, policy);
+        let moved = [
+            TouchPointerSample { id: 1, x: 30.0, y: 10.0 },
+            TouchPointerSample { id: 2, x: 825.0, y: 190.0 },
+        ];
+        let output = tracker.handle_event(
+            TouchGestureAction::Move, -1, 1000.0, 1.0, &moved, policy,
+        );
+        assert!(output.move_x > 0.0);
+        assert_eq!((output.look_dx, output.look_dy), (25.0, -10.0));
+        let output =
+            tracker.handle_event(TouchGestureAction::Move, -1, 1000.0, 1.0, &moved, policy);
+        assert_eq!((output.look_dx, output.look_dy), (0.0, 0.0));
+    }
+
+    #[test]
+    fn gesture_tracker_cancel_resets_all_active_pointer_state() {
+        let mut tracker = TouchGestureTracker::default();
+        let policy = TouchGesturePolicy::default();
+        let pointer = [TouchPointerSample { id: 7, x: 10.0, y: 10.0 }];
+        tracker.handle_event(TouchGestureAction::Down, 7, 500.0, 1.0, &pointer, policy);
+        let output = tracker.handle_event(
+            TouchGestureAction::Cancel, -1, 500.0, 1.0, &[], policy,
+        );
+        assert_eq!(output, TouchGestureOutput::default());
+        let output = tracker.handle_event(
+            TouchGestureAction::Up, 7, 500.0, 1.0, &pointer, policy,
+        );
+        assert!(!output.jump_pressed);
     }
 
     #[test]
