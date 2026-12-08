@@ -351,3 +351,11 @@ Do not create a second authoritative `World`, discard either persistence format,
 - [ ] Run the opt-in connected Android instrumentation job and physical ARMv7 device acceptance.
 
 Detailed findings and remaining risks: `docs/MAINLINE_AUDIT_2026-12-08.md`.
+
+
+## Rust-owned catalogue policy — 2026-12-08
+
+- [x] Moved world catalogue filtering, sorting, duplicate detection and the 4,096-entry provider bound into Rust; Android only enumerates SAF directories and forwards names.
+- [x] Added JNI export checks for catalogue sorting and maximum-entry policy on ARMv7/x86_64.
+- [x] Replaced the world picker’s unbounded refresh executor with a bounded queue.
+- [ ] Continue removing remaining Java-owned UI/input/render/storage policy.
