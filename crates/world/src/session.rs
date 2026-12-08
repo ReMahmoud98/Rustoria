@@ -1023,6 +1023,7 @@ mod tests {
         manifest: Option<Vec<u8>>,
         metadata: HashMap<u64, Vec<u8>>,
         chunks: HashMap<(u64, ChunkPosition), Vec<u8>>,
+        players: HashMap<u64, Vec<u8>>,
         legacy_metadata: Option<Vec<u8>>,
         legacy_chunks: HashMap<ChunkPosition, Vec<u8>>,
         fail_commit: bool,
@@ -1092,6 +1093,22 @@ mod tests {
             position: ChunkPosition,
         ) -> Result<Option<Vec<u8>>, Self::Error> {
             Ok(self.chunks.get(&(generation, position)).cloned())
+        }
+
+        fn write_generation_player(
+            &mut self,
+            generation: u64,
+            bytes: &[u8],
+        ) -> Result<(), Self::Error> {
+            self.players.insert(generation, bytes.to_vec());
+            Ok(())
+        }
+
+        fn read_generation_player(
+            &mut self,
+            generation: u64,
+        ) -> Result<Option<Vec<u8>>, Self::Error> {
+            Ok(self.players.get(&generation).cloned())
         }
 
         fn commit_manifest(&mut self, bytes: &[u8]) -> Result<(), Self::Error> {
@@ -1673,6 +1690,7 @@ mod tests {
         let snapshot = WorldSnapshot {
             metadata: legacy_metadata.to_vec(),
             chunks: vec![(position, Chunk::new(position).to_bytes())],
+            player: None,
         };
         crate::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
 
