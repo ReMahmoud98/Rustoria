@@ -90,7 +90,6 @@ pub enum TerrainRestoreError {
     RuntimeNotEmpty,
     TooManyChunks { found: usize, maximum: usize },
     SessionRestoreFailed,
-    InvalidTerrainConfig,
     TrackingFailed { position: ChunkPosition },
 }
 
@@ -164,11 +163,10 @@ impl TerrainRuntime {
         config: StreamingConfig,
         mesh_budget: usize,
     ) -> Result<Self, TerrainConfigError> {
+        let _validated = TerrainGenerator::with_config(seed, terrain_config)?;
         let mut metadata = WorldMetadata::default_for_seed(seed);
         metadata.terrain_config = terrain_config;
-        let mut runtime = Self::from_session(WorldSession::create(metadata), config, mesh_budget);
-        runtime.generator = TerrainGenerator::with_config(seed, terrain_config)?;
-        Ok(runtime)
+        Ok(Self::from_session(WorldSession::create(metadata), config, mesh_budget))
     }
 
     /// Creates a runtime around an existing authoritative session, including
@@ -274,8 +272,6 @@ impl TerrainRuntime {
         let center =
             ChunkPosition::from_block(position[0].floor() as i32, position[2].floor() as i32);
         let mut runtime = Self::from_session(session, config, mesh_budget);
-        runtime.generator = TerrainGenerator::with_config(metadata.seed, metadata.terrain_config)
-            .map_err(|_| TerrainRestoreError::InvalidTerrainConfig)?;
         let positions = runtime.session.world().chunk_positions();
         for position in positions {
             if !runtime.streaming.restore_resident(position, center) {
