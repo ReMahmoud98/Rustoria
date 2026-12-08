@@ -272,7 +272,10 @@ impl GameplayController {
             self.hud.toggle_inventory();
         }
 
-        let content_ready = self.session.activate_content_inventory(blocks, items).is_ok();
+        let content_ready = self
+            .session
+            .activate_content_inventory(blocks, items)
+            .is_ok();
         if content_ready && self.hud.accepts_world_input() {
             if let Some(slot) = input.hotbar_slot {
                 let _ = self.session.select_content_hotbar(slot);
@@ -308,8 +311,12 @@ impl GameplayController {
                             blocks,
                             items,
                         ) {
-                            Ok(block) => InteractionResult::Success(InteractionOutcome::Mined(block)),
-                            Err(error) => InteractionResult::Failed(InteractionFailure::Mine(error)),
+                            Ok(block) => {
+                                InteractionResult::Success(InteractionOutcome::Mined(block))
+                            }
+                            Err(error) => {
+                                InteractionResult::Failed(InteractionFailure::Mine(error))
+                            }
                         },
                     ),
                     InteractionIntent::Place => Some(
@@ -319,8 +326,12 @@ impl GameplayController {
                             blocks,
                             items,
                         ) {
-                            Ok(position) => InteractionResult::Success(InteractionOutcome::Placed(position)),
-                            Err(error) => InteractionResult::Failed(InteractionFailure::Place(error)),
+                            Ok(position) => {
+                                InteractionResult::Success(InteractionOutcome::Placed(position))
+                            }
+                            Err(error) => {
+                                InteractionResult::Failed(InteractionFailure::Place(error))
+                            }
                         },
                     ),
                     InteractionIntent::None => None,
@@ -451,7 +462,12 @@ mod tests {
         assert!(report.item_inventory_valid);
         assert_eq!(report.selected_hotbar, 3);
         assert!(controller.session().inventory().slot(0).unwrap().is_empty());
-        let live_stack = controller.session().content_inventory().unwrap().slot(0).unwrap();
+        let live_stack = controller
+            .session()
+            .content_inventory()
+            .unwrap()
+            .slot(0)
+            .unwrap();
         assert_eq!(live_stack.item.as_str(), "rustoria:dirt");
         let (item_index, count) = report.item_inventory[0];
         assert_eq!(count, 1);
