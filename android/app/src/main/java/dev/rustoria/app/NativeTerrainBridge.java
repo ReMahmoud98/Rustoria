@@ -102,6 +102,28 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeCameraMatrix(pose, width, height, output);
     }
 
+    static String[] formatHudLabels(int[] state) {
+        if (state == null || state.length < 2 * INVENTORY_SLOTS + 2) {
+            throw new IllegalArgumentException("invalid HUD presentation state");
+        }
+        String[] labels = nativeFormatHudLabels(state);
+        if (labels == null || labels.length != HOTBAR_SLOTS + INVENTORY_SLOTS) {
+            throw new IllegalStateException("Rust HUD label formatting failed");
+        }
+        return labels;
+    }
+
+    static String[] formatCraftingLabels(int[] state) {
+        if (state == null || state.length < 2 * CRAFTING_GRID_SLOTS + 2) {
+            throw new IllegalArgumentException("invalid crafting presentation state");
+        }
+        String[] labels = nativeFormatCraftingLabels(state);
+        if (labels == null || labels.length != CRAFTING_GRID_SLOTS + 1) {
+            throw new IllegalStateException("Rust crafting label formatting failed");
+        }
+        return labels;
+    }
+
     /** Resolves a compact item label from the Rust base-game catalogue. */
     static String itemLabel(int presentationIndex) {
         return nativeItemLabel(presentationIndex);
@@ -572,6 +594,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int[] nativeGpuMemoryStats(long handle);
     private static native void nativeResetGpuContext(long handle);
     private static native long nativeCreate(long seed);
+    private static native String[] nativeFormatHudLabels(int[] state);
+    private static native String[] nativeFormatCraftingLabels(int[] state);
     private static native String nativeItemLabel(int presentationIndex);
     private static native int[] nativeCreateTerrainProgram();
     private static native void nativeDeleteTerrainProgram(int program);

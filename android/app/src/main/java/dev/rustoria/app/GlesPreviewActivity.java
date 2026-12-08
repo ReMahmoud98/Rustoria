@@ -394,6 +394,7 @@ public final class GlesPreviewActivity extends Activity {
 
     private void publishHudState(int[] state) {
         if (hotbarViews == null || inventoryViews == null || state == null) return;
+        String[] labels = NativeTerrainBridge.formatHudLabels(state);
         int selected = state[0];
         int flags = state[1 + 2 * NativeTerrainBridge.INVENTORY_SLOTS];
         boolean paused = (flags & 1) != 0;
@@ -402,22 +403,12 @@ public final class GlesPreviewActivity extends Activity {
         boolean hotbarVisible = (flags & 8) != 0;
         runOnUiThread(() -> {
             for (int slot = 0; slot < NativeTerrainBridge.HOTBAR_SLOTS; slot++) {
-                int itemIndex = state[1 + slot * 2];
-                int count = state[2 + slot * 2];
-                String label = NativeTerrainBridge.itemLabel(itemIndex);
-                hotbarViews[slot].setText(count > 0
-                        ? label + "\n" + count
-                        : Integer.toString(slot + 1));
+                hotbarViews[slot].setText(labels[slot]);
                 hotbarViews[slot].setBackground(slot == selected
                         ? selectedControlBackground() : controlBackground());
             }
             for (int slot = 0; slot < NativeTerrainBridge.INVENTORY_SLOTS; slot++) {
-                int itemIndex = state[1 + slot * 2];
-                int count = state[2 + slot * 2];
-                String label = NativeTerrainBridge.itemLabel(itemIndex);
-                inventoryViews[slot].setText(count > 0
-                        ? label + "\n" + count
-                        : Integer.toString(slot + 1));
+                inventoryViews[slot].setText(labels[NativeTerrainBridge.HOTBAR_SLOTS + slot]);
                 inventoryViews[slot].setBackground(slot < NativeTerrainBridge.HOTBAR_SLOTS && slot == selected
                         ? selectedControlBackground() : controlBackground());
             }
@@ -429,18 +420,15 @@ public final class GlesPreviewActivity extends Activity {
     }
 
     private void publishCraftingState(int[] state) {
-        if (craftingViews == null || craftingOutput == null || state == null || state.length < 2 * NativeTerrainBridge.CRAFTING_GRID_SLOTS + 2) return;
+        if (craftingViews == null || craftingOutput == null || state == null
+                || state.length < 2 * NativeTerrainBridge.CRAFTING_GRID_SLOTS + 2) return;
+        String[] labels = NativeTerrainBridge.formatCraftingLabels(state);
+        int outputCount = state[2 * NativeTerrainBridge.CRAFTING_GRID_SLOTS + 1];
         runOnUiThread(() -> {
             for (int slot = 0; slot < NativeTerrainBridge.CRAFTING_GRID_SLOTS; slot++) {
-                int item = state[slot * 2];
-                int count = state[slot * 2 + 1];
-                craftingViews[slot].setText(count > 0
-                        ? NativeTerrainBridge.itemLabel(item) + "\n" + count : "·");
+                craftingViews[slot].setText(labels[slot]);
             }
-            int outputItem = state[18];
-            int outputCount = state[19];
-            craftingOutput.setText(outputCount > 0
-                    ? NativeTerrainBridge.itemLabel(outputItem) + "\n" + outputCount : "OUTPUT");
+            craftingOutput.setText(labels[NativeTerrainBridge.CRAFTING_GRID_SLOTS]);
             craftingOutput.setAlpha(outputCount > 0 ? 1f : 0.55f);
         });
     }
