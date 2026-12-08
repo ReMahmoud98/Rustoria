@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.Locale;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
@@ -639,6 +640,20 @@ public final class GlesPreviewActivity extends Activity {
         // One bounded reusable transfer buffer avoids a new JNI byte[] and a second copy per mesh.
         private ByteBuffer uploadBuffer;
         private final int[] positionScratch = new int[2];
+        private static final int OUTLINE_VERTEX_COUNT = 24;
+        private static final int OUTLINE_BUFFER_BYTES = OUTLINE_VERTEX_COUNT * 10;
+        private static final int[][] BLOCK_CORNERS = {
+                {0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0},
+                {0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1}
+        };
+        private static final int[] BLOCK_EDGES = {
+                0, 1, 1, 2, 2, 3, 3, 0,
+                4, 5, 5, 6, 6, 7, 7, 4,
+                0, 4, 1, 5, 2, 6, 3, 7
+        };
+        private final ByteBuffer outlineVertices = ByteBuffer.allocateDirect(OUTLINE_BUFFER_BYTES)
+                .order(ByteOrder.nativeOrder());
+        private int outlineBufferId;
         private final int[] glBufferScratch = new int[1];
         private NativeTerrainBridge terrain;
         private int program;
@@ -665,6 +680,7 @@ public final class GlesPreviewActivity extends Activity {
         private volatile long vsyncSequence;
         private volatile long latestVsyncIntervalNanos = 16_666_667L;
         private long consumedVsyncSequence;
+        private volatile long latestObservedVsyncGapNanos = 16_666_667L;
         private final AtomicInteger pendingLookDxMilli = new AtomicInteger();
         private final AtomicInteger pendingLookDyMilli = new AtomicInteger();
         private final AtomicInteger movementXMilli = new AtomicInteger();
@@ -685,6 +701,9 @@ public final class GlesPreviewActivity extends Activity {
         void onVsync(long frameTimeNanos) {
             if (lastVsyncFrameTimeNanos != 0L) {
                 long interval = frameTimeNanos - lastVsyncFrameTimeNanos;
+                if (interval >= 4_000_000L) {
+                    latestObservedVsyncGapNanos = Math.min(interval, 250_000_000L);
+                }
                 if (interval >= 4_000_000L && interval <= 100_000_000L) {
                     latestVsyncIntervalNanos = interval;
                 }
@@ -912,6 +931,7 @@ public final class GlesPreviewActivity extends Activity {
             }
             lastFrameNanos = 0L;
             maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
+            latestObservedVsyncGapNanos = latestVsyncIntervalNanos;
             consumedVsyncSequence = vsyncSequence;
             chunks.clear();
             retiredBufferCount = 0;
@@ -953,6 +973,15 @@ public final class GlesPreviewActivity extends Activity {
             colorLocation = GLES20.glGetAttribLocation(program, "aColor");
             matrixLocation = GLES20.glGetUniformLocation(program, "uMvp");
             chunkOffsetLocation = GLES20.glGetUniformLocation(program, "uChunkOffset");
+            int[] outlineBuffer = new int[1];
+            GLES20.glGenBuffers(1, outlineBuffer, 0);
+            outlineBufferId = outlineBuffer[0];
+            if (outlineBufferId != 0) {
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, outlineBufferId);
+                GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, OUTLINE_BUFFER_BYTES, null,
+                        GLES20.GL_DYNAMIC_DRAW);
+                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+            }
         }
 
         @Override
@@ -978,51 +1007,10 @@ public final class GlesPreviewActivity extends Activity {
             uploadedBytesThisFrame = 0L;
 
             long now = System.nanoTime();
-            if (!hasPlayerPose) {
-                float[] initialPose = terrain.playerPose();
-                System.arraycopy(initialPose, 0, playerPose, 0, playerPose.length);
-                angleY = playerPose[3];
-                angleX = playerPose[4];
-                hasPlayerPose = true;
-            }
-            if (viewRotationDirty) {
-                terrain.setPlayerViewRotation(angleY, angleX);
-                viewRotationDirty = false;
-            }
             if (lastAutosaveNanos == 0L) lastAutosaveNanos = now;
             if (now - lastAutosaveNanos >= 60_000_000_000L) {
                 lastAutosaveNanos = now;
                 requestSave(0);
-            }
-
-            // Fixed 60 Hz simulation, independent from display refresh and terrain scheduling.
-            long simulationElapsed = lastSimulationNanos == 0L
-                    ? 16_666_667L : Math.max(0L, now - lastSimulationNanos);
-            lastSimulationNanos = now;
-            int spawnChunkX = (int) Math.floor(playerPose[0] / 16.0f);
-            int spawnChunkZ = (int) Math.floor(playerPose[2] / 16.0f);
-            if (!spawnTerrainReady) {
-                // Do not apply gravity or movement into an empty world while the
-                // first terrain column is still being generated and uploaded.
-                spawnTerrainReady = chunks.containsKey(chunkKey(spawnChunkX, spawnChunkZ));
-                if (!spawnTerrainReady) simulationAccumulatorNanos = 0L;
-            }
-            if (spawnTerrainReady) {
-                simulationAccumulatorNanos = Math.min(
-                        100_000_000L, simulationAccumulatorNanos + simulationElapsed);
-            }
-            int simulationSteps = 0;
-            while (spawnTerrainReady && simulationAccumulatorNanos >= 16_666_667L
-                    && simulationSteps < 5) {
-                boolean jump = jumpRequested;
-                jumpRequested = false;
-                terrain.stepPlayerMovement(moveStrafe, moveForward, jump, 1f / 60f);
-                simulationAccumulatorNanos -= 16_666_667L;
-                simulationSteps++;
-            }
-            if (simulationSteps > 0) {
-                float[] updatedPose = terrain.playerPose();
-                System.arraycopy(updatedPose, 0, playerPose, 0, playerPose.length);
             }
 
             long currentVsyncSequence = vsyncSequence;
@@ -1031,9 +1019,8 @@ public final class GlesPreviewActivity extends Activity {
                 // Saturate before multiplying so a long pause or a delayed
                 // callback cannot overflow the signed nanosecond counter.
                 long maximumIntervals = 250_000_000L / latestVsyncIntervalNanos;
-                frameIntervalNanos = elapsedVsyncs >= maximumIntervals
-                        ? 250_000_000L
-                        : latestVsyncIntervalNanos * elapsedVsyncs;
+                frameIntervalNanos = FramePacing.estimateFrameInterval(
+                        elapsedVsyncs, latestVsyncIntervalNanos, latestObservedVsyncGapNanos);
                 consumedVsyncSequence = currentVsyncSequence;
             } else if (lastFrameNanos != 0L) {
                 // Fallback for the initial frame before Choreographer has
@@ -1046,6 +1033,41 @@ public final class GlesPreviewActivity extends Activity {
             terrain.recordFrameInterval(frameIntervalNanos);
             maxFrameIntervalSinceTick = Math.max(
                     maxFrameIntervalSinceTick, frameIntervalNanos);
+
+            int spawnChunkX = (int) Math.floor(playerWorldX / 16f);
+            int spawnChunkZ = (int) Math.floor(playerWorldZ / 16f);
+            if (!spawnTerrainReady) {
+                spawnTerrainReady = chunks.containsKey(chunkKey(spawnChunkX, spawnChunkZ));
+            }
+            float deltaSeconds = Math.min(frameIntervalNanos / 1_000_000_000f, 0.25f);
+            ByteBuffer gameplayState = terrain.gameplayFrame(
+                    spawnTerrainReady ? movementXMilli.get() / 1000f : 0f,
+                    spawnTerrainReady ? movementYMilli.get() / 1000f : 0f,
+                    pendingLookDxMilli.getAndSet(0) / 1000f,
+                    pendingLookDyMilli.getAndSet(0) / 1000f,
+                    spawnTerrainReady && jumpHeld.get(),
+                    spawnTerrainReady && mineHeld.get(),
+                    spawnTerrainReady && placeHeld.get(),
+                    pausePressed.getAndSet(false),
+                    inventoryPressed.getAndSet(false),
+                    resumePressed.getAndSet(false),
+                    pendingHotbarSlot.getAndSet(-1),
+                    spawnTerrainReady ? deltaSeconds : 0f);
+            if (gameplayState != null) {
+                playerPose[0] = gameplayState.getFloat(0);
+                playerPose[1] = gameplayState.getFloat(4);
+                playerPose[2] = gameplayState.getFloat(8);
+                playerPose[3] = gameplayState.getFloat(12);
+                playerPose[4] = gameplayState.getFloat(16);
+                playerWorldX = playerPose[0];
+                playerWorldZ = playerPose[2];
+                if (now - lastHotbarUiUpdateNanos >= 250_000_000L) {
+                    lastHotbarUiUpdateNanos = now;
+                    latestHudState = readHudState(gameplayState);
+                    hudSink.accept(latestHudState);
+                    craftingSink.accept(terrain.craftingState());
+                }
+            }
 
             // Terrain scheduling remains bounded to 30 Hz, while the renderer
             // follows display vsync. Rust adjusts generation, meshing and upload
@@ -1067,20 +1089,20 @@ public final class GlesPreviewActivity extends Activity {
                 }
             }
 
-            // Convert the Rust block-space pose into the same scene scale used by the mesh shader.
+            // The gameplay session reports yaw/pitch in radians.
             final float horizontalScale = 0.28f / 16f;
-            final float verticalScale = horizontalScale;
-            float yawRadians = (float) Math.toRadians(playerPose[3]);
-            float pitchRadians = (float) Math.toRadians(playerPose[4]);
+            final float verticalScale = 0.0175f;
+            float yawRadians = playerPose[3];
+            float pitchRadians = playerPose[4];
             float sinYaw = (float) Math.sin(yawRadians);
             float cosYaw = (float) Math.cos(yawRadians);
             float sinPitch = (float) Math.sin(pitchRadians);
             float cosPitch = (float) Math.cos(pitchRadians);
             float eyeX = playerPose[0] * horizontalScale;
-            float eyeY = playerPose[1] * verticalScale - 0.65f + 1.62f * verticalScale;
+            float eyeY = playerPose[1] * verticalScale - 1.12f + 1.62f * verticalScale;
             float eyeZ = playerPose[2] * horizontalScale;
             float lookX = eyeX - sinYaw * cosPitch * horizontalScale;
-            float lookY = eyeY + sinPitch * verticalScale;
+            float lookY = eyeY - sinPitch * verticalScale;
             float lookZ = eyeZ + cosYaw * cosPitch * horizontalScale;
             Matrix.setLookAtM(view, 0, eyeX, eyeY, eyeZ,
                     lookX, lookY, lookZ, 0f, 1f, 0f);
@@ -1120,6 +1142,7 @@ public final class GlesPreviewActivity extends Activity {
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, chunk.vertexCount);
                 drawCallsThisFrame++;
             }
+            drawTargetOutline(gameplayState);
             GLES20.glDisableVertexAttribArray(positionLocation);
             GLES20.glDisableVertexAttribArray(colorLocation);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
