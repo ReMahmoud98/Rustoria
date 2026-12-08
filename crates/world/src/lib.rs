@@ -56,7 +56,7 @@ pub use manifest::{
 };
 pub use metadata::{
     WorldMetadata, WorldMetadataError, LEGACY_WORLD_METADATA_SIZE, PREVIOUS_WORLD_METADATA_SIZE,
-    TERRAIN_ALGORITHM_VERSION, WORLD_FORMAT_VERSION, WORLD_METADATA_SIZE, WORLD_V3_METADATA_SIZE,
+    WORLD_FORMAT_VERSION, WORLD_METADATA_SIZE, WORLD_V3_METADATA_SIZE, WORLD_V4_METADATA_SIZE,
 };
 pub use persistence::{
     load_chunk, load_metadata, load_world, save_chunk, save_dirty_chunks, save_metadata,
