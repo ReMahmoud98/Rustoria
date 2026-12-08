@@ -131,3 +131,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - `nativeHudActionDescriptors`, `nativeHudActionLabels`, and `nativeHudStaticLabels` expose these contracts. The Android bridge validates descriptor count/order and label arrays before view creation.
 - `crates/gameplay/src/controls.rs::HUD_LAYOUT_METRICS` now also defines crafting cell/row/action sizes, inventory row/cell sizes, heading heights, and cell gaps. Android retains only density conversion, native view construction, event forwarding, and visual styling.
 - The dedicated jump view has been consolidated into the descriptor-driven action-control builder. Action touches request a frame so tap/hold input is not left waiting under render-when-dirty mode.
+
+
+## Rust-owned gameplay HUD action state
+
+- `HudActionState` in `crates/gameplay/src/controls.rs` owns the stable action-ID mapping and held/one-shot state for jump, mine, place, pause, inventory, and resume.
+- Android sends action press/release events through `nativeSetHudActionState`; the native session latches them and consumes them in the next authoritative Rust gameplay frame.
+- Java no longer mirrors held or one-shot gameplay action booleans. The touch gesture jump pulse remains a separate transient input from the Rust touch mapper.
+- Surface/touch cancellation resets both pointer ownership and latched HUD actions to prevent stuck inputs.
