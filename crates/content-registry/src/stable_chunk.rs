@@ -10,19 +10,18 @@ use crate::{BlockRegistry, ContentKey, LEGACY_EXTERNAL_BLOCK_ID_START, MAX_CONTE
 use rustoria_world::{
     Block, Chunk, ChunkPosition, SnapshotBuildError, World, WorldMetadata, WorldSnapshot,
     CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH, MAX_SNAPSHOT_CHUNKS,
+    MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const STABLE_CHUNK_VERSION: u16 = 1;
-pub const MAX_STABLE_WORLD_SNAPSHOT_CHUNK_BYTES: usize = 64 * 1024 * 1024;
+pub const MAX_STABLE_WORLD_SNAPSHOT_CHUNK_BYTES: usize = MAX_SNAPSHOT_TOTAL_CHUNK_BYTES;
 pub const STABLE_CHUNK_BLOCK_COUNT: usize = CHUNK_WIDTH * CHUNK_HEIGHT * CHUNK_DEPTH;
 const MAGIC: &[u8; 4] = b"RSCK";
 const HEADER_SIZE: usize = 4 + 2 + 4 + 4 + 4 + 2;
 const CHECKSUM_SIZE: usize = 4;
-pub const MAX_STABLE_CHUNK_SIZE: usize = HEADER_SIZE
-    + STABLE_CHUNK_BLOCK_COUNT * (1 + MAX_CONTENT_KEY_LENGTH)
-    + STABLE_CHUNK_BLOCK_COUNT * 2
-    + CHECKSUM_SIZE;
+/// Must match the Rust world codec and Android SAF per-file read/write cap.
+pub const MAX_STABLE_CHUNK_SIZE: usize = 2 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StableChunkError {
