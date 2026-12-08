@@ -356,6 +356,11 @@ impl GameSession {
             .slot(inventory_slot)
             .ok_or(ItemRegistryError::EmptySlot)?
             .clone();
+        // Crafting cells do not carry per-instance tool state; keep durable tools
+        // in the inventory rather than silently resetting their wear on return.
+        if items.tool(&source.item).is_some() {
+            return Err(ItemRegistryError::InvalidTool);
+        }
         let definition = items
             .item(&source.item)
             .ok_or(ItemRegistryError::UnknownItem)?;
@@ -452,7 +457,7 @@ impl GameSession {
             .is_some_and(|inventory| inventory.select_hotbar(slot))
     }
 
-    /// Encodes the authoritative content inventory as RPLY v4.
+    /// Encodes the authoritative content inventory as RPLY v5, including per-tool durability.
     pub fn save_content_player_state(
         &self,
         blocks: &BlockRegistry,
