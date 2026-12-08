@@ -399,7 +399,7 @@ impl TerrainRuntime {
         let Some(mesh) = self.meshes.get(&position) else {
             return false;
         };
-        let Some(required) = mesh.indices.len().checked_mul(10) else {
+        let Some(required) = mesh.indices.len().checked_mul(rustoria_renderer::PACKED_VERTEX_STRIDE) else {
             return false;
         };
         if required == 0 || required > MAX_PACKED_MESH_BYTES_PER_CHUNK {
@@ -438,7 +438,7 @@ impl TerrainRuntime {
 
         for (vertex_index, &index) in mesh.indices.iter().enumerate() {
             let vertex = mesh.vertices.get(index as usize)?;
-            let offset = vertex_index * 10;
+            let offset = vertex_index * rustoria_renderer::PACKED_VERTEX_STRIDE;
             for (axis, coordinate) in vertex.position.iter().enumerate() {
                 let coordinate_offset = offset + axis * 2;
                 output[coordinate_offset..coordinate_offset + 2]
@@ -1131,7 +1131,7 @@ mod tests {
     fn packed_mesh_upload_rejects_payloads_over_the_shared_limit() {
         let mut runtime = TerrainRuntime::new(41, compact_config(), 1);
         let position = ChunkPosition::default();
-        let vertex_count = MAX_PACKED_MESH_BYTES_PER_CHUNK / 10 + 1;
+        let vertex_count = MAX_PACKED_MESH_BYTES_PER_CHUNK / rustoria_renderer::PACKED_VERTEX_STRIDE + 1;
         let vertex = rustoria_renderer::PackedMeshVertex {
             position: [0, 0, 0],
             color: [255, 255, 255],

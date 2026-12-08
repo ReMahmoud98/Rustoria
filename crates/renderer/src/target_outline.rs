@@ -4,7 +4,7 @@
 //! GLES context. Coordinates and color data are generated and validated here.
 
 pub const TARGET_OUTLINE_VERTEX_COUNT: usize = 24;
-pub const TARGET_OUTLINE_VERTEX_STRIDE: usize = 10;
+pub const TARGET_OUTLINE_VERTEX_STRIDE: usize = crate::PACKED_VERTEX_STRIDE;
 pub const TARGET_OUTLINE_BYTES: usize = TARGET_OUTLINE_VERTEX_COUNT * TARGET_OUTLINE_VERTEX_STRIDE;
 pub const WORLD_HEIGHT: i32 = 256;
 
@@ -57,7 +57,7 @@ pub fn build_target_outline(block_x: i32, block_y: i32, block_z: i32) -> Option<
         vertices[offset + 6] = 255;
         vertices[offset + 7] = 240;
         vertices[offset + 8] = 32;
-        // Byte nine is explicit padding for the packed 10-byte GLES stride.
+        // The final byte is explicit padding in the shared packed vertex stride.
         vertices[offset + 9] = 0;
     }
 

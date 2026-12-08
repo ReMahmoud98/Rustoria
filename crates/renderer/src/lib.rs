@@ -7,6 +7,7 @@ pub mod camera;
 pub mod draw;
 pub mod frustum;
 pub mod gpu_memory;
+pub mod mesh_format;
 pub mod particles;
 pub mod shaders;
 pub mod target_outline;
@@ -16,6 +17,10 @@ pub use frustum::Frustum;
 pub use gpu_memory::{
     GpuMemoryBudget, GpuMemoryStats, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS,
     MAX_PACKED_MESH_BYTES_PER_CHUNK, MAX_RETIRED_GPU_BUFFERS,
+};
+pub use mesh_format::{
+    PACKED_COLOR_COMPONENTS, PACKED_COLOR_OFFSET, PACKED_PADDING_OFFSET,
+    PACKED_POSITION_COMPONENTS, PACKED_POSITION_OFFSET, PACKED_VERTEX_STRIDE,
 };
 pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
 pub use target_outline::{build_target_outline, TargetOutline, TARGET_OUTLINE_BYTES};

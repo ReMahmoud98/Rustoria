@@ -237,10 +237,10 @@ mod preview_tests {
     fn packed_terrain_window_has_valid_compact_vertices() {
         let vertices = preview_terrain_packed_vertices(0x5255_5354_4F52_4941, 0, 0);
         assert!(!vertices.is_empty());
-        assert_eq!(vertices.len() % 10, 0);
+        assert_eq!(vertices.len() % rustoria_renderer::PACKED_VERTEX_STRIDE, 0);
         assert!(vertices.len() <= 1_500_000);
         // X/Z occupy the 3×3 window and Y remains within the chunk height.
-        assert!(vertices.chunks_exact(10).all(|v| {
+        assert!(vertices.chunks_exact(rustoria_renderer::PACKED_VERTEX_STRIDE).all(|v| {
             let x = u16::from_ne_bytes([v[0] as u8, v[1] as u8]);
             let y = u16::from_ne_bytes([v[2] as u8, v[3] as u8]);
             let z = u16::from_ne_bytes([v[4] as u8, v[5] as u8]);
@@ -263,7 +263,7 @@ mod preview_tests {
 
     #[test]
     fn packed_vertices_preserve_256_height_with_less_than_half_float_payload() {
-        let packed_bytes_per_vertex = 10;
+        let packed_bytes_per_vertex = rustoria_renderer::PACKED_VERTEX_STRIDE;
         let previous_float_bytes_per_vertex = 6 * std::mem::size_of::<f32>();
         assert!(packed_bytes_per_vertex * 2 < previous_float_bytes_per_vertex);
     }
