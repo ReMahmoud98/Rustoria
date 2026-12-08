@@ -317,3 +317,12 @@ Do not create a second authoritative `World`, discard either persistence format,
 - Validation is pending for this batch; the push workflow must pass Rust formatting, workspace check, Clippy, tests, Android JVM/instrumentation-source compilation, and ARMv7/x86_64 native/JNI checks. No APK packaging or device validation was performed.
 - Implementation commits: `3bb7d1b` (shader module), `2f5a294` (module registration), `ebdab4c` (JNI export), `1dade43` (bridge declaration), `773e2d6` (Android shader source removal), `0a03cd6` (CI export guard).
 - Next exact task: move GLES shader/program/buffer resource policy, vertex attribute setup, mesh uploads/replacements/deletions, target outline generation, and draw submission behind a Rust renderer API invoked on the Android-owned GL thread. Keep Java responsible only for creating/managing the Android surface/context and forwarding platform callbacks. Preserve existing GPU byte limits, retry/acknowledgement semantics, and context-loss behavior.
+
+
+## Rust-only language policy — 2026-12-08
+
+- [x] Added binding project-wide rule: all feasible game/application logic and project-owned tooling must be Rust; no new non-Rust application logic.
+- [x] Documented the narrow unavoidable Android boundary (manifest/resources/build declarations and minimal OS callback/SAF/GL glue only).
+- [ ] Audit all 13 Java source files and migrate all non-platform behavior to Rust before deleting obsolete adapters.
+- [ ] Evaluate a Rust-owned Android entry point/runtime against lifecycle, storage, GLES2, and supported Android API requirements.
+- Policy: `docs/RUST_ONLY_IMPLEMENTATION_POLICY.md`.
