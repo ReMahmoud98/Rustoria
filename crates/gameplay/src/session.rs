@@ -872,16 +872,12 @@ impl GameSession {
                 return;
             };
             tick_player(&mut self.player, step_input, world, SIMULATION_STEP_SECONDS);
-            let entity_report = self.entities.tick(
-                world,
-                self.player,
-                self.difficulty,
-                SIMULATION_STEP_SECONDS,
-            );
+            let entity_report =
+                self.entities
+                    .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
             if entity_report.player_damage > 0 {
-                self.survival.apply_damage(
-                    entity_report.player_damage.min(u16::from(u8::MAX)) as u8,
-                );
+                self.survival
+                    .apply_damage(entity_report.player_damage.min(u16::from(u8::MAX)) as u8);
             }
             self.survival.tick(SIMULATION_STEP_SECONDS);
             self.tick = self.tick.wrapping_add(1);
@@ -1589,18 +1585,25 @@ mod tests {
         let mut chunk = Chunk::new(ChunkPosition::default());
         chunk.set(1, 2, 4, Block::COAL_ORE);
         world.insert_chunk(chunk);
-        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
         let inventory = game.content_inventory_mut().unwrap();
-        inventory.insert_registered(
-            ContentKey::new("rustoria:wooden_pickaxe").unwrap(), 1, &content.items,
-        ).unwrap();
+        inventory
+            .insert_registered(
+                ContentKey::new("rustoria:wooden_pickaxe").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
         inventory.set_tool_durability(0, 1, &content.items).unwrap();
         for slot in 1..CRAFTING_INVENTORY_SLOTS {
-            inventory.insert(
-                ContentKey::new(format!("example:occupied_{slot}")).unwrap(),
-                1,
-                1,
-            ).unwrap();
+            inventory
+                .insert(
+                    ContentKey::new(format!("example:occupied_{slot}")).unwrap(),
+                    1,
+                    1,
+                )
+                .unwrap();
         }
 
         assert_eq!(
@@ -2217,5 +2220,4 @@ mod tests {
             before
         );
     }
-
 }
