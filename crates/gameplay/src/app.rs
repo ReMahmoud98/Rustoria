@@ -308,7 +308,9 @@ impl GameplayController {
                 .tick_in_world(mapped.player, delta_seconds, world.world());
             if content_ready {
                 if input.touch.mine {
-                    let target = self.session.target_block_in(world.world(), MAX_INTERACTION_DISTANCE);
+                    let target = self
+                        .session
+                        .target_block_in(world.world(), MAX_INTERACTION_DISTANCE);
                     if let Some(hit) = target {
                         if self.mining_target != Some((hit.position, hit.block)) {
                             self.mining_target = Some((hit.position, hit.block));
@@ -395,7 +397,9 @@ impl GameplayController {
             inventory: self.session.inventory().snapshot_slots(),
             item_inventory,
             item_inventory_valid,
-            item_durability: self.session.content_inventory()
+            item_durability: self
+                .session
+                .content_inventory()
                 .map(|inventory| inventory.snapshot_tool_durability())
                 .unwrap_or([0; INVENTORY_SLOTS]),
             mining_progress: self.mining_progress,
@@ -553,15 +557,27 @@ mod tests {
         };
 
         let first = controller.frame_with_content_world(
-            held, 0.25, &mut world, &content.blocks, &content.items,
+            held,
+            0.25,
+            &mut world,
+            &content.blocks,
+            &content.items,
         );
         assert_eq!(first.mining_progress, 0.5);
         let released = controller.frame_with_content_world(
-            GameFrameInput::default(), 0.0, &mut world, &content.blocks, &content.items,
+            GameFrameInput::default(),
+            0.0,
+            &mut world,
+            &content.blocks,
+            &content.items,
         );
         assert_eq!(released.mining_progress, 0.0);
         let restarted = controller.frame_with_content_world(
-            held, 0.25, &mut world, &content.blocks, &content.items,
+            held,
+            0.25,
+            &mut world,
+            &content.blocks,
+            &content.items,
         );
         assert_eq!(restarted.mining_progress, 0.5);
         assert_eq!(world.get_block(1, 2, 4), Some(Block::DIRT));
