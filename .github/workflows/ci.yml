@@ -144,6 +144,8 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNewWorldId
             Java_dev_rustoria_app_NativeTerrainBridge_nativeIsValidWorldId
             Java_dev_rustoria_app_NativeTerrainBridge_nativeGpuLimits
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeTouchGesturePolicy
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayUiLimits
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCanReserveGpuUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReserveGpuUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCancelGpuUpload
