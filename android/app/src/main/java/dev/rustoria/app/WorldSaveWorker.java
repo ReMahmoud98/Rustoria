@@ -40,7 +40,7 @@ final class WorldSaveWorker implements AutoCloseable {
             long ticket,
             WorldDocumentStorage storage,
             Completion completion) {
-        if (ticket <= 0L || storage == null || completion == null) return false;
+        if (ticket == 0L || storage == null || completion == null) return false;
         try {
             executor.execute(() -> {
                 boolean succeeded = false;
