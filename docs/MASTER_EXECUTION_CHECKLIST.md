@@ -495,3 +495,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Add the new JNI symbol to the ARMv7/x86_64 export guard.
 - [ ] Confirm CI for the latest UI-dimension and HUD visibility changes.
 - [ ] Continue moving HUD control action/layout policy into Rust.
+
+
+## Input migration — Rust multi-pointer gesture ownership (2026-12-08)
+
+- [x] Added Rust multi-pointer gesture state and Android action-code mapping.
+- [x] Moved movement/look pointer selection, movement-zone thresholds, joystick normalization, tap-vs-drag detection, and gesture cancellation from Java into `rustoria_gameplay::controls`.
+- [x] NativeTerrainSession owns the gesture tracker; JNI accepts bounded raw pointer samples through a reusable direct buffer.
+- [x] Made tap-to-jump a one-frame pulse and added four Rust regression tests.
+- [x] Removed the old Java touch-policy JNI array and Java pointer ownership fields.
+- [x] CI run [48099299475](https://github.com/ReMahmoud98/Rustoria/actions/runs/48099299475) passed Rust formatting/check/Clippy/tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks.
+- [ ] Run physical-device multi-touch and pause/cancel acceptance tests.

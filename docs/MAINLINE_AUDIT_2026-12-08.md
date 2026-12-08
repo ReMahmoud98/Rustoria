@@ -221,3 +221,12 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added a Rust JNI snapshot for canonical hotbar, inventory, and crafting grid dimensions.
 - Updated Android UI arrays, row/column loops, state snapshot sizes, and slot bounds to consume those Rust values instead of duplicating 9/27/3 constants.
 - Added the new JNI entry point to the CI native export guard.
+
+
+## Rust-owned multi-pointer input mapping — 2026-12-08
+
+- Added `TouchGestureTracker` in `crates/gameplay/src/controls.rs` to own movement/look pointer IDs, movement-zone selection, normalized joystick axes, look deltas, tap-vs-drag detection, and cancellation.
+- Added bounded JNI forwarding of Android pointer records (ID, X, Y) using a reusable direct buffer. Java now packs raw MotionEvent samples only; it no longer applies movement-zone or pointer-selection policy.
+- NativeTerrainSession retains tracker state across events. Tap-to-jump is delivered as a one-frame pulse, avoiding a stuck jump-held state.
+- Added tests for movement clamping, tap jump, dual-pointer movement/look, and cancel reset.
+- CI run [48099299475](https://github.com/ReMahmoud98/Rustoria/actions/runs/48099299475) passed formatting, workspace, Clippy, Rust tests, Android JVM/instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks. Physical multi-touch validation remains pending.

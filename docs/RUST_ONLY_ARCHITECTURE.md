@@ -116,3 +116,14 @@ Rust is the only implementation language for all game and application behavior. 
 - [x] Moved the remaining renderer clear-color/depth-test initialization, viewport updates, and color/depth clear calls into Rust.
 - Java now owns Android surface/EGL lifecycle and forwards surface dimensions/frame events; `GlesPreviewActivity.java` no longer references `GLES20`.
 - CI run [48097278533](https://github.com/ReMahmoud98/Rustoria/actions/runs/48097278533) passed formatting, workspace checks, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging and device execution remain pending.
+
+
+## Rust-owned multi-pointer touch gesture mapping — 2026-12-08
+
+- [x] Added a bounded Rust `TouchGestureTracker` for movement-zone ownership, look-pointer ownership, joystick axis normalization/clamping, tap-to-jump detection, and cancel/reset behavior.
+- [x] Android now forwards raw pointer IDs and pixel coordinates in a reusable direct buffer. It no longer chooses movement/look pointers or computes joystick/look deltas.
+- [x] NativeTerrainSession owns tracker state and applies the same Rust gesture policy to each event. Gameplay still receives normalized move/look/jump values through the existing Rust gameplay frame.
+- [x] Converted movement-zone tap jump to a one-frame pulse so it cannot remain held and retrigger after landing.
+- [x] Added regression tests for clamping, tap jump, dual-pointer movement/look, and cancel reset.
+- [x] CI run [48099299475](https://github.com/ReMahmoud98/Rustoria/actions/runs/48099299475) passed formatting, workspace checks, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks.
+- [ ] Validate multi-touch behavior and one-shot jump on a physical Android device. Emulator/device input execution was not part of this CI run.
