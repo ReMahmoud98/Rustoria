@@ -41,7 +41,7 @@ Prefer Rust-native Android entry points and Rust crates for platform integration
 
 ## Current inventory (2026-12-08)
 
-The current repository inventory contains 12 Java source files and multiple Rust crates, plus Android manifests/resources and Gradle Kotlin build scripts. The two provider-independent atomic replacement Java files have been migrated to Rust and deleted. The Java files include app entry points, storage/document-provider adapters, a GLES activity, JNI declarations, and Android tests. They must be reviewed individually and classified before deciding which can be deleted or replaced.
+The current repository inventory contains 56 Rust source files and 12 Java source files (119 tracked files total), plus Android manifests/resources and Gradle Kotlin build scripts. The two provider-independent atomic replacement Java files have been migrated to Rust and deleted. The Java files include app entry points, storage/document-provider adapters, a GLES activity, JNI declarations, and Android tests. They must be reviewed individually and classified before deciding which can be deleted or replaced.
 
 Initial classification:
 - Clearly migratable: game-facing screen/activity orchestration, HUD/presentation policy, world catalogue policy, save scheduling/policy, rendering policy and resource lifecycle, and testable application logic.
@@ -87,6 +87,7 @@ Rust owns all game and application behavior. Any non-Rust files are strictly req
 | `TestDocumentsProvider.java` | Debug-only Android DocumentsProvider implementation for SAF integration tests | Test-only platform implementation; retain while SAF integration tests depend on Android framework APIs |
 | `WorldCatalogueInstrumentedTest.java` | End-to-end SAF catalogue/provider tests | Android instrumentation boundary; retain for platform integration coverage |
 | `WorldDocumentStorageInstrumentedTest.java` | End-to-end SAF storage/provider and system-picker tests | Android instrumentation boundary; retain for platform integration coverage |
+| `WorldDocumentStorageLimitsTest.java` | JVM test for decoding Rust-packed size bounds | Narrow JNI-boundary test; keep free of application policy |
 | `AtomicDocumentReplacementTest.java` | Deleted after migration | Rust unit tests now cover staging, replacement, recovery, rollback and provider-failure states |
 
 This is a responsibility-level audit, not permission to delete files. Each mixed file must be split incrementally, with Rust behavior wired into the running app and tests passing before the old Java policy is removed.
