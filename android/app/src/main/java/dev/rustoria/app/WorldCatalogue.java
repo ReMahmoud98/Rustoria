@@ -8,7 +8,7 @@ import android.provider.DocumentsContract;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
 
 /** SAF-backed index of user-visible Rustoria world folders. */
@@ -39,6 +39,9 @@ final class WorldCatalogue {
                 DocumentsContract.Document.COLUMN_MIME_TYPE
         };
         ArrayList<String> ids = new ArrayList<>();
+        int maximumEntries = NativeTerrainBridge.nativeMaxWorldCatalogueEntries();
+        if (maximumEntries <= 0) throw new IOException("Rust world catalogue limit is unavailable.");
+        int directoryCount = 0;
         try (Cursor cursor = context.getContentResolver().query(
                 children, projection, null, null, null)) {
             if (cursor == null) throw new IOException("Storage provider returned no world listing.");
@@ -48,16 +51,22 @@ final class WorldCatalogue {
                     DocumentsContract.Document.COLUMN_MIME_TYPE);
             while (cursor.moveToNext()) {
                 String name = cursor.getString(nameColumn);
-                if (DIRECTORY_MIME.equals(cursor.getString(mimeColumn))
-                        && name != null && NativeTerrainBridge.nativeIsValidWorldId(name)) {
-                    ids.add(name);
+                if (DIRECTORY_MIME.equals(cursor.getString(mimeColumn))) {
+                    directoryCount++;
+                    if (directoryCount > maximumEntries) {
+                        throw new IOException("World catalogue exceeds the supported folder limit.");
+                    }
+                    if (name != null) ids.add(name);
                 }
             }
         } catch (SecurityException error) {
             throw new IOException("Permission to list saved worlds was revoked.", error);
         }
-        Collections.sort(ids);
-        return ids;
+        String[] sorted = NativeTerrainBridge.nativeSortWorldIds(ids.toArray(new String[0]));
+        if (sorted == null) {
+            throw new IOException("World catalogue contains duplicate IDs or could not be validated.");
+        }
+        return Arrays.asList(sorted);
     }
 
     static String newWorldId() {
