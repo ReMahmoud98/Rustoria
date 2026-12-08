@@ -773,6 +773,35 @@ mod tests {
     }
 
     #[test]
+    fn terrain_v5_biome_regions_are_stable_across_positive_and_negative_coordinates() {
+        let v5 = TerrainGenerator::new(0x5255_5354_4F52_4941);
+        let v4 = TerrainGenerator::with_config_and_version(
+            0x5255_5354_4F52_4941,
+            TerrainConfig::default(),
+            FOURTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
+        for (x, z) in [
+            (-193, -97),
+            (-96, -1),
+            (-1, 0),
+            (0, 95),
+            (96, 97),
+            (191, 193),
+        ] {
+            assert_eq!(v5.biome_at(x, z), v5.biome_at(x, z));
+            assert_eq!(
+                v4.biome_at(x, z),
+                biome_from_hash(biome_cell_hash(
+                    v4.seed,
+                    i64::from(x.div_euclid(96)),
+                    i64::from(z.div_euclid(96)),
+                ))
+            );
+        }
+    }
+
+    #[test]
     fn current_algorithm_places_bedrock_and_uses_stable_biomes() {
         let generator = TerrainGenerator::new(0x5255_5354);
         assert_eq!(generator.algorithm_version(), TERRAIN_ALGORITHM_VERSION);
