@@ -223,7 +223,7 @@
 
 ## Current execution pointer
 
-**Next exact work:** connect the new `NativeTerrainBridge(WorldDocumentStorage, seed)` constructor to the production world catalogue and GLES gameplay activity. Initialize/open sessions without blocking the render loop, drive fixed-step Rust movement and yaw/pitch camera state, and render the same authoritative session. Then wire the bounded `WorldSaveWorker` to autosave/pause/close and owner-thread completion/error handling. Keep the existing preview and both save formats until the full flow is verified. Do not create a second `World`, discard either persistence format, or route the app icon to the preview activity.
+**Next exact work:** finish the player-control bridge on the selected saved-world session. Replace the renderer's Java-only drag rotation with Rust-owned yaw/pitch updates, add fixed-step touch movement/jump input, and build the view matrix from the authoritative Rust player pose. Then add instrumentation coverage for world listing, create/open, save-ticket completion, pause/resume, close/reopen, and provider permission loss. Keep the preview surface as an early gameplay renderer until controls and the HUD are complete. Do not create a second `World`, discard either persistence format, or package an APK before the full validation gate.
 
 **Current batch rule:** inspect first, document the ownership/persistence design, then implement a coherent group of Phase 1 tasks. Update this file after each coherent group and run the comprehensive validation suite once at the batch boundary. No intermediate APK packaging.
 
@@ -265,3 +265,15 @@
 - Added the new JNI method to both CI symbol-verification lists.
 - Validation: GitHub Actions run [48010829630](https://github.com/ReMahmoud98/Rustoria/actions/runs/48010829630) passed Rust formatting, workspace check, Clippy, all Rust tests (215 passed), Android JVM unit tests, and ARMv7 + x86_64 native builds/JNI export checks. APK packaging was skipped; no APK was built.
 - Remaining acceptance work: connect the constructor to world selection and the actual gameplay renderer, then integrate autosave/pause/close and test SAF on emulator and the target ARMv7 device. This batch does not claim that the app is playable yet.
+
+
+## Latest implementation batch — SAF world catalogue and session-backed renderer handoff (2026-12-08)
+
+- Added `WorldCatalogue` to enumerate only valid world-folder IDs beneath the selected shared-storage `Rustoria/Worlds` directory. New IDs are generated independently; world folder creation remains owned by `WorldDocumentStorage`.
+- Added `WorldPickerActivity` with asynchronous SAF enumeration, create-new-world, and open-existing-world actions; registered it in the manifest and connected the home-screen world entry.
+- Updated the GLES activity to require a selected world URI/ID and construct `WorldDocumentStorage` plus `NativeTerrainBridge(storage, seed)` on a dedicated background executor. The renderer adopts the prepared bridge on its GL thread; it no longer silently falls back to a seed-only throwaway world.
+- Kept the Rust native session alive across EGL pause/resume while releasing context-owned GPU residency and allowing Rust to re-offer meshes after context recreation.
+- Connected bounded `WorldSaveWorker` snapshot commits to 60-second autosave requests, pause snapshots, and final close snapshots. Worker completion is posted back to the GL owner thread before completing native save tickets; session close is deferred while a save ticket remains active.
+- Java remains Android platform glue (SAF, activity lifecycle, GLES context and JNI ownership); world/session state and persistence decisions remain in Rust. No ModLoader or external mod runtime was added.
+- Not yet complete: Rust-owned yaw/pitch camera updates, fixed-step touch movement/jump, HUD/pause UI, full world display names/rename/delete, provider instrumentation on emulator, and target ARMv7 end-to-end gameplay/save/reopen verification.
+- Validation status at the time of this documentation update: GitHub Actions for the source batch is pending. No APK was packaged.
