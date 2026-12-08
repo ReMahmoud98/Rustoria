@@ -481,20 +481,31 @@ mod tests {
         }
         chunk.set(1, 2, 4, Block::DIRT);
         authoritative.insert_chunk(chunk);
-        let report = controller.frame_with_content_world(
-            GameFrameInput {
-                touch: TouchFrame {
-                    mine: true,
-                    ..TouchFrame::default()
-                },
-                hotbar_slot: Some(3),
-                ..GameFrameInput::default()
+        let held_input = GameFrameInput {
+            touch: TouchFrame {
+                mine: true,
+                ..TouchFrame::default()
             },
-            0.6,
+            hotbar_slot: Some(3),
+            ..GameFrameInput::default()
+        };
+        let first = controller.frame_with_content_world(
+            held_input,
+            0.25,
             &mut authoritative,
             &content.blocks,
             &content.items,
         );
+        assert_eq!(first.mining_progress, 0.5);
+        assert_eq!(authoritative.get_block(1, 2, 4), Some(Block::DIRT));
+        let report = controller.frame_with_content_world(
+            held_input,
+            0.25,
+            &mut authoritative,
+            &content.blocks,
+            &content.items,
+        );
+        assert_eq!(report.mining_progress, 0.0);
         assert!(report.item_inventory_valid);
         assert_eq!(report.selected_hotbar, 3);
         assert!(controller.session().inventory().slot(0).unwrap().is_empty());
