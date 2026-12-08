@@ -20,12 +20,11 @@ pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
 pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
 pub use native_session::{
     NativeGameplayLoadError, NativeGameplaySaveError, NativeGameplaySaveTicket, NativeSaveTicket,
-    NativeTerrainSession,
-    MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS,
+    NativeTerrainSession, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS,
 };
 pub use terrain_runtime::{
-    PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
-    TerrainRestoreError, MAX_PACKED_MESH_BYTES_PER_CHUNK,
+    PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRestoreError, TerrainRuntime,
+    TerrainTickReport, MAX_PACKED_MESH_BYTES_PER_CHUNK,
 };
 
 #[cfg(any(target_os = "android", test))]
@@ -688,7 +687,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePrepareGa
 
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitGameplaySaveSnapshot<'local>(
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitGameplaySaveSnapshot<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     ticket_handle: jni::sys::jlong,
@@ -900,8 +901,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingS
     _class: JClass,
     handle: jni::sys::jlong,
 ) -> jni::sys::jintArray {
-    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
-    let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
     let values = session.crafting_state();
     let Ok(output) = env.new_int_array(values.len() as i32) else {
         return std::ptr::null_mut();
@@ -922,16 +927,17 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInven
     grid_slot: jint,
     amount: jint,
 ) -> jint {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
     if inventory_slot < 0 || grid_slot < 0 || amount <= 0 || amount > u16::MAX as jint {
         return 0;
     }
-    session.move_inventory_to_crafting(
-        inventory_slot as usize,
-        grid_slot as usize,
-        amount as u16,
-    ) as jint
+    session.move_inventory_to_crafting(inventory_slot as usize, grid_slot as usize, amount as u16)
+        as jint
 }
 
 #[cfg(target_os = "android")]
@@ -942,9 +948,15 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnCra
     handle: jni::sys::jlong,
     grid_slot: jint,
 ) -> jint {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
-    if grid_slot < 0 { return 0; }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if grid_slot < 0 {
+        return 0;
+    }
     session.return_crafting_slot(grid_slot as usize) as jint
 }
 
@@ -955,8 +967,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnAll
     _class: JClass,
     handle: jni::sys::jlong,
 ) -> jint {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
     session.return_all_crafting() as jint
 }
 
@@ -967,8 +983,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftOne(
     _class: JClass,
     handle: jni::sys::jlong,
 ) -> jint {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
     session.craft_one() as jint
 }
 
@@ -981,9 +1001,15 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInven
     from: jint,
     to: jint,
 ) -> jint {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
-    if from < 0 || to < 0 { return 0; }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if from < 0 || to < 0 {
+        return 0;
+    }
     session.move_inventory_stack(from as usize, to as usize) as jint
 }
 
@@ -997,9 +1023,15 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSplitInve
     to: jint,
     amount: jint,
 ) -> jint {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
-    if from < 0 || to < 0 || amount <= 0 || amount > u16::MAX as jint { return 0; }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if from < 0 || to < 0 || amount <= 0 || amount > u16::MAX as jint {
+        return 0;
+    }
     session.split_inventory_stack(from as usize, to as usize, amount as u16) as jint
 }
 
@@ -1012,9 +1044,15 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSwapInven
     first: jint,
     second: jint,
 ) -> jint {
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
-    if first < 0 || second < 0 { return 0; }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if first < 0 || second < 0 {
+        return 0;
+    }
     session.swap_inventory_slots(first as usize, second as usize) as jint
 }
 
