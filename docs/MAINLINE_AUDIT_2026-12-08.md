@@ -237,5 +237,5 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added a validated, ordered Rust gameplay HUD layout metric contract covering action-control geometry, hotbar geometry, inventory/pause panel dimensions, and crosshair size.
 - Exported the metric array through `nativeHudLayoutMetrics`; Android validates the exact contract length and positive values before use.
 - Migrated the corresponding Android view dimensions and placement margins to the Rust-supplied values. Android retains dp conversion and native view creation.
-- Added the JNI export to both ABI symbol guard lists in CI and a Rust regression test for the metric contract.
+- Added the JNI export to the shared CI symbol guard (checked for both ARMv7 and x86_64) and a Rust regression test for the metric contract.
 - Remaining work: move action identifiers/labels and more presentation/layout decisions into Rust descriptors, then add Android UI instrumentation for the native HUD.
