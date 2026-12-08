@@ -109,3 +109,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Java no longer references `GLES20`. Rust owns shader/program lifecycle, buffer lifecycle, draw submission, vertex attribute setup, outline rendering, clear/depth initialization, viewport updates, and frame clearing.
 - Android retains EGL/GLSurfaceView context and surface lifecycle responsibilities and forwards lifecycle/frame information through JNI.
 - CI run [48097278533](https://github.com/ReMahmoud98/Rustoria/actions/runs/48097278533) passed all configured host Rust, Android JVM/instrumentation-source, ARMv7/x86_64 native, and JNI/ELF checks. It did not package an APK or execute GLES on a device.
+
+
+## Rust-owned gameplay UI dimensions
+
+- Rust supplies the canonical hotbar slot count, inventory slot count, crafting grid slot count, and crafting grid column count through `nativeGameplayUiLimits`.
+- Android sizes and iterates the corresponding native views from those values rather than duplicating the gameplay/content dimensions in Java.
+- The values originate from `rustoria-gameplay` inventory constants and `rustoria-content-registry` crafting constants; Android remains responsible for native view construction and dp-based visual sizing.
