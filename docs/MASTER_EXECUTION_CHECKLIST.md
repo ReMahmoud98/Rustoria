@@ -654,3 +654,16 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Add natural spawn/despawn budgets, daylight behavior, entity drops, and player attack/knockback integration.
 - [ ] Add entity snapshot persistence and renderer-facing interpolation/animation state.
 - [ ] Defer formatting, compilation, tests, CI, and Android acceptance until the requested implementation batch is complete.
+
+
+## Creature simulation session integration — 2026-12-08
+
+- [x] Add the entity manager to authoritative gameplay sessions.
+- [x] Tick creatures on both embedded-world and engine-owned external-world session paths.
+- [x] Initialize loaded entity managers from the persisted world seed and saved difficulty.
+- [x] Apply hostile creature damage to Rust survival health and remove hostiles in Peaceful mode.
+- [x] Expose Rust session APIs for entity spawn, snapshots, difficulty, and combat damage.
+- [x] Add regression tests for hostile attacks, Peaceful removal, and defeated-entity cleanup (not executed yet).
+- [ ] Add bounded natural spawning, biome/light/time eligibility, and distance-based despawning.
+- [ ] Add entity save snapshots, item drops, player attack targeting/knockback, and renderer interpolation.
+- [ ] Defer formatting, compilation, tests, CI, and Android acceptance until the implementation batch is complete.
