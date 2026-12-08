@@ -68,7 +68,7 @@ pub struct GameplayController {
     touch_settings: TouchSettings,
     mine_was_down: bool,
     place_was_down: bool,
-    mining_target: Option<[i32; 3]>,
+    mining_target: Option<([i32; 3], Block)>,
     mining_progress: f32,
 }
 
@@ -309,8 +309,8 @@ impl GameplayController {
                 if input.touch.mine {
                     let target = self.session.target_block_in(world.world(), MAX_INTERACTION_DISTANCE);
                     if let Some(hit) = target {
-                        if self.mining_target != Some(hit.position) {
-                            self.mining_target = Some(hit.position);
+                        if self.mining_target != Some((hit.position, hit.block)) {
+                            self.mining_target = Some((hit.position, hit.block));
                             self.mining_progress = 0.0;
                         }
                         let selected_tool_speed = self
@@ -349,7 +349,7 @@ impl GameplayController {
                     self.mining_target = None;
                     self.mining_progress = 0.0;
                 }
-                if place_pressed {
+                if place_pressed && !input.touch.mine {
                     interaction = Some(match self.session.place_selected_content_in(
                         world, MAX_INTERACTION_DISTANCE, blocks, items,
                     ) {
@@ -359,6 +359,9 @@ impl GameplayController {
                         Err(error) => InteractionResult::Failed(InteractionFailure::Place(error)),
                     });
                 }
+            } else {
+                self.mining_target = None;
+                self.mining_progress = 0.0;
             }
         } else {
             self.mining_target = None;
