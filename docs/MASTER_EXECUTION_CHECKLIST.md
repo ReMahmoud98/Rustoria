@@ -722,3 +722,9 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Add regression tests for registry validation, base-game tables, touch combat, resource collection, and full-inventory atomicity.
 - [ ] Run rustfmt, workspace check, Clippy, Rust tests, and Android ARMv7/x86_64 builds on the completed batch; results pending.
 - [ ] Add persistent world item entities and pickup interaction so drops can exist in the world when inventory is full.
+
+
+## Formatting correction and validation rerun — 2026-12-08
+
+- [x] Apply rustfmt changes reported by the first CI run to the newly changed content/gameplay files and the pre-existing session-bundle/session formatting that the workspace gate also flagged.
+- [ ] Re-run the complete CI workflow against the formatting-corrected HEAD; workspace checks, Clippy, Rust tests, Android unit tests, and ARMv7/x86_64 native builds remain pending.
