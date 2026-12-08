@@ -752,7 +752,7 @@ mod tests {
     }
 
     #[test]
-    fn content_player_save_v4_preserves_block_and_non_block_items() {
+    fn content_player_save_v5_preserves_tool_durability_and_non_block_items() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut inventory = ContentInventory::new();
         inventory
@@ -769,6 +769,14 @@ mod tests {
                 &content.items,
             )
             .unwrap();
+        inventory
+            .insert_registered(
+                rustoria_content_registry::ContentKey::new("rustoria:iron_pickaxe").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
+        inventory.set_tool_durability(2, 73, &content.items).unwrap();
         inventory.select_hotbar(3);
         let player = PlayerState::spawn(Vec3::new(2.5, 8.0, 3.5));
         let mut survival = SurvivalState::new();
