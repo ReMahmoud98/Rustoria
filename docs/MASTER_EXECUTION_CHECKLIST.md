@@ -3,7 +3,7 @@
 > Canonical project sequence and progress tracker. Update this file as work is completed; do not restart completed systems or silently reorder phases.
 >
 > Repository: `ReMahmoud98/Rustoria`  
-> Working branch: `rustoria/continuous-world-performance`  
+> Working branch: `main`  
 > Current implementation extended through the 256-block world-height and aligned GLES vertex migration batch (2026-12-07)  
 > Product: a playable Minecraft-like voxel sandbox game, not a launcher.
 
@@ -707,3 +707,18 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Bound the combined payload and raise the manifest player-payload ceiling to 8 KiB without changing the manifest wire layout or version.
 - [x] Add bundle round-trip, legacy compatibility, and corruption regression tests.
 - [ ] Run formatting, workspace checks, Clippy, Rust tests, Android native builds, and device acceptance; results are pending the post-batch validation pass.
+
+
+## Creature drops and touch combat — 2026-12-08
+
+- [x] Extend the existing stable-key item registry with bounded creature drop tables; do not introduce a parallel inventory or transient item IDs.
+- [x] Register base-game drops: cows yield raw beef and a chance of leather, sheep yield wool and mutton, and zombies yield rotten flesh.
+- [x] Add five stable creature-resource item keys and atlas tile registrations while preserving the frozen first 18 HUD item indices.
+- [x] Include creature drop definitions in the deterministic base-content fingerprint and advance its schema version to 6.
+- [x] Preserve the defeated creature snapshot during authoritative damage so its registered drops can be resolved after removal.
+- [x] Roll drops deterministically from entity ID and stable item key; commit creature damage and inventory changes atomically.
+- [x] If inventory capacity cannot accept the rolled drops, reject the lethal hit without removing the creature or mutating inventory. This is a temporary no-loss policy until world item entities are implemented.
+- [x] Route the existing touch mine action to a one-hit creature attack when a creature intersects the look ray; retain hold-to-mine behavior for blocks and require release before another creature hit.
+- [x] Add regression tests for registry validation, base-game tables, touch combat, resource collection, and full-inventory atomicity.
+- [ ] Run rustfmt, workspace check, Clippy, Rust tests, and Android ARMv7/x86_64 builds on the completed batch; results pending.
+- [ ] Add persistent world item entities and pickup interaction so drops can exist in the world when inventory is full.
