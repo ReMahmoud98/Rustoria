@@ -795,6 +795,51 @@ mod tests {
     }
 
     #[test]
+    fn content_player_save_v4_remains_readable_with_full_tool_durability_defaults() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory.insert_registered(
+            rustoria_content_registry::ContentKey::new("rustoria:iron_pickaxe").unwrap(),
+            1,
+            &content.items,
+        ).unwrap();
+        inventory.set_tool_durability(0, 73, &content.items).unwrap();
+        let encoded = ContentPlayerSave::new(
+            PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)),
+            inventory,
+            7,
+            SurvivalState::new(),
+        ).encode().unwrap();
+
+        // Recreate the previous RPLY v4 / RITM v1 payload shape.
+        let stable_len_offset = HEADER_SIZE + PLAYER_SIZE;
+        let stable_len = u16::from_le_bytes([
+            encoded[stable_len_offset], encoded[stable_len_offset + 1],
+        ]) as usize;
+        let stable_start = stable_len_offset + 2;
+        let stable_end = stable_start + stable_len;
+        let mut legacy = encoded;
+        legacy.drain(stable_end - 4 - STABLE_INVENTORY_SLOTS * 2..stable_end - 4);
+        let legacy_stable_len = stable_len - STABLE_INVENTORY_SLOTS * 2;
+        legacy[stable_len_offset..stable_len_offset + 2]
+            .copy_from_slice(&(legacy_stable_len as u16).to_le_bytes());
+        legacy[stable_start + 4..stable_start + 6].copy_from_slice(&1u16.to_le_bytes());
+        let inner_checksum_offset = stable_start + legacy_stable_len - 4;
+        let inner_checksum = checksum32(&legacy[stable_start..inner_checksum_offset]);
+        legacy[inner_checksum_offset..inner_checksum_offset + 4]
+            .copy_from_slice(&inner_checksum.to_le_bytes());
+        legacy[4..6].copy_from_slice(&4u16.to_le_bytes());
+        let declared = legacy.len() as u32;
+        legacy[6..10].copy_from_slice(&declared.to_le_bytes());
+        let outer_checksum_offset = legacy.len() - 4;
+        let outer_checksum = checksum32(&legacy[..outer_checksum_offset]);
+        legacy[outer_checksum_offset..].copy_from_slice(&outer_checksum.to_le_bytes());
+
+        let restored = ContentPlayerSave::decode(&legacy, &content.items).unwrap();
+        assert_eq!(restored.inventory.tool_durability(0), Some(250));
+    }
+
+    #[test]
     fn content_player_save_rejects_unknown_items_and_checksum_damage() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut inventory = ContentInventory::new();
