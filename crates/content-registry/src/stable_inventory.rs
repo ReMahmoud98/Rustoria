@@ -11,13 +11,14 @@ use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH};
 use rustoria_world::Block;
 
 pub const STABLE_INVENTORY_VERSION: u16 = 1;
+pub const STABLE_ITEM_INVENTORY_VERSION: u16 = 2;
 pub const STABLE_INVENTORY_SLOTS: usize = 27;
 pub const STABLE_INVENTORY_STACK_LIMIT: u16 = 64;
 const MAGIC: &[u8; 4] = b"RINV";
 const HEADER_SIZE: usize = 4 + 2 + 1 + 1;
 const CHECKSUM_SIZE: usize = 4;
 pub const MAX_STABLE_INVENTORY_SIZE: usize =
-    HEADER_SIZE + STABLE_INVENTORY_SLOTS * (1 + 2 + 1 + MAX_CONTENT_KEY_LENGTH) + CHECKSUM_SIZE;
+    HEADER_SIZE + STABLE_INVENTORY_SLOTS * (1 + 2 + 1 + MAX_CONTENT_KEY_LENGTH) + STABLE_INVENTORY_SLOTS * 2 + CHECKSUM_SIZE;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StableBlockStack {
@@ -231,6 +232,7 @@ impl StableBlockInventory {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StableItemInventory {
     slots: [Option<CraftingStack>; STABLE_INVENTORY_SLOTS],
+    tool_durability: [u16; STABLE_INVENTORY_SLOTS],
     selected_hotbar: u8,
 }
 
@@ -242,6 +244,7 @@ impl StableItemInventory {
     pub fn from_inventory(inventory: &ContentInventory) -> Self {
         Self {
             slots: inventory.snapshot_slots(),
+            tool_durability: inventory.snapshot_tool_durability(),
             selected_hotbar: inventory.selected_hotbar() as u8,
         }
     }
@@ -250,7 +253,12 @@ impl StableItemInventory {
         &self,
         registry: &ItemRegistry,
     ) -> Result<ContentInventory, StableInventoryError> {
-        ContentInventory::from_snapshot(self.slots.clone(), self.selected_hotbar as usize, registry)
+        ContentInventory::from_snapshot_with_tool_durability(
+            self.slots.clone(),
+            self.selected_hotbar as usize,
+            self.tool_durability,
+            registry,
+        )
             .map_err(|error| match error {
                 crate::items::ItemRegistryError::UnknownItem => {
                     StableInventoryError::UnknownContentKey
@@ -268,7 +276,7 @@ impl StableItemInventory {
         }
         let mut bytes = Vec::with_capacity(MAX_STABLE_INVENTORY_SIZE);
         bytes.extend_from_slice(b"RITM");
-        bytes.extend_from_slice(&STABLE_INVENTORY_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&STABLE_ITEM_INVENTORY_VERSION.to_le_bytes());
         bytes.push(STABLE_INVENTORY_SLOTS as u8);
         bytes.push(self.selected_hotbar);
         for stack in &self.slots {
@@ -290,6 +298,9 @@ impl StableItemInventory {
                 }
             }
         }
+        for durability in self.tool_durability {
+            bytes.extend_from_slice(&durability.to_le_bytes());
+        }
         let checksum = checksum32(&bytes);
         bytes.extend_from_slice(&checksum.to_le_bytes());
         if bytes.len() > MAX_STABLE_INVENTORY_SIZE {
@@ -305,7 +316,8 @@ impl StableItemInventory {
         if &bytes[..4] != b"RITM" {
             return Err(StableInventoryError::InvalidMagic);
         }
-        if u16::from_le_bytes([bytes[4], bytes[5]]) != STABLE_INVENTORY_VERSION {
+        let version = u16::from_le_bytes([bytes[4], bytes[5]]);
+        if version != STABLE_INVENTORY_VERSION && version != STABLE_ITEM_INVENTORY_VERSION {
             return Err(StableInventoryError::UnsupportedVersion);
         }
         if bytes[6] as usize != STABLE_INVENTORY_SLOTS {
@@ -326,6 +338,7 @@ impl StableItemInventory {
 
         let mut result = Self {
             slots: std::array::from_fn(|_| None),
+            tool_durability: [0; STABLE_INVENTORY_SLOTS],
             selected_hotbar: bytes[7],
         };
         let mut cursor = HEADER_SIZE;
@@ -377,8 +390,37 @@ impl StableItemInventory {
                 _ => return Err(StableInventoryError::InvalidPresence),
             }
         }
+        if version == STABLE_ITEM_INVENTORY_VERSION {
+            for durability in &mut result.tool_durability {
+                *durability = u16::from_le_bytes([
+                    *bytes.get(cursor).ok_or(StableInventoryError::InvalidLength)?,
+                    *bytes.get(cursor + 1).ok_or(StableInventoryError::InvalidLength)?,
+                ]);
+                cursor += 2;
+            }
+        } else {
+            for (index, stack) in result.slots.iter().enumerate() {
+                if let Some(stack) = stack {
+                    if let Some(tool) = registry.tool(&stack.item) {
+                        result.tool_durability[index] = tool.max_durability;
+                    }
+                }
+            }
+        }
         if cursor != payload_end {
             return Err(StableInventoryError::InvalidLength);
+        }
+        for (index, stack) in result.slots.iter().enumerate() {
+            match stack {
+                Some(stack) => match registry.tool(&stack.item) {
+                    Some(tool) if result.tool_durability[index] > 0 && result.tool_durability[index] <= tool.max_durability => {}
+                    Some(_) => return Err(StableInventoryError::InvalidStack),
+                    None if result.tool_durability[index] == 0 => {}
+                    None => return Err(StableInventoryError::InvalidStack),
+                },
+                None if result.tool_durability[index] == 0 => {}
+                None => return Err(StableInventoryError::InvalidStack),
+            }
         }
         Ok(result)
     }
