@@ -2143,8 +2143,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawTerra
 ) -> jint {
     use rustoria_renderer::GLES_DRAW_RECORD_BYTES;
 
-    if matrix_array.is_null() || command_buffer.is_null()
-        || count < 0 || count as usize > rustoria_renderer::MAX_GPU_RESIDENT_CHUNKS
+    if matrix_array.is_null()
+        || command_buffer.is_null()
+        || count < 0
+        || count as usize > rustoria_renderer::MAX_GPU_RESIDENT_CHUNKS
     {
         return -1;
     }
@@ -2153,7 +2155,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawTerra
         return -1;
     }
     let mut matrix = [0.0_f32; 16];
-    if env.get_float_array_region(&matrix_array, 0, &mut matrix).is_err() {
+    if env
+        .get_float_array_region(&matrix_array, 0, &mut matrix)
+        .is_err()
+    {
         return -1;
     }
 

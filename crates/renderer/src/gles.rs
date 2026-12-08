@@ -249,7 +249,6 @@ pub fn clear_gl_errors() -> bool {
     false
 }
 
-
 /// Executes a Rust-planned terrain draw list and optional target outline.
 /// All calls must run on the thread owning the current GLES context.
 #[allow(clippy::too_many_arguments)]
@@ -290,8 +289,8 @@ pub fn draw_terrain_commands(
         glEnableVertexAttribArray(position_location as u32);
         glEnableVertexAttribArray(color_location as u32);
 
-        for record in commands[..count * GLES_DRAW_RECORD_BYTES]
-            .chunks_exact(GLES_DRAW_RECORD_BYTES)
+        for record in
+            commands[..count * GLES_DRAW_RECORD_BYTES].chunks_exact(GLES_DRAW_RECORD_BYTES)
         {
             let chunk_x = i32::from_ne_bytes(record[0..4].try_into().ok()?);
             let chunk_z = i32::from_ne_bytes(record[4..8].try_into().ok()?);
@@ -357,7 +356,7 @@ pub fn draw_terrain_commands(
                     );
                     glLineWidth(2.0);
                     glDepthFunc(GL_LEQUAL);
-                    glDrawArrays(GL_LINES, 0, crate::target_outline::TARGET_OUTLINE_VERTEX_COUNT as i32);
+                    glDrawArrays(GL_LINES, 0, crate::target_outline::crate::target_outline::TARGET_OUTLINE_VERTEX_COUNT as i32);
                     glDepthFunc(GL_LESS);
                     draw_calls += 1;
                 }
