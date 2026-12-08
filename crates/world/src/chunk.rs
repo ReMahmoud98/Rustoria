@@ -56,10 +56,9 @@ impl Chunk {
         &self.blocks
     }
 
-    pub(crate) fn from_serialized_blocks(
-        position: ChunkPosition,
-        blocks: Vec<Block>,
-    ) -> Option<Self> {
+    /// Reconstructs a chunk from a complete decoded block array.
+    /// Loaded chunks start clean because the supplied bytes are the persisted baseline.
+    pub fn from_blocks(position: ChunkPosition, blocks: Vec<Block>) -> Option<Self> {
         if blocks.len() != BLOCK_COUNT {
             return None;
         }
@@ -70,6 +69,13 @@ impl Chunk {
             revision: 0,
             saved_revision: 0,
         })
+    }
+
+    pub(crate) fn from_serialized_blocks(
+        position: ChunkPosition,
+        blocks: Vec<Block>,
+    ) -> Option<Self> {
+        Self::from_blocks(position, blocks)
     }
 
     /// Bytes reserved by the block vector, excluding allocator and struct overhead.
