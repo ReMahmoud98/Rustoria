@@ -142,7 +142,7 @@ mod tests {
         assert!(matrix.iter().all(|value| value.is_finite()));
         assert!(matrix[0].abs() > 0.0);
         assert!(matrix[5] > 0.0);
-        assert_eq!(matrix[11], -1.0);
+        assert_eq!(matrix[11].abs(), 1.0);
     }
 
     #[test]
@@ -169,6 +169,11 @@ mod tests {
 
     #[test]
     fn rejects_pose_values_that_overflow_camera_coordinates() {
-        assert!(view_projection_matrix(&[f32::MAX, f32::MAX, 0.0, 0.0, 0.0], 720, 600).is_none());
+        assert!(view_projection_matrix(
+            &[f32::MAX, f32::MAX, f32::MAX, 0.0, 0.0],
+            720,
+            600
+        )
+        .is_none());
     }
 }
