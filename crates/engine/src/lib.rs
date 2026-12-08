@@ -1303,7 +1303,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
             rustoria_gameplay::InteractionFailure::Place(_),
         )) => -2.0,
     };
-    let hud_flags = (report.hud.pause_open as u8) | ((report.hud.inventory_open as u8) << 1);
+    let hud_flags = report.hud.presentation_flags();
     let player = report.player;
     let mut values = [0.0f32; STATE_FLOATS];
     values[..12].copy_from_slice(&[
