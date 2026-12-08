@@ -365,11 +365,11 @@ public final class GlesPreviewActivity extends Activity {
                     selectedInventorySlot = -1;
                     inventoryViews[sourceSlot].setBackground(sourceSlot < NativeTerrainBridge.HOTBAR_SLOTS
                             ? selectedControlBackground() : controlBackground());
-                    if (sourceSlot != slot) {
-                        surface.queueEvent(() -> {
-                            if (renderer != null) renderer.swapInventorySlots(sourceSlot, slot);
-                        });
-                    }
+                    surface.queueEvent(() -> {
+                        if (renderer == null) return;
+                        if (sourceSlot != slot) renderer.swapInventorySlots(sourceSlot, slot);
+                        else renderer.splitInventoryStackToFirstEmptySlot(slot);
+                    });
                 });
                 cell.setOnLongClickListener(view -> {
                     if (selectedInventorySlot >= 0) {
@@ -701,6 +701,13 @@ public final class GlesPreviewActivity extends Activity {
                     && first < NativeTerrainBridge.INVENTORY_SLOTS
                     && second < NativeTerrainBridge.INVENTORY_SLOTS) {
                 terrain.swapInventorySlots(first, second);
+            }
+        }
+
+        void splitInventoryStackToFirstEmptySlot(int sourceSlot) {
+            if (terrain != null && sourceSlot >= 0
+                    && sourceSlot < NativeTerrainBridge.INVENTORY_SLOTS) {
+                terrain.splitInventoryStackToFirstEmptySlot(sourceSlot);
             }
         }
 
