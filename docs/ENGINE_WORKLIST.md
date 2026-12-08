@@ -295,11 +295,12 @@ The user has made Rust the only implementation language for Rustoria's game. Thi
 - [x] Correct the README so it does not claim that the current Java layer is already limited to platform glue.
 - [x] Move pure frame pacing and frustum math from Java into Rust and add Rust regression tests.
 - [x] Move frozen HUD item labels from Java into the Rust content registry and expose them through JNI.
+- [x] Move camera/projection matrix math from Android Matrix calls into the Rust renderer and expose it through JNI.
 - [ ] Move GLES shader, matrix, culling, GPU-resource, upload, and draw implementation from `GlesPreviewActivity.java` into Rust while preserving Android GL-thread/context ownership.
 - [ ] Replace Android View-based in-game HUD, hotbar, inventory/crafting, pause, and touch interpretation with Rust-owned presentation and input handling.
 - [ ] Move game-facing menu and world-list presentation into Rust; retain only Android SAF picker/permission APIs in the platform adapter.
 - [ ] Add CI architecture guards against new gameplay/rendering logic in Java/Kotlin/C/C++.
 
-**Current status:** Rust owns the world, simulation, content, gameplay rules, save policy, frame pacing, frustum math, and frozen base-game HUD labels, but the migration is not complete. `GlesPreviewActivity.java` still contains in-game View-based UI, camera/matrix calculations, GLES shader setup, GPU resource management, uploads, and draw calls; `MainActivity.java` still builds home/drawer screens. Do not mark the Rust-only gate complete until those remaining game-facing responsibilities have moved to Rust and the Android Java layer is reduced to the platform adapter described in the architecture document.
+**Current status:** Rust owns the world, simulation, content, gameplay rules, save policy, frame pacing, frustum math, and frozen base-game HUD labels, but the migration is not complete. `GlesPreviewActivity.java` still contains in-game View-based UI, GLES shader setup, GPU resource management, uploads, and draw calls; `MainActivity.java` still builds home/drawer screens. Do not mark the Rust-only gate complete until those remaining game-facing responsibilities have moved to Rust and the Android Java layer is reduced to the platform adapter described in the architecture document.
 
 Allowed non-Rust code is limited to Android lifecycle/surface integration, SAF and permission APIs, JNI boundary/ownership, raw platform input delivery, and build configuration. No external ModLoader or plug-in runtime is permitted.
