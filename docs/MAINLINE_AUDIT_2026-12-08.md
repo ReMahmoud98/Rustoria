@@ -101,3 +101,12 @@ A migration is complete only when the Rust implementation is authoritative, the 
 - JNI exports for the chunk listing parser and bound are included in the ARMv7/x86_64 symbol checks.
 
 - Generation-number range checks in the Android SAF adapter now also delegate to the Rust logical-file policy; Java only formats the logical filename for the platform document operation.
+
+
+## Safe generation garbage collection — 2026-12-08
+
+- Added a bounded Rust planner for obsolete generation files. It validates the committed generation, caps provider input at 8,192 entries, ignores malformed/non-generation/legacy names, and rejects duplicate names.
+- The planner preserves the committed generation and its immediate predecessor, while selecting older and abandoned future generations for cleanup.
+- Android SAF enumerates candidate document names and performs provider deletion only for names returned by Rust. Cleanup runs after successful manifest publication and is best-effort: cleanup failures do not turn a committed save into a reported save failure.
+- Added Rust planner tests and an Android DocumentsProvider integration test that verifies current/previous generations survive while old and abandoned future metadata are removed.
+- The cleanup implementation still requires the opt-in emulator workflow to execute the new SAF integration test; ordinary push CI only compiles instrumentation sources.
