@@ -9,6 +9,9 @@ use std::thread::{self, JoinHandle};
 
 use rustoria_world::{Chunk, GenerationJob, TerrainGenerationError, TerrainGenerator};
 
+#[cfg(target_arch = "arm")]
+pub const MAX_GENERATION_WORKERS: usize = 1;
+#[cfg(not(target_arch = "arm"))]
 pub const MAX_GENERATION_WORKERS: usize = 2;
 pub const MAX_QUEUED_GENERATION_JOBS: usize = 2;
 
