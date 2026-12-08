@@ -123,7 +123,7 @@ impl NativeTerrainSession {
     fn from_runtime(mut runtime: TerrainRuntime, config: StreamingConfig) -> Self {
         let settings = PerformanceSettings::default();
         runtime.apply_performance_settings(settings);
-        let metadata = *runtime.session().metadata();
+        let metadata = runtime.session().metadata();
         Self {
             runtime,
             // The CPU mesh set can cover every loaded chunk, not only GPU residents.
@@ -458,7 +458,7 @@ impl NativeTerrainSession {
     pub fn swap_inventory_slots(&mut self, first: usize, second: usize) -> bool {
         self.gameplay
             .session_mut()
-            .swap_inventory_slots(first, second, &self.content.items)
+            .swap_inventory_slots(first, second)
             .is_ok()
     }
 
