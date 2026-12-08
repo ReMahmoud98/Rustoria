@@ -378,3 +378,8 @@ Detailed findings and remaining risks: `docs/MAINLINE_AUDIT_2026-12-08.md`.
 - [ ] Run the opt-in emulator workflow to execute the SAF cleanup integration test.
 
 - [x] Cleanup reads and validates the committed manifest under the shared SAF lock; generation snapshot readers hold that lock for the full read, avoiding stale-writer cleanup races and active-reader deletion.
+
+
+- [x] Ported atomic replacement/recovery/rollback to Rust and deleted the Java coordinator and its JVM policy tests after adding equivalent Rust fault-injection tests.
+- [x] Preserve actual SAF document URI handles across JNI rename/rollback operations; CI run `48079282217` passed Rust, JVM, instrumentation-source compilation and Android ABI/JNI checks.
+- [ ] Execute opt-in DocumentsProvider emulator tests and APK smoke test before claiming runtime provider behavior is verified.
