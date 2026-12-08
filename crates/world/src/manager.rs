@@ -9,7 +9,7 @@ use std::sync::{
     Arc,
 };
 
-use crate::{plan_chunk_requests_into, ChunkPosition, ChunkRequest, StreamingConfig};
+use crate::{plan_chunk_requests_into, ChunkPosition, ChunkPriority, ChunkRequest, StreamingConfig};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChunkLifecycle {
@@ -281,6 +281,34 @@ impl ChunkStreamingManager {
             return false;
         }
         self.tracked.remove(&position);
+        true
+    }
+
+    /// Registers a chunk restored from a committed snapshot as resident without
+    /// scheduling redundant terrain generation for it.
+    pub fn restore_resident(&mut self, position: ChunkPosition, center: ChunkPosition) -> bool {
+        if self.tracked.contains_key(&position)
+            || self.tracked.len() >= self.config.max_loaded_chunks
+        {
+            return false;
+        }
+        let dx = u64::from(position.x.abs_diff(center.x));
+        let dz = u64::from(position.z.abs_diff(center.z));
+        let distance_squared = dx.saturating_mul(dx).saturating_add(dz.saturating_mul(dz));
+        let view = u64::from(self.config.effective_view_distance());
+        let priority = if distance_squared <= view.saturating_mul(view) {
+            ChunkPriority::Visible
+        } else {
+            ChunkPriority::Prefetch
+        };
+        self.tracked.insert(
+            position,
+            TrackedChunk {
+                request: ChunkRequest { position, priority, distance_squared },
+                lifecycle: ChunkLifecycle::Resident,
+                cancellation: None,
+            },
+        );
         true
     }
 
