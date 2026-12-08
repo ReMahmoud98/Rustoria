@@ -383,7 +383,8 @@ impl WorldSession {
     /// This is reserved for the native runtime restore path; existing session
     /// contents are never overwritten.
     pub fn restore_world(&mut self, world: World) -> bool {
-        if self.closed || self.world.chunk_count() != 0 || world.chunk_count() > MAX_SNAPSHOT_CHUNKS {
+        if self.closed || self.world.chunk_count() != 0 || world.chunk_count() > MAX_SNAPSHOT_CHUNKS
+        {
             return false;
         }
         self.world = world;
