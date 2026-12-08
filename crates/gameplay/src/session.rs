@@ -197,6 +197,8 @@ impl GameSession {
             crafting_grid: std::array::from_fn(|_| None),
             tick: saved.tick,
             survival: saved.survival,
+            difficulty: metadata.rules().difficulty(),
+            entities: EntityManager::new(metadata.seed),
             simulation_clock: SimulationClock::new(),
         };
         Ok((metadata, session))
