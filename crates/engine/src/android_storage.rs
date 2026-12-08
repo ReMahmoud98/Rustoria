@@ -14,7 +14,6 @@ use rustoria_world::{
     WorldStorage,
     MAX_LOADED_CHUNKS,
 };
-use rustoria_world::{StreamingConfig, WorldSession};
 
 struct JniWorldStorage<'env, 'local> {
     env: &'env mut JNIEnv<'local>,
@@ -488,19 +487,6 @@ pub(crate) fn commit_gameplay_snapshot<'local>(
         .map_err(|error| format!("{error:?}"))?;
     ticket.mark_committed(manifest.generation());
     Ok(manifest.generation())
-}
-
-/// Commits the current built-in world and stable player payload as one generation.
-pub(crate) fn save_native_session<'local>(
-    env: &mut JNIEnv<'local>,
-    storage: JObject<'local>,
-    session: &mut NativeTerrainSession,
-) -> Result<u64, String> {
-    let mut backend = JniWorldStorage::new(env, storage);
-    session
-        .commit_current_world(&mut backend)
-        .map(|manifest| manifest.generation())
-        .map_err(|error| format!("{error:?}"))
 }
 
 /// Exercises the generation commit point and verified load through the real SAF adapter.
