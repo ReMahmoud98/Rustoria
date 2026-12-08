@@ -5,7 +5,7 @@
 //! paths or uses app-private storage.
 
 use crate::{NativeGameplaySaveTicket, NativeTerrainSession, MAX_MOBILE_LOADED_CHUNKS};
-use jni::objects::{JByteArray, JObject, JValue};
+use jni::objects::{JByteArray, JObject, JString, JValue};
 use jni::JNIEnv;
 use rustoria_content_registry::BaseGameContent;
 use rustoria_world::atomic_replace::AtomicReplaceOperations;
@@ -60,14 +60,22 @@ impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
         let result = self.env.call_method(
             &self.storage,
             "atomicFindFile",
-            "(Ljava/lang/String;)Z",
+            "(Ljava/lang/String;)Ljava/lang/String;",
             &[JValue::Object(java_name.as_ref())],
         );
-        match result {
-            Ok(value) => value
-                .z()
-                .map(|found| found.then(|| name.to_owned()))
-                .map_err(|error| error.to_string()),
+        let object = match result {
+            Ok(value) => value.l().map_err(|error| error.to_string())?,
+            Err(error) => {
+                self.clear_pending_exception();
+                return Err(error.to_string());
+            }
+        };
+        if object.is_null() {
+            return Ok(None);
+        }
+        let value = JString::from(object);
+        match self.env.get_string(&value) {
+            Ok(value) => Ok(Some(value.to_string_lossy().into_owned())),
             Err(error) => {
                 self.clear_pending_exception();
                 Err(error.to_string())
@@ -106,17 +114,25 @@ impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
         let result = self.env.call_method(
             &self.storage,
             "atomicCreateAndWriteFile",
-            "(Ljava/lang/String;[B)Z",
+            "(Ljava/lang/String;[B)Ljava/lang/String;",
             &[
                 JValue::Object(java_name.as_ref()),
                 JValue::Object(java_bytes.as_ref()),
             ],
         );
-        match result {
-            Ok(value) => value
-                .z()
-                .map(|created| created.then(|| name.to_owned()))
-                .map_err(|error| error.to_string()),
+        let object = match result {
+            Ok(value) => value.l().map_err(|error| error.to_string())?,
+            Err(error) => {
+                self.clear_pending_exception();
+                return Err(error.to_string());
+            }
+        };
+        if object.is_null() {
+            return Ok(None);
+        }
+        let value = JString::from(object);
+        match self.env.get_string(&value) {
+            Ok(value) => Ok(Some(value.to_string_lossy().into_owned())),
             Err(error) => {
                 self.clear_pending_exception();
                 Err(error.to_string())
@@ -134,17 +150,25 @@ impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
         let result = self.env.call_method(
             &self.storage,
             "atomicRenameFile",
-            "(Ljava/lang/String;Ljava/lang/String;)Z",
+            "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
             &[
                 JValue::Object(java_document.as_ref()),
                 JValue::Object(java_new_name.as_ref()),
             ],
         );
-        match result {
-            Ok(value) => value
-                .z()
-                .map(|renamed| renamed.then(|| new_name.to_owned()))
-                .map_err(|error| error.to_string()),
+        let object = match result {
+            Ok(value) => value.l().map_err(|error| error.to_string())?,
+            Err(error) => {
+                self.clear_pending_exception();
+                return Err(error.to_string());
+            }
+        };
+        if object.is_null() {
+            return Ok(None);
+        }
+        let value = JString::from(object);
+        match self.env.get_string(&value) {
+            Ok(value) => Ok(Some(value.to_string_lossy().into_owned())),
             Err(error) => {
                 self.clear_pending_exception();
                 Err(error.to_string())
