@@ -448,7 +448,7 @@ pub(crate) fn commit_world_save_snapshot<'local>(
     saved: &WorldSaveSnapshot,
 ) -> Result<(), String> {
     let mut backend = JniWorldStorage::new(env, storage);
-    let manifest = commit_snapshot(&mut backend, saved.generation, &saved.snapshot)
+    commit_snapshot(&mut backend, saved.generation, &saved.snapshot)
         .map_err(|error| format!("background world snapshot commit failed: {error:?}"))?;
     backend.cleanup_obsolete_generations();
     Ok(())
@@ -503,7 +503,7 @@ pub(crate) fn commit_gameplay_snapshot<'local>(
     let manifest = rustoria_world::commit_next_snapshot(&mut backend, ticket.snapshot())
         .map_err(|error| format!("{error:?}"))?;
     ticket.mark_committed(manifest.generation());
-    backend.cleanup_obsolete_generations(manifest.generation());
+    backend.cleanup_obsolete_generations();
     Ok(manifest.generation())
 }
 
