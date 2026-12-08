@@ -7,13 +7,14 @@
 
 use std::collections::{HashMap, HashSet};
 
+use rustoria_gameplay::{GameplayWorldAccess, GameplayWorldEditError};
 use rustoria_renderer::{
     ChunkMesh, MeshBuildQueue, Particle, ParticleSettings, ParticleSystem, ParticleTickReport,
 };
 use rustoria_world::{
     Block, BlockEditError, BlockEditImpact, BlockEditResult, ChunkLifecycle, ChunkPosition,
     ChunkStreamingManager, ChunkTopologyImpact, GenerationJob, StreamingConfig,
-    TerrainGenerationError, TerrainGenerator, World, WorldMetadata, WorldPersistenceError,
+    TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator, World, WorldMetadata, WorldPersistenceError,
     WorldSession, WorldSessionError, WorldStorage,
 };
 
@@ -83,6 +84,15 @@ pub struct TerrainMemoryStats {
     pub meshes: usize,
 }
 
+/// Why a decoded world could not be restored into this bounded runtime.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TerrainRestoreError {
+    RuntimeNotEmpty,
+    TooManyChunks { found: usize, maximum: usize },
+    SessionRestoreFailed,
+    TrackingFailed { position: ChunkPosition },
+}
+
 /// Why a runtime block edit could not be safely applied.
 #[derive(Debug, PartialEq)]
 pub enum TerrainEditError {
@@ -146,6 +156,23 @@ impl TerrainRuntime {
         )
     }
 
+    /// Creates an empty runtime using the terrain settings stored with the world.
+    pub fn new_with_terrain_config(
+        seed: u64,
+        terrain_config: TerrainConfig,
+        config: StreamingConfig,
+        mesh_budget: usize,
+    ) -> Result<Self, TerrainConfigError> {
+        let _validated = TerrainGenerator::with_config(seed, terrain_config)?;
+        let mut metadata = WorldMetadata::default_for_seed(seed);
+        metadata.terrain_config = terrain_config;
+        Ok(Self::from_session(
+            WorldSession::create(metadata),
+            config,
+            mesh_budget,
+        ))
+    }
+
     /// Creates a runtime around an existing authoritative session, including
     /// a world loaded from the generation-manifest persistence API.
     pub fn from_session(
@@ -195,6 +222,38 @@ impl TerrainRuntime {
             mesh_budget,
             memory_budget_bytes: 64 * 1024 * 1024,
         }
+    }
+
+    /// Restores decoded chunks into an empty session and queues their initial meshes.
+    /// The snapshot must fit the runtime's bounded resident-chunk budget.
+    pub fn restore_world(
+        &mut self,
+        world: World,
+        center: ChunkPosition,
+    ) -> Result<(), TerrainRestoreError> {
+        if self.session.world().chunk_count() != 0 || self.streaming.tracked_count() != 0 {
+            return Err(TerrainRestoreError::RuntimeNotEmpty);
+        }
+        let count = world.chunk_count();
+        let maximum = self.streaming.config().max_loaded_chunks;
+        if count > maximum {
+            return Err(TerrainRestoreError::TooManyChunks {
+                found: count,
+                maximum,
+            });
+        }
+        let positions = world.chunk_positions();
+        if !self.session.restore_world(world) {
+            return Err(TerrainRestoreError::SessionRestoreFailed);
+        }
+        for position in positions {
+            if !self.streaming.restore_resident(position, center) {
+                return Err(TerrainRestoreError::TrackingFailed { position });
+            }
+            self.bump_mesh_epoch(position);
+            self.mesh_queue.enqueue(position);
+        }
+        Ok(())
     }
 
     /// Applies validated settings to streaming, meshing, and particle systems.
@@ -919,6 +978,29 @@ impl TerrainRuntime {
 /// Requests cooperative cancellation before worker pools are dropped and joined.
 /// This keeps pause/close from waiting for generation jobs that no longer have
 /// a consumer on the Android side.
+impl GameplayWorldAccess for TerrainRuntime {
+    fn world(&self) -> &World {
+        self.session.world()
+    }
+
+    fn edit_block(
+        &mut self,
+        x: i32,
+        y: usize,
+        z: i32,
+        block: Block,
+    ) -> Result<rustoria_world::BlockEditOutcome, GameplayWorldEditError> {
+        self.set_block(x, y, z, block)
+            .map(|result| result.outcome)
+            .map_err(|error| match error {
+                TerrainEditError::Block(error) => GameplayWorldEditError::Block(error),
+                TerrainEditError::ChunkNotEditable { .. } | TerrainEditError::Session(_) => {
+                    GameplayWorldEditError::ChunkNotEditable
+                }
+            })
+    }
+}
+
 impl Drop for TerrainRuntime {
     fn drop(&mut self) {
         self.streaming.cancel_all_generation_jobs();
