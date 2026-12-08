@@ -595,7 +595,6 @@ public final class GlesPreviewActivity extends Activity {
         private final AtomicInteger movementYMilli = new AtomicInteger();
         private final AtomicInteger pendingHotbarSlot = new AtomicInteger(-1);
         private final AtomicBoolean jumpPressed = new AtomicBoolean();
-        private int[] latestHudState = new int[2 * NativeTerrainBridge.INVENTORY_SLOTS + 2];
         private float playerWorldX = 8.5f;
         private float playerWorldZ = 8.5f;
         private long lastHotbarUiUpdateNanos;
@@ -653,17 +652,10 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         void moveInventoryIntoCrafting(int inventorySlot) {
-            if (terrain == null || inventorySlot < 0 || inventorySlot >= NativeTerrainBridge.INVENTORY_SLOTS) return;
-            int count = latestHudState[2 + inventorySlot * 2];
-            if (count <= 0) return;
-            int[] state = terrain.craftingState();
-            for (int gridSlot = 0; gridSlot < NativeTerrainBridge.CRAFTING_GRID_SLOTS; gridSlot++) {
-                if (state[gridSlot * 2 + 1] == 0) {
-                    if (terrain.moveInventoryToCrafting(inventorySlot, gridSlot, count)) {
-                        craftingSink.accept(terrain.craftingState());
-                    }
-                    return;
-                }
+            if (terrain == null || inventorySlot < 0
+                    || inventorySlot >= NativeTerrainBridge.INVENTORY_SLOTS) return;
+            if (terrain.moveInventoryToFirstCraftingSlot(inventorySlot)) {
+                craftingSink.accept(terrain.craftingState());
             }
         }
 
@@ -933,8 +925,8 @@ public final class GlesPreviewActivity extends Activity {
                 playerWorldZ = playerPose[2];
                 if (now - lastHotbarUiUpdateNanos >= 250_000_000L) {
                     lastHotbarUiUpdateNanos = now;
-                    latestHudState = readHudState(gameplayState);
-                    hudSink.accept(latestHudState);
+                    int[] hudState = readHudState(gameplayState);
+                    hudSink.accept(hudState);
                     craftingSink.accept(terrain.craftingState());
                 }
             }
