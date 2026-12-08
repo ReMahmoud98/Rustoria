@@ -247,6 +247,26 @@ impl NativeTerrainSession {
         registry: &BlockRegistry,
         legacy_mapping: &[(Block, rustoria_content_registry::ContentKey)],
     ) -> Result<(WorldMetadata, Self), NativeGameplayLoadError<S::Error>> {
+        let settings = PerformanceSettings::default();
+        let config = StreamingConfig {
+            view_distance_chunks: settings.render_distance_chunks,
+            preload_margin_chunks: 1,
+            max_loaded_chunks: 96,
+            max_generation_jobs: settings.generation_budget_per_tick,
+        };
+        // Reject oversized generations from the manifest before decoding chunk
+        // payloads into a second in-memory World on the constrained ARM target.
+        if let Ok(Some(manifest)) = storage.read_committed_manifest() {
+            let found = manifest.chunks().len();
+            if found > config.max_loaded_chunks {
+                return Err(NativeGameplayLoadError::Runtime(
+                    crate::TerrainRestoreError::TooManyChunks {
+                        found,
+                        maximum: config.max_loaded_chunks,
+                    },
+                ));
+            }
+        }
         let (metadata, mut gameplay_session) =
             GameSession::load_committed_content_with_legacy_mapping(
                 storage,
@@ -263,14 +283,6 @@ impl NativeTerrainSession {
             player.position.x.floor() as i32,
             player.position.z.floor() as i32,
         );
-
-        let settings = PerformanceSettings::default();
-        let config = StreamingConfig {
-            view_distance_chunks: settings.render_distance_chunks,
-            preload_margin_chunks: 1,
-            max_loaded_chunks: 96,
-            max_generation_jobs: settings.generation_budget_per_tick,
-        };
         let mut runtime = crate::TerrainRuntime::new_with_terrain_config(
             metadata.seed,
             metadata.terrain_config,
