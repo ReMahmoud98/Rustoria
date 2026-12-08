@@ -97,7 +97,7 @@ public final class MainActivity extends Activity {
         brand.setOrientation(LinearLayout.VERTICAL);
         brand.setPadding(dp(12), 0, 0, 0);
         brand.addView(text("RUSTORIA", 16, TEXT, true));
-        brand.addView(text("MOBILE LAUNCHER", 10, MUTED, true));
+        brand.addView(text("VOXEL SANDBOX", 10, MUTED, true));
         toolbar.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         shell.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
         appContent = new FrameLayout(this);
@@ -119,14 +119,13 @@ public final class MainActivity extends Activity {
         drawerPanel.addView(text("RUSTORIA", 20, TEXT, true));
         drawerPanel.addView(text("NAVIGATION", 10, ACCENT, true));
         addDrawerItem("Home", "home");
-        addDrawerItem("Play Minecraft 1.10.2", "play");
+        addDrawerItem("Play Rustoria", "play");
         addDrawerItem("Worlds", "worlds");
-        addDrawerItem("Mods", "mods");
         addDrawerItem("Storage", "storage");
         addDrawerItem("Multiplayer", "multiplayer");
         addDrawerItem("Settings", "settings");
         addDrawerItem("Engine status", "engine");
-        TextView note = text("Minecraft / Forge runtime integration is not available yet.", 11, MUTED, false);
+        TextView note = text("Rust world simulation, inventory, crafting, and rendering are being integrated.", 11, MUTED, false);
         note.setPadding(0, dp(20), 0, 0);
         drawerPanel.addView(note);
         root.addView(drawerPanel, new FrameLayout.LayoutParams(
@@ -181,27 +180,16 @@ public final class MainActivity extends Activity {
         scroll.addView(page);
         if ("play".equals(section)) {
             page.addView(text("PLAY", 11, ACCENT, true));
-            page.addView(text("Minecraft 1.10.2", 28, TEXT, true));
-            addSectionText(page, "The Play button is visible, but this repository does not yet contain a Minecraft Java runtime, version installer, Forge bootstrap, or game process controller.");
-            addSectionText(page, "The target setup is Minecraft 1.10.2 + Forge with a separate Mods profile. Official game files and compatible Forge libraries must be installed before a real session can start.");
-            Button launch = sectionButton("Launch Minecraft 1.10.2", true);
-            launch.setOnClickListener(view -> new AlertDialog.Builder(this)
-                    .setTitle("Game runtime not integrated")
-                    .setMessage("Rustoria currently contains an early voxel-engine prototype, not a Minecraft Java launcher. Minecraft 1.10.2 and Forge cannot launch until the Java runtime, version metadata, libraries, natives, Forge installer, and process lifecycle are implemented.")
-                    .setPositiveButton("OK", null).show());
+            page.addView(text("Rustoria world", 28, TEXT, true));
+            addSectionText(page, "Rustoria is an independent voxel sandbox. Its Rust world, player simulation, inventory, crafting, and GLES renderer are connected as an early playable prototype.");
+            addSectionText(page, "Open the world catalogue to create or resume a Rustoria world. World data is stored through Android's document-provider interface.");
+            Button launch = sectionButton("Open Rustoria worlds", true);
+            launch.setOnClickListener(view -> startActivity(new Intent(this, WorldPickerActivity.class)));
             page.addView(launch, sectionButtonParams());
-            Button mods = sectionButton("Open Mods", false);
-            mods.setOnClickListener(view -> showSection("mods"));
-            page.addView(mods, sectionButtonParams());
-        } else if ("mods".equals(section)) {
-            page.addView(text("MODS", 11, ACCENT, true));
-            page.addView(text("Minecraft 1.10.2 profile", 25, TEXT, true));
-            addSectionText(page, "The intended design is a dedicated 1.10.2 mods directory and Forge profile, isolated from other versions. Mod installation and dependency resolution are not implemented yet.");
-            addSectionText(page, "Mod files must not be treated as launchable until the matching Forge runtime and profile isolation are ready.");
         } else if ("worlds".equals(section)) {
             page.addView(text("WORLDS", 11, ACCENT, true));
             page.addView(text("World catalogue", 25, TEXT, true));
-            addSectionText(page, "World creation, loading, and gameplay are not connected to a playable session yet. The Rust world/session and renderer work remains an engine prototype.");
+            addSectionText(page, "Create, browse, or resume saved Rustoria worlds. The current renderer and player loop are an early prototype; stability and content coverage are still being expanded.");
         } else if ("storage".equals(section)) {
             page.addView(text("STORAGE", 11, ACCENT, true));
             page.addView(text("Game files and worlds", 25, TEXT, true));
@@ -220,14 +208,14 @@ public final class MainActivity extends Activity {
             addSectionText(page, "LAN discovery, hosting, and joining are not implemented. This section will be connected after a playable game runtime exists.");
         } else if ("settings".equals(section)) {
             page.addView(text("SETTINGS", 11, ACCENT, true));
-            page.addView(text("Launcher preferences", 25, TEXT, true));
+            page.addView(text("Game preferences", 25, TEXT, true));
             addSectionText(page, "Settings will appear here when each option is connected to a real runtime behavior. No non-functional performance switches are exposed.");
         } else if ("engine".equals(section)) {
             page.addView(text("ENGINE", 11, ACCENT, true));
             page.addView(text(engineLoaded ? "Rust engine connected" : "Engine needs attention", 25, TEXT, true));
             addSectionText(page, engineStatus);
             Button preview = sectionButton("Open GLES2 engine preview", true);
-            preview.setOnClickListener(view -> startActivity(new Intent(this, GlesPreviewActivity.class)));
+            preview.setOnClickListener(view -> startActivity(new Intent(this, WorldPickerActivity.class)));
             page.addView(preview, sectionButtonParams());
         }
         return scroll;
@@ -308,23 +296,20 @@ public final class MainActivity extends Activity {
         playCardParams.topMargin = dp(22);
         page.addView(playCard, playCardParams);
         playCard.addView(text("READY TO PLAY?", 11, ACCENT, true));
-        TextView playTitle = text("Minecraft 1.10.2 · Forge", 21, TEXT, true);
+        TextView playTitle = text("Rustoria · Survival world", 21, TEXT, true);
         LinearLayout.LayoutParams playTitleParams = new LinearLayout.LayoutParams(-1, -2);
         playTitleParams.topMargin = dp(8);
         playCard.addView(playTitle, playTitleParams);
         TextView playInfo = text(
-                "The game runtime is not integrated yet. Open the Play page to see what is still required.",
+                "The world catalogue opens saved worlds and starts the built-in Rust gameplay prototype.",
                 13, MUTED, false);
         playInfo.setLineSpacing(dp(4), 1.0f);
         LinearLayout.LayoutParams playInfoParams = new LinearLayout.LayoutParams(-1, -2);
         playInfoParams.topMargin = dp(8);
         playCard.addView(playInfo, playInfoParams);
-        Button playNow = sectionButton("Play Minecraft 1.10.2", true);
+        Button playNow = sectionButton("Play Rustoria", true);
         playNow.setOnClickListener(view -> showSection("play"));
         playCard.addView(playNow, sectionButtonParams());
-        Button manageMods = sectionButton("Manage Mods", false);
-        manageMods.setOnClickListener(view -> showSection("mods"));
-        playCard.addView(manageMods, sectionButtonParams());
 
         LinearLayout engineCard = card();
         LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
@@ -347,7 +332,7 @@ public final class MainActivity extends Activity {
         storageParams.topMargin = dp(18);
         page.addView(storageCard, storageParams);
         storageCard.addView(text("WORLD STORAGE", 11, MUTED, true));
-        storageStatus = text("Choose Internal storage or the Rustoria folder inside it. Rustoria will prepare Worlds and Backups without creating a nested Rustoria folder.", 13, MUTED, false);
+        storageStatus = text("Choose Internal storage or the Rustoria folder inside it. Rustoria stores worlds and backups in the selected folder.", 13, MUTED, false);
         storageStatus.setLineSpacing(dp(4), 1.0f);
         LinearLayout.LayoutParams storageStatusParams = new LinearLayout.LayoutParams(-1, -2);
         storageStatusParams.topMargin = dp(10);
@@ -384,13 +369,13 @@ public final class MainActivity extends Activity {
         page.addView(worldsCard, worldsCardParams);
         worldsCard.addView(text("Worlds", 19, TEXT, true));
         TextView worldsDetail = text(
-                "World creation and the 3D renderer are still under development. No playable world is available in this build.",
+                "World creation, saved-session loading, player controls, and the GLES renderer are connected in the current prototype.",
                 13, MUTED, false);
         worldsDetail.setLineSpacing(dp(4), 1.0f);
         LinearLayout.LayoutParams worldsDetailParams = new LinearLayout.LayoutParams(-1, -2);
         worldsDetailParams.topMargin = dp(8);
         worldsCard.addView(worldsDetail, worldsDetailParams);
-        TextView unavailable = text("WORLD SYSTEM — COMING NEXT", 10, MUTED, true);
+        TextView unavailable = text("WORLD SYSTEM — EARLY ACCESS", 10, MUTED, true);
         unavailable.setGravity(Gravity.CENTER);
         unavailable.setPadding(dp(12), dp(12), dp(12), dp(12));
         unavailable.setBackground(round(PANEL_ALT, 12));
@@ -415,7 +400,7 @@ public final class MainActivity extends Activity {
         page.addView(nextCard, nextParams);
         nextCard.addView(text("What comes next", 17, TEXT, true));
         nextCard.addView(text(
-                "World catalogue, saved-session opening, and bounded autosave are connected. Player controls and the gameplay camera are next.",
+                "Next: improve terrain streaming, save recovery, built-in content coverage, and Android lifecycle reliability.",
                 13, MUTED, false));
 
         TextView footer = text("RUSTORIA IS A WORK IN PROGRESS · BUILT FOR ARMv7", 10, MUTED, true);
@@ -591,7 +576,7 @@ public final class MainActivity extends Activity {
         }
         try {
             StorageAccess.prepareRoot(this, uri);
-            storageStatus.setText("Connected: shared Internal storage/Rustoria/Worlds and Backups. SAF permission is saved. Use the storage test button to verify the Rust ↔ SAF bridge; gameplay world saving is not connected yet.");
+            storageStatus.setText("Connected: shared Internal storage/Rustoria/Worlds and Backups. SAF permission is saved. SAF-backed world and player snapshots use atomic generation commits; the storage test verifies the Android bridge.");
         } catch (Exception error) {
             storageStatus.setText("Storage needs attention: " + error.getMessage());
         }
