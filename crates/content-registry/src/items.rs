@@ -1073,7 +1073,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             registry.drops_for_entity(&key("rustoria:cow")),
-            &[drop.clone()]
+            std::slice::from_ref(&drop)
         );
         assert_eq!(
             registry.register_entity_drop(key("rustoria:cow"), drop),
@@ -1346,14 +1346,14 @@ mod tests {
     fn crafted_pickaxes_receive_full_initial_durability() {
         let content = crate::BaseGameContent::new();
         let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] = std::array::from_fn(|_| None);
-        for slot in 0..3 {
-            grid[slot] = Some(CraftingStack {
+        for cell in grid.iter_mut().take(3) {
+            *cell = Some(CraftingStack {
                 item: key("rustoria:planks"),
                 count: 1,
             });
         }
-        for slot in 3..5 {
-            grid[slot] = Some(CraftingStack {
+        for cell in grid.iter_mut().skip(3).take(2) {
+            *cell = Some(CraftingStack {
                 item: key("rustoria:stick"),
                 count: 1,
             });
