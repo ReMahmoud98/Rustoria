@@ -5,13 +5,13 @@
 
 pub mod camera;
 pub mod frustum;
+pub mod particles;
 pub mod shaders;
 pub mod target_outline;
-pub mod particles;
 pub use camera::view_projection_matrix;
-pub use target_outline::{build_target_outline, TargetOutline};
 pub use frustum::Frustum;
 pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
+pub use target_outline::{build_target_outline, TargetOutline};
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
