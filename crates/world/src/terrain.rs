@@ -452,7 +452,7 @@ impl TerrainGenerator {
                 ^ (cell_x as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93)
                 ^ (cell_y as u64).wrapping_mul(0xA5A3_564E_27F8_862B)
                 ^ (cell_z as u64).wrapping_mul(0x94D0_49BB_1331_11EB)
-                ^ 0x0E_A5_EE_2026_0005,
+                ^ 0x000E_A5EE_2026_0005,
         );
         if hash % 13 != 0 {
             return None;
