@@ -46,7 +46,10 @@ mod tests {
         let fragment = terrain_shader_source(1).unwrap();
 
         for required in ["aPosition", "aColor", "uMvp", "uChunkOffset", "gl_Position"] {
-            assert!(vertex.contains(required), "missing vertex symbol: {required}");
+            assert!(
+                vertex.contains(required),
+                "missing vertex symbol: {required}"
+            );
         }
         assert!(fragment.contains("precision mediump float"));
         assert!(fragment.contains("gl_FragColor"));
