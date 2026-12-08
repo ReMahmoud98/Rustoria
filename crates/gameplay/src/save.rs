@@ -11,7 +11,7 @@ use crate::{
 use rustoria_content_registry::{
     items::{ContentInventory, ItemRegistry},
     stable_inventory::{
-        StableBlockInventory, StableInventoryError, StableItemInventory, STABLE_INVENTORY_SLOTS,
+        StableBlockInventory, StableInventoryError, StableItemInventory,
     },
     BlockRegistry, LEGACY_EXTERNAL_BLOCK_ID_START,
 };
@@ -554,6 +554,7 @@ fn checksum32(bytes: &[u8]) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use rustoria_content_registry::stable_inventory::STABLE_INVENTORY_SLOTS;
 
     #[test]
     fn player_inventory_round_trip_preserves_state() {
