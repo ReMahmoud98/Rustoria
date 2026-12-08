@@ -27,6 +27,7 @@ use crate::{
 };
 
 /// Native preview GPU budget, kept in sync with the Android GLES renderer.
+pub const MAX_MOBILE_LOADED_CHUNKS: usize = 96;
 pub const MAX_GPU_MESH_BYTES: usize = 24 * 1024 * 1024;
 /// Keep one maximum-sized replacement slot free under the fixed GPU budget.
 pub const MAX_GPU_RESIDENT_CHUNKS: usize = MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_BYTES_PER_CHUNK - 1;
@@ -105,7 +106,7 @@ impl NativeTerrainSession {
         let config = StreamingConfig {
             view_distance_chunks: settings.render_distance_chunks,
             preload_margin_chunks: 1,
-            max_loaded_chunks: 96,
+            max_loaded_chunks: MAX_MOBILE_LOADED_CHUNKS,
             max_generation_jobs: settings.generation_budget_per_tick,
         };
         let runtime = TerrainRuntime::new(seed, config, settings.mesh_budget_per_tick);
