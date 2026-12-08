@@ -317,16 +317,22 @@ impl EntityManager {
                 || !values.iter().all(|value| value.is_finite())
                 || health == 0
                 || health > kind.max_health()
-                || entities.iter().any(|existing: &Entity| existing.id == entity.id)
+                || entities
+                    .iter()
+                    .any(|existing: &Entity| existing.id == entity.id)
             {
-                return Err(if id == 0 || health == 0 || health > kind.max_health()
-                    || !valid_position(entity.position)
-                    || !values.iter().all(|value| value.is_finite())
-                {
-                    EntitySaveError::InvalidEntity
-                } else {
-                    EntitySaveError::DuplicateEntityId
-                });
+                return Err(
+                    if id == 0
+                        || health == 0
+                        || health > kind.max_health()
+                        || !valid_position(entity.position)
+                        || !values.iter().all(|value| value.is_finite())
+                    {
+                        EntitySaveError::InvalidEntity
+                    } else {
+                        EntitySaveError::DuplicateEntityId
+                    },
+                );
             }
             maximum_id = maximum_id.max(id);
             entities.push(entity);
@@ -1052,5 +1058,4 @@ mod tests {
             Some(EntitySaveError::InvalidIdSpace)
         );
     }
-
 }
