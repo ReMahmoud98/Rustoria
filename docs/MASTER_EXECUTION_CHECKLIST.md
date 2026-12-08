@@ -456,3 +456,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Keep equivalent default sensitivity and invalid-value fallback in Rust `TouchSettings`; cover the mapped value with a regression test.
 - [ ] Move remaining gesture thresholds/zone geometry into Rust policy while retaining Android pointer capture and density conversion.
 - [ ] Confirm CI after the shader and touch policy changes.
+
+
+## GLES frame and touch gesture policy — 2026-12-08
+
+- [x] Move clear-color/depth-test initialization, viewport setup, and per-frame color/depth clearing into Rust GLES functions.
+- [x] Keep Android GLSurfaceView/EGL lifecycle callbacks as thin calls into Rust.
+- [x] Move movement-zone ratio, touch radius, and tap-jump threshold into `TouchGesturePolicy` in Rust; Android obtains them through JNI.
+- [x] Remove Android-side look sensitivity multiplier and forward raw look deltas.
+- [ ] Confirm CI for the latest JNI and Android touch-policy bridge changes.
+- [ ] Continue migrating HUD layout/visibility and inventory/crafting/pause presentation policy while retaining native Android view rendering.
