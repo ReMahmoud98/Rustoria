@@ -50,7 +50,7 @@ final class WorldCatalogue {
             while (cursor.moveToNext()) {
                 String name = cursor.getString(nameColumn);
                 if (DIRECTORY_MIME.equals(cursor.getString(mimeColumn))
-                        && name != null && name.matches("[A-Za-z0-9_-]{1,48}")) {
+                        && name != null && NativeTerrainBridge.nativeIsValidWorldId(name)) {
                     ids.add(name);
                 }
             }
