@@ -102,7 +102,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static int requireHudLayoutMetric(int index) {
-        if (HUD_LAYOUT == null || HUD_LAYOUT.length != 33 || HUD_LAYOUT[index] <= 0) {
+        if (HUD_LAYOUT == null || HUD_LAYOUT.length != 32 || HUD_LAYOUT[index] <= 0) {
             throw new IllegalStateException("Rust HUD layout metrics are unavailable");
         }
         return HUD_LAYOUT[index];
