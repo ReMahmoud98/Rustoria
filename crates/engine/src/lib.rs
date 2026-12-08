@@ -1883,7 +1883,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildTarg
         return 0;
     }
     let output_buffer = JByteBuffer::from(output_buffer);
-    if env.get_direct_buffer_capacity(&output_buffer).unwrap_or(0) < TARGET_OUTLINE_BYTES as isize {
+    if env.get_direct_buffer_capacity(&output_buffer).unwrap_or(0) < TARGET_OUTLINE_BYTES {
         return 0;
     }
     let Ok(output_address) = env.get_direct_buffer_address(&output_buffer) else {
