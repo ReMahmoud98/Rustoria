@@ -18,6 +18,7 @@ pub mod mesh_jobs;
 pub mod mesh_worker_pool;
 pub mod native_session;
 pub mod terrain_runtime;
+pub mod world_catalogue;
 pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
 pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
 pub use native_session::{
@@ -38,7 +39,7 @@ use rustoria_world::{ChunkPosition, TerrainGenerator};
 mod android_storage;
 
 #[cfg(target_os = "android")]
-use jni::objects::{JByteBuffer, JClass, JFloatArray, JIntArray, JObject};
+use jni::objects::{JByteBuffer, JClass, JFloatArray, JIntArray, JObject, JString};
 #[cfg(target_os = "android")]
 use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray, jstring};
 #[cfg(target_os = "android")]
@@ -328,6 +329,24 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellCurrentSect
         return -1;
     };
     state.current_section_id() as jint
+}
+
+/// Validates a world catalogue identifier using Rust-owned path policy.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeIsValidWorldId(
+    mut env: JNIEnv,
+    _class: JClass,
+    world_id: JString,
+) -> jboolean {
+    let Ok(value) = env.get_string(&world_id) else {
+        return 0;
+    };
+    if world_catalogue::is_valid_world_id(value.to_string_lossy().as_ref()) {
+        1
+    } else {
+        0
+    }
 }
 
 /// JNI entry point called by the minimal Android shell.
