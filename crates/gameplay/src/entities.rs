@@ -98,12 +98,14 @@ pub enum EntitySaveError {
     InvalidEntity,
     DuplicateEntityId,
     InvalidIdSpace,
+    ChecksumMismatch,
 }
 
 const ENTITY_SAVE_MAGIC: [u8; 4] = *b"RENT";
 const ENTITY_SAVE_VERSION: u16 = 1;
 const ENTITY_SAVE_HEADER_SIZE: usize = 32;
 const ENTITY_SAVE_ENTRY_SIZE: usize = 40;
+const ENTITY_SAVE_TRAILER_SIZE: usize = 8;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct EntityTickReport {
@@ -227,6 +229,8 @@ impl EntityManager {
                 output.extend_from_slice(&value.to_le_bytes());
             }
         }
+        let checksum = entity_save_digest64(&output);
+        output.extend_from_slice(&checksum.to_le_bytes());
         Ok(output)
     }
 
@@ -244,11 +248,17 @@ impl EntityManager {
         if count > MAX_LIVE_ENTITIES {
             return Err(EntitySaveError::CapacityExceeded);
         }
-        let expected = ENTITY_SAVE_HEADER_SIZE
+        let body_length = ENTITY_SAVE_HEADER_SIZE
             .checked_add(count.checked_mul(ENTITY_SAVE_ENTRY_SIZE).ok_or(EntitySaveError::InvalidLength)?)
+            .ok_or(EntitySaveError::InvalidLength)?;
+        let expected = body_length
+            .checked_add(ENTITY_SAVE_TRAILER_SIZE)
             .ok_or(EntitySaveError::InvalidLength)?;
         if bytes.len() != expected {
             return Err(EntitySaveError::InvalidLength);
+        }
+        if read_u64(bytes, body_length) != entity_save_digest64(&bytes[..body_length]) {
+            return Err(EntitySaveError::ChecksumMismatch);
         }
         let world_seed = read_u64(bytes, 8);
         let next_id = read_u64(bytes, 16);
@@ -668,6 +678,15 @@ fn entity_collides(world: &World, x: f32, feet_y: f32, z: f32) -> bool {
     false
 }
 
+fn entity_save_digest64(bytes: &[u8]) -> u64 {
+    let mut digest = 0xcbf2_9ce4_8422_2325_u64;
+    for byte in bytes {
+        digest ^= u64::from(*byte);
+        digest = digest.wrapping_mul(0x0000_0100_0000_01B3);
+    }
+    digest
+}
+
 fn read_u64(bytes: &[u8], offset: usize) -> u64 {
     u64::from_le_bytes([
         bytes[offset],
@@ -934,8 +953,16 @@ mod tests {
             Some(EntitySaveError::InvalidLength)
         );
 
+        let mut bad_checksum = encoded.clone();
+        bad_checksum[ENTITY_SAVE_HEADER_SIZE + 12] ^= 0x40;
+        assert_eq!(
+            EntityManager::decode_save(&bad_checksum).err(),
+            Some(EntitySaveError::ChecksumMismatch)
+        );
+
         let mut invalid_kind = encoded.clone();
         invalid_kind[ENTITY_SAVE_HEADER_SIZE + 8] = 99;
+        refresh_entity_save_checksum(&mut invalid_kind);
         assert_eq!(
             EntityManager::decode_save(&invalid_kind).err(),
             Some(EntitySaveError::InvalidEntity)
@@ -944,10 +971,17 @@ mod tests {
         let mut invalid_position = encoded.clone();
         let position_x = ENTITY_SAVE_HEADER_SIZE + 12;
         invalid_position[position_x..position_x + 4].copy_from_slice(&f32::NAN.to_le_bytes());
+        refresh_entity_save_checksum(&mut invalid_position);
         assert_eq!(
             EntityManager::decode_save(&invalid_position).err(),
             Some(EntitySaveError::InvalidEntity)
         );
+    }
+
+    fn refresh_entity_save_checksum(bytes: &mut [u8]) {
+        let checksum_offset = bytes.len() - ENTITY_SAVE_TRAILER_SIZE;
+        let checksum = entity_save_digest64(&bytes[..checksum_offset]);
+        bytes[checksum_offset..].copy_from_slice(&checksum.to_le_bytes());
     }
 
     #[test]
