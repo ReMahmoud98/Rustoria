@@ -394,8 +394,8 @@ public final class GlesPreviewActivity extends Activity {
             LinearLayout.LayoutParams rowParams =
                     new LinearLayout.LayoutParams(-1, dp(48));
             inventoryPanel.addView(row, rowParams);
-            for (int column = 0; column < 9; column++) {
-                int slot = rowIndex * 9 + column;
+            for (int column = 0; column < NativeTerrainBridge.HOTBAR_SLOTS; column++) {
+                int slot = rowIndex * NativeTerrainBridge.HOTBAR_SLOTS + column;
                 TextView cell = new TextView(this);
                 cell.setText(Integer.toString(slot + 1));
                 cell.setTextColor(0xFFF3F7FC);
@@ -467,7 +467,7 @@ public final class GlesPreviewActivity extends Activity {
                 inventoryViews[slot].setText(count > 0
                         ? label + "\n" + count
                         : Integer.toString(slot + 1));
-                inventoryViews[slot].setBackground(slot < 9 && slot == selected
+                inventoryViews[slot].setBackground(slot < NativeTerrainBridge.HOTBAR_SLOTS && slot == selected
                         ? selectedControlBackground() : controlBackground());
             }
             hotbarContainer.setVisibility(hotbarVisible ? View.VISIBLE : View.GONE);
@@ -734,7 +734,7 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         void moveInventoryIntoCrafting(int inventorySlot) {
-            if (terrain == null || inventorySlot < 0 || inventorySlot >= 27) return;
+            if (terrain == null || inventorySlot < 0 || inventorySlot >= NativeTerrainBridge.INVENTORY_SLOTS) return;
             int count = latestHudState[2 + inventorySlot * 2];
             if (count <= 0) return;
             int[] state = terrain.craftingState();
@@ -1099,14 +1099,14 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         private static int[] readHudState(ByteBuffer state) {
-            int[] values = new int[56];
+            int[] values = new int[2 * NativeTerrainBridge.INVENTORY_SLOTS + 2];
             values[0] = Math.max(0, Math.min(8, (int) state.getFloat(48)));
             for (int slot = 0; slot < NativeTerrainBridge.INVENTORY_SLOTS; slot++) {
                 int sourceOffset = 52 + slot * 8;
                 values[1 + slot * 2] = (int) state.getFloat(sourceOffset);
                 values[2 + slot * 2] = (int) state.getFloat(sourceOffset + 4);
             }
-            values[55] = (int) state.getFloat(44);
+            values[1 + 2 * NativeTerrainBridge.INVENTORY_SLOTS] = (int) state.getFloat(44);
             return values;
         }
 
