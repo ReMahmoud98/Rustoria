@@ -93,6 +93,16 @@ pub struct Recipe {
     pub output_count: u16,
 }
 
+/// Bounded deterministic drop rule for a built-in or registered creature key.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EntityDropDefinition {
+    pub item: ContentKey,
+    pub min_count: u16,
+    pub max_count: u16,
+    /// Chance in thousandths; 1_000 always drops and 0 never drops.
+    pub chance_permille: u16,
+}
+
 /// Tool family used by the mining rules.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ToolKind {
@@ -120,6 +130,8 @@ pub enum ItemRegistryError {
     InvalidStack,
     DuplicateRecipe,
     DuplicateBlockDrop,
+    DuplicateEntityDrop,
+    InvalidEntityDrop,
     TooManyIngredients,
     InventoryFull,
     EmptyGrid,
@@ -670,6 +682,7 @@ pub struct ItemRegistry {
     items: BTreeMap<ContentKey, ItemDefinition>,
     recipes: BTreeMap<ContentKey, Recipe>,
     block_drops: BTreeMap<ContentKey, ContentKey>,
+    entity_drops: BTreeMap<ContentKey, Vec<EntityDropDefinition>>,
     tools: BTreeMap<ContentKey, ToolDefinition>,
 }
 
@@ -845,6 +858,47 @@ impl ItemRegistry {
         }
         self.block_drops.insert(block_key, drop_item);
         Ok(())
+    }
+
+    /// Registers a bounded stable-key drop for a creature kind such as rustoria:cow.
+    /// Multiple different items may be registered for the same creature.
+    pub fn register_entity_drop(
+        &mut self,
+        entity_key: ContentKey,
+        drop: EntityDropDefinition,
+    ) -> Result<(), ItemRegistryError> {
+        let Some(item) = self.items.get(&drop.item) else {
+            return Err(ItemRegistryError::UnknownItem);
+        };
+        if drop.min_count == 0
+            || drop.max_count < drop.min_count
+            || drop.max_count > item.max_stack
+            || drop.chance_permille > 1_000
+        {
+            return Err(ItemRegistryError::InvalidEntityDrop);
+        }
+        let drops = self.entity_drops.entry(entity_key).or_default();
+        if drops.iter().any(|existing| existing.item == drop.item) {
+            return Err(ItemRegistryError::DuplicateEntityDrop);
+        }
+        drops.push(drop);
+        drops.sort_by(|left, right| left.item.cmp(&right.item));
+        Ok(())
+    }
+
+    /// Returns deterministic registered drops for a stable creature key.
+    pub fn drops_for_entity(
+        &self,
+        entity_key: &ContentKey,
+    ) -> &[EntityDropDefinition] {
+        self.entity_drops.get(entity_key).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    /// Iterates creature drop tables in stable key order.
+    pub fn entity_drops(
+        &self,
+    ) -> impl Iterator<Item = (&ContentKey, &[EntityDropDefinition])> {
+        self.entity_drops.iter().map(|(key, drops)| (key, drops.as_slice()))
     }
 
     /// Returns whether the selected hotbar item can harvest a block's registered drop.
