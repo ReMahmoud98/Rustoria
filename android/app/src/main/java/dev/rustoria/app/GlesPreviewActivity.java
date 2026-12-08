@@ -28,6 +28,10 @@ public final class GlesPreviewActivity extends Activity {
     private boolean framePumpActive;
     private float lastX;
     private float lastY;
+    private float movementOriginX;
+    private float movementOriginY;
+    private boolean movementTouch;
+    private boolean movementMoved;
     private final Choreographer.FrameCallback framePump = new Choreographer.FrameCallback() {
         @Override public void doFrame(long frameTimeNanos) {
             if (!framePumpActive || surface == null || renderer == null) return;
@@ -71,21 +75,44 @@ public final class GlesPreviewActivity extends Activity {
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
                 lastX = event.getX();
                 lastY = event.getY();
+                movementTouch = event.getX() < view.getWidth() * 0.42f;
+                movementMoved = false;
+                movementOriginX = event.getX();
+                movementOriginY = event.getY();
+                if (movementTouch) renderer.setMoveInput(0f, 0f);
                 return true;
             }
-            if (event.getAction() == MotionEvent.ACTION_MOVE) {
+            if (action == MotionEvent.ACTION_MOVE) {
                 float dx = event.getX() - lastX;
                 float dy = event.getY() - lastY;
                 lastX = event.getX();
                 lastY = event.getY();
-                renderer.rotate(dx * 0.55f, dy * 0.55f);
+                if (movementTouch) {
+                    float radius = 72f * getResources().getDisplayMetrics().density;
+                    float moveX = event.getX() - movementOriginX;
+                    float moveY = event.getY() - movementOriginY;
+                    movementMoved |= Math.abs(moveX) + Math.abs(moveY) > radius * 0.18f;
+                    renderer.setMoveInput(clamp(moveX / radius), clamp(-moveY / radius));
+                } else {
+                    renderer.rotate(dx * 0.28f, dy * 0.28f);
+                }
                 surface.requestRender();
                 return true;
             }
-            return event.getAction() == MotionEvent.ACTION_UP;
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                if (movementTouch) {
+                    if (action == MotionEvent.ACTION_UP && !movementMoved) renderer.requestJump();
+                    renderer.setMoveInput(0f, 0f);
+                }
+                movementTouch = false;
+                surface.requestRender();
+                return true;
+            }
+            return true;
         });
 
         FrameLayout root = new FrameLayout(this);
@@ -93,7 +120,7 @@ public final class GlesPreviewActivity extends Activity {
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
 
         TextView label = new TextView(this);
-        label.setText("RUSTORIA · SAVED WORLD SESSION · RUST + GLES2\nTouch and drag to rotate · autosave on pause");
+        label.setText("RUSTORIA · SAVED WORLD SESSION · RUST + GLES2\nLeft drag: move · right drag: look · tap left: jump");
         label.setTextColor(0xFFEFF5FA);
         label.setTextSize(14);
         label.setGravity(Gravity.CENTER);
@@ -130,6 +157,10 @@ public final class GlesPreviewActivity extends Activity {
             surface.onPause();
         }
         super.onPause();
+    }
+
+    private static float clamp(float value) {
+        return Math.max(-1f, Math.min(1f, value));
     }
 
     private static final class TerrainRenderer implements GLSurfaceView.Renderer {
@@ -237,8 +268,16 @@ public final class GlesPreviewActivity extends Activity {
         private int colorLocation;
         private int matrixLocation;
         private int chunkOffsetLocation;
-        private volatile float angleX = 24f;
-        private volatile float angleY = -32f;
+        private volatile float angleX;
+        private volatile float angleY;
+        private volatile float moveStrafe;
+        private volatile float moveForward;
+        private volatile boolean jumpRequested;
+        private volatile boolean viewRotationDirty;
+        private final float[] playerPose = new float[5];
+        private boolean hasPlayerPose;
+        private long simulationAccumulatorNanos;
+        private long lastSimulationNanos;
         private long lastTickNanos;
         private long lastFrameNanos;
         private long frameIntervalNanos = 16_666_667L;
@@ -271,7 +310,17 @@ public final class GlesPreviewActivity extends Activity {
 
         void rotate(float dx, float dy) {
             angleY += dx;
-            angleX = Math.max(-85f, Math.min(85f, angleX + dy));
+            angleX = Math.max(-89.9f, Math.min(89.9f, angleX + dy));
+            viewRotationDirty = true;
+        }
+
+        void setMoveInput(float strafe, float forward) {
+            moveStrafe = clamp(strafe);
+            moveForward = clamp(forward);
+        }
+
+        void requestJump() {
+            jumpRequested = true;
         }
 
         /** Runs on the GL thread before GLSurfaceView pauses its context. */
@@ -439,11 +488,42 @@ public final class GlesPreviewActivity extends Activity {
             uploadedBytesThisFrame = 0L;
 
             long now = System.nanoTime();
+            if (!hasPlayerPose) {
+                float[] initialPose = terrain.playerPose();
+                System.arraycopy(initialPose, 0, playerPose, 0, playerPose.length);
+                angleY = playerPose[3];
+                angleX = playerPose[4];
+                hasPlayerPose = true;
+            }
+            if (viewRotationDirty) {
+                terrain.setPlayerViewRotation(angleY, angleX);
+                viewRotationDirty = false;
+            }
             if (lastAutosaveNanos == 0L) lastAutosaveNanos = now;
             if (now - lastAutosaveNanos >= 60_000_000_000L) {
                 lastAutosaveNanos = now;
                 requestSave(0);
             }
+
+            // Fixed 60 Hz simulation, independent from display refresh and terrain scheduling.
+            long simulationElapsed = lastSimulationNanos == 0L
+                    ? 16_666_667L : Math.max(0L, now - lastSimulationNanos);
+            lastSimulationNanos = now;
+            simulationAccumulatorNanos = Math.min(
+                    100_000_000L, simulationAccumulatorNanos + simulationElapsed);
+            int simulationSteps = 0;
+            while (simulationAccumulatorNanos >= 16_666_667L && simulationSteps < 5) {
+                boolean jump = jumpRequested;
+                jumpRequested = false;
+                terrain.stepPlayerMovement(moveStrafe, moveForward, jump, 1f / 60f);
+                simulationAccumulatorNanos -= 16_666_667L;
+                simulationSteps++;
+            }
+            if (simulationSteps > 0) {
+                float[] updatedPose = terrain.playerPose();
+                System.arraycopy(updatedPose, 0, playerPose, 0, playerPose.length);
+            }
+
             long currentVsyncSequence = vsyncSequence;
             long elapsedVsyncs = currentVsyncSequence - consumedVsyncSequence;
             if (elapsedVsyncs > 0L) {
@@ -471,7 +551,9 @@ public final class GlesPreviewActivity extends Activity {
             // budgets from observed frame pacing and CPU-memory pressure.
             if (now - lastTickNanos >= 33_000_000L) {
                 lastTickNanos = now;
-                int uploadBudget = terrain.tick(0, 0, maxFrameIntervalSinceTick,
+                int centerChunkX = (int) Math.floor(playerPose[0] / 16.0f);
+                int centerChunkZ = (int) Math.floor(playerPose[2] / 16.0f);
+                int uploadBudget = terrain.tick(centerChunkX, centerChunkZ, maxFrameIntervalSinceTick,
                         latestVsyncIntervalNanos);
                 maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
                 // Process old-world deletions before uploads: a coordinate may
@@ -484,10 +566,24 @@ public final class GlesPreviewActivity extends Activity {
                 }
             }
 
-            Matrix.setLookAtM(view, 0, 0f, 0.55f, 4.8f, 0f, -0.15f, 0f, 0f, 1f, 0f);
+            // Convert the Rust block-space pose into the same scene scale used by the mesh shader.
+            final float horizontalScale = 0.28f / 16f;
+            final float verticalScale = 1.35f / 256f;
+            float yawRadians = (float) Math.toRadians(playerPose[3]);
+            float pitchRadians = (float) Math.toRadians(playerPose[4]);
+            float sinYaw = (float) Math.sin(yawRadians);
+            float cosYaw = (float) Math.cos(yawRadians);
+            float sinPitch = (float) Math.sin(pitchRadians);
+            float cosPitch = (float) Math.cos(pitchRadians);
+            float eyeX = playerPose[0] * horizontalScale;
+            float eyeY = playerPose[1] * verticalScale - 0.65f + 1.62f * verticalScale;
+            float eyeZ = playerPose[2] * horizontalScale;
+            float lookX = eyeX - sinYaw * cosPitch * horizontalScale;
+            float lookY = eyeY + sinPitch * verticalScale;
+            float lookZ = eyeZ + cosYaw * cosPitch * horizontalScale;
+            Matrix.setLookAtM(view, 0, eyeX, eyeY, eyeZ,
+                    lookX, lookY, lookZ, 0f, 1f, 0f);
             Matrix.setIdentityM(model, 0);
-            Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f);
-            Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f);
             Matrix.multiplyMM(viewModel, 0, view, 0, model, 0);
             Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0);
             frustum.update(mvp);
