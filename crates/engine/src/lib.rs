@@ -1960,7 +1960,6 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeEstimateF
     )
 }
 
-/// Culls a bounded batch of spheres against an MVP matrix using Rust frustum math.
 /// Builds a bounded GLES draw list using Rust-owned visibility and candidate policy.
 #[cfg(target_os = "android")]
 #[no_mangle]
@@ -2003,10 +2002,11 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDraw
     {
         return 0;
     }
-    let Ok(stats_array) = env.get_array_length(&unsafe { JIntArray::from_raw(stats_out) }) else {
+    let stats_array = unsafe { JIntArray::from_raw(stats_out) };
+    let Ok(stats_length) = env.get_array_length(&stats_array) else {
         return 0;
     };
-    if stats_array < 2 {
+    if stats_length < 2 {
         return 0;
     }
 
@@ -2034,7 +2034,6 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDraw
     let Some(stats) = stats else {
         return 0;
     };
-    let stats_array = unsafe { JIntArray::from_raw(stats_out) };
     let values = [stats.visible as jint, stats.culled as jint];
     if env.set_int_array_region(&stats_array, 0, &values).is_err() {
         return 0;
@@ -2042,6 +2041,8 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDraw
     1
 }
 
+#[cfg(target_os = "android")]
+#[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeItemLabel(
     mut env: JNIEnv,
     _class: JClass,
