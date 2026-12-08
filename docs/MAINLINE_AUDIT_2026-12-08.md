@@ -287,3 +287,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added Rust-owned HUD layout metrics, action descriptors, action/static labels, and held/one-shot action state.
 - Moved tap-select/swap, repeat-tap split-half, and long-press inventory-to-crafting placement into Rust session operations. Java retains only native view selection/highlight and gesture forwarding.
 - CI run [48103243773](https://github.com/ReMahmoud98/Rustoria/actions/runs/48103243773) passed formatting, workspace, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks. Explicit drag/drop and physical-device UI acceptance remain pending.
+
+## Terrain generation v5 — 2026-12-08
+
+- Advanced the current terrain algorithm version from 4 to 5 while retaining an explicit v4 compatibility constant.
+- Added larger, vertically flattened cave chambers selected from deterministic absolute-coordinate cells. The overlapping chambers create more connected underground spaces without introducing chunk-neighbor dependencies.
+- Kept v4 cave carving unchanged for worlds pinned to that algorithm version; versions 1–3 continue through the historical generation path.
+- Kept biomes and modern tree placement enabled for both v4 and v5.
+- Added regression coverage for deterministic v5 chunks and greater cave-air coverage than v4. Tests and CI remain deferred; this entry records implementation, not validation.
