@@ -316,3 +316,9 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Kept biome classification proportions and biome-specific tree density unchanged; the change reshapes region geography rather than adding new biome types.
 - Preserved the original v4 biome-cell lookup for version-pinned worlds.
 - Added regression coverage for deterministic selection at negative and positive coordinates and for the v4 lookup contract. Tests and CI remain deferred.
+
+## Mining harvest progression — 2026-12-08
+
+- The stable-key mining path now enforces registered tool harvest tiers before any world or inventory mutation: stone/coal require a pickaxe, iron ore requires stone tier or higher, and bedrock is unbreakable.
+- Ordinary soil/vegetation/sand blocks remain hand-harvestable. The rule is evaluated against the selected hotbar item and the compiled Rust item registry.
+- Added regression tests for missing/under-tier tools and bedrock; tests and CI have not been run in this implementation batch.
