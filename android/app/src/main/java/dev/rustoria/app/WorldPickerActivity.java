@@ -128,6 +128,7 @@ public final class WorldPickerActivity extends Activity {
         Intent intent = new Intent(this, GlesPreviewActivity.class);
         intent.setData(tree);
         intent.putExtra("world_id", worldId);
+        intent.putExtra("world_seed", System.nanoTime());
         startActivity(intent);
     }
 
