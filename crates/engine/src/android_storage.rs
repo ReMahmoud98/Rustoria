@@ -4,7 +4,7 @@
 //! logical file keys and byte arrays across JNI; it never creates filesystem
 //! paths or uses app-private storage.
 
-use crate::{NativeGameplaySaveTicket, NativeTerrainSession};
+use crate::{NativeGameplaySaveTicket, NativeTerrainSession, MAX_MOBILE_LOADED_CHUNKS};
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
 use rustoria_content_registry::BaseGameContent;
@@ -448,6 +448,15 @@ pub(crate) fn load_or_create_native_session<'local>(
     let mut backend = JniWorldStorage::new(env, storage);
     let has_manifest = backend.read_committed_manifest()?.is_some();
     if !has_manifest {
+        let legacy_chunk_count = backend
+            .list_chunks()
+            .map_err(|error| format!("could not inspect legacy world size: {error}"))?
+            .len();
+        if legacy_chunk_count > MAX_MOBILE_LOADED_CHUNKS {
+            return Err(format!(
+                "legacy world has {legacy_chunk_count} chunks; this mobile runtime supports at most {MAX_MOBILE_LOADED_CHUNKS}"
+            ));
+        }
         let legacy = WorldSession::open_or_create(&mut backend, seed)
             .map_err(|error| format!("{error:?}"))?;
         return NativeTerrainSession::from_session(legacy).map_err(|error| format!("{error:?}"));
