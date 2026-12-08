@@ -1,6 +1,8 @@
 package dev.rustoria.app;
 
 import android.app.Activity;
+import android.content.Context;
+import android.net.Uri;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
@@ -13,6 +15,8 @@ import android.widget.TextView;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
@@ -51,7 +55,18 @@ public final class GlesPreviewActivity extends Activity {
             setContentView(unavailable);
             return;
         }
-        renderer = new TerrainRenderer();
+        Uri treeUri = getIntent().getData();
+        String worldId = getIntent().getStringExtra("world_id");
+        if (treeUri == null || worldId == null || !worldId.matches("[A-Za-z0-9_-]{1,48}")) {
+            TextView unavailable = new TextView(this);
+            unavailable.setText("Open a world from the Rustoria world catalogue.");
+            unavailable.setTextColor(0xFFEFF5FA);
+            unavailable.setGravity(Gravity.CENTER);
+            setContentView(unavailable);
+            return;
+        }
+        long seed = getIntent().getLongExtra("world_seed", System.nanoTime());
+        renderer = new TerrainRenderer(getApplicationContext(), treeUri, worldId, seed);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
@@ -111,6 +126,50 @@ public final class GlesPreviewActivity extends Activity {
     }
 
     private static final class TerrainRenderer implements GLSurfaceView.Renderer {
+        private final Context appContext;
+        private final Uri treeUri;
+        private final String worldId;
+        private final long worldSeed;
+        private final ExecutorService sessionOpener = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "Rustoria-World-Open");
+            thread.setDaemon(true);
+            return thread;
+        });
+        private volatile NativeTerrainBridge pendingTerrain;
+        private volatile boolean openStarted;
+        private volatile boolean disposed;
+
+        TerrainRenderer(Context context, Uri treeUri, String worldId, long worldSeed) {
+            this.appContext = context.getApplicationContext();
+            this.treeUri = treeUri;
+            this.worldId = worldId;
+            this.worldSeed = worldSeed;
+        }
+
+        private void openSessionAsync() {
+            if (openStarted || disposed) return;
+            openStarted = true;
+            sessionOpener.execute(() -> {
+                NativeTerrainBridge opened = null;
+                try {
+                    // SAF enumeration and manifest/chunk reads stay off the GL thread.
+                    WorldDocumentStorage storage =
+                            new WorldDocumentStorage(appContext, treeUri, worldId);
+                    opened = new NativeTerrainBridge(storage, worldSeed);
+                    if (disposed) {
+                        opened.close();
+                        return;
+                    }
+                    pendingTerrain = opened;
+                } catch (Exception | LinkageError failure) {
+                    if (opened != null) {
+                        try { opened.close(); } catch (RuntimeException ignored) { }
+                    }
+                    android.util.Log.e("Rustoria", "Could not open world " + worldId, failure);
+                }
+            });
+        }
+
         private static final String VERTEX =
                 "attribute vec3 aPosition;\n" +
                 "attribute vec3 aColor;\n" +
@@ -200,10 +259,8 @@ public final class GlesPreviewActivity extends Activity {
 
         /** Runs on the GL thread before GLSurfaceView pauses its context. */
         void pauseSession() {
-            if (terrain != null) {
-                terrain.close();
-                terrain = null;
-            }
+            // Keep the authoritative Rust world session alive across EGL loss.
+            // Only context-owned GPU objects are discarded here.
             releaseGpuResources();
         }
 
@@ -229,18 +286,30 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         void release() {
+            disposed = true;
+            NativeTerrainBridge pending = pendingTerrain;
+            pendingTerrain = null;
+            if (pending != null) {
+                try { pending.close(); } catch (RuntimeException ignored) { }
+            }
             if (terrain != null) {
                 terrain.close();
                 terrain = null;
             }
             releaseGpuResources();
+            sessionOpener.shutdown();
         }
 
         @Override
         public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-            // A recreated EGL context invalidates every old GPU object.
-            if (terrain != null) terrain.close();
-            terrain = new NativeTerrainBridge(0x525553544F524941L);
+            // A recreated EGL context invalidates GPU handles, not the saved
+            // world session. Re-open only when no session is currently attached.
+            if (terrain == null && pendingTerrain == null) openSessionAsync();
+            if (terrain != null) {
+                for (GpuChunk chunk : chunks.values()) {
+                    terrain.releaseMeshUpload(chunk.x, chunk.z);
+                }
+            }
             lastFrameNanos = 0L;
             maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
             consumedVsyncSequence = vsyncSequence;
@@ -297,7 +366,15 @@ public final class GlesPreviewActivity extends Activity {
         public void onDrawFrame(GL10 gl) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
             if (program == 0) return;
-            if (terrain == null) terrain = new NativeTerrainBridge(0x525553544F524941L);
+            if (terrain == null) {
+                NativeTerrainBridge ready = pendingTerrain;
+                if (ready != null) {
+                    pendingTerrain = null;
+                    terrain = ready;
+                } else {
+                    return;
+                }
+            }
             uploadedBytesThisFrame = 0L;
 
             long now = System.nanoTime();
