@@ -625,3 +625,15 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Add timed mining progress and block hardness feedback to the gameplay frame/report.
 - [ ] Run deferred formatting, tests, CI, and Android release validation after the implementation batch.
 - [x] Apply bedrock protection to stable-key, legacy embedded-world, and legacy external-world mining APIs.
+
+## Timed mining and durable tools — 2026-12-08
+
+- [x] Add Rust-owned block hardness and held-input mining progress for the stable-content gameplay path.
+- [x] Reset mining progress on release, target block change, and disabled world input.
+- [x] Apply selected tool mining speed and expose normalized progress in the gameplay frame report.
+- [x] Track per-slot tool durability; preserve it through swaps and full-stack moves.
+- [x] Initialize durability for inserted and crafted tools; damage tools only after successful mining and remove them at zero durability.
+- [x] Persist durability in RPLY v5 / RITM v2 while retaining RPLY v4 / RITM v1 compatibility.
+- [x] Expose per-slot durability to the renderer-facing gameplay report.
+- [ ] Connect progress and durability values to the Android HUD rendering path.
+- [ ] Run deferred formatting, tests, CI, and Android release validation after the implementation batch.
