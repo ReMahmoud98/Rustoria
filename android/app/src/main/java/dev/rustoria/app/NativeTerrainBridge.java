@@ -30,6 +30,12 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int PACKED_COLOR_OFFSET = requireGpuLimit(9);
     static final int TARGET_OUTLINE_BYTES = requireGpuLimit(10);
 
+    private static final int[] GAMEPLAY_UI_LIMITS = nativeGameplayUiLimits();
+    static final int HOTBAR_SLOTS = requireGameplayUiLimit(0);
+    static final int INVENTORY_SLOTS = requireGameplayUiLimit(1);
+    static final int CRAFTING_GRID_SLOTS = requireGameplayUiLimit(2);
+    static final int CRAFTING_GRID_COLUMNS = requireGameplayUiLimit(3);
+
     /** Returns Rust-owned touch gesture defaults in a compact stable order. */
     static float[] touchGesturePolicy() {
         float[] policy = nativeTouchGesturePolicy();
@@ -40,6 +46,14 @@ public final class NativeTerrainBridge implements AutoCloseable {
             throw new IllegalStateException("Rust touch gesture policy is unavailable");
         }
         return policy;
+    }
+
+    private static int requireGameplayUiLimit(int index) {
+        if (GAMEPLAY_UI_LIMITS == null || GAMEPLAY_UI_LIMITS.length != 4
+                || GAMEPLAY_UI_LIMITS[index] <= 0) {
+            throw new IllegalStateException("Rust gameplay UI limits are unavailable");
+        }
+        return GAMEPLAY_UI_LIMITS[index];
     }
 
     private static int requireGpuLimit(int index) {
@@ -513,6 +527,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static native int[] nativeGpuLimits();
+    private static native int[] nativeGameplayUiLimits();
     private static native float[] nativeTouchGesturePolicy();
     private static native boolean nativeCanReserveGpuUpload(long handle, int x, int z, int bytes);
     private static native boolean nativeReserveGpuUpload(long handle, int x, int z, int bytes);
