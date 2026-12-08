@@ -179,7 +179,9 @@ impl ContentInventory {
         registry: &ItemRegistry,
     ) -> Result<bool, ItemRegistryError> {
         let slot_index = self.selected_hotbar as usize;
-        let stack = self.slots[slot_index].as_ref().ok_or(ItemRegistryError::EmptySlot)?;
+        let Some(stack) = self.slots[slot_index].as_ref() else {
+            return Ok(false);
+        };
         let Some(tool) = registry.tool(&stack.item) else {
             return Ok(false);
         };
@@ -1234,10 +1236,7 @@ mod tests {
         inventory.swap_slots(0, 4).unwrap();
         assert_eq!(inventory.tool_durability(0), None);
         assert_eq!(inventory.tool_durability(4), Some(2));
-        assert_eq!(
-            inventory.damage_selected_tool(&content.items),
-            Err(ItemRegistryError::EmptySlot)
-        );
+        assert_eq!(inventory.damage_selected_tool(&content.items), Ok(false));
         inventory.select_hotbar(4);
         assert_eq!(inventory.damage_selected_tool(&content.items), Ok(false));
         assert_eq!(inventory.tool_durability(4), Some(1));
