@@ -410,7 +410,9 @@ mod tests {
     fn storage_opened_world_session_remains_the_native_runtime_authority() {
         let position = ChunkPosition { x: -2, z: 4 };
         let mut world = WorldSession::create(rustoria_world::WorldMetadata::default_for_seed(808));
-        world.insert_chunk(crate::world::Chunk::new(position)).unwrap();
+        world
+            .insert_chunk(crate::world::Chunk::new(position))
+            .unwrap();
         world.edit_block(-31, 12, 65, Block::STONE).unwrap();
 
         let native = NativeTerrainSession::from_session(world);
