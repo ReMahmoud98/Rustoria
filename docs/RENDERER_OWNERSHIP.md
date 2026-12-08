@@ -179,3 +179,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Terrain v4 retains its original small-deposit distribution; legacy terrain versions remain pinned to their historical generation rules.
 - World metadata decoding now explicitly accepts terrain algorithm versions 1–5, including the newly preserved v4 compatibility version. The world metadata format itself is unchanged.
 - Added a metadata round-trip regression test for both terrain v4 and v5. Validation remains deferred; no test result is claimed.
+
+## Terrain v5 tree variation
+
+- Modern tree placement now derives trunk height (4–6 blocks) from the deterministic candidate hash in terrain v5, with canopy layers following the selected height.
+- Terrain v4 retains its fixed four-block trunk, original canopy layers, and original upper-world placement cutoff.
+- The existing biome density policy remains in force: forests are denser, plains are sparse, and deserts do not spawn oak trees.
+- Added a focused regression test for the v4 fixed-height contract and all three v5 height variants. Validation remains deferred.
