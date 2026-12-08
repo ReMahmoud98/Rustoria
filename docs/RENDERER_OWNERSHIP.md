@@ -116,3 +116,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Rust supplies the canonical hotbar slot count, inventory slot count, crafting grid slot count, and crafting grid column count through `nativeGameplayUiLimits`.
 - Android sizes and iterates the corresponding native views from those values rather than duplicating the gameplay/content dimensions in Java.
 - The values originate from `rustoria-gameplay` inventory constants and `rustoria-content-registry` crafting constants; Android remains responsible for native view construction and dp-based visual sizing.
+
+
+## Rust-owned HUD layout metrics
+
+- `crates/gameplay/src/controls.rs::HUD_LAYOUT_METRICS` is the canonical dp policy for the built-in action controls, jump margin, hotbar dimensions/position, inventory and pause panel dimensions, and crosshair size.
+- `nativeHudLayoutMetrics` exposes the ordered metric contract through JNI. `NativeTerrainBridge` validates its shape and positive values before Android constructs views.
+- `GlesPreviewActivity` still creates native Android views and converts dp to physical pixels, but no longer owns these gameplay HUD layout values. Android-specific typography, colors, padding, and view composition remain platform presentation details.
