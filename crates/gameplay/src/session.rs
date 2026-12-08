@@ -325,7 +325,6 @@ impl GameSession {
             .split_stack(from, to, amount, items)
     }
 
-
     /// Moves an exact amount from the player inventory into one crafting cell.
     /// Both sides are preflighted on clones, so a failed move changes nothing.
     pub fn move_inventory_to_crafting(
@@ -349,7 +348,9 @@ impl GameSession {
             .slot(inventory_slot)
             .ok_or(ItemRegistryError::EmptySlot)?
             .clone();
-        let definition = items.item(&source.item).ok_or(ItemRegistryError::UnknownItem)?;
+        let definition = items
+            .item(&source.item)
+            .ok_or(ItemRegistryError::UnknownItem)?;
         if amount > source.count {
             return Err(ItemRegistryError::InvalidStack);
         }
@@ -402,10 +403,7 @@ impl GameSession {
 
     /// Crafts one exact shapeless recipe. Recipe consumption and output insertion
     /// are committed together; failed output capacity leaves all state unchanged.
-    pub fn craft_one(
-        &mut self,
-        items: &ItemRegistry,
-    ) -> Result<Recipe, ItemRegistryError> {
+    pub fn craft_one(&mut self, items: &ItemRegistry) -> Result<Recipe, ItemRegistryError> {
         let mut inventory = self
             .content_inventory
             .clone()
@@ -416,7 +414,6 @@ impl GameSession {
         self.crafting_grid = grid;
         Ok(recipe)
     }
-
 
     /// Converts the compatibility block inventory once and then keeps the
     /// content-key inventory authoritative for native gameplay.
@@ -435,9 +432,10 @@ impl GameSession {
     }
 
     pub fn selected_hotbar(&self) -> usize {
-        self.content_inventory
-            .as_ref()
-            .map_or_else(|| self.inventory.selected_hotbar(), ContentInventory::selected_hotbar)
+        self.content_inventory.as_ref().map_or_else(
+            || self.inventory.selected_hotbar(),
+            ContentInventory::selected_hotbar,
+        )
     }
 
     pub fn select_content_hotbar(&mut self, slot: usize) -> bool {
@@ -591,14 +589,15 @@ impl GameSession {
         blocks: &BlockRegistry,
         items: &ItemRegistry,
     ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
-        let mut snapshot = build_stable_world_snapshot(metadata, world, blocks).map_err(
-            |error| match error {
-                StableWorldSnapshotBuildError::Snapshot(error) => AtomicSaveBuildError::World(error),
+        let mut snapshot =
+            build_stable_world_snapshot(metadata, world, blocks).map_err(|error| match error {
+                StableWorldSnapshotBuildError::Snapshot(error) => {
+                    AtomicSaveBuildError::World(error)
+                }
                 StableWorldSnapshotBuildError::Chunk { position, error } => {
                     AtomicSaveBuildError::StableChunk { position, error }
                 }
-            },
-        )?;
+            })?;
         snapshot.player = Some(
             self.save_content_player_state(blocks, items)
                 .map_err(AtomicSaveBuildError::Player)?,
@@ -766,13 +765,18 @@ impl GameSession {
         let hit = self
             .target_block_in(world.world(), max_distance)
             .ok_or(InteractionError::NoTarget)?;
-        let block_key = blocks.key_for(hit.block).ok_or(InteractionError::ContentInventory(
-            ItemRegistryError::UnknownItem,
-        ))?;
-        let item_key = items
-            .drop_for_block(block_key)
-            .cloned()
-            .ok_or(InteractionError::ContentInventory(ItemRegistryError::UnknownItem))?;
+        let block_key = blocks
+            .key_for(hit.block)
+            .ok_or(InteractionError::ContentInventory(
+                ItemRegistryError::UnknownItem,
+            ))?;
+        let item_key =
+            items
+                .drop_for_block(block_key)
+                .cloned()
+                .ok_or(InteractionError::ContentInventory(
+                    ItemRegistryError::UnknownItem,
+                ))?;
         let mut next_inventory = self.content_inventory.as_ref().unwrap().clone();
         next_inventory
             .insert_registered(item_key, 1, items)
@@ -1076,7 +1080,8 @@ mod tests {
     fn session_inventory_stack_operations_are_available_to_gameplay() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
-        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
         game.content_inventory_mut()
             .unwrap()
             .insert_registered(
@@ -1099,14 +1104,11 @@ mod tests {
     fn session_crafting_moves_items_and_commits_recipe_atomically() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
-        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
         game.content_inventory_mut()
             .unwrap()
-            .insert_registered(
-                ContentKey::new("rustoria:log").unwrap(),
-                1,
-                &content.items,
-            )
+            .insert_registered(ContentKey::new("rustoria:log").unwrap(), 1, &content.items)
             .unwrap();
 
         game.move_inventory_to_crafting(0, 4, 1, &content.items)
@@ -1128,14 +1130,11 @@ mod tests {
     fn crafting_recipe_preview_and_return_all_are_transactional() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
-        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
         game.content_inventory_mut()
             .unwrap()
-            .insert_registered(
-                ContentKey::new("rustoria:log").unwrap(),
-                2,
-                &content.items,
-            )
+            .insert_registered(ContentKey::new("rustoria:log").unwrap(), 2, &content.items)
             .unwrap();
         game.move_inventory_to_crafting(0, 0, 1, &content.items)
             .unwrap();
@@ -1146,26 +1145,21 @@ mod tests {
                 .as_str(),
             "rustoria:recipe_planks_from_log"
         );
-        game.return_all_crafting_to_inventory(&content.items).unwrap();
+        game.return_all_crafting_to_inventory(&content.items)
+            .unwrap();
         assert!(game.crafting_grid().iter().all(Option::is_none));
-        assert_eq!(
-            game.content_inventory().unwrap().slot(0).unwrap().count,
-            2
-        );
+        assert_eq!(game.content_inventory().unwrap().slot(0).unwrap().count, 2);
     }
 
     #[test]
     fn failed_session_craft_preserves_grid_and_inventory() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
-        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
         game.content_inventory_mut()
             .unwrap()
-            .insert_registered(
-                ContentKey::new("rustoria:log").unwrap(),
-                1,
-                &content.items,
-            )
+            .insert_registered(ContentKey::new("rustoria:log").unwrap(), 1, &content.items)
             .unwrap();
         game.move_inventory_to_crafting(0, 0, 1, &content.items)
             .unwrap();
@@ -1207,12 +1201,7 @@ mod tests {
         world.insert_chunk(chunk);
 
         assert_eq!(
-            game.mine_target_content_in(
-                &mut world,
-                6.0,
-                &content.blocks,
-                &content.items,
-            ),
+            game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items,),
             Ok(Block::DIRT)
         );
         assert_eq!(world.get_block(1, 2, 4), Some(Block::AIR));
@@ -1260,9 +1249,7 @@ mod tests {
                 &content.items,
             )
             .unwrap();
-        game.content_inventory_mut()
-            .unwrap()
-            .select_hotbar(2);
+        game.content_inventory_mut().unwrap().select_hotbar(2);
 
         let bytes = game
             .save_content_player_state(&content.blocks, &content.items)
