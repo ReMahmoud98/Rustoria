@@ -14,6 +14,7 @@ use rustoria_world::{
     WorldStorage,
     MAX_LOADED_CHUNKS,
 };
+use rustoria_world::{StreamingConfig, WorldSession};
 
 struct JniWorldStorage<'env, 'local> {
     env: &'env mut JNIEnv<'local>,
@@ -451,13 +452,14 @@ pub(crate) fn load_or_create_native_session<'local>(
     if !has_manifest {
         let legacy = WorldSession::open_or_create(&mut backend, seed)
             .map_err(|error| format!("{error:?}"))?;
-        return Ok(NativeTerrainSession::from_session(legacy, StreamingConfig::default()));
+        return Ok(NativeTerrainSession::from_session(
+            legacy,
+            StreamingConfig::default(),
+        ));
     }
 
-    match NativeTerrainSession::load_committed_stable(
-        &mut backend,
-        &BaseGameContent::new().blocks,
-    ) {
+    match NativeTerrainSession::load_committed_stable(&mut backend, &BaseGameContent::new().blocks)
+    {
         Ok((_, session)) => Ok(session),
         Err(crate::NativeGameplayLoadError::Load(
             rustoria_gameplay::session::CommittedSessionLoadError::MissingPlayerSnapshot,
@@ -466,7 +468,10 @@ pub(crate) fn load_or_create_native_session<'local>(
             // Keep their world and legacy player metadata intact rather than
             // treating the save as corrupt or replacing it with a new world.
             let legacy = WorldSession::load(&mut backend).map_err(|error| format!("{error:?}"))?;
-            Ok(NativeTerrainSession::from_session(legacy, StreamingConfig::default()))
+            Ok(NativeTerrainSession::from_session(
+                legacy,
+                StreamingConfig::default(),
+            ))
         }
         Err(error) => Err(format!("{error:?}")),
     }
