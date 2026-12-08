@@ -667,6 +667,49 @@ mod tests {
     }
 
     #[test]
+    fn terrain_v5_cave_networks_are_seeded_and_distinct_from_v4() {
+        let legacy_modern = TerrainGenerator::with_config_and_version(
+            0x5255_5354_4F52_4941,
+            TerrainConfig::default(),
+            FOURTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
+        let current = TerrainGenerator::new(0x5255_5354_4F52_4941);
+        let position = ChunkPosition { x: -1, z: 2 };
+        let first = current.generate_chunk(position).unwrap();
+        let second = current.generate_chunk(position).unwrap();
+        let previous = legacy_modern.generate_chunk(position).unwrap();
+
+        let mut current_cave_air = 0usize;
+        let mut previous_cave_air = 0usize;
+        for z in 0..CHUNK_DEPTH {
+            for x in 0..CHUNK_WIDTH {
+                let world_x = position.x * CHUNK_WIDTH as i32 + x as i32;
+                let world_z = position.z * CHUNK_DEPTH as i32 + z as i32;
+                let surface = usize::from(current.height_at(world_x, world_z));
+                for y in 5..surface.saturating_sub(4) {
+                    if first.get(x, y, z) == Some(Block::AIR) {
+                        current_cave_air += 1;
+                    }
+                    if previous.get(x, y, z) == Some(Block::AIR) {
+                        previous_cave_air += 1;
+                    }
+                }
+            }
+        }
+
+        assert!(current_cave_air > 0);
+        assert!(current_cave_air > previous_cave_air);
+        for y in 0..CHUNK_HEIGHT {
+            for z in 0..CHUNK_DEPTH {
+                for x in 0..CHUNK_WIDTH {
+                    assert_eq!(first.get(x, y, z), second.get(x, y, z));
+                }
+            }
+        }
+    }
+
+    #[test]
     fn unsupported_terrain_algorithm_versions_are_rejected() {
         assert_eq!(
             TerrainGenerator::with_config_and_version(1, TerrainConfig::default(), 99),
