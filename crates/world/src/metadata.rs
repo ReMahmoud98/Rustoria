@@ -351,6 +351,23 @@ mod tests {
     }
 
     #[test]
+    fn metadata_accepts_and_round_trips_terrain_v4_and_v5() {
+        for terrain_version in [
+            FOURTH_TERRAIN_ALGORITHM_VERSION,
+            TERRAIN_ALGORITHM_VERSION,
+        ] {
+            let metadata = WorldMetadata::new_with_algorithm_version(
+                0x5255_5354_4F52_4941,
+                TerrainConfig::default(),
+                terrain_version,
+            )
+            .unwrap();
+            let decoded = WorldMetadata::from_bytes(&metadata.to_bytes()).unwrap();
+            assert_eq!(decoded.terrain_algorithm_version(), terrain_version);
+        }
+    }
+
+    #[test]
     fn default_metadata_round_trips() {
         let metadata = WorldMetadata::default_for_seed(42);
         assert_eq!(metadata.terrain_config, TerrainConfig::default());
