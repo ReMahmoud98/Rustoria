@@ -68,6 +68,32 @@ fn format_item_stack(presentation_index: i32, count: i32, empty_label: &str) -> 
     format!("{label}\n{count}")
 }
 
+/// Decodes the compact HUD flags into platform-neutral presentation values.
+///
+/// Result order: selected hotbar slot, paused, inventory open, crosshair visible,
+/// hotbar visible. All booleans are encoded as 0 or 1.
+pub fn hud_metadata(state: &[i32]) -> Option<[i32; 5]> {
+    if state.len() < INVENTORY_SLOTS * 2 + 2 {
+        return None;
+    }
+    let flags = state[1 + INVENTORY_SLOTS * 2];
+    Some([
+        state[0].clamp(0, HOTBAR_SLOTS.saturating_sub(1) as i32),
+        i32::from(flags & 1 != 0),
+        i32::from(flags & 2 != 0),
+        i32::from(flags & 4 != 0),
+        i32::from(flags & 8 != 0),
+    ])
+}
+
+/// Reports whether the crafting result slot contains a usable output stack.
+pub fn crafting_output_available(state: &[i32]) -> Option<bool> {
+    if state.len() < CRAFTING_GRID_SLOTS * 2 + 2 {
+        return None;
+    }
+    Some(state[CRAFTING_GRID_SLOTS * 2 + 1] > 0)
+}
+
 /// Returns hotbar labels followed by the inventory-panel labels.
 pub fn format_hud_labels(state: &[i32]) -> Option<Vec<String>> {
     if state.len() < INVENTORY_SLOTS * 2 + 2 {
@@ -127,6 +153,27 @@ mod tests {
                     && (row[1] == HUD_GRAVITY_BOTTOM_RIGHT || row[1] == HUD_GRAVITY_TOP_RIGHT)
                     && row[2..].iter().all(|value| *value >= 0)
             }));
+    }
+
+    #[test]
+    fn hud_metadata_clamps_selection_and_decodes_visibility_flags() {
+        let mut state = vec![0; INVENTORY_SLOTS * 2 + 2];
+        state[0] = i32::MAX;
+        state[1 + INVENTORY_SLOTS * 2] = 0b1101;
+        assert_eq!(
+            hud_metadata(&state),
+            Some([HOTBAR_SLOTS as i32 - 1, 1, 0, 1, 1])
+        );
+        state[0] = -1;
+        assert_eq!(hud_metadata(&state).unwrap()[0], 0);
+    }
+
+    #[test]
+    fn crafting_output_availability_uses_rust_stack_count() {
+        let mut state = vec![0; CRAFTING_GRID_SLOTS * 2 + 2];
+        assert_eq!(crafting_output_available(&state), Some(false));
+        state[CRAFTING_GRID_SLOTS * 2 + 1] = 1;
+        assert_eq!(crafting_output_available(&state), Some(true));
     }
 
     #[test]
