@@ -399,3 +399,14 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - The Rust formatting gate failed before workspace checks, Clippy, and Rust tests could run. Formatting differences reported by rustfmt were applied across the affected workspace files.
 - The ARMv7 native build also exposed a creature-simulation compile error: difficulty damage was read from a nonexistent direct method instead of Difficulty::capabilities().hostile_damage_permille. This call was corrected; a redundant steering initialization warning was removed.
 - The run above checked commit caadee00b1461dcc5f0d0a772b8e7070e535669f, before the formatting and compile corrections. No workflow run or status checks were available for the final corrected HEAD, so final formatting, compilation, Clippy, Rust tests, and ARMv7/x86_64 builds remain unverified. No APK or physical-device validation was performed.
+
+
+## Creature drops and touch combat — 2026-12-08
+
+- Extended the existing stable-key item registry with bounded, validated creature drop definitions. Creature tables are keyed by stable namespaced creature keys and drop item definitions, min/max stack count, and chance per thousand.
+- Added five base-game resource keys and atlas registrations: raw beef, leather, wool, mutton, and rotten flesh. The frozen first 18 presentation indices remain unchanged; additional items use the existing deterministic extension ordering.
+- Registered cow, sheep, and zombie drop tables. Creature-drop data is now part of the base-game content fingerprint; the content schema version is 6.
+- Added a damage API that returns the defeated creature snapshot before removal. Gameplay now deterministically rolls drops from the entity ID and stable item key.
+- Damage and inventory updates are staged on clones and committed together. If the inventory cannot fit all rolled drops, the attack is rejected and both creature and inventory remain unchanged. This avoids losing drops but is a temporary policy until world item entities/pickups exist.
+- Integrated creature targeting into the existing content-backed touch mine action: a targeted creature receives one attack per press; releasing the action rearms it. When no creature is targeted, the existing hold-to-mine block behavior remains unchanged.
+- Added tests covering registry validation, base-game tables, content-backed touch combat, guaranteed beef collection, and full-inventory rollback. Tests have not yet been executed.
