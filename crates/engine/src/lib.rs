@@ -1293,6 +1293,67 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeHudLayout
     output.into_raw()
 }
 
+/// Returns the flattened Rust-owned action, gravity and placement descriptors.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeHudActionDescriptors(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jintArray {
+    let values = ui_presentation::HUD_ACTION_DESCRIPTORS;
+    let Ok(output) = env.new_int_array(values.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&output, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
+    output.into_raw()
+}
+
+/// Returns labels aligned with the Rust-owned HUD action descriptors.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeHudActionLabels(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jobjectArray {
+    let labels = ui_presentation::HUD_ACTION_LABELS;
+    let Ok(output) = env.new_object_array(labels.len() as jint, "java/lang/String", JObject::null()) else {
+        return std::ptr::null_mut();
+    };
+    for (index, label) in labels.iter().enumerate() {
+        let Ok(value) = env.new_string(*label) else {
+            return std::ptr::null_mut();
+        };
+        if env.set_object_array_element(&output, index as jint, value).is_err() {
+            return std::ptr::null_mut();
+        }
+    }
+    output.into_raw()
+}
+
+/// Returns Rust-owned static labels used by the built-in HUD panels and banner.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeHudStaticLabels(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jobjectArray {
+    let labels = ui_presentation::HUD_STATIC_LABELS;
+    let Ok(output) = env.new_object_array(labels.len() as jint, "java/lang/String", JObject::null()) else {
+        return std::ptr::null_mut();
+    };
+    for (index, label) in labels.iter().enumerate() {
+        let Ok(value) = env.new_string(*label) else {
+            return std::ptr::null_mut();
+        };
+        if env.set_object_array_element(&output, index as jint, value).is_err() {
+            return std::ptr::null_mut();
+        }
+    }
+    output.into_raw()
+}
+
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
