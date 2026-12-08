@@ -447,6 +447,8 @@ public final class GlesPreviewActivity extends Activity {
         int flags = state[55];
         boolean paused = (flags & 1) != 0;
         boolean inventoryOpen = (flags & 2) != 0;
+        boolean crosshairVisible = (flags & 4) != 0;
+        boolean hotbarVisible = (flags & 8) != 0;
         runOnUiThread(() -> {
             for (int slot = 0; slot < 9; slot++) {
                 int itemIndex = state[1 + slot * 2];
@@ -468,10 +470,10 @@ public final class GlesPreviewActivity extends Activity {
                 inventoryViews[slot].setBackground(slot < 9 && slot == selected
                         ? selectedControlBackground() : controlBackground());
             }
-            hotbarContainer.setVisibility(inventoryOpen || paused ? View.GONE : View.VISIBLE);
+            hotbarContainer.setVisibility(hotbarVisible ? View.VISIBLE : View.GONE);
             inventoryPanel.setVisibility(inventoryOpen ? View.VISIBLE : View.GONE);
             pausePanel.setVisibility(paused ? View.VISIBLE : View.GONE);
-            crosshair.setVisibility(inventoryOpen || paused ? View.GONE : View.VISIBLE);
+            crosshair.setVisibility(crosshairVisible ? View.VISIBLE : View.GONE);
         });
     }
 
