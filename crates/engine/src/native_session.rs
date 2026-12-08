@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use rustoria_content_registry::items::{ContentInventory, CraftingStack};
+use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS};
 use rustoria_content_registry::{BaseGameContent, BlockRegistry, ContentKey};
 use rustoria_gameplay::controls::{
     HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker,
@@ -602,6 +602,31 @@ impl NativeTerrainSession {
             }
         }
         state
+    }
+
+    /// Moves the entire selected inventory stack into the first available crafting cell.
+    /// Slot selection and stack-count policy stay with the Rust inventory/session.
+    pub fn move_inventory_to_first_crafting_slot(&mut self, inventory_slot: usize) -> bool {
+        let Some(amount) = self
+            .gameplay
+            .session()
+            .content_inventory()
+            .and_then(|inventory| inventory.slot(inventory_slot))
+            .map(|stack| stack.count)
+            .filter(|count| *count > 0)
+        else {
+            return false;
+        };
+        let Some(grid_slot) = self
+            .gameplay
+            .session()
+            .crafting_grid()
+            .iter()
+            .position(Option::is_none)
+        else {
+            return false;
+        };
+        self.move_inventory_to_crafting(inventory_slot, grid_slot, amount)
     }
 
     pub fn move_inventory_to_crafting(
