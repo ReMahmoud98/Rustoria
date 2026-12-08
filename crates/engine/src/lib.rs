@@ -1437,9 +1437,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCullSpher
     let sphere_values = unsafe {
         std::slice::from_raw_parts(sphere_address as *const f32, count * FLOATS_PER_SPHERE)
     };
-    let visibility = unsafe {
-        std::slice::from_raw_parts_mut(visibility_address, count)
-    };
+    let visibility = unsafe { std::slice::from_raw_parts_mut(visibility_address, count) };
     for (index, visible) in visibility.iter_mut().enumerate() {
         let offset = index * FLOATS_PER_SPHERE;
         *visible = u8::from(frustum.is_sphere_visible(
