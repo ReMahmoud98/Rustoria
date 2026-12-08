@@ -97,7 +97,10 @@ impl GpuMemoryBudget {
     /// A replaced VBO moves to the retired ledger atomically with the swap.
     pub fn commit_upload(&mut self, position: ChunkPosition, frame: u64) -> Option<usize> {
         let bytes = *self.pending.get(&position)?;
-        let previous_bytes = self.active.get(&position).map_or(0, |allocation| allocation.bytes);
+        let previous_bytes = self
+            .active
+            .get(&position)
+            .map_or(0, |allocation| allocation.bytes);
         if previous_bytes > MAX_PACKED_MESH_BYTES_PER_CHUNK
             || (previous_bytes > 0 && self.retired_buffers >= MAX_RETIRED_GPU_BUFFERS)
         {
