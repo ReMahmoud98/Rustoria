@@ -528,3 +528,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Add adaptive layout profiles for compact/large screens and landscape orientation.
 - [ ] Add UI instrumentation for HUD layout, overlay transitions, crafting actions, and touch hit targets.
 - [ ] Run the deferred full CI and device validation after the implementation batch is complete.
+
+
+## Rust-owned gameplay HUD input — 2026-12-08
+
+- [x] Define stable Rust HUD action IDs and state for held and one-shot controls.
+- [x] Route Android press/release events through JNI into the native session.
+- [x] Consume held controls and overlay pulses in the authoritative Rust gameplay frame.
+- [x] Remove Java-side gameplay action atomics and boolean translation.
+- [x] Reset latched actions when touch/surface input is cancelled.
+- [x] Guard the new JNI action-state export in the shared ABI checks.
+- [ ] Run the deferred full CI and Android device input acceptance after the implementation batch is complete.
