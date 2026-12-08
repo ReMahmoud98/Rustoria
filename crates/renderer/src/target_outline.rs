@@ -51,14 +51,14 @@ pub fn build_target_outline(block_x: i32, block_y: i32, block_z: i32) -> Option<
             local_z + corner[2],
         ];
         for (axis, value) in position.into_iter().enumerate() {
-            let start = offset + axis * 2;
+            let start = offset + crate::PACKED_POSITION_OFFSET + axis * 2;
             vertices[start..start + 2].copy_from_slice(&value.to_ne_bytes());
         }
-        vertices[offset + 6] = 255;
-        vertices[offset + 7] = 240;
-        vertices[offset + 8] = 32;
+        vertices[offset + crate::PACKED_COLOR_OFFSET] = 255;
+        vertices[offset + crate::PACKED_COLOR_OFFSET + 1] = 240;
+        vertices[offset + crate::PACKED_COLOR_OFFSET + 2] = 32;
         // The final byte is explicit padding in the shared packed vertex stride.
-        vertices[offset + 9] = 0;
+        vertices[offset + crate::PACKED_PADDING_OFFSET] = 0;
     }
 
     Some(TargetOutline {

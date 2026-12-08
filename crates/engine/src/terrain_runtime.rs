@@ -431,7 +431,7 @@ impl TerrainRuntime {
         output: &mut [u8],
     ) -> Option<usize> {
         let mesh = self.meshes.get(&position)?;
-        let required = mesh.indices.len().checked_mul(10)?;
+        let required = mesh.indices.len().checked_mul(rustoria_renderer::PACKED_VERTEX_STRIDE)?;
         if required == 0 || required > MAX_PACKED_MESH_BYTES_PER_CHUNK || required > output.len() {
             return None;
         }
@@ -440,12 +440,14 @@ impl TerrainRuntime {
             let vertex = mesh.vertices.get(index as usize)?;
             let offset = vertex_index * rustoria_renderer::PACKED_VERTEX_STRIDE;
             for (axis, coordinate) in vertex.position.iter().enumerate() {
-                let coordinate_offset = offset + axis * 2;
+                let coordinate_offset = offset + rustoria_renderer::PACKED_POSITION_OFFSET + axis * 2;
                 output[coordinate_offset..coordinate_offset + 2]
                     .copy_from_slice(&coordinate.to_ne_bytes());
             }
-            output[offset + 6..offset + 9].copy_from_slice(&vertex.color);
-            output[offset + 9] = 0;
+            let color_start = offset + rustoria_renderer::PACKED_COLOR_OFFSET;
+            let color_end = color_start + rustoria_renderer::PACKED_COLOR_COMPONENTS;
+            output[color_start..color_end].copy_from_slice(&vertex.color);
+            output[offset + rustoria_renderer::PACKED_PADDING_OFFSET] = 0;
         }
         Some(required)
     }
