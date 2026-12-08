@@ -189,3 +189,9 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Centralized built-in terrain attribute/uniform names and fixed attribute locations in `crates/renderer/src/shaders.rs`; Rust GLES program creation consumes the constants rather than duplicating literals.
 - Centralized target-outline line-width policy beside the shader contract and added tests tying GLSL symbols to the Rust contract.
 - The draw executor remains Rust-owned. Android retains only EGL/GLES context lifecycle and JNI forwarding for the current path; no APK or device-level visual validation is implied.
+
+## Touch input policy follow-up — 2026-12-08
+
+- Removed the Android hard-coded look sensitivity multiplier; the activity forwards raw look deltas.
+- Moved the equivalent effective sensitivity into Rust `TouchSettings`, including the invalid-value fallback, and added a regression assertion for the mapped yaw delta.
+- Android still owns pointer IDs, gesture recognition, and density-based touch geometry; Rust owns clamping, sensitivity, world-input gating, and interaction intent.
