@@ -339,3 +339,10 @@ All feasible game and application behavior must be implemented in Rust. No new n
 - Next: safe generation GC, Rust atomic-replacement state machine, Rust storage filename policy, and the Rust-owned UI/GLES boundary.
 - CI push checks do not package an APK or execute connected instrumentation; those remain opt-in, followed by physical ARMv7 validation.
 - Full audit: `docs/MAINLINE_AUDIT_2026-12-08.md`.
+
+
+## Rust-owned world catalogue integration — 2026-12-08
+
+- Rust owns world ID generation/validation, filtering, deterministic sorting, duplicate rejection, and the 4,096-entry catalogue cap.
+- Android SAF code only enumerates directory documents and forwards the bounded list through JNI.
+- Added ABI symbol guards for the new catalogue functions; latest CI has Rust tests and Android JVM tests passing, with ABI/source compilation still running at the time of this note.
