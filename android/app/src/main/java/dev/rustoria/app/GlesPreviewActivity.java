@@ -323,7 +323,7 @@ public final class GlesPreviewActivity extends Activity {
         inventoryPanel.addView(heading, new LinearLayout.LayoutParams(-1, dp(28)));
 
         TextView craftingHeading = new TextView(this);
-        craftingHeading.setText("CRAFTING · 3 × 3");
+        craftingHeading.setText("CRAFTING · " + NativeTerrainBridge.CRAFTING_GRID_COLUMNS + " × " + NativeTerrainBridge.CRAFTING_GRID_COLUMNS);
         craftingHeading.setTextColor(0xFFF3F7FC);
         craftingHeading.setTextSize(12);
         craftingHeading.setGravity(Gravity.CENTER);
@@ -336,7 +336,7 @@ public final class GlesPreviewActivity extends Activity {
             row.setGravity(Gravity.CENTER);
             inventoryPanel.addView(row, new LinearLayout.LayoutParams(-1, dp(36)));
             for (int column = 0; column < NativeTerrainBridge.CRAFTING_GRID_COLUMNS; column++) {
-                int gridSlot = rowIndex * 3 + column;
+                int gridSlot = rowIndex * NativeTerrainBridge.CRAFTING_GRID_COLUMNS + column;
                 TextView cell = new TextView(this);
                 cell.setText("·");
                 cell.setTextColor(0xFFF3F7FC);
@@ -387,7 +387,7 @@ public final class GlesPreviewActivity extends Activity {
                 }));
 
         inventoryViews = new TextView[NativeTerrainBridge.INVENTORY_SLOTS];
-        for (int rowIndex = 0; rowIndex < 3; rowIndex++) {
+        for (int rowIndex = 0; rowIndex < (NativeTerrainBridge.INVENTORY_SLOTS + NativeTerrainBridge.HOTBAR_SLOTS - 1) / NativeTerrainBridge.HOTBAR_SLOTS; rowIndex++) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER);
