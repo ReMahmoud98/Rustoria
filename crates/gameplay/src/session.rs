@@ -1289,7 +1289,7 @@ mod tests {
             Err(InteractionError::CannotHarvest)
         );
         assert_eq!(world.get_block(1, 2, 4), Some(Block::IRON_ORE));
-        assert!(game.content_inventory().is_none());
+        assert!(game.content_inventory().unwrap().slot(0).is_none());
 
         game.activate_content_inventory(&content.blocks, &content.items).unwrap();
         game.content_inventory_mut().unwrap().insert_registered(
