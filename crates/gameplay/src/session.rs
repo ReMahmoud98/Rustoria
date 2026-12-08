@@ -26,8 +26,8 @@ use rustoria_content_registry::{
 };
 use rustoria_world::{
     load_committed_snapshot_bytes_with_player, Block, BlockEditError, BlockEditOutcome, Chunk,
-    ChunkCodecError, GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError, World,
-    Difficulty, WorldMetadata, WorldSnapshot,
+    ChunkCodecError, Difficulty, GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError,
+    World, WorldMetadata, WorldSnapshot,
 };
 
 #[derive(Debug, PartialEq)]
@@ -109,8 +109,8 @@ impl GameSession {
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
-        let (player_bytes, entity_bytes) = decode_session_bundle(&player_bytes)
-            .map_err(CommittedSessionLoadError::Entities)?;
+        let (player_bytes, entity_bytes) =
+            decode_session_bundle(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
         let restored_entities = entity_bytes
             .as_deref()
             .map(EntityManager::decode_save)
@@ -173,8 +173,8 @@ impl GameSession {
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
-        let (player_bytes, entity_bytes) = decode_session_bundle(&player_bytes)
-            .map_err(CommittedSessionLoadError::Entities)?;
+        let (player_bytes, entity_bytes) =
+            decode_session_bundle(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
         let restored_entities = entity_bytes
             .as_deref()
             .map(EntityManager::decode_save)
@@ -1318,17 +1318,29 @@ mod tests {
     fn crafting_transfer_rejects_tools_without_losing_durability() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
-        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
-        game.content_inventory_mut().unwrap().insert_registered(
-            ContentKey::new("rustoria:iron_pickaxe").unwrap(), 1, &content.items,
-        ).unwrap();
-        game.content_inventory_mut().unwrap().set_tool_durability(0, 73, &content.items).unwrap();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:iron_pickaxe").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .set_tool_durability(0, 73, &content.items)
+            .unwrap();
 
         assert_eq!(
             game.move_inventory_to_crafting(0, 0, 1, &content.items),
             Err(ItemRegistryError::InvalidTool)
         );
-        assert_eq!(game.content_inventory().unwrap().tool_durability(0), Some(73));
+        assert_eq!(
+            game.content_inventory().unwrap().tool_durability(0),
+            Some(73)
+        );
         assert!(game.crafting_grid().iter().all(Option::is_none));
     }
 
@@ -1457,10 +1469,16 @@ mod tests {
         assert_eq!(world.get_block(1, 2, 4), Some(Block::IRON_ORE));
         assert!(game.content_inventory().unwrap().slot(0).is_none());
 
-        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
-        game.content_inventory_mut().unwrap().insert_registered(
-            ContentKey::new("rustoria:wooden_pickaxe").unwrap(), 1, &content.items,
-        ).unwrap();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:wooden_pickaxe").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
         assert_eq!(
             game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items),
             Err(InteractionError::CannotHarvest)
@@ -1468,17 +1486,33 @@ mod tests {
         assert_eq!(world.get_block(1, 2, 4), Some(Block::IRON_ORE));
         assert!(game.content_inventory().unwrap().slot(1).is_none());
 
-        game.content_inventory_mut().unwrap().insert_registered(
-            ContentKey::new("rustoria:stone_pickaxe").unwrap(), 1, &content.items,
-        ).unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:stone_pickaxe").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
         game.content_inventory_mut().unwrap().select_hotbar(1);
         assert_eq!(
             game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items),
             Ok(Block::IRON_ORE)
         );
         assert_eq!(world.get_block(1, 2, 4), Some(Block::AIR));
-        assert_eq!(game.content_inventory().unwrap().slot(2).unwrap().item.as_str(), "rustoria:raw_iron");
-        assert_eq!(game.content_inventory().unwrap().tool_durability(1), Some(130));
+        assert_eq!(
+            game.content_inventory()
+                .unwrap()
+                .slot(2)
+                .unwrap()
+                .item
+                .as_str(),
+            "rustoria:raw_iron"
+        );
+        assert_eq!(
+            game.content_inventory().unwrap().tool_durability(1),
+            Some(130)
+        );
     }
 
     #[test]
@@ -1521,10 +1555,16 @@ mod tests {
         let mut chunk = Chunk::new(ChunkPosition::default());
         chunk.set(1, 2, 4, Block::BEDROCK);
         world.insert_chunk(chunk);
-        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
-        game.content_inventory_mut().unwrap().insert_registered(
-            ContentKey::new("rustoria:iron_pickaxe").unwrap(), 1, &content.items,
-        ).unwrap();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:iron_pickaxe").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
 
         assert_eq!(
             game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items),
@@ -2018,10 +2058,7 @@ mod tests {
             .spawn_entity(EntityKind::Cow, Vec3::new(1.5, 2.0, 4.5))
             .unwrap();
 
-        assert_eq!(
-            game.attack_target_entity(6.0, 4, 3.0, 1.5),
-            Some((id, 6))
-        );
+        assert_eq!(game.attack_target_entity(6.0, 4, 3.0, 1.5), Some((id, 6)));
         let target = game
             .entities()
             .snapshots()
