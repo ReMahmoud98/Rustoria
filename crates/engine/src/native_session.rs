@@ -922,13 +922,20 @@ impl NativeTerrainSession {
     }
 
     /// Cancels a staged upload and retains its charge if GLES deletion failed.
-    pub fn cancel_gpu_upload(&mut self, position: ChunkPosition, staged_buffer_deleted: bool) -> bool {
-        self.gpu_memory.cancel_upload(position, staged_buffer_deleted)
+    pub fn cancel_gpu_upload(
+        &mut self,
+        position: ChunkPosition,
+        staged_buffer_deleted: bool,
+    ) -> bool {
+        self.gpu_memory
+            .cancel_upload(position, staged_buffer_deleted)
     }
 
     /// Releases an active VBO after its GLES deletion attempt.
     pub fn release_gpu_buffer(&mut self, position: ChunkPosition, buffer_deleted: bool) -> bool {
-        self.gpu_memory.release_active(position, buffer_deleted).is_some()
+        self.gpu_memory
+            .release_active(position, buffer_deleted)
+            .is_some()
     }
 
     /// Charges an old/replaced or staged GL handle whose deletion failed.

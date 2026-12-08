@@ -13,9 +13,8 @@ pub const MAX_GPU_RESIDENT_CHUNKS: usize = MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_
 pub const MAX_RETIRED_GPU_BUFFERS: usize = 96;
 pub const MAX_PACKED_MESH_BYTES_PER_CHUNK: usize = 1_500_000;
 
-const _: () = assert!(
-    (MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK <= MAX_GPU_MESH_BYTES
-);
+const _: () =
+    assert!((MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK <= MAX_GPU_MESH_BYTES);
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct GpuMemoryStats {
@@ -98,7 +97,9 @@ impl GpuMemoryBudget {
     /// Returns the replaced allocation's byte count, if any. The caller must
     /// subsequently report a failed old-buffer deletion as retired bytes.
     pub fn commit_upload(&mut self, position: ChunkPosition, frame: u64) -> bool {
-        let Some(bytes) = self.pending.remove(&position) else { return false; };
+        let Some(bytes) = self.pending.remove(&position) else {
+            return false;
+        };
         self.reserved_bytes = self.reserved_bytes.saturating_sub(bytes);
         let previous = self.active.insert(
             position,
@@ -129,7 +130,11 @@ impl GpuMemoryBudget {
 
     /// Releases an active allocation after GLES deletion. On failure, its bytes
     /// move to the retired pool and remain charged until a later successful retry.
-    pub fn release_active(&mut self, position: ChunkPosition, buffer_deleted: bool) -> Option<usize> {
+    pub fn release_active(
+        &mut self,
+        position: ChunkPosition,
+        buffer_deleted: bool,
+    ) -> Option<usize> {
         let allocation = self.active.remove(&position)?;
         self.active_bytes = self.active_bytes.saturating_sub(allocation.bytes);
         if !buffer_deleted {
@@ -209,8 +214,9 @@ mod tests {
     fn limits_leave_a_full_chunk_replacement_reserve() {
         assert_eq!(MAX_GPU_MESH_BYTES, 24 * 1024 * 1024);
         assert_eq!(MAX_GPU_RESIDENT_CHUNKS, 15);
-        assert!((MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK
-            <= MAX_GPU_MESH_BYTES);
+        assert!(
+            (MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK <= MAX_GPU_MESH_BYTES
+        );
     }
 
     #[test]
@@ -220,7 +226,10 @@ mod tests {
         assert!(!budget.reserve_upload(position(0), MAX_PACKED_MESH_BYTES_PER_CHUNK + 1));
         assert!(budget.reserve_upload(position(0), MAX_PACKED_MESH_BYTES_PER_CHUNK));
         assert!(!budget.reserve_upload(position(0), 10));
-        assert_eq!(budget.stats().reserved_bytes, MAX_PACKED_MESH_BYTES_PER_CHUNK);
+        assert_eq!(
+            budget.stats().reserved_bytes,
+            MAX_PACKED_MESH_BYTES_PER_CHUNK
+        );
         assert!(budget.cancel_upload(position(0), true));
         assert_eq!(budget.stats(), GpuMemoryStats::default());
     }

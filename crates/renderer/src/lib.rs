@@ -11,7 +11,10 @@ pub mod shaders;
 pub mod target_outline;
 pub use camera::view_projection_matrix;
 pub use frustum::Frustum;
-pub use gpu_memory::{GpuMemoryBudget, GpuMemoryStats, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS, MAX_PACKED_MESH_BYTES_PER_CHUNK, MAX_RETIRED_GPU_BUFFERS};
+pub use gpu_memory::{
+    GpuMemoryBudget, GpuMemoryStats, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS,
+    MAX_PACKED_MESH_BYTES_PER_CHUNK, MAX_RETIRED_GPU_BUFFERS,
+};
 pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
 pub use target_outline::{build_target_outline, TargetOutline, TARGET_OUTLINE_BYTES};
 

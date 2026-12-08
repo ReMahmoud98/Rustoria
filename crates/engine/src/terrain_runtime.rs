@@ -115,7 +115,8 @@ const MOBILE_MESH_QUEUE_CAPACITY: usize = 8;
 const ESTIMATED_CHUNK_PAYLOAD_BYTES: usize = 128 * 1024;
 const ESTIMATED_MESH_RESULT_BYTES: usize = 8 * 1024 * 1024;
 /// Maximum expanded XYZ/RGB mesh payload transferred for one chunk.
-pub const MAX_PACKED_MESH_BYTES_PER_CHUNK: usize = rustoria_renderer::MAX_PACKED_MESH_BYTES_PER_CHUNK;
+pub const MAX_PACKED_MESH_BYTES_PER_CHUNK: usize =
+    rustoria_renderer::MAX_PACKED_MESH_BYTES_PER_CHUNK;
 
 /// Owns the first end-to-end CPU terrain pipeline.
 ///
