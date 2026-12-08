@@ -8,6 +8,7 @@ use std::collections::{HashMap, VecDeque};
 
 use rustoria_content_registry::items::{ContentInventory, CraftingStack};
 use rustoria_content_registry::{BaseGameContent, BlockRegistry, ContentKey};
+use rustoria_gameplay::controls::{TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample};
 use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::{
     GameFrameInput, GameFrameReport, GameplayController, SurvivalSnapshot, SurvivalState, Vec3,
@@ -76,6 +77,7 @@ pub struct NativeTerrainSession {
     metadata: WorldMetadata,
     content: BaseGameContent,
     gpu_memory: GpuMemoryBudget,
+    touch_gesture: TouchGestureTracker,
 }
 
 /// Immutable gameplay snapshot captured on the native owner thread and committed by a worker.
@@ -252,6 +254,7 @@ impl NativeTerrainSession {
             metadata,
             content,
             gpu_memory: GpuMemoryBudget::new(),
+            touch_gesture: TouchGestureTracker::default(),
         }
     }
 
@@ -529,6 +532,37 @@ impl NativeTerrainSession {
         self.last_gameplay_tick = report.tick_number;
         self.last_gameplay_hotbar = report.selected_hotbar;
         report
+    }
+
+    /// Maps raw Android pointer samples into normalized gameplay movement/look/jump intent.
+    pub fn map_touch_event(
+        &mut self,
+        action: i32,
+        action_pointer_id: i32,
+        view_width_px: f32,
+        density: f32,
+        pointers: &[TouchPointerSample],
+    ) -> [f32; 5] {
+        let output = self.touch_gesture.handle_event(
+            TouchGestureAction::from_android_action(action),
+            action_pointer_id,
+            view_width_px,
+            density,
+            pointers,
+            TouchGesturePolicy::default(),
+        );
+        [
+            output.move_x,
+            output.move_y,
+            output.look_dx,
+            output.look_dy,
+            if output.jump_pressed { 1.0 } else { 0.0 },
+        ]
+    }
+
+    /// Clears pointer ownership when the Android surface is cancelled or paused.
+    pub fn reset_touch_gesture(&mut self) {
+        self.touch_gesture.reset();
     }
 
     /// Returns nine crafting-grid [item index, count] pairs plus recipe output.
