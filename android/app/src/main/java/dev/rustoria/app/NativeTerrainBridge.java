@@ -28,16 +28,16 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int PACKED_POSITION_OFFSET = requireGpuLimit(7);
     static final int PACKED_COLOR_COMPONENTS = requireGpuLimit(8);
     static final int PACKED_COLOR_OFFSET = requireGpuLimit(9);
+    static final int TARGET_OUTLINE_BYTES = requireGpuLimit(10);
 
     private static int requireGpuLimit(int index) {
-        if (GPU_LIMITS == null || GPU_LIMITS.length != 10 || GPU_LIMITS[index] < 0) {
+        if (GPU_LIMITS == null || GPU_LIMITS.length != 11 || GPU_LIMITS[index] < 0) {
             throw new IllegalStateException("Rust GPU residency limits are unavailable");
         }
         return GPU_LIMITS[index];
     }
 
     /** Updates the reusable view-projection array using Rust camera math. */
-    static final int TARGET_OUTLINE_BYTES = 24 * 10;
 
     /** Writes Rust-generated target-outline vertices and returns the packed byte count. */
     static int buildTargetOutline(int blockX, int blockY, int blockZ,

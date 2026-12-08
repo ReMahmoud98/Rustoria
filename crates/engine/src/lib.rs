@@ -1153,6 +1153,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGpuLimits
         rustoria_renderer::PACKED_POSITION_OFFSET as jint,
         rustoria_renderer::PACKED_COLOR_COMPONENTS as jint,
         rustoria_renderer::PACKED_COLOR_OFFSET as jint,
+        rustoria_renderer::TARGET_OUTLINE_BYTES as jint,
     ];
     let Ok(output) = env.new_int_array(values.len() as jint) else {
         return std::ptr::null_mut();
