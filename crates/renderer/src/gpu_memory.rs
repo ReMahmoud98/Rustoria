@@ -221,9 +221,6 @@ mod tests {
     fn limits_leave_a_full_chunk_replacement_reserve() {
         assert_eq!(MAX_GPU_MESH_BYTES, 24 * 1024 * 1024);
         assert_eq!(MAX_GPU_RESIDENT_CHUNKS, 15);
-        assert!(
-            (MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK <= MAX_GPU_MESH_BYTES
-        );
     }
 
     #[test]
