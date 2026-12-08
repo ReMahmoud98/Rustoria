@@ -164,3 +164,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Android builds native views from Rust-provided metrics/descriptors and applies Rust-formatted labels/metadata. It does not choose item labels, decode gameplay visibility flags, or maintain gameplay action booleans.
 - Inventory tap-select/swap, repeat-tap split-half, and long-press crafting placement are forwarded to Rust transactional session methods.
 - CI run [48103243773](https://github.com/ReMahmoud98/Rustoria/actions/runs/48103243773) passed all configured host Rust, Android JVM/instrumentation-source, ARMv7/x86_64 native, and JNI/ELF checks. Physical-device UI validation remains pending.
+
+## Deterministic terrain generation v5
+
+- `crates/world/src/terrain.rs` now versions the expanded underground cave system separately from the v4 generator.
+- Terrain v5 uses seed- and absolute-coordinate-derived chambers with a larger, vertically flattened profile so cave rooms overlap into more connected underground spaces.
+- Terrain v4 remains selectable for saved worlds and keeps its prior cave shape; versions 1–3 retain their historical terrain/tree path.
+- Biome classification and modern tree generation remain active for both v4 and v5. Generation remains integer-only and independent of chunk load order.
+- Added a regression test for deterministic v5 output and increased underground cave-air coverage relative to v4. Validation is intentionally deferred; no test or CI result is claimed for this change.
