@@ -186,8 +186,7 @@ mod tests {
     #[test]
     fn legacy_chunk_listing_filters_sorts_and_rejects_duplicates_or_overflow() {
         use super::{
-            legacy_chunk_coordinates, LegacyChunkListingError,
-            MAX_LEGACY_CHUNK_LISTING_ENTRIES,
+            legacy_chunk_coordinates, LegacyChunkListingError, MAX_LEGACY_CHUNK_LISTING_ENTRIES,
         };
 
         let sorted = legacy_chunk_coordinates(vec![
