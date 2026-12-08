@@ -10,9 +10,9 @@ use jni::JNIEnv;
 use rustoria_content_registry::BaseGameContent;
 use rustoria_world::atomic_replace::AtomicReplaceOperations;
 use rustoria_world::{
-    commit_snapshot, load_world, save_world, Block, Chunk, ChunkPosition,
-    GenerationWorldStorage, TerrainConfig, World, WorldFile, WorldMetadata, WorldSaveSnapshot,
-    WorldSession, WorldStorage, MAX_LOADED_CHUNKS,
+    commit_snapshot, load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage,
+    TerrainConfig, World, WorldFile, WorldMetadata, WorldSaveSnapshot, WorldSession, WorldStorage,
+    MAX_LOADED_CHUNKS,
 };
 
 struct JniAtomicReplaceOperations<'env, 'local> {
