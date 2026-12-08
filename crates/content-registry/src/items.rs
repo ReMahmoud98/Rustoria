@@ -255,14 +255,15 @@ impl ContentInventory {
 
     /// Consumes one item from the selected hotbar stack.
     pub fn consume_selected(&mut self) -> Result<(), ItemRegistryError> {
-        let slot = &mut self.slots[self.selected_hotbar as usize];
-        let stack = slot.as_mut().ok_or(ItemRegistryError::EmptySlot)?;
+        let index = self.selected_hotbar as usize;
+        let stack = self.slots[index].as_mut().ok_or(ItemRegistryError::EmptySlot)?;
         if stack.count == 0 {
             return Err(ItemRegistryError::InvalidStack);
         }
         stack.count -= 1;
         if stack.count == 0 {
-            *slot = None;
+            self.slots[index] = None;
+            self.tool_durability[index] = 0;
         }
         Ok(())
     }
@@ -270,18 +271,19 @@ impl ContentInventory {
     /// Removes one matching item from any inventory slot.
     /// Used to roll back a reserved drop when the corresponding world edit fails.
     pub fn remove_one_of(&mut self, item: &ContentKey) -> Result<(), ItemRegistryError> {
-        let slot = self
+        let index = self
             .slots
-            .iter_mut()
-            .find(|slot| slot.as_ref().is_some_and(|stack| &stack.item == item))
+            .iter()
+            .position(|slot| slot.as_ref().is_some_and(|stack| &stack.item == item))
             .ok_or(ItemRegistryError::EmptySlot)?;
-        let stack = slot.as_mut().ok_or(ItemRegistryError::EmptySlot)?;
+        let stack = self.slots[index].as_mut().ok_or(ItemRegistryError::EmptySlot)?;
         if stack.count == 0 {
             return Err(ItemRegistryError::InvalidStack);
         }
         stack.count -= 1;
         if stack.count == 0 {
-            *slot = None;
+            self.slots[index] = None;
+            self.tool_durability[index] = 0;
         }
         Ok(())
     }
@@ -369,6 +371,9 @@ impl ContentInventory {
         registry: &ItemRegistry,
     ) -> Result<(), ItemRegistryError> {
         let definition = registry.item(&item).ok_or(ItemRegistryError::UnknownItem)?;
+        if count == 0 {
+            return Ok(());
+        }
         let tool = registry.tool(&item);
         self.insert(item.clone(), count, definition.max_stack)?;
         if let Some(tool) = tool {
