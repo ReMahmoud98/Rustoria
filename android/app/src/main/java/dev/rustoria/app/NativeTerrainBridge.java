@@ -9,6 +9,7 @@ import java.util.HashSet;
  */
 public final class NativeTerrainBridge implements AutoCloseable {
     static final int MAX_PACKED_MESH_BYTES_PER_CHUNK = 1_500_000;
+    static final int MAX_FRUSTUM_SPHERES = 96;
     private long handle;
     private final HashSet<Long> activeSaveTickets = new HashSet<>();
     private final java.nio.ByteBuffer gameplayState = java.nio.ByteBuffer
@@ -16,6 +17,22 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     static {
         System.loadLibrary("rustoria_engine");
+    }
+
+    /** Runs one allocation-free batch of visibility tests in the Rust renderer. */
+    static int cullSpheres(float[] matrix, java.nio.ByteBuffer spheres,
+            java.nio.ByteBuffer visibility, int count) {
+        if (matrix == null || matrix.length < 16 || count < 0 || count > MAX_FRUSTUM_SPHERES) {
+            throw new IllegalArgumentException("invalid frustum input");
+        }
+        int sphereBytes = count * 4 * Float.BYTES;
+        if (spheres == null || !spheres.isDirect() || spheres.isReadOnly()
+                || spheres.position() != 0 || spheres.limit() < sphereBytes
+                || visibility == null || !visibility.isDirect() || visibility.isReadOnly()
+                || visibility.position() != 0 || visibility.limit() < count) {
+            throw new IllegalArgumentException("frustum buffers must be writable direct buffers with sufficient bounds");
+        }
+        return nativeCullSpheres(matrix, spheres, visibility, count);
     }
 
     /** Delegates frame timing policy to the Rust engine. */
@@ -326,6 +343,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static native long nativeCreate(long seed);
+    private static native int nativeCullSpheres(float[] matrix,
+            java.nio.ByteBuffer spheres, java.nio.ByteBuffer visibility, int count);
     private static native long nativeEstimateFrameInterval(long elapsedVsyncs,
             long targetIntervalNanos, long observedVsyncGapNanos);
     private static native long nativeCreateOrLoad(long seed, WorldDocumentStorage storage);
