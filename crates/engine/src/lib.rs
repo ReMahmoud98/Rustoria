@@ -38,7 +38,7 @@ use rustoria_world::{ChunkPosition, TerrainGenerator};
 mod android_storage;
 
 #[cfg(target_os = "android")]
-use jni::objects::{JByteBuffer, JClass, JIntArray, JObject};
+use jni::objects::{JByteBuffer, JClass, JFloatArray, JIntArray, JObject};
 #[cfg(target_os = "android")]
 use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray};
 #[cfg(target_os = "android")]
@@ -1367,4 +1367,92 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeEstimateF
         target_interval_nanos,
         observed_vsync_gap_nanos,
     )
+}
+
+/// Culls a bounded batch of spheres against an MVP matrix using Rust frustum math.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCullSpheres(
+    mut env: JNIEnv,
+    _class: JClass,
+    matrix: jni::sys::jfloatArray,
+    sphere_buffer: JObject,
+    visibility_buffer: JObject,
+    count: jint,
+) -> jint {
+    const MAX_SPHERES: usize = 96;
+    const FLOATS_PER_SPHERE: usize = 4;
+
+    if matrix.is_null()
+        || sphere_buffer.is_null()
+        || visibility_buffer.is_null()
+        || count < 0
+        || count as usize > MAX_SPHERES
+    {
+        return -1;
+    }
+    let count = count as usize;
+    if count == 0 {
+        return 0;
+    }
+
+    let matrix = unsafe { JFloatArray::from_raw(matrix) };
+    if env.get_array_length(&matrix).unwrap_or(0) < 16 {
+        return -1;
+    }
+    let mut matrix_values = [0.0_f32; 16];
+    if env
+        .get_float_array_region(&matrix, 0, &mut matrix_values)
+        .is_err()
+    {
+        return -1;
+    }
+    let Some(frustum) = rustoria_renderer::Frustum::from_column_major(&matrix_values) else {
+        return -1;
+    };
+
+    let sphere_buffer = JByteBuffer::from(sphere_buffer);
+    let visibility_buffer = JByteBuffer::from(visibility_buffer);
+    let required_sphere_bytes = count * FLOATS_PER_SPHERE * std::mem::size_of::<f32>();
+    let sphere_capacity = env.get_direct_buffer_capacity(&sphere_buffer).unwrap_or(-1);
+    let visibility_capacity = env
+        .get_direct_buffer_capacity(&visibility_buffer)
+        .unwrap_or(-1);
+    if sphere_capacity < required_sphere_bytes as jlong
+        || visibility_capacity < count as jlong
+    {
+        return -1;
+    }
+    let Ok(sphere_address) = env.get_direct_buffer_address(&sphere_buffer) else {
+        return -1;
+    };
+    let Ok(visibility_address) = env.get_direct_buffer_address(&visibility_buffer) else {
+        return -1;
+    };
+    if sphere_address.is_null()
+        || visibility_address.is_null()
+        || (sphere_address as usize) % std::mem::align_of::<f32>() != 0
+    {
+        return -1;
+    }
+
+    let sphere_values = unsafe {
+        std::slice::from_raw_parts(
+            sphere_address as *const f32,
+            count * FLOATS_PER_SPHERE,
+        )
+    };
+    let visibility = unsafe {
+        std::slice::from_raw_parts_mut(visibility_address, count)
+    };
+    for (index, visible) in visibility.iter_mut().enumerate() {
+        let offset = index * FLOATS_PER_SPHERE;
+        *visible = u8::from(frustum.is_sphere_visible(
+            sphere_values[offset],
+            sphere_values[offset + 1],
+            sphere_values[offset + 2],
+            sphere_values[offset + 3],
+        ));
+    }
+    count as jint
 }
