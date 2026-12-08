@@ -594,13 +594,7 @@ public final class GlesPreviewActivity extends Activity {
         private final AtomicInteger movementXMilli = new AtomicInteger();
         private final AtomicInteger movementYMilli = new AtomicInteger();
         private final AtomicInteger pendingHotbarSlot = new AtomicInteger(-1);
-        private final AtomicBoolean jumpHeld = new AtomicBoolean();
         private final AtomicBoolean jumpPressed = new AtomicBoolean();
-        private final AtomicBoolean mineHeld = new AtomicBoolean();
-        private final AtomicBoolean placeHeld = new AtomicBoolean();
-        private final AtomicBoolean pausePressed = new AtomicBoolean();
-        private final AtomicBoolean inventoryPressed = new AtomicBoolean();
-        private final AtomicBoolean resumePressed = new AtomicBoolean();
         private int[] latestHudState = new int[2 * NativeTerrainBridge.INVENTORY_SLOTS + 2];
         private float playerWorldX = 8.5f;
         private float playerWorldZ = 8.5f;
@@ -651,15 +645,7 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         void setActionState(int action, boolean pressed) {
-            switch (action) {
-                case 0: jumpHeld.set(pressed); break;
-                case 1: mineHeld.set(pressed); break;
-                case 2: placeHeld.set(pressed); break;
-                case 3: if (pressed) pausePressed.set(true); break;
-                case 4: if (pressed) inventoryPressed.set(true); break;
-                case 5: if (pressed) resumePressed.set(true); break;
-                default: break;
-            }
+            if (terrain != null) terrain.setHudActionState(action, pressed);
         }
 
         void selectHotbar(int slot) {
@@ -929,18 +915,12 @@ public final class GlesPreviewActivity extends Activity {
             }
             float deltaSeconds = Math.min(frameIntervalNanos / 1_000_000_000f, 0.25f);
             boolean tapJump = jumpPressed.getAndSet(false);
-            boolean jumpInput = jumpHeld.get() || tapJump;
             ByteBuffer gameplayState = terrain.gameplayFrame(
                     spawnTerrainReady ? movementXMilli.get() / 1000f : 0f,
                     spawnTerrainReady ? movementYMilli.get() / 1000f : 0f,
                     pendingLookDxMilli.getAndSet(0) / 1000f,
                     pendingLookDyMilli.getAndSet(0) / 1000f,
-                    spawnTerrainReady && jumpInput,
-                    spawnTerrainReady && mineHeld.get(),
-                    spawnTerrainReady && placeHeld.get(),
-                    pausePressed.getAndSet(false),
-                    inventoryPressed.getAndSet(false),
-                    resumePressed.getAndSet(false),
+                    spawnTerrainReady && tapJump,
                     pendingHotbarSlot.getAndSet(-1),
                     spawnTerrainReady ? deltaSeconds : 0f);
             if (gameplayState != null) {
