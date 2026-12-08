@@ -367,6 +367,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native long nativeCreate(long seed);
     private static native String nativeItemLabel(int presentationIndex);
     private static native String nativeShaderSource(int kind);
+    static native boolean nativeIsValidWorldId(String worldId);
     private static native boolean nativeCameraMatrix(float[] pose, int width, int height, float[] output);
     private static native int nativeCullSpheres(float[] matrix,
             java.nio.ByteBuffer spheres, java.nio.ByteBuffer visibility, int count);
