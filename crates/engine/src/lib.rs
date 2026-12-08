@@ -1429,7 +1429,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
     delta_seconds: jfloat,
     state_output: JObject,
 ) -> jint {
-    const STATE_FLOATS: usize = 67;
+    const STATE_FLOATS: usize = 95;
     const STATE_BYTES: usize = STATE_FLOATS * std::mem::size_of::<f32>();
     let Some(pointer) = native_session_ptr(handle) else {
         return 0;
@@ -1519,6 +1519,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
         let offset = 13 + slot * 2;
         values[offset] = *item_index as f32;
         values[offset + 1] = *count as f32;
+    }
+    values[67] = report.mining_progress.clamp(0.0, 1.0);
+    for (slot, durability) in report.item_durability.iter().enumerate() {
+        values[68 + slot] = *durability as f32;
     }
     let output =
         unsafe { std::slice::from_raw_parts_mut(output_address as *mut f32, STATE_FLOATS) };
