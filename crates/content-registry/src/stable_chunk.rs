@@ -361,7 +361,7 @@ mod tests {
         );
         assert_eq!(
             MAX_STABLE_CHUNK_SIZE,
-            rustoria_world::MAX_STABLE_CHUNK_ENCODED_SIZE
+            rustoria_world::chunk_codec::MAX_STABLE_CHUNK_ENCODED_SIZE
         );
     }
 
