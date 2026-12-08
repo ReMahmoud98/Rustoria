@@ -181,8 +181,12 @@ public final class GlesPreviewActivity extends Activity {
         jump.setBackgroundColor(0xAA193737);
         jump.setPadding(22, 16, 22, 16);
         jump.setOnTouchListener((button, event) -> {
-            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                renderer.requestJump();
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
+                renderer.setActionState(0, true);
+                surface.requestRender();
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                renderer.setActionState(0, false);
                 surface.requestRender();
             }
             return true;
@@ -758,7 +762,7 @@ public final class GlesPreviewActivity extends Activity {
             if (count <= 0) return;
             int[] state = terrain.craftingState();
             for (int gridSlot = 0; gridSlot < 9; gridSlot++) {
-                if (state[gridSlot * 2] == 0) {
+                if (state[gridSlot * 2 + 1] == 0) {
                     if (terrain.moveInventoryToCrafting(inventorySlot, gridSlot, count)) {
                         craftingSink.accept(terrain.craftingState());
                     }
@@ -905,7 +909,7 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         void release() {
-            setMoveInput(0f, 0f);
+            clearInput();
             jumpRequested = false;
             simulationAccumulatorNanos = 0L;
             lastSimulationNanos = 0L;
@@ -936,6 +940,7 @@ public final class GlesPreviewActivity extends Activity {
             latestObservedVsyncGapNanos = latestVsyncIntervalNanos;
             consumedVsyncSequence = vsyncSequence;
             chunks.clear();
+            outlineBufferId = 0;
             retiredBufferCount = 0;
             gpuMeshBytes = 0;
             program = 0;
@@ -1020,8 +1025,7 @@ public final class GlesPreviewActivity extends Activity {
             if (elapsedVsyncs > 0L) {
                 // Saturate before multiplying so a long pause or a delayed
                 // callback cannot overflow the signed nanosecond counter.
-                long maximumIntervals = 250_000_000L / latestVsyncIntervalNanos;
-                frameIntervalNanos = FramePacing.estimateFrameInterval(
+                    frameIntervalNanos = FramePacing.estimateFrameInterval(
                         elapsedVsyncs, latestVsyncIntervalNanos, latestObservedVsyncGapNanos);
                 consumedVsyncSequence = currentVsyncSequence;
             } else if (lastFrameNanos != 0L) {
@@ -1088,6 +1092,10 @@ public final class GlesPreviewActivity extends Activity {
                 // deletion notification for that coordinate is still pending.
                 if (drainGpuRemovals(96)) {
                     drainMeshUploads(uploadBudget);
+                }
+                if (now - lastTelemetryNanos >= 1_000_000_000L) {
+                    lastTelemetryNanos = now;
+                    publishRuntimeTelemetry();
                 }
             }
 
