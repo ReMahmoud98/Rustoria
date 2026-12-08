@@ -953,12 +953,13 @@ public final class GlesPreviewActivity extends Activity {
                 spawnTerrainReady = chunks.containsKey(chunkKey(spawnChunkX, spawnChunkZ));
             }
             float deltaSeconds = Math.min(frameIntervalNanos / 1_000_000_000f, 0.25f);
+            boolean jumpInput = jumpHeld.get() || jumpPressed.getAndSet(false);
             ByteBuffer gameplayState = terrain.gameplayFrame(
                     spawnTerrainReady ? movementXMilli.get() / 1000f : 0f,
                     spawnTerrainReady ? movementYMilli.get() / 1000f : 0f,
                     pendingLookDxMilli.getAndSet(0) / 1000f,
                     pendingLookDyMilli.getAndSet(0) / 1000f,
-                    spawnTerrainReady && (jumpHeld.get() || jumpPressed.getAndSet(false)),
+                    spawnTerrainReady && jumpInput,
                     spawnTerrainReady && mineHeld.get(),
                     spawnTerrainReady && placeHeld.get(),
                     pausePressed.getAndSet(false),
