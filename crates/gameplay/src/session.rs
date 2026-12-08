@@ -1181,6 +1181,24 @@ mod tests {
     }
 
     #[test]
+    fn crafting_transfer_rejects_tools_without_losing_durability() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.content_inventory_mut().unwrap().insert_registered(
+            ContentKey::new("rustoria:iron_pickaxe").unwrap(), 1, &content.items,
+        ).unwrap();
+        game.content_inventory_mut().unwrap().set_tool_durability(0, 73, &content.items).unwrap();
+
+        assert_eq!(
+            game.move_inventory_to_crafting(0, 0, 1, &content.items),
+            Err(ItemRegistryError::InvalidTool)
+        );
+        assert_eq!(game.content_inventory().unwrap().tool_durability(0), Some(73));
+        assert!(game.crafting_grid().iter().all(Option::is_none));
+    }
+
+    #[test]
     fn crafting_recipe_preview_and_return_all_are_transactional() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
