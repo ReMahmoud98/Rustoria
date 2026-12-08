@@ -7,6 +7,7 @@ import static org.junit.Assert.fail;
 
 import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 
@@ -68,9 +69,49 @@ public final class WorldCatalogueInstrumentedTest {
         new WorldDocumentStorage(context, treeUri, "zeta_world");
         new WorldDocumentStorage(context, treeUri, "alpha_world");
 
+        Uri root = DocumentsContract.buildDocumentUriUsingTree(
+                treeUri, TestDocumentsProvider.ROOT_ID);
+        Uri rustoria = findChildDirectory(root, "Rustoria");
+        Uri worlds = findChildDirectory(rustoria, "Worlds");
+        DocumentsContract.createDocument(
+                context.getContentResolver(), worlds,
+                DocumentsContract.Document.MIME_TYPE_DIR, "not a valid world ID!");
+        DocumentsContract.createDocument(
+                context.getContentResolver(), worlds,
+                "application/octet-stream", "notes.txt");
+
         List<String> ids = WorldCatalogue.listWorldIds(context, treeUri);
 
         assertEquals(Arrays.asList("alpha_world", "zeta_world"), ids);
+    }
+
+    private Uri findChildDirectory(Uri parent, String name) throws Exception {
+        Uri children = DocumentsContract.buildChildDocumentsUriUsingTree(
+                treeUri, DocumentsContract.getDocumentId(parent));
+        String[] projection = {
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+        };
+        try (Cursor cursor = context.getContentResolver().query(
+                children, projection, null, null, null)) {
+            if (cursor == null) throw new IOException("Test provider returned no children.");
+            int idColumn = cursor.getColumnIndexOrThrow(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID);
+            int nameColumn = cursor.getColumnIndexOrThrow(
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+            int mimeColumn = cursor.getColumnIndexOrThrow(
+                    DocumentsContract.Document.COLUMN_MIME_TYPE);
+            while (cursor.moveToNext()) {
+                if (name.equals(cursor.getString(nameColumn))
+                        && DocumentsContract.Document.MIME_TYPE_DIR.equals(
+                                cursor.getString(mimeColumn))) {
+                    return DocumentsContract.buildDocumentUriUsingTree(
+                            treeUri, cursor.getString(idColumn));
+                }
+            }
+        }
+        throw new IOException("Missing test folder: " + name);
     }
 
     @Test
