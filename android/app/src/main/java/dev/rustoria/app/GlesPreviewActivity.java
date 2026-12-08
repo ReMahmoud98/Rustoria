@@ -451,7 +451,7 @@ public final class GlesPreviewActivity extends Activity {
             for (int slot = 0; slot < 9; slot++) {
                 int itemIndex = state[1 + slot * 2];
                 int count = state[2 + slot * 2];
-                String label = HudItemLabels.label(itemIndex);
+                String label = NativeTerrainBridge.itemLabel(itemIndex);
                 hotbarViews[slot].setText(count > 0
                         ? label + "\n" + count
                         : Integer.toString(slot + 1));
@@ -461,7 +461,7 @@ public final class GlesPreviewActivity extends Activity {
             for (int slot = 0; slot < 27; slot++) {
                 int itemIndex = state[1 + slot * 2];
                 int count = state[2 + slot * 2];
-                String label = HudItemLabels.label(itemIndex);
+                String label = NativeTerrainBridge.itemLabel(itemIndex);
                 inventoryViews[slot].setText(count > 0
                         ? label + "\n" + count
                         : Integer.toString(slot + 1));
@@ -482,12 +482,12 @@ public final class GlesPreviewActivity extends Activity {
                 int item = state[slot * 2];
                 int count = state[slot * 2 + 1];
                 craftingViews[slot].setText(count > 0
-                        ? HudItemLabels.label(item) + "\n" + count : "·");
+                        ? NativeTerrainBridge.itemLabel(item) + "\n" + count : "·");
             }
             int outputItem = state[18];
             int outputCount = state[19];
             craftingOutput.setText(outputCount > 0
-                    ? HudItemLabels.label(outputItem) + "\n" + outputCount : "OUTPUT");
+                    ? NativeTerrainBridge.itemLabel(outputItem) + "\n" + outputCount : "OUTPUT");
             craftingOutput.setAlpha(outputCount > 0 ? 1f : 0.55f);
         });
     }
