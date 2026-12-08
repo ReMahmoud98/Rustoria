@@ -441,10 +441,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeObsoleteG
     let Ok(committed_manifest) = rustoria_world::WorldManifest::from_bytes(&manifest_bytes) else {
         return std::ptr::null_mut();
     };
-    let Ok(obsolete) = rustoria_world::obsolete_generation_files(
-        values,
-        committed_manifest.generation(),
-    ) else {
+    let Ok(obsolete) =
+        rustoria_world::obsolete_generation_files(values, committed_manifest.generation())
+    else {
         return std::ptr::null_mut();
     };
     let Ok(output) =
