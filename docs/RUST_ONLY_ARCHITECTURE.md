@@ -84,3 +84,8 @@ The Rust-only game rule is complete only when game simulation, content, UI state
 - [x] Terrain vertex and fragment shader source strings now live in `crates/renderer/src/shaders.rs`, are tested in Rust, and are retrieved by Android through a checked JNI function.
 - [ ] GLES shader compilation/linking, program lifetime, GPU buffers, upload/replacement/retirement, target-outline buffers, and draw submission still live in `GlesPreviewActivity.java`. These operations must move behind Rust renderer APIs and execute on the Android-owned current GL context thread.
 - The migration is incremental: Android remains the owner of the EGL/GLES context, while Rust becomes the owner of shader and draw policy and invokes the platform GLES operations through a narrow context-bound adapter. The source-only shader move does not complete the Rust-only renderer gate.
+
+
+## Binding language policy — 2026-12-08
+
+Rust is the only implementation language for all game and application behavior. No new Java/Kotlin/JS/Python/C/C++ logic may be added. Android manifests/resources and required packaging configuration may remain declarative; any unavoidable OS adapter must be minimal, documented, and contain no game/application policy. See `docs/RUST_ONLY_IMPLEMENTATION_POLICY.md` for the full rule and migration gate. Existing Java sources are migration targets until individually classified as mandatory Android API glue.
