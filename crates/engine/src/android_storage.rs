@@ -380,19 +380,8 @@ pub(crate) fn open_or_create_world_session<'local>(
     seed: u64,
 ) -> Result<WorldSession, String> {
     let mut backend = JniWorldStorage::new(env, storage);
-    let has_manifest = backend
-        .read_committed_manifest()?
-        .is_some();
-    let has_legacy_metadata = backend
-        .read(WorldFile::Metadata)?
-        .is_some();
-
-    if has_manifest || has_legacy_metadata {
-        WorldSession::open(&mut backend)
-            .map_err(|error| format!("could not open existing world safely: {error:?}"))
-    } else {
-        Ok(WorldSession::create(WorldMetadata::default_for_seed(seed)))
-    }
+    WorldSession::open_or_create(&mut backend, seed)
+        .map_err(|error| format!("could not open or create world safely: {error:?}"))
 }
 
 /// Commits an immutable snapshot on the calling worker thread. The JNIEnv is
