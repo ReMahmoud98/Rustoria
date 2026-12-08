@@ -736,4 +736,18 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Workspace check passes on the corrected source tree (run 48121748218).
 - [x] Fix a Clippy error in the existing world terrain seed literal grouping reported by that run.
 - [x] Move a test-only stable inventory constant import into its test module to remove a library warning.
-- [ ] Re-run Clippy and the full Rust test suite on the latest HEAD; Android ABI/JVM checks also require a final latest-HEAD result.
+- [x] Re-run Clippy and the full Rust test suite on the completed batch.
+- [x] Android JVM storage transaction tests and instrumentation-source compilation passed.
+- [x] Android ARMv7 and x86_64 native ABI builds and JNI export verification passed.
+- [ ] Android smoke APK packaging/device acceptance remains a separate follow-up; the workflow intentionally skipped APK packaging in this validation run.
+
+
+## Completed creature-drop validation — 2026-12-08
+
+- [x] `cargo fmt --all -- --check` passed.
+- [x] `cargo check --workspace --all-targets` passed.
+- [x] `cargo clippy --workspace --all-targets -- -D warnings` passed.
+- [x] `cargo test --workspace --all-targets` passed, including 49 content-registry tests and 108 gameplay tests.
+- [x] Android JVM storage transaction tests and instrumentation-source compilation passed.
+- [x] Android ARMv7 and x86_64 native builds plus JNI export verification passed.
+- [ ] APK packaging and physical-device acceptance remain untested in this run.
