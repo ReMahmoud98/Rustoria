@@ -19,6 +19,14 @@ public final class NativeTerrainBridge implements AutoCloseable {
         System.loadLibrary("rustoria_engine");
     }
 
+    /** Updates the reusable view-projection array using Rust camera math. */
+    static boolean updateCameraMatrix(float[] pose, int width, int height, float[] output) {
+        if (pose == null || pose.length < 5 || output == null || output.length < 16) {
+            throw new IllegalArgumentException("invalid camera matrix buffers");
+        }
+        return nativeCameraMatrix(pose, width, height, output);
+    }
+
     /** Resolves a compact item label from the Rust base-game catalogue. */
     static String itemLabel(int presentationIndex) {
         return nativeItemLabel(presentationIndex);
@@ -349,6 +357,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     private static native long nativeCreate(long seed);
     private static native String nativeItemLabel(int presentationIndex);
+    private static native boolean nativeCameraMatrix(float[] pose, int width, int height, float[] output);
     private static native int nativeCullSpheres(float[] matrix,
             java.nio.ByteBuffer spheres, java.nio.ByteBuffer visibility, int count);
     private static native long nativeEstimateFrameInterval(long elapsedVsyncs,
