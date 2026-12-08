@@ -1710,9 +1710,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeOldestGpu
     let Ok(session) = (unsafe { &*pointer }).lock() else {
         return -1;
     };
-    let Some(position) =
-        session.oldest_gpu_chunk(ChunkPosition { x: protected_x, z: protected_z })
-    else {
+    let Some(position) = session.oldest_gpu_chunk(ChunkPosition {
+        x: protected_x,
+        z: protected_z,
+    }) else {
         return 0;
     };
     if env
