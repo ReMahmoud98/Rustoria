@@ -251,7 +251,7 @@ final class WorldDocumentStorage {
                     if (displayName == null) {
                         throw new IOException("Storage provider returned a child without a display name.");
                     }
-                    if (DIRECTORY_MIME.equals(cursor.getString(mimeColumn))
+                    if (DIR_MIME.equals(cursor.getString(mimeColumn))
                             || !displayName.startsWith("chunk_")) {
                         continue;
                     }
