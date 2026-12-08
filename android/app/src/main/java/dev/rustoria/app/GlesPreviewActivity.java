@@ -2,6 +2,7 @@ package dev.rustoria.app;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
@@ -10,7 +11,9 @@ import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.MotionEvent;
+import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.nio.ByteBuffer;
@@ -25,6 +28,15 @@ import javax.microedition.khronos.opengles.GL10;
 public final class GlesPreviewActivity extends Activity {
     private GLSurfaceView surface;
     private TerrainRenderer renderer;
+    private TextView telemetry;
+    private TextView[] hotbarViews;
+    private TextView[] inventoryViews;
+    private TextView[] craftingViews;
+    private TextView craftingOutput;
+    private LinearLayout hotbarContainer;
+    private LinearLayout inventoryPanel;
+    private TextView pausePanel;
+    private TextView crosshair;
     private boolean framePumpActive;
     private float lastX;
     private float lastY;
@@ -72,7 +84,8 @@ public final class GlesPreviewActivity extends Activity {
             return;
         }
         long seed = getIntent().getLongExtra("world_seed", System.nanoTime());
-        renderer = new TerrainRenderer(getApplicationContext(), treeUri, worldId, seed);
+        renderer = new TerrainRenderer(getApplicationContext(), treeUri, worldId, seed,
+                this::publishTelemetry, this::publishHudState, this::publishCraftingState);
         renderer.setSurface(surface);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
@@ -176,7 +189,304 @@ public final class GlesPreviewActivity extends Activity {
         int margin = Math.round(20 * getResources().getDisplayMetrics().density);
         jumpParams.setMargins(margin, margin, margin, margin);
         root.addView(jump, jumpParams);
+        telemetry = new TextView(this);
+        telemetry.setText("Waiting for Rust gameplay telemetry…");
+        telemetry.setTextColor(0xFFE0E8F0);
+        telemetry.setTextSize(11);
+        telemetry.setPadding(12, 8, 12, 8);
+        FrameLayout.LayoutParams telemetryParams = new FrameLayout.LayoutParams(
+                -1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        telemetryParams.setMargins(dp(12), 0, dp(12), dp(164));
+        root.addView(telemetry, telemetryParams);
+
+        addActionControl(root, renderer, "MINE", 1, Gravity.BOTTOM | Gravity.RIGHT, 100, 20, 0);
+        addActionControl(root, renderer, "PLACE", 2, Gravity.BOTTOM | Gravity.RIGHT, 180, 20, 0);
+        addActionControl(root, renderer, "BAG", 4, Gravity.TOP | Gravity.RIGHT, 20, 0, 82);
+        addActionControl(root, renderer, "PAUSE", 3, Gravity.TOP | Gravity.RIGHT, 100, 0, 82);
+        addActionControl(root, renderer, "PLAY", 5, Gravity.TOP | Gravity.RIGHT, 180, 0, 82);
+        hotbarContainer = addHotbarControls(root, renderer);
+        addInventoryPanel(root);
+        addPausePanel(root);
+        addCrosshair(root);
         setContentView(root);
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private GradientDrawable controlBackground() {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xAA182435);
+        background.setCornerRadius(dp(28));
+        background.setStroke(dp(2), 0xFF71859A);
+        return background;
+    }
+
+    private void addActionControl(FrameLayout root, TerrainRenderer target, String label,
+            int action, int gravity, int rightMargin, int bottomMargin, int topMargin) {
+        TextView control = new TextView(this);
+        control.setText(label);
+        control.setTextColor(0xFFF3F7FC);
+        control.setTextSize(11);
+        control.setGravity(Gravity.CENTER);
+        control.setBackground(controlBackground());
+        FrameLayout.LayoutParams params =
+                new FrameLayout.LayoutParams(dp(68), dp(68), gravity);
+        params.setMargins(0, dp(topMargin), dp(rightMargin), dp(bottomMargin));
+        root.addView(control, params);
+        control.setOnTouchListener((view, event) -> {
+            int type = event.getActionMasked();
+            if (type == MotionEvent.ACTION_DOWN || type == MotionEvent.ACTION_MOVE) {
+                target.setActionState(action, true);
+            } else if (type == MotionEvent.ACTION_UP || type == MotionEvent.ACTION_CANCEL) {
+                target.setActionState(action, false);
+            }
+            return true;
+        });
+    }
+
+    private GradientDrawable selectedControlBackground() {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xDD315F83);
+        background.setCornerRadius(dp(10));
+        background.setStroke(dp(3), 0xFFF4F8FC);
+        return background;
+    }
+
+    private LinearLayout addHotbarControls(FrameLayout root, TerrainRenderer target) {
+        LinearLayout hotbar = new LinearLayout(this);
+        hotbar.setOrientation(LinearLayout.HORIZONTAL);
+        hotbar.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                -2, dp(48), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        params.setMargins(0, 0, 0, dp(112));
+        root.addView(hotbar, params);
+        TextView[] cells = new TextView[9];
+        hotbarViews = cells;
+        for (int slot = 0; slot < cells.length; slot++) {
+            final int selectedSlot = slot;
+            TextView cell = new TextView(this);
+            cell.setText(Integer.toString(slot + 1));
+            cell.setTextColor(0xFFF3F7FC);
+            cell.setTextSize(12);
+            cell.setGravity(Gravity.CENTER);
+            cell.setBackground(slot == 0 ? selectedControlBackground() : controlBackground());
+            LinearLayout.LayoutParams cellParams =
+                    new LinearLayout.LayoutParams(dp(34), dp(44));
+            cellParams.setMargins(dp(1), 0, dp(1), 0);
+            hotbar.addView(cell, cellParams);
+            cell.setOnClickListener(view -> {
+                target.selectHotbar(selectedSlot);
+                for (int index = 0; index < cells.length; index++) {
+                    cells[index].setBackground(index == selectedSlot
+                            ? selectedControlBackground() : controlBackground());
+                }
+            });
+            cells[slot] = cell;
+        }
+        return hotbar;
+    }
+
+    private GradientDrawable panelBackground() {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xEE0A1422);
+        background.setCornerRadius(dp(16));
+        background.setStroke(dp(2), 0xFF71859A);
+        return background;
+    }
+
+    private void addInventoryPanel(FrameLayout root) {
+        inventoryPanel = new LinearLayout(this);
+        inventoryPanel.setOrientation(LinearLayout.VERTICAL);
+        inventoryPanel.setGravity(Gravity.CENTER);
+        inventoryPanel.setPadding(dp(8), dp(8), dp(8), dp(8));
+        inventoryPanel.setBackground(panelBackground());
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                dp(324), dp(390), Gravity.CENTER);
+        root.addView(inventoryPanel, panelParams);
+
+        TextView heading = new TextView(this);
+        heading.setText("INVENTORY");
+        heading.setTextColor(0xFFF3F7FC);
+        heading.setTextSize(14);
+        heading.setGravity(Gravity.CENTER);
+        inventoryPanel.addView(heading, new LinearLayout.LayoutParams(-1, dp(28)));
+
+        TextView craftingHeading = new TextView(this);
+        craftingHeading.setText("CRAFTING · 3 × 3");
+        craftingHeading.setTextColor(0xFFF3F7FC);
+        craftingHeading.setTextSize(12);
+        craftingHeading.setGravity(Gravity.CENTER);
+        inventoryPanel.addView(craftingHeading, new LinearLayout.LayoutParams(-1, dp(24)));
+
+        craftingViews = new TextView[9];
+        for (int rowIndex = 0; rowIndex < 3; rowIndex++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER);
+            inventoryPanel.addView(row, new LinearLayout.LayoutParams(-1, dp(36)));
+            for (int column = 0; column < 3; column++) {
+                int gridSlot = rowIndex * 3 + column;
+                TextView cell = new TextView(this);
+                cell.setText("·");
+                cell.setTextColor(0xFFF3F7FC);
+                cell.setTextSize(10);
+                cell.setGravity(Gravity.CENTER);
+                cell.setBackground(controlBackground());
+                LinearLayout.LayoutParams cellParams =
+                        new LinearLayout.LayoutParams(dp(38), dp(32));
+                cellParams.setMargins(dp(2), 0, dp(2), 0);
+                row.addView(cell, cellParams);
+                craftingViews[gridSlot] = cell;
+                cell.setOnClickListener(view -> surface.queueEvent(() -> {
+                    if (renderer != null) renderer.returnCraftingSlot(gridSlot);
+                }));
+            }
+        }
+
+        LinearLayout craftingActions = new LinearLayout(this);
+        craftingActions.setOrientation(LinearLayout.HORIZONTAL);
+        craftingActions.setGravity(Gravity.CENTER);
+        inventoryPanel.addView(craftingActions,
+                new LinearLayout.LayoutParams(-1, dp(38)));
+        craftingOutput = new TextView(this);
+        craftingOutput.setText("OUTPUT");
+        craftingOutput.setTextColor(0xFFF3F7FC);
+        craftingOutput.setTextSize(10);
+        craftingOutput.setGravity(Gravity.CENTER);
+        craftingOutput.setBackground(selectedControlBackground());
+        craftingActions.addView(craftingOutput,
+                new LinearLayout.LayoutParams(dp(76), dp(34)));
+        craftingOutput.setOnClickListener(view ->
+                surface.queueEvent(() -> {
+                    if (renderer != null) renderer.craftOne();
+                }));
+        TextView returnAll = new TextView(this);
+        returnAll.setText("RETURN");
+        returnAll.setTextColor(0xFFF3F7FC);
+        returnAll.setTextSize(10);
+        returnAll.setGravity(Gravity.CENTER);
+        returnAll.setBackground(controlBackground());
+        LinearLayout.LayoutParams returnParams =
+                new LinearLayout.LayoutParams(dp(76), dp(34));
+        returnParams.setMargins(dp(8), 0, 0, 0);
+        craftingActions.addView(returnAll, returnParams);
+        returnAll.setOnClickListener(view ->
+                surface.queueEvent(() -> {
+                    if (renderer != null) renderer.returnAllCrafting();
+                }));
+
+        inventoryViews = new TextView[27];
+        for (int rowIndex = 0; rowIndex < 3; rowIndex++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams rowParams =
+                    new LinearLayout.LayoutParams(-1, dp(48));
+            inventoryPanel.addView(row, rowParams);
+            for (int column = 0; column < 9; column++) {
+                int slot = rowIndex * 9 + column;
+                TextView cell = new TextView(this);
+                cell.setText(Integer.toString(slot + 1));
+                cell.setTextColor(0xFFF3F7FC);
+                cell.setTextSize(10);
+                cell.setGravity(Gravity.CENTER);
+                cell.setBackground(slot < 9
+                        ? selectedControlBackground() : controlBackground());
+                LinearLayout.LayoutParams cellParams =
+                        new LinearLayout.LayoutParams(dp(32), dp(42));
+                cellParams.setMargins(dp(1), 0, dp(1), 0);
+                row.addView(cell, cellParams);
+                inventoryViews[slot] = cell;
+                cell.setOnClickListener(view ->
+                        surface.queueEvent(() -> {
+                            if (renderer != null) renderer.moveInventoryIntoCrafting(slot);
+                        }));
+            }
+        }
+        inventoryPanel.setVisibility(View.GONE);
+    }
+
+    private void addPausePanel(FrameLayout root) {
+        pausePanel = new TextView(this);
+        pausePanel.setText("PAUSED\nTap PLAY to resume");
+        pausePanel.setTextColor(0xFFF3F7FC);
+        pausePanel.setTextSize(16);
+        pausePanel.setGravity(Gravity.CENTER);
+        pausePanel.setBackground(panelBackground());
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                dp(260), dp(96), Gravity.CENTER);
+        root.addView(pausePanel, params);
+        pausePanel.setVisibility(View.GONE);
+    }
+
+    private void addCrosshair(FrameLayout root) {
+        crosshair = new TextView(this);
+        crosshair.setText("+");
+        crosshair.setTextColor(0xF2FFFFFF);
+        crosshair.setTextSize(24);
+        crosshair.setGravity(Gravity.CENTER);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+                dp(32), dp(32), Gravity.CENTER);
+        root.addView(crosshair, params);
+    }
+
+    private void publishHudState(int[] state) {
+        if (hotbarViews == null || inventoryViews == null || state == null) return;
+        int selected = state[0];
+        int flags = state[55];
+        boolean paused = (flags & 1) != 0;
+        boolean inventoryOpen = (flags & 2) != 0;
+        runOnUiThread(() -> {
+            for (int slot = 0; slot < 9; slot++) {
+                int itemIndex = state[1 + slot * 2];
+                int count = state[2 + slot * 2];
+                String label = HudItemLabels.label(itemIndex);
+                hotbarViews[slot].setText(count > 0
+                        ? label + "\n" + count
+                        : Integer.toString(slot + 1));
+                hotbarViews[slot].setBackground(slot == selected
+                        ? selectedControlBackground() : controlBackground());
+            }
+            for (int slot = 0; slot < 27; slot++) {
+                int itemIndex = state[1 + slot * 2];
+                int count = state[2 + slot * 2];
+                String label = HudItemLabels.label(itemIndex);
+                inventoryViews[slot].setText(count > 0
+                        ? label + "\n" + count
+                        : Integer.toString(slot + 1));
+                inventoryViews[slot].setBackground(slot < 9 && slot == selected
+                        ? selectedControlBackground() : controlBackground());
+            }
+            hotbarContainer.setVisibility(inventoryOpen || paused ? View.GONE : View.VISIBLE);
+            inventoryPanel.setVisibility(inventoryOpen ? View.VISIBLE : View.GONE);
+            pausePanel.setVisibility(paused ? View.VISIBLE : View.GONE);
+            crosshair.setVisibility(inventoryOpen || paused ? View.GONE : View.VISIBLE);
+        });
+    }
+
+    private void publishCraftingState(int[] state) {
+        if (craftingViews == null || craftingOutput == null || state == null || state.length < 20) return;
+        runOnUiThread(() -> {
+            for (int slot = 0; slot < 9; slot++) {
+                int item = state[slot * 2];
+                int count = state[slot * 2 + 1];
+                craftingViews[slot].setText(count > 0
+                        ? HudItemLabels.label(item) + "\n" + count : "·");
+            }
+            int outputItem = state[18];
+            int outputCount = state[19];
+            craftingOutput.setText(outputCount > 0
+                    ? HudItemLabels.label(outputItem) + "\n" + outputCount : "OUTPUT");
+            craftingOutput.setAlpha(outputCount > 0 ? 1f : 0.55f);
+        });
+    }
+
+    private void publishTelemetry(String value) {
+        runOnUiThread(() -> {
+            if (telemetry != null) telemetry.setText(value);
+        });
     }
 
     @Override
