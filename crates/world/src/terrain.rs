@@ -594,8 +594,7 @@ impl TerrainGenerator {
 
 fn biome_cell_hash(seed: u64, cell_x: i64, cell_z: i64) -> u64 {
     splitmix64(
-        seed
-            ^ (cell_x as u64).wrapping_mul(0x9E37_79B1_85EB_CA87)
+        seed ^ (cell_x as u64).wrapping_mul(0x9E37_79B1_85EB_CA87)
             ^ (cell_z as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F),
     )
 }
