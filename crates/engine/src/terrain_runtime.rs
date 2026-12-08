@@ -166,11 +166,7 @@ impl TerrainRuntime {
     ) -> Result<Self, TerrainConfigError> {
         let mut metadata = WorldMetadata::default_for_seed(seed);
         metadata.terrain_config = terrain_config;
-        let mut runtime = Self::from_session(
-            WorldSession::create(metadata),
-            config,
-            mesh_budget,
-        );
+        let mut runtime = Self::from_session(WorldSession::create(metadata), config, mesh_budget);
         runtime.generator = TerrainGenerator::with_config(seed, terrain_config)?;
         Ok(runtime)
     }
