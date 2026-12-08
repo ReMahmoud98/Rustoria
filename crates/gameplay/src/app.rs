@@ -327,20 +327,20 @@ impl GameplayController {
                         if mine_pressed && !self.mine_entity_action_consumed {
                             self.mine_entity_action_consumed = true;
                             interaction = match self.session.attack_target_entity_with_drops(
-                                    MAX_INTERACTION_DISTANCE,
-                                    4,
-                                    2.5,
-                                    1.0,
-                                    items,
-                                ) {
-                                    Ok(Some((id, remaining))) => Some(InteractionResult::Success(
-                                        InteractionOutcome::Attacked(id, remaining),
-                                    )),
-                                    Ok(None) => None,
-                                    Err(error) => Some(InteractionResult::Failed(
-                                        InteractionFailure::Combat(error),
-                                    )),
-                                };
+                                MAX_INTERACTION_DISTANCE,
+                                4,
+                                2.5,
+                                1.0,
+                                items,
+                            ) {
+                                Ok(Some((id, remaining))) => Some(InteractionResult::Success(
+                                    InteractionOutcome::Attacked(id, remaining),
+                                )),
+                                Ok(None) => None,
+                                Err(error) => Some(InteractionResult::Failed(
+                                    InteractionFailure::Combat(error),
+                                )),
+                            };
                         } else {
                             self.mine_entity_action_consumed = true;
                         }
@@ -373,16 +373,22 @@ impl GameplayController {
                                 + elapsed * selected_tool_speed / hardness)
                                 .min(1.0);
                             if self.mining_progress >= 1.0 {
-                                interaction = Some(match self.session.mine_target_content_in(
-                                    world, MAX_INTERACTION_DISTANCE, blocks, items,
-                                ) {
-                                    Ok(block) => InteractionResult::Success(
-                                        InteractionOutcome::Mined(block),
-                                    ),
-                                    Err(error) => InteractionResult::Failed(
-                                        InteractionFailure::Mine(error),
-                                    ),
-                                });
+ elapsed * selected_tool_speed / hardness)
+                                interaction = Some(
+                                    match self.session.mine_target_content_in(
+                                        world,
+                                        MAX_INTERACTION_DISTANCE,
+                                        blocks,
+                                        items,
+                                    ) {
+                                        Ok(block) => InteractionResult::Success(
+                                            InteractionOutcome::Mined(block),
+                                        ),
+                                        Err(error) => InteractionResult::Failed(
+                                            InteractionFailure::Mine(error),
+                                        ),
+                                    },
+                                );
                                 self.mining_target = None;
                                 self.mining_progress = 0.0;
                             }
