@@ -2137,7 +2137,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateArr
         None
     } else {
         let buffer = JByteBuffer::from(data);
-        if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < size as isize {
+        if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < size as usize {
             return std::ptr::null_mut();
         }
         let Ok(address) = env.get_direct_buffer_address(&buffer) else {
@@ -2184,7 +2184,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeUpdateArr
         return 0;
     }
     let data = JByteBuffer::from(data);
-    if env.get_direct_buffer_capacity(&data).unwrap_or(0) < size as isize {
+    if env.get_direct_buffer_capacity(&data).unwrap_or(0) < size as usize {
         return 0;
     }
     let Ok(address) = env.get_direct_buffer_address(&data) else {
