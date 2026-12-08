@@ -73,6 +73,25 @@ pub struct NativeTerrainSession {
     content: BaseGameContent,
 }
 
+/// Immutable gameplay snapshot captured on the native owner thread and committed by a worker.
+#[derive(Debug)]
+pub struct NativeGameplaySaveTicket {
+    snapshot: WorldSnapshot,
+    chunk_revisions: Vec<(ChunkPosition, u64)>,
+    gameplay_tick: u64,
+    committed_generation: Option<u64>,
+}
+
+impl NativeGameplaySaveTicket {
+    pub fn snapshot(&self) -> &WorldSnapshot {
+        &self.snapshot
+    }
+
+    pub fn mark_committed(&mut self, generation: u64) {
+        self.committed_generation = Some(generation);
+    }
+}
+
 impl NativeTerrainSession {
     /// Creates a bounded session using the engine's conservative mobile defaults.
     pub fn new(seed: u64) -> Self {
@@ -444,6 +463,39 @@ impl NativeTerrainSession {
             registry,
             &self.content.items,
         )
+    }
+
+    /// Captures a stable-key world/player payload before background storage I/O.
+    pub fn prepare_gameplay_save_ticket(
+        &self,
+    ) -> Result<NativeGameplaySaveTicket, AtomicSaveBuildError> {
+        let snapshot = self.build_gameplay_save_snapshot(&self.metadata, &self.content.blocks)?;
+        let chunk_revisions = snapshot.chunks.iter().filter_map(|(position, _)| {
+            self.runtime.world().get_chunk(*position)
+                .map(|chunk| (*position, chunk.revision()))
+        }).collect();
+        Ok(NativeGameplaySaveTicket {
+            snapshot,
+            chunk_revisions,
+            gameplay_tick: self.gameplay.session().tick_number(),
+            committed_generation: None,
+        })
+    }
+
+    /// Acknowledges only the exact chunk revisions captured by a successful worker commit.
+    /// Returns Some(true) when another save is needed because gameplay advanced during I/O.
+    pub fn complete_gameplay_save_ticket(
+        &mut self,
+        ticket: NativeGameplaySaveTicket,
+        succeeded: bool,
+    ) -> Option<bool> {
+        if !succeeded || ticket.committed_generation.is_none() {
+            return None;
+        }
+        for (position, revision) in ticket.chunk_revisions {
+            self.runtime.mark_chunk_saved(position, revision);
+        }
+        Some(self.gameplay.session().tick_number() != ticket.gameplay_tick)
     }
 
     pub fn commit_gameplay_save_snapshot<S: GenerationWorldStorage>(
