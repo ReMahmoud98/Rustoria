@@ -440,6 +440,23 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void generationCleanupPreservesCommittedAndPreviousGeneration() throws Exception {
+        storage.writeGenerationMetadata(1L, metadataBytes(41));
+        storage.writeGenerationMetadata(2L, metadataBytes(42));
+        storage.writeGenerationMetadata(3L, metadataBytes(43));
+        storage.writeGenerationMetadata(4L, metadataBytes(44));
+
+        int removed = storage.cleanupObsoleteGenerationFiles(3L);
+
+        assertEquals(2, removed);
+        Set<String> names = listWorldDocumentNames();
+        assertFalse(names.contains("g1_world.rstw"));
+        assertTrue(names.contains("g2_world.rstw"));
+        assertTrue(names.contains("g3_world.rstw"));
+        assertFalse(names.contains("g4_world.rstw"));
+    }
+
+    @Test
     public void failedManifestReplacementRecoversPreviousCommittedManifest() throws Exception {
         byte[] previous = manifestBytes(3);
         byte[] attempted = manifestBytes(9);
