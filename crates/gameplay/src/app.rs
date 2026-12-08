@@ -373,7 +373,6 @@ impl GameplayController {
                                 + elapsed * selected_tool_speed / hardness)
                                 .min(1.0);
                             if self.mining_progress >= 1.0 {
- elapsed * selected_tool_speed / hardness)
                                 interaction = Some(
                                     match self.session.mine_target_content_in(
                                         world,
