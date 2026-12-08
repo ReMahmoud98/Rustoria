@@ -323,7 +323,7 @@ Do not create a second authoritative `World`, discard either persistence format,
 
 - [x] Added binding project-wide rule: all feasible game/application logic and project-owned tooling must be Rust; no new non-Rust application logic.
 - [x] Documented the narrow unavoidable Android boundary (manifest/resources/build declarations and minimal OS callback/SAF/GL glue only).
-- [ ] Audit all 13 Java source files and migrate all non-platform behavior to Rust before deleting obsolete adapters.
+- [ ] Audit all remaining 12 Java source files and migrate all non-platform behavior to Rust before deleting obsolete adapters.
 - [ ] Evaluate a Rust-owned Android entry point/runtime against lifecycle, storage, GLES2, and supported Android API requirements.
 - Policy: `docs/RUST_ONLY_IMPLEMENTATION_POLICY.md`.
 
@@ -346,7 +346,7 @@ Do not create a second authoritative `World`, discard either persistence format,
 - [x] Moved world ID creation into Rust and guarded its JNI export on ARMv7/x86_64.
 - [x] Preflight legacy world chunk count against the mobile 96-chunk runtime budget before loading it.
 - [ ] Implement safe generation garbage collection with pinned-manifest/active-reader guarantees.
-- [ ] Migrate Java atomic replacement and logical file-name/size policy into Rust.
+- [x] Migrate Java atomic replacement/recovery/rollback policy and logical file-name/size policy into Rust; Java now calls Rust and executes primitive SAF operations only.
 - [ ] Continue the Rust-owned UI/render migration; `GlesPreviewActivity.java` remains a mixed platform/renderer file.
 - [ ] Run the opt-in connected Android instrumentation job and physical ARMv7 device acceptance.
 
