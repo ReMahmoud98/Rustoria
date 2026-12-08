@@ -331,6 +331,64 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellCurrentSect
     state.current_section_id() as jint
 }
 
+/// Returns the maximum number of legacy chunk filenames accepted from an Android provider.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMaxLegacyChunkListingEntries(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jint {
+    rustoria_world::MAX_LEGACY_CHUNK_LISTING_ENTRIES as jint
+}
+
+/// Parses, sorts, and duplicate-checks legacy chunk coordinates in Rust.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeLegacyChunkCoordinates(
+    mut env: JNIEnv,
+    _class: JClass,
+    names: JObjectArray,
+) -> jni::sys::jintArray {
+    if names.is_null() {
+        return std::ptr::null_mut();
+    }
+    let Ok(length) = env.get_array_length(&names) else {
+        return std::ptr::null_mut();
+    };
+    if length < 0 || length as usize > rustoria_world::MAX_LEGACY_CHUNK_LISTING_ENTRIES {
+        return std::ptr::null_mut();
+    }
+    let mut values = Vec::with_capacity(length as usize);
+    for index in 0..length {
+        let Ok(object) = env.get_object_array_element(&names, index) else {
+            return std::ptr::null_mut();
+        };
+        if object.is_null() {
+            continue;
+        }
+        let value = JString::from(object);
+        let Ok(value) = env.get_string(&value) else {
+            return std::ptr::null_mut();
+        };
+        values.push(value.to_string_lossy().into_owned());
+    }
+    let Ok(coordinates) = rustoria_world::legacy_chunk_coordinates(values) else {
+        return std::ptr::null_mut();
+    };
+    let mut flattened = Vec::with_capacity(coordinates.len() * 2);
+    for (x, z) in coordinates {
+        flattened.push(x);
+        flattened.push(z);
+    }
+    let Ok(output) = env.new_int_array(flattened.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&output, 0, &flattened).is_err() {
+        return std::ptr::null_mut();
+    }
+    output.into_raw()
+}
+
 /// Returns Rust-owned minimum/maximum byte bounds for a logical world storage file.
 #[cfg(target_os = "android")]
 #[no_mangle]
