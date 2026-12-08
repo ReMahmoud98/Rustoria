@@ -465,6 +465,76 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeObsoleteG
     output.into_raw()
 }
 
+/// Runs the Rust-owned atomic replacement state machine against Android SAF primitives.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeAtomicReplace<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    storage: JObject<'local>,
+    name: JString<'local>,
+    bytes: JByteArray<'local>,
+) -> jstring {
+    if storage.is_null() || name.is_null() || bytes.is_null() {
+        return std::ptr::null_mut();
+    }
+    let Ok(name) = env.get_string(&name) else {
+        return std::ptr::null_mut();
+    };
+    let name = name.to_string_lossy().into_owned();
+    let Ok(bytes) = env.convert_byte_array(bytes) else {
+        return std::ptr::null_mut();
+    };
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        android_storage::replace_world_document(&mut env, storage, &name, &bytes)
+    }));
+    let error = match result {
+        Ok(Ok(())) => return std::ptr::null_mut(),
+        Ok(Err(error)) => error,
+        Err(_) => "Rust atomic document replacement failed unexpectedly".to_owned(),
+    };
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_clear();
+    }
+    match env.new_string(error) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// Runs the Rust-owned backup recovery state machine against Android SAF primitives.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeRecoverDocument<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    storage: JObject<'local>,
+    name: JString<'local>,
+) -> jstring {
+    if storage.is_null() || name.is_null() {
+        return std::ptr::null_mut();
+    }
+    let Ok(name) = env.get_string(&name) else {
+        return std::ptr::null_mut();
+    };
+    let name = name.to_string_lossy().into_owned();
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        android_storage::recover_world_document(&mut env, storage, &name)
+    }));
+    let error = match result {
+        Ok(Ok(())) => return std::ptr::null_mut(),
+        Ok(Err(error)) => error,
+        Err(_) => "Rust backup recovery failed unexpectedly".to_owned(),
+    };
+    if env.exception_check().unwrap_or(false) {
+        let _ = env.exception_clear();
+    }
+    match env.new_string(error) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
 /// Returns Rust-owned minimum/maximum byte bounds for a logical world storage file.
 #[cfg(target_os = "android")]
 #[no_mangle]
