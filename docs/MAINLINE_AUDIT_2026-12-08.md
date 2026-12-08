@@ -295,3 +295,10 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Kept v4 cave carving unchanged for worlds pinned to that algorithm version; versions 1–3 continue through the historical generation path.
 - Kept biomes and modern tree placement enabled for both v4 and v5.
 - Added regression coverage for deterministic v5 chunks and greater cave-air coverage than v4. Tests and CI remain deferred; this entry records implementation, not validation.
+
+## Terrain v5 ore veins and metadata compatibility — 2026-12-08
+
+- Added deterministic, broader coal/iron veins using absolute-coordinate 6x5x6 deposit cells. Vein shape is seed-derived, and iron is restricted to deeper layers while coal occupies higher underground layers.
+- Kept the v4 ore placement algorithm unchanged for worlds pinned to terrain v4.
+- Updated world metadata validation to accept the explicit terrain v4 compatibility version as well as current terrain v5. The binary metadata format and save layout are unchanged.
+- Added metadata round-trip coverage for both terrain versions. Tests and CI remain deferred.
