@@ -8,7 +8,6 @@ import java.util.HashSet;
  * GPU deletion must run on the thread that owns the current GLES context.
  */
 public final class NativeTerrainBridge implements AutoCloseable {
-    static final int MAX_PACKED_MESH_BYTES_PER_CHUNK = 1_500_000;
     static final int MAX_FRUSTUM_SPHERES = 96;
     private long handle;
     private final HashSet<Long> activeSaveTickets = new HashSet<>();
@@ -17,6 +16,19 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     static {
         System.loadLibrary("rustoria_engine");
+    }
+
+    private static final int[] GPU_LIMITS = nativeGpuLimits();
+    static final int MAX_GPU_MESH_BYTES = requireGpuLimit(0);
+    static final int MAX_GPU_RESIDENT_CHUNKS = requireGpuLimit(1);
+    static final int MAX_RETIRED_GPU_BUFFERS = requireGpuLimit(2);
+    static final int MAX_PACKED_MESH_BYTES_PER_CHUNK = requireGpuLimit(3);
+
+    private static int requireGpuLimit(int index) {
+        if (GPU_LIMITS == null || GPU_LIMITS.length != 4 || GPU_LIMITS[index] <= 0) {
+            throw new IllegalStateException("Rust GPU residency limits are unavailable");
+        }
+        return GPU_LIMITS[index];
     }
 
     /** Updates the reusable view-projection array using Rust camera math. */
@@ -150,6 +162,60 @@ public final class NativeTerrainBridge implements AutoCloseable {
     public synchronized boolean acknowledgeGpuRemoval(int chunkX, int chunkZ) {
         requireOwnerThread();
         return nativeAcknowledgeGpuRemoval(requireHandle(), chunkX, chunkZ);
+    }
+
+    public synchronized boolean canReserveGpuUpload(int x, int z, int bytes) {
+        requireOwnerThread();
+        return nativeCanReserveGpuUpload(requireHandle(), x, z, bytes);
+    }
+
+    public synchronized boolean reserveGpuUpload(int x, int z, int bytes) {
+        requireOwnerThread();
+        return nativeReserveGpuUpload(requireHandle(), x, z, bytes);
+    }
+
+    public synchronized boolean cancelGpuUpload(int x, int z, boolean stagedBufferDeleted) {
+        requireOwnerThread();
+        return nativeCancelGpuUpload(requireHandle(), x, z, stagedBufferDeleted);
+    }
+
+    public synchronized boolean releaseGpuBuffer(int x, int z, boolean bufferDeleted) {
+        requireOwnerThread();
+        return nativeReleaseGpuBuffer(requireHandle(), x, z, bufferDeleted);
+    }
+
+    public synchronized boolean recordRetiredGpuBytes(int bytes) {
+        requireOwnerThread();
+        return nativeRecordRetiredGpuBytes(requireHandle(), bytes);
+    }
+
+    public synchronized boolean releaseRetiredGpuBytes(int bytes) {
+        requireOwnerThread();
+        return nativeReleaseRetiredGpuBytes(requireHandle(), bytes);
+    }
+
+    public synchronized int oldestGpuChunk(int protectedX, int protectedZ, int[] positionOut) {
+        requireOwnerThread();
+        checkPosition(positionOut);
+        return nativeOldestGpuChunk(
+                requireHandle(), protectedX, protectedZ, positionOut);
+    }
+
+    public synchronized boolean markGpuChunkUsed(int x, int z, long frame) {
+        requireOwnerThread();
+        return nativeMarkGpuChunkUsed(requireHandle(), x, z, frame);
+    }
+
+    /** [active bytes, reserved bytes, retired bytes, residents, pending, retired count]. */
+    public synchronized int[] gpuMemoryStats() {
+        requireOwnerThread();
+        return nativeGpuMemoryStats(requireHandle());
+    }
+
+    /** Call after all handles from the previous EGL context have been discarded. */
+    public synchronized void resetGpuContext() {
+        requireOwnerThread();
+        nativeResetGpuContext(requireHandle());
     }
 
     /** Records a single observed GL draw-to-draw interval in nanoseconds. */
@@ -377,6 +443,17 @@ public final class NativeTerrainBridge implements AutoCloseable {
         }
     }
 
+    private static native int[] nativeGpuLimits();
+    private static native boolean nativeCanReserveGpuUpload(long handle, int x, int z, int bytes);
+    private static native boolean nativeReserveGpuUpload(long handle, int x, int z, int bytes);
+    private static native boolean nativeCancelGpuUpload(long handle, int x, int z, boolean stagedBufferDeleted);
+    private static native boolean nativeReleaseGpuBuffer(long handle, int x, int z, boolean bufferDeleted);
+    private static native boolean nativeRecordRetiredGpuBytes(long handle, int bytes);
+    private static native boolean nativeReleaseRetiredGpuBytes(long handle, int bytes);
+    private static native int nativeOldestGpuChunk(long handle, int protectedX, int protectedZ, int[] positionOut);
+    private static native boolean nativeMarkGpuChunkUsed(long handle, int x, int z, long frame);
+    private static native int[] nativeGpuMemoryStats(long handle);
+    private static native void nativeResetGpuContext(long handle);
     private static native long nativeCreate(long seed);
     private static native String nativeItemLabel(int presentationIndex);
     private static native String nativeShaderSource(int kind);
