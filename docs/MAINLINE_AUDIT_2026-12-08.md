@@ -201,3 +201,9 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - The latest renderer update moves GLES context initialization, depth-test enable, clear color, viewport validation/setup, and color/depth clearing behind Rust GLES entry points. Android now forwards GLSurfaceView callbacks rather than calling GLES directly for these operations.
 - Touch movement-zone ratio, dp radius, and tap threshold are now supplied by a Rust-owned `TouchGesturePolicy` JNI snapshot. Android retains pointer-ID capture and density conversion only; Rust owns look sensitivity and gameplay input mapping.
 - The JNI export for `nativeTouchGesturePolicy` was restored after a concurrent mainline renderer commit replaced the same engine source region. The latest source has been rechecked; its CI run remains pending.
+
+## HUD visibility policy follow-up — 2026-12-08
+
+- Extended the existing Rust `HudState` so opening/closing inventory and pause overlays also updates crosshair/hotbar visibility.
+- Added a stable Rust presentation bitfield and routed it through the existing gameplay snapshot. Android now applies the crosshair/hotbar visibility flags instead of deriving them from pause/inventory booleans.
+- Inventory/crafting rules and hotbar selection remain in the existing gameplay crate; Android remains responsible for rendering native views.
