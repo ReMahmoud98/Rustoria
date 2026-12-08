@@ -226,7 +226,14 @@ impl EntityManager {
                     report.removed = report.removed.saturating_add(1);
                     continue;
                 }
-                let damage = tick_entity(\n                    entity,\n                    world,\n                    player,\n                    dt,\n                    hostile_damage,\n                    self.simulation_tick,\n                );
+                let damage = tick_entity(
+                    entity,
+                    world,
+                    player,
+                    dt,
+                    hostile_damage,
+                    self.simulation_tick,
+                );
                 report.player_damage = report.player_damage.saturating_add(damage);
                 report.updated = report.updated.saturating_add(1);
                 if entity.health == 0 || !valid_position(entity.position) {
