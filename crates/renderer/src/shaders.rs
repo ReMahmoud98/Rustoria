@@ -1,5 +1,16 @@
 //! Rust-owned GLES2 shader sources for the Android renderer adapter.
 
+/// Stable built-in terrain shader interface shared by source and GLES program setup.
+pub const TERRAIN_POSITION_ATTRIBUTE: &str = "aPosition";
+pub const TERRAIN_COLOR_ATTRIBUTE: &str = "aColor";
+pub const TERRAIN_MVP_UNIFORM: &str = "uMvp";
+pub const TERRAIN_CHUNK_OFFSET_UNIFORM: &str = "uChunkOffset";
+pub const TERRAIN_POSITION_ATTRIBUTE_LOCATION: u32 = 0;
+pub const TERRAIN_COLOR_ATTRIBUTE_LOCATION: u32 = 1;
+
+/// Built-in target outline raster policy; GLES state is restored after drawing.
+pub const TARGET_OUTLINE_LINE_WIDTH: f32 = 2.0;
+
 /// Vertex shader for packed voxel chunk vertices.
 pub const TERRAIN_VERTEX_SHADER: &str = r#"
 attribute vec3 aPosition;
