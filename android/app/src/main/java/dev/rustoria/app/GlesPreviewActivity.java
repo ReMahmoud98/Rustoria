@@ -372,6 +372,12 @@ public final class GlesPreviewActivity extends Activity {
                     }
                 });
                 cell.setOnLongClickListener(view -> {
+                    if (selectedInventorySlot >= 0) {
+                        int previousSelection = selectedInventorySlot;
+                        inventoryViews[previousSelection].setBackground(
+                                previousSelection < NativeTerrainBridge.HOTBAR_SLOTS
+                                        ? selectedControlBackground() : controlBackground());
+                    }
                     selectedInventorySlot = -1;
                     surface.queueEvent(() -> {
                         if (renderer != null) renderer.moveInventoryIntoCrafting(slot);
@@ -416,6 +422,7 @@ public final class GlesPreviewActivity extends Activity {
         boolean inventoryOpen = (flags & 2) != 0;
         boolean crosshairVisible = (flags & 4) != 0;
         boolean hotbarVisible = (flags & 8) != 0;
+        if (!inventoryOpen) selectedInventorySlot = -1;
         runOnUiThread(() -> {
             for (int slot = 0; slot < NativeTerrainBridge.HOTBAR_SLOTS; slot++) {
                 hotbarViews[slot].setText(labels[slot]);
