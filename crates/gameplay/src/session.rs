@@ -1314,12 +1314,14 @@ mod tests {
         game.content_inventory_mut().unwrap().insert_registered(
             ContentKey::new("rustoria:stone_pickaxe").unwrap(), 1, &content.items,
         ).unwrap();
+        game.content_inventory_mut().unwrap().select_hotbar(1);
         assert_eq!(
             game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items),
             Ok(Block::IRON_ORE)
         );
         assert_eq!(world.get_block(1, 2, 4), Some(Block::AIR));
-        assert_eq!(game.content_inventory().unwrap().slot(1).unwrap().item.as_str(), "rustoria:raw_iron");
+        assert_eq!(game.content_inventory().unwrap().slot(2).unwrap().item.as_str(), "rustoria:raw_iron");
+        assert_eq!(game.content_inventory().unwrap().tool_durability(1), Some(130));
     }
 
     #[test]
