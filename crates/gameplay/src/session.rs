@@ -520,6 +520,11 @@ impl GameSession {
                 StableWorldSnapshotBuildError::Chunk { position, error } => {
                     AtomicSaveBuildError::StableChunk { position, error }
                 }
+                StableWorldSnapshotBuildError::TotalChunkBytesExceeded { found, maximum } => {
+                    AtomicSaveBuildError::World(
+                        rustoria_world::SnapshotBuildError::TotalChunkBytesExceeded { found, maximum },
+                    )
+                }
             },
         )?;
         let player = if let Some(inventory) = self.content_inventory.as_ref() {
@@ -554,6 +559,11 @@ impl GameSession {
                 }
                 StableWorldSnapshotBuildError::Chunk { position, error } => {
                     AtomicSaveBuildError::StableChunk { position, error }
+                }
+                StableWorldSnapshotBuildError::TotalChunkBytesExceeded { found, maximum } => {
+                    AtomicSaveBuildError::World(
+                        rustoria_world::SnapshotBuildError::TotalChunkBytesExceeded { found, maximum },
+                    )
                 }
             },
         )?;
@@ -596,6 +606,11 @@ impl GameSession {
                 }
                 StableWorldSnapshotBuildError::Chunk { position, error } => {
                     AtomicSaveBuildError::StableChunk { position, error }
+                }
+                StableWorldSnapshotBuildError::TotalChunkBytesExceeded { found, maximum } => {
+                    AtomicSaveBuildError::World(
+                        rustoria_world::SnapshotBuildError::TotalChunkBytesExceeded { found, maximum },
+                    )
                 }
             })?;
         snapshot.player = Some(
