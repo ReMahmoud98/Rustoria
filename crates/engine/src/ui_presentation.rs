@@ -1,0 +1,96 @@
+//! Rust-owned text presentation for the built-in HUD, inventory and crafting grid.
+
+use rustoria_content_registry::items::{base_presentation_label, CRAFTING_GRID_SLOTS};
+use rustoria_gameplay::inventory::{HOTBAR_SLOTS, INVENTORY_SLOTS};
+
+/// Formats one stable content index/count pair without exposing item rules to Android.
+fn format_item_stack(presentation_index: i32, count: i32, empty_label: &str) -> String {
+    if presentation_index <= 0 || count <= 0 {
+        return empty_label.to_owned();
+    }
+    let label = u16::try_from(presentation_index)
+        .ok()
+        .and_then(base_presentation_label)
+        .map(str::to_owned)
+        .unwrap_or_else(|| format!("#{presentation_index}"));
+    format!("{label}\n{count}")
+}
+
+/// Returns hotbar labels followed by the inventory-panel labels.
+pub fn format_hud_labels(state: &[i32]) -> Option<Vec<String>> {
+    if state.len() < INVENTORY_SLOTS * 2 + 2 {
+        return None;
+    }
+    let mut labels = Vec::with_capacity(HOTBAR_SLOTS + INVENTORY_SLOTS);
+    for slot in 0..HOTBAR_SLOTS {
+        let item = state[1 + slot * 2];
+        let count = state[2 + slot * 2];
+        labels.push(format_item_stack(item, count, &(slot + 1).to_string()));
+    }
+    for slot in 0..INVENTORY_SLOTS {
+        let item = state[1 + slot * 2];
+        let count = state[2 + slot * 2];
+        labels.push(format_item_stack(item, count, &(slot + 1).to_string()));
+    }
+    Some(labels)
+}
+
+/// Returns the crafting-cell labels followed by the recipe output label.
+pub fn format_crafting_labels(state: &[i32]) -> Option<Vec<String>> {
+    if state.len() < CRAFTING_GRID_SLOTS * 2 + 2 {
+        return None;
+    }
+    let mut labels = Vec::with_capacity(CRAFTING_GRID_SLOTS + 1);
+    for slot in 0..CRAFTING_GRID_SLOTS {
+        let item = state[slot * 2];
+        let count = state[slot * 2 + 1];
+        labels.push(format_item_stack(item, count, "·"));
+    }
+    labels.push(format_item_stack(
+        state[CRAFTING_GRID_SLOTS * 2],
+        state[CRAFTING_GRID_SLOTS * 2 + 1],
+        "OUTPUT",
+    ));
+    Some(labels)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hud_labels_format_stacks_and_empty_slot_numbers() {
+        let mut state = vec![0; INVENTORY_SLOTS * 2 + 2];
+        state[1] = 1;
+        state[2] = 3;
+        let labels = format_hud_labels(&state).unwrap();
+        assert_eq!(labels.len(), HOTBAR_SLOTS + INVENTORY_SLOTS);
+        assert_eq!(
+            labels[0],
+            format!("{}\n3", base_presentation_label(1).unwrap())
+        );
+        assert_eq!(labels[1], "2");
+        assert_eq!(labels[HOTBAR_SLOTS], "1");
+    }
+
+    #[test]
+    fn crafting_labels_keep_empty_cells_and_output_fallbacks() {
+        let mut state = vec![0; CRAFTING_GRID_SLOTS * 2 + 2];
+        state[0] = 1;
+        state[1] = 2;
+        let labels = format_crafting_labels(&state).unwrap();
+        assert_eq!(labels.len(), CRAFTING_GRID_SLOTS + 1);
+        assert_eq!(
+            labels[0],
+            format!("{}\n2", base_presentation_label(1).unwrap())
+        );
+        assert_eq!(labels[1], "·");
+        assert_eq!(labels[CRAFTING_GRID_SLOTS], "OUTPUT");
+    }
+
+    #[test]
+    fn presentation_rejects_truncated_state_buffers() {
+        assert!(format_hud_labels(&[0; 8]).is_none());
+        assert!(format_crafting_labels(&[0; 8]).is_none());
+    }
+}
