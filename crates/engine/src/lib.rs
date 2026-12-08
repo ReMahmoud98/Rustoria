@@ -1166,28 +1166,6 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGpuLimits
     output.into_raw()
 }
 
-/// Returns Rust-owned touch gesture defaults: movement-zone ratio, radius dp, tap threshold ratio.
-#[cfg(target_os = "android")]
-#[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTouchGesturePolicy(
-    mut env: JNIEnv,
-    _class: JClass,
-) -> jfloatArray {
-    let policy = rustoria_gameplay::controls::TouchGesturePolicy::default();
-    let values = [
-        policy.movement_zone_width_ratio,
-        policy.movement_radius_dp,
-        policy.tap_jump_threshold_ratio,
-    ];
-    let Ok(output) = env.new_float_array(values.len() as jint) else {
-        return std::ptr::null_mut();
-    };
-    if env.set_float_array_region(&output, 0, &values).is_err() {
-        return std::ptr::null_mut();
-    }
-    output.into_raw()
-}
-
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
@@ -2141,6 +2119,38 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDeleteTer
     program: jint,
 ) {
     let _ = rustoria_renderer::gles::delete_terrain_program(program);
+}
+
+/// Initializes renderer GLES state on the active Android context thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeInitializeGlesContext(
+    _env: JNIEnv,
+    _class: JClass,
+) {
+    rustoria_renderer::gles::initialize_context();
+}
+
+/// Updates the renderer viewport for the current Android surface dimensions.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeResizeGlesViewport(
+    _env: JNIEnv,
+    _class: JClass,
+    width: jint,
+    height: jint,
+) -> jboolean {
+    rustoria_renderer::gles::resize_viewport(width, height) as jboolean
+}
+
+/// Clears the current GLES color and depth targets for a new frame.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeClearGlesFrame(
+    _env: JNIEnv,
+    _class: JClass,
+) {
+    rustoria_renderer::gles::clear_frame();
 }
 
 /// Executes Rust-generated terrain draw commands on the active GLES context thread.

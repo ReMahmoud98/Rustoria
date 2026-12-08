@@ -19,6 +19,9 @@ const GL_TRIANGLES: u32 = 0x0004;
 const GL_LINES: u32 = 0x0001;
 const GL_LEQUAL: u32 = 0x0203;
 const GL_LESS: u32 = 0x0201;
+const GL_DEPTH_TEST: u32 = 0x0B71;
+const GL_COLOR_BUFFER_BIT: u32 = 0x4000;
+const GL_DEPTH_BUFFER_BIT: u32 = 0x0100;
 
 #[link(name = "GLESv2")]
 extern "C" {
@@ -57,6 +60,10 @@ extern "C" {
     fn glDrawArrays(mode: u32, first: i32, count: i32);
     fn glLineWidth(width: f32);
     fn glDepthFunc(function: u32);
+    fn glClearColor(red: f32, green: f32, blue: f32, alpha: f32);
+    fn glEnable(capability: u32);
+    fn glViewport(x: i32, y: i32, width: i32, height: i32);
+    fn glClear(mask: u32);
 }
 
 unsafe fn compile_shader(shader_type: u32, source: &str) -> Option<u32> {
@@ -381,4 +388,30 @@ pub fn draw_terrain_commands(
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         Some(draw_calls)
     }
+}
+
+
+/// Initializes the fixed GLES state required by the Rust terrain renderer.
+pub fn initialize_context() {
+    // SAFETY: called by JNI only after Android has made the EGL context current.
+    unsafe {
+        glClearColor(0.04, 0.06, 0.10, 1.0);
+        glEnable(GL_DEPTH_TEST);
+    }
+}
+
+/// Updates the GLES viewport for a valid Android surface size.
+pub fn resize_viewport(width: i32, height: i32) -> bool {
+    if width <= 0 || height <= 0 {
+        return false;
+    }
+    // SAFETY: called by JNI on the current GLES context thread.
+    unsafe { glViewport(0, 0, width, height) };
+    true
+}
+
+/// Clears the color and depth targets at the beginning of a rendered frame.
+pub fn clear_frame() {
+    // SAFETY: called by JNI on the current GLES context thread.
+    unsafe { glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT) };
 }

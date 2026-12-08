@@ -116,6 +116,18 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeBuildDrawCommands(matrix, candidates, output, count, statsOut) == 1;
     }
 
+    static void initializeGlesContext() {
+        nativeInitializeGlesContext();
+    }
+
+    static boolean resizeGlesViewport(int width, int height) {
+        return width > 0 && height > 0 && nativeResizeGlesViewport(width, height);
+    }
+
+    static void clearGlesFrame() {
+        nativeClearGlesFrame();
+    }
+
     /** Executes the Rust-planned terrain and target-outline draw list on the GLES thread. */
     static int drawTerrain(int program, int positionLocation, int colorLocation,
             int matrixLocation, int chunkOffsetLocation, float[] matrix,
@@ -502,6 +514,9 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native String nativeItemLabel(int presentationIndex);
     private static native int[] nativeCreateTerrainProgram();
     private static native void nativeDeleteTerrainProgram(int program);
+    private static native void nativeInitializeGlesContext();
+    private static native boolean nativeResizeGlesViewport(int width, int height);
+    private static native void nativeClearGlesFrame();
     private static native int nativeDrawTerrain(int program, int positionLocation, int colorLocation,
             int matrixLocation, int chunkOffsetLocation, float[] matrix,
             java.nio.ByteBuffer commands, int count, int outlineBuffer,

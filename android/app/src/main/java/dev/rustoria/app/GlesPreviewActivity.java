@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
-import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
 import android.view.Choreographer;
@@ -919,8 +918,7 @@ public final class GlesPreviewActivity extends Activity {
             outlineBufferId = 0;
             retiredBufferCount = 0;
             program = 0;
-            GLES20.glClearColor(0.04f, 0.06f, 0.10f, 1f);
-            GLES20.glEnable(GLES20.GL_DEPTH_TEST);
+            NativeTerrainBridge.initializeGlesContext();
 
             int[] programInfo = NativeTerrainBridge.createTerrainProgram();
             program = programInfo[0];
@@ -939,14 +937,14 @@ public final class GlesPreviewActivity extends Activity {
 
         @Override
         public void onSurfaceChanged(GL10 gl, int width, int height) {
-            GLES20.glViewport(0, 0, width, height);
+            NativeTerrainBridge.resizeGlesViewport(width, height);
             surfaceWidth = Math.max(1, width);
             surfaceHeight = Math.max(1, height);
         }
 
         @Override
         public void onDrawFrame(GL10 gl) {
-            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
+            NativeTerrainBridge.clearGlesFrame();
             if (program == 0) return;
             if (terrain == null) {
                 NativeTerrainBridge ready = pendingTerrain;
