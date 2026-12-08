@@ -32,6 +32,7 @@ public final class GlesPreviewActivity extends Activity {
     private TextView telemetry;
     private TextView[] hotbarViews;
     private TextView[] inventoryViews;
+    private int selectedInventorySlot = -1;
     private TextView[] craftingViews;
     private TextView craftingOutput;
     private LinearLayout hotbarContainer;
@@ -346,10 +347,26 @@ public final class GlesPreviewActivity extends Activity {
                 cellParams.setMargins(dp(NativeTerrainBridge.HUD_INVENTORY_CELL_GAP_DP), 0, dp(NativeTerrainBridge.HUD_INVENTORY_CELL_GAP_DP), 0);
                 row.addView(cell, cellParams);
                 inventoryViews[slot] = cell;
-                cell.setOnClickListener(view ->
+                cell.setOnClickListener(view -> {
+                    if (selectedInventorySlot < 0) {
+                        selectedInventorySlot = slot;
+                        return;
+                    }
+                    int sourceSlot = selectedInventorySlot;
+                    selectedInventorySlot = -1;
+                    if (sourceSlot != slot) {
                         surface.queueEvent(() -> {
-                            if (renderer != null) renderer.moveInventoryIntoCrafting(slot);
-                        }));
+                            if (renderer != null) renderer.swapInventorySlots(sourceSlot, slot);
+                        });
+                    }
+                });
+                cell.setOnLongClickListener(view -> {
+                    selectedInventorySlot = -1;
+                    surface.queueEvent(() -> {
+                        if (renderer != null) renderer.moveInventoryIntoCrafting(slot);
+                    });
+                    return true;
+                });
             }
         }
         inventoryPanel.setVisibility(View.GONE);
@@ -656,6 +673,14 @@ public final class GlesPreviewActivity extends Activity {
                     || inventorySlot >= NativeTerrainBridge.INVENTORY_SLOTS) return;
             if (terrain.moveInventoryToFirstCraftingSlot(inventorySlot)) {
                 craftingSink.accept(terrain.craftingState());
+            }
+        }
+
+        void swapInventorySlots(int first, int second) {
+            if (terrain != null && first >= 0 && second >= 0
+                    && first < NativeTerrainBridge.INVENTORY_SLOTS
+                    && second < NativeTerrainBridge.INVENTORY_SLOTS) {
+                terrain.swapInventorySlots(first, second);
             }
         }
 
