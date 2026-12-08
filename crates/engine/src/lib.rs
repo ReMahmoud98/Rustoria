@@ -1495,16 +1495,16 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCameraMat
         return 0;
     }
     let mut pose_values = [0.0_f32; 5];
-    if env.get_float_array_region(&pose, 0, &mut pose_values).is_err() {
+    if env
+        .get_float_array_region(&pose, 0, &mut pose_values)
+        .is_err()
+    {
         return 0;
     }
-    let Some(matrix) = rustoria_renderer::view_projection_matrix(
-        &pose_values,
-        width as u32,
-        height as u32,
-    ) else {
+    let Some(matrix) =
+        rustoria_renderer::view_projection_matrix(&pose_values, width as u32, height as u32)
+    else {
         return 0;
     };
-    env.set_float_array_region(&output, 0, &matrix)
-        .is_ok() as jboolean
+    env.set_float_array_region(&output, 0, &matrix).is_ok() as jboolean
 }
