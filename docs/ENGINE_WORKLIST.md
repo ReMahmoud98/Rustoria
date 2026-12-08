@@ -356,3 +356,10 @@ All feasible game and application behavior must be implemented in Rust. No new n
 
 
 - Rust owns legacy chunk filename parsing, coordinate validation, deterministic sorting, duplicate detection, and the 1,024-entry cap; JNI guards cover ARMv7 and x86_64.
+
+
+## Generation garbage collection — 2026-12-08
+
+- Rust owns cleanup planning and retains the committed generation plus its immediate predecessor.
+- Cleanup is invoked only after manifest publication; SAF deletion failures are best-effort and do not invalidate a successful save.
+- Provider enumeration is bounded at 8,192 candidate names; malformed names are ignored and duplicate candidate names fail closed.
