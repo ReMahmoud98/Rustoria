@@ -127,18 +127,37 @@ impl TerrainGenerator {
         if self.algorithm_version < FOURTH_TERRAIN_ALGORITHM_VERSION {
             return TerrainBiome::Plains;
         }
+        if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+            return self.biome_at_v5(world_x, world_z);
+        }
         let cell_x = world_x.div_euclid(96);
         let cell_z = world_z.div_euclid(96);
-        let hash = splitmix64(
-            self.seed
-                ^ (cell_x as u64).wrapping_mul(0x9E37_79B1_85EB_CA87)
-                ^ (cell_z as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F),
-        );
-        match hash % 10 {
-            0..=1 => TerrainBiome::Desert,
-            2..=5 => TerrainBiome::Forest,
-            _ => TerrainBiome::Plains,
+        let hash = biome_cell_hash(self.seed, i64::from(cell_x), i64::from(cell_z));
+        biome_from_hash(hash)
+    }
+
+    /// Uses jittered biome-cell centers to avoid the square, abrupt boundaries
+    /// retained by terrain v4. The nearest center owns each column.
+    fn biome_at_v5(&self, world_x: i32, world_z: i32) -> TerrainBiome {
+        const BIOME_CELL: i64 = 96;
+        let base_x = i64::from(world_x).div_euclid(BIOME_CELL);
+        let base_z = i64::from(world_z).div_euclid(BIOME_CELL);
+        let mut nearest: Option<(i64, i64, i64, u64)> = None;
+        for cell_z in base_z - 1..=base_z + 1 {
+            for cell_x in base_x - 1..=base_x + 1 {
+                let hash = biome_cell_hash(self.seed, cell_x, cell_z);
+                let center_x = cell_x * BIOME_CELL + 16 + ((hash >> 8) % 64) as i64;
+                let center_z = cell_z * BIOME_CELL + 16 + ((hash >> 16) % 64) as i64;
+                let dx = i64::from(world_x) - center_x;
+                let dz = i64::from(world_z) - center_z;
+                let distance = dx * dx + dz * dz;
+                let candidate = (distance, cell_z, cell_x, hash);
+                if nearest.is_none_or(|current| candidate < current) {
+                    nearest = Some(candidate);
+                }
+            }
         }
+        biome_from_hash(nearest.expect("the 3x3 biome neighborhood is non-empty").3)
     }
 
     /// Returns the deterministic surface height for an absolute world column.
@@ -567,6 +586,22 @@ impl TerrainGenerator {
             ^ z.wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
         let hashed = splitmix64(mixed);
         ((hashed >> 53) as i32) - 1024
+    }
+}
+
+fn biome_cell_hash(seed: u64, cell_x: i64, cell_z: i64) -> u64 {
+    splitmix64(
+        seed
+            ^ (cell_x as u64).wrapping_mul(0x9E37_79B1_85EB_CA87)
+            ^ (cell_z as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F),
+    )
+}
+
+fn biome_from_hash(hash: u64) -> TerrainBiome {
+    match hash % 10 {
+        0..=1 => TerrainBiome::Desert,
+        2..=5 => TerrainBiome::Forest,
+        _ => TerrainBiome::Plains,
     }
 }
 
