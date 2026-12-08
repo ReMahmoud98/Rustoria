@@ -12,6 +12,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private long handle;
     private Thread ownerThread;
     private final HashSet<Long> activeSaveTickets = new HashSet<>();
+    private final java.nio.ByteBuffer gameplayState = java.nio.ByteBuffer
+            .allocateDirect(67 * Float.BYTES).order(java.nio.ByteOrder.nativeOrder());
 
     static {
         System.loadLibrary("rustoria_engine");
@@ -36,6 +38,15 @@ public final class NativeTerrainBridge implements AutoCloseable {
         }
     }
 
+    /** Opens a stable-key built-in world, or creates a new Rust gameplay session. */
+    public NativeTerrainBridge(long seed, WorldDocumentStorage storage) {
+        if (storage == null) throw new IllegalArgumentException("storage must not be null");
+        handle = nativeCreateOrLoad(seed, storage);
+        if (handle == 0L) {
+            throw new IllegalStateException("Could not open or create the built-in Rust world session");
+        }
+    }
+
     /** Advances bounded terrain streaming and returns Rust's mesh-upload allowance. */
     public synchronized int tick(int centerChunkX, int centerChunkZ,
             long frameIntervalNanos, long targetFrameNanos) {
@@ -48,8 +59,13 @@ public final class NativeTerrainBridge implements AutoCloseable {
     public synchronized int nextMeshUploadInto(int[] positionOut, java.nio.ByteBuffer output) {
         requireOwnerThread();
         checkPosition(positionOut);
-        if (output == null || !output.isDirect() || output.capacity() < MAX_PACKED_MESH_BYTES_PER_CHUNK)
-            throw new IllegalArgumentException("output must be a direct buffer of at least " + MAX_PACKED_MESH_BYTES_PER_CHUNK + " bytes");
+        if (output == null || !output.isDirect() || output.isReadOnly()
+                || output.position() != 0
+                || output.limit() < MAX_PACKED_MESH_BYTES_PER_CHUNK
+                || output.capacity() < MAX_PACKED_MESH_BYTES_PER_CHUNK) {
+            throw new IllegalArgumentException("output must be cleared, writable, and direct with at least "
+                    + MAX_PACKED_MESH_BYTES_PER_CHUNK + " bytes remaining");
+        }
         return nativeNextMeshUploadInto(requireHandle(), positionOut, output);
     }
 
@@ -196,6 +212,85 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeCompleteSave(requireHandle(), ticket, succeeded);
     }
 
+    /** Advances built-in Rust gameplay and fills the reusable 67-float state buffer. */
+    public synchronized java.nio.ByteBuffer gameplayFrame(
+            float moveX, float moveY, float lookDx, float lookDy,
+            boolean jump, boolean mine, boolean place, boolean pausePressed,
+            boolean inventoryPressed, boolean resumePressed, int hotbarSlot,
+            float deltaSeconds) {
+        requireOwnerThread();
+        int result = nativeGameplayFrame(requireHandle(), moveX, moveY, lookDx, lookDy,
+                jump, mine, place, pausePressed, inventoryPressed, resumePressed,
+                hotbarSlot, deltaSeconds, gameplayState);
+        return result == 1 ? gameplayState : null;
+    }
+
+    public synchronized int[] craftingState() {
+        requireOwnerThread();
+        int[] state = nativeCraftingState(requireHandle());
+        return state != null && state.length == 20 ? state : new int[20];
+    }
+
+    public synchronized boolean moveInventoryToCrafting(int inventorySlot, int gridSlot, int amount) {
+        requireOwnerThread();
+        return nativeMoveInventoryToCrafting(requireHandle(), inventorySlot, gridSlot, amount) == 1;
+    }
+
+    public synchronized boolean returnCraftingSlot(int gridSlot) {
+        requireOwnerThread();
+        return nativeReturnCraftingSlot(requireHandle(), gridSlot) == 1;
+    }
+
+    public synchronized boolean returnAllCrafting() {
+        requireOwnerThread();
+        return nativeReturnAllCrafting(requireHandle()) == 1;
+    }
+
+    public synchronized boolean craftOne() {
+        requireOwnerThread();
+        return nativeCraftOne(requireHandle()) == 1;
+    }
+
+    public synchronized int moveInventoryStack(int from, int to) {
+        requireOwnerThread();
+        return nativeMoveInventoryStack(requireHandle(), from, to);
+    }
+
+    public synchronized boolean splitInventoryStack(int from, int to, int amount) {
+        requireOwnerThread();
+        return nativeSplitInventoryStack(requireHandle(), from, to, amount) == 1;
+    }
+
+    public synchronized boolean swapInventorySlots(int first, int second) {
+        requireOwnerThread();
+        return nativeSwapInventorySlots(requireHandle(), first, second) == 1;
+    }
+
+    /** Captures immutable world, chunk, and player bytes on the engine owner thread. */
+    public synchronized long prepareGameplaySave() {
+        requireOwnerThread();
+        long ticket = nativePrepareGameplaySave(requireHandle());
+        if (ticket <= 0L || !activeSaveTickets.add(ticket)) {
+            throw new IllegalStateException("Could not prepare a unique gameplay save ticket");
+        }
+        return ticket;
+    }
+
+    /** Called only by the bounded background SAF writer, never by the GL thread. */
+    static boolean commitGameplaySaveSnapshot(long ticket, WorldDocumentStorage storage) {
+        return ticket > 0L && storage != null
+                && nativeCommitGameplaySaveSnapshot(ticket, storage) > 0L;
+    }
+
+    /** Completes the immutable gameplay save on the same owner thread that advances frames.
+     * Returns 0 on failure, 1 on success, or 2 when gameplay advanced and another save is needed.
+     */
+    public synchronized int completeGameplaySave(long ticket, boolean succeeded) {
+        requireOwnerThread();
+        if (!activeSaveTickets.remove(ticket)) return 0;
+        return nativeCompleteGameplaySave(requireHandle(), ticket, succeeded);
+    }
+
     private static void checkPosition(int[] positionOut) {
         if (positionOut == null || positionOut.length < 2)
             throw new IllegalArgumentException("positionOut must contain chunk X and Z");
@@ -229,6 +324,23 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static native long nativeCreate(long seed);
+    private static native long nativeCreateOrLoad(long seed, WorldDocumentStorage storage);
+    private static native int nativeGameplayFrame(long handle, float moveX, float moveY,
+            float lookDx, float lookDy, boolean jump, boolean mine, boolean place,
+            boolean pausePressed, boolean inventoryPressed, boolean resumePressed,
+            int hotbarSlot, float deltaSeconds, java.nio.ByteBuffer stateOutput);
+    private static native int[] nativeCraftingState(long handle);
+    private static native int nativeMoveInventoryToCrafting(long handle, int inventorySlot, int gridSlot, int amount);
+    private static native int nativeReturnCraftingSlot(long handle, int gridSlot);
+    private static native int nativeReturnAllCrafting(long handle);
+    private static native int nativeCraftOne(long handle);
+    private static native int nativeMoveInventoryStack(long handle, int from, int to);
+    private static native int nativeSplitInventoryStack(long handle, int from, int to, int amount);
+    private static native int nativeSwapInventorySlots(long handle, int first, int second);
+    private static native long nativePrepareGameplaySave(long handle);
+    private static native long nativeCommitGameplaySaveSnapshot(long ticket, WorldDocumentStorage storage);
+    private static native int nativeCompleteGameplaySave(long handle, long ticket, boolean succeeded);
+
     private static native long nativeCreateFromStorage(WorldDocumentStorage storage, long seed);
     private static native void nativeDestroy(long handle);
     private static native boolean nativeSetPlayerViewRotation(long handle, float yawDegrees, float pitchDegrees);
