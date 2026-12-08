@@ -9,6 +9,7 @@ use crate::{
     WORLD_MANIFEST_TRAILER_SIZE, WORLD_MANIFEST_V1_HEADER_SIZE,
 };
 
+pub const MAX_LEGACY_CHUNK_LISTING_ENTRIES: usize = 1_024;
 pub const MAX_WORLD_METADATA_FILE_BYTES: usize = 512;
 pub const MAX_WORLD_CHUNK_FILE_BYTES: usize = crate::chunk_codec::MAX_STABLE_CHUNK_ENCODED_SIZE;
 pub const MAX_WORLD_MANIFEST_FILE_BYTES: usize = WORLD_MANIFEST_HEADER_SIZE
@@ -71,6 +72,63 @@ fn valid_generation(value: &str) -> bool {
             .is_ok_and(|generation| generation > 0 && generation <= i64::MAX as u64)
 }
 
+/// Parses and sorts legacy chunk coordinates from SAF display names.
+pub fn legacy_chunk_coordinates(
+    names: Vec<String>,
+) -> Result<Vec<(i32, i32)>, LegacyChunkListingError> {
+    if names.len() > MAX_LEGACY_CHUNK_LISTING_ENTRIES {
+        return Err(LegacyChunkListingError::TooManyEntries);
+    }
+    let mut coordinates = Vec::with_capacity(names.len());
+    for name in names {
+        if let Some(position) = parse_legacy_chunk_coordinates(&name)? {
+            coordinates.push(position);
+        }
+    }
+    coordinates.sort_unstable();
+    if coordinates.windows(2).any(|pair| pair[0] == pair[1]) {
+        return Err(LegacyChunkListingError::DuplicateCoordinates);
+    }
+    Ok(coordinates)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LegacyChunkListingError {
+    TooManyEntries,
+    InvalidCoordinates,
+    DuplicateCoordinates,
+}
+
+fn parse_legacy_chunk_coordinates(
+    name: &str,
+) -> Result<Option<(i32, i32)>, LegacyChunkListingError> {
+    let Some(value) = name.strip_prefix("chunk_") else {
+        return Ok(None);
+    };
+    let Some(value) = value.strip_suffix(".rstc") else {
+        return Ok(None);
+    };
+    let mut parts = value.split('_');
+    let (Some(x), Some(z), None) = (parts.next(), parts.next(), parts.next()) else {
+        return Ok(None);
+    };
+    if !integer_token(x) || !integer_token(z) {
+        return Ok(None);
+    }
+    let x = x
+        .parse::<i32>()
+        .map_err(|_| LegacyChunkListingError::InvalidCoordinates)?;
+    let z = z
+        .parse::<i32>()
+        .map_err(|_| LegacyChunkListingError::InvalidCoordinates)?;
+    Ok(Some((x, z)))
+}
+
+fn integer_token(value: &str) -> bool {
+    let digits = value.strip_prefix('-').unwrap_or(value);
+    !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+}
+
 fn valid_chunk_coordinates(value: &str, suffix: &str) -> bool {
     let Some(coordinates) = value.strip_suffix(suffix) else {
         return false;
@@ -122,6 +180,42 @@ mod tests {
         assert_eq!(
             world_file_size_bounds("g17_chunk_-8_5.rstc"),
             Some((LEGACY_CHUNK_ENCODED_SIZE, MAX_WORLD_CHUNK_FILE_BYTES))
+        );
+    }
+
+    #[test]
+    fn legacy_chunk_listing_filters_sorts_and_rejects_duplicates_or_overflow() {
+        use super::{
+            legacy_chunk_coordinates, LegacyChunkListingError,
+            MAX_LEGACY_CHUNK_LISTING_ENTRIES,
+        };
+
+        let sorted = legacy_chunk_coordinates(vec![
+            "chunk_4_-2.rstc".to_owned(),
+            "unrelated.txt".to_owned(),
+            "chunk_-1_3.rstc".to_owned(),
+            "chunk_invalid.rstc".to_owned(),
+        ])
+        .unwrap();
+        assert_eq!(sorted, [(-1, 3), (4, -2)]);
+
+        assert_eq!(
+            legacy_chunk_coordinates(vec![
+                "chunk_1_2.rstc".to_owned(),
+                "chunk_01_2.rstc".to_owned(),
+            ]),
+            Err(LegacyChunkListingError::DuplicateCoordinates)
+        );
+        assert_eq!(
+            legacy_chunk_coordinates(vec!["chunk_2147483648_0.rstc".to_owned()]),
+            Err(LegacyChunkListingError::InvalidCoordinates)
+        );
+        assert_eq!(
+            legacy_chunk_coordinates(vec![
+                "chunk_0_0.rstc".to_owned();
+                MAX_LEGACY_CHUNK_LISTING_ENTRIES + 1
+            ]),
+            Err(LegacyChunkListingError::TooManyEntries)
         );
     }
 
