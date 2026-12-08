@@ -254,6 +254,7 @@ fn tick_entity(
     player: PlayerState,
     dt: f32,
     hostile_damage_permille: u16,
+    simulation_tick: u64,
 ) -> u16 {
     let dx = player.position.x - entity.position.x;
     let dz = player.position.z - entity.position.z;
@@ -273,7 +274,8 @@ fn tick_entity(
         if entity.wander_timer <= 0.0 {
             let bits = mix64(
                 entity.id.0
-                    ^ (entity.wander_timer.to_bits() as u64).rotate_left(11)
+                    ^ simulation_tick.rotate_left(11)
+                    ^ (entity.wander_timer.to_bits() as u64).rotate_left(23)
                     ^ entity.position.x.to_bits() as u64
                     ^ (entity.position.z.to_bits() as u64).rotate_left(29),
             );
