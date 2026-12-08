@@ -144,7 +144,9 @@ public final class GlesPreviewActivity extends Activity {
 
     @Override
     protected void onDestroy() {
-        if (surface != null && renderer != null) surface.queueEvent(renderer::release);
+        // Renderer shutdown is queued before GLSurfaceView is paused in
+        // onPause(). Queueing work here is too late: its GL thread may already
+        // be asleep and never deliver the final save-ticket completion.
         super.onDestroy();
     }
 
@@ -153,7 +155,13 @@ public final class GlesPreviewActivity extends Activity {
         framePumpActive = false;
         Choreographer.getInstance().removeFrameCallback(framePump);
         if (surface != null) {
-            if (renderer != null) surface.queueEvent(renderer::pauseSession);
+            if (renderer != null) {
+                boolean closeRenderer = isFinishing() || isChangingConfigurations();
+                surface.queueEvent(() -> {
+                    if (closeRenderer) renderer.release();
+                    else renderer.pauseSession();
+                });
+            }
             surface.onPause();
         }
         super.onPause();
@@ -326,6 +334,11 @@ public final class GlesPreviewActivity extends Activity {
 
         /** Runs on the GL thread before GLSurfaceView pauses its context. */
         void pauseSession() {
+            // Do not carry held controls or wall-clock time across backgrounding.
+            setMoveInput(0f, 0f);
+            jumpRequested = false;
+            simulationAccumulatorNanos = 0L;
+            lastSimulationNanos = 0L;
             requestSave(1);
             // Keep the authoritative Rust world session alive across EGL loss.
             // Release native upload ownership before discarding context objects.
@@ -398,6 +411,10 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         void release() {
+            setMoveInput(0f, 0f);
+            jumpRequested = false;
+            simulationAccumulatorNanos = 0L;
+            lastSimulationNanos = 0L;
             requestSave(2);
             disposed = true;
             saveWorker.close();
