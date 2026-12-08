@@ -23,12 +23,11 @@ use rustoria_world::{
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
     TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
-    MAX_PACKED_MESH_BYTES_PER_CHUNK,
 };
 
 /// Native mobile world-residency cap.
 pub const MAX_MOBILE_LOADED_CHUNKS: usize = 96;
-use rustoria_renderer::{GpuMemoryBudget, GpuMemoryStats, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS, MAX_RETIRED_GPU_BUFFERS};
+pub use rustoria_renderer::{GpuMemoryBudget, GpuMemoryStats, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS, MAX_RETIRED_GPU_BUFFERS};
 const MAX_PENDING_GPU_REMOVALS: usize = MAX_GPU_RESIDENT_CHUNKS;
 
 /// Immutable payload and scheduler ticket for one background save.

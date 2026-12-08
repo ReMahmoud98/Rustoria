@@ -283,7 +283,7 @@ mod tests {
         let mut budget = GpuMemoryBudget::new();
         let chunk = position(4);
         assert!(budget.reserve_upload(chunk, 64));
-        assert_eq!(budget.commit_upload(chunk, 1), None);
+        assert!(budget.commit_upload(chunk, 1));
         assert!(budget.add_retired_bytes(32));
         budget.reset_context();
         assert_eq!(budget.stats(), GpuMemoryStats::default());
