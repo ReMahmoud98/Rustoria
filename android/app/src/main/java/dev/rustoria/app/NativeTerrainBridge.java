@@ -270,7 +270,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     public synchronized long prepareGameplaySave() {
         requireOwnerThread();
         long ticket = nativePrepareGameplaySave(requireHandle());
-        if (ticket <= 0L || !activeSaveTickets.add(ticket)) {
+        if (ticket == 0L || !activeSaveTickets.add(ticket)) {
             throw new IllegalStateException("Could not prepare a unique gameplay save ticket");
         }
         return ticket;
@@ -278,7 +278,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     /** Called only by the bounded background SAF writer, never by the GL thread. */
     static boolean commitGameplaySaveSnapshot(long ticket, WorldDocumentStorage storage) {
-        return ticket > 0L && storage != null
+        return ticket != 0L && storage != null
                 && nativeCommitGameplaySaveSnapshot(ticket, storage) > 0L;
     }
 
