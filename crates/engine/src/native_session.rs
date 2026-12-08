@@ -111,7 +111,7 @@ impl NativeTerrainSession {
 
     /// Opens a native terrain view over an already loaded authoritative session.
     /// The runtime owns that single session; no second World is created.
-    pub fn from_session(session: WorldSession) -> Self {
+    pub fn from_session(session: WorldSession) -> Result<Self, crate::TerrainRestoreError> {
         let settings = PerformanceSettings::default();
         let config = StreamingConfig {
             view_distance_chunks: settings.render_distance_chunks,
@@ -192,12 +192,16 @@ impl NativeTerrainSession {
             *gameplay.survival_mut() = survival;
         }
 
-        let runtime = TerrainRuntime::from_session(session, config, settings.mesh_budget_per_tick);
+        let runtime = TerrainRuntime::from_session_with_restore(
+            session,
+            config,
+            settings.mesh_budget_per_tick,
+        )?;
         let mut native = Self::from_runtime(runtime, config);
         native.gameplay = GameplayController::new(gameplay);
         native.content = content;
         native.metadata = metadata;
-        native
+        Ok(native)
     }
 
     fn from_runtime(mut runtime: TerrainRuntime, config: StreamingConfig) -> Self {
