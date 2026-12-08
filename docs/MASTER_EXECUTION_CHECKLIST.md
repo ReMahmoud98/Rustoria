@@ -448,3 +448,11 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 
 - [x] Corrected a Clippy `assertions_on_constants` failure in the new shader contract test by routing value checks through test helpers.
 - [ ] Confirm the complete CI run for the corrected source commit `eb0778333c422ebc8ba680caaab13909f3d8a62a`; the immediately preceding run [48096502710](https://github.com/ReMahmoud98/Rustoria/actions/runs/48096502710) failed Clippy on the constant assertion before this correction.
+
+
+## Touch policy follow-up — 2026-12-08
+
+- [x] Remove Android-side look sensitivity multiplication; forward raw pointer deltas.
+- [x] Keep equivalent default sensitivity and invalid-value fallback in Rust `TouchSettings`; cover the mapped value with a regression test.
+- [ ] Move remaining gesture thresholds/zone geometry into Rust policy while retaining Android pointer capture and density conversion.
+- [ ] Confirm CI after the shader and touch policy changes.
