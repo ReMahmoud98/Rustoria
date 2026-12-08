@@ -183,7 +183,10 @@ impl WorldSession {
             let legacy_metadata = storage
                 .read(WorldFile::Metadata)
                 .map_err(WorldSessionOpenError::Transaction)?;
-            if legacy_metadata.is_some() {
+            let legacy_chunks = storage
+                .list_chunks()
+                .map_err(WorldSessionOpenError::Transaction)?;
+            if legacy_metadata.is_some() || !legacy_chunks.is_empty() {
                 let (metadata, world) = crate::persistence::load_world_inner(storage)
                     .map_err(WorldSessionOpenError::LegacyLoad)?;
                 Ok(Self {
