@@ -1230,8 +1230,7 @@ public final class GlesPreviewActivity extends Activity {
                 if (evictedThisFrame.contains(key)) continue;
                 GpuChunk existing = chunks.get(key);
                 int previousBytes = existing == null ? 0 : existing.bytes;
-                if (retiredBufferCount > 0
-                        || !ensureGpuCapacity(packedLength, chunkX, chunkZ)
+                if (!ensureGpuCapacity(packedLength, chunkX, chunkZ)
                         || !terrain.reserveGpuUpload(chunkX, chunkZ, packedLength)) {
                     break;
                 }
@@ -1375,7 +1374,6 @@ public final class GlesPreviewActivity extends Activity {
         /** Rust owns the byte/count budget and chooses the LRU resident to evict. */
         private boolean ensureGpuCapacity(int additionalBytes, int protectedX, int protectedZ) {
             while (!terrain.canReserveGpuUpload(protectedX, protectedZ, additionalBytes)) {
-                if (retiredBufferCount > 0) return false;
                 int eviction = terrain.oldestGpuChunk(protectedX, protectedZ, positionScratch);
                 if (eviction <= 0) return false;
                 long oldestKey = chunkKey(positionScratch[0], positionScratch[1]);

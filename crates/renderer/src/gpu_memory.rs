@@ -176,6 +176,9 @@ impl GpuMemoryBudget {
     /// Returns the least-recently-used active allocation, excluding a buffer
     /// that is currently being transactionally replaced.
     pub fn oldest_evictable(&self, protected: ChunkPosition) -> Option<ChunkPosition> {
+        if self.retired_buffers != 0 {
+            return None;
+        }
         self.active
             .iter()
             .filter(|(position, _)| **position != protected)
