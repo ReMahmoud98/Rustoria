@@ -321,6 +321,53 @@ pub fn map_touch_frame(frame: TouchFrame, settings: TouchSettings) -> MappedInpu
     }
 }
 
+/// One frame of pressed gameplay HUD actions consumed by the Rust simulation.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HudActionFrame {
+    pub jump_held: bool,
+    pub mine_held: bool,
+    pub place_held: bool,
+    pub pause_pressed: bool,
+    pub inventory_pressed: bool,
+    pub resume_pressed: bool,
+}
+
+/// Stateful action latch shared by Android's touch adapter and the Rust frame loop.
+/// IDs are stable and match the Rust-owned HUD action descriptors.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct HudActionState {
+    frame: HudActionFrame,
+}
+
+impl HudActionState {
+    pub fn set_action(&mut self, action_id: i32, pressed: bool) -> bool {
+        match action_id {
+            0 => self.frame.jump_held = pressed,
+            1 => self.frame.mine_held = pressed,
+            2 => self.frame.place_held = pressed,
+            3 if pressed => self.frame.pause_pressed = true,
+            4 if pressed => self.frame.inventory_pressed = true,
+            5 if pressed => self.frame.resume_pressed = true,
+            3..=5 => {}
+            _ => return false,
+        }
+        true
+    }
+
+    /// Returns held states and consumes one-shot overlay actions exactly once.
+    pub fn take_frame(&mut self) -> HudActionFrame {
+        let frame = self.frame;
+        self.frame.pause_pressed = false;
+        self.frame.inventory_pressed = false;
+        self.frame.resume_pressed = false;
+        frame
+    }
+
+    pub fn reset(&mut self) {
+        self.frame = HudActionFrame::default();
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct HudState {
     pub inventory_open: bool,
@@ -522,6 +569,27 @@ mod tests {
         assert_eq!(output, TouchGestureOutput::default());
         let output = tracker.handle_event(TouchGestureAction::Up, 7, 500.0, 1.0, &pointer, policy);
         assert!(!output.jump_pressed);
+    }
+
+    #[test]
+    fn hud_action_state_latches_holds_and_consumes_overlay_pulses_once() {
+        let mut actions = HudActionState::default();
+        assert!(actions.set_action(0, true));
+        assert!(actions.set_action(1, true));
+        assert!(actions.set_action(3, true));
+        assert!(actions.set_action(4, true));
+        assert!(actions.set_action(5, true));
+        let first = actions.take_frame();
+        assert!(first.jump_held && first.mine_held);
+        assert!(first.pause_pressed && first.inventory_pressed && first.resume_pressed);
+        let second = actions.take_frame();
+        assert!(second.jump_held && second.mine_held);
+        assert!(!second.pause_pressed && !second.inventory_pressed && !second.resume_pressed);
+        assert!(actions.set_action(0, false));
+        assert!(actions.set_action(1, false));
+        assert!(!actions.take_frame().jump_held);
+        assert!(!actions.take_frame().mine_held);
+        assert!(!actions.set_action(99, true));
     }
 
     #[test]
