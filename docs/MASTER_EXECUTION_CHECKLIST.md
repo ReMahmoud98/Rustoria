@@ -369,3 +369,10 @@ Detailed findings and remaining risks: `docs/MAINLINE_AUDIT_2026-12-08.md`.
 
 
 - [x] Moved legacy chunk filename parsing, signed-coordinate validation, sorting, duplicate detection and listing bounds into Rust; Android SAF now only enumerates and forwards bounded candidate names.
+
+
+## Safe generation cleanup — 2026-12-08
+
+- [x] Added bounded Rust generation cleanup planning with current/previous generation retention and malformed-name rejection.
+- [x] Wired best-effort cleanup after successful manifest publication through Android SAF; added Rust tests and SAF integration coverage.
+- [ ] Run the opt-in emulator workflow to execute the SAF cleanup integration test.
