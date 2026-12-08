@@ -153,7 +153,13 @@ impl NativeTerrainSession {
             let Some(definition) = rustoria_world::item_definition(stack.item) else {
                 continue;
             };
-            let Ok(key) = ContentKey::new(format!("rustoria:{}", definition.key)) else {
+            let stable_name = match stack.item {
+                rustoria_world::ItemId::OAK_LOG => "log",
+                rustoria_world::ItemId::OAK_PLANKS => "planks",
+                rustoria_world::ItemId::OAK_LEAVES => "leaves",
+                _ => definition.key,
+            };
+            let Ok(key) = ContentKey::new(format!("rustoria:{stable_name}")) else {
                 continue;
             };
             let Some(item) = content.items.item(&key) else {
