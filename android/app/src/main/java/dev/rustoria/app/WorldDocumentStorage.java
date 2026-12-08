@@ -63,7 +63,7 @@ final class WorldDocumentStorage {
 
     WorldDocumentStorage(Context context, Uri selectedTree, String worldId)
             throws IOException {
-        if (worldId == null || !worldId.matches("[A-Za-z0-9_-]{1,48}")) {
+        if (!NativeTerrainBridge.nativeIsValidWorldId(worldId)) {
             throw new IOException("World ID must contain 1-48 letters, numbers, '_' or '-'.");
         }
         resolver = context.getContentResolver();
@@ -378,6 +378,9 @@ final class WorldDocumentStorage {
         if ("world.manifest".equals(name)) return MAX_MANIFEST_FILE_BYTES;
         if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
             return MAX_WORLD_METADATA_BYTES;
+        }
+        if (GENERATION_PLAYER_NAME.matcher(name).matches()) {
+            return MAX_PLAYER_SNAPSHOT_BYTES;
         }
         if (CHUNK_NAME.matcher(name).matches()
                 || GENERATION_CHUNK_NAME.matcher(name).matches()) {
