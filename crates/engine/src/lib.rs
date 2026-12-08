@@ -409,7 +409,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeObsoleteG
     _class: JClass<'local>,
     names: JObjectArray<'local>,
     committed_generation: jni::sys::jlong,
-) -> JObjectArray<'local> {
+) -> jni::sys::jobjectArray {
     if names.is_null() || committed_generation <= 0 {
         return std::ptr::null_mut();
     }
