@@ -12,7 +12,7 @@ pub const CRAFTING_GRID_SLOTS: usize = 9;
 pub const CRAFTING_INVENTORY_SLOTS: usize = 27;
 
 /// Frozen one-based base-game HUD identities. Never reorder or reuse these
-/// indices: Android's compact HUD maps them to short labels, while saves keep
+/// indices: the Rust-owned HUD maps them to short labels, while saves keep
 /// stable namespaced keys and never persist these presentation values.
 pub const BASE_PRESENTATION_ITEM_KEYS: [&str; 18] = [
     "rustoria:bedrock",
@@ -35,6 +35,34 @@ pub const BASE_PRESENTATION_ITEM_KEYS: [&str; 18] = [
     "rustoria:apple",
     "rustoria:bread",
 ];
+
+/// Compact, Rust-owned HUD labels matching the frozen one-based presentation IDs.
+pub const BASE_PRESENTATION_ITEM_LABELS: [&str; 18] = [
+    "BED",
+    "COAL",
+    "DIRT",
+    "GRASS",
+    "IRON",
+    "LEAF",
+    "LOG",
+    "PLANK",
+    "SAND",
+    "STICK",
+    "STONE",
+    "RAW COAL",
+    "RAW IRON",
+    "IRON PICK",
+    "STONE PICK",
+    "WOOD PICK",
+    "APPLE",
+    "BREAD",
+];
+
+/// Resolves a built-in HUD label. Zero is reserved for an empty slot.
+pub fn base_presentation_label(index: u16) -> Option<&'static str> {
+    let offset = usize::from(index.checked_sub(1)?);
+    BASE_PRESENTATION_ITEM_LABELS.get(offset).copied()
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ItemDefinition {
@@ -1244,5 +1272,23 @@ mod tests {
             registry.register_recipe(recipe),
             Err(ItemRegistryError::UnknownItem)
         );
+    }
+}
+
+#[cfg(test)]
+mod presentation_label_tests {
+    use super::*;
+
+    #[test]
+    fn built_in_labels_match_the_frozen_presentation_indices() {
+        assert_eq!(
+            BASE_PRESENTATION_ITEM_KEYS.len(),
+            BASE_PRESENTATION_ITEM_LABELS.len()
+        );
+        for (offset, label) in BASE_PRESENTATION_ITEM_LABELS.iter().enumerate() {
+            assert_eq!(base_presentation_label((offset + 1) as u16), Some(*label));
+        }
+        assert_eq!(base_presentation_label(0), None);
+        assert_eq!(base_presentation_label(19), None);
     }
 }
