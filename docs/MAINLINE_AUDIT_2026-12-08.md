@@ -302,3 +302,10 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Kept the v4 ore placement algorithm unchanged for worlds pinned to terrain v4.
 - Updated world metadata validation to accept the explicit terrain v4 compatibility version as well as current terrain v5. The binary metadata format and save layout are unchanged.
 - Added metadata round-trip coverage for both terrain versions. Tests and CI remain deferred.
+
+## Terrain v5 tree structure variation — 2026-12-08
+
+- Added seed-derived 4–6 block oak trunk heights and matching canopy placement to the current terrain generator.
+- Preserved terrain v4's four-block trunks, three canopy layers, and previous upper-world placement cutoff to avoid changing existing v4 worlds.
+- Kept the established biome density behavior: forest trees are more common than plains trees, and deserts remain treeless.
+- Added regression coverage for the v4 height invariant and the complete v5 height range. No tests or CI were run as part of this implementation batch.
