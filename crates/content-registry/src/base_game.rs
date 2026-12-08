@@ -194,6 +194,25 @@ mod tests {
     }
 
     #[test]
+    fn base_game_creature_drop_tables_are_registered_and_bounded() {
+        let mut registry = ItemRegistry::new();
+        register_base_game_items(&mut registry).unwrap();
+        assert_eq!(registry.drops_for_entity(&key("cow")).len(), 2);
+        assert_eq!(registry.drops_for_entity(&key("sheep")).len(), 2);
+        assert_eq!(registry.drops_for_entity(&key("zombie")).len(), 1);
+        assert_eq!(
+            registry.drops_for_entity(&key("cow"))[0].item.as_str(),
+            "rustoria:leather"
+        );
+        assert!(registry
+            .drops_for_entity(&key("cow"))
+            .iter()
+            .all(|drop| drop.min_count > 0
+                && drop.max_count >= drop.min_count
+                && drop.chance_permille <= 1_000));
+    }
+
+    #[test]
     fn pickaxe_recipes_resolve_to_non_stackable_tools_with_tiered_stats() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
@@ -307,7 +326,7 @@ mod catalogue_tests {
     fn complete_base_catalogue_has_resolved_textures_and_stable_content() {
         let content = BaseGameContent::new();
         assert_eq!(content.blocks.len(), 10);
-        assert_eq!(content.materials.texture_count(), 16);
+        assert_eq!(content.materials.texture_count(), 21);
         assert_eq!(content.materials.material_count(), 9);
         assert_eq!(content.items.item_count(), 23);
         assert_eq!(content.items.recipe_count(), 5);
