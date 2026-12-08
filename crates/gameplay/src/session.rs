@@ -1970,4 +1970,24 @@ mod tests {
         assert!(game.entities().is_empty());
     }
 
+    #[test]
+    fn player_look_attack_targets_and_damages_creature_in_session() {
+        let mut game = session();
+        let id = game
+            .spawn_entity(EntityKind::Cow, Vec3::new(1.5, 2.0, 4.5))
+            .unwrap();
+
+        assert_eq!(
+            game.attack_target_entity(6.0, 4, 3.0, 1.5),
+            Some((id, 6))
+        );
+        let target = game
+            .entities()
+            .snapshots()
+            .find(|entity| entity.id == id)
+            .unwrap();
+        assert!(target.velocity.z > 0.0);
+        assert_eq!(target.health, 6);
+    }
+
 }
