@@ -214,7 +214,7 @@ mod tests {
     fn base_game_items_and_recipes_are_registered_deterministically() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
-        assert_eq!(registry.item_count(), 16);
+        assert_eq!(registry.item_count(), 18);
         assert_eq!(registry.recipe_count(), 5);
         assert!(registry.recipe(&key("recipe_planks_from_log")).is_some());
         assert!(registry.recipe(&key("recipe_sticks_from_planks")).is_some());
@@ -295,9 +295,9 @@ mod catalogue_tests {
     fn complete_base_catalogue_has_resolved_textures_and_stable_content() {
         let content = BaseGameContent::new();
         assert_eq!(content.blocks.len(), 10);
-        assert_eq!(content.materials.texture_count(), 14);
+        assert_eq!(content.materials.texture_count(), 16);
         assert_eq!(content.materials.material_count(), 9);
-        assert_eq!(content.items.item_count(), 16);
+        assert_eq!(content.items.item_count(), 18);
         assert_eq!(content.items.recipe_count(), 5);
         for (_, item) in content.items.items() {
             assert!(content.materials.atlas_region(&item.texture_key).is_some());
@@ -306,7 +306,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 4;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 5;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
