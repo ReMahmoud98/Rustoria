@@ -19,10 +19,10 @@ This is an audit of the current tree, not a claim that migration is complete.
 
 | File | Current responsibility | Target |
 | --- | --- | --- |
-| `GlesPreviewActivity.java` | Android lifecycle and Choreographer callbacks, but also in-game touch controls, hotbar/inventory/pause Views, HUD presentation, frame interval estimation, view/projection matrices, frustum culling, GLES shader setup, VBO uploads/deletion, and draw calls | Reduce to Android surface/lifecycle/input forwarding. Move game UI, renderer, math, GPU resource policy, and drawing into Rust |
-| `MainActivity.java` | Android Activity shell and SAF selection/status, but also constructs home, drawer, and section UI | Keep Android bootstrap and SAF operations; move game-facing menus and navigation presentation to Rust |
-| `TerrainFrustum.java` | Pure frustum plane extraction and sphere visibility math | Move to Rust renderer with unit tests |
-| `FramePacing.java` | Pure frame interval estimation | Move to Rust engine with unit tests; Java should only forward Choreographer timing observations |
+| `GlesPreviewActivity.java` | Android lifecycle and Choreographer callbacks, but still handles in-game touch controls, hotbar/inventory/pause Views, HUD presentation, view/projection matrices, GLES shader setup, VBO uploads/deletion, and draw calls. Frame-pacing estimation and frustum visibility now live in Rust (`crates/engine/src/frame_pacing.rs`, `crates/renderer/src/frustum.rs`) and are called through JNI | Reduce to Android surface/lifecycle and raw input/timing forwarding. Move game UI, matrices, GLES resource policy, uploads, and drawing into Rust |
+| `MainActivity.java` | Android Activity shell and SAF selection/status; it still constructs home, drawer, and section Views. Current-section and drawer visibility state are now Rust-owned in `crates/engine/src/app_shell.rs` through JNI | Keep Android bootstrap and SAF operations; move game-facing menu content and View presentation to Rust |
+| `TerrainFrustum.java` | Removed; equivalent plane extraction and sphere visibility are implemented and tested in `crates/renderer/src/frustum.rs` | Keep the Rust implementation and prevent a Java duplicate |
+| `FramePacing.java` | Removed; frame interval estimation and coalesced-vsync handling are implemented and tested in `crates/engine/src/frame_pacing.rs` | Keep the Rust implementation; Android only forwards Choreographer timestamps |
 | `HudItemLabels.java` | Item presentation labels | Resolve labels from the Rust content registry and expose them through a narrow presentation API |
 | `NativeTerrainBridge.java` | JNI declarations, session handle checks, and owner-thread guards | Keep as a thin Android/JNI adapter; no game rules or presentation policy |
 | `StorageAccess.java`, `WorldDocumentStorage.java`, `AtomicDocumentReplacement.java`, `WorldSaveWorker.java` | SAF permissions, Android document I/O, and platform worker integration | May remain platform adapters; portable validation, save policy, and world state stay in Rust |
@@ -32,15 +32,17 @@ The current Android Java layer is therefore **not yet a thin platform adapter**:
 
 ## Ordered migration gates
 
-1. **Rust presentation contract**
-   - Define Rust-owned menu/HUD state, screen transitions, action identifiers, and normalized input events.
+1. **Rust presentation contract (partially implemented)**
+   - [x] Rust-owned gameplay HUD state, overlay transitions, and normalized touch-frame mapping in `crates/gameplay`.
+   - [x] Rust-owned app-shell section and drawer state in `crates/engine/src/app_shell.rs`, connected through JNI.
+   - [ ] Move menu content, world-list presentation, and Android View construction into Rust.
    - Keep gameplay actions authoritative in `crates/gameplay`; keep content labels and item identities authoritative in `crates/content-registry`.
    - Avoid duplicating inventory, crafting, selected-slot, pause, or player state in Java.
 
-2. **Pure algorithms**
-   - Port frame pacing estimation and frustum visibility math to Rust.
-   - Add Rust unit tests for invalid inputs, boundary values, coalesced vsync callbacks, and frustum plane edge cases.
-   - Remove Java implementations after Rust callers are connected.
+2. **Pure algorithms (source migration complete; device validation pending)**
+   - [x] Frame-pacing estimation and coalesced-vsync handling are implemented in Rust with unit tests.
+   - [x] Frustum plane extraction and sphere visibility are implemented in Rust with unit tests.
+   - [x] The corresponding Java algorithm implementations and Java-only tests have been removed.
 
 3. **Rust GLES renderer**
    - Move shader sources/compilation, projection/view transforms, frustum culling, mesh upload/replacement, VBO retirement/eviction, target outlines, and draw submission into Rust.
