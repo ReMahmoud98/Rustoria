@@ -18,6 +18,10 @@ const HOSTILE_NOTICE_DISTANCE: f32 = 14.0;
 const PASSIVE_FLEE_DISTANCE: f32 = 5.0;
 const HOSTILE_ATTACK_DISTANCE: f32 = 1.25;
 const HOSTILE_ATTACK_COOLDOWN: f32 = 1.0;
+const MIN_NATURAL_SPAWN_DISTANCE: f32 = 8.0;
+const MAX_NATURAL_SPAWN_DISTANCE: f32 = 24.0;
+const MAX_ENTITY_DESPAWN_DISTANCE: f32 = 48.0;
+const ENTITY_TARGET_RADIUS: f32 = 0.75;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub struct EntityId(pub u64);
@@ -181,6 +185,137 @@ impl EntityManager {
         true
     }
 
+    /// Attempts one deterministic natural spawn. The caller supplies the
+    /// loaded-chunk and local-light facts from the world streaming/lighting
+    /// systems; all eligibility, distance, density and random-roll policy
+    /// remains in Rust.
+    pub fn try_spawn_natural(
+        &mut self,
+        kind: EntityKind,
+        position: Vec3,
+        player: PlayerState,
+        difficulty: Difficulty,
+        light_level: u8,
+        chunk_loaded: bool,
+    ) -> Result<Option<EntityId>, EntitySpawnError> {
+        if !valid_position(position) || !valid_position(player.position) {
+            return Err(EntitySpawnError::InvalidPosition);
+        }
+        if !chunk_loaded || self.entities.len() >= MAX_LIVE_ENTITIES {
+            return Ok(None);
+        }
+        let dx = position.x - player.position.x;
+        let dz = position.z - player.position.z;
+        let distance_squared = dx * dx + dz * dz;
+        if !(MIN_NATURAL_SPAWN_DISTANCE.powi(2)..=MAX_NATURAL_SPAWN_DISTANCE.powi(2))
+            .contains(&distance_squared)
+        {
+            return Ok(None);
+        }
+        if kind.is_hostile() {
+            if !difficulty.capabilities().hostile_mobs_spawn || light_level > 7 {
+                return Ok(None);
+            }
+        } else if light_level < 9 {
+            return Ok(None);
+        }
+        if self.entities.iter().any(|entity| {
+            entity.kind == kind
+                && (entity.position.x - position.x).powi(2)
+                    + (entity.position.z - position.z).powi(2)
+                    < 64.0
+        }) {
+            return Ok(None);
+        }
+        let position_hash = u64::from(position.x.floor() as u32)
+            ^ u64::from(position.z.floor() as u32).rotate_left(19)
+            ^ u64::from(position.y.floor() as u32).rotate_left(37);
+        let kind_hash = match kind {
+            EntityKind::Cow => 0x434F_5701,
+            EntityKind::Sheep => 0x5348_4545,
+            EntityKind::Zombie => 0x5A4F_4D42,
+        };
+        let roll = mix64(self.world_seed ^ self.simulation_tick ^ position_hash ^ kind_hash);
+        if roll & 3 != 0 {
+            return Ok(None);
+        }
+        self.spawn(kind, position).map(Some)
+    }
+
+    /// Returns the nearest creature intersected by the player's look ray.
+    pub fn target_entity(&self, player: PlayerState, max_distance: f32) -> Option<EntityId> {
+        if !max_distance.is_finite() || max_distance <= 0.0 {
+            return None;
+        }
+        let origin = player.eye_position();
+        let direction = player.look_direction();
+        let mut nearest: Option<(f32, EntityId)> = None;
+        for entity in &self.entities {
+            let center = Vec3::new(
+                entity.position.x,
+                entity.position.y + ENTITY_HEIGHT * 0.5,
+                entity.position.z,
+            );
+            let offset = Vec3::new(
+                center.x - origin.x,
+                center.y - origin.y,
+                center.z - origin.z,
+            );
+            let projection =
+                offset.x * direction.x + offset.y * direction.y + offset.z * direction.z;
+            if projection < 0.0 || projection > max_distance {
+                continue;
+            }
+            let perpendicular_squared =
+                (offset.length_squared() - projection * projection).max(0.0);
+            let radius_squared = ENTITY_TARGET_RADIUS * ENTITY_TARGET_RADIUS;
+            if perpendicular_squared > radius_squared {
+                continue;
+            }
+            let intersection = projection - (radius_squared - perpendicular_squared).sqrt();
+            let distance = intersection.max(0.0);
+            if distance > max_distance {
+                continue;
+            }
+            if nearest.is_none_or(|(best, _)| distance < best) {
+                nearest = Some((distance, entity.id));
+            }
+        }
+        nearest.map(|(_, id)| id)
+    }
+
+    /// Adds a bounded horizontal impulse away from an attacker and a vertical
+    /// lift. Non-finite or non-positive impulses are ignored.
+    pub fn knockback_entity(
+        &mut self,
+        id: EntityId,
+        attacker: Vec3,
+        horizontal: f32,
+        vertical: f32,
+    ) -> bool {
+        if !horizontal.is_finite()
+            || !vertical.is_finite()
+            || horizontal <= 0.0
+            || vertical < 0.0
+        {
+            return false;
+        }
+        let Some(entity) = self.entities.iter_mut().find(|entity| entity.id == id) else {
+            return false;
+        };
+        let dx = entity.position.x - attacker.x;
+        let dz = entity.position.z - attacker.z;
+        let length = (dx * dx + dz * dz).sqrt();
+        if length <= f32::EPSILON {
+            return false;
+        }
+        let impulse = horizontal.clamp(0.0, 12.0);
+        entity.velocity.x = dx / length * impulse;
+        entity.velocity.z = dz / length * impulse;
+        entity.velocity.y = entity.velocity.y.max(vertical.clamp(0.0, 12.0));
+        true
+    }
+
     /// Applies authoritative combat damage and immediately removes defeated
     /// creatures. Returns the remaining health when the ID was found.
     pub fn damage_entity(&mut self, id: EntityId, amount: u8) -> Option<u8> {
@@ -221,7 +356,12 @@ impl EntityManager {
             let mut index = 0;
             while index < self.entities.len() {
                 let entity = &mut self.entities[index];
-                if entity.kind.is_hostile() && !difficulty.capabilities().hostile_mobs_spawn {
+                let distance_x = entity.position.x - player.position.x;
+                let distance_z = entity.position.z - player.position.z;
+                if entity.kind.is_hostile() && !difficulty.capabilities().hostile_mobs_spawn
+                    || distance_x * distance_x + distance_z * distance_z
+                        > MAX_ENTITY_DESPAWN_DISTANCE * MAX_ENTITY_DESPAWN_DISTANCE
+                {
                     self.entities.swap_remove(index);
                     report.removed = report.removed.saturating_add(1);
                     continue;
