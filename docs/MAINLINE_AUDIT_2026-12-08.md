@@ -21,7 +21,7 @@ This is a source audit, not a release acceptance report. A file existing does no
 - `MainActivity.java` still owns the Android activity, storage picker/grants, and a diagnostic-oriented home/status interface.
 - `WorldPickerActivity.java` owns Android Activity/view lifecycle and launches a selected world.
 - `GlesPreviewActivity.java` remains a large mixed platform/renderer file: Android surface and lifecycle, touch collection, HUD/inventory/pause view construction, GLES resource calls, upload/deletion dispatch, and some renderer-side policy. It is not yet a Rust-only UI/render boundary.
-- `WorldDocumentStorage.java` performs real SAF `ContentResolver`/`DocumentsContract` I/O and temporary/backup replacement. The Android I/O boundary is necessary, but file naming, validation, replacement policy, and some transaction decisions remain Java-owned and are migration targets.
+- `WorldDocumentStorage.java` performs real SAF `ContentResolver`/`DocumentsContract` I/O. It now exposes primitive file lookup/validation/create/rename/delete calls; logical-name validation, size bounds, generation cleanup planning and atomic replacement/recovery policy are Rust-owned.
 - `NativeTerrainBridge.java` is the JNI boundary. Its declarations should remain thin; game rules and state remain in Rust.
 - Debug DocumentsProvider and Android instrumentation sources are platform-test fixtures, not production game logic.
 
@@ -40,7 +40,7 @@ The GLES activity now receives Rust gameplay frames and uses the returned player
 ### Persistence and storage
 
 - A bounded best-effort generation garbage collector is now implemented. It runs after manifest publication, pins reads/writes through the storage transaction lock, and preserves the committed generation plus its predecessor. Provider-specific deletion failures leave extra files behind for a later cleanup attempt.
-- The provider-independent atomic replacement coordinator remains implemented in Java. It should be migrated as a Rust state machine while Java is reduced to SAF operation execution.
+- The atomic replacement state machine is now implemented and tested in `crates/world/src/atomic_replace.rs`; the Java coordinator and its JVM tests were deleted. Android retains only primitive SAF operations invoked by Rust through JNI.
 - Java still formats logical generation filenames for SAF calls, but supported-name validation, numeric range checks, chunk-coordinate parsing, and file-size policy are Rust-owned.
 - The active content inventory is 27 slots. The remaining legacy inventory slots are preserved in world metadata as a compatibility backup; a full 36-slot player UI/save migration is unfinished.
 - The 3×3 crafting grid is session-local and is not persisted. Completed outputs are persisted in the player inventory.
@@ -67,7 +67,7 @@ The GLES activity now receives Rust gameplay frames and uses the returned player
 
 1. Complete and pass the current mainline CI after the fixes above; resolve every formatting, compile, Clippy, unit-test, JVM-test, and ABI failure before the next subsystem.
 2. Run the opt-in SAF emulator test for the new generation garbage collector and add provider failure/revocation fault-injection coverage.
-3. Move the atomic replacement state machine from Java into Rust; keep Java only as the SAF operation adapter.
+3. Run provider-level fault-injection/emulator tests for the Rust atomic replacement state machine, then continue moving UI/GLES policy out of Java.
 4. Add end-to-end Android instrumentation for a full gameplay player snapshot commit, reopen, and paused-inventory save race; run it in the opt-in emulator job.
 5. Continue migrating HUD, inventory/pause UI state, rendering policy, and resource ownership out of `GlesPreviewActivity.java`.
 6. Replace flat-color preview rendering with the Rust-owned material/texture pipeline and original assets.
