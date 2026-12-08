@@ -91,6 +91,7 @@ public final class GlesPreviewActivity extends Activity {
         renderer.setSurface(surface);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
+        final float[] touchPolicy = NativeTerrainBridge.touchGesturePolicy();
         surface.setOnTouchListener((view, event) -> {
             int action = event.getActionMasked();
             int actionIndex = event.getActionIndex();
@@ -98,7 +99,7 @@ public final class GlesPreviewActivity extends Activity {
                 int pointerId = event.getPointerId(actionIndex);
                 float x = event.getX(actionIndex);
                 float y = event.getY(actionIndex);
-                if (x < view.getWidth() * 0.42f && movementPointerId == -1) {
+                if (x < view.getWidth() * touchPolicy[0] && movementPointerId == -1) {
                     movementPointerId = pointerId;
                     movementTouch = true;
                     movementMoved = false;
@@ -113,7 +114,7 @@ public final class GlesPreviewActivity extends Activity {
                 return true;
             }
             if (action == MotionEvent.ACTION_MOVE) {
-                float radius = 72f * getResources().getDisplayMetrics().density;
+                float radius = touchPolicy[1] * getResources().getDisplayMetrics().density;
                 for (int index = 0; index < event.getPointerCount(); index++) {
                     int pointerId = event.getPointerId(index);
                     float x = event.getX(index);
@@ -121,7 +122,7 @@ public final class GlesPreviewActivity extends Activity {
                     if (pointerId == movementPointerId) {
                         float moveX = x - movementOriginX;
                         float moveY = y - movementOriginY;
-                        movementMoved |= Math.abs(moveX) + Math.abs(moveY) > radius * 0.18f;
+                        movementMoved |= Math.abs(moveX) + Math.abs(moveY) > radius * touchPolicy[2];
                         renderer.setMoveInput(clamp(moveX / radius), clamp(-moveY / radius));
                     } else if (pointerId == lookPointerId) {
                         float dx = x - lastX;
