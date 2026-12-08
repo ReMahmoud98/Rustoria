@@ -122,6 +122,8 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCameraMatrix
             Java_dev_rustoria_app_NativeTerrainBridge_nativeItemLabel
             Java_dev_rustoria_app_NativeTerrainBridge_nativeShaderSource
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeMaxWorldCatalogueEntries
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeSortWorldIds
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNewWorldId
             Java_dev_rustoria_app_NativeTerrainBridge_nativeIsValidWorldId
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCullSpheres
