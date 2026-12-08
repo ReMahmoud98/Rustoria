@@ -322,3 +322,4 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - The stable-key mining path now enforces registered tool harvest tiers before any world or inventory mutation: stone/coal require a pickaxe, iron ore requires stone tier or higher, and bedrock is unbreakable.
 - Ordinary soil/vegetation/sand blocks remain hand-harvestable. The rule is evaluated against the selected hotbar item and the compiled Rust item registry.
 - Added regression tests for missing/under-tier tools and bedrock; tests and CI have not been run in this implementation batch.
+- Bedrock protection also covers the legacy block-inventory and external-world compatibility mining APIs, closing the bypass around the stable-key harvest rule.
