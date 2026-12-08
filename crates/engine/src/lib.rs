@@ -1860,7 +1860,6 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeShaderSou
     }
 }
 
-
 /// Builds Rust-owned packed target-outline vertices into an Android-owned direct buffer.
 /// The GLES upload remains on the thread owning the active Android GL context.
 #[cfg(target_os = "android")]
@@ -1897,12 +1896,13 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildTarg
         return 0;
     };
     let coordinates = [outline.chunk_x, outline.chunk_z];
-    if env.set_int_array_region(&chunk_out, 0, &coordinates).is_err() {
+    if env
+        .set_int_array_region(&chunk_out, 0, &coordinates)
+        .is_err()
+    {
         return 0;
     }
-    let output = unsafe {
-        std::slice::from_raw_parts_mut(output_address, TARGET_OUTLINE_BYTES)
-    };
+    let output = unsafe { std::slice::from_raw_parts_mut(output_address, TARGET_OUTLINE_BYTES) };
     output.copy_from_slice(&outline.vertices);
     TARGET_OUTLINE_BYTES as jint
 }

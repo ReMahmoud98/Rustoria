@@ -5,18 +5,21 @@
 
 pub const TARGET_OUTLINE_VERTEX_COUNT: usize = 24;
 pub const TARGET_OUTLINE_VERTEX_STRIDE: usize = 10;
-pub const TARGET_OUTLINE_BYTES: usize =
-    TARGET_OUTLINE_VERTEX_COUNT * TARGET_OUTLINE_VERTEX_STRIDE;
+pub const TARGET_OUTLINE_BYTES: usize = TARGET_OUTLINE_VERTEX_COUNT * TARGET_OUTLINE_VERTEX_STRIDE;
 pub const WORLD_HEIGHT: i32 = 256;
 
 const CORNERS: [[u16; 3]; 8] = [
-    [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
-    [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],
+    [0, 0, 0],
+    [1, 0, 0],
+    [1, 1, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+    [1, 0, 1],
+    [1, 1, 1],
+    [0, 1, 1],
 ];
 const EDGES: [usize; TARGET_OUTLINE_VERTEX_COUNT] = [
-    0, 1, 1, 2, 2, 3, 3, 0,
-    4, 5, 5, 6, 6, 7, 7, 4,
-    0, 4, 1, 5, 2, 6, 3, 7,
+    0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7,
 ];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -58,7 +61,11 @@ pub fn build_target_outline(block_x: i32, block_y: i32, block_z: i32) -> Option<
         vertices[offset + 9] = 0;
     }
 
-    Some(TargetOutline { chunk_x, chunk_z, vertices })
+    Some(TargetOutline {
+        chunk_x,
+        chunk_z,
+        vertices,
+    })
 }
 
 #[cfg(test)]
@@ -74,8 +81,14 @@ mod tests {
         let outline = build_target_outline(3, 42, 7).unwrap();
         assert_eq!(outline.vertices.len(), TARGET_OUTLINE_BYTES);
         assert_eq!(TARGET_OUTLINE_BYTES, 240);
-        assert_eq!([read_u16(&outline.vertices, 0), read_u16(&outline.vertices, 2),
-            read_u16(&outline.vertices, 4)], [3, 42, 7]);
+        assert_eq!(
+            [
+                read_u16(&outline.vertices, 0),
+                read_u16(&outline.vertices, 2),
+                read_u16(&outline.vertices, 4)
+            ],
+            [3, 42, 7]
+        );
         assert_eq!(&outline.vertices[6..9], &[255, 240, 32]);
         assert_eq!(outline.vertices[9], 0);
     }
@@ -84,7 +97,13 @@ mod tests {
     fn outline_uses_euclidean_chunk_coordinates_for_negative_world_positions() {
         let outline = build_target_outline(-1, 0, -17).unwrap();
         assert_eq!((outline.chunk_x, outline.chunk_z), (-1, -2));
-        assert_eq!((read_u16(&outline.vertices, 0), read_u16(&outline.vertices, 4)), (15, 15));
+        assert_eq!(
+            (
+                read_u16(&outline.vertices, 0),
+                read_u16(&outline.vertices, 4)
+            ),
+            (15, 15)
+        );
     }
 
     #[test]
