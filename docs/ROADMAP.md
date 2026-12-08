@@ -457,3 +457,17 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - [ ] Add Android SAF integration coverage for metadata v1-to-v2 migration and process-death recovery.
 
 WorldSession now owns player state, inventory, and world rules; these values are serialized atomically with the existing generation metadata. Metadata v1 remains readable and upgrades to v2 on the next save. The Rust tests are written but have not been run; Android SAF migration tests, CI, Android build, and device validation remain pending.
+
+
+## Mainline audit checkpoint — 2026-12-08
+
+- [x] Rust world/player generation persistence is integrated with the Android SAF gameplay path and a bounded background save worker.
+- [x] Touch movement/look, block interaction, hotbar, provisional HUD/inventory/crafting and pause controls are wired through the Rust gameplay frame path.
+- [x] World ID generation/validation is Rust-owned; Android world catalogue uses JNI.
+- [x] Fixed generation-player SAF size validation, paused inventory save-race detection, and stable chunk/aggregate size mismatches.
+- [ ] Safe generation garbage collection; old generation files remain retained.
+- [ ] Move Java atomic replacement and storage filename policy into Rust.
+- [ ] Finish Rust-owned UI/GLES policy migration and replace the flat-color preview with the material/texture pipeline.
+- [ ] Execute the opt-in connected Android instrumentation job and physical ARMv7 acceptance.
+
+See `docs/MAINLINE_AUDIT_2026-12-08.md` for the detailed findings and exact validation limits. Older milestone notes above are historical snapshots where they conflict with this checkpoint.
