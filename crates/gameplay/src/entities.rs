@@ -105,12 +105,18 @@ impl Entity {
 
 /// Bounded owner for built-in creature state. IDs are monotonic and stable for
 /// the lifetime of this manager; no platform object identity is required.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct EntityManager {
     entities: Vec<Entity>,
     next_id: u64,
     simulation_tick: u64,
     world_seed: u64,
+}
+
+impl Default for EntityManager {
+    fn default() -> Self {
+        Self::new(0)
+    }
 }
 
 impl EntityManager {
@@ -314,7 +320,7 @@ fn entity_collides(world: &World, x: f32, feet_y: f32, z: f32) -> bool {
                     || by >= CHUNK_HEIGHT as i32
                     || world
                         .get_block(bx, by as usize, bz)
-                        .map_or(true, |block| !block.is_air() && block != Block::AIR)
+                        .map_or(true, |block| !block.is_air())
                 {
                     return true;
                 }
