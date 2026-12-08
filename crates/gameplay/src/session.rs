@@ -1,16 +1,3 @@
-fn entity_drop_roll(entity_id: u64, item_key: &str, salt: u64) -> u64 {
-    let mut hash = 0xcbf2_9ce4_8422_2325_u64 ^ entity_id ^ salt.rotate_left(17);
-    for byte in item_key.bytes() {
-        hash ^= u64::from(byte);
-        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hash ^= hash >> 30;
-    hash = hash.wrapping_mul(0xbf58_476d_1ce4_e5b9);
-    hash ^= hash >> 27;
-    hash = hash.wrapping_mul(0x94d0_49bb_1331_11eb);
-    hash ^ (hash >> 31)
-}
-
 //! Minimal authoritative single-player session for the first playable voxel loop.
 
 #![forbid(unsafe_code)]
@@ -42,6 +29,19 @@ use rustoria_world::{
     ChunkCodecError, Difficulty, GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError,
     World, WorldMetadata, WorldSnapshot,
 };
+
+fn entity_drop_roll(entity_id: u64, item_key: &str, salt: u64) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64 ^ entity_id ^ salt.rotate_left(17);
+    for byte in item_key.bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash ^= hash >> 30;
+    hash = hash.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    hash ^= hash >> 27;
+    hash = hash.wrapping_mul(0x94d0_49bb_1331_11eb);
+    hash ^ (hash >> 31)
+}
 
 #[derive(Debug, PartialEq)]
 pub enum CommittedSessionLoadError<E> {
@@ -2132,6 +2132,59 @@ mod tests {
             .unwrap();
         assert!(target.velocity.z > 0.0);
         assert_eq!(target.health, 6);
+    }
+
+    #[test]
+    fn lethal_creature_attack_awards_registered_drops_to_content_inventory() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = session();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        let id = game
+            .spawn_entity(EntityKind::Cow, Vec3::new(1.5, 2.0, 4.5))
+            .unwrap();
+
+        assert_eq!(
+            game.attack_target_entity_with_drops(6.0, 20, 0.0, 0.0, &content.items),
+            Ok(Some((id, 0)))
+        );
+        assert!(game.entities().is_empty());
+        let inventory = game.content_inventory().unwrap();
+        let beef = inventory
+            .snapshot_slots()
+            .into_iter()
+            .flatten()
+            .find(|stack| stack.item.as_str() == "rustoria:raw_beef")
+            .unwrap();
+        assert!((1..=2).contains(&beef.count));
+    }
+
+    #[test]
+    fn creature_death_and_drop_are_atomic_when_inventory_is_full() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = session();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        let full_slots = std::array::from_fn(|_| {
+            Some(CraftingStack {
+                item: ContentKey::new("rustoria:raw_beef").unwrap(),
+                count: 64,
+            })
+        });
+        let full_inventory =
+            ContentInventory::from_snapshot(full_slots, 0, &content.items).unwrap();
+        game.restore_content_inventory(full_inventory.clone());
+        let id = game
+            .spawn_entity(EntityKind::Cow, Vec3::new(1.5, 2.0, 4.5))
+            .unwrap();
+
+        assert_eq!(
+            game.attack_target_entity_with_drops(6.0, 20, 0.0, 0.0, &content.items),
+            Err(ItemRegistryError::InventoryFull)
+        );
+        assert_eq!(game.entities().snapshots().next().unwrap().id, id);
+        assert_eq!(game.entities().snapshots().next().unwrap().health, 10);
+        assert_eq!(game.content_inventory().unwrap(), &full_inventory);
     }
 
     #[test]
