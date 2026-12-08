@@ -84,3 +84,11 @@ A migration is complete only when the Rust implementation is authoritative, the 
 - The gameplay entry and SAF storage constructor now call Rust world-ID validation rather than keeping Java regular expressions for IDs.
 - The world-picker refresh executor now has a one-entry bounded queue with newest-refresh coalescing instead of an unbounded single-thread executor.
 - The new Rust catalogue/JNI changes pass Rust format, workspace check, Clippy, and tests in the current run; Android JVM tests also passed. The ARMv7/x86_64 JNI ABI checks and instrumentation-source compilation are still running at this checkpoint.
+
+
+## Rust-owned logical storage policy — 2026-12-08
+
+- Added `crates/world/src/storage_policy.rs` as the canonical validator and byte-bound policy for manifests, metadata, legacy chunks, generation chunks, and generation player snapshots.
+- Android SAF now delegates supported logical filename validation and minimum/maximum payload sizes to Rust through `nativeWorldFileBounds`; Java no longer maintains separate generation filename regexes or duplicate byte ceilings for reads/writes.
+- The Android JVM test now verifies safe unpacking of the packed Rust bounds; the Rust tests cover supported file classes, limits, traversal strings, malformed coordinates, invalid generations, and overflow cases.
+- The legacy chunk-directory enumeration still has a Java regex/coordinate parser and a Java-side listing cap; moving that parser and cap to Rust is the next storage-policy cleanup.
