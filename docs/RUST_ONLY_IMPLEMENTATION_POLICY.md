@@ -69,3 +69,24 @@ Rust owns all game and application behavior. Any non-Rust files are strictly req
 - [x] Added ARMv7 and x86_64 JNI symbol checks for the new export.
 - [ ] Continue migrating catalogue ordering and world-ID creation policy after selecting a Rust-owned entropy source; retain SAF cursor/URI traversal as Android platform glue.
 - Validation is pending the push-triggered CI run; no APK or device test is claimed.
+
+
+## Java source audit — first-pass responsibility map (2026-12-08)
+
+| Java source | Current responsibility | Migration classification |
+|---|---|---|
+| `MainActivity.java` | Home/drawer views, Android activity lifecycle, SAF folder picker and persisted URI grants; section state already delegates to Rust | Keep lifecycle, picker and URI-grant calls as platform glue; continue moving screen/navigation policy and presentation data to Rust |
+| `GlesPreviewActivity.java` | Android surface/activity lifecycle, touch event collection, HUD/inventory/pause views, GLES resource creation/uploads/draw calls, frame callbacks | Mixed file; retain Activity/Surface/GL-thread boundary only, migrate touch interpretation, HUD policy, GPU resource policy and rendering decisions to Rust |
+| `NativeTerrainBridge.java` | JNI declarations and Java-side native-session ownership/argument validation | Keep as a minimal JNI boundary; move any policy/state that can live in Rust, avoiding duplicate Java state |
+| `StorageAccess.java` | SAF tree URI inspection and directory creation | Platform adapter; keep Android DocumentsContract operations here, move any reusable naming/validation policy to Rust |
+| `WorldCatalogue.java` | SAF folder enumeration plus world-ID filtering, sorting and ID creation | Mixed; ID validation now delegates to Rust; move remaining catalogue policy to Rust, retain Cursor/Uri traversal in Java |
+| `WorldDocumentStorage.java` | SAF document reads/writes, URI traversal, file naming, generation checks and transaction integration | Mixed; retain ContentResolver/DocumentsContract I/O, migrate format/name/generation rules and transaction policy to Rust |
+| `AtomicDocumentReplacement.java` | Provider-independent save replacement/recovery/rollback state machine | Migratable Rust business logic; preserve behavior with Rust tests before removing Java implementation |
+| `WorldSaveWorker.java` | Bounded background executor and save completion callback dispatch | Mixed; Android/JNI thread attachment and callback dispatch are boundary concerns, while queue/backpressure/save scheduling policy should move to Rust |
+| `WorldPickerActivity.java` | Activity lifecycle, world-list views, async catalogue request and launching a world | Mixed; keep Android UI launch/lifecycle boundary only, move list state and orchestration policy to Rust |
+| `TestDocumentsProvider.java` | Debug-only Android DocumentsProvider implementation for SAF integration tests | Test-only platform implementation; retain while SAF integration tests depend on Android framework APIs |
+| `WorldCatalogueInstrumentedTest.java` | End-to-end SAF catalogue/provider tests | Android instrumentation boundary; retain for platform integration coverage |
+| `WorldDocumentStorageInstrumentedTest.java` | End-to-end SAF storage/provider and system-picker tests | Android instrumentation boundary; retain for platform integration coverage |
+| `AtomicDocumentReplacementTest.java` | JVM tests for provider-independent transaction policy | Replace with Rust unit tests after the transaction state machine has been migrated and equivalence is demonstrated |
+
+This is a responsibility-level audit, not permission to delete files. Each mixed file must be split incrementally, with Rust behavior wired into the running app and tests passing before the old Java policy is removed.
