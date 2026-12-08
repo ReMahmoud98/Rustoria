@@ -358,7 +358,7 @@ impl EntityManager {
                 let entity = &mut self.entities[index];
                 let distance_x = entity.position.x - player.position.x;
                 let distance_z = entity.position.z - player.position.z;
-                if entity.kind.is_hostile() && !difficulty.capabilities().hostile_mobs_spawn
+                if (entity.kind.is_hostile() && !difficulty.capabilities().hostile_mobs_spawn)
                     || distance_x * distance_x + distance_z * distance_z
                         > MAX_ENTITY_DESPAWN_DISTANCE * MAX_ENTITY_DESPAWN_DISTANCE
                 {
