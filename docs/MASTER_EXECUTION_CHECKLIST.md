@@ -223,7 +223,7 @@
 
 ## Current execution pointer
 
-**Next exact work:** finish the player-control bridge on the selected saved-world session. Replace the renderer's Java-only drag rotation with Rust-owned yaw/pitch updates, add fixed-step touch movement/jump input, and build the view matrix from the authoritative Rust player pose. Then add instrumentation coverage for world listing, create/open, save-ticket completion, pause/resume, close/reopen, and provider permission loss. Keep the preview surface as an early gameplay renderer until controls and the HUD are complete. Do not create a second `World`, discard either persistence format, or package an APK before the full validation gate.
+**Next exact work:** validate the completed world-catalogue → SAF open/create → Rust session → GLES movement/camera → save-worker path. Add Android DocumentsProvider instrumentation for catalogue listing, create/open, save-ticket completion/retry, pause/resume, close/reopen, and permission loss; then exercise the flow on the target ARMv7 device. After persistence acceptance, implement the gameplay HUD, block targeting/editing controls, inventory/hotbar, and pause/menu UI. Do not create a second `World`, discard either persistence format, or package an APK before the full validation gate.
 
 **Current batch rule:** inspect first, document the ownership/persistence design, then implement a coherent group of Phase 1 tasks. Update this file after each coherent group and run the comprehensive validation suite once at the batch boundary. No intermediate APK packaging.
 
@@ -277,3 +277,15 @@
 - Java remains Android platform glue (SAF, activity lifecycle, GLES context and JNI ownership); world/session state and persistence decisions remain in Rust. No ModLoader or external mod runtime was added.
 - Not yet complete: Rust-owned yaw/pitch camera updates, fixed-step touch movement/jump, HUD/pause UI, full world display names/rename/delete, provider instrumentation on emulator, and target ARMv7 end-to-end gameplay/save/reopen verification.
 - Validation status at the time of this documentation update: GitHub Actions for the source batch is pending. No APK was packaged.
+
+
+## Latest implementation batch — Rust-owned first-person controls and final-save retry (2026-12-08)
+
+- Added a left-side virtual movement pad and tap-to-jump gesture; the right side remains dedicated to look control. Input is clamped before crossing JNI.
+- Added an accumulator-based 60 Hz player simulation step, separate from the 30 Hz terrain scheduler and display-paced rendering. Movement calls the existing Rust player physics API.
+- Touch-look now updates the persisted Rust yaw/pitch through `setPlayerViewRotation`; the camera reads the same session's player pose and view direction convention rather than rotating the terrain model in Java.
+- Terrain streaming now follows the player's chunk coordinates. Initial gravity/movement waits until the spawn chunk mesh is uploaded, avoiding early physics against an empty world. Full terrain-aware spawn-height resolution remains open.
+- Changed the first-person mesh/camera vertical scale to match horizontal block scale, preserving cubic block proportions.
+- Hardened close handling: the final immutable snapshot is retried up to three times, and the native session is not destroyed while an accepted save ticket remains outstanding. A successful save is followed by another clean/dirty check so edits made during the write are not silently skipped.
+- CI run [48012724805](https://github.com/ReMahmoud98/Rustoria/actions/runs/48012724805) passed Rust formatting/workspace/Clippy/tests, Android JVM unit tests, ARMv7 + x86_64 native builds, and JNI/ELF checks for the first-person controls. Run [48013028200](https://github.com/ReMahmoud98/Rustoria/actions/runs/48013028200) passed the spawn-terrain gate; run [48013188815](https://github.com/ReMahmoud98/Rustoria/actions/runs/48013188815) passed the cubic-scale correction. The final-save retry change is in the current CI run and is not yet validated.
+- APK packaging remained skipped. No APK was built. Emulator DocumentsProvider instrumentation and target-device gameplay/save/reopen acceptance remain mandatory.
