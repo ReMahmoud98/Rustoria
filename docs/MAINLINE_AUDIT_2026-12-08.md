@@ -137,3 +137,24 @@ A migration is complete only when the Rust implementation is authoritative, the 
 - GitHub Actions run [48083228581](https://github.com/ReMahmoud98/Rustoria/actions/runs/48083228581) passed Rust formatting, workspace checks, Clippy, all Rust tests, Android JVM unit tests, Android DocumentsProvider instrumentation-source compilation, ARMv7 and x86_64 native builds, and JNI/ELF export checks.
 - The new Rust target-outline tests passed for packed layout/color, negative world coordinates, the upper Y=256 outline edge, and invalid Y values.
 - APK packaging was skipped. The DocumentsProvider instrumentation sources were compiled but the emulator tests were not executed; no physical-device GLES acceptance is claimed.
+
+
+## Rust-owned GPU residency, draw planning, and packed vertex contract — 2026-12-08
+
+- Added `crates/renderer/src/gpu_memory.rs` as the authoritative GPU allocation ledger. Rust owns the 24 MiB budget, 15-resident-chunk cap, 96-retired-handle bound, transactional upload reservations, active/reserved/retired byte accounting, and LRU victim selection.
+- Replacement commit atomically moves the previous allocation into the retired ledger. Uploads remain back-pressured until Android confirms deletion; failed staged, evicted, or replaced buffers remain charged until a successful retry.
+- EGL context reset clears Rust GPU residency and upload acknowledgements while preserving CPU-side terrain meshes for re-upload.
+- Android no longer owns aggregate GPU byte accounting or LRU selection. It retains only opaque GLES names and the per-handle metadata needed to issue GLES deletion calls.
+- Added `crates/renderer/src/draw.rs`, an allocation-free bounded draw planner. Rust validates candidates, performs frustum visibility tests, and emits compact draw commands; Java now forwards candidates and executes the returned GLES commands.
+- Removed the previous sphere-culling JNI path and replaced it with the Rust draw-command bridge.
+- Added `crates/renderer/src/mesh_format.rs` as the canonical 10-byte packed vertex contract. Terrain packing, target outlines, and GLES attribute setup now consume Rust-owned stride, component counts, and offsets through JNI.
+- Added regression coverage for upload reservation/replacement/retirement/context reset, LRU selection, bounded draw planning, malformed candidates, visibility, and packed vertex layout.
+- GitHub Actions run [48091054471](https://github.com/ReMahmoud98/Rustoria/actions/runs/48091054471) passed formatting, workspace checks, Clippy, Rust tests, Android JVM storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks.
+- APK packaging was skipped. Emulator instrumentation execution and physical-device GLES acceptance are still pending; this batch does not claim on-device rendering verification.
+
+### Next renderer and gameplay execution order
+
+1. Move remaining renderer contract data (shader attribute/uniform names, outline draw parameters, and GL program configuration) into Rust; keep only context-bound GLES API calls in the Android adapter.
+2. Move HUD, inventory, crafting, pause-menu, and touch-control state/layout policy into Rust-owned UI models, leaving Android view/lifecycle/input forwarding as thin glue.
+3. Continue built-in base-game systems: block/item registry completeness, world generation, entities/AI, interaction, crafting, lighting/materials, and progression.
+4. Add opt-in APK/emulator instrumentation and physical ARMv7 device acceptance before claiming install/launch, GLES lifecycle, or sustained-performance support.

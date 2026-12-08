@@ -1,0 +1,54 @@
+# Rustoria renderer ownership contract
+
+Last reviewed: 2026-12-08
+
+## Ownership boundary
+
+Rust is authoritative for renderer policy and data:
+
+- `crates/renderer/src/shaders.rs`: terrain shader source and shader-kind lookup.
+- `crates/renderer/src/camera.rs`: view/projection matrix construction.
+- `crates/renderer/src/frustum.rs`: frustum extraction and sphere visibility.
+- `crates/renderer/src/target_outline.rs`: target outline geometry and packed vertices.
+- `crates/renderer/src/mesh_format.rs`: shared packed vertex stride and field offsets.
+- `crates/renderer/src/draw.rs`: bounded visible draw-command generation.
+- `crates/renderer/src/gpu_memory.rs`: GPU allocation budget, reservations, LRU eviction, retirement, and memory statistics.
+- `crates/engine/src/native_session.rs`: upload/revision acknowledgement, removal queue, and renderer session integration.
+
+Android Java is a thin GLES/context adapter. It owns the EGL/GL thread, receives platform lifecycle callbacks, holds opaque GLES buffer/program names, allocates reusable direct buffers, and invokes GLES APIs. It must not reintroduce an independent GPU budget, LRU policy, packed vertex layout, or visibility decision.
+
+## GPU invariants
+
+- Maximum charged GPU mesh memory: 24 MiB.
+- Maximum active resident chunk buffers: 15, leaving a full-size replacement slot.
+- Maximum retired GL handles tracked by the adapter: 96.
+- A staged upload reserves the full new allocation while the old active buffer remains valid.
+- A successful Rust upload commit moves a replaced allocation into the retired ledger atomically.
+- Failed GLES deletion keeps the allocation charged and blocks new uploads until a successful retry releases it.
+- LRU selection is performed by Rust. Java supplies only the protected chunk coordinates and then performs the selected GLES deletion.
+- EGL context loss resets GPU handles, reservations, retirement, and uploaded-revision acknowledgements. CPU-side terrain meshes remain available for re-upload.
+
+## Draw-command contract
+
+Each input/output record is four native-endian signed 32-bit integers:
+
+1. chunk X
+2. chunk Z
+3. opaque GLES array-buffer name
+4. vertex count
+
+The record stride is 16 bytes and the batch is capped by the Rust resident-chunk limit. Rust validates the buffer name and vertex count, applies the camera frustum, and writes only visible commands. Java executes each command with GLES; it does not decide visibility.
+
+## Packed terrain/outline vertex contract
+
+- Stride: 10 bytes.
+- Position: three native-endian unsigned 16-bit coordinates, offset 0.
+- Color: three unsigned bytes (RGB), offset 6.
+- Padding: one byte at offset 9.
+- The same Rust-owned layout is used for terrain meshes and target outlines and is exposed to Java through the Rust GPU-limit/config JNI call.
+
+## Validation boundary
+
+Push CI run [48091054471](https://github.com/ReMahmoud98/Rustoria/actions/runs/48091054471) passed Rust format/check/Clippy/tests, Android JVM tests, Android instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks.
+
+That run did not package an APK, execute emulator instrumentation, or validate a physical device. Those remain explicit release gates.

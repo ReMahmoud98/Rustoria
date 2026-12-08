@@ -393,3 +393,17 @@ Detailed findings and remaining risks: `docs/MAINLINE_AUDIT_2026-12-08.md`.
 - [x] Added Rust tests for packed vertex layout, negative coordinates, the Y=256 upper edge, and invalid heights.
 - [x] Validation passed in GitHub Actions run [48083228581](https://github.com/ReMahmoud98/Rustoria/actions/runs/48083228581): formatting, workspace check, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK packaging was skipped; emulator instrumentation and physical-device GLES validation remain pending.
 - [ ] Continue migrating GPU buffer residency/accounting, upload/replacement/retirement policy, and renderer draw policy into Rust while leaving actual GLES API calls on the Android-owned context thread.
+
+
+## Latest implementation batch — Rust-owned GPU and draw policy (2026-12-08)
+
+- [x] Added the Rust GPU residency ledger and moved budget enforcement, upload reservations, replacement retirement, LRU selection, and context-reset accounting out of Java.
+- [x] Made replacement retirement atomic with the Rust upload commit; failed GLES deletions remain charged until retry succeeds.
+- [x] Added allocation-free Rust draw-command planning and moved frustum visibility decisions out of the Java draw loop.
+- [x] Removed the old sphere-culling JNI path; Java now submits bounded draw candidates and executes Rust-produced commands.
+- [x] Added a canonical Rust packed-vertex format and routed terrain/outline packing plus Android GLES attribute layout through Rust-owned constants.
+- [x] CI run [48091054471](https://github.com/ReMahmoud98/Rustoria/actions/runs/48091054471) passed formatting, workspace, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks.
+- [ ] Run opt-in APK packaging and connected Android instrumentation; perform physical ARMv7 install/launch and GLES lifecycle validation.
+- [ ] Continue migrating shader/program contract data and HUD/inventory/crafting/pause UI policy into Rust.
+
+Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
