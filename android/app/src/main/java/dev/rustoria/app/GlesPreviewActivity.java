@@ -1037,7 +1037,7 @@ public final class GlesPreviewActivity extends Activity {
             if (elapsedVsyncs > 0L) {
                 // Saturate before multiplying so a long pause or a delayed
                 // callback cannot overflow the signed nanosecond counter.
-                    frameIntervalNanos = FramePacing.estimateFrameInterval(
+                    frameIntervalNanos = NativeTerrainBridge.estimateFrameInterval(
                         elapsedVsyncs, latestVsyncIntervalNanos, latestObservedVsyncGapNanos);
                 consumedVsyncSequence = currentVsyncSequence;
             } else if (lastFrameNanos != 0L) {
