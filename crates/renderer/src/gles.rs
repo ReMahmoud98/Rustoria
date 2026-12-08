@@ -264,9 +264,10 @@ pub fn draw_terrain_commands(
     outline_buffer: i32,
     target: Option<[i32; 3]>,
 ) -> Option<usize> {
-    use crate::{build_target_outline, GLES_DRAW_RECORD_BYTES, PACKED_COLOR_COMPONENTS,
-        PACKED_COLOR_OFFSET, PACKED_POSITION_COMPONENTS, PACKED_POSITION_OFFSET,
-        PACKED_VERTEX_STRIDE};
+    use crate::{
+        build_target_outline, GLES_DRAW_RECORD_BYTES, PACKED_COLOR_COMPONENTS, PACKED_COLOR_OFFSET,
+        PACKED_POSITION_COMPONENTS, PACKED_POSITION_OFFSET, PACKED_VERTEX_STRIDE,
+    };
 
     if program <= 0
         || position_location < 0
