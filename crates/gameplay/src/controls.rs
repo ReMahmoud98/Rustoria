@@ -458,7 +458,8 @@ mod tests {
             tracker.handle_event(TouchGestureAction::Move, -1, 1000.0, 1.0, &moved, policy);
         assert!(output.move_x > 0.0);
         assert_eq!((output.look_dx, output.look_dy), (25.0, -10.0));
-        let output = tracker.handle_event(TouchGestureAction::Move, -1, 1000.0, 1.0, &moved, policy);
+        let output =
+            tracker.handle_event(TouchGestureAction::Move, -1, 1000.0, 1.0, &moved, policy);
         assert_eq!((output.look_dx, output.look_dy), (0.0, 0.0));
     }
 
