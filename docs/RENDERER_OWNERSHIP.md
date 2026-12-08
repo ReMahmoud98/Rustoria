@@ -139,3 +139,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Android sends action press/release events through `nativeSetHudActionState`; the native session latches them and consumes them in the next authoritative Rust gameplay frame.
 - Java no longer mirrors held or one-shot gameplay action booleans. The touch gesture jump pulse remains a separate transient input from the Rust touch mapper.
 - Surface/touch cancellation resets both pointer ownership and latched HUD actions to prevent stuck inputs.
+
+
+## Rust-owned inventory-to-crafting placement
+
+- Selecting an inventory cell now calls `nativeMoveInventoryToFirstCraftingSlot` with only the source slot.
+- Rust reads the authoritative stack count, finds the first available crafting cell, and performs the existing transactional inventory/grid move. Android no longer reads item counts from its HUD snapshot or selects a destination crafting slot.
+- The existing explicit slot/amount API remains available for future drag-and-drop and split-stack interactions; the tap-to-craft-grid path uses the safer Rust first-fit operation.
