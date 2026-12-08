@@ -602,20 +602,7 @@ public final class GlesPreviewActivity extends Activity {
             });
         }
 
-        private static final String VERTEX =
-                "attribute vec3 aPosition;\n" +
-                "attribute vec3 aColor;\n" +
-                "uniform mat4 uMvp;\n" +
-                "uniform vec2 uChunkOffset;\n" +
-                "varying vec3 vColor;\n" +
-                "void main(){ vec3 p=vec3((aPosition.x/16.0+uChunkOffset.x)*0.28," +
-                "aPosition.y*0.0175-1.12," +
-                "(aPosition.z/16.0+uChunkOffset.y)*0.28); " +
-                "gl_Position=uMvp*vec4(p,1.0); vColor=aColor; }";
-        private static final String FRAGMENT =
-                "precision mediump float;\n" +
-                "varying vec3 vColor;\n" +
-                "void main(){ gl_FragColor=vec4(vColor,1.0); }";
+        // Shader source and rendering policy are owned by the Rust renderer.
 
         private static final int MAX_PACKED_MESH_BYTES =
                 NativeTerrainBridge.MAX_PACKED_MESH_BYTES_PER_CHUNK;
@@ -962,10 +949,10 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glClearColor(0.04f, 0.06f, 0.10f, 1f);
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
 
-            int vertex = compile(GLES20.GL_VERTEX_SHADER, VERTEX);
+            int vertex = compile(GLES20.GL_VERTEX_SHADER, NativeTerrainBridge.shaderSource(0));
             int fragment = 0;
             try {
-                fragment = compile(GLES20.GL_FRAGMENT_SHADER, FRAGMENT);
+                fragment = compile(GLES20.GL_FRAGMENT_SHADER, NativeTerrainBridge.shaderSource(1));
                 program = GLES20.glCreateProgram();
                 if (program == 0) {
                     throw new IllegalStateException("GLES2 could not allocate shader program");
