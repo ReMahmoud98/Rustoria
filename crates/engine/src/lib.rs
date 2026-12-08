@@ -40,7 +40,7 @@ mod android_storage;
 #[cfg(target_os = "android")]
 use jni::objects::{JByteBuffer, JClass, JFloatArray, JIntArray, JObject};
 #[cfg(target_os = "android")]
-use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray};
+use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray, jlong};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
 #[cfg(target_os = "android")]
