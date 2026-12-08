@@ -129,6 +129,40 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeStepPlayerMovement(requireHandle(), strafe, forward, jump, deltaSeconds);
     }
 
+    /** Returns the targeted block position [x, y, z], or null when the crosshair hits no block. */
+    public synchronized int[] targetedBlockPosition() {
+        requireOwnerThread();
+        int[] position = nativeTargetedBlockPosition(requireHandle());
+        if (position != null && position.length != 3) {
+            throw new IllegalStateException("Could not read the Rust targeted block position");
+        }
+        return position;
+    }
+
+    /** Breaks the crosshair-targeted block using Rust game rules and inventory. */
+    public synchronized boolean breakTargetedBlock() {
+        requireOwnerThread();
+        return nativeBreakTargetedBlock(requireHandle());
+    }
+
+    /** Places the selected hotbar item against the targeted face using Rust rules. */
+    public synchronized boolean placeSelectedBlock() {
+        requireOwnerThread();
+        return nativePlaceSelectedBlock(requireHandle());
+    }
+
+    /** Selects a persistent hotbar slot; Rust validates the slot range. */
+    public synchronized boolean selectHotbarSlot(int slot) {
+        requireOwnerThread();
+        return nativeSelectHotbarSlot(requireHandle(), slot);
+    }
+
+    /** Consumes food from the selected hotbar slot under Rust hunger rules. */
+    public synchronized boolean consumeSelectedFood() {
+        requireOwnerThread();
+        return nativeConsumeSelectedFood(requireHandle());
+    }
+
     /**
      * Captures an immutable world snapshot on the engine owner thread.
      * Reasons: 0 autosave, 1 pause, 2 close. Returns zero when already clean
@@ -202,6 +236,11 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native float[] nativePlayerViewDirection(long handle);
     private static native boolean nativeStepPlayerMovement(long handle, float strafe, float forward,
             boolean jump, float deltaSeconds);
+    private static native int[] nativeTargetedBlockPosition(long handle);
+    private static native boolean nativeBreakTargetedBlock(long handle);
+    private static native boolean nativePlaceSelectedBlock(long handle);
+    private static native boolean nativeSelectHotbarSlot(long handle, int slot);
+    private static native boolean nativeConsumeSelectedFood(long handle);
     private static native long nativePrepareSave(long handle, int reason);
     private static native int nativeCommitSaveSnapshot(long ticket, WorldDocumentStorage storage);
     private static native boolean nativeCompleteSave(long handle, long ticket, boolean succeeded);
