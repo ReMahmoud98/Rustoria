@@ -375,3 +375,10 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added codec round-trip, malformed-payload, duplicate-ID, invalid-position, stale-ID, and session atomic-restore regression tests. Tests have not been executed.
 - This is a standalone persistence payload API; it is not yet included in the committed world-generation transaction or automatically written by Android storage. Storage-key/version integration remains a follow-up.
 - No formatting, compilation, test, CI, APK, emulator, or device validation was run for this implementation batch.
+
+
+### Entity snapshot integrity follow-up
+
+- Added an FNV-1a 64-bit trailer checksum to the standalone entity payload. Decode verifies the checksum before reading entity records, then performs semantic validation.
+- Regression cases now distinguish accidental payload corruption from structurally invalid entity records and recompute checksums when intentionally testing semantic corruption.
+- The checksum is an integrity/error-detection mechanism, not a cryptographic authenticity guarantee.
