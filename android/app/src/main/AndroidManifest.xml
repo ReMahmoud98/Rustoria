@@ -8,6 +8,9 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
         <activity
+            android:name=".WorldPickerActivity"
+            android:exported="false" />
+        <activity
             android:name=".GlesPreviewActivity"
             android:exported="false"
             android:screenOrientation="unspecified" />
