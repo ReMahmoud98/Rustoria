@@ -238,6 +238,11 @@ impl WorldSession {
         self.metadata
     }
 
+    /// Replaces generation metadata while preserving the current in-memory world.
+    pub fn set_metadata(&mut self, metadata: WorldMetadata) {
+        self.metadata = metadata;
+    }
+
     pub const fn player_state(&self) -> crate::PlayerState {
         self.metadata.player_state()
     }
