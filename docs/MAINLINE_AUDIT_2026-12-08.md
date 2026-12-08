@@ -364,3 +364,14 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added regression coverage for spawn eligibility/determinism, nearest creature targeting, knockback, and session melee integration. Tests have not been executed.
 - Natural spawning is currently an explicit Rust API: the future world scheduler must supply loaded-chunk and light-level facts. No lighting engine or automatic spawn scheduler is claimed.
 - No formatting, compilation, test, CI, APK, emulator, or device validation was run for this implementation batch.
+
+
+## Creature-state persistence payload — 2026-12-08
+
+- Added a versioned, little-endian entity-state codec with a fixed header and bounded records for entity IDs, kind, health, position, velocity, and yaw.
+- Persisted world seed, monotonic next-ID state, and simulation tick so restored populations continue deterministic identity and spawn-roll sequencing.
+- Decoder validates magic/version/exact payload length, population cap, entity tags, reserved bytes, finite/range-safe positions and motion, health bounds, unique nonzero IDs, and monotonic next-ID state before constructing a manager.
+- Added `GameSession::encode_entity_state` and atomic `restore_entity_state` APIs. A failed decode leaves the existing live population untouched.
+- Added codec round-trip, malformed-payload, duplicate-ID, invalid-position, stale-ID, and session atomic-restore regression tests. Tests have not been executed.
+- This is a standalone persistence payload API; it is not yet included in the committed world-generation transaction or automatically written by Android storage. Storage-key/version integration remains a follow-up.
+- No formatting, compilation, test, CI, APK, emulator, or device validation was run for this implementation batch.
