@@ -111,7 +111,7 @@ impl NativeTerrainSession {
 
     /// Opens a native terrain view over an already loaded authoritative session.
     /// The runtime owns that single session; no second World is created.
-    pub fn from_session(session: WorldSession) -> Result<Self, crate::TerrainRestoreError> {
+    pub fn from_session(mut session: WorldSession) -> Result<Self, crate::TerrainRestoreError> {
         let settings = PerformanceSettings::default();
         let config = StreamingConfig {
             view_distance_chunks: settings.render_distance_chunks,
@@ -119,10 +119,17 @@ impl NativeTerrainSession {
             max_loaded_chunks: 96,
             max_generation_jobs: settings.generation_budget_per_tick,
         };
-        let metadata = session.metadata();
+        let mut metadata = session.metadata();
+        let content = BaseGameContent::new();
+        if metadata.terrain_algorithm_version == rustoria_world::TERRAIN_ALGORITHM_VERSION
+            && metadata.content_fingerprint.is_none()
+        {
+            let fingerprint = content.fingerprint();
+            metadata.content_fingerprint = Some((fingerprint.version, fingerprint.hash));
+        }
+        session.set_metadata(metadata);
         let legacy_player = metadata.player_state();
         let legacy_inventory = metadata.inventory();
-        let content = BaseGameContent::new();
 
         let position = legacy_player.position();
         let velocity = legacy_player.velocity();
@@ -209,7 +216,15 @@ impl NativeTerrainSession {
     fn from_runtime(mut runtime: TerrainRuntime, config: StreamingConfig) -> Self {
         let settings = PerformanceSettings::default();
         runtime.apply_performance_settings(settings);
-        let metadata = runtime.session().metadata();
+        let content = BaseGameContent::new();
+        let mut metadata = runtime.session().metadata();
+        if metadata.terrain_algorithm_version == rustoria_world::TERRAIN_ALGORITHM_VERSION
+            && metadata.content_fingerprint.is_none()
+        {
+            let fingerprint = content.fingerprint();
+            metadata.content_fingerprint = Some((fingerprint.version, fingerprint.hash));
+        }
+        runtime.session_mut().set_metadata(metadata);
         Self {
             runtime,
             // The CPU mesh set can cover every loaded chunk, not only GPU residents.
@@ -228,7 +243,7 @@ impl NativeTerrainSession {
                 8.5, 40.0, 8.5,
             ))),
             metadata,
-            content: BaseGameContent::new(),
+            content,
         }
     }
 
@@ -272,14 +287,21 @@ impl NativeTerrainSession {
                 }
             }
         }
-        let (metadata, mut gameplay_session) =
+        let content = BaseGameContent::new();
+        let (mut metadata, mut gameplay_session) =
             GameSession::load_committed_content_with_legacy_mapping(
                 storage,
                 registry,
-                &BaseGameContent::new().items,
+                &content.items,
                 legacy_mapping,
             )
             .map_err(NativeGameplayLoadError::Load)?;
+        if metadata.terrain_algorithm_version == rustoria_world::TERRAIN_ALGORITHM_VERSION
+            && metadata.content_fingerprint.is_none()
+        {
+            let fingerprint = content.fingerprint();
+            metadata.content_fingerprint = Some((fingerprint.version, fingerprint.hash));
+        }
         let world = gameplay_session
             .take_embedded_world()
             .ok_or(NativeGameplayLoadError::MissingEmbeddedWorld)?;
@@ -302,6 +324,7 @@ impl NativeTerrainSession {
         let mut native = Self::from_runtime(runtime, config);
         native.gameplay = GameplayController::new(gameplay_session);
         native.metadata = metadata;
+        native.content = content;
         Ok((metadata, native))
     }
 
