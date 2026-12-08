@@ -63,7 +63,7 @@ final class WorldDocumentStorage {
 
     WorldDocumentStorage(Context context, Uri selectedTree, String worldId)
             throws IOException {
-        if (!NativeTerrainBridge.nativeIsValidWorldId(worldId)) {
+        if (worldId == null || !NativeTerrainBridge.nativeIsValidWorldId(worldId)) {
             throw new IOException("World ID must contain 1-48 letters, numbers, '_' or '-'.");
         }
         resolver = context.getContentResolver();
