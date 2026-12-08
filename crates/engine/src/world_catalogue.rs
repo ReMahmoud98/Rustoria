@@ -54,7 +54,10 @@ pub fn is_valid_world_id(value: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_valid_world_id, new_world_id};
+    use super::{
+        is_valid_world_id, new_world_id, sort_world_ids, WorldCatalogueError,
+        MAX_WORLD_CATALOGUE_ENTRIES,
+    };
 
     #[test]
     fn generated_world_ids_are_valid_and_unique_within_the_process() {
