@@ -55,6 +55,8 @@ pub struct GameFrameReport {
     pub item_inventory: [(u16, u16); INVENTORY_SLOTS],
     /// False when a legacy inventory contains content without a safe built-in item binding.
     pub item_inventory_valid: bool,
+    /// Normalized progress toward breaking the currently targeted block (0..=1).
+    pub mining_progress: f32,
 }
 
 /// Coordinates one authoritative local gameplay session on the Rust owner thread.
@@ -64,6 +66,8 @@ pub struct GameplayController {
     touch_settings: TouchSettings,
     mine_was_down: bool,
     place_was_down: bool,
+    mining_target: Option<[i32; 3]>,
+    mining_progress: f32,
 }
 
 impl GameplayController {
@@ -74,6 +78,8 @@ impl GameplayController {
             touch_settings: TouchSettings::default(),
             mine_was_down: false,
             place_was_down: false,
+            mining_target: None,
+            mining_progress: 0.0,
         }
     }
 
@@ -165,6 +171,7 @@ impl GameplayController {
             inventory: self.session.inventory().snapshot_slots(),
             item_inventory: [(0, 0); INVENTORY_SLOTS],
             item_inventory_valid: false,
+            mining_progress: 0.0,
         }
     }
 
@@ -295,48 +302,53 @@ impl GameplayController {
         if world_input_enabled {
             self.session
                 .tick_in_world(mapped.player, delta_seconds, world.world());
-            let intent = if mine_pressed {
-                InteractionIntent::Mine
-            } else if place_pressed {
-                InteractionIntent::Place
-            } else {
-                InteractionIntent::None
-            };
             if content_ready {
-                interaction = match intent {
-                    InteractionIntent::Mine => Some(
-                        match self.session.mine_target_content_in(
-                            world,
-                            MAX_INTERACTION_DISTANCE,
-                            blocks,
-                            items,
-                        ) {
-                            Ok(block) => {
-                                InteractionResult::Success(InteractionOutcome::Mined(block))
-                            }
-                            Err(error) => {
-                                InteractionResult::Failed(InteractionFailure::Mine(error))
-                            }
-                        },
-                    ),
-                    InteractionIntent::Place => Some(
-                        match self.session.place_selected_content_in(
-                            world,
-                            MAX_INTERACTION_DISTANCE,
-                            blocks,
-                            items,
-                        ) {
-                            Ok(position) => {
-                                InteractionResult::Success(InteractionOutcome::Placed(position))
-                            }
-                            Err(error) => {
-                                InteractionResult::Failed(InteractionFailure::Place(error))
-                            }
-                        },
-                    ),
-                    InteractionIntent::None => None,
-                };
+                if input.touch.mine {
+                    let target = self.session.target_block_in(world.world(), MAX_INTERACTION_DISTANCE);
+                    if let Some(hit) = target {
+                        if self.mining_target != Some(hit.position) {
+                            self.mining_target = Some(hit.position);
+                            self.mining_progress = 0.0;
+                        }
+                        let block_key = blocks.key_for(hit.block);
+                        let selected_tool_speed = self.session.content_inventory()
+                            .and_then(|inventory| inventory.selected_stack())
+                            .and_then(|stack| items.tool(&stack.item))
+                            .map(|tool| tool.mining_speed)
+                            .unwrap_or(1.0);
+                        let hardness = mining_hardness(hit.block);
+                        let elapsed = if delta_seconds.is_finite() { delta_seconds.clamp(0.0, 0.25) } else { 0.0 };
+                        self.mining_progress = (self.mining_progress + elapsed * selected_tool_speed / hardness).min(1.0);
+                        if self.mining_progress >= 1.0 {
+                            interaction = Some(match self.session.mine_target_content_in(
+                                world, MAX_INTERACTION_DISTANCE, blocks, items,
+                            ) {
+                                Ok(block) => InteractionResult::Success(InteractionOutcome::Mined(block)),
+                                Err(error) => InteractionResult::Failed(InteractionFailure::Mine(error)),
+                            });
+                            self.mining_target = None;
+                            self.mining_progress = 0.0;
+                        }
+                    } else {
+                        self.mining_target = None;
+                        self.mining_progress = 0.0;
+                    }
+                } else {
+                    self.mining_target = None;
+                    self.mining_progress = 0.0;
+                }
+                if place_pressed {
+                    interaction = Some(match self.session.place_selected_content_in(
+                        world, MAX_INTERACTION_DISTANCE, blocks, items,
+                    ) {
+                        Ok(position) => InteractionResult::Success(InteractionOutcome::Placed(position)),
+                        Err(error) => InteractionResult::Failed(InteractionFailure::Place(error)),
+                    });
+                }
             }
+        } else {
+            self.mining_target = None;
+            self.mining_progress = 0.0;
         }
 
         let mut item_inventory = [(0, 0); INVENTORY_SLOTS];
@@ -365,7 +377,21 @@ impl GameplayController {
             inventory: self.session.inventory().snapshot_slots(),
             item_inventory,
             item_inventory_valid,
+            mining_progress: self.mining_progress,
         }
+    }
+}
+
+
+fn mining_hardness(block: Block) -> f32 {
+    match block {
+        Block::DIRT | Block::GRASS | Block::SAND => 0.5,
+        Block::LEAVES => 0.25,
+        Block::LOG => 2.0,
+        Block::STONE => 1.5,
+        Block::COAL_ORE | Block::IRON_ORE => 3.0,
+        Block::BEDROCK => f32::INFINITY,
+        _ => 1.0,
     }
 }
 
@@ -454,7 +480,7 @@ mod tests {
                 hotbar_slot: Some(3),
                 ..GameFrameInput::default()
             },
-            0.0,
+            0.6,
             &mut authoritative,
             &content.blocks,
             &content.items,
