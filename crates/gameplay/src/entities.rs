@@ -227,9 +227,9 @@ impl EntityManager {
         }) {
             return Ok(None);
         }
-        let position_hash = u64::from(position.x.floor() as u32)
-            ^ u64::from(position.z.floor() as u32).rotate_left(19)
-            ^ u64::from(position.y.floor() as u32).rotate_left(37);
+        let position_hash = (position.x.floor() as i64 as u64)
+            ^ (position.z.floor() as i64 as u64).rotate_left(19)
+            ^ (position.y.floor() as i64 as u64).rotate_left(37);
         let kind_hash = match kind {
             EntityKind::Cow => 0x434F_5701,
             EntityKind::Sheep => 0x5348_4545,
@@ -277,7 +277,7 @@ impl EntityManager {
             if distance > max_distance {
                 continue;
             }
-            if nearest.is_none_or(|(best, _)| distance < best) {
+            if nearest.map_or(true, |(best, _)| distance < best) {
                 nearest = Some((distance, entity.id));
             }
         }
