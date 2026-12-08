@@ -62,13 +62,20 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeItemLabel(presentationIndex);
     }
 
-    /** Returns a built-in GLES shader source owned by the Rust renderer. */
-    static String shaderSource(int kind) {
-        String source = nativeShaderSource(kind);
-        if (source == null || source.isEmpty()) {
-            throw new IllegalArgumentException("Unknown Rustoria shader kind: " + kind);
+    /** Creates the built-in terrain GLES2 program on the current GL thread. */
+    static int[] createTerrainProgram() {
+        int[] program = nativeCreateTerrainProgram();
+        if (program == null || program.length != 5
+                || program[0] <= 0 || program[1] < 0 || program[2] < 0
+                || program[3] < 0 || program[4] < 0) {
+            throw new IllegalStateException("Rust renderer could not create the terrain program");
         }
-        return source;
+        return program;
+    }
+
+    /** Deletes a Rust-created program on the current GL thread. */
+    static void deleteTerrainProgram(int program) {
+        if (program > 0) nativeDeleteTerrainProgram(program);
     }
 
     /** Builds the visible GLES draw commands using Rust-owned renderer policy. */
@@ -457,7 +464,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native void nativeResetGpuContext(long handle);
     private static native long nativeCreate(long seed);
     private static native String nativeItemLabel(int presentationIndex);
-    private static native String nativeShaderSource(int kind);
+    private static native int[] nativeCreateTerrainProgram();
+    private static native void nativeDeleteTerrainProgram(int program);
     static native String nativeNewWorldId();
     static native int nativeMaxWorldCatalogueEntries();
     static native String[] nativeSortWorldIds(String[] worldIds);

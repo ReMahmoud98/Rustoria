@@ -886,7 +886,7 @@ public final class GlesPreviewActivity extends Activity {
             retiredBufferCount = 0;
             if (terrain != null) terrain.resetGpuContext();
             if (program != 0) {
-                GLES20.glDeleteProgram(program);
+                NativeTerrainBridge.deleteTerrainProgram(program);
                 program = 0;
             }
         }
@@ -925,39 +925,12 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glClearColor(0.04f, 0.06f, 0.10f, 1f);
             GLES20.glEnable(GLES20.GL_DEPTH_TEST);
 
-            int vertex = compile(GLES20.GL_VERTEX_SHADER, NativeTerrainBridge.shaderSource(0));
-            int fragment = 0;
-            try {
-                fragment = compile(GLES20.GL_FRAGMENT_SHADER, NativeTerrainBridge.shaderSource(1));
-                program = GLES20.glCreateProgram();
-                if (program == 0) {
-                    throw new IllegalStateException("GLES2 could not allocate shader program");
-                }
-                GLES20.glAttachShader(program, vertex);
-                GLES20.glAttachShader(program, fragment);
-                GLES20.glBindAttribLocation(program, 0, "aPosition");
-                GLES20.glBindAttribLocation(program, 1, "aColor");
-                GLES20.glLinkProgram(program);
-                int[] status = new int[1];
-                GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, status, 0);
-                if (status[0] == 0) {
-                    String log = GLES20.glGetProgramInfoLog(program);
-                    throw new IllegalStateException("GLES2 shader link failed: " + log);
-                }
-            } catch (RuntimeException failure) {
-                if (program != 0) {
-                    GLES20.glDeleteProgram(program);
-                    program = 0;
-                }
-                throw failure;
-            } finally {
-                GLES20.glDeleteShader(vertex);
-                if (fragment != 0) GLES20.glDeleteShader(fragment);
-            }
-            positionLocation = GLES20.glGetAttribLocation(program, "aPosition");
-            colorLocation = GLES20.glGetAttribLocation(program, "aColor");
-            matrixLocation = GLES20.glGetUniformLocation(program, "uMvp");
-            chunkOffsetLocation = GLES20.glGetUniformLocation(program, "uChunkOffset");
+            int[] programInfo = NativeTerrainBridge.createTerrainProgram();
+            program = programInfo[0];
+            positionLocation = programInfo[1];
+            colorLocation = programInfo[2];
+            matrixLocation = programInfo[3];
+            chunkOffsetLocation = programInfo[4];
             int[] outlineBuffer = new int[1];
             GLES20.glGenBuffers(1, outlineBuffer, 0);
             outlineBufferId = outlineBuffer[0];

@@ -119,9 +119,10 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseMeshUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRemoval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeGpuRemoval
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateTerrainProgram
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeDeleteTerrainProgram
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCameraMatrix
             Java_dev_rustoria_app_NativeTerrainBridge_nativeItemLabel
-            Java_dev_rustoria_app_NativeTerrainBridge_nativeShaderSource
             Java_dev_rustoria_app_NativeTerrainBridge_nativeMaxWorldCatalogueEntries
             Java_dev_rustoria_app_NativeTerrainBridge_nativeSortWorldIds
             Java_dev_rustoria_app_NativeTerrainBridge_nativeMaxLegacyChunkListingEntries
@@ -236,7 +237,6 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeGpuRemoval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCameraMatrix
             Java_dev_rustoria_app_NativeTerrainBridge_nativeItemLabel
-            Java_dev_rustoria_app_NativeTerrainBridge_nativeShaderSource
             Java_dev_rustoria_app_NativeTerrainBridge_nativeMaxWorldCatalogueEntries
             Java_dev_rustoria_app_NativeTerrainBridge_nativeSortWorldIds
             Java_dev_rustoria_app_NativeTerrainBridge_nativeMaxLegacyChunkListingEntries

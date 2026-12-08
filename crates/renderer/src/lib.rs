@@ -6,6 +6,8 @@
 pub mod camera;
 pub mod draw;
 pub mod frustum;
+#[cfg(target_os = "android")]
+pub mod gles;
 pub mod gpu_memory;
 pub mod mesh_format;
 pub mod particles;
