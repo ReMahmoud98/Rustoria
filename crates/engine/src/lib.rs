@@ -1960,89 +1960,87 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeEstimateF
 }
 
 /// Culls a bounded batch of spheres against an MVP matrix using Rust frustum math.
+/// Builds a bounded GLES draw list using Rust-owned visibility and candidate policy.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCullSpheres(
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDrawCommands(
     mut env: JNIEnv,
     _class: JClass,
     matrix: jni::sys::jfloatArray,
-    sphere_buffer: JObject,
-    visibility_buffer: JObject,
+    candidate_buffer: JObject,
+    output_buffer: JObject,
     count: jint,
+    stats_out: jintArray,
 ) -> jint {
-    const MAX_SPHERES: usize = 96;
-    const FLOATS_PER_SPHERE: usize = 4;
-
     if matrix.is_null()
-        || sphere_buffer.is_null()
-        || visibility_buffer.is_null()
+        || candidate_buffer.is_null()
+        || output_buffer.is_null()
+        || stats_out.is_null()
         || count < 0
-        || count as usize > MAX_SPHERES
+        || count as usize > MAX_GPU_RESIDENT_CHUNKS
     {
-        return -1;
-    }
-    let count = count as usize;
-    if count == 0 {
         return 0;
     }
-
     let matrix = unsafe { JFloatArray::from_raw(matrix) };
     if env.get_array_length(&matrix).unwrap_or(0) < 16 {
-        return -1;
+        return 0;
     }
     let mut matrix_values = [0.0_f32; 16];
     if env
         .get_float_array_region(&matrix, 0, &mut matrix_values)
         .is_err()
     {
-        return -1;
+        return 0;
     }
-    let Some(frustum) = rustoria_renderer::Frustum::from_column_major(&matrix_values) else {
-        return -1;
-    };
 
-    let sphere_buffer = JByteBuffer::from(sphere_buffer);
-    let visibility_buffer = JByteBuffer::from(visibility_buffer);
-    let required_sphere_bytes = count * FLOATS_PER_SPHERE * std::mem::size_of::<f32>();
-    let sphere_capacity = env.get_direct_buffer_capacity(&sphere_buffer).unwrap_or(0);
-    let visibility_capacity = env
-        .get_direct_buffer_capacity(&visibility_buffer)
-        .unwrap_or(0);
-    if sphere_capacity < required_sphere_bytes || visibility_capacity < count {
-        return -1;
-    }
-    let Ok(sphere_address) = env.get_direct_buffer_address(&sphere_buffer) else {
-        return -1;
-    };
-    let Ok(visibility_address) = env.get_direct_buffer_address(&visibility_buffer) else {
-        return -1;
-    };
-    if sphere_address.is_null()
-        || visibility_address.is_null()
-        || (sphere_address as usize) % std::mem::align_of::<f32>() != 0
+    let count = count as usize;
+    let required = count.saturating_mul(rustoria_renderer::GLES_DRAW_RECORD_BYTES);
+    let candidate_buffer = JByteBuffer::from(candidate_buffer);
+    let output_buffer = JByteBuffer::from(output_buffer);
+    if env.get_direct_buffer_capacity(&candidate_buffer).unwrap_or(0) < required
+        || env.get_direct_buffer_capacity(&output_buffer).unwrap_or(0) < required
     {
-        return -1;
+        return 0;
+    }
+    let Ok(stats_array) = env.get_array_length(&unsafe { JIntArray::from_raw(stats_out) }) else {
+        return 0;
+    };
+    if stats_array < 2 {
+        return 0;
     }
 
-    let sphere_values = unsafe {
-        std::slice::from_raw_parts(sphere_address as *const f32, count * FLOATS_PER_SPHERE)
+    let stats = if count == 0 {
+        Some(rustoria_renderer::DrawListStats::default())
+    } else {
+        let Ok(candidate_address) = env.get_direct_buffer_address(&candidate_buffer) else {
+            return 0;
+        };
+        let Ok(output_address) = env.get_direct_buffer_address(&output_buffer) else {
+            return 0;
+        };
+        if candidate_address.is_null() || output_address.is_null() {
+            return 0;
+        }
+        let candidates = unsafe { std::slice::from_raw_parts(candidate_address, required) };
+        let output = unsafe { std::slice::from_raw_parts_mut(output_address, required) };
+        rustoria_renderer::build_gles_draw_commands(
+            &matrix_values,
+            candidates,
+            output,
+            count,
+        )
     };
-    let visibility = unsafe { std::slice::from_raw_parts_mut(visibility_address, count) };
-    for (index, visible) in visibility.iter_mut().enumerate() {
-        let offset = index * FLOATS_PER_SPHERE;
-        *visible = u8::from(frustum.is_sphere_visible(
-            sphere_values[offset],
-            sphere_values[offset + 1],
-            sphere_values[offset + 2],
-            sphere_values[offset + 3],
-        ));
+    let Some(stats) = stats else {
+        return 0;
+    };
+    let stats_array = unsafe { JIntArray::from_raw(stats_out) };
+    let values = [stats.visible as jint, stats.culled as jint];
+    if env.set_int_array_region(&stats_array, 0, &values).is_err() {
+        return 0;
     }
-    count as jint
+    1
 }
 
-/// Resolves compact HUD item labels from the Rust base-game content registry.
-#[cfg(target_os = "android")]
-#[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeItemLabel(
     mut env: JNIEnv,
     _class: JClass,
