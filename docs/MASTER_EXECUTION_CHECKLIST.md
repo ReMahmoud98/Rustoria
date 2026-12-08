@@ -305,3 +305,15 @@ Do not create a second authoritative `World`, discard either persistence format,
 - Extended the ordinary no-APK CI job to compile Android instrumentation Java sources. This catches test-source compilation errors but does not execute the instrumentation suite or assemble an APK.
 - GitHub Actions run [48014847429](https://github.com/ReMahmoud98/Rustoria/actions/runs/48014847429) passed on commit `dcb5daed99b3c74f1525b70d90e4c642911b5e0b`: Rust formatting/workspace/Clippy/tests, Android JVM tests, compilation of the expanded DocumentsProvider instrumentation sources, and ARMv7 + x86_64 native/JNI checks. The ARMv7 smoke APK job was skipped. This verifies instrumentation source compilation only; it does not mean the provider tests ran. An earlier compile attempt in run `48014687971` was blocked by Maven Central HTTP 429 rate limiting; the later run succeeded.
 - APK packaging remained skipped. No APK was built. Emulator DocumentsProvider instrumentation and target-device gameplay/save/reopen acceptance remain mandatory.
+
+
+## Latest implementation batch — Rust-owned GLES terrain shaders (2026-12-08)
+
+- [x] Added `crates/renderer/src/shaders.rs` with the terrain vertex and fragment shader sources and a checked stable shader-kind lookup.
+- [x] Registered the shader module in the renderer crate and added a regression test for required GLES attributes, uniforms, outputs, and unknown shader kinds.
+- [x] Exposed shader-source retrieval through `NativeTerrainBridge_nativeShaderSource`; invalid kinds and JNI string-allocation failures return null.
+- [x] Removed embedded terrain shader source strings from `GlesPreviewActivity.java`; Android now requests Rust-owned shader text and retains only GLES context-bound compilation/link calls.
+- [x] Added the JNI export to both ARMv7 and x86_64 CI symbol-verification lists.
+- Validation is pending for this batch; the push workflow must pass Rust formatting, workspace check, Clippy, tests, Android JVM/instrumentation-source compilation, and ARMv7/x86_64 native/JNI checks. No APK packaging or device validation was performed.
+- Implementation commits: `3bb7d1b` (shader module), `2f5a294` (module registration), `ebdab4c` (JNI export), `1dade43` (bridge declaration), `773e2d6` (Android shader source removal), `0a03cd6` (CI export guard).
+- Next exact task: move GLES shader/program/buffer resource policy, vertex attribute setup, mesh uploads/replacements/deletions, target outline generation, and draw submission behind a Rust renderer API invoked on the Android-owned GL thread. Keep Java responsible only for creating/managing the Android surface/context and forwarding platform callbacks. Preserve existing GPU byte limits, retry/acknowledgement semantics, and context-loss behavior.
