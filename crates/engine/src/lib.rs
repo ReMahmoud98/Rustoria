@@ -1472,3 +1472,39 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeItemLabel
         Err(_) => std::ptr::null_mut(),
     }
 }
+
+/// Updates a reusable Java matrix array with the Rust-owned camera transform.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCameraMatrix(
+    mut env: JNIEnv,
+    _class: JClass,
+    pose: jni::sys::jfloatArray,
+    width: jint,
+    height: jint,
+    output: jni::sys::jfloatArray,
+) -> jboolean {
+    if pose.is_null() || output.is_null() || width <= 0 || height <= 0 {
+        return 0;
+    }
+    let pose = unsafe { JFloatArray::from_raw(pose) };
+    let output = unsafe { JFloatArray::from_raw(output) };
+    if env.get_array_length(&pose).unwrap_or(0) < 5
+        || env.get_array_length(&output).unwrap_or(0) < 16
+    {
+        return 0;
+    }
+    let mut pose_values = [0.0_f32; 5];
+    if env.get_float_array_region(&pose, 0, &mut pose_values).is_err() {
+        return 0;
+    }
+    let Some(matrix) = rustoria_renderer::view_projection_matrix(
+        &pose_values,
+        width as u32,
+        height as u32,
+    ) else {
+        return 0;
+    };
+    env.set_float_array_region(&output, 0, &matrix)
+        .is_ok() as jboolean
+}
