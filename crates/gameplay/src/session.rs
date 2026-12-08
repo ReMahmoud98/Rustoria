@@ -60,6 +60,7 @@ pub enum InteractionError {
     ContentInventory(ItemRegistryError),
     PlayerOverlap,
     PlayerDead,
+    CannotHarvest,
     WorldNotEditable,
     Save(PlayerSaveError),
 }
@@ -801,6 +802,14 @@ impl GameSession {
             .ok_or(InteractionError::ContentInventory(
                 ItemRegistryError::UnknownItem,
             ))?;
+        let selected_item = self
+            .content_inventory
+            .as_ref()
+            .and_then(ContentInventory::selected_stack)
+            .map(|stack| &stack.item);
+        if !items.can_harvest_block(block_key, selected_item) {
+            return Err(InteractionError::CannotHarvest);
+        }
         let item_key =
             items
                 .drop_for_block(block_key)
@@ -1264,6 +1273,65 @@ mod tests {
         assert_eq!(drop.item.as_str(), "rustoria:raw_coal");
         assert_eq!(drop.count, 1);
         assert_eq!(world.get_block(1, 2, 4), Some(Block::AIR));
+    }
+
+    #[test]
+    fn content_mining_enforces_pickaxe_tiers_without_mutating_world_or_inventory() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.5, 1.0, 2.5));
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        chunk.set(1, 2, 4, Block::IRON_ORE);
+        world.insert_chunk(chunk);
+
+        assert_eq!(
+            game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items),
+            Err(InteractionError::CannotHarvest)
+        );
+        assert_eq!(world.get_block(1, 2, 4), Some(Block::IRON_ORE));
+        assert!(game.content_inventory().is_none());
+
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.content_inventory_mut().unwrap().insert_registered(
+            ContentKey::new("rustoria:wooden_pickaxe").unwrap(), 1, &content.items,
+        ).unwrap();
+        assert_eq!(
+            game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items),
+            Err(InteractionError::CannotHarvest)
+        );
+        assert_eq!(world.get_block(1, 2, 4), Some(Block::IRON_ORE));
+        assert!(game.content_inventory().unwrap().slot(1).is_none());
+
+        game.content_inventory_mut().unwrap().insert_registered(
+            ContentKey::new("rustoria:stone_pickaxe").unwrap(), 1, &content.items,
+        ).unwrap();
+        assert_eq!(
+            game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items),
+            Ok(Block::IRON_ORE)
+        );
+        assert_eq!(world.get_block(1, 2, 4), Some(Block::AIR));
+        assert_eq!(game.content_inventory().unwrap().slot(1).unwrap().item.as_str(), "rustoria:raw_iron");
+    }
+
+    #[test]
+    fn content_mining_cannot_remove_bedrock_even_with_iron_pickaxe() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.5, 1.0, 2.5));
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        chunk.set(1, 2, 4, Block::BEDROCK);
+        world.insert_chunk(chunk);
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        game.content_inventory_mut().unwrap().insert_registered(
+            ContentKey::new("rustoria:iron_pickaxe").unwrap(), 1, &content.items,
+        ).unwrap();
+
+        assert_eq!(
+            game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items),
+            Err(InteractionError::CannotHarvest)
+        );
+        assert_eq!(world.get_block(1, 2, 4), Some(Block::BEDROCK));
+        assert!(game.content_inventory().unwrap().slot(1).is_none());
     }
 
     #[test]
