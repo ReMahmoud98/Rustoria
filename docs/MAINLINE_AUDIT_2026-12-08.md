@@ -1,0 +1,78 @@
+# Rustoria mainline source audit — 2026-12-08
+
+## Scope and branch discipline
+
+This audit is based on the current `main` tree. All implementation commits in this work batch were written directly to `main`; no alternate branch was created or used. The review covered the workspace manifests, CI workflow, Rust world/gameplay/content/renderer/engine modules, Android activities and SAF/JNI adapters, instrumentation fixtures, and the project execution/product documents.
+
+This is a source audit, not a release acceptance report. A file existing does not mean its behavior is complete, and passing host/ABI checks does not prove correct behavior on a physical Android device.
+
+## Current implementation state
+
+### Rust workspace
+
+- `crates/world`: 16×256×16 chunks, deterministic terrain generation, chunk codecs, world metadata, generation manifests, transactional world/player snapshot persistence, world session lifecycle, streaming planner/manager, player inventory and world rules.
+- `crates/gameplay`: fixed-step player movement/collision, raycast targeting, touch input mapping, HUD state, inventory/crafting session, survival/player state, and player save codecs.
+- `crates/content-registry`: stable namespaced block/item keys, built-in items/recipes/tools/drops, material/atlas metadata, stable chunk encoding and stable inventory/player payloads.
+- `crates/renderer`: CPU greedy chunk meshing, camera/frustum math, particle simulation, and Rust-owned GLES2 shader source strings.
+- `crates/engine`: bounded terrain/generation/mesh workers, mobile memory and GPU budgets, native session owner, JNI exports, Android SAF storage adapter, Rust world catalogue identifier policy, and adaptive frame pacing.
+
+### Android integration
+
+- `MainActivity.java` still owns the Android activity, storage picker/grants, and a diagnostic-oriented home/status interface.
+- `WorldPickerActivity.java` owns Android Activity/view lifecycle and launches a selected world.
+- `GlesPreviewActivity.java` remains a large mixed platform/renderer file: Android surface and lifecycle, touch collection, HUD/inventory/pause view construction, GLES resource calls, upload/deletion dispatch, and some renderer-side policy. It is not yet a Rust-only UI/render boundary.
+- `WorldDocumentStorage.java` performs real SAF `ContentResolver`/`DocumentsContract` I/O and temporary/backup replacement. The Android I/O boundary is necessary, but file naming, validation, replacement policy, and some transaction decisions remain Java-owned and are migration targets.
+- `NativeTerrainBridge.java` is the JNI boundary. Its declarations should remain thin; game rules and state remain in Rust.
+- Debug DocumentsProvider and Android instrumentation sources are platform-test fixtures, not production game logic.
+
+The GLES activity now receives Rust gameplay frames and uses the returned player/target state for movement, mining/placement, hotbar and HUD behavior. Older product notes claiming the preview has no movement or block interaction are stale. It is still a prototype, not a finished player-facing game.
+
+## Defects and mismatches found and corrected in this audit
+
+1. **Generation player snapshots could not be read or written by Android SAF.** `minimumFileBytes` accepted `gN_player.rply`, but `maximumFileBytes` rejected it as an unsupported name. This broke the active Rust v4 player-save payload at the Java storage boundary. Added the 4,096-byte player bound and JVM regression tests for both read/write limits.
+2. **A save finishing during a paused inventory action could miss its follow-up save.** The native gameplay ticket compared only the simulation tick. Inventory and crafting actions can change persisted state while the simulation tick is paused. Added a gameplay mutation revision, updated it for successful inventory/crafting changes and frame-observed tick/interaction/hotbar changes, and added a regression test that mutates inventory during an in-flight save without advancing the simulation tick.
+3. **Stable codec size limits disagreed across crates and Android.** The stable chunk encoder advertised a larger theoretical per-chunk maximum and 64 MiB aggregate limit, while the world transaction validator and Android SAF adapter enforce 2 MiB per chunk and 32 MiB aggregate. Aligned the stable codec constants to the authoritative world transaction bounds and added cross-crate limit assertions.
+4. **World ID policy was split across Java and Rust.** Identifier validation was moved to Rust in the prior mainline batch; this audit also moved new ID generation from Java UUID logic to Rust and added Android JNI ABI guards and a Rust uniqueness/validity test.
+5. **Legacy Android worlds could be fully loaded before the 96-chunk mobile runtime limit was checked.** Added a preflight count before the legacy world is loaded into a runtime session, using one shared Rust mobile chunk-limit constant.
+
+## Known gaps and risks still open
+
+### Persistence and storage
+
+- Generation files are intentionally retained; **there is no safe generation garbage collector yet**. Disk usage therefore grows with repeated saves. Cleanup must pin the committed manifest, account for active readers/writers, preserve rollback/recovery data, and delete only generations proven unreachable.
+- The provider-independent atomic replacement coordinator remains implemented in Java. It should be migrated as a Rust state machine while Java is reduced to SAF operation execution.
+- Android file-name validation and generation-name policy still contain Java regular expressions. These rules should be centralized in Rust and covered by shared boundary tests.
+- The active content inventory is 27 slots. The remaining legacy inventory slots are preserved in world metadata as a compatibility backup; a full 36-slot player UI/save migration is unfinished.
+- The 3×3 crafting grid is session-local and is not persisted. Completed outputs are persisted in the player inventory.
+- Unknown/missing stable content keys currently fail closed; a recoverable opaque-content path is not implemented.
+- Storage-full behavior, actual DocumentsProvider differences, real persisted-grant revocation/reselection, and interrupted process-death recovery still need device/provider validation.
+
+### Gameplay, renderer, and product flow
+
+- The current world catalogue and GLES gameplay preview are early product surfaces. The app still has a diagnostic-oriented MainActivity; automatic last-played-world resume and polished first-run world creation/recovery are not complete.
+- The GLES2 shader path is still flat-color terrain. Material/atlas metadata exists, but original texture assets, atlas upload, per-face materials, lighting, water, and finished visual presentation are not complete.
+- `GlesPreviewActivity.java` contains substantial view construction and GLES resource/render dispatch. These must migrate into Rust-owned UI/render policy; retain only minimal Android lifecycle, input-event, surface, and GLES API calls where the platform requires them.
+- There is no complete creature/entity simulation, AI, combat/progression loop, day/night/weather/audio system, LAN multiplayer, or broad built-in content parity.
+- No target-device frame-time, process-PSS, thermal, GPU-memory, or long-session save/reload measurements are available from this audit.
+
+### Build and validation
+
+- Normal push CI runs Rust format/check/Clippy/tests, Android JVM unit tests, Android instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI export checks.
+- The Android APK packaging and `connectedDebugAndroidTest` emulator path are opt-in via `workflow_dispatch`; a successful push CI run does not mean an APK was packaged or emulator instrumentation was executed.
+- A physical ARMv7 device acceptance run is still required for install/launch, JNI load, touch, pause/resume, save/reopen, storage permission loss, GLES lifecycle, memory and sustained performance.
+- There is no committed `Cargo.lock` in the current tree. CI resolves compatible dependency versions on each run; add a lockfile for reproducible application/native builds.
+- Gradle Kotlin DSL, AndroidManifest/resources, and signing/build declarations remain platform build metadata. They are not Rust game logic, but Android tooling still requires them.
+
+## Next execution order
+
+1. Complete and pass the current mainline CI after the fixes above; resolve every formatting, compile, Clippy, unit-test, JVM-test, and ABI failure before the next subsystem.
+2. Add a safe, bounded generation garbage collector with pinned-manifest/active-reader safety and fault-injection tests.
+3. Move atomic replacement decisions and logical file-name/size policy into Rust; keep Java only as the SAF operation adapter.
+4. Add end-to-end Android instrumentation for a full gameplay player snapshot commit, reopen, and paused-inventory save race; run it in the opt-in emulator job.
+5. Continue migrating HUD, inventory/pause UI state, rendering policy, and resource ownership out of `GlesPreviewActivity.java`.
+6. Replace flat-color preview rendering with the Rust-owned material/texture pipeline and original assets.
+7. Finish direct resume/first-run/recovery product flow, then broaden gameplay content and device validation.
+
+## Definition of done
+
+A migration is complete only when the Rust implementation is authoritative, the Android app actually calls it, the previous Java policy is removed (not duplicated), automated regression tests cover the behavior, CI passes on `main`, and the relevant Android integration/device gate has been run. No APK or device-support claim is implied by this audit.
