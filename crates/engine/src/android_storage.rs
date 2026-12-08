@@ -450,7 +450,8 @@ pub(crate) fn load_or_create_native_session<'local>(
     if !has_manifest {
         let legacy = WorldSession::open_or_create(&mut backend, seed)
             .map_err(|error| format!("{error:?}"))?;
-        return Ok(NativeTerrainSession::from_session(legacy));
+        return NativeTerrainSession::from_session(legacy)
+            .map_err(|error| format!("{error:?}"));
     }
 
     match NativeTerrainSession::load_committed_stable(&mut backend, &BaseGameContent::new().blocks)
@@ -463,7 +464,7 @@ pub(crate) fn load_or_create_native_session<'local>(
             // Keep their world and legacy player metadata intact rather than
             // treating the save as corrupt or replacing it with a new world.
             let legacy = WorldSession::load(&mut backend).map_err(|error| format!("{error:?}"))?;
-            Ok(NativeTerrainSession::from_session(legacy))
+            NativeTerrainSession::from_session(legacy).map_err(|error| format!("{error:?}"))
         }
         Err(error) => Err(format!("{error:?}")),
     }
