@@ -51,6 +51,14 @@ pub const fn terrain_shader_source(kind: u8) -> Option<&'static str> {
 mod tests {
     use super::*;
 
+    fn assert_distinct_attribute_locations(position: u32, color: u32) {
+        assert_ne!(position, color);
+    }
+
+    fn assert_valid_outline_width(width: f32) {
+        assert!(width.is_finite() && width > 0.0);
+    }
+
     #[test]
     fn terrain_shader_sources_expose_the_expected_gles_contract() {
         let vertex = terrain_shader_source(0).unwrap();
@@ -68,12 +76,11 @@ mod tests {
                 "missing vertex symbol: {required}"
             );
         }
-        assert_ne!(
+        assert_distinct_attribute_locations(
             TERRAIN_POSITION_ATTRIBUTE_LOCATION,
-            TERRAIN_COLOR_ATTRIBUTE_LOCATION
+            TERRAIN_COLOR_ATTRIBUTE_LOCATION,
         );
-        assert!(TARGET_OUTLINE_LINE_WIDTH.is_finite());
-        assert!(TARGET_OUTLINE_LINE_WIDTH > 0.0);
+        assert_valid_outline_width(TARGET_OUTLINE_LINE_WIDTH);
         assert!(fragment.contains("precision mediump float"));
         assert!(fragment.contains("gl_FragColor"));
         assert!(fragment.contains("varying vec3 vColor"));
