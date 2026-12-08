@@ -144,7 +144,7 @@ public final class GlesPreviewActivity extends Activity {
         });
         FrameLayout.LayoutParams jumpParams = new FrameLayout.LayoutParams(
                 -2, -2, Gravity.BOTTOM | Gravity.RIGHT);
-        int margin = Math.round(20 * getResources().getDisplayMetrics().density);
+        int margin = dp(NativeTerrainBridge.HUD_JUMP_MARGIN_DP);
         jumpParams.setMargins(margin, margin, margin, margin);
         root.addView(jump, jumpParams);
         telemetry = new TextView(this);
@@ -157,11 +157,11 @@ public final class GlesPreviewActivity extends Activity {
         telemetryParams.setMargins(dp(12), 0, dp(12), dp(164));
         root.addView(telemetry, telemetryParams);
 
-        addActionControl(root, renderer, "MINE", 1, Gravity.BOTTOM | Gravity.RIGHT, 100, 20, 0);
-        addActionControl(root, renderer, "PLACE", 2, Gravity.BOTTOM | Gravity.RIGHT, 180, 20, 0);
-        addActionControl(root, renderer, "BAG", 4, Gravity.TOP | Gravity.RIGHT, 20, 0, 82);
-        addActionControl(root, renderer, "PAUSE", 3, Gravity.TOP | Gravity.RIGHT, 100, 0, 82);
-        addActionControl(root, renderer, "PLAY", 5, Gravity.TOP | Gravity.RIGHT, 180, 0, 82);
+        addActionControl(root, renderer, "MINE", 1, Gravity.BOTTOM | Gravity.RIGHT, NativeTerrainBridge.HUD_MINE_RIGHT_MARGIN_DP, NativeTerrainBridge.HUD_JUMP_MARGIN_DP, 0);
+        addActionControl(root, renderer, "PLACE", 2, Gravity.BOTTOM | Gravity.RIGHT, NativeTerrainBridge.HUD_PLACE_RIGHT_MARGIN_DP, NativeTerrainBridge.HUD_JUMP_MARGIN_DP, 0);
+        addActionControl(root, renderer, "BAG", 4, Gravity.TOP | Gravity.RIGHT, NativeTerrainBridge.HUD_BAG_RIGHT_MARGIN_DP, 0, NativeTerrainBridge.HUD_ACTION_TOP_MARGIN_DP);
+        addActionControl(root, renderer, "PAUSE", 3, Gravity.TOP | Gravity.RIGHT, NativeTerrainBridge.HUD_PAUSE_RIGHT_MARGIN_DP, 0, NativeTerrainBridge.HUD_ACTION_TOP_MARGIN_DP);
+        addActionControl(root, renderer, "PLAY", 5, Gravity.TOP | Gravity.RIGHT, NativeTerrainBridge.HUD_RESUME_RIGHT_MARGIN_DP, 0, NativeTerrainBridge.HUD_ACTION_TOP_MARGIN_DP);
         hotbarContainer = addHotbarControls(root, renderer);
         addInventoryPanel(root);
         addPausePanel(root);
@@ -190,7 +190,7 @@ public final class GlesPreviewActivity extends Activity {
         control.setGravity(Gravity.CENTER);
         control.setBackground(controlBackground());
         FrameLayout.LayoutParams params =
-                new FrameLayout.LayoutParams(dp(68), dp(68), gravity);
+                new FrameLayout.LayoutParams(dp(NativeTerrainBridge.HUD_ACTION_SIZE_DP), dp(NativeTerrainBridge.HUD_ACTION_SIZE_DP), gravity);
         params.setMargins(0, dp(topMargin), dp(rightMargin), dp(bottomMargin));
         root.addView(control, params);
         control.setOnTouchListener((view, event) -> {
@@ -219,8 +219,8 @@ public final class GlesPreviewActivity extends Activity {
         hotbar.setOrientation(LinearLayout.HORIZONTAL);
         hotbar.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                -2, dp(48), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        params.setMargins(0, 0, 0, dp(112));
+                -2, dp(NativeTerrainBridge.HUD_HOTBAR_HEIGHT_DP), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        params.setMargins(0, 0, 0, dp(NativeTerrainBridge.HUD_HOTBAR_BOTTOM_MARGIN_DP));
         root.addView(hotbar, params);
         TextView[] cells = new TextView[NativeTerrainBridge.HOTBAR_SLOTS];
         hotbarViews = cells;
@@ -233,7 +233,7 @@ public final class GlesPreviewActivity extends Activity {
             cell.setGravity(Gravity.CENTER);
             cell.setBackground(slot == 0 ? selectedControlBackground() : controlBackground());
             LinearLayout.LayoutParams cellParams =
-                    new LinearLayout.LayoutParams(dp(34), dp(44));
+                    new LinearLayout.LayoutParams(dp(NativeTerrainBridge.HUD_HOTBAR_CELL_WIDTH_DP), dp(NativeTerrainBridge.HUD_HOTBAR_CELL_HEIGHT_DP));
             cellParams.setMargins(dp(1), 0, dp(1), 0);
             hotbar.addView(cell, cellParams);
             cell.setOnClickListener(view -> {
@@ -263,7 +263,7 @@ public final class GlesPreviewActivity extends Activity {
         inventoryPanel.setPadding(dp(8), dp(8), dp(8), dp(8));
         inventoryPanel.setBackground(panelBackground());
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
-                dp(324), dp(390), Gravity.CENTER);
+                dp(NativeTerrainBridge.HUD_INVENTORY_PANEL_WIDTH_DP), dp(NativeTerrainBridge.HUD_INVENTORY_PANEL_HEIGHT_DP), Gravity.CENTER);
         root.addView(inventoryPanel, panelParams);
 
         TextView heading = new TextView(this);
@@ -376,7 +376,7 @@ public final class GlesPreviewActivity extends Activity {
         pausePanel.setGravity(Gravity.CENTER);
         pausePanel.setBackground(panelBackground());
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                dp(260), dp(96), Gravity.CENTER);
+                dp(NativeTerrainBridge.HUD_PAUSE_PANEL_WIDTH_DP), dp(NativeTerrainBridge.HUD_PAUSE_PANEL_HEIGHT_DP), Gravity.CENTER);
         root.addView(pausePanel, params);
         pausePanel.setVisibility(View.GONE);
     }
@@ -388,7 +388,7 @@ public final class GlesPreviewActivity extends Activity {
         crosshair.setTextSize(24);
         crosshair.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                dp(32), dp(32), Gravity.CENTER);
+                dp(NativeTerrainBridge.HUD_CROSSHAIR_SIZE_DP), dp(NativeTerrainBridge.HUD_CROSSHAIR_SIZE_DP), Gravity.CENTER);
         root.addView(crosshair, params);
     }
 
