@@ -92,3 +92,10 @@ A migration is complete only when the Rust implementation is authoritative, the 
 - Android SAF now delegates supported logical filename validation and minimum/maximum payload sizes to Rust through `nativeWorldFileBounds`; Java no longer maintains separate generation filename regexes or duplicate byte ceilings for reads/writes.
 - The Android JVM test now verifies safe unpacking of the packed Rust bounds; the Rust tests cover supported file classes, limits, traversal strings, malformed coordinates, invalid generations, and overflow cases.
 - The legacy chunk-directory enumeration still has a Java regex/coordinate parser and a Java-side listing cap; moving that parser and cap to Rust is the next storage-policy cleanup.
+
+
+## Legacy chunk listing policy migration — 2026-12-08
+
+- Rust now parses legacy `chunk_x_z.rstc` names, validates signed 32-bit coordinates, sorts coordinate pairs, rejects duplicates/overflow, and enforces the 1,024-entry cap.
+- Android SAF now only enumerates child documents, filters directories/prefix candidates, and forwards the bounded names to Rust. Java no longer owns the chunk filename regex, coordinate parsing, duplicate set, or listing cap.
+- JNI exports for the chunk listing parser and bound are included in the ARMv7/x86_64 symbol checks.
