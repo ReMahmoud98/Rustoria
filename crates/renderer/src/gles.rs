@@ -356,7 +356,7 @@ pub fn draw_terrain_commands(
                     );
                     glLineWidth(2.0);
                     glDepthFunc(GL_LEQUAL);
-                    glDrawArrays(GL_LINES, 0, crate::target_outline::crate::target_outline::TARGET_OUTLINE_VERTEX_COUNT as i32);
+                    glDrawArrays(GL_LINES, 0, crate::target_outline::TARGET_OUTLINE_VERTEX_COUNT as i32);
                     glDepthFunc(GL_LESS);
                     draw_calls += 1;
                 }
