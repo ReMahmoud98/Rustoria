@@ -68,3 +68,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - `crates/renderer/src/gles.rs::draw_terrain_commands` owns program binding, uniforms, vertex attribute setup, chunk draw submission, and target-outline updates/draws.
 - Android supplies the current GLES context, opaque GL names, Rust-planned draw commands, camera matrix, and optional target coordinates; it no longer owns per-frame draw policy or vertex attribute layout.
 - Device GLES lifecycle and visual acceptance remain unverified until opt-in emulator/device tests are executed.
+
+
+## Rust-owned terrain shader interface contract
+
+- `crates/renderer/src/shaders.rs` is the single source for the built-in terrain attribute/uniform names, fixed attribute locations, shader sources, and target-outline line-width policy.
+- `crates/renderer/src/gles.rs` consumes those constants when linking the program and submitting outline geometry; it no longer duplicates shader interface string literals or the outline width.
+- The shader contract test checks that the GLSL source exposes the exact Rust-owned symbols and that attribute locations and outline width remain valid.
