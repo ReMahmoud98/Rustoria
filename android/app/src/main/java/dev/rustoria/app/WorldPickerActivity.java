@@ -12,14 +12,26 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 /** Small SAF world catalogue; storage enumeration never runs on the UI thread. */
 public final class WorldPickerActivity extends Activity {
     private static final String PREFS = "rustoria_storage";
     private static final String TREE_URI = "tree_uri";
-    private final ExecutorService catalogueWorker = Executors.newSingleThreadExecutor();
+    private final ThreadPoolExecutor catalogueWorker = new ThreadPoolExecutor(
+            1,
+            1,
+            0L,
+            TimeUnit.MILLISECONDS,
+            new ArrayBlockingQueue<>(1),
+            runnable -> {
+                Thread thread = new Thread(runnable, "rustoria-world-catalogue");
+                thread.setDaemon(true);
+                return thread;
+            },
+            new ThreadPoolExecutor.DiscardOldestPolicy());
     private LinearLayout list;
     private Uri tree;
 
