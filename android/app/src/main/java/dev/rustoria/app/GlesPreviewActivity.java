@@ -422,8 +422,8 @@ public final class GlesPreviewActivity extends Activity {
         boolean inventoryOpen = (flags & 2) != 0;
         boolean crosshairVisible = (flags & 4) != 0;
         boolean hotbarVisible = (flags & 8) != 0;
-        if (!inventoryOpen) selectedInventorySlot = -1;
         runOnUiThread(() -> {
+            if (!inventoryOpen) selectedInventorySlot = -1;
             for (int slot = 0; slot < NativeTerrainBridge.HOTBAR_SLOTS; slot++) {
                 hotbarViews[slot].setText(labels[slot]);
                 hotbarViews[slot].setBackground(slot == selected
