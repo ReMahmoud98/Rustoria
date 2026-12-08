@@ -309,3 +309,10 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Preserved terrain v4's four-block trunks, three canopy layers, and previous upper-world placement cutoff to avoid changing existing v4 worlds.
 - Kept the established biome density behavior: forest trees are more common than plains trees, and deserts remain treeless.
 - Added regression coverage for the v4 height invariant and the complete v5 height range. No tests or CI were run as part of this implementation batch.
+
+## Terrain v5 biome region shaping — 2026-12-08
+
+- Replaced v5's hard square biome-cell boundaries with deterministic jittered biome centers and nearest-center region selection across a 3×3 neighborhood.
+- Kept biome classification proportions and biome-specific tree density unchanged; the change reshapes region geography rather than adding new biome types.
+- Preserved the original v4 biome-cell lookup for version-pinned worlds.
+- Added regression coverage for deterministic selection at negative and positive coordinates and for the v4 lookup contract. Tests and CI remain deferred.
