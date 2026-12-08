@@ -280,6 +280,45 @@ impl NativeTerrainSession {
         self.runtime.set_block(x, y, z, block)
     }
 
+    /// Returns the block currently under the authoritative first-person crosshair.
+    pub fn targeted_block_position(&self) -> Option<[i32; 3]> {
+        let direction = self.runtime.session().player_state().view_direction();
+        self.runtime
+            .session()
+            .target_block(direction)
+            .ok()
+            .flatten()
+            .map(|hit| hit.block_position)
+    }
+
+    /// Breaks the block under the authoritative first-person view.
+    pub fn break_targeted_block(&mut self) -> bool {
+        let direction = self.runtime.session().player_state().view_direction();
+        self.runtime
+            .session_mut()
+            .break_targeted_block(direction)
+            .is_ok()
+    }
+
+    /// Places the selected hotbar block against the currently targeted face.
+    pub fn place_selected_block(&mut self) -> bool {
+        let direction = self.runtime.session().player_state().view_direction();
+        self.runtime
+            .session_mut()
+            .place_selected_block(direction)
+            .is_ok()
+    }
+
+    /// Selects one of the nine persistent hotbar slots.
+    pub fn select_hotbar_slot(&mut self, slot: u8) -> bool {
+        self.runtime.session_mut().select_hotbar_slot(slot).is_ok()
+    }
+
+    /// Consumes food from the selected hotbar slot when Rust hunger rules allow it.
+    pub fn consume_selected_food(&mut self) -> bool {
+        self.runtime.session_mut().consume_selected_food().is_ok()
+    }
+
     /// Returns the next currently-ready chunk mesh as packed XYZ/RGB bytes.
     ///
     /// The caller supplies a reusable vector and uploads the bytes to GLES on
@@ -405,6 +444,25 @@ impl NativeTerrainSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_targeting_and_break_actions_use_the_authoritative_player_view() {
+        let position = ChunkPosition { x: 0, z: 0 };
+        let mut world = WorldSession::create(rustoria_world::WorldMetadata::default_for_seed(91));
+        world
+            .insert_chunk(crate::world::Chunk::new(position))
+            .unwrap();
+        world.edit_block(0, 65, 3, Block::STONE).unwrap();
+
+        let mut native = NativeTerrainSession::from_session(world);
+        assert_eq!(native.targeted_block_position(), Some([0, 65, 3]));
+        assert!(native.break_targeted_block());
+        assert_eq!(
+            native.world_session().world().get_block(0, 65, 3),
+            Some(Block::AIR)
+        );
+        assert!(native.world_session().is_dirty());
+    }
 
     #[test]
     fn storage_opened_world_session_remains_the_native_runtime_authority() {
