@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 use crate::{
+    entities::EntityId,
     controls::{map_touch_frame, HudState, InteractionIntent, TouchFrame, TouchSettings},
     inventory::{ItemStack, INVENTORY_SLOTS},
     session::{GameSession, InteractionError},
@@ -26,12 +27,14 @@ pub struct GameFrameInput {
 pub enum InteractionOutcome {
     Mined(Block),
     Placed([i32; 3]),
+    Attacked(EntityId, u8),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum InteractionFailure {
     Mine(InteractionError),
     Place(InteractionError),
+    Combat(rustoria_content_registry::items::ItemRegistryError),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -68,6 +71,7 @@ pub struct GameplayController {
     touch_settings: TouchSettings,
     mine_was_down: bool,
     place_was_down: bool,
+    mine_entity_action_consumed: bool,
     mining_target: Option<([i32; 3], Block)>,
     mining_progress: f32,
 }
@@ -80,6 +84,7 @@ impl GameplayController {
             touch_settings: TouchSettings::default(),
             mine_was_down: false,
             place_was_down: false,
+            mine_entity_action_consumed: false,
             mining_target: None,
             mining_progress: 0.0,
         }
@@ -295,7 +300,11 @@ impl GameplayController {
         }
 
         let mapped = map_touch_frame(input.touch, self.touch_settings);
+        let mine_pressed = input.touch.mine && !self.mine_was_down;
         let place_pressed = input.touch.place && !self.place_was_down;
+        if !input.touch.mine {
+            self.mine_entity_action_consumed = false;
+        }
         self.mine_was_down = input.touch.mine;
         self.place_was_down = input.touch.place;
 
@@ -308,45 +317,79 @@ impl GameplayController {
                 .tick_in_world(mapped.player, delta_seconds, world.world());
             if content_ready {
                 if input.touch.mine {
-                    let target = self
+                    let entity_target = self
                         .session
-                        .target_block_in(world.world(), MAX_INTERACTION_DISTANCE);
-                    if let Some(hit) = target {
-                        if self.mining_target != Some((hit.position, hit.block)) {
-                            self.mining_target = Some((hit.position, hit.block));
-                            self.mining_progress = 0.0;
-                        }
-                        let selected_tool_speed = self
-                            .session
-                            .content_inventory()
-                            .and_then(|inventory| inventory.selected_stack())
-                            .and_then(|stack| items.tool(&stack.item))
-                            .map(|tool| tool.mining_speed)
-                            .unwrap_or(1.0);
-                        let hardness = mining_hardness(hit.block);
-                        let elapsed = if delta_seconds.is_finite() {
-                            delta_seconds.clamp(0.0, 0.25)
+                        .entities()
+                        .target_entity(self.session.player(), MAX_INTERACTION_DISTANCE);
+                    if let Some(_) = entity_target {
+                        self.mining_target = None;
+                        self.mining_progress = 0.0;
+                        if mine_pressed && !self.mine_entity_action_consumed {
+                            self.mine_entity_action_consumed = true;
+                            interaction = match self.session.attack_target_entity_with_drops(
+                                    MAX_INTERACTION_DISTANCE,
+                                    4,
+                                    2.5,
+                                    1.0,
+                                    items,
+                                ) {
+                                    Ok(Some((id, remaining))) => Some(InteractionResult::Success(
+                                        InteractionOutcome::Attacked(id, remaining),
+                                    )),
+                                    Ok(None) => None,
+                                    Err(error) => Some(InteractionResult::Failed(
+                                        InteractionFailure::Combat(error),
+                                    )),
+                                };
                         } else {
-                            0.0
-                        };
-                        self.mining_progress = (self.mining_progress
-                            + elapsed * selected_tool_speed / hardness)
-                            .min(1.0);
-                        if self.mining_progress >= 1.0 {
-                            interaction = Some(match self.session.mine_target_content_in(
-                                world, MAX_INTERACTION_DISTANCE, blocks, items,
-                            ) {
-                                Ok(block) => {
-                                    InteractionResult::Success(InteractionOutcome::Mined(block))
-                                },
-                                Err(error) => InteractionResult::Failed(InteractionFailure::Mine(error)),
-                            });
+                            self.mine_entity_action_consumed = true;
+                        }
+                    } else if self.mine_entity_action_consumed {
+                        self.mining_target = None;
+                        self.mining_progress = 0.0;
+                    } else {
+                        let target = self
+                            .session
+                            .target_block_in(world.world(), MAX_INTERACTION_DISTANCE);
+                        if let Some(hit) = target {
+                            if self.mining_target != Some((hit.position, hit.block)) {
+                                self.mining_target = Some((hit.position, hit.block));
+                                self.mining_progress = 0.0;
+                            }
+                            let selected_tool_speed = self
+                                .session
+                                .content_inventory()
+                                .and_then(|inventory| inventory.selected_stack())
+                                .and_then(|stack| items.tool(&stack.item))
+                                .map(|tool| tool.mining_speed)
+                                .unwrap_or(1.0);
+                            let hardness = mining_hardness(hit.block);
+                            let elapsed = if delta_seconds.is_finite() {
+                                delta_seconds.clamp(0.0, 0.25)
+                            } else {
+                                0.0
+                            };
+                            self.mining_progress = (self.mining_progress
+                                + elapsed * selected_tool_speed / hardness)
+                                .min(1.0);
+                            if self.mining_progress >= 1.0 {
+                                interaction = Some(match self.session.mine_target_content_in(
+                                    world, MAX_INTERACTION_DISTANCE, blocks, items,
+                                ) {
+                                    Ok(block) => InteractionResult::Success(
+                                        InteractionOutcome::Mined(block),
+                                    ),
+                                    Err(error) => InteractionResult::Failed(
+                                        InteractionFailure::Mine(error),
+                                    ),
+                                });
+                                self.mining_target = None;
+                                self.mining_progress = 0.0;
+                            }
+                        } else {
                             self.mining_target = None;
                             self.mining_progress = 0.0;
                         }
-                    } else {
-                        self.mining_target = None;
-                        self.mining_progress = 0.0;
                     }
                 } else {
                     self.mining_target = None;
