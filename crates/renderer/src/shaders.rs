@@ -1,0 +1,56 @@
+//! Rust-owned GLES2 shader sources for the Android renderer adapter.
+
+/// Vertex shader for packed voxel chunk vertices.
+pub const TERRAIN_VERTEX_SHADER: &str = r#"
+attribute vec3 aPosition;
+attribute vec3 aColor;
+uniform mat4 uMvp;
+uniform vec2 uChunkOffset;
+varying vec3 vColor;
+void main() {
+    vec3 p = vec3(
+        (aPosition.x / 16.0 + uChunkOffset.x) * 0.28,
+        aPosition.y * 0.0175 - 1.12,
+        (aPosition.z / 16.0 + uChunkOffset.y) * 0.28
+    );
+    gl_Position = uMvp * vec4(p, 1.0);
+    vColor = aColor;
+}
+"#;
+
+/// Fragment shader for the initial opaque-color terrain material path.
+pub const TERRAIN_FRAGMENT_SHADER: &str = r#"
+precision mediump float;
+varying vec3 vColor;
+void main() {
+    gl_FragColor = vec4(vColor, 1.0);
+}
+"#;
+
+/// Returns a built-in shader by stable numeric kind for the JNI adapter.
+pub const fn terrain_shader_source(kind: u8) -> Option<&'static str> {
+    match kind {
+        0 => Some(TERRAIN_VERTEX_SHADER),
+        1 => Some(TERRAIN_FRAGMENT_SHADER),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn terrain_shader_sources_expose_the_expected_gles_contract() {
+        let vertex = terrain_shader_source(0).unwrap();
+        let fragment = terrain_shader_source(1).unwrap();
+
+        for required in ["aPosition", "aColor", "uMvp", "uChunkOffset", "gl_Position"] {
+            assert!(vertex.contains(required), "missing vertex symbol: {required}");
+        }
+        assert!(fragment.contains("precision mediump float"));
+        assert!(fragment.contains("gl_FragColor"));
+        assert!(fragment.contains("varying vec3 vColor"));
+        assert!(terrain_shader_source(2).is_none());
+    }
+}
