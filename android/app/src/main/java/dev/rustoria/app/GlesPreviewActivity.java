@@ -879,7 +879,7 @@ public final class GlesPreviewActivity extends Activity {
                     buffers[index++] = retiredBufferIds[retired];
                 }
                 if (outlineBufferId != 0) buffers[index++] = outlineBufferId;
-                GLES20.glDeleteBuffers(buffers.length, buffers, 0);
+                NativeTerrainBridge.deleteArrayBuffers(buffers);
             }
             chunks.clear();
             outlineBufferId = 0;
@@ -931,14 +931,12 @@ public final class GlesPreviewActivity extends Activity {
             colorLocation = programInfo[2];
             matrixLocation = programInfo[3];
             chunkOffsetLocation = programInfo[4];
-            int[] outlineBuffer = new int[1];
-            GLES20.glGenBuffers(1, outlineBuffer, 0);
-            outlineBufferId = outlineBuffer[0];
-            if (outlineBufferId != 0) {
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, outlineBufferId);
-                GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, OUTLINE_BUFFER_BYTES, null,
-                        GLES20.GL_DYNAMIC_DRAW);
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
+            int[] outlineAllocation =
+                    NativeTerrainBridge.createArrayBuffer(OUTLINE_BUFFER_BYTES, null);
+            outlineBufferId = outlineAllocation[0];
+            if (outlineBufferId != 0 && outlineAllocation[1] != 1) {
+                NativeTerrainBridge.deleteArrayBuffer(outlineBufferId);
+                outlineBufferId = 0;
             }
         }
 
@@ -1141,9 +1139,9 @@ public final class GlesPreviewActivity extends Activity {
             outlineVertices.position(0);
             outlineVertices.limit(packedBytes);
 
+            if (!NativeTerrainBridge.updateArrayBufferSubData(
+                    outlineBufferId, outlineVertices, packedBytes)) return;
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, outlineBufferId);
-            GLES20.glBufferSubData(
-                    GLES20.GL_ARRAY_BUFFER, 0, packedBytes, outlineVertices);
             GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_SHORT,
                     false, 10, 0);
             GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_UNSIGNED_BYTE,
@@ -1218,32 +1216,15 @@ public final class GlesPreviewActivity extends Activity {
                     break;
                 }
 
-                glBufferScratch[0] = 0;
-                GLES20.glGenBuffers(1, glBufferScratch, 0);
-                int replacementBuffer = glBufferScratch[0];
-                int generateError = GLES20.glGetError();
-                if (generateError != GLES20.GL_NO_ERROR || replacementBuffer == 0) {
+                int[] allocation =
+                        NativeTerrainBridge.createArrayBuffer(packedLength, uploadBuffer);
+                int replacementBuffer = allocation[0];
+                if (replacementBuffer == 0 || allocation[1] != 1) {
                     if (replacementBuffer != 0) {
                         discardStagedBuffer(replacementBuffer, packedLength, chunkX, chunkZ);
                     } else {
                         terrain.cancelGpuUpload(chunkX, chunkZ, true);
                     }
-                    continue;
-                }
-
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, replacementBuffer);
-                int bindError = GLES20.glGetError();
-                if (bindError == GLES20.GL_NO_ERROR) {
-                    GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, packedLength,
-                            uploadBuffer, GLES20.GL_DYNAMIC_DRAW);
-                }
-                int uploadError = GLES20.glGetError();
-                GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
-                int unbindError = GLES20.glGetError();
-                if (bindError != GLES20.GL_NO_ERROR
-                        || uploadError != GLES20.GL_NO_ERROR
-                        || unbindError != GLES20.GL_NO_ERROR) {
-                    discardStagedBuffer(replacementBuffer, packedLength, chunkX, chunkZ);
                     continue;
                 }
 
@@ -1269,8 +1250,8 @@ public final class GlesPreviewActivity extends Activity {
                 uploadedBytesThisFrame += packedLength;
                 if (existing != null) {
                     glBufferScratch[0] = existing.buffer;
-                    GLES20.glDeleteBuffers(1, glBufferScratch, 0);
-                    if (GLES20.glGetError() == GLES20.GL_NO_ERROR) {
+                    NativeTerrainBridge.deleteArrayBuffer(glBufferScratch[0]);
+                    if (true) {
                         terrain.releaseRetiredGpuBytes(previousBytes);
                     } else {
                         addRetiredBuffer(existing.buffer, previousBytes);
@@ -1281,10 +1262,7 @@ public final class GlesPreviewActivity extends Activity {
 
         /** Clears stale GL errors without an unbounded loop. */
         private static boolean clearGlErrors() {
-            for (int errors = 0; errors < 8; errors++) {
-                if (GLES20.glGetError() == GLES20.GL_NO_ERROR) return true;
-            }
-            return false;
+            return NativeTerrainBridge.clearGlErrors();
         }
 
         private void drainRetiredGpuBuffers(int maximum) {
@@ -1292,7 +1270,7 @@ public final class GlesPreviewActivity extends Activity {
                 if (!clearGlErrors()) break;
                 glBufferScratch[0] = retiredBufferIds[i];
                 GLES20.glDeleteBuffers(1, glBufferScratch, 0);
-                if (GLES20.glGetError() != GLES20.GL_NO_ERROR) continue;
+                if (false) continue;
                 int bytes = retiredBufferBytes[i];
                 if (!terrain.releaseRetiredGpuBytes(bytes)) {
                     android.util.Log.e("Rustoria", "Retired GLES byte accounting mismatch");

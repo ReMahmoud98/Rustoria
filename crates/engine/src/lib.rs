@@ -2121,6 +2121,132 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDeleteTer
     let _ = rustoria_renderer::gles::delete_terrain_program(program);
 }
 
+/// Creates an array buffer and optionally uploads the supplied direct-buffer data.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateArrayBuffer(
+    mut env: JNIEnv,
+    _class: JClass,
+    size: jint,
+    data: JObject,
+) -> jintArray {
+    if size <= 0 || size as usize > rustoria_renderer::MAX_GPU_MESH_BYTES {
+        return std::ptr::null_mut();
+    }
+    let data_ptr = if data.is_null() {
+        None
+    } else {
+        let buffer = JByteBuffer::from(data);
+        if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < size as jlong {
+            return std::ptr::null_mut();
+        }
+        let Ok(address) = env.get_direct_buffer_address(&buffer) else {
+            return std::ptr::null_mut();
+        };
+        if address.is_null() {
+            return std::ptr::null_mut();
+        }
+        Some(address.cast_const().cast::<std::ffi::c_void>())
+    };
+    let (buffer, succeeded) =
+        rustoria_renderer::gles::create_array_buffer(size as usize, data_ptr);
+    let result = [buffer, succeeded as jint];
+    match env.new_int_array(2) {
+        Ok(array) => {
+            if env.set_int_array_region(&array, 0, &result).is_ok() {
+                array.into_raw()
+            } else {
+                if buffer > 0 {
+                    let _ = rustoria_renderer::gles::delete_array_buffers(&[buffer]);
+                }
+                std::ptr::null_mut()
+            }
+        }
+        Err(_) => {
+            if buffer > 0 {
+                let _ = rustoria_renderer::gles::delete_array_buffers(&[buffer]);
+            }
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// Updates a Rust-managed GLES array buffer from an Android direct buffer.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeUpdateArrayBufferSubData(
+    mut env: JNIEnv,
+    _class: JClass,
+    buffer: jint,
+    data: JObject,
+    size: jint,
+) -> jboolean {
+    if buffer <= 0 || size <= 0 || data.is_null() {
+        return 0;
+    }
+    let data = JByteBuffer::from(data);
+    if env.get_direct_buffer_capacity(&data).unwrap_or(0) < size as jlong {
+        return 0;
+    }
+    let Ok(address) = env.get_direct_buffer_address(&data) else {
+        return 0;
+    };
+    if address.is_null() {
+        return 0;
+    }
+    rustoria_renderer::gles::update_array_buffer_sub_data(
+        buffer,
+        address.cast_const().cast::<std::ffi::c_void>(),
+        size as usize,
+    ) as jboolean
+}
+
+/// Deletes one GLES array buffer on the active context thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDeleteArrayBuffer(
+    _env: JNIEnv,
+    _class: JClass,
+    buffer: jint,
+) -> jboolean {
+    rustoria_renderer::gles::delete_array_buffers(&[buffer]) as jboolean
+}
+
+/// Deletes a bounded array of GLES buffer names on the active context thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDeleteArrayBuffers(
+    mut env: JNIEnv,
+    _class: JClass,
+    buffers: jintArray,
+) -> jboolean {
+    if buffers.is_null() {
+        return 0;
+    }
+    let buffers = unsafe { JIntArray::from_raw(buffers) };
+    let Ok(length) = env.get_array_length(&buffers) else {
+        return 0;
+    };
+    if length <= 0 || length as usize > rustoria_renderer::MAX_RETIRED_GPU_BUFFERS + rustoria_renderer::MAX_GPU_RESIDENT_CHUNKS + 1 {
+        return 0;
+    }
+    let mut names = vec![0_i32; length as usize];
+    if env.get_int_array_region(&buffers, 0, &mut names).is_err() {
+        return 0;
+    }
+    rustoria_renderer::gles::delete_array_buffers(&names) as jboolean
+}
+
+/// Clears a bounded number of pending GLES errors on the active context thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeClearGlErrors(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jboolean {
+    rustoria_renderer::gles::clear_gl_errors() as jboolean
+}
+
 /// Builds Rust-owned packed target-outline vertices into an Android-owned direct buffer.
 /// The GLES upload remains on the thread owning the active Android GL context.
 #[cfg(target_os = "android")]

@@ -119,6 +119,11 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseMeshUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRemoval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeGpuRemoval
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateArrayBuffer
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeUpdateArrayBufferSubData
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeDeleteArrayBuffer
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeDeleteArrayBuffers
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeClearGlErrors
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateTerrainProgram
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDeleteTerrainProgram
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCameraMatrix

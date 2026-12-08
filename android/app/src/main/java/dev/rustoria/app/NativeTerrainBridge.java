@@ -78,6 +78,37 @@ public final class NativeTerrainBridge implements AutoCloseable {
         if (program > 0) nativeDeleteTerrainProgram(program);
     }
 
+    /** Creates a dynamic GLES array buffer; data may be null for empty storage. */
+    static int[] createArrayBuffer(int size, java.nio.ByteBuffer data) {
+        if (size <= 0 || (data != null && (!data.isDirect() || data.isReadOnly()
+                || data.position() != 0 || data.limit() < size))) {
+            throw new IllegalArgumentException("invalid GLES buffer allocation");
+        }
+        int[] result = nativeCreateArrayBuffer(size, data);
+        if (result == null || result.length != 2 || result[0] < 0) {
+            throw new IllegalStateException("Rust renderer could not allocate a GLES buffer");
+        }
+        return result;
+    }
+
+    static boolean updateArrayBufferSubData(int buffer, java.nio.ByteBuffer data, int size) {
+        if (buffer <= 0 || data == null || !data.isDirect() || data.isReadOnly()
+                || data.position() != 0 || data.limit() < size) return false;
+        return nativeUpdateArrayBufferSubData(buffer, data, size);
+    }
+
+    static boolean deleteArrayBuffer(int buffer) {
+        return buffer > 0 && nativeDeleteArrayBuffer(buffer);
+    }
+
+    static boolean deleteArrayBuffers(int[] buffers) {
+        return buffers == null || buffers.length == 0 || nativeDeleteArrayBuffers(buffers);
+    }
+
+    static boolean clearGlErrors() {
+        return nativeClearGlErrors();
+    }
+
     /** Builds the visible GLES draw commands using Rust-owned renderer policy. */
     static boolean buildDrawCommands(float[] matrix, java.nio.ByteBuffer candidates,
             java.nio.ByteBuffer output, int count, int[] statsOut) {
@@ -466,6 +497,12 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native String nativeItemLabel(int presentationIndex);
     private static native int[] nativeCreateTerrainProgram();
     private static native void nativeDeleteTerrainProgram(int program);
+    private static native int[] nativeCreateArrayBuffer(int size, java.nio.ByteBuffer data);
+    private static native boolean nativeUpdateArrayBufferSubData(
+            int buffer, java.nio.ByteBuffer data, int size);
+    private static native boolean nativeDeleteArrayBuffer(int buffer);
+    private static native boolean nativeDeleteArrayBuffers(int[] buffers);
+    private static native boolean nativeClearGlErrors();
     static native String nativeNewWorldId();
     static native int nativeMaxWorldCatalogueEntries();
     static native String[] nativeSortWorldIds(String[] worldIds);
