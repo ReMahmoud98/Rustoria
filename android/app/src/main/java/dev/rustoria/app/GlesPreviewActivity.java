@@ -406,6 +406,10 @@ public final class GlesPreviewActivity extends Activity {
                 ticket = terrain.prepareSave(reason);
             } catch (RuntimeException failure) {
                 android.util.Log.e("Rustoria", "Could not capture world save snapshot", failure);
+                // A final snapshot that cannot be captured cannot be retried by
+                // the worker. Preserve the last committed manifest and release
+                // the native session rather than leaking it after Activity close.
+                if (disposed && reason == 2) finishClose();
                 return;
             }
             if (ticket <= 0L) {
