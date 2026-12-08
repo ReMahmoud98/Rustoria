@@ -1135,6 +1135,57 @@ mod tests {
         assert!(storage.legacy_metadata.is_none());
     }
 
+    #[test]
+    fn open_or_create_imports_legacy_world_data_instead_of_starting_empty() {
+        let position = ChunkPosition { x: 3, z: -2 };
+        let mut chunk = Chunk::new(position);
+        assert!(chunk.set(2, 11, 7, Block::STONE));
+        let mut storage = MemoryStorage {
+            legacy_metadata: Some(metadata().to_bytes().to_vec()),
+            ..MemoryStorage::default()
+        };
+        storage.legacy_chunks.insert(position, chunk.to_bytes());
+
+        let imported = WorldSession::open_or_create(&mut storage, 999).unwrap();
+        assert_eq!(imported.metadata().seed, 123);
+        assert_eq!(imported.world().get_block(50, 11, -25), Some(Block::STONE));
+        assert!(imported.is_dirty());
+        assert_eq!(imported.committed_generation(), 0);
+    }
+
+    #[test]
+    fn open_or_create_rejects_orphaned_legacy_chunks_without_metadata() {
+        let position = ChunkPosition { x: 1, z: 1 };
+        let mut storage = MemoryStorage::default();
+        storage
+            .legacy_chunks
+            .insert(position, Chunk::new(position).to_bytes());
+
+        assert!(matches!(
+            WorldSession::open_or_create(&mut storage, 999),
+            Err(WorldSessionOpenError::LegacyLoad(_))
+        ));
+        assert!(storage.manifest.is_none());
+        assert!(storage.legacy_metadata.is_none());
+        assert!(storage.legacy_chunks.contains_key(&position));
+    }
+
+    #[test]
+    fn open_or_create_rejects_corrupt_legacy_metadata_without_replacing_it() {
+        let corrupt = b"corrupt legacy metadata".to_vec();
+        let mut storage = MemoryStorage {
+            legacy_metadata: Some(corrupt.clone()),
+            ..MemoryStorage::default()
+        };
+
+        assert!(matches!(
+            WorldSession::open_or_create(&mut storage, 999),
+            Err(WorldSessionOpenError::LegacyLoad(_))
+        ));
+        assert_eq!(storage.legacy_metadata, Some(corrupt));
+        assert!(storage.manifest.is_none());
+    }
+
     fn session_with_edited_chunk() -> WorldSession {
         let mut session = WorldSession::create(metadata());
         let position = ChunkPosition { x: -1, z: 2 };
