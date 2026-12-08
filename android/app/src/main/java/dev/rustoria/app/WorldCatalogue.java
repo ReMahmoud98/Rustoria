@@ -10,7 +10,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
 
 /** SAF-backed index of user-visible Rustoria world folders. */
 final class WorldCatalogue {
@@ -62,7 +61,11 @@ final class WorldCatalogue {
     }
 
     static String newWorldId() {
-        return "world_" + UUID.randomUUID().toString().replace("-", "").substring(0, 20);
+        String id = NativeTerrainBridge.nativeNewWorldId();
+        if (id == null || !NativeTerrainBridge.nativeIsValidWorldId(id)) {
+            throw new IllegalStateException("Rust could not generate a valid world ID.");
+        }
+        return id;
     }
 
     private static Uri findUniqueDirectory(
