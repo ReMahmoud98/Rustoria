@@ -39,7 +39,9 @@ use rustoria_world::{ChunkPosition, TerrainGenerator};
 mod android_storage;
 
 #[cfg(target_os = "android")]
-use jni::objects::{JByteBuffer, JClass, JFloatArray, JIntArray, JObject, JObjectArray, JString};
+use jni::objects::{
+    JByteArray, JByteBuffer, JClass, JFloatArray, JIntArray, JObject, JObjectArray, JString,
+};
 #[cfg(target_os = "android")]
 use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray, jstring};
 #[cfg(target_os = "android")]
@@ -408,9 +410,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeObsoleteG
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     names: JObjectArray<'local>,
-    committed_generation: jni::sys::jlong,
+    manifest: JByteArray<'local>,
 ) -> jni::sys::jobjectArray {
-    if names.is_null() || committed_generation <= 0 {
+    if names.is_null() || manifest.is_null() {
         return std::ptr::null_mut();
     }
     let Ok(length) = env.get_array_length(&names) else {
@@ -433,9 +435,16 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeObsoleteG
         };
         values.push(value.to_string_lossy().into_owned());
     }
-    let Ok(obsolete) =
-        rustoria_world::obsolete_generation_files(values, committed_generation as u64)
-    else {
+    let Ok(manifest_bytes) = env.convert_byte_array(manifest) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(committed_manifest) = rustoria_world::WorldManifest::from_bytes(&manifest_bytes) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(obsolete) = rustoria_world::obsolete_generation_files(
+        values,
+        committed_manifest.generation(),
+    ) else {
         return std::ptr::null_mut();
     };
     let Ok(output) =
