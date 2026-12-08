@@ -349,11 +349,21 @@ final class WorldDocumentStorage {
     }
 
     static int minimumFileBytes(String name) throws IOException {
-        return (int) (worldFileBounds(name) >>> 32);
+        return minimumFileBytesFromPackedBounds(worldFileBounds(name));
     }
 
     static int maximumFileBytes(String name) throws IOException {
-        return (int) (worldFileBounds(name) & 0xffff_ffffL);
+        return maximumFileBytesFromPackedBounds(worldFileBounds(name));
+    }
+
+    static int minimumFileBytesFromPackedBounds(long bounds) throws IOException {
+        if (bounds == 0L) throw new IOException("Unsupported world storage file name.");
+        return (int) (bounds >>> 32);
+    }
+
+    static int maximumFileBytesFromPackedBounds(long bounds) throws IOException {
+        if (bounds == 0L) throw new IOException("Unsupported world storage file name.");
+        return (int) (bounds & 0xffff_ffffL);
     }
 
     private Uri findOrCreateDirectory(Uri parent, String name) throws IOException {
