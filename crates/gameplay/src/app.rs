@@ -321,7 +321,7 @@ impl GameplayController {
                         .session
                         .entities()
                         .target_entity(self.session.player(), MAX_INTERACTION_DISTANCE);
-                    if let Some(_) = entity_target {
+                    if entity_target.is_some() {
                         self.mining_target = None;
                         self.mining_progress = 0.0;
                         if mine_pressed && !self.mine_entity_action_consumed {
