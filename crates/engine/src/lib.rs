@@ -1166,19 +1166,68 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGpuLimits
     output.into_raw()
 }
 
-/// Returns Rust-owned touch gesture defaults: movement-zone ratio, radius dp, tap threshold ratio.
+/// Maps raw Android multi-pointer samples using the Rust gameplay gesture tracker.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTouchGesturePolicy(
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTouchEvent(
     mut env: JNIEnv,
     _class: JClass,
+    handle: jni::sys::jlong,
+    action: jint,
+    action_pointer_id: jint,
+    view_width_px: jint,
+    density: jfloat,
+    pointer_buffer: JObject,
+    pointer_count: jint,
 ) -> jfloatArray {
-    let policy = rustoria_gameplay::controls::TouchGesturePolicy::default();
-    let values = [
-        policy.movement_zone_width_ratio,
-        policy.movement_radius_dp,
-        policy.tap_jump_threshold_ratio,
-    ];
+    use rustoria_gameplay::controls::{TouchPointerSample, MAX_TOUCH_POINTERS};
+
+    if pointer_buffer.is_null()
+        || pointer_count < 0
+        || pointer_count as usize > MAX_TOUCH_POINTERS
+    {
+        return std::ptr::null_mut();
+    }
+    let required = match (pointer_count as usize).checked_mul(12) {
+        Some(value) => value,
+        None => return std::ptr::null_mut(),
+    };
+    let pointer_buffer = JByteBuffer::from(pointer_buffer);
+    if env.get_direct_buffer_capacity(&pointer_buffer).unwrap_or(0) < required {
+        return std::ptr::null_mut();
+    }
+    let Ok(address) = env.get_direct_buffer_address(&pointer_buffer) else {
+        return std::ptr::null_mut();
+    };
+    if address.is_null() && required > 0 {
+        return std::ptr::null_mut();
+    }
+
+    let mut pointers = [TouchPointerSample::default(); MAX_TOUCH_POINTERS];
+    if required > 0 {
+        // SAFETY: JNI checked the direct-buffer capacity; each record is 12 bytes.
+        let bytes = unsafe { std::slice::from_raw_parts(address.cast::<u8>(), required) };
+        for (index, sample) in pointers.iter_mut().take(pointer_count as usize).enumerate() {
+            let offset = index * 12;
+            sample.id = i32::from_ne_bytes(bytes[offset..offset + 4].try_into().unwrap_or([0; 4]));
+            sample.x = f32::from_ne_bytes(bytes[offset + 4..offset + 8].try_into().unwrap_or([0; 4]));
+            sample.y = f32::from_ne_bytes(bytes[offset + 8..offset + 12].try_into().unwrap_or([0; 4]));
+        }
+    }
+
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
+    let values = session.map_touch_event(
+        action,
+        action_pointer_id,
+        view_width_px as f32,
+        density,
+        &pointers[..pointer_count as usize],
+    );
     let Ok(output) = env.new_float_array(values.len() as jint) else {
         return std::ptr::null_mut();
     };
@@ -1186,6 +1235,22 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTouchGest
         return std::ptr::null_mut();
     }
     output.into_raw()
+}
+
+/// Resets Rust pointer ownership when the Android surface is paused or cancelled.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCancelTouchGesture(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return;
+    };
+    if let Ok(mut session) = (unsafe { &*pointer }).lock() {
+        session.reset_touch_gesture();
+    }
 }
 
 /// Returns canonical Rust gameplay UI dimensions: hotbar, inventory, crafting slots and columns.

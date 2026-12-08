@@ -36,18 +36,6 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int CRAFTING_GRID_SLOTS = requireGameplayUiLimit(2);
     static final int CRAFTING_GRID_COLUMNS = requireGameplayUiLimit(3);
 
-    /** Returns Rust-owned touch gesture defaults in a compact stable order. */
-    static float[] touchGesturePolicy() {
-        float[] policy = nativeTouchGesturePolicy();
-        if (policy == null || policy.length != 3
-                || !Float.isFinite(policy[0]) || !Float.isFinite(policy[1])
-                || !Float.isFinite(policy[2]) || policy[0] <= 0f || policy[0] >= 1f
-                || policy[1] <= 0f || policy[2] < 0f || policy[2] > 1f) {
-            throw new IllegalStateException("Rust touch gesture policy is unavailable");
-        }
-        return policy;
-    }
-
     private static int requireGameplayUiLimit(int index) {
         if (GAMEPLAY_UI_LIMITS == null || GAMEPLAY_UI_LIMITS.length != 4
                 || GAMEPLAY_UI_LIMITS[index] <= 0) {
@@ -61,6 +49,22 @@ public final class NativeTerrainBridge implements AutoCloseable {
             throw new IllegalStateException("Rust GPU residency limits are unavailable");
         }
         return GPU_LIMITS[index];
+    }
+
+    static float[] mapTouchEvent(int action, int actionPointerId, int viewWidthPx,
+            float density, java.nio.ByteBuffer pointerBuffer, int pointerCount) {
+        if (pointerBuffer == null || !pointerBuffer.isDirect() || pointerBuffer.isReadOnly()
+                || pointerBuffer.position() != 0 || pointerCount < 0 || pointerCount > 10
+                || pointerBuffer.limit() < pointerCount * 12) {
+            throw new IllegalArgumentException("invalid raw touch pointer buffer");
+        }
+        return nativeTouchEvent(requireHandle(), action, actionPointerId,
+                viewWidthPx, density, pointerBuffer, pointerCount);
+    }
+
+    synchronized void cancelTouchGesture() {
+        requireOwnerThread();
+        if (handle != 0L) nativeCancelTouchGesture(handle);
     }
 
     /** Updates the reusable view-projection array using Rust camera math. */
@@ -528,7 +532,9 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     private static native int[] nativeGpuLimits();
     private static native int[] nativeGameplayUiLimits();
-    private static native float[] nativeTouchGesturePolicy();
+    private static native float[] nativeTouchEvent(long handle, int action, int actionPointerId,
+            int viewWidthPx, float density, java.nio.ByteBuffer pointerBuffer, int pointerCount);
+    private static native void nativeCancelTouchGesture(long handle);
     private static native boolean nativeCanReserveGpuUpload(long handle, int x, int z, int bytes);
     private static native boolean nativeReserveGpuUpload(long handle, int x, int z, int bytes);
     private static native boolean nativeCancelGpuUpload(long handle, int x, int z, boolean stagedBufferDeleted);
