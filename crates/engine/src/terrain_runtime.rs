@@ -259,6 +259,7 @@ impl TerrainRuntime {
         config: StreamingConfig,
         mesh_budget: usize,
     ) -> Result<Self, TerrainRestoreError> {
+        let config = config.normalized();
         let count = session.world().chunk_count();
         if count > config.max_loaded_chunks {
             return Err(TerrainRestoreError::TooManyChunks {
