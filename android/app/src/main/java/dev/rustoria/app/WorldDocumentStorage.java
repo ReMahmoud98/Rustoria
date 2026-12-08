@@ -361,7 +361,7 @@ final class WorldDocumentStorage {
         }
     }
 
-    private static int minimumFileBytes(String name) throws IOException {
+    static int minimumFileBytes(String name) throws IOException {
         if ("world.manifest".equals(name)) return 28 + 8;
         if (GENERATION_PLAYER_NAME.matcher(name).matches()) return 1;
         if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
@@ -374,7 +374,7 @@ final class WorldDocumentStorage {
         throw new IOException("Unsupported world storage file name.");
     }
 
-    private static int maximumFileBytes(String name) throws IOException {
+    static int maximumFileBytes(String name) throws IOException {
         if ("world.manifest".equals(name)) return MAX_MANIFEST_FILE_BYTES;
         if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
             return MAX_WORLD_METADATA_BYTES;
