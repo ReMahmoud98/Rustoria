@@ -469,7 +469,7 @@ impl GameSession {
         ContentPlayerSave::new(self.player, inventory, self.tick, self.survival).encode()
     }
 
-    /// Restores RPLY v4 atomically after validating every stable item key.
+    /// Restores RPLY v5 (or compatible v4) atomically after validating stable item keys and tool durability.
     pub fn load_content_player_state(
         &mut self,
         bytes: &[u8],
