@@ -514,18 +514,29 @@ impl TerrainGenerator {
                     continue;
                 }
 
-                for y in surface + 1..=surface + 4 {
+                // Terrain v5 adds deterministic height variation while v4
+                // keeps its exact four-log trunk and three canopy layers.
+                let tree_height = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                    4 + ((hash >> 32) % 3) as usize
+                } else {
+                    4
+                };
+                for y in surface + 1..=surface + tree_height {
                     set_chunk_world_block(chunk, position, tree_x, y, tree_z, Block::OAK_LOG);
                 }
-                for dy in [3usize, 4, 5] {
-                    let radius = if dy == 5 { 1_i32 } else { 2_i32 };
+                let canopy_layers = [
+                    (tree_height - 1, 2_i32),
+                    (tree_height, 2_i32),
+                    (tree_height + 1, 1_i32),
+                ];
+                for (dy, radius) in canopy_layers {
                     let y = surface + dy;
                     for dz in -radius..=radius {
                         for dx in -radius..=radius {
                             if radius == 2 && dx.abs() == 2 && dz.abs() == 2 {
                                 continue;
                             }
-                            if dx == 0 && dz == 0 && dy <= 4 {
+                            if dx == 0 && dz == 0 && dy <= tree_height {
                                 continue;
                             }
                             let Some(x) = tree_x.checked_add(dx) else {
