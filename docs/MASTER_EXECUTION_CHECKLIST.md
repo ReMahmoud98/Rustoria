@@ -697,3 +697,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 
 
 - [x] Add a payload checksum and reject accidental entity-state corruption before decoding records.
+
+
+## Committed creature-state integration — 2026-12-08
+
+- [x] Add a backward-compatible session-save envelope that carries the existing player payload and the versioned creature payload together.
+- [x] Commit both payloads through the existing manifest-authenticated player snapshot slot, so a generation cannot publish player state without its matching creature state.
+- [x] Restore entity state atomically on stable-key and content-key committed-session load paths; legacy player-only generations still load with an empty seeded entity manager.
+- [x] Bound the combined payload and raise the manifest player-payload ceiling to 8 KiB without changing the manifest wire layout or version.
+- [x] Add bundle round-trip, legacy compatibility, and corruption regression tests.
+- [ ] Run formatting, workspace checks, Clippy, Rust tests, Android native builds, and device acceptance; results are pending the post-batch validation pass.
