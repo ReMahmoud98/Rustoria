@@ -610,24 +610,64 @@ mod tests {
             }
         }
         authoritative.insert_chunk(chunk);
-        let report = controller.frame_with_content_world(
-            GameFrameInput {
-                touch: TouchFrame {
-                    mine: true,
-                    ..TouchFrame::default()
-                },
-                ..GameFrameInput::default()
+        let held = GameFrameInput {
+            touch: TouchFrame {
+                mine: true,
+                ..TouchFrame::default()
             },
+            ..GameFrameInput::default()
+        };
+        let first = controller.frame_with_content_world(
+            held,
             0.0,
             &mut authoritative,
             &content.blocks,
             &content.items,
         );
-
         assert_eq!(
-            report.interaction,
+            first.interaction,
             Some(InteractionResult::Success(InteractionOutcome::Attacked(
                 id, 6
+            )))
+        );
+        let _ = controller.frame_with_content_world(
+            GameFrameInput::default(),
+            0.0,
+            &mut authoritative,
+            &content.blocks,
+            &content.items,
+        );
+        let second = controller.frame_with_content_world(
+            held,
+            0.0,
+            &mut authoritative,
+            &content.blocks,
+            &content.items,
+        );
+        assert_eq!(
+            second.interaction,
+            Some(InteractionResult::Success(InteractionOutcome::Attacked(
+                id, 2
+            )))
+        );
+        let _ = controller.frame_with_content_world(
+            GameFrameInput::default(),
+            0.0,
+            &mut authoritative,
+            &content.blocks,
+            &content.items,
+        );
+        let third = controller.frame_with_content_world(
+            held,
+            0.0,
+            &mut authoritative,
+            &content.blocks,
+            &content.items,
+        );
+        assert_eq!(
+            third.interaction,
+            Some(InteractionResult::Success(InteractionOutcome::Attacked(
+                id, 0
             )))
         );
         let inventory = controller.session().content_inventory().unwrap();
@@ -670,6 +710,8 @@ mod tests {
             &content.items,
         );
         assert_eq!(released.mining_progress, 0.0);
+        assert!(controller.session().entities().snapshots().next().is_none());
+        assert!(!controller.mine_entity_action_consumed);
         let restarted = controller.frame_with_content_world(
             held,
             0.25,
