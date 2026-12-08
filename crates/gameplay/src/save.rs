@@ -778,7 +778,9 @@ mod tests {
                 &content.items,
             )
             .unwrap();
-        inventory.set_tool_durability(2, 73, &content.items).unwrap();
+        inventory
+            .set_tool_durability(2, 73, &content.items)
+            .unwrap();
         inventory.select_hotbar(3);
         let player = PlayerState::spawn(Vec3::new(2.5, 8.0, 3.5));
         let mut survival = SurvivalState::new();
@@ -800,24 +802,30 @@ mod tests {
     fn content_player_save_v4_remains_readable_with_full_tool_durability_defaults() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut inventory = ContentInventory::new();
-        inventory.insert_registered(
-            rustoria_content_registry::ContentKey::new("rustoria:iron_pickaxe").unwrap(),
-            1,
-            &content.items,
-        ).unwrap();
-        inventory.set_tool_durability(0, 73, &content.items).unwrap();
+        inventory
+            .insert_registered(
+                rustoria_content_registry::ContentKey::new("rustoria:iron_pickaxe").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
+        inventory
+            .set_tool_durability(0, 73, &content.items)
+            .unwrap();
         let encoded = ContentPlayerSave::new(
             PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)),
             inventory,
             7,
             SurvivalState::new(),
-        ).encode().unwrap();
+        )
+        .encode()
+        .unwrap();
 
         // Recreate the previous RPLY v4 / RITM v1 payload shape.
         let stable_len_offset = HEADER_SIZE + PLAYER_SIZE;
-        let stable_len = u16::from_le_bytes([
-            encoded[stable_len_offset], encoded[stable_len_offset + 1],
-        ]) as usize;
+        let stable_len =
+            u16::from_le_bytes([encoded[stable_len_offset], encoded[stable_len_offset + 1]])
+                as usize;
         let stable_start = stable_len_offset + 2;
         let stable_end = stable_start + stable_len;
         let mut legacy = encoded;
