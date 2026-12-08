@@ -875,7 +875,7 @@ impl NativeTerrainSession {
         if self.runtime.mesh_revision(position) != Some(pending_revision) {
             return false;
         }
-        if !self.gpu_memory.commit_upload(position, 0) {
+        if self.gpu_memory.commit_upload(position, 0).is_none() {
             return false;
         }
         self.uploaded_mesh_revisions
@@ -939,11 +939,6 @@ impl NativeTerrainSession {
         self.gpu_memory
             .release_active(position, buffer_deleted)
             .is_some()
-    }
-
-    /// Charges an old/replaced or staged GL handle whose deletion failed.
-    pub fn record_retired_gpu_bytes(&mut self, bytes: usize) -> bool {
-        self.gpu_memory.add_retired_bytes(bytes)
     }
 
     /// Releases a previously retired allocation after GLES confirms deletion.
@@ -1309,7 +1304,6 @@ mod tests {
         assert!(session.reserve_gpu_upload(position, 256));
         assert!(session.acknowledge_mesh_upload(position));
         assert_eq!(session.gpu_memory_stats().active_bytes, 256);
-        assert!(session.record_retired_gpu_bytes(128));
         assert_eq!(session.gpu_memory_stats().retired_bytes, 128);
         assert!(session.release_retired_gpu_bytes(128));
 

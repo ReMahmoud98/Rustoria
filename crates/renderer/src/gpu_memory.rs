@@ -94,27 +94,33 @@ impl GpuMemoryBudget {
     }
 
     /// Commits a successfully uploaded and revision-acknowledged buffer.
-    /// The caller separately reports a failed deletion of a replaced VBO.
-    pub fn commit_upload(&mut self, position: ChunkPosition, frame: u64) -> bool {
-        let Some(bytes) = self.pending.remove(&position) else {
-            return false;
-        };
+    /// A replaced VBO moves to the retired ledger atomically with the swap.
+    pub fn commit_upload(&mut self, position: ChunkPosition, frame: u64) -> Option<usize> {
+        let bytes = *self.pending.get(&position)?;
+        let previous_bytes = self.active.get(&position).map_or(0, |allocation| allocation.bytes);
+        if previous_bytes > MAX_PACKED_MESH_BYTES_PER_CHUNK
+            || (previous_bytes > 0 && self.retired_buffers >= MAX_RETIRED_GPU_BUFFERS)
+        {
+            return None;
+        }
+        self.pending.remove(&position)?;
         self.reserved_bytes = self.reserved_bytes.saturating_sub(bytes);
-        let previous_bytes = self
-            .active
-            .insert(
-                position,
-                Allocation {
-                    bytes,
-                    last_used_frame: frame,
-                },
-            )
-            .map_or(0, |allocation| allocation.bytes);
+        self.active.insert(
+            position,
+            Allocation {
+                bytes,
+                last_used_frame: frame,
+            },
+        );
         self.active_bytes = self
             .active_bytes
             .saturating_sub(previous_bytes)
             .saturating_add(bytes);
-        true
+        if previous_bytes > 0 {
+            let retired = self.add_retired_bytes(previous_bytes);
+            debug_assert!(retired, "replacement retirement was preflighted");
+        }
+        Some(previous_bytes)
     }
 
     /// Cancels a staged upload. A failed GL delete remains charged as retired.
@@ -243,13 +249,15 @@ mod tests {
         let mut budget = GpuMemoryBudget::new();
         let chunk = position(1);
         assert!(budget.reserve_upload(chunk, 100));
-        assert!(budget.commit_upload(chunk, 1));
+        assert_eq!(budget.commit_upload(chunk, 1), Some(0));
         assert!(budget.reserve_upload(chunk, 200));
         assert_eq!(budget.stats().active_bytes, 100);
         assert_eq!(budget.stats().reserved_bytes, 200);
-        assert!(budget.commit_upload(chunk, 2));
+        assert_eq!(budget.commit_upload(chunk, 2), Some(100));
         assert_eq!(budget.stats().active_bytes, 200);
         assert_eq!(budget.stats().reserved_bytes, 0);
+        assert_eq!(budget.stats().retired_bytes, 100);
+        assert!(budget.release_retired_bytes(100));
     }
 
     #[test]
@@ -270,7 +278,7 @@ mod tests {
         let mut budget = GpuMemoryBudget::new();
         let chunk = position(1);
         assert!(budget.reserve_upload(chunk, 512));
-        assert!(budget.commit_upload(chunk, 10));
+        assert_eq!(budget.commit_upload(chunk, 10), Some(0));
         assert_eq!(budget.release_active(chunk, false), Some(512));
         assert_eq!(budget.stats().active_bytes, 0);
         assert_eq!(budget.stats().retired_bytes, 512);
@@ -283,7 +291,7 @@ mod tests {
         for (x, frame) in [(1, 40), (2, 10), (3, 20)] {
             let chunk = position(x);
             assert!(budget.reserve_upload(chunk, 64));
-            assert!(budget.commit_upload(chunk, frame));
+            assert_eq!(budget.commit_upload(chunk, frame), Some(0));
         }
         assert_eq!(budget.oldest_evictable(position(2)), Some(position(3)));
         assert!(budget.mark_used(position(3), 50));
@@ -296,7 +304,7 @@ mod tests {
         let mut budget = GpuMemoryBudget::new();
         let chunk = position(4);
         assert!(budget.reserve_upload(chunk, 64));
-        assert!(budget.commit_upload(chunk, 1));
+        assert_eq!(budget.commit_upload(chunk, 1), Some(0));
         assert!(budget.add_retired_bytes(32));
         budget.reset_context();
         assert_eq!(budget.stats(), GpuMemoryStats::default());
