@@ -110,3 +110,6 @@ A migration is complete only when the Rust implementation is authoritative, the 
 - Android SAF enumerates candidate document names and performs provider deletion only for names returned by Rust. Cleanup runs after successful manifest publication and is best-effort: cleanup failures do not turn a committed save into a reported save failure.
 - Added Rust planner tests and an Android DocumentsProvider integration test that verifies current/previous generations survive while old and abandoned future metadata are removed.
 - The cleanup implementation still requires the opt-in emulator workflow to execute the new SAF integration test; ordinary push CI only compiles instrumentation sources.
+
+- Cleanup now derives the active generation by parsing the actual committed manifest read while holding the shared SAF transaction lock; it no longer trusts a possibly stale generation number passed by a completed writer.
+- Stable player/chunk snapshot load entry points now hold the same storage transaction lock across manifest and generation-file reads, preventing cleanup from deleting a generation while it is being loaded.
