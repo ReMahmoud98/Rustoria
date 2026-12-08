@@ -373,6 +373,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static native long nativeWorldFileBounds(String logicalName);
     static native int nativeMaxLegacyChunkListingEntries();
     static native int[] nativeLegacyChunkCoordinates(String[] fileNames);
+    static native int nativeMaxGenerationCleanupFiles();
+    static native String[] nativeObsoleteGenerationFiles(String[] fileNames, long committedGeneration);
     static native boolean nativeIsValidWorldId(String worldId);
     private static native boolean nativeCameraMatrix(float[] pose, int width, int height, float[] output);
     private static native int nativeCullSpheres(float[] matrix,
