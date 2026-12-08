@@ -19,7 +19,8 @@ pub mod terrain_runtime;
 pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
 pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
 pub use native_session::{
-    NativeGameplayLoadError, NativeGameplaySaveError, NativeSaveTicket, NativeTerrainSession,
+    NativeGameplayLoadError, NativeGameplaySaveError, NativeGameplaySaveTicket, NativeSaveTicket,
+    NativeTerrainSession,
     MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS,
 };
 pub use terrain_runtime::{
@@ -666,33 +667,70 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateOrL
 
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSave<'local>(
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePrepareGameplaySave(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jni::sys::jlong {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        session.prepare_gameplay_save_ticket()
+    })) {
+        Ok(Ok(ticket)) => Box::into_raw(Box::new(ticket)) as jni::sys::jlong,
+        _ => 0,
+    }
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitGameplaySaveSnapshot<'local>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
-    handle: jni::sys::jlong,
+    ticket_handle: jni::sys::jlong,
     storage: JObject<'local>,
 ) -> jni::sys::jlong {
+    if ticket_handle == 0 {
+        return 0;
+    }
+    let ticket = unsafe { &mut *(ticket_handle as *mut NativeGameplaySaveTicket) };
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        android_storage::commit_gameplay_snapshot(&mut env, storage, ticket)
+    })) {
+        Ok(Ok(generation)) => generation as jni::sys::jlong,
+        _ => 0,
+    }
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCompleteGameplaySave(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    ticket_handle: jni::sys::jlong,
+    succeeded: jboolean,
+) -> jint {
+    if ticket_handle == 0 {
+        return 0;
+    }
+    let ticket = unsafe { Box::from_raw(ticket_handle as *mut NativeGameplaySaveTicket) };
     let Some(pointer) = native_session_ptr(handle) else {
         return 0;
     };
     let Ok(mut session) = (unsafe { &*pointer }).lock() else {
         return 0;
     };
-    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        android_storage::save_native_session(&mut env, storage, &mut session)
-    }));
-    match result {
-        Ok(Ok(generation)) => generation as jni::sys::jlong,
-        _ => {
-            let _ = env.exception_check().and_then(|pending| {
-                if pending {
-                    env.exception_clear()
-                } else {
-                    Ok(())
-                }
-            });
-            0
-        }
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        session.complete_gameplay_save_ticket(*ticket, succeeded != 0)
+    })) {
+        Ok(Some(true)) => 2,
+        Ok(Some(false)) => 1,
+        _ => 0,
     }
 }
 
