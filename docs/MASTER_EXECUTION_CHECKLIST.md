@@ -550,3 +550,12 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Add the JNI export to the shared ARMv7/x86_64 symbol guard.
 - [ ] Implement explicit drag/drop and split-stack UI interactions through Rust-owned operations.
 - [ ] Run deferred CI and device interaction validation after the implementation batch.
+
+
+## Inventory panel interaction expansion — 2026-12-08
+
+- [x] Add tap-to-select and tap-to-swap using the existing Rust inventory transaction.
+- [x] Add long-press to move a full inventory stack into the first available crafting cell.
+- [x] Show and clear the transient selected-slot highlight as the inventory overlay changes.
+- [ ] Add explicit drag/drop and split-stack gestures for inventory/crafting cells.
+- [ ] Run deferred CI and device acceptance for inventory and crafting interactions.
