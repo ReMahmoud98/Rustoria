@@ -604,4 +604,107 @@ mod tests {
         let report = entities.tick(&world, player(), Difficulty::Normal, 10.0);
         assert!(report.updated <= 10);
     }
+    #[test]
+    fn natural_spawns_require_loaded_chunks_valid_distance_and_matching_light() {
+        let mut entities = EntityManager::new(42);
+        let player = player();
+        assert_eq!(
+            entities.try_spawn_natural(
+                EntityKind::Zombie,
+                Vec3::new(20.0, 1.0, 8.0),
+                player,
+                Difficulty::Peaceful,
+                0,
+                true,
+            ),
+            Ok(None)
+        );
+        assert_eq!(
+            entities.try_spawn_natural(
+                EntityKind::Cow,
+                Vec3::new(20.0, 1.0, 8.0),
+                player,
+                Difficulty::Normal,
+                8,
+                true,
+            ),
+            Ok(None)
+        );
+        assert_eq!(
+            entities.try_spawn_natural(
+                EntityKind::Cow,
+                Vec3::new(20.0, 1.0, 8.0),
+                player,
+                Difficulty::Normal,
+                15,
+                false,
+            ),
+            Ok(None)
+        );
+    }
+
+    #[test]
+    fn natural_spawn_roll_is_deterministic_and_eventually_admits_eligible_creature() {
+        let world = flat_world();
+        let mut first = EntityManager::new(0x5255_5354);
+        let mut second = EntityManager::new(0x5255_5354);
+        let position = Vec3::new(20.0, 1.0, 8.0);
+        let mut first_spawn = None;
+        let mut second_spawn = None;
+        for _ in 0..32 {
+            if first_spawn.is_none() {
+                first_spawn = first
+                    .try_spawn_natural(
+                        EntityKind::Cow,
+                        position,
+                        player(),
+                        Difficulty::Normal,
+                        15,
+                        true,
+                    )
+                    .unwrap();
+            }
+            if second_spawn.is_none() {
+                second_spawn = second
+                    .try_spawn_natural(
+                        EntityKind::Cow,
+                        position,
+                        player(),
+                        Difficulty::Normal,
+                        15,
+                        true,
+                    )
+                    .unwrap();
+            }
+            if first_spawn.is_some() {
+                break;
+            }
+            first.tick(&world, player(), Difficulty::Normal, ENTITY_STEP_SECONDS);
+            second.tick(&world, player(), Difficulty::Normal, ENTITY_STEP_SECONDS);
+        }
+        assert_eq!(first_spawn, second_spawn);
+        assert!(first_spawn.is_some());
+    }
+
+    #[test]
+    fn look_ray_selects_nearest_creature_and_knockback_moves_it_away() {
+        let mut entities = EntityManager::new(11);
+        let near = entities
+            .spawn(EntityKind::Cow, Vec3::new(8.0, 2.0, 10.0))
+            .unwrap();
+        entities
+            .spawn(EntityKind::Sheep, Vec3::new(8.0, 2.0, 12.0))
+            .unwrap();
+        let player = player();
+        assert_eq!(entities.target_entity(player, 6.0), Some(near));
+        assert!(entities.knockback_entity(near, player.position, 4.0, 2.0));
+        let moved = entities
+            .snapshots()
+            .find(|entity| entity.id == near)
+            .unwrap();
+        assert!(moved.velocity.z > 0.0);
+        assert_eq!(entities.damage_entity(near, 10), Some(0));
+        assert_eq!(entities.target_entity(player, 6.0).is_some(), true);
+    }
+
 }
