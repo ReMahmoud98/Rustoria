@@ -12,8 +12,8 @@ pub mod session;
 pub mod survival;
 pub mod world_access;
 
-pub use world_access::{GameplayWorldAccess, GameplayWorldEditError};
 pub use survival::{SurvivalSnapshot, SurvivalState};
+pub use world_access::{GameplayWorldAccess, GameplayWorldEditError};
 
 pub use app::{
     GameFrameInput, GameFrameReport, GameplayController, InteractionFailure, InteractionOutcome,
