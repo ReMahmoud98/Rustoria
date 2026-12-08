@@ -32,6 +32,8 @@ The current Android Java layer is therefore **not yet a thin platform adapter**:
 
 ## Completed Rust migrations
 
+- [x] Camera view/projection transforms moved from Android Matrix calls into `crates/renderer/src/camera.rs`; JNI writes into the reusable matrix array, while Android supplies only the current gameplay pose and viewport dimensions.
+
 - [x] Frame interval estimation moved from `FramePacing.java` to `crates/engine/src/frame_pacing.rs`; Rust tests cover normal cadence, coalesced callbacks, elapsed vsyncs, saturation, and invalid input.
 - [x] Frustum plane extraction and sphere visibility moved from `TerrainFrustum.java` to `crates/renderer/src/frustum.rs`; a single JNI batch processes all visible-region candidates using reusable direct buffers.
 - [x] Frozen HUD item labels moved from `HudItemLabels.java` to `crates/content-registry/src/items.rs`; Rust tests pin the labels to the stable one-based item IDs.
@@ -52,7 +54,8 @@ The current Android Java layer is therefore **not yet a thin platform adapter**:
    - [x] The corresponding Java algorithm implementations and Java-only tests have been removed.
 
 3. **Rust GLES renderer**
-   - Move shader sources/compilation, projection/view transforms, frustum culling, mesh upload/replacement, VBO retirement/eviction, target outlines, and draw submission into Rust.
+   - [x] Move projection/view transforms and frustum culling into Rust.
+   - [ ] Move shader sources/compilation, mesh upload/replacement, VBO retirement/eviction, target outlines, and draw submission into Rust.
    - Keep all GLES calls on the Android-owned current GL context thread.
    - Preserve bounded GPU payload accounting, upload acknowledgements, retry behavior, and safe context-loss handling.
    - Java may create/pause/resume the surface and call a small Rust frame entry point; it must not own draw policy or GPU resources.
