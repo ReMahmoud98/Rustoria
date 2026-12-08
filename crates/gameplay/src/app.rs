@@ -290,7 +290,6 @@ impl GameplayController {
         }
 
         let mapped = map_touch_frame(input.touch, self.touch_settings);
-        let mine_pressed = input.touch.mine && !self.mine_was_down;
         let place_pressed = input.touch.place && !self.place_was_down;
         self.mine_was_down = input.touch.mine;
         self.place_was_down = input.touch.place;
@@ -310,20 +309,29 @@ impl GameplayController {
                             self.mining_target = Some(hit.position);
                             self.mining_progress = 0.0;
                         }
-                        let block_key = blocks.key_for(hit.block);
-                        let selected_tool_speed = self.session.content_inventory()
+                        let selected_tool_speed = self
+                            .session
+                            .content_inventory()
                             .and_then(|inventory| inventory.selected_stack())
                             .and_then(|stack| items.tool(&stack.item))
                             .map(|tool| tool.mining_speed)
                             .unwrap_or(1.0);
                         let hardness = mining_hardness(hit.block);
-                        let elapsed = if delta_seconds.is_finite() { delta_seconds.clamp(0.0, 0.25) } else { 0.0 };
-                        self.mining_progress = (self.mining_progress + elapsed * selected_tool_speed / hardness).min(1.0);
+                        let elapsed = if delta_seconds.is_finite() {
+                            delta_seconds.clamp(0.0, 0.25)
+                        } else {
+                            0.0
+                        };
+                        self.mining_progress =
+                            (self.mining_progress + elapsed * selected_tool_speed / hardness)
+                                .min(1.0);
                         if self.mining_progress >= 1.0 {
                             interaction = Some(match self.session.mine_target_content_in(
                                 world, MAX_INTERACTION_DISTANCE, blocks, items,
                             ) {
-                                Ok(block) => InteractionResult::Success(InteractionOutcome::Mined(block)),
+                                Ok(block) => {
+                                    InteractionResult::Success(InteractionOutcome::Mined(block))
+                                },
                                 Err(error) => InteractionResult::Failed(InteractionFailure::Mine(error)),
                             });
                             self.mining_target = None;
@@ -341,7 +349,9 @@ impl GameplayController {
                     interaction = Some(match self.session.place_selected_content_in(
                         world, MAX_INTERACTION_DISTANCE, blocks, items,
                     ) {
-                        Ok(position) => InteractionResult::Success(InteractionOutcome::Placed(position)),
+                        Ok(position) => {
+                            InteractionResult::Success(InteractionOutcome::Placed(position))
+                        },
                         Err(error) => InteractionResult::Failed(InteractionFailure::Place(error)),
                     });
                 }
