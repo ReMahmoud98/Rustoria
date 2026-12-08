@@ -384,19 +384,19 @@ final class WorldDocumentStorage {
     }
 
     // Primitive SAF operations only. Rust owns the replacement/recovery state machine.
-    boolean atomicFindFile(String name) throws IOException {
-        return findFile(name) != null;
+    String atomicFindFile(String name) throws IOException {
+        Uri document = findFile(name);
+        return document == null ? null : document.toString();
     }
 
-    void atomicValidateFile(String documentName, String logicalName) throws IOException {
-        Uri document = findFile(documentName);
-        if (document == null) throw new IOException("Missing document " + documentName);
-        readDocumentBytes(document, logicalName);
+    void atomicValidateFile(String documentUri, String logicalName) throws IOException {
+        if (documentUri == null) throw new IOException("Missing document " + logicalName);
+        readDocumentBytes(Uri.parse(documentUri), logicalName);
     }
 
-    boolean atomicCreateAndWriteFile(String name, byte[] bytes) throws IOException {
+    String atomicCreateAndWriteFile(String name, byte[] bytes) throws IOException {
         Uri document = DocumentsContract.createDocument(resolver, worldDirectory, FILE_MIME, name);
-        if (document == null) return false;
+        if (document == null) return null;
         try (android.os.ParcelFileDescriptor descriptor =
                      resolver.openFileDescriptor(document, "w")) {
             if (descriptor == null) throw new IOException("Could not open temporary save file.");
@@ -413,24 +413,22 @@ final class WorldDocumentStorage {
             deleteDocumentQuietly(document);
             throw error;
         }
-        return true;
+        return document.toString();
     }
 
-    boolean atomicRenameFile(String oldName, String newName) throws IOException {
-        Uri document = findFile(oldName);
-        return document != null && renameDocument(document, newName) != null;
+    String atomicRenameFile(String documentUri, String newName) throws IOException {
+        Uri document = Uri.parse(documentUri);
+        Uri renamed = renameDocument(document, newName);
+        return renamed == null ? null : renamed.toString();
     }
 
-    void atomicDeleteFile(String name) throws IOException {
-        Uri document = findFile(name);
-        if (document == null) throw new IOException("Missing document " + name);
-        deleteDocument(document);
+    void atomicDeleteFile(String documentUri) throws IOException {
+        deleteDocument(Uri.parse(documentUri));
     }
 
-    void atomicDeleteFileQuietly(String name) {
+    void atomicDeleteFileQuietly(String documentUri) {
         try {
-            Uri document = findFile(name);
-            if (document != null) deleteDocumentQuietly(document);
+            deleteDocumentQuietly(Uri.parse(documentUri));
         } catch (Exception ignored) {
             // A failed cleanup leaves the staged document available for recovery.
         }
