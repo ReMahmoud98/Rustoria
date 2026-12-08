@@ -288,9 +288,8 @@ impl NativeTerrainSession {
             player.position.x.floor() as i32,
             player.position.z.floor() as i32,
         );
-        let mut runtime = crate::TerrainRuntime::new_with_terrain_config(
-            metadata.seed,
-            metadata.terrain_config,
+        let mut runtime = crate::TerrainRuntime::new_with_metadata(
+            metadata,
             config,
             settings.mesh_budget_per_tick,
         )
