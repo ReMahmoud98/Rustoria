@@ -145,6 +145,65 @@ impl WorldSession {
         }
     }
 
+    /// Opens a committed/legacy world, or creates an unsaved session when
+    /// the selected storage folder contains no world metadata at all.
+    ///
+    /// Existing malformed manifests and metadata are errors; they are never
+    /// treated as an empty folder and never overwritten by this operation.
+    pub fn open_or_create<S>(
+        storage: &mut S,
+        seed: u64,
+    ) -> Result<Self, WorldSessionOpenError<<S as GenerationWorldStorage>::Error>>
+    where
+        S: GenerationWorldStorage + WorldStorage<Error = <S as GenerationWorldStorage>::Error>,
+    {
+        let opened = GenerationWorldStorage::with_transaction(storage, |storage| {
+            let manifest_bytes = storage
+                .read_committed_manifest()
+                .map_err(WorldSessionOpenError::Transaction)?;
+            if let Some(manifest_bytes) = manifest_bytes {
+                let manifest = WorldManifest::from_bytes(&manifest_bytes)
+                    .map_err(WorldSessionOpenError::Manifest)?;
+                let (metadata, chunks) = load_snapshot_for_manifest(storage, &manifest)
+                    .map_err(WorldSessionOpenError::SnapshotLoad)?;
+                let mut world = World::with_capacity(chunks.len());
+                for chunk in chunks {
+                    world.insert_chunk(chunk);
+                }
+                return Ok(Self {
+                    metadata,
+                    world,
+                    committed_generation: manifest.generation(),
+                    snapshot_dirty: false,
+                    session_revision: 0,
+                    closed: false,
+                });
+            }
+
+            let legacy_metadata = storage
+                .read(WorldFile::Metadata)
+                .map_err(WorldSessionOpenError::Transaction)?;
+            if legacy_metadata.is_some() {
+                let (metadata, world) = crate::persistence::load_world_inner(storage)
+                    .map_err(WorldSessionOpenError::LegacyLoad)?;
+                Ok(Self {
+                    metadata,
+                    world,
+                    committed_generation: 0,
+                    snapshot_dirty: true,
+                    session_revision: 0,
+                    closed: false,
+                })
+            } else {
+                Ok(Self::create(WorldMetadata::default_for_seed(seed)))
+            }
+        });
+        match opened {
+            Ok(result) => result,
+            Err(error) => Err(WorldSessionOpenError::Transaction(error)),
+        }
+    }
+
     /// Opens only the generation referenced by the committed manifest.
     pub fn load<S: GenerationWorldStorage>(
         storage: &mut S,
