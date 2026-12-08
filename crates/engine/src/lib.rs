@@ -1166,6 +1166,28 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGpuLimits
     output.into_raw()
 }
 
+/// Returns Rust-owned touch gesture defaults: movement-zone ratio, radius dp, tap threshold ratio.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTouchGesturePolicy(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jfloatArray {
+    let policy = rustoria_gameplay::controls::TouchGesturePolicy::default();
+    let values = [
+        policy.movement_zone_width_ratio,
+        policy.movement_radius_dp,
+        policy.tap_jump_threshold_ratio,
+    ];
+    let Ok(output) = env.new_float_array(values.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_float_array_region(&output, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
+    output.into_raw()
+}
+
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
