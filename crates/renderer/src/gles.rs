@@ -390,7 +390,6 @@ pub fn draw_terrain_commands(
     }
 }
 
-
 /// Initializes the fixed GLES state required by the Rust terrain renderer.
 pub fn initialize_context() {
     // SAFETY: called by JNI only after Android has made the EGL context current.
