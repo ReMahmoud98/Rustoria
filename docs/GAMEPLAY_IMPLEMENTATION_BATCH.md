@@ -143,3 +143,8 @@ Native crafting preview state: the owner-thread JNI bridge returns nine authorit
 - [x] Add Rust-owned pickaxe definitions for wooden, stone, and iron tiers, including max durability, mining speed, harvest level, and non-stackable item rules; register matching starter recipes and original atlas texture keys.
 - [ ] Integrate per-instance durability into the stable inventory/save schema, then apply tool speed/harvest-level rules to block hardness and held-mining progress. Do not add durability to inventory stacks without a backward-compatible save migration.
 - [ ] Add smelting/furnace processing and additional resource recipes after the tool/mining interaction model is established.
+
+
+## Mainline integration correction — 2026-12-08
+
+The earlier checklist above is a historical batch snapshot. The active mainline now has a Rust-owned gameplay-frame path connected to the Android GLES prototype, including touch movement/look, jump, block targeting/mining/placement, hotbar, provisional HUD/inventory/crafting and pause state. The Rust session builds stable-key world/player generation snapshots, and Android commits them through the bounded background SAF save worker. The latest audit also fixed the paused-inventory save follow-up race and the SAF player-file size limit. Remaining work includes saving an in-progress crafting grid (if product design requires it), completing the 36-slot inventory UI, safe generation garbage collection, material/texture rendering, Rust UI/GLES policy migration, and emulator/physical-device validation. See `docs/MAINLINE_AUDIT_2026-12-08.md`.
