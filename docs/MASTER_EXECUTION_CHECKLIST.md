@@ -376,3 +376,5 @@ Detailed findings and remaining risks: `docs/MAINLINE_AUDIT_2026-12-08.md`.
 - [x] Added bounded Rust generation cleanup planning with current/previous generation retention and malformed-name rejection.
 - [x] Wired best-effort cleanup after successful manifest publication through Android SAF; added Rust tests and SAF integration coverage.
 - [ ] Run the opt-in emulator workflow to execute the SAF cleanup integration test.
+
+- [x] Cleanup reads and validates the committed manifest under the shared SAF lock; generation snapshot readers hold that lock for the full read, avoiding stale-writer cleanup races and active-reader deletion.
