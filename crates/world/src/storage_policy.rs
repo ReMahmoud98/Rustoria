@@ -295,7 +295,12 @@ mod tests {
         .unwrap();
         assert_eq!(
             obsolete,
-            ["g1_chunk_0_0.rstc", "g1_world.rstw", "g4_world.rstw"]
+            [
+                "g1_chunk_0_0.rstc",
+                "g1_world.rstw",
+                "g4_chunk_0_0.rstc",
+                "g4_world.rstw",
+            ]
         );
 
         assert_eq!(
