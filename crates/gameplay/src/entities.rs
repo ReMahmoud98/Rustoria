@@ -6,7 +6,7 @@
 //! capped so low-memory devices never inherit an unbounded entity workload.
 
 use crate::{PlayerState, Vec3};
-use rustoria_world::{Block, Difficulty, World, CHUNK_HEIGHT};
+use rustoria_world::{Difficulty, World, CHUNK_HEIGHT};
 
 pub const MAX_LIVE_ENTITIES: usize = 64;
 pub const ENTITY_STEP_SECONDS: f32 = 0.05;
@@ -181,6 +181,21 @@ impl EntityManager {
         true
     }
 
+    /// Applies authoritative combat damage and immediately removes defeated
+    /// creatures. Returns the remaining health when the ID was found.
+    pub fn damage_entity(&mut self, id: EntityId, amount: u8) -> Option<u8> {
+        let index = self.entities.iter().position(|entity| entity.id == id)?;
+        if amount == 0 {
+            return Some(self.entities[index].health);
+        }
+        self.entities[index].health = self.entities[index].health.saturating_sub(amount);
+        let remaining = self.entities[index].health;
+        if remaining == 0 {
+            self.entities.swap_remove(index);
+        }
+        Some(remaining)
+    }
+
     /// Advances all live entities by a bounded amount of simulation time.
     /// The caller supplies the authoritative world and player snapshot. The
     /// returned damage is advisory; the session applies it to survival state.
@@ -211,7 +226,7 @@ impl EntityManager {
                     report.removed = report.removed.saturating_add(1);
                     continue;
                 }
-                let damage = tick_entity(entity, world, player, dt, hostile_damage);
+                let damage = tick_entity(\n                    entity,\n                    world,\n                    player,\n                    dt,\n                    hostile_damage,\n                    self.simulation_tick,\n                );
                 report.player_damage = report.player_damage.saturating_add(damage);
                 report.updated = report.updated.saturating_add(1);
                 if entity.health == 0 || !valid_position(entity.position) {
