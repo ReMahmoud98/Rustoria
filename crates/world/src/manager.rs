@@ -9,7 +9,9 @@ use std::sync::{
     Arc,
 };
 
-use crate::{plan_chunk_requests_into, ChunkPosition, ChunkPriority, ChunkRequest, StreamingConfig};
+use crate::{
+    plan_chunk_requests_into, ChunkPosition, ChunkPriority, ChunkRequest, StreamingConfig,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ChunkLifecycle {
@@ -304,7 +306,11 @@ impl ChunkStreamingManager {
         self.tracked.insert(
             position,
             TrackedChunk {
-                request: ChunkRequest { position, priority, distance_squared },
+                request: ChunkRequest {
+                    position,
+                    priority,
+                    distance_squared,
+                },
                 lifecycle: ChunkLifecycle::Resident,
                 cancellation: None,
             },
