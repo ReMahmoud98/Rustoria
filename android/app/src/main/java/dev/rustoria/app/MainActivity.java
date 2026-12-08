@@ -204,7 +204,7 @@ public final class MainActivity extends Activity {
         page.addView(nextCard, nextParams);
         nextCard.addView(text("What comes next", 17, TEXT, true));
         nextCard.addView(text(
-                "Shared-storage access, world saving, the first rendered frame, then player controls.",
+                "World catalogue, saved-session opening, and bounded autosave are connected. Player controls and the gameplay camera are next.",
                 13, MUTED, false));
 
         TextView footer = text("RUSTORIA IS A WORK IN PROGRESS · BUILT FOR ARMv7", 10, MUTED, true);
