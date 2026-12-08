@@ -49,6 +49,9 @@ jobs:
       - name: Run Android storage transaction unit tests
         run: gradle --no-daemon :android:app:testDebugUnitTest
 
+      - name: Compile Android DocumentsProvider instrumentation sources (no APK packaging)
+        run: gradle --no-daemon :android:app:compileDebugAndroidTestJavaWithJavac
+
   android-native-check:
     name: Android ARMv7 and x86_64 native ABI checks (no APK)
     if: github.event_name != 'workflow_dispatch'
@@ -96,7 +99,20 @@ jobs:
           readelf -h "$X86_LIB" | grep -q 'Machine:.*X86-64'
           JNI_SYMBOLS=(
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateFromStorage
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeSetPlayerViewRotation
+            Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerPose
+            Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerViewDirection
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeStepPlayerMovement
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeTargetedBlockPosition
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeBreakTargetedBlock
+            Java_dev_rustoria_app_NativeTerrainBridge_nativePlaceSelectedBlock
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeSelectHotbarSlot
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeConsumeSelectedFood
+            Java_dev_rustoria_app_NativeTerrainBridge_nativePrepareSave
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitSaveSnapshot
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCompleteSave
             Java_dev_rustoria_app_NativeTerrainBridge_nativeTick
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUploadInto
             Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeMeshUpload
@@ -171,7 +187,20 @@ jobs:
 
           JNI_SYMBOLS=(
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateFromStorage
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeSetPlayerViewRotation
+            Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerPose
+            Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerViewDirection
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeStepPlayerMovement
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeTargetedBlockPosition
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeBreakTargetedBlock
+            Java_dev_rustoria_app_NativeTerrainBridge_nativePlaceSelectedBlock
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeSelectHotbarSlot
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeConsumeSelectedFood
+            Java_dev_rustoria_app_NativeTerrainBridge_nativePrepareSave
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitSaveSnapshot
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCompleteSave
             Java_dev_rustoria_app_NativeTerrainBridge_nativeTick
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNextMeshUploadInto
             Java_dev_rustoria_app_NativeTerrainBridge_nativeAcknowledgeMeshUpload

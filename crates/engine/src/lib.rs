@@ -18,7 +18,9 @@ pub mod native_session;
 pub mod terrain_runtime;
 pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
 pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
-pub use native_session::{NativeTerrainSession, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS};
+pub use native_session::{
+    NativeSaveTicket, NativeTerrainSession, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS,
+};
 pub use terrain_runtime::{
     PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
     MAX_PACKED_MESH_BYTES_PER_CHUNK,
@@ -35,7 +37,7 @@ mod android_storage;
 #[cfg(target_os = "android")]
 use jni::objects::{JByteBuffer, JClass, JIntArray, JObject};
 #[cfg(target_os = "android")]
-use jni::sys::{jbyteArray, jint, jintArray};
+use jni::sys::{jbyteArray, jfloat, jfloatArray, jint, jintArray};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
 #[cfg(target_os = "android")]
@@ -120,8 +122,8 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeGenerationStorag
 #[cfg(any(target_os = "android", test))]
 /// Builds a compact, non-indexed 3×3 terrain window for GLES2.
 ///
-/// Each emitted vertex is six bytes: unsigned normalized XYZ and RGB. This
-/// keeps the JNI payload at 6 bytes per vertex instead of six 32-bit floats.
+/// Each emitted vertex is ten bytes: native-endian u16 XYZ, RGB, and one padding byte. This
+/// preserves the Y=256 top boundary while keeping transfers compact.
 fn preview_terrain_packed_vertices(seed: u64, center_x: i32, center_z: i32) -> Vec<i8> {
     const MAX_PREVIEW_BYTES: usize = 1_500_000;
     let generator = TerrainGenerator::new(seed);
@@ -172,18 +174,19 @@ fn preview_terrain_packed_vertices(seed: u64, center_x: i32, center_z: i32) -> V
                 south,
             },
         );
-        let chunk_x = ((index % 3) as u8).saturating_mul(16);
-        let chunk_z = ((index / 3) as u8).saturating_mul(16);
+        let chunk_x = ((index % 3) as u16).saturating_mul(16);
+        let chunk_z = ((index / 3) as u16).saturating_mul(16);
         for index in mesh.indices {
             let vertex = mesh.vertices[index as usize];
-            vertices.extend([
-                chunk_x.saturating_add(vertex.position[0]) as i8,
-                vertex.position[1] as i8,
-                chunk_z.saturating_add(vertex.position[2]) as i8,
-                vertex.color[0] as i8,
-                vertex.color[1] as i8,
-                vertex.color[2] as i8,
-            ]);
+            for coordinate in [
+                chunk_x.saturating_add(vertex.position[0]),
+                vertex.position[1],
+                chunk_z.saturating_add(vertex.position[2]),
+            ] {
+                vertices.extend(coordinate.to_ne_bytes().map(|byte| byte as i8));
+            }
+            vertices.extend(vertex.color.map(|byte| byte as i8));
+            vertices.push(0);
             if vertices.len() > MAX_PREVIEW_BYTES {
                 return Vec::new();
             }
@@ -228,13 +231,14 @@ mod preview_tests {
     fn packed_terrain_window_has_valid_compact_vertices() {
         let vertices = preview_terrain_packed_vertices(0x5255_5354_4F52_4941, 0, 0);
         assert!(!vertices.is_empty());
-        assert_eq!(vertices.len() % 6, 0);
+        assert_eq!(vertices.len() % 10, 0);
         assert!(vertices.len() <= 1_500_000);
         // X/Z occupy the 3×3 window and Y remains within the chunk height.
-        assert!(vertices.chunks_exact(6).all(|v| {
-            (0..=48).contains(&(v[0] as u8))
-                && (0..=64).contains(&(v[1] as u8))
-                && (0..=48).contains(&(v[2] as u8))
+        assert!(vertices.chunks_exact(10).all(|v| {
+            let x = u16::from_ne_bytes([v[0] as u8, v[1] as u8]);
+            let y = u16::from_ne_bytes([v[2] as u8, v[3] as u8]);
+            let z = u16::from_ne_bytes([v[4] as u8, v[5] as u8]);
+            (0..=48).contains(&x) && (0..=256).contains(&y) && (0..=48).contains(&z)
         }));
     }
 
@@ -252,10 +256,10 @@ mod preview_tests {
     }
 
     #[test]
-    fn packed_vertices_use_one_quarter_of_the_previous_float_payload() {
-        let packed_bytes_per_vertex = 6;
+    fn packed_vertices_preserve_256_height_with_less_than_half_float_payload() {
+        let packed_bytes_per_vertex = 10;
         let previous_float_bytes_per_vertex = 6 * std::mem::size_of::<f32>();
-        assert_eq!(packed_bytes_per_vertex * 4, previous_float_bytes_per_vertex);
+        assert!(packed_bytes_per_vertex * 2 < previous_float_bytes_per_vertex);
     }
 }
 
@@ -318,6 +322,304 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate(
             as jni::sys::jlong
     })
     .unwrap_or(0)
+}
+
+/// Opens an existing SAF-backed world or creates a new session without
+/// ever replacing an invalid existing save. The Java storage object remains
+/// the platform boundary; world/session ownership stays in Rust.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateFromStorage<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    storage: JObject<'local>,
+    seed: jni::sys::jlong,
+) -> jni::sys::jlong {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        android_storage::open_or_create_world_session(&mut env, storage, seed as u64)
+    }));
+    match result {
+        Ok(Ok(world)) => Box::into_raw(Box::new(Mutex::new(NativeTerrainSession::from_session(
+            world,
+        )))) as jni::sys::jlong,
+        Ok(Err(_)) | Err(_) => {
+            if env.exception_check().unwrap_or(false) {
+                let _ = env.exception_clear();
+            }
+            0
+        }
+    }
+}
+
+/// Persists first-person yaw/pitch on the native session owner thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSetPlayerViewRotation(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    yaw_degrees: jfloat,
+    pitch_degrees: jfloat,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session
+        .set_player_view_rotation(yaw_degrees, pitch_degrees)
+        .is_ok() as jni::sys::jboolean
+}
+
+/// Returns [x, y, z, yaw, pitch] from the authoritative Rust world session.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerPose(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jfloatArray {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
+    let pose = session.player_pose();
+    let Ok(array) = env.new_float_array(pose.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_float_array_region(&array, 0, &pose).is_err() {
+        return std::ptr::null_mut();
+    }
+    array.into_raw()
+}
+
+/// Returns the authoritative player's normalized view direction as [x, y, z].
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerViewDirection(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jfloatArray {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
+    let direction = session.player_view_direction();
+    let Ok(array) = env.new_float_array(direction.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_float_array_region(&array, 0, &direction).is_err() {
+        return std::ptr::null_mut();
+    }
+    array.into_raw()
+}
+
+/// Advances the session-owned player using a bounded delta supplied by the game loop.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeStepPlayerMovement(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    strafe: jfloat,
+    forward: jfloat,
+    jump: jni::sys::jboolean,
+    delta_seconds: jfloat,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    let input = rustoria_world::PlayerMovementInput {
+        strafe,
+        forward,
+        jump: jump != 0,
+    };
+    session.step_player_movement(input, delta_seconds).is_ok() as jni::sys::jboolean
+}
+
+/// Returns the targeted block position as [x, y, z], or null when no block is hit.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTargetedBlockPosition(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jintArray {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
+    let Some(position) = session.targeted_block_position() else {
+        return std::ptr::null_mut();
+    };
+    let Ok(array) = env.new_int_array(3) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&array, 0, &position).is_err() {
+        return std::ptr::null_mut();
+    }
+    array.into_raw()
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBreakTargetedBlock(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session.break_targeted_block() as jni::sys::jboolean
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePlaceSelectedBlock(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session.place_selected_block() as jni::sys::jboolean
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSelectHotbarSlot(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    slot: jint,
+) -> jni::sys::jboolean {
+    let Ok(slot) = u8::try_from(slot) else {
+        return 0;
+    };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session.select_hotbar_slot(slot) as jni::sys::jboolean
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeConsumeSelectedFood(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session.consume_selected_food() as jni::sys::jboolean
+}
+
+/// Captures a save payload on the native owner thread. Returns zero when
+/// there is no immediate job, a positive opaque ticket on success, or -1 on error.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePrepareSave(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    reason: jint,
+) -> jni::sys::jlong {
+    let reason = match reason {
+        0 => rustoria_world::SaveReason::Autosave,
+        1 => rustoria_world::SaveReason::Pause,
+        2 => rustoria_world::SaveReason::Close,
+        _ => return -1,
+    };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return -1;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return -1;
+    };
+    if session.request_save(reason).is_err() {
+        return -1;
+    }
+    match session.prepare_next_save() {
+        Ok(Some(ticket)) => Box::into_raw(Box::new(ticket)) as jni::sys::jlong,
+        Ok(None) => 0,
+        Err(_) => -1,
+    }
+}
+
+/// Commits the immutable ticket on this JNI caller's thread. Java must call
+/// nativeCompleteSave on the owner thread after this function returns.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCommitSaveSnapshot<
+    'local,
+>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    ticket_handle: jni::sys::jlong,
+    storage: JObject<'local>,
+) -> jint {
+    if ticket_handle == 0 || ticket_handle == -1 || storage.is_null() {
+        return -1;
+    }
+    let ticket = unsafe { &*(ticket_handle as *const NativeSaveTicket) };
+    match android_storage::commit_world_save_snapshot(&mut env, storage, &ticket.snapshot) {
+        Ok(()) => 0,
+        Err(_) => {
+            if env.exception_check().unwrap_or(false) {
+                let _ = env.exception_clear();
+            }
+            -1
+        }
+    }
+}
+
+/// Completes and releases a save ticket on the native owner thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCompleteSave(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    ticket_handle: jni::sys::jlong,
+    succeeded: jni::sys::jboolean,
+) -> jni::sys::jboolean {
+    if ticket_handle == 0 || ticket_handle == -1 {
+        return 0;
+    }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    let ticket = unsafe { *Box::from_raw(ticket_handle as *mut NativeSaveTicket) };
+    session.finish_save(ticket, succeeded != 0).is_ok() as jni::sys::jboolean
 }
 
 #[cfg(target_os = "android")]

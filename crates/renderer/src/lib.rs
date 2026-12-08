@@ -73,6 +73,20 @@ impl MeshBuildQueue {
         self.queued.len() >= self.capacity
     }
 
+    /// Removes one pending position when its transient mesh is evicted.
+    /// In-flight jobs are invalidated separately by the runtime's mesh epoch.
+    pub fn remove(&mut self, position: ChunkPosition) -> bool {
+        if !self.membership.remove(&position) {
+            return false;
+        }
+        if let Some(index) = self.queued.iter().position(|queued| *queued == position) {
+            self.queued.remove(index);
+            true
+        } else {
+            false
+        }
+    }
+
     pub const fn full_rescan_required(&self) -> bool {
         self.full_rescan_required
     }
@@ -154,11 +168,12 @@ impl MeshBuildQueue {
     }
 }
 
-/// Compact GPU-friendly vertex: 3 position bytes + 3 normalized color bytes.
+/// Compact vertex: three 16-bit local coordinates and three normalized color bytes.
+/// The JNI/GLES transfer format packs this as 9 bytes, without the CPU struct's alignment padding.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(C)]
 pub struct PackedMeshVertex {
-    pub position: [u8; 3],
+    pub position: [u16; 3],
     pub color: [u8; 3],
 }
 
@@ -241,9 +256,9 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
                     for corner in corners {
                         mesh.vertices.push(PackedMeshVertex {
                             position: [
-                                x as u8 + corner[0],
-                                y as u8 + corner[1],
-                                z as u8 + corner[2],
+                                x as u16 + u16::from(corner[0]),
+                                y as u16 + u16::from(corner[1]),
+                                z as u16 + u16::from(corner[2]),
                             ],
                             color,
                         });
@@ -360,7 +375,7 @@ fn build_chunk_mesh_greedy_inner(
         indices: Vec::with_capacity(384),
     };
 
-    // The largest face plane is 16 × 64 cells. Reuse one scratch mask
+    // The largest face plane is 16 × 256 cells. Reuse one scratch mask
     // across all six directions instead of allocating a Vec for every face.
     let mut mask = vec![Block::AIR; CHUNK_WIDTH * CHUNK_HEIGHT];
 
@@ -438,14 +453,14 @@ fn build_chunk_mesh_greedy_inner(
                     }
 
                     let plane = if face.sign > 0 { slice + 1 } else { slice };
-                    let mut origin = [0u8; 3];
-                    origin[face.normal_axis] = plane as u8;
-                    origin[face.u_axis] = u as u8;
-                    origin[face.v_axis] = v as u8;
-                    let mut du = [0u8; 3];
-                    du[face.u_axis] = width as u8;
-                    let mut dv = [0u8; 3];
-                    dv[face.v_axis] = height as u8;
+                    let mut origin = [0u16; 3];
+                    origin[face.normal_axis] = plane as u16;
+                    origin[face.u_axis] = u as u16;
+                    origin[face.v_axis] = v as u16;
+                    let mut du = [0u16; 3];
+                    du[face.u_axis] = width as u16;
+                    let mut dv = [0u16; 3];
+                    dv[face.v_axis] = height as u16;
                     let corners = [
                         origin,
                         [origin[0] + du[0], origin[1] + du[1], origin[2] + du[2]],
@@ -488,6 +503,8 @@ fn block_color(block: Block) -> [u8; 3] {
         Block::STONE => [133, 140, 150],
         Block::DIRT => [122, 77, 46],
         Block::GRASS => [64, 158, 71],
+        Block::OAK_LOG => [112, 83, 52],
+        Block::OAK_LEAVES => [58, 133, 62],
         _ => [191, 191, 191],
     }
 }
@@ -519,6 +536,18 @@ mod tests {
         assert!(queue.enqueue(c));
         assert_eq!(queue.take_budget(10), vec![b, c]);
         assert!(queue.is_empty());
+    }
+
+    #[test]
+    fn mesh_queue_can_remove_pending_work_for_an_evicted_mesh() {
+        let mut queue = MeshBuildQueue::new(3);
+        let first = ChunkPosition { x: 1, z: 0 };
+        let second = ChunkPosition { x: 2, z: 0 };
+        assert!(queue.enqueue(first));
+        assert!(queue.enqueue(second));
+        assert!(queue.remove(first));
+        assert!(!queue.remove(first));
+        assert_eq!(queue.take_budget(3), vec![second]);
     }
 
     #[test]
@@ -698,7 +727,7 @@ mod tests {
         assert_eq!(mesh.face_count(), 10);
     }
 
-    fn triangle_normal(a: [u8; 3], b: [u8; 3], c: [u8; 3]) -> [i32; 3] {
+    fn triangle_normal(a: [u16; 3], b: [u16; 3], c: [u16; 3]) -> [i32; 3] {
         let ab = [
             b[0] as i32 - a[0] as i32,
             b[1] as i32 - a[1] as i32,
@@ -785,8 +814,21 @@ mod tests {
     }
 
     #[test]
-    fn packed_vertices_use_six_bytes() {
-        assert_eq!(std::mem::size_of::<PackedMeshVertex>(), 6);
+    fn greedy_mesh_preserves_the_top_face_at_y_256() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert!(chunk.set(4, CHUNK_HEIGHT - 1, 5, Block::STONE));
+        let mesh = build_chunk_mesh_greedy(&chunk);
+        assert!(mesh.vertices.iter().any(|vertex| vertex.position[1] == 256));
+    }
+
+    #[test]
+    fn packed_vertices_represent_the_full_vertical_boundary() {
+        let vertex = PackedMeshVertex {
+            position: [16, 256, 16],
+            color: [255, 255, 255],
+        };
+        assert_eq!(vertex.position[1], CHUNK_HEIGHT as u16);
+        assert_eq!(std::mem::size_of::<PackedMeshVertex>(), 10);
     }
 
     #[test]

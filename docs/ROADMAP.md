@@ -4,7 +4,10 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ## Product rules and non-negotiable constraints
 
-- [ ] Keep Rustoria an independent clean-room voxel sandbox. Do not bundle Minecraft/Forge code, assets, branding, or Java mods.
+- [ ] Keep Rustoria an independent clean-room Minecraft-like voxel game. Do not bundle Minecraft/Forge code, proprietary assets, branding, Java Edition, or external modloaders.
+- [ ] Product identity: Rustoria is a standalone game app, never a Minecraft launcher. Tapping its app icon must enter the game flow directly; do not show version pickers, account managers, install/download dashboards, or launcher-style controls.
+- [ ] Once a valid world exists, app launch resumes the last-played world directly. On first launch, perform only the minimum one-time setup/world creation needed, then enter gameplay; do not require a launcher-style home screen.
+- [ ] Keep developer diagnostics and storage test tools out of the player-facing game flow; expose them only through a deliberate developer-only path or instrumentation.
 - [ ] Keep all user worlds and managed game files under shared internal storage: `Internal storage/Rustoria/` via SAF. Never silently use app-private storage or `Android/data`.
 - [ ] Preserve existing worlds through app upgrades, failed saves, permission loss, and interrupted writes.
 - [ ] ARMv7 / `armeabi-v7a` remains a first-class target; test on the Samsung Galaxy M13 4G / Android 14 when device access is available.
@@ -31,7 +34,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ### SAF adapter hardening
 - [x] Folder picker and persistable read/write URI permission.
-- [x] Prepare/reuse `Rustoria/Worlds`, `Mods`, and `Backups` under the selected shared internal-storage tree.
+- [x] Prepare/reuse `Rustoria/Worlds` and `Backups` under the selected shared internal-storage tree.
 - [x] Per-world Java SAF adapter for metadata/chunk read, write, and chunk listing.
 - [x] Temporary-document write, sync, backup/rename replacement, rollback, and backup recovery path.
 - [x] JNI-backed Rust `WorldStorage` adapter and isolated diagnostic round-trip.
@@ -51,8 +54,8 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [x] Revision-aware chunk snapshot saving and dirty acknowledgement.
 - [x] Generic load-world validation and deterministic chunk enumeration.
 - [x] Add a versioned deterministic world-manifest codec with bounded inventory, sorted coordinates, metadata/chunk digests, and corruption checks. (Codec only; not wired into persistence.)
-- [x] Add generation-scoped snapshot commit/load API with staged-byte readback verification and manifest-last commit semantics; preserve previous generations on failure (portable backend contract; not yet used by gameplay sessions).
-- [x] Add Android SAF generation-named file operations and JNI adapter, plus a launcher diagnostic and instrumentation cases for generation files and manifest rollback (implemented, not yet built or executed).
+- [x] Add generation-scoped snapshot commit/load API with staged-byte readback verification and manifest-last commit semantics; preserve previous generations on failure (used by Rust `WorldSession`; production Android gameplay lifecycle is still pending).
+- [x] Add Android SAF generation-named file operations and JNI adapter, plus internal diagnostic and instrumentation cases for generation files and manifest rollback (implemented, not yet built or executed).
 - [ ] Integrate generation-scoped chunk storage, manifest commit point, crash recovery, and legacy-world migration policy.
 - [ ] Add a journal or generation-manifest protocol so a multi-chunk save can recover after process death.
 - [ ] Define backup rotation and restore UI/API; verify backup before replacing current data.
@@ -87,7 +90,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - [ ] Create-world flow: name validation, seed entry/random seed, world options, progress, cancel.
 - [ ] Prevent duplicate/unsafe world IDs; separate display name from storage ID.
 - [ ] Show existing worlds, last-played timestamp, seed, and recoverable backup/corruption state.
-- [ ] Add resume-last-world behavior from the launcher icon/home action.
+- [ ] Add direct resume-last-world behavior from the Rustoria app icon; do not insert a launcher/home dashboard between app launch and gameplay.
 - [ ] First launch or no saved world: guide user to storage setup, then create a world.
 - [ ] Add loading screen with cancellable stages and clear error reporting.
 - [ ] Add world close/dispose path that stops workers, flushes saves, releases renderer resources, and returns to menu.
@@ -98,6 +101,8 @@ This is the canonical task board for the project. Work proceeds in dependency or
 **Acceptance gate:** create two worlds, switch between them, close/reopen each, and verify they remain isolated and intact.
 
 ## Milestone 3 — Runtime scheduling and streaming
+- [x] Use 16×256×16 world chunks for the initial Minecraft 1.10.2-era vertical range.
+- [x] Migrate legacy 16×64×16 chunk records without data loss and represent Y=256 mesh vertices with 16-bit coordinates.
 
 - [x] Deterministic terrain generation foundation.
 - [x] Bounded chunk request queue and request deduplication.
@@ -124,6 +129,34 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 **Acceptance gate:** moving rapidly across terrain does not grow queues without bound, stale jobs do not corrupt current state, and frame-thread work remains within a measured budget.
 
+## Milestone 5 — Complete gameplay content systems
+
+- [x] Add stable item identifiers, an initial item-definition registry, block-item mappings, and validated stack limits for the existing starter blocks.
+- [x] Define stable Survival, Creative, Adventure, and Spectator identifiers with baseline engine capability rules; session damage/edit policies and non-Hardcore respawn are implemented, while Android input wiring remains pending.
+- [x] Add Peaceful, Easy, Normal, and Hard difficulty identifiers with baseline gameplay capability values (Peaceful suppresses hostile damage/spawning and hunger; environmental damage remains separate; Easy/Normal/Hard hostile damage scales 0.75x/1.0x/1.5x).
+- [x] Add versioned per-world Hardcore rules: Survival + Hard only, death-lock state, spectator viewing after death, and no world deletion; death locking and save/reopen behavior are implemented, while Android UI integration remains pending.
+- [x] Embed world rules, player state, and the fixed inventory in committed generation snapshots with backward-compatible world/player metadata migrations.
+- [ ] Connect the committed snapshot adapter to Android SAF lifecycle and autosave scheduling.
+- [x] Connect difficulty capabilities to movement hunger exhaustion and hostile-damage scaling; Peaceful disables movement hunger costs.
+- [ ] Connect difficulty capabilities to hostile spawning and timed health regeneration/starvation when entity/tick systems exist.
+- [x] Connect Hardcore death-lock to authoritative player damage/death state, block progression and respawn, and verify persistence across world save/reopen.
+- [x] Add starter wood materials, oak block items, apple, bread, and food values alongside the initial terrain items.
+- [ ] Expand the registry with tools, equipment, crops, utility items, and the full original content catalog.
+- [x] Add stable item IDs and versioned inventory/player/world metadata records with v1/v2 migration paths.
+- [x] Implement a fixed 36-slot inventory, nine-slot hotbar, stack insertion/remainder, take, swap, selected-slot persistence, and selected-slot block placement/food use.
+- [ ] Add world pickup/drop entities and container slots; cursor stack splitting remains pending.
+- [x] Implement a fixed data-driven starter shapeless recipe registry with ingredient/output counts and atomic inventory crafting.
+- [ ] Add shaped recipes, crafting grids/stations, recipe discovery, and the complete recipe catalog.
+- [ ] Implement crafting UI that calls the same recipe matcher used by gameplay; no UI-only recipe results.
+- [x] Persist all four game-mode identifiers and enforce initial Creative/Adventure/Spectator damage and block-edit capabilities in the session API.
+- [ ] Complete runtime mode behavior across movement, inventory UI, entity AI, and the Android gameplay loop.
+- [x] Add a Creative catalogue grant API that uses the fixed inventory and returns remainders when full.\n- [ ] Build the player-facing Creative catalogue UI and category/search navigation.
+- [ ] Add original, licensed UI icons and textures with an asset attribution/license inventory; do not copy Minecraft artwork or interface assets.
+- [x] Test duplicate item/recipe IDs, item references, stack bounds, recipe rollback, food behavior, and metadata migration.
+- [ ] Add full-catalog dependency/cycle validation when multi-step recipe graphs are introduced.
+
+**Acceptance gate:** items can be acquired, stored, moved, crafted, consumed or placed through the real gameplay runtime; mode rules are enforced by the engine and persist across save/reopen. A visual inventory alone does not pass this gate.
+
 ## Milestone 4 — Real renderer and Android gameplay loop
 
 - [x] GLES2 context/device preview and touch-rotatable cube probe.
@@ -148,15 +181,18 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ## Milestone 5 — Player, input, collision, and interaction
 
-- [ ] Define player state and coordinate conventions.
+- [x] Define bounded persistent player state and world-space position/velocity conventions.
 - [ ] Implement camera yaw/pitch and touch-look with configurable sensitivity.
 - [ ] Add virtual joystick or touch movement controls with adjustable layout.
-- [ ] Add jump, gravity, grounded detection, and configurable movement speed.
-- [ ] Implement collision against solid blocks with swept/step-safe movement.
-- [ ] Prevent tunneling through terrain at low frame rates.
-- [ ] Add raycast targeting with reach limit.
-- [ ] Add block selection, placement, and removal through the engine edit API.
-- [ ] Ensure edits trigger dirty state, neighbor remeshing, and autosave.
+- [x] Add bounded jump, gravity, grounded detection, configurable movement speed, sub-stepped block collision, and player-safe block placement.
+- [x] Implement sub-stepped player AABB collision against loaded solid blocks; unloaded chunks are temporary solid boundaries.
+- [x] Bound movement substeps to reduce tunneling through blocks at low frame rates.
+- [x] Add bounded 3D DDA raycast targeting with a five-block reach; camera yaw/pitch and touch-look integration remain pending.
+- [x] Add session-owned inventory-backed block placement/removal and registered drops.
+- [x] Stop ray traversal at unloaded chunks and place only into the hit-adjacent air cell.
+- [ ] Connect camera yaw/pitch and Android touch-look direction to the raycast API, with interaction feedback.
+- [x] Ensure session block edits mark world/chunk state dirty for the generation snapshot.
+- [ ] Connect player edits to Android autosave scheduling and renderer neighbor-remesh queue.
 - [ ] Add pause/resume lifecycle and input focus handling.
 - [ ] Add keyboard/controller support only where reliable and testable.
 - [ ] Add control layout editor with reset-to-default.
@@ -195,20 +231,18 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 **Acceptance gate:** audio/particles remain optional, bounded, and do not cause frame spikes on ARMv7.
 
-## Milestone 8 — Content packs and extension API
+## Milestone 8 — Built-in gameplay content and feature parity
 
-- [ ] Define a versioned Rustoria content-pack manifest and compatibility rules.
-- [ ] Support original textures, block definitions, recipes, and configuration data first.
-- [ ] Validate archive paths, sizes, duplicate entries, checksums, and decompression limits.
-- [ ] Install/update/remove packs transactionally under shared `Rustoria/Mods/`.
-- [ ] Keep per-world enabled-pack lists and deterministic load order.
-- [ ] Add dependency resolution with clear conflict messages.
-- [ ] Do not execute arbitrary native code from packs; document trust boundaries.
-- [ ] Add pack backup/rollback and corruption recovery.
-- [ ] Build a pack browser/library only after the format and installer are stable.
-- [ ] Add test packs made entirely from original/licensed content.
+- [ ] Expand Rust-owned block/item registries with stable save-safe IDs, block properties, tools, drops, durability, and equipment.
+- [ ] Implement complete crafting progression, shaped recipes, crafting stations, furnaces, fuel, smelting, and persistent containers.
+- [ ] Implement farming, crops, growth, food acquisition, and survival progression.
+- [ ] Implement built-in mechanisms, signals, automation, and interactive blocks as native simulation features.
+- [ ] Expand biomes, caves, ores, structures, vegetation, and deterministic world-generation passes.
+- [ ] Expand built-in passive/hostile entities, AI, combat, drops, day/night, and world events.
+- [ ] Integrate every included feature with the Rust simulation, renderer, UI, and versioned world persistence.
+- [ ] Keep all content in the shipped game; do not introduce external mod installation, a modloader, plugin runtime, or per-world mod profiles.
 
-**Acceptance gate:** valid packs install and load; malformed or incompatible packs fail without changing existing files.
+**Acceptance gate:** included built-in content is playable, saved/reloaded, bounded for ARMv7, and covered by registry and gameplay tests.
 
 ## Milestone 9 — Performance, reliability, and target-device validation
 
@@ -260,17 +294,15 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ## Current execution order (do not skip gates)
 
-1. Harden SAF document operations and failure recovery.
-2. Add world manifest/journal and persistence fault-injection tests.
-3. Introduce a safe owned world-session API and load existing chunks into runtime.
-4. Wire session save/load to the Java SAF adapter through JNI.
-5. Implement a bounded save worker and lifecycle autosave.
-6. Deliver world catalogue/create/open/close/reopen flows.
-7. Connect streaming workers and the real renderer.
-8. Add player movement, collision, and block interaction.
-9. Add settings UI only as each setting becomes functional.
-10. Validate sustained gameplay and persistence on the target ARMv7 phone.
-11. Add content packs/audio and release polish after the playable core is stable.
+1. Complete the 256-high world migration and packed-renderer validation batch.
+2. Connect manifest-first world create/open/resume to the Android SAF adapter through one authoritative Rust `WorldSession`.
+3. Wire the bounded save worker to autosave, pause, close, and process recreation with owner-thread completion.
+4. Replace the diagnostic preview camera with Rust-owned player camera state, fixed-step movement, touch-look, collision, and camera-driven streaming.
+5. Connect block targeting, breaking, placement, inventory, crafting, and the gameplay HUD to the existing Rust session APIs.
+6. Implement manifest-backed chunk paging/carry-forward so clean chunks can leave RAM without disappearing from saved worlds.
+7. Expand built-in blocks, items, crafting stations, farming, creatures, biomes, structures, and the agreed additional feature set as native Rust systems.
+8. Add original/licensed textures, audio, UI polish, and accessibility.
+9. Validate sustained gameplay, memory, persistence, and recovery on the target ARMv7 phone before release.
 
 ## Definition of done for every implementation batch
 
@@ -294,7 +326,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - Added a fixed-size CPU mesh worker pool with conservative worker and queue caps, non-blocking submission, and non-blocking completion draining.
 - Input and result channels are bounded. Workers receive owned chunk snapshots and never touch the live world or GPU state.
 - Shutdown closes the result receiver before joining workers so a worker blocked publishing a result can exit cleanly.
-- Integration into TerrainRuntime is still pending: callers must validate each result's revision stamps before installing it, and retain/requeue inputs rejected by a full queue.
+- Historical note: this integration was completed later. `TerrainRuntime` now validates revision stamps before installing results and retains/requeues inputs rejected by a full queue.
 - Tests were added but intentionally not run; no APK build or CI was started.
 
 
@@ -319,9 +351,9 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 
 ### Rust-first rendering and ARMv7 payload reduction
-- Replaced the preview's six-float-per-vertex JNI payload with a packed six-byte vertex (unsigned normalized XYZ + RGB) generated in Rust.
+- Replaced the preview's original six-float-per-vertex JNI payload with a compact Rust-generated vertex stream. The original six-byte u8 coordinate format was later superseded by a ten-byte aligned u16 XYZ + RGB + padding format to preserve the 256-block vertical boundary.
 - GLES2 now consumes the packed byte layout directly with normalized `GL_UNSIGNED_BYTE` attributes; Java no longer expands each vertex into a direct float buffer.
-- The transfer/storage footprint for this vertex format is one quarter of the former six-float representation (6 bytes rather than 24 bytes per vertex), before considering allocator overhead.
+- The current transfer footprint is ten bytes rather than 24 bytes per vertex (about 58% fewer bytes), before considering allocator overhead.
 - Added a strict 1.5 MB preview payload cap and Rust-side checks for packed coordinate ranges and deterministic output.
 - Configured the Rust release profile for optimized Android hot paths and lower runtime/debug footprint: opt-level 3, thin LTO, one codegen unit, panic abort, symbol stripping, and no incremental release artifacts.
 - This change covers the existing GLES preview path; the production chunk renderer still needs a native session/GPU upload interface before it can use the same zero-expansion path.
@@ -330,9 +362,9 @@ This is the canonical task board for the project. Work proceeds in dependency or
 
 ### Reusable Rust mesh-upload bridge
 - Added `TerrainRuntime::mesh_positions_into` to expose a stable, sorted list of ready chunk positions into a caller-owned reusable vector.
-- Added `TerrainRuntime::copy_mesh_vertices_packed` to expand a validated indexed CPU mesh into a caller-owned six-byte-per-vertex triangle stream (XYZ + RGB), ready for GLES2 `glDrawArrays` without Java-side float conversion or index expansion.
+- Added `TerrainRuntime::copy_mesh_vertices_packed` to expand a validated indexed CPU mesh into a caller-owned ten-byte aligned per-vertex triangle stream (XYZ + RGB), ready for GLES2 `glDrawArrays` without Java-side float conversion or index expansion.
 - The API clears stale output on missing/invalid meshes, checks index access, enforces a 1.5 MB per-chunk output cap, and reuses caller capacity between uploads.
-- This is an engine-side production-renderer bridge only. It does not yet create a native session, call JNI, upload GPU buffers, or prove frame-time improvements.
+- Historical note: this initial engine-side bridge was later connected to `NativeTerrainSession`, JNI, and the GLES terrain preview. It still does not prove production gameplay integration or frame-time improvements.
 - Added regression tests for reusable-buffer clearing and deterministic upload ordering. Tests and builds remain intentionally unrun.
 
 
@@ -349,7 +381,7 @@ This is the canonical task board for the project. Work proceeds in dependency or
 - Added an explicit `acknowledge_mesh_upload` step. The session records a mesh revision as GPU-resident only after the GLES owner confirms a successful buffer replacement; failed uploads are offered again on a later tick.
 - Acknowledgements for missing or superseded revisions are rejected, preventing a stale upload from being treated as current.
 - Added `next_gpu_removal` notifications for chunks whose previously uploaded GPU buffers became obsolete after streaming eviction. The Android GLES owner must drain these notifications and delete the corresponding buffers on the GL context thread.
-- The JNI/Java bridge and actual GPU upload/delete calls are still not connected.
+- The JNI/Java bridge and incremental GLES upload/delete calls are connected in the terrain preview; the production gameplay renderer and persisted-world flow are still not connected.
 
 
 ## Native Android terrain bridge
@@ -399,3 +431,29 @@ This is a streamed renderer preview, not yet the complete playable world rendere
 - CPU memory pressure now includes tracked chunk, mesh, and particle payload capacities plus a conservative estimate for in-flight generation chunks and mesh snapshots (target plus up to four neighbors). Allocator/map overhead, JNI arrays, and GPU driver allocations remain outside that estimate. The preview VBO payload cap remains 24 MiB.
 - Added deterministic controller tests for stable ramp-up, slow-frame backoff, memory pressure, and invalid samples. They have not been run.
 - No build, CI, device test, GPU timing, or FPS benchmark has been run. This change removes the artificial 30 FPS preview cap but does not establish a measured FPS result.
+
+
+## Player state, inventory, difficulty, and Hardcore foundations
+
+- [x] Add a bounded player-state model for position, velocity, health, hunger, saturation, and selected hotbar slot.
+- [x] Add first-person movement physics with normalized movement input, jump, gravity, terminal velocity, sub-stepped AABB collision, and save-dirty tracking.
+- [x] Add fixed-size, versioned player-state encoding with finite-vector and vital-range validation.
+- [x] Add difficulty-aware player damage: hostile-creature damage scaling, independent environmental damage, and Creative/Spectator invulnerability.
+- [x] Connect lethal Hardcore damage to the authoritative world-rules death lock and effective Spectator mode in the gameplay model.
+- [x] Add a fixed 36-slot player inventory with a nine-slot hotbar, deterministic stack insertion, remainder reporting, take, swap, and versioned encoding.
+- [x] Expose session-owned inventory insert/take/swap and selected-hotbar APIs with Hardcore mutation locks.
+- [x] Add a fixed recipe registry for oak logs → planks and planks → sticks, with atomic ingredient consumption/output insertion and session persistence.
+- [x] Connect Survival and Creative block placement/breaking to inventory consumption and drops; reject Adventure/Spectator edits and prevent block loss when inventory is full.
+- [x] Own player state, inventory, and world rules inside WorldSession and commit them atomically with world snapshots.
+- [x] Upgrade world metadata through version 4 while retaining versions 1–3 decoding; legacy worlds receive safe default player data and migrate on their next successful save.
+- [ ] Connect camera look and Android touch/controller input to the player movement model.
+- [ ] Connect terrain streaming/prefetch to the session world; currently unloaded chunks are treated as solid collision boundaries.
+- [x] Add persisted exhaustion accumulation, saturation-before-hunger drain from player movement, and registered apple/bread consumption.
+- [x] Add non-Hardcore respawn with health/vitals reset, position reset, inventory preservation, and Hardcore respawn rejection.
+- [ ] Add timed starvation damage, natural health regeneration, and actual hostile-entity attack events.
+- [ ] Connect inventory and hotbar intents to Android gameplay UI, item pickup/drop entities, and player camera targeting.
+- [ ] Expand the block/item registry beyond the initial stone/dirt/grass set and add block-specific drops.
+- [x] Add end-to-end save/reopen tests for player state, inventory, difficulty, and Hardcore death lock.
+- [ ] Add Android SAF integration coverage for metadata v1-to-v2 migration and process-death recovery.
+
+WorldSession now owns player state, inventory, and world rules; these values are serialized atomically with the existing generation metadata. Metadata v1 remains readable and upgrades to v2 on the next save. The Rust tests are written but have not been run; Android SAF migration tests, CI, Android build, and device validation remain pending.

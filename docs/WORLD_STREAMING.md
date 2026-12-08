@@ -1,62 +1,67 @@
-# World streaming design
+# World streaming and chunk lifecycle
 
-Rustoria uses a chunked world so memory use is proportional to the active area, not the total world size.
+Rustoria currently uses 16×256×16 chunks and a bounded horizontal streaming
+window. The Rust world crate plans deterministic chunk requests; the engine
+runtime owns the actual generation, mesh scheduling, lifecycle transitions,
+and renderer-facing queues.
 
-## Request stages
+## Current pipeline
 
-1. **Visible area:** request chunks within the configured view radius around the player's current chunk.
-2. **Prefetch ring:** request a smaller outer ring at lower priority so nearby terrain can be ready before the player reaches it.
-3. **Generation queue:** process only a bounded number of generation jobs concurrently. A later scheduler should also enforce a per-frame/time budget.
-4. **Meshing and upload:** build meshes away from the render-critical path where possible, then upload within a small GPU work budget.
-5. **Eviction:** when the resident-chunk budget is reached, evict distant chunks that are not needed. Save modified chunk data before releasing it.
-6. **Visibility:** the renderer performs camera-frustum culling. Occlusion culling is a later optimization and must be benchmarked on target devices.
+1. **Request planning:** `ChunkStreamingManager` prioritizes visible chunks
+   around the player/camera center, then a bounded preload margin.
+2. **Generation:** `TerrainRuntime` dispatches cancellation-aware jobs to a
+   fixed two-worker pool with bounded queues. Workers generate owned chunks;
+   only the owner thread inserts accepted results into the authoritative
+   `WorldSession`.
+3. **Meshing:** the runtime captures the target chunk and horizontal neighbors
+   as immutable snapshots. A bounded two-worker pool builds greedy CPU meshes.
+   Target and neighbor revisions are checked before a result is installed.
+4. **GPU handoff:** `NativeTerrainSession` exposes changed mesh revisions and
+   packed vertices. Android uploads/deletes VBOs only on the GLES context
+   thread and acknowledges successful uploads back to Rust.
+5. **Transient eviction:** chunks outside the active view/preload window can
+   lose derived CPU mesh state and streaming bookkeeping. Dirty chunks remain
+   protected until their save acknowledgement.
 
-## Current implementation
+## Chunk lifecycle
 
-`crates/world/src/streaming.rs` currently implements only deterministic request planning:
-- circular range selection around the player's chunk;
-- visible requests before lower-priority prefetch requests;
-- deterministic distance and coordinate ordering;
-- a hard maximum request count;
-- a hard scan-radius safety bound.
+- `Requested`: the manager wants the chunk but has not dispatched generation.
+- `Generating`: a worker owns the matching generation job/token.
+- `CancelPending`: the request left the desired window but its worker has not
+  acknowledged cancellation.
+- `Ready`: generation completed and the chunk is available to the runtime.
+- `Resident`: the chunk is retained in the active tracked window.
+- `Dirty`: the authoritative chunk changed and cannot be transiently evicted
+  until the matching saved revision is acknowledged.
+- `EvictPending`: transient mesh/manager state is being retired.
 
-It does not yet load files, generate terrain, unload chunks, or render them. Those systems will be added separately and tested against Android ARMv7 constraints.
+The manager enforces a bounded tracked window (96 chunks in the native mobile
+session by default), two generation workers, two mesh workers, and bounded
+queues. Frame pacing and memory-pressure feedback reduce new background work
+when the device is overloaded.
 
-## Initial conservative defaults
+## Persistence and memory boundary
 
-- View radius: 6 chunks.
-- Prefetch margin: 2 chunks.
-- Resident request budget: 256 chunks.
-- Concurrent generation jobs: 2.
+The authoritative block data remains in `WorldSession`. Ordinary view-distance
+eviction deliberately does not remove it because the current save format writes
+a complete snapshot and must not silently omit edited chunks. The full-snapshot
+open/save path is currently capped at 512 chunks. At 128 KiB per chunk, a full
+snapshot can occupy 64 MiB of block payload alone.
 
-These are starting values, not performance guarantees. Device profiles and in-game settings should tune them after measurements on real hardware.
+Therefore current eviction frees derived meshes and tracking state, not the
+authoritative chunk vectors. The runtime may lower view distance and report
+budget pressure, but it cannot reclaim the block payload until manifest-backed
+chunk paging and generation carry-forward are implemented. This is a known
+prototype limit, not an infinite-world implementation.
 
+## Remaining work
 
-## Stateful streaming manager
-
-The world crate now exposes `ChunkStreamingManager`. It reconciles planned requests, removes obsolete requests that have not started, deduplicates positions, and tracks these lifecycle states:
-
-- `Requested`: queued and waiting for a generation slot.
-- `Generating`: handed to the caller as a generation job.
-- `Ready`: generation completed; data is ready for later integration.
-- `Resident`: currently retained by the world.
-- `Dirty`: modified and must be saved before eviction.
-- `EvictPending`: approved for removal after external renderer/physics users release it.
-
-The manager enforces a global in-flight generation limit of `max_generation_jobs` across repeated dispatch calls, and caps tracked/queued entries at `max_loaded_chunks`. Repeated refreshes do not duplicate requests.
-
-This is scheduling metadata, not a worker pool: callers must perform generation and call the lifecycle methods when work completes. Disk persistence, actual cancellation of running jobs, memory-byte accounting, renderer/physics coordination, and automatic eviction policy are not implemented yet.
-
-
-### Cooperative cancellation of obsolete generation jobs
-
-A dispatched generation job now carries a cancellation token backed by an atomic flag. When the player moves and a running job is no longer desired, the manager marks it `CancelPending` and signals the token. The worker should check `GenerationJob::is_cancelled()` during generation and stop at a safe point. The manager keeps that job counted against the concurrency limit until the caller acknowledges completion with `finish_cancelled_generation`.
-
-This is a cancellation contract, not a worker pool: the terrain generator now polls the token before work, between Z rows, and before returning. A worker that ignores the token will continue occupying its slot until it reports completion.
-
-
-### Revisioned chunk block edits
-
-Each chunk now increments a content revision only when a block value actually changes. Callers can capture the revision associated with a save snapshot and acknowledge that exact revision later. If another edit happens while the snapshot is being written, acknowledging the older revision leaves the chunk dirty. World-coordinate get/set helpers also verify that the requested X/Z belongs to the chunk, including negative coordinates.
-
-This is in-memory dirty tracking only. There is no disk serializer, asynchronous save worker, or crash-safe persistence yet.
+- Connect the Rust player position/view direction to camera-driven streaming;
+  the current GLES activity still uses a preview center.
+- Connect manifest-first world open/create/resume to SAF and restore saved
+  chunks around the active player.
+- Implement disk-backed chunk paging with manifest carry-forward so clean
+  chunks can leave RAM without disappearing from the committed world.
+- Coordinate collision and block interaction with asynchronously loaded chunks
+  rather than treating every unloaded chunk as a permanent solid wall.
+- Measure generation, meshing, memory, and frame-time behavior on ARMv7.

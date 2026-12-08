@@ -50,6 +50,26 @@ pub struct ChunkTopologyImpact {
     pub neighbors_to_remesh: [Option<ChunkPosition>; 4],
 }
 
+/// The first non-air block intersected by a world-space ray.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BlockRaycastHit {
+    pub block_position: [i32; 3],
+    /// The previous traversed voxel, suitable as a candidate placement cell.
+    pub adjacent_position: Option<[i32; 3]>,
+    pub block: Block,
+    pub distance: f32,
+}
+
+/// Invalid ray input rejected before voxel traversal.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BlockRaycastError {
+    NonFiniteOrigin,
+    OriginOutOfRange,
+    NonFiniteDirection,
+    ZeroDirection,
+    InvalidMaximumDistance,
+}
+
 /// Owns loaded chunks. It does not perform generation, saving, or eviction.
 #[derive(Debug, Default)]
 pub struct World {
@@ -147,6 +167,110 @@ impl World {
     pub fn get_block(&self, x: i32, y: usize, z: i32) -> Option<Block> {
         let position = ChunkPosition::from_block(x, z);
         self.chunks.get(&position)?.get_world(x, y, z)
+    }
+
+    /// Traverses loaded voxels using a bounded 3D DDA ray.
+    ///
+    /// Direction is normalized internally. Unloaded chunks stop the ray rather
+    /// than allowing it to select blocks through data that is not resident.
+    pub fn raycast(
+        &self,
+        origin: [f32; 3],
+        direction: [f32; 3],
+        max_distance: f32,
+    ) -> Result<Option<BlockRaycastHit>, BlockRaycastError> {
+        if !origin.iter().all(|value| value.is_finite()) {
+            return Err(BlockRaycastError::NonFiniteOrigin);
+        }
+        if origin
+            .iter()
+            .any(|value| *value < i32::MIN as f32 || *value > i32::MAX as f32)
+        {
+            return Err(BlockRaycastError::OriginOutOfRange);
+        }
+        if !direction.iter().all(|value| value.is_finite()) {
+            return Err(BlockRaycastError::NonFiniteDirection);
+        }
+        if !max_distance.is_finite() || max_distance <= 0.0 || max_distance > 128.0 {
+            return Err(BlockRaycastError::InvalidMaximumDistance);
+        }
+
+        let length_squared =
+            direction[0] * direction[0] + direction[1] * direction[1] + direction[2] * direction[2];
+        if !length_squared.is_finite() || length_squared <= f32::EPSILON {
+            return Err(BlockRaycastError::ZeroDirection);
+        }
+        let inverse_length = length_squared.sqrt().recip();
+        let direction = [
+            direction[0] * inverse_length,
+            direction[1] * inverse_length,
+            direction[2] * inverse_length,
+        ];
+
+        let mut cell = [
+            origin[0].floor() as i32,
+            origin[1].floor() as i32,
+            origin[2].floor() as i32,
+        ];
+        let step = direction.map(|axis| {
+            if axis > 0.0 {
+                1
+            } else if axis < 0.0 {
+                -1
+            } else {
+                0
+            }
+        });
+        let mut delta = [f32::INFINITY; 3];
+        let mut next = [f32::INFINITY; 3];
+        for axis in 0..3 {
+            if step[axis] > 0 {
+                delta[axis] = direction[axis].recip();
+                next[axis] = (cell[axis] as f32 + 1.0 - origin[axis]) / direction[axis];
+            } else if step[axis] < 0 {
+                delta[axis] = -direction[axis].recip();
+                next[axis] = (origin[axis] - cell[axis] as f32) / -direction[axis];
+            }
+        }
+
+        let mut adjacent = None;
+        let mut distance = 0.0_f32;
+        loop {
+            let chunk_position = ChunkPosition::from_block(cell[0], cell[2]);
+            if !self.chunks.contains_key(&chunk_position) {
+                return Ok(None);
+            }
+            if cell[1] >= 0 && cell[1] < CHUNK_HEIGHT as i32 {
+                let block = self
+                    .get_block(cell[0], cell[1] as usize, cell[2])
+                    .unwrap_or(Block::AIR);
+                if !block.is_air() {
+                    return Ok(Some(BlockRaycastHit {
+                        block_position: cell,
+                        adjacent_position: adjacent,
+                        block,
+                        distance,
+                    }));
+                }
+            }
+            let axis = if next[0] <= next[1] && next[0] <= next[2] {
+                0
+            } else if next[1] <= next[2] {
+                1
+            } else {
+                2
+            };
+            distance = next[axis];
+            if !distance.is_finite() || distance > max_distance {
+                return Ok(None);
+            }
+            adjacent = Some(cell);
+            let Some(next_cell) = cell[axis].checked_add(step[axis]) else {
+                return Ok(None);
+            };
+            cell[axis] = next_cell;
+            next[axis] += delta[axis];
+        }
     }
 
     /// Edit a block by world coordinates without implicitly generating chunks.
@@ -354,7 +478,10 @@ mod tests {
         assert_eq!(world.get_block(15, 2, 0), Some(Block::STONE));
         assert_eq!(world.get_block(16, 2, 0), Some(Block::DIRT));
         assert_eq!(world.dirty_chunk_count(), 2);
-        assert_eq!(world.allocated_block_bytes(), 2 * CHUNK_WIDTH * 16 * 64 * 2);
+        assert_eq!(
+            world.allocated_block_bytes(),
+            2 * CHUNK_WIDTH * CHUNK_DEPTH * CHUNK_HEIGHT * std::mem::size_of::<Block>()
+        );
     }
 
     #[test]
@@ -498,5 +625,62 @@ mod tests {
         let result = world.set_block_with_impact(15, 2, 5, Block::DIRT).unwrap();
         assert_eq!(result.impact.changed_chunk, Some(center));
         assert_eq!(result.impact.neighbor_chunks_to_remesh, [None, None]);
+    }
+
+    #[test]
+    fn raycast_finds_first_solid_voxel_and_previous_air_cell() {
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        chunk.set(3, 5, 0, Block::STONE);
+        chunk.set(5, 5, 0, Block::DIRT);
+        world.insert_chunk(chunk);
+
+        let hit = world
+            .raycast([0.5, 5.5, 0.5], [8.0, 0.0, 0.0], 5.0)
+            .unwrap()
+            .unwrap();
+        assert_eq!(hit.block_position, [3, 5, 0]);
+        assert_eq!(hit.adjacent_position, Some([2, 5, 0]));
+        assert_eq!(hit.block, Block::STONE);
+        assert!((hit.distance - 2.5).abs() < 0.001);
+    }
+
+    #[test]
+    fn raycast_handles_negative_axes_and_player_eye_above_chunk_height() {
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        chunk.set(2, 5, 2, Block::OAK_LOG);
+        world.insert_chunk(chunk);
+
+        let horizontal = world
+            .raycast([5.5, 5.5, 2.5], [-1.0, 0.0, 0.0], 5.0)
+            .unwrap()
+            .unwrap();
+        assert_eq!(horizontal.block_position, [2, 5, 2]);
+        assert_eq!(horizontal.adjacent_position, Some([3, 5, 2]));
+
+        let vertical = world
+            .raycast([2.5, 66.0, 2.5], [0.0, -1.0, 0.0], 64.0)
+            .unwrap()
+            .unwrap();
+        assert_eq!(vertical.block_position, [2, 5, 2]);
+        assert_eq!(vertical.adjacent_position, Some([2, 6, 2]));
+    }
+
+    #[test]
+    fn raycast_stops_at_unloaded_chunks_and_rejects_invalid_queries() {
+        let world = World::new();
+        assert_eq!(
+            world.raycast([0.5, 5.0, 0.5], [1.0, 0.0, 0.0], 5.0),
+            Ok(None)
+        );
+        assert_eq!(
+            world.raycast([0.0, 0.0, 0.0], [0.0; 3], 5.0),
+            Err(BlockRaycastError::ZeroDirection)
+        );
+        assert_eq!(
+            world.raycast([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], f32::INFINITY),
+            Err(BlockRaycastError::InvalidMaximumDistance)
+        );
     }
 }

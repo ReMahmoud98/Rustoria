@@ -28,6 +28,10 @@ import org.junit.runner.RunWith;
 /** Exercises WorldDocumentStorage through a real Android ContentResolver and DocumentsProvider. */
 @RunWith(AndroidJUnit4.class)
 public final class WorldDocumentStorageInstrumentedTest {
+    private static final int MIN_METADATA_BYTES = 19;
+    private static final int LEGACY_CHUNK_BYTES = 18 + 16 * 64 * 16 * 2;
+    private static final int CURRENT_CHUNK_BYTES = 18 + 16 * 256 * 16 * 2;
+    private static final int MIN_MANIFEST_BYTES = 36;
     private Context context;
     private Uri treeUri;
     private WorldDocumentStorage storage;
@@ -83,9 +87,9 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void metadataAndChunksRoundTripThroughDocumentsContract() throws Exception {
-        byte[] firstMetadata = new byte[] {1, 3, 5, 7};
-        byte[] secondMetadata = new byte[] {2, 4, 6, 8, 10};
-        byte[] chunk = new byte[] {11, 12, 13, 14};
+        byte[] firstMetadata = payload(MIN_METADATA_BYTES, 1);
+        byte[] secondMetadata = payload(MIN_METADATA_BYTES, 2);
+        byte[] chunk = payload(LEGACY_CHUNK_BYTES, 11);
 
         storage.writeMetadata(firstMetadata);
         assertArrayEquals(firstMetadata, storage.readMetadata());
@@ -110,9 +114,9 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void generationScopedFilesAndManifestRoundTripThroughSaf() throws Exception {
-        byte[] metadata = new byte[] {1, 4, 9, 16};
-        byte[] chunk = new byte[] {2, 3, 5, 7};
-        byte[] manifest = new byte[] {11, 13, 17, 19};
+        byte[] metadata = payload(MIN_METADATA_BYTES, 1);
+        byte[] chunk = payload(CURRENT_CHUNK_BYTES, 2);
+        byte[] manifest = payload(MIN_MANIFEST_BYTES, 11);
 
         storage.writeGenerationMetadata(12L, metadata);
         storage.writeGenerationChunk(12L, -4, 8, chunk);
@@ -130,8 +134,8 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void failedManifestReplacementRecoversPreviousCommittedManifest() throws Exception {
-        byte[] previous = new byte[] {3, 1, 4, 1, 5};
-        byte[] attempted = new byte[] {9, 2, 6, 5, 3};
+        byte[] previous = payload(MIN_MANIFEST_BYTES, 3);
+        byte[] attempted = payload(MIN_MANIFEST_BYTES, 9);
         storage.commitManifest(previous);
 
         TestDocumentsProvider.setFailInstall(context, true);
@@ -151,7 +155,7 @@ public final class WorldDocumentStorageInstrumentedTest {
     @Test
     public void generationScopedStorageRejectsNonPositiveGeneration() throws Exception {
         try {
-            storage.writeGenerationMetadata(0L, new byte[] {1});
+            storage.writeGenerationMetadata(0L, payload(MIN_METADATA_BYTES, 1));
             fail("Expected generation zero to be rejected");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("positive"));
@@ -160,13 +164,13 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void failedInstallAndRollbackRecoverPreviousBytesOnNextRead() throws Exception {
-        byte[] previous = new byte[] {21, 22, 23};
+        byte[] previous = payload(MIN_METADATA_BYTES, 21);
         storage.writeMetadata(previous);
 
         TestDocumentsProvider.setFailInstall(context, true);
         TestDocumentsProvider.setFailRollback(context, true);
         try {
-            storage.writeMetadata(new byte[] {31, 32, 33});
+            storage.writeMetadata(payload(MIN_METADATA_BYTES, 31));
             fail("Expected injected provider rename failure");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("Save replacement failed"));
@@ -188,11 +192,11 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void stagingCreationFailurePreservesPreviousDocument() throws Exception {
-        byte[] previous = new byte[] {71, 72, 73};
+        byte[] previous = payload(MIN_METADATA_BYTES, 71);
         storage.writeMetadata(previous);
         TestDocumentsProvider.setFailure(context, "test-fail-create", true);
         try {
-            storage.writeMetadata(new byte[] {74, 75, 76});
+            storage.writeMetadata(payload(MIN_METADATA_BYTES, 74));
             fail("Expected temporary document creation failure");
         } catch (IOException expected) {
             assertArrayEquals(previous, storage.readMetadata());
@@ -201,11 +205,11 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void stagingWriteFailurePreservesPreviousDocument() throws Exception {
-        byte[] previous = new byte[] {81, 82, 83};
+        byte[] previous = payload(MIN_METADATA_BYTES, 81);
         storage.writeMetadata(previous);
         TestDocumentsProvider.setFailure(context, "test-fail-write", true);
         try {
-            storage.writeMetadata(new byte[] {84, 85, 86});
+            storage.writeMetadata(payload(MIN_METADATA_BYTES, 84));
             fail("Expected temporary document write failure");
         } catch (IOException expected) {
             assertArrayEquals(previous, storage.readMetadata());
@@ -214,11 +218,11 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void failureMovingOriginalToBackupPreservesPreviousDocument() throws Exception {
-        byte[] previous = new byte[] {91, 92, 93};
+        byte[] previous = payload(MIN_METADATA_BYTES, 91);
         storage.writeMetadata(previous);
         TestDocumentsProvider.setFailure(context, "test-fail-backup-move", true);
         try {
-            storage.writeMetadata(new byte[] {94, 95, 96});
+            storage.writeMetadata(payload(MIN_METADATA_BYTES, 94));
             fail("Expected original-to-backup rename failure");
         } catch (IOException expected) {
             assertArrayEquals(previous, storage.readMetadata());
@@ -231,12 +235,12 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void nullInstallResultRollsBackPreviousDocument() throws Exception {
-        byte[] previous = new byte[] {111, 112, 113};
+        byte[] previous = payload(MIN_METADATA_BYTES, 111);
         storage.writeMetadata(previous);
         TestDocumentsProvider.setFailure(context, "test-null-install", true);
 
         try {
-            storage.writeMetadata(new byte[] {114, 115, 116});
+            storage.writeMetadata(payload(MIN_METADATA_BYTES, 114));
             fail("Expected null finalization result to fail the replacement");
         } catch (IOException expected) {
             assertTrue(expected.getMessage().contains("finalize")
@@ -252,8 +256,8 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void backupCleanupFailureKeepsNewTargetReadable() throws Exception {
-        byte[] previous = new byte[] {101, 102, 103};
-        byte[] replacement = new byte[] {104, 105, 106};
+        byte[] previous = payload(MIN_METADATA_BYTES, 101);
+        byte[] replacement = payload(MIN_METADATA_BYTES, 104);
         storage.writeMetadata(previous);
         TestDocumentsProvider.setFailure(context, "test-fail-backup-delete", true);
 
@@ -267,7 +271,7 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void providerAccessDenialReturnsAnIoErrorWithoutDeletingData() throws Exception {
-        byte[] saved = new byte[] {41, 42, 43};
+        byte[] saved = payload(MIN_METADATA_BYTES, 41);
         storage.writeMetadata(saved);
         TestDocumentsProvider.setDenyAccess(context, true);
 
@@ -286,7 +290,7 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     @Test
     public void backupWithoutTargetIsRecoveredThroughDocumentsContract() throws Exception {
-        byte[] saved = new byte[] {51, 52, 53};
+        byte[] saved = payload(MIN_METADATA_BYTES, 51);
         storage.writeMetadata(saved);
 
         Uri target = findWorldChild("world.rstw");
@@ -313,12 +317,27 @@ public final class WorldDocumentStorageInstrumentedTest {
                 "application/octet-stream", "world.rstw.tmp");
         assertNotNull(stale);
 
-        storage.writeMetadata(new byte[] {61, 62, 63});
+        storage.writeMetadata(payload(MIN_METADATA_BYTES, 61));
 
         Set<String> names = listWorldDocumentNames();
         assertTrue(names.contains("world.rstw"));
         assertFalse(names.contains("world.rstw.tmp"));
-        assertArrayEquals(new byte[] {61, 62, 63}, storage.readMetadata());
+        assertArrayEquals(payload(MIN_METADATA_BYTES, 61), storage.readMetadata());
+    }
+
+    @Test
+    public void current256HighChunkRoundTripsThroughSaf() throws Exception {
+        byte[] chunk = payload(CURRENT_CHUNK_BYTES, 37);
+        storage.writeChunk(4, 5, chunk);
+        assertArrayEquals(chunk, storage.readChunk(4, 5));
+    }
+
+    private static byte[] payload(int size, int firstByte) {
+        byte[] bytes = new byte[size];
+        for (int index = 0; index < bytes.length; index++) {
+            bytes[index] = (byte) (firstByte + index);
+        }
+        return bytes;
     }
 
     private Uri findWorldChild(String expectedName) throws Exception {

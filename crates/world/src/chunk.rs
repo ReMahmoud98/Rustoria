@@ -2,7 +2,7 @@ use crate::Block;
 
 pub const CHUNK_WIDTH: usize = 16;
 pub const CHUNK_DEPTH: usize = 16;
-pub const CHUNK_HEIGHT: usize = 64;
+pub const CHUNK_HEIGHT: usize = 256;
 const BLOCK_COUNT: usize = CHUNK_WIDTH * CHUNK_DEPTH * CHUNK_HEIGHT;
 
 #[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq)]

@@ -16,8 +16,8 @@ pub struct TerrainConfig {
 impl Default for TerrainConfig {
     fn default() -> Self {
         Self {
-            base_height: 24,
-            amplitude: 8,
+            base_height: 64,
+            amplitude: 16,
             cell_size: 24,
         }
     }
@@ -39,8 +39,8 @@ pub enum TerrainGenerationError {
 
 /// Generates reproducible rolling terrain using integer-only value noise.
 ///
-/// This first generator intentionally creates only a surface, dirt layer, and
-/// stone below it. Caves, ores, biomes, and structures are later systems.
+/// The current generator creates a grass/dirt/stone surface and sparse
+/// deterministic oak trees. Caves, ores, biomes, and larger structures remain later systems.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainGenerator {
     seed: u64,
@@ -137,6 +137,12 @@ impl TerrainGenerator {
             .z
             .checked_mul(CHUNK_DEPTH as i32)
             .ok_or(TerrainGenerationError::ChunkCoordinateOverflow { position })?;
+        let max_x = origin_x
+            .checked_add(CHUNK_WIDTH as i32 - 1)
+            .ok_or(TerrainGenerationError::ChunkCoordinateOverflow { position })?;
+        let max_z = origin_z
+            .checked_add(CHUNK_DEPTH as i32 - 1)
+            .ok_or(TerrainGenerationError::ChunkCoordinateOverflow { position })?;
 
         let mut chunk = Chunk::new(position);
         for local_z in 0..CHUNK_DEPTH {
@@ -161,6 +167,51 @@ impl TerrainGenerator {
             }
         }
 
+        // Scan a two-block halo so tree canopies are generated identically
+        // when their trunks sit just across a chunk boundary.
+        for center_z in origin_z.saturating_sub(2)..=max_z.saturating_add(2) {
+            if cancellation.is_some_and(GenerationCancellationToken::is_cancelled) {
+                return Err(TerrainGenerationError::Cancelled);
+            }
+            for center_x in origin_x.saturating_sub(2)..=max_x.saturating_add(2) {
+                if !is_oak_tree_candidate(self.seed, center_x, center_z) {
+                    continue;
+                }
+                let surface = i32::from(self.height_at(center_x, center_z));
+                if surface + 6 >= CHUNK_HEIGHT as i32 {
+                    continue;
+                }
+
+                for height in 1..=4 {
+                    let y = (surface + height) as usize;
+                    let x = center_x;
+                    let z = center_z;
+                    if chunk.get_world(x, y, z).is_some_and(Block::is_air) {
+                        chunk.set_world(x, y, z, Block::OAK_LOG);
+                    }
+                }
+
+                for (height, radius) in [(3_i32, 2_i32), (4, 2), (5, 1)] {
+                    let y = (surface + height) as usize;
+                    for dz in -radius..=radius {
+                        for dx in -radius..=radius {
+                            if radius == 2 && dx.abs() == 2 && dz.abs() == 2 {
+                                continue;
+                            }
+                            if dx == 0 && dz == 0 && height <= 4 {
+                                continue;
+                            }
+                            let x = center_x.saturating_add(dx);
+                            let z = center_z.saturating_add(dz);
+                            if chunk.get_world(x, y, z).is_some_and(Block::is_air) {
+                                chunk.set_world(x, y, z, Block::OAK_LEAVES);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         if cancellation.is_some_and(GenerationCancellationToken::is_cancelled) {
             return Err(TerrainGenerationError::Cancelled);
         }
@@ -176,6 +227,14 @@ impl TerrainGenerator {
         let hashed = splitmix64(mixed);
         ((hashed >> 53) as i32) - 1024
     }
+}
+
+fn is_oak_tree_candidate(seed: u64, world_x: i32, world_z: i32) -> bool {
+    let x = u64::from(world_x as u32);
+    let z = u64::from(world_z as u32);
+    let mixed =
+        seed ^ x.wrapping_mul(0xD6E8_FEB8_6659_FD93) ^ z.wrapping_mul(0xA5A3_56E4_27F8_862B);
+    splitmix64(mixed) % 997 == 0
 }
 
 fn splitmix64(mut value: u64) -> u64 {
@@ -236,11 +295,37 @@ mod tests {
                 if surface > 3 {
                     assert_eq!(chunk.get(x, surface - 4, z), Some(Block::STONE));
                 }
-                if surface + 1 < CHUNK_HEIGHT {
-                    assert_eq!(chunk.get(x, surface + 1, z), Some(Block::AIR));
-                }
             }
         }
+    }
+
+    #[test]
+    fn oak_tree_canopies_are_consistent_across_chunk_boundaries() {
+        let (seed, center) = (0..10_000_u64)
+            .find_map(|seed| {
+                (0..CHUNK_DEPTH as i32)
+                    .map(|z| (15, z))
+                    .find(|(x, z)| is_oak_tree_candidate(seed, *x, *z))
+                    .map(|center| (seed, center))
+            })
+            .unwrap();
+        let generator = TerrainGenerator::new(seed);
+        let surface = usize::from(generator.height_at(center.0, center.1));
+        let west = generator
+            .generate_chunk(ChunkPosition { x: 0, z: 0 })
+            .unwrap();
+        let east = generator
+            .generate_chunk(ChunkPosition { x: 1, z: 0 })
+            .unwrap();
+
+        assert_eq!(
+            west.get_world(center.0, surface + 1, center.1),
+            Some(Block::OAK_LOG)
+        );
+        assert_eq!(
+            east.get_world(center.0 + 1, surface + 3, center.1),
+            Some(Block::OAK_LEAVES)
+        );
     }
 
     #[test]
@@ -248,7 +333,7 @@ mod tests {
         let generator = TerrainGenerator::new(99);
         for (x, z) in [(-1, -1), (-16, -32), (-17, 15), (0, -24)] {
             let height = generator.height_at(x, z);
-            assert!((16..=32).contains(&height));
+            assert!((48..=80).contains(&height));
         }
     }
 
@@ -267,15 +352,15 @@ mod tests {
     #[test]
     fn terrain_height_must_fit_inside_chunk() {
         let config = TerrainConfig {
-            base_height: 60,
+            base_height: 250,
             amplitude: 8,
             ..TerrainConfig::default()
         };
         assert_eq!(
             TerrainGenerator::with_config(1, config),
             Err(TerrainConfigError::HeightRangeOutOfBounds {
-                minimum: 52,
-                maximum: 68,
+                minimum: 242,
+                maximum: 258,
             })
         );
     }

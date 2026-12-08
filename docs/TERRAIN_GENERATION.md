@@ -9,7 +9,7 @@ baseline before more expensive terrain features are considered.
 - A caller supplies a 64-bit seed to `TerrainGenerator`.
 - A configurable integer value-noise field creates smooth rolling surface
   heights from absolute world X/Z coordinates.
-- The default surface is centered at Y=24 with amplitude 8 and a 24-block noise
+- The default surface is centered at Y=64 with amplitude 16 and a 24-block noise
   cell size.
 - Each column contains grass at the surface, three dirt blocks below it, stone
   deeper down, and air above.
@@ -29,8 +29,9 @@ biomes, trees, structures, water, lighting, or surface decorations. It does
 not schedule background jobs, poll streaming cancellation tokens, save seed
 metadata, or insert chunks into `World`; the caller owns those lifecycle steps.
 
-The current chunk height is fixed at 64 blocks. Terrain configuration is
-validated to keep the generated surface inside that vertical range. The
+The current chunk height is fixed at 256 blocks. Terrain configuration is
+validated to keep the generated surface inside Y=1..255. Existing 64-high
+chunk records remain readable through the v1-to-v2 chunk migration. The
 generator is not yet benchmarked on ARMv7 hardware, so no performance claim is
 made until measurements are collected on the target device.
 

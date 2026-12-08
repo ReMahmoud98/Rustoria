@@ -136,7 +136,7 @@ public final class MainActivity extends Activity {
         storageParams.topMargin = dp(18);
         page.addView(storageCard, storageParams);
         storageCard.addView(text("WORLD STORAGE", 11, MUTED, true));
-        storageStatus = text("Choose Internal storage or the Rustoria folder inside it. Rustoria will prepare Worlds, Mods and Backups without creating a nested Rustoria folder.", 13, MUTED, false);
+        storageStatus = text("Choose Internal storage or the Rustoria folder inside it. Rustoria will prepare Worlds and Backups without creating a nested Rustoria folder.", 13, MUTED, false);
         storageStatus.setLineSpacing(dp(4), 1.0f);
         LinearLayout.LayoutParams storageStatusParams = new LinearLayout.LayoutParams(-1, -2);
         storageStatusParams.topMargin = dp(10);
@@ -187,16 +187,16 @@ public final class MainActivity extends Activity {
         unavailableParams.topMargin = dp(18);
         worldsCard.addView(unavailable, unavailableParams);
 
-        Button rendererPreview = new Button(this);
-        rendererPreview.setText("Open GLES2 first-frame test");
-        rendererPreview.setAllCaps(false);
-        rendererPreview.setTextColor(BG);
-        rendererPreview.setBackground(round(ACCENT, 12));
-        rendererPreview.setOnClickListener(view ->
-                startActivity(new Intent(this, GlesPreviewActivity.class)));
-        LinearLayout.LayoutParams rendererParams = new LinearLayout.LayoutParams(-1, dp(48));
-        rendererParams.topMargin = dp(12);
-        worldsCard.addView(rendererPreview, rendererParams);
+        Button worldCatalogue = new Button(this);
+        worldCatalogue.setText("Open world catalogue");
+        worldCatalogue.setAllCaps(false);
+        worldCatalogue.setTextColor(BG);
+        worldCatalogue.setBackground(round(ACCENT, 12));
+        worldCatalogue.setOnClickListener(view ->
+                startActivity(new Intent(this, WorldPickerActivity.class)));
+        LinearLayout.LayoutParams worldCatalogueParams = new LinearLayout.LayoutParams(-1, dp(48));
+        worldCatalogueParams.topMargin = dp(12);
+        worldsCard.addView(worldCatalogue, worldCatalogueParams);
 
         LinearLayout nextCard = card();
         LinearLayout.LayoutParams nextParams = new LinearLayout.LayoutParams(-1, -2);
@@ -204,7 +204,7 @@ public final class MainActivity extends Activity {
         page.addView(nextCard, nextParams);
         nextCard.addView(text("What comes next", 17, TEXT, true));
         nextCard.addView(text(
-                "Shared-storage access, world saving, the first rendered frame, then player controls.",
+                "World catalogue, saved-session opening, and bounded autosave are connected. Player controls and the gameplay camera are next.",
                 13, MUTED, false));
 
         TextView footer = text("RUSTORIA IS A WORK IN PROGRESS · BUILT FOR ARMv7", 10, MUTED, true);
@@ -306,7 +306,7 @@ public final class MainActivity extends Activity {
         SharedPreferences prefs = getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE);
         String saved = prefs.getString(STORAGE_TREE_URI, null);
         if (saved == null) {
-            storageStatus.setText("Not connected. Select Internal storage or the Rustoria folder inside it. Rustoria will prepare Worlds, Mods and Backups there.");
+            storageStatus.setText("Not connected. Select Internal storage or the Rustoria folder inside it. Rustoria will prepare Worlds and Backups there.");
             return;
         }
         Uri uri = Uri.parse(saved);
@@ -323,7 +323,7 @@ public final class MainActivity extends Activity {
         }
         try {
             StorageAccess.prepareRoot(this, uri);
-            storageStatus.setText("Connected: shared Internal storage/Rustoria/Worlds, Mods and Backups. SAF permission is saved. Use the storage test button to verify the Rust ↔ SAF bridge; gameplay world saving is not connected yet.");
+            storageStatus.setText("Connected: shared Internal storage/Rustoria/Worlds and Backups. SAF permission is saved. Use the storage test button to verify the Rust ↔ SAF bridge; gameplay world saving is not connected yet.");
         } catch (Exception error) {
             storageStatus.setText("Storage needs attention: " + error.getMessage());
         }

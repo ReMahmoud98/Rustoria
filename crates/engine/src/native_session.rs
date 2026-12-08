@@ -6,7 +6,11 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use rustoria_world::{Block, BlockEditResult, ChunkPosition, StreamingConfig};
+use rustoria_world::{
+    Block, BlockEditResult, ChunkPosition, PlayerMovementInput, PlayerMovementOutcome,
+    SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason, SaveRequestOutcome, StreamingConfig,
+    WorldSaveKey, WorldSaveQueue, WorldSaveSnapshot, WorldSession, WorldSessionError,
+};
 
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
@@ -23,6 +27,13 @@ const MAX_PENDING_GPU_REMOVALS: usize = MAX_GPU_RESIDENT_CHUNKS;
 const _: () =
     assert!((MAX_GPU_RESIDENT_CHUNKS + 1) * MAX_PACKED_MESH_BYTES_PER_CHUNK <= MAX_GPU_MESH_BYTES);
 
+/// Immutable payload and scheduler ticket for one background save.
+#[derive(Debug)]
+pub struct NativeSaveTicket {
+    pub job: SaveJob,
+    pub snapshot: WorldSaveSnapshot,
+}
+
 /// One native world session. All methods require exclusive mutable access,
 /// which makes the owning-thread rule explicit and avoids cross-thread world
 /// mutation from Java or GLES callbacks.
@@ -35,6 +46,7 @@ pub struct NativeTerrainSession {
     pending_gpu_removals: VecDeque<ChunkPosition>,
     frame_budget: FrameBudgetController,
     frame_metrics: FrameTimeWindow,
+    save_queue: WorldSaveQueue,
 }
 
 impl NativeTerrainSession {
@@ -47,7 +59,26 @@ impl NativeTerrainSession {
             max_loaded_chunks: 96,
             max_generation_jobs: settings.generation_budget_per_tick,
         };
-        let mut runtime = TerrainRuntime::new(seed, config, settings.mesh_budget_per_tick);
+        let runtime = TerrainRuntime::new(seed, config, settings.mesh_budget_per_tick);
+        Self::from_runtime(runtime, config)
+    }
+
+    /// Opens a native terrain view over an already loaded authoritative session.
+    /// The runtime owns that single session; no second World is created.
+    pub fn from_session(session: WorldSession) -> Self {
+        let settings = PerformanceSettings::default();
+        let config = StreamingConfig {
+            view_distance_chunks: settings.render_distance_chunks,
+            preload_margin_chunks: 1,
+            max_loaded_chunks: 96,
+            max_generation_jobs: settings.generation_budget_per_tick,
+        };
+        let runtime = TerrainRuntime::from_session(session, config, settings.mesh_budget_per_tick);
+        Self::from_runtime(runtime, config)
+    }
+
+    fn from_runtime(mut runtime: TerrainRuntime, config: StreamingConfig) -> Self {
+        let settings = PerformanceSettings::default();
         runtime.apply_performance_settings(settings);
         Self {
             runtime,
@@ -60,7 +91,71 @@ impl NativeTerrainSession {
             pending_gpu_removals: VecDeque::with_capacity(MAX_PENDING_GPU_REMOVALS),
             frame_budget: FrameBudgetController::default(),
             frame_metrics: FrameTimeWindow::default(),
+            // Each native session currently owns one world. The app-level
+            // storage executor serializes commits across sessions.
+            save_queue: WorldSaveQueue::new(1),
         }
+    }
+
+    /// Read-only access to gameplay state and persistence metadata.
+    pub fn world_session(&self) -> &WorldSession {
+        self.runtime.session()
+    }
+
+    /// Owner-thread mutable access to gameplay operations on the one session.
+    pub fn world_session_mut(&mut self) -> &mut WorldSession {
+        self.runtime.session_mut()
+    }
+
+    /// Requests a bounded save for this native session's single world.
+    /// Repeated requests coalesce and higher-priority Pause/Close requests win.
+    pub fn request_save(
+        &mut self,
+        reason: SaveReason,
+    ) -> Result<SaveRequestOutcome, SaveQueueError> {
+        self.save_queue.request(WorldSaveKey(1), reason)
+    }
+
+    /// Reserves the next save and captures its immutable payload on the owner thread.
+    pub fn prepare_next_save(&mut self) -> Result<Option<NativeSaveTicket>, WorldSessionError<()>> {
+        let Some(job) = self.save_queue.take_next() else {
+            return Ok(None);
+        };
+        match self.runtime.session().prepare_save_snapshot() {
+            Ok(Some(snapshot)) => Ok(Some(NativeSaveTicket { job, snapshot })),
+            Ok(None) => {
+                let _ = self.save_queue.finish(job, true);
+                Ok(None)
+            }
+            Err(error) => {
+                let _ = self.save_queue.finish(job, false);
+                Err(error)
+            }
+        }
+    }
+
+    /// Completes a background commit on the owner thread. Successful snapshots
+    /// are acknowledged only after the worker reports manifest publication.
+    /// If gameplay changed during I/O, a coalesced follow-up autosave is queued.
+    pub fn finish_save(
+        &mut self,
+        ticket: NativeSaveTicket,
+        succeeded: bool,
+    ) -> Result<SaveFinishOutcome, SaveQueueError> {
+        if succeeded
+            && !self
+                .runtime
+                .session_mut()
+                .acknowledge_saved_snapshot(&ticket.snapshot)
+        {
+            let _ = self.save_queue.finish(ticket.job, false);
+            return Err(SaveQueueError::StaleCompletion);
+        }
+        if succeeded && self.runtime.session().is_dirty() {
+            self.save_queue
+                .request(WorldSaveKey(1), SaveReason::Autosave)?;
+        }
+        self.save_queue.finish(ticket.job, succeeded)
     }
 
     /// Advances streaming, generation, meshing and eviction by one bounded tick.
@@ -131,6 +226,49 @@ impl NativeTerrainSession {
         }
     }
 
+    /// Updates the persisted first-person view rotation on the world owner thread.
+    pub fn set_player_view_rotation(
+        &mut self,
+        yaw_degrees: f32,
+        pitch_degrees: f32,
+    ) -> Result<(), WorldSessionError<()>> {
+        let mut player = self.runtime.session().player_state();
+        player
+            .set_view_rotation(yaw_degrees, pitch_degrees)
+            .map_err(WorldSessionError::PlayerState)?;
+        self.runtime.session_mut().set_player_state(player)
+    }
+
+    /// Returns [x, y, z, yaw_degrees, pitch_degrees] from the authoritative session.
+    pub fn player_pose(&self) -> [f32; 5] {
+        let player = self.runtime.session().player_state();
+        let position = player.position();
+        let rotation = player.view_rotation_degrees();
+        [
+            position[0],
+            position[1],
+            position[2],
+            rotation[0],
+            rotation[1],
+        ]
+    }
+
+    /// Returns the normalized look direction used by block targeting.
+    pub fn player_view_direction(&self) -> [f32; 3] {
+        self.runtime.session().player_state().view_direction()
+    }
+
+    /// Advances player movement against the same authoritative world used by streaming and saves.
+    pub fn step_player_movement(
+        &mut self,
+        input: PlayerMovementInput,
+        delta_seconds: f32,
+    ) -> Result<PlayerMovementOutcome, WorldSessionError<()>> {
+        self.runtime
+            .session_mut()
+            .step_player_movement(input, delta_seconds)
+    }
+
     /// Applies a block edit on the session's owner thread.
     pub fn set_block(
         &mut self,
@@ -140,6 +278,45 @@ impl NativeTerrainSession {
         block: Block,
     ) -> Result<BlockEditResult, TerrainEditError> {
         self.runtime.set_block(x, y, z, block)
+    }
+
+    /// Returns the block currently under the authoritative first-person crosshair.
+    pub fn targeted_block_position(&self) -> Option<[i32; 3]> {
+        let direction = self.runtime.session().player_state().view_direction();
+        self.runtime
+            .session()
+            .target_block(direction)
+            .ok()
+            .flatten()
+            .map(|hit| hit.block_position)
+    }
+
+    /// Breaks the block under the authoritative first-person view.
+    pub fn break_targeted_block(&mut self) -> bool {
+        let direction = self.runtime.session().player_state().view_direction();
+        self.runtime
+            .session_mut()
+            .break_targeted_block(direction)
+            .is_ok()
+    }
+
+    /// Places the selected hotbar block against the currently targeted face.
+    pub fn place_selected_block(&mut self) -> bool {
+        let direction = self.runtime.session().player_state().view_direction();
+        self.runtime
+            .session_mut()
+            .place_selected_block(direction)
+            .is_ok()
+    }
+
+    /// Selects one of the nine persistent hotbar slots.
+    pub fn select_hotbar_slot(&mut self, slot: u8) -> bool {
+        self.runtime.session_mut().select_hotbar_slot(slot).is_ok()
+    }
+
+    /// Consumes food from the selected hotbar slot when Rust hunger rules allow it.
+    pub fn consume_selected_food(&mut self) -> bool {
+        self.runtime.session_mut().consume_selected_food().is_ok()
     }
 
     /// Returns the next currently-ready chunk mesh as packed XYZ/RGB bytes.
@@ -267,6 +444,75 @@ impl NativeTerrainSession {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_targeting_and_break_actions_use_the_authoritative_player_view() {
+        let position = ChunkPosition { x: 0, z: 0 };
+        let mut world = WorldSession::create(rustoria_world::WorldMetadata::default_for_seed(91));
+        world
+            .insert_chunk(crate::world::Chunk::new(position))
+            .unwrap();
+        world.edit_block(0, 65, 3, Block::STONE).unwrap();
+
+        let mut native = NativeTerrainSession::from_session(world);
+        assert_eq!(native.targeted_block_position(), Some([0, 65, 3]));
+        assert!(native.break_targeted_block());
+        assert_eq!(
+            native.world_session().world().get_block(0, 65, 3),
+            Some(Block::AIR)
+        );
+        assert!(native.world_session().is_dirty());
+    }
+
+    #[test]
+    fn storage_opened_world_session_remains_the_native_runtime_authority() {
+        let position = ChunkPosition { x: -2, z: 4 };
+        let mut world = WorldSession::create(rustoria_world::WorldMetadata::default_for_seed(808));
+        world
+            .insert_chunk(crate::world::Chunk::new(position))
+            .unwrap();
+        world.edit_block(-31, 12, 65, Block::STONE).unwrap();
+
+        let native = NativeTerrainSession::from_session(world);
+        assert_eq!(native.world_session().metadata().seed, 808);
+        assert_eq!(
+            native.world_session().world().get_block(-31, 12, 65),
+            Some(Block::STONE)
+        );
+        assert!(native.world_session().is_dirty());
+    }
+
+    #[test]
+    fn native_save_queue_upgrades_priority_and_preserves_edits_during_io() {
+        let mut session = NativeTerrainSession::new(31);
+        let position = ChunkPosition { x: 0, z: 0 };
+        session
+            .world_session_mut()
+            .insert_chunk(crate::world::Chunk::new(position))
+            .unwrap();
+        session.request_save(SaveReason::Autosave).unwrap();
+        session.request_save(SaveReason::Close).unwrap();
+
+        let first = session.prepare_next_save().unwrap().unwrap();
+        assert_eq!(first.job.reason, SaveReason::Close);
+        assert_eq!(first.snapshot.generation, 1);
+
+        // This edit happens after capture, while the worker would be committing.
+        session
+            .world_session_mut()
+            .edit_block(1, 4, 1, Block::STONE)
+            .unwrap();
+        let finished = session.finish_save(first, true).unwrap();
+        assert!(finished.follow_up_queued);
+
+        let second = session.prepare_next_save().unwrap().unwrap();
+        assert_eq!(second.job.reason, SaveReason::Autosave);
+        assert_eq!(second.snapshot.generation, 2);
+        assert!(session.world_session().is_dirty());
+        assert!(!session.finish_save(second, false).unwrap().succeeded);
+        assert!(session.world_session().is_dirty());
+        assert!(session.save_queue.is_idle());
+    }
 
     #[test]
     fn records_valid_rendered_frame_intervals_and_ignores_invalid_ones() {
@@ -410,16 +656,16 @@ mod tests {
         session.runtime.mesh_revisions.insert(position, 4);
         session.mesh_positions.push(position);
 
-        let mut output = [0u8; 18];
+        let mut output = [0u8; 30];
         assert_eq!(
             session.next_mesh_upload_into(&mut output),
-            Some((position, 18))
+            Some((position, 30))
         );
         // Simulate GLES upload failure: deliberately do not acknowledge.
         session.tick(ChunkPosition::default());
         assert_eq!(
             session.next_mesh_upload_into(&mut output),
-            Some((position, 18))
+            Some((position, 30))
         );
     }
 
@@ -448,10 +694,10 @@ mod tests {
         session.runtime.mesh_revisions.insert(position, 9);
         session.mesh_positions.push(position);
 
-        let mut output = [0u8; 18];
+        let mut output = [0u8; 30];
         assert_eq!(
             session.next_mesh_upload_into(&mut output),
-            Some((position, 18))
+            Some((position, 30))
         );
         assert!(session.acknowledge_mesh_upload(position));
         session.tick(ChunkPosition::default());
@@ -527,5 +773,22 @@ mod tests {
         assert!(upload.is_empty());
         assert!(upload.capacity() >= 256);
         assert!(!session.acknowledge_mesh_upload(ChunkPosition::default()));
+    }
+
+    #[test]
+    fn native_session_exposes_persisted_player_pose() {
+        let mut session = NativeTerrainSession::new(23);
+        session.set_player_view_rotation(45.0, -20.0).unwrap();
+        let pose = session.player_pose();
+        assert_eq!(&pose[3..], &[45.0, -20.0]);
+    }
+    #[test]
+    fn native_session_exposes_player_view_direction() {
+        let mut session = NativeTerrainSession::new(29);
+        session.set_player_view_rotation(90.0, 0.0).unwrap();
+        let direction = session.player_view_direction();
+        assert!((direction[0] + 1.0).abs() < 0.001);
+        assert!(direction[1].abs() < 0.001);
+        assert!(direction[2].abs() < 0.001);
     }
 }

@@ -1,6 +1,8 @@
 package dev.rustoria.app;
 
 import android.app.Activity;
+import android.content.Context;
+import android.net.Uri;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.opengl.Matrix;
@@ -13,6 +15,8 @@ import android.widget.TextView;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
@@ -24,6 +28,12 @@ public final class GlesPreviewActivity extends Activity {
     private boolean framePumpActive;
     private float lastX;
     private float lastY;
+    private float movementOriginX;
+    private float movementOriginY;
+    private boolean movementTouch;
+    private boolean movementMoved;
+    private int movementPointerId = -1;
+    private int lookPointerId = -1;
     private final Choreographer.FrameCallback framePump = new Choreographer.FrameCallback() {
         @Override public void doFrame(long frameTimeNanos) {
             if (!framePumpActive || surface == null || renderer == null) return;
@@ -51,25 +61,86 @@ public final class GlesPreviewActivity extends Activity {
             setContentView(unavailable);
             return;
         }
-        renderer = new TerrainRenderer();
+        Uri treeUri = getIntent().getData();
+        String worldId = getIntent().getStringExtra("world_id");
+        if (treeUri == null || worldId == null || !worldId.matches("[A-Za-z0-9_-]{1,48}")) {
+            TextView unavailable = new TextView(this);
+            unavailable.setText("Open a world from the Rustoria world catalogue.");
+            unavailable.setTextColor(0xFFEFF5FA);
+            unavailable.setGravity(Gravity.CENTER);
+            setContentView(unavailable);
+            return;
+        }
+        long seed = getIntent().getLongExtra("world_seed", System.nanoTime());
+        renderer = new TerrainRenderer(getApplicationContext(), treeUri, worldId, seed);
+        renderer.setSurface(surface);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
-                lastX = event.getX();
-                lastY = event.getY();
+            int action = event.getActionMasked();
+            int actionIndex = event.getActionIndex();
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+                int pointerId = event.getPointerId(actionIndex);
+                float x = event.getX(actionIndex);
+                float y = event.getY(actionIndex);
+                if (x < view.getWidth() * 0.42f && movementPointerId == -1) {
+                    movementPointerId = pointerId;
+                    movementTouch = true;
+                    movementMoved = false;
+                    movementOriginX = x;
+                    movementOriginY = y;
+                    renderer.setMoveInput(0f, 0f);
+                } else if (lookPointerId == -1) {
+                    lookPointerId = pointerId;
+                    lastX = x;
+                    lastY = y;
+                }
                 return true;
             }
-            if (event.getAction() == MotionEvent.ACTION_MOVE) {
-                float dx = event.getX() - lastX;
-                float dy = event.getY() - lastY;
-                lastX = event.getX();
-                lastY = event.getY();
-                renderer.rotate(dx * 0.55f, dy * 0.55f);
+            if (action == MotionEvent.ACTION_MOVE) {
+                float radius = 72f * getResources().getDisplayMetrics().density;
+                for (int index = 0; index < event.getPointerCount(); index++) {
+                    int pointerId = event.getPointerId(index);
+                    float x = event.getX(index);
+                    float y = event.getY(index);
+                    if (pointerId == movementPointerId) {
+                        float moveX = x - movementOriginX;
+                        float moveY = y - movementOriginY;
+                        movementMoved |= Math.abs(moveX) + Math.abs(moveY) > radius * 0.18f;
+                        renderer.setMoveInput(clamp(moveX / radius), clamp(-moveY / radius));
+                    } else if (pointerId == lookPointerId) {
+                        float dx = x - lastX;
+                        float dy = y - lastY;
+                        lastX = x;
+                        lastY = y;
+                        renderer.rotate(dx * 0.28f, dy * 0.28f);
+                    }
+                }
                 surface.requestRender();
                 return true;
             }
-            return event.getAction() == MotionEvent.ACTION_UP;
+            if (action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_UP) {
+                int pointerId = event.getPointerId(actionIndex);
+                if (pointerId == movementPointerId) {
+                    if (!movementMoved) renderer.requestJump();
+                    movementPointerId = -1;
+                    movementTouch = false;
+                    renderer.setMoveInput(0f, 0f);
+                }
+                if (pointerId == lookPointerId) lookPointerId = -1;
+                surface.requestRender();
+                return true;
+            }
+            if (action == MotionEvent.ACTION_CANCEL) {
+                movementPointerId = -1;
+                lookPointerId = -1;
+                movementTouch = false;
+                movementMoved = false;
+                renderer.setMoveInput(0f, 0f);
+                surface.requestRender();
+                return true;
+            }
+            return true;
         });
 
         FrameLayout root = new FrameLayout(this);
@@ -77,7 +148,7 @@ public final class GlesPreviewActivity extends Activity {
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
 
         TextView label = new TextView(this);
-        label.setText("RUSTORIA · DISPLAY-PACED TERRAIN · RUST + GLES2\nTouch and drag to rotate · adaptive CPU and mesh scheduling");
+        label.setText("RUSTORIA · RUST PLAYER SESSION · GLES2\nLeft finger: move · second finger: look · JUMP button");
         label.setTextColor(0xFFEFF5FA);
         label.setTextSize(14);
         label.setGravity(Gravity.CENTER);
@@ -85,6 +156,26 @@ public final class GlesPreviewActivity extends Activity {
         FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(
                 -1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         root.addView(label, labelParams);
+
+        TextView jump = new TextView(this);
+        jump.setText("JUMP");
+        jump.setTextColor(0xFFEFF5FA);
+        jump.setTextSize(14);
+        jump.setGravity(Gravity.CENTER);
+        jump.setBackgroundColor(0xAA193737);
+        jump.setPadding(22, 16, 22, 16);
+        jump.setOnTouchListener((button, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                renderer.requestJump();
+                surface.requestRender();
+            }
+            return true;
+        });
+        FrameLayout.LayoutParams jumpParams = new FrameLayout.LayoutParams(
+                -2, -2, Gravity.BOTTOM | Gravity.RIGHT);
+        int margin = Math.round(20 * getResources().getDisplayMetrics().density);
+        jumpParams.setMargins(margin, margin, margin, margin);
+        root.addView(jump, jumpParams);
         setContentView(root);
     }
 
@@ -100,17 +191,90 @@ public final class GlesPreviewActivity extends Activity {
     }
 
     @Override
+    protected void onDestroy() {
+        // Renderer shutdown is queued before GLSurfaceView is paused in
+        // onPause(). Queueing work here is too late: its GL thread may already
+        // be asleep and never deliver the final save-ticket completion.
+        super.onDestroy();
+    }
+
+    @Override
     protected void onPause() {
         framePumpActive = false;
         Choreographer.getInstance().removeFrameCallback(framePump);
         if (surface != null) {
-            if (renderer != null) surface.queueEvent(renderer::pauseSession);
+            if (renderer != null) {
+                boolean closeRenderer = isFinishing() || isChangingConfigurations();
+                surface.queueEvent(() -> {
+                    if (closeRenderer) renderer.release();
+                    else renderer.pauseSession();
+                });
+            }
             surface.onPause();
         }
         super.onPause();
     }
 
+    private static float clamp(float value) {
+        return Math.max(-1f, Math.min(1f, value));
+    }
+
     private static final class TerrainRenderer implements GLSurfaceView.Renderer {
+        private final Context appContext;
+        private final Uri treeUri;
+        private final String worldId;
+        private final long worldSeed;
+        private final ExecutorService sessionOpener = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "Rustoria-World-Open");
+            thread.setDaemon(true);
+            return thread;
+        });
+        private volatile NativeTerrainBridge pendingTerrain;
+        private volatile boolean openStarted;
+        private volatile boolean disposed;
+        private volatile WorldDocumentStorage activeStorage;
+        private GLSurfaceView ownerSurface;
+        private final WorldSaveWorker saveWorker = new WorldSaveWorker();
+        private boolean saveInFlight;
+        private int finalSaveAttempts;
+        private long lastAutosaveNanos;
+
+        TerrainRenderer(Context context, Uri treeUri, String worldId, long worldSeed) {
+            this.appContext = context.getApplicationContext();
+            this.treeUri = treeUri;
+            this.worldId = worldId;
+            this.worldSeed = worldSeed;
+        }
+
+        void setSurface(GLSurfaceView surface) {
+            ownerSurface = surface;
+        }
+
+        private void openSessionAsync() {
+            if (openStarted || disposed) return;
+            openStarted = true;
+            sessionOpener.execute(() -> {
+                NativeTerrainBridge opened = null;
+                try {
+                    // SAF enumeration and manifest/chunk reads stay off the GL thread.
+                    WorldDocumentStorage storage =
+                            new WorldDocumentStorage(appContext, treeUri, worldId);
+                    activeStorage = storage;
+                    opened = new NativeTerrainBridge(storage, worldSeed);
+                    if (disposed) {
+                        opened.close();
+                        return;
+                    }
+                    pendingTerrain = opened;
+                } catch (Exception | LinkageError failure) {
+                    if (opened != null) {
+                        try { opened.close(); } catch (RuntimeException ignored) { }
+                    }
+                    android.util.Log.e("Rustoria", "Could not open world " + worldId, failure);
+                }
+            });
+        }
+
         private static final String VERTEX =
                 "attribute vec3 aPosition;\n" +
                 "attribute vec3 aColor;\n" +
@@ -118,7 +282,7 @@ public final class GlesPreviewActivity extends Activity {
                 "uniform vec2 uChunkOffset;\n" +
                 "varying vec3 vColor;\n" +
                 "void main(){ vec3 p=vec3((aPosition.x/16.0+uChunkOffset.x)*0.28," +
-                "aPosition.y/64.0*1.35-0.65," +
+                "aPosition.y*0.0175-1.12," +
                 "(aPosition.z/16.0+uChunkOffset.y)*0.28); " +
                 "gl_Position=uMvp*vec4(p,1.0); vColor=aColor; }";
         private static final String FRAGMENT =
@@ -145,6 +309,12 @@ public final class GlesPreviewActivity extends Activity {
         private final float[] model = new float[16];
         private final float[] viewModel = new float[16];
         private final float[] mvp = new float[16];
+        // Reused six-plane frustum; avoids per-frame/per-chunk allocations.
+        private final TerrainFrustum frustum = new TerrainFrustum();
+        private int visibleGpuChunks;
+        private int culledGpuChunks;
+        private int drawCallsThisFrame;
+        private long uploadedBytesThisFrame;
         // One bounded reusable transfer buffer avoids a new JNI byte[] and a second copy per mesh.
         private ByteBuffer uploadBuffer;
         private final int[] positionScratch = new int[2];
@@ -155,8 +325,17 @@ public final class GlesPreviewActivity extends Activity {
         private int colorLocation;
         private int matrixLocation;
         private int chunkOffsetLocation;
-        private volatile float angleX = 24f;
-        private volatile float angleY = -32f;
+        private volatile float angleX;
+        private volatile float angleY;
+        private volatile float moveStrafe;
+        private volatile float moveForward;
+        private volatile boolean jumpRequested;
+        private volatile boolean viewRotationDirty;
+        private final float[] playerPose = new float[5];
+        private boolean hasPlayerPose;
+        private boolean spawnTerrainReady;
+        private long simulationAccumulatorNanos;
+        private long lastSimulationNanos;
         private long lastTickNanos;
         private long lastFrameNanos;
         private long frameIntervalNanos = 16_666_667L;
@@ -177,18 +356,109 @@ public final class GlesPreviewActivity extends Activity {
             vsyncSequence++;
         }
 
+        int visibleGpuChunkCount() { return visibleGpuChunks; }
+
+        int culledGpuChunkCount() { return culledGpuChunks; }
+
+        int drawCallsThisFrame() { return drawCallsThisFrame; }
+
+        long uploadedBytesThisFrame() { return uploadedBytesThisFrame; }
+
+        int gpuMeshBytes() { return gpuMeshBytes; }
+
         void rotate(float dx, float dy) {
             angleY += dx;
-            angleX = Math.max(-85f, Math.min(85f, angleX + dy));
+            angleX = Math.max(-89.9f, Math.min(89.9f, angleX + dy));
+            viewRotationDirty = true;
+        }
+
+        void setMoveInput(float strafe, float forward) {
+            moveStrafe = clamp(strafe);
+            moveForward = clamp(forward);
+        }
+
+        void requestJump() {
+            jumpRequested = true;
         }
 
         /** Runs on the GL thread before GLSurfaceView pauses its context. */
         void pauseSession() {
+            // Do not carry held controls or wall-clock time across backgrounding.
+            setMoveInput(0f, 0f);
+            jumpRequested = false;
+            simulationAccumulatorNanos = 0L;
+            lastSimulationNanos = 0L;
+            requestSave(1);
+            // Keep the authoritative Rust world session alive across EGL loss.
+            // Release native upload ownership before discarding context objects.
+            if (terrain != null) {
+                for (GpuChunk chunk : chunks.values()) {
+                    terrain.releaseMeshUpload(chunk.x, chunk.z);
+                }
+            }
+            releaseGpuResources();
+        }
+
+        private void requestSave(int reason) {
+            if (terrain == null || activeStorage == null || saveInFlight) return;
+            final long ticket;
+            try {
+                ticket = terrain.prepareSave(reason);
+            } catch (RuntimeException failure) {
+                android.util.Log.e("Rustoria", "Could not capture world save snapshot", failure);
+                // A final snapshot that cannot be captured cannot be retried by
+                // the worker. Preserve the last committed manifest and release
+                // the native session rather than leaking it after Activity close.
+                if (disposed && reason == 2) finishClose();
+                return;
+            }
+            if (ticket <= 0L) {
+                if (disposed && reason == 2) finishClose();
+                return;
+            }
+            if (reason == 2) finalSaveAttempts++;
+            saveInFlight = true;
+            boolean accepted = saveWorker.submit(ticket, activeStorage, (completedTicket, succeeded) -> {
+                GLSurfaceView surface = ownerSurface;
+                if (surface == null) return;
+                surface.queueEvent(() -> {
+                    boolean completed = false;
+                    if (terrain != null) {
+                        try {
+                            completed = terrain.completeSave(completedTicket, succeeded);
+                        } catch (RuntimeException failure) {
+                            android.util.Log.e("Rustoria", "Could not complete world save", failure);
+                        }
+                    }
+                    saveInFlight = false;
+                    if (disposed) {
+                        if (finalSaveAttempts < 3) requestSave(2);
+                        else finishClose();
+                    } else if (succeeded && completed) {
+                        requestSave(0);
+                    }
+                });
+            });
+            if (!accepted) {
+                saveInFlight = false;
+                terrain.completeSave(ticket, false);
+                if (disposed) {
+                    if (finalSaveAttempts < 3) requestSave(2);
+                    else finishClose();
+                }
+            }
+        }
+
+        private void finishClose() {
+            saveWorker.close();
+            closeNativeSession();
+        }
+
+        private void closeNativeSession() {
             if (terrain != null) {
                 terrain.close();
                 terrain = null;
             }
-            releaseGpuResources();
         }
 
         /** Releases only objects owned by the currently active EGL context. */
@@ -213,18 +483,32 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         void release() {
-            if (terrain != null) {
-                terrain.close();
-                terrain = null;
+            setMoveInput(0f, 0f);
+            jumpRequested = false;
+            simulationAccumulatorNanos = 0L;
+            lastSimulationNanos = 0L;
+            disposed = true;
+            requestSave(2);
+            NativeTerrainBridge pending = pendingTerrain;
+            pendingTerrain = null;
+            if (pending != null) {
+                try { pending.close(); } catch (RuntimeException ignored) { }
             }
+            if (terrain == null && !saveInFlight) saveWorker.close();
             releaseGpuResources();
+            sessionOpener.shutdown();
         }
 
         @Override
         public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-            // A recreated EGL context invalidates every old GPU object.
-            if (terrain != null) terrain.close();
-            terrain = new NativeTerrainBridge(0x525553544F524941L);
+            // A recreated EGL context invalidates GPU handles, not the saved
+            // world session. Re-open only when no session is currently attached.
+            if (terrain == null && pendingTerrain == null) openSessionAsync();
+            if (terrain != null) {
+                for (GpuChunk chunk : chunks.values()) {
+                    terrain.releaseMeshUpload(chunk.x, chunk.z);
+                }
+            }
             lastFrameNanos = 0L;
             maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
             consumedVsyncSequence = vsyncSequence;
@@ -281,9 +565,65 @@ public final class GlesPreviewActivity extends Activity {
         public void onDrawFrame(GL10 gl) {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
             if (program == 0) return;
-            if (terrain == null) terrain = new NativeTerrainBridge(0x525553544F524941L);
+            if (terrain == null) {
+                NativeTerrainBridge ready = pendingTerrain;
+                if (ready != null) {
+                    pendingTerrain = null;
+                    terrain = ready;
+                } else {
+                    return;
+                }
+            }
+            uploadedBytesThisFrame = 0L;
 
             long now = System.nanoTime();
+            if (!hasPlayerPose) {
+                float[] initialPose = terrain.playerPose();
+                System.arraycopy(initialPose, 0, playerPose, 0, playerPose.length);
+                angleY = playerPose[3];
+                angleX = playerPose[4];
+                hasPlayerPose = true;
+            }
+            if (viewRotationDirty) {
+                terrain.setPlayerViewRotation(angleY, angleX);
+                viewRotationDirty = false;
+            }
+            if (lastAutosaveNanos == 0L) lastAutosaveNanos = now;
+            if (now - lastAutosaveNanos >= 60_000_000_000L) {
+                lastAutosaveNanos = now;
+                requestSave(0);
+            }
+
+            // Fixed 60 Hz simulation, independent from display refresh and terrain scheduling.
+            long simulationElapsed = lastSimulationNanos == 0L
+                    ? 16_666_667L : Math.max(0L, now - lastSimulationNanos);
+            lastSimulationNanos = now;
+            int spawnChunkX = (int) Math.floor(playerPose[0] / 16.0f);
+            int spawnChunkZ = (int) Math.floor(playerPose[2] / 16.0f);
+            if (!spawnTerrainReady) {
+                // Do not apply gravity or movement into an empty world while the
+                // first terrain column is still being generated and uploaded.
+                spawnTerrainReady = chunks.containsKey(chunkKey(spawnChunkX, spawnChunkZ));
+                if (!spawnTerrainReady) simulationAccumulatorNanos = 0L;
+            }
+            if (spawnTerrainReady) {
+                simulationAccumulatorNanos = Math.min(
+                        100_000_000L, simulationAccumulatorNanos + simulationElapsed);
+            }
+            int simulationSteps = 0;
+            while (spawnTerrainReady && simulationAccumulatorNanos >= 16_666_667L
+                    && simulationSteps < 5) {
+                boolean jump = jumpRequested;
+                jumpRequested = false;
+                terrain.stepPlayerMovement(moveStrafe, moveForward, jump, 1f / 60f);
+                simulationAccumulatorNanos -= 16_666_667L;
+                simulationSteps++;
+            }
+            if (simulationSteps > 0) {
+                float[] updatedPose = terrain.playerPose();
+                System.arraycopy(updatedPose, 0, playerPose, 0, playerPose.length);
+            }
+
             long currentVsyncSequence = vsyncSequence;
             long elapsedVsyncs = currentVsyncSequence - consumedVsyncSequence;
             if (elapsedVsyncs > 0L) {
@@ -311,7 +651,9 @@ public final class GlesPreviewActivity extends Activity {
             // budgets from observed frame pacing and CPU-memory pressure.
             if (now - lastTickNanos >= 33_000_000L) {
                 lastTickNanos = now;
-                int uploadBudget = terrain.tick(0, 0, maxFrameIntervalSinceTick,
+                int centerChunkX = (int) Math.floor(playerPose[0] / 16.0f);
+                int centerChunkZ = (int) Math.floor(playerPose[2] / 16.0f);
+                int uploadBudget = terrain.tick(centerChunkX, centerChunkZ, maxFrameIntervalSinceTick,
                         latestVsyncIntervalNanos);
                 maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
                 // Process old-world deletions before uploads: a coordinate may
@@ -324,28 +666,58 @@ public final class GlesPreviewActivity extends Activity {
                 }
             }
 
-            Matrix.setLookAtM(view, 0, 0f, 0.55f, 4.8f, 0f, -0.15f, 0f, 0f, 1f, 0f);
+            // Convert the Rust block-space pose into the same scene scale used by the mesh shader.
+            final float horizontalScale = 0.28f / 16f;
+            final float verticalScale = horizontalScale;
+            float yawRadians = (float) Math.toRadians(playerPose[3]);
+            float pitchRadians = (float) Math.toRadians(playerPose[4]);
+            float sinYaw = (float) Math.sin(yawRadians);
+            float cosYaw = (float) Math.cos(yawRadians);
+            float sinPitch = (float) Math.sin(pitchRadians);
+            float cosPitch = (float) Math.cos(pitchRadians);
+            float eyeX = playerPose[0] * horizontalScale;
+            float eyeY = playerPose[1] * verticalScale - 0.65f + 1.62f * verticalScale;
+            float eyeZ = playerPose[2] * horizontalScale;
+            float lookX = eyeX - sinYaw * cosPitch * horizontalScale;
+            float lookY = eyeY + sinPitch * verticalScale;
+            float lookZ = eyeZ + cosYaw * cosPitch * horizontalScale;
+            Matrix.setLookAtM(view, 0, eyeX, eyeY, eyeZ,
+                    lookX, lookY, lookZ, 0f, 1f, 0f);
             Matrix.setIdentityM(model, 0);
-            Matrix.rotateM(model, 0, angleX, 1f, 0f, 0f);
-            Matrix.rotateM(model, 0, angleY, 0f, 1f, 0f);
             Matrix.multiplyMM(viewModel, 0, view, 0, model, 0);
             Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0);
+            frustum.update(mvp);
 
             frameNumber++;
+            visibleGpuChunks = 0;
+            culledGpuChunks = 0;
+            drawCallsThisFrame = 0;
             GLES20.glUseProgram(program);
             GLES20.glUniformMatrix4fv(matrixLocation, 1, false, mvp, 0);
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
             GLES20.glEnableVertexAttribArray(positionLocation);
             GLES20.glEnableVertexAttribArray(colorLocation);
             for (GpuChunk chunk : chunks.values()) {
+                // The preview's region geometry spans 0.28 world units in X/Z
+                // and 1.35 units vertically. A conservative sphere avoids
+                // false negatives while skipping regions outside the camera.
+                float centerX = (chunk.x + 0.5f) * 0.28f;
+                float centerY = 0.025f;
+                float centerZ = (chunk.z + 0.5f) * 0.28f;
+                if (!frustum.isSphereVisible(centerX, centerY, centerZ, 0.72f)) {
+                    culledGpuChunks++;
+                    continue;
+                }
+                visibleGpuChunks++;
                 chunk.lastUsedFrame = frameNumber;
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, chunk.buffer);
-                GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_BYTE,
-                        true, 6, 0);
+                GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_SHORT,
+                        false, 10, 0);
                 GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_UNSIGNED_BYTE,
-                        true, 6, 3);
+                        true, 10, 6);
                 GLES20.glUniform2f(chunkOffsetLocation, chunk.x, chunk.z);
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, chunk.vertexCount);
+                drawCallsThisFrame++;
             }
             GLES20.glDisableVertexAttribArray(positionLocation);
             GLES20.glDisableVertexAttribArray(colorLocation);
@@ -371,7 +743,7 @@ public final class GlesPreviewActivity extends Activity {
                 int packedLength = terrain.nextMeshUploadInto(positionScratch, uploadBuffer);
                 if (packedLength <= 0
                         || packedLength > MAX_PACKED_MESH_BYTES
-                        || packedLength % 6 != 0) {
+                        || packedLength % 10 != 0) {
                     break;
                 }
                 uploadBuffer.position(0);
@@ -427,7 +799,7 @@ public final class GlesPreviewActivity extends Activity {
                 final GpuChunk uploaded;
                 try {
                     uploaded = new GpuChunk(positionScratch[0], positionScratch[1],
-                            replacementBuffer, packedLength / 6, packedLength, frameNumber);
+                            replacementBuffer, packedLength / 10, packedLength, frameNumber);
                     chunks.put(key, uploaded);
                 } catch (OutOfMemoryError allocationFailure) {
                     if (existing == null) chunks.remove(key);
@@ -447,6 +819,7 @@ public final class GlesPreviewActivity extends Activity {
                 }
 
                 gpuMeshBytes += packedLength;
+                uploadedBytesThisFrame += packedLength;
                 // Delete the old VBO only after Rust and GLES both accepted
                 // the replacement. If deletion fails, retain its handle and
                 // payload charge until a later GL-thread retry succeeds.

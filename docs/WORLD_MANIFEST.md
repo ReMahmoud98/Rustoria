@@ -4,7 +4,7 @@
 
 The file `world.manifest` is a deterministic inventory for a committed world snapshot. The portable Rust codec lives in `crates/world/src/manifest.rs`.
 
-The codec is implemented, but it is **not yet connected to save/load orchestration or Android SAF**. It does not by itself make a multi-file save transactional. A future coordinator must stage all files for a new generation, verify them, and only then atomically publish the manifest. Until that coordinator and recovery policy exist, the current guarantee remains per-file atomic replacement only.
+The codec is connected to Rust snapshot save/load orchestration and to the Android SAF/JNI adapter. The Rust coordinator stages all files for a new generation, verifies readback bytes and digests, then atomically publishes the manifest. The previous committed generation is retained; old generations are not garbage-collected yet.
 
 ## Binary layout
 
@@ -33,7 +33,7 @@ Entries must be strictly sorted by (x, z). Duplicate coordinates, unknown versio
 
 FNV-1a is used only to detect accidental corruption and mismatched file contents. It is not cryptographically secure and must not be treated as an authenticity or anti-tampering mechanism.
 
-The existing RSTW metadata and RSTC chunk formats remain unchanged. The manifest is an additive sidecar format; worlds without a manifest remain legacy worlds until a migration policy is implemented. A reader must not silently rewrite a legacy world merely because the sidecar is absent.
+RSTW metadata remains versioned through v4. RSTC chunks are now v2 at 256 blocks high, while v1 64-high chunks remain readable and migrate on the next save. Worlds without a manifest remain legacy worlds until a successful save commits their first generation. Opening a legacy world does not rewrite its source files.
 
 ## Required transaction protocol before gameplay use
 
@@ -57,12 +57,12 @@ The coordinator requires a backend to keep files immutable and generation-scoped
 
 This API accepts a **complete snapshot**, not a dirty-chunk delta. That is intentional for this first safe protocol: carrying unchanged chunks forward requires a backend-level immutable-generation copy/link operation or a verified reference model. Do not adapt it to overwrite legacy fixed chunk names. A failed staging operation may leave orphaned generation files; they are harmless because no committed manifest references them. Cleanup must be a separate operation that first proves a generation is not current and is not needed for recovery.
 
-The protocol is still an abstraction only. The Android SAF adapter does not implement `GenerationWorldStorage`, so this API is not yet used by the application. Provider-specific atomic manifest replacement and sync durability still require instrumentation and device validation.
+The Rust transaction coordinator is implemented and the Android JNI adapter implements `GenerationWorldStorage`. The Java SAF adapter stages generation files and atomically replaces `world.manifest`. Provider-specific rename/sync durability still requires the documented instrumentation and real-device validation.
 
 
 ## Android SAF/JNI adapter status
 
-The Android adapter now has generation-scoped logical files:
+The Android adapter has generation-scoped logical files:
 
 - `g<generation>_world.rstw`
 - `g<generation>_chunk_<x>_<z>.rstc`

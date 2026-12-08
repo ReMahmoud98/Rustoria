@@ -14,7 +14,7 @@ import java.util.Locale;
  *
  * The user may select either the shared internal-storage root or the
  * already-created Rustoria directory itself. In both cases the resulting
- * layout is Internal storage/Rustoria/{Worlds,Mods,Backups}. No filesystem
+ * layout is Internal storage/Rustoria/{Worlds,Backups}. No filesystem
  * paths, Android/data, or app-private save directories are used.
  */
 final class StorageAccess {
@@ -43,7 +43,6 @@ final class StorageAccess {
         }
 
         findOrCreateDirectory(context.getContentResolver(), treeUri, rustoria, "Worlds");
-        findOrCreateDirectory(context.getContentResolver(), treeUri, rustoria, "Mods");
         findOrCreateDirectory(context.getContentResolver(), treeUri, rustoria, "Backups");
     }
 

@@ -7,8 +7,9 @@
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
 use rustoria_world::{
-    load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage, TerrainConfig,
-    World, WorldFile, WorldMetadata, WorldSession, WorldStorage, MAX_LOADED_CHUNKS,
+    commit_snapshot, load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage,
+    TerrainConfig, World, WorldFile, WorldMetadata, WorldSaveSnapshot, WorldSession, WorldStorage,
+    MAX_LOADED_CHUNKS,
 };
 
 struct JniWorldStorage<'env, 'local> {
@@ -72,6 +73,12 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
                 ],
             )
             .map(|_| ())
+            .map_err(|error| error.to_string())
+    }
+
+    fn java_bytes(&mut self, bytes: &[u8]) -> Result<JByteArray<'local>, String> {
+        self.env
+            .byte_array_from_slice(bytes)
             .map_err(|error| error.to_string())
     }
 
@@ -181,25 +188,7 @@ impl WorldStorage for JniWorldStorage<'_, '_> {
     }
 }
 
-/// Generation-scoped adapter for the Rust snapshot commit protocol.
-struct JniGenerationWorldStorage<'env, 'local> {
-    env: &'env mut JNIEnv<'local>,
-    storage: JObject<'local>,
-}
-
-impl<'env, 'local> JniGenerationWorldStorage<'env, 'local> {
-    fn new(env: &'env mut JNIEnv<'local>, storage: JObject<'local>) -> Self {
-        Self { env, storage }
-    }
-
-    fn java_bytes(&mut self, bytes: &[u8]) -> Result<JByteArray<'local>, String> {
-        self.env
-            .byte_array_from_slice(bytes)
-            .map_err(|error| error.to_string())
-    }
-}
-
-impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
+impl GenerationWorldStorage for JniWorldStorage<'_, '_> {
     type Error = String;
 
     fn read_committed_manifest(&mut self) -> Result<Option<Vec<u8>>, Self::Error> {
@@ -382,18 +371,47 @@ impl GenerationWorldStorage for JniGenerationWorldStorage<'_, '_> {
     }
 }
 
+/// Opens an existing manifest/legacy world, or creates a new in-memory world
+/// when neither committed metadata nor a manifest exists. A corrupt manifest
+/// or legacy record is an error; it is never silently replaced with a new world.
+pub(crate) fn open_or_create_world_session<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+    seed: u64,
+) -> Result<WorldSession, String> {
+    let mut backend = JniWorldStorage::new(env, storage);
+    WorldSession::open_or_create(&mut backend, seed)
+        .map_err(|error| format!("could not open or create world safely: {error:?}"))
+}
+
+/// Commits an immutable snapshot on the calling worker thread. The JNIEnv is
+/// supplied by that thread's JNI entry point and is never moved across threads.
+pub(crate) fn commit_world_save_snapshot<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+    saved: &WorldSaveSnapshot,
+) -> Result<(), String> {
+    let mut backend = JniWorldStorage::new(env, storage);
+    commit_snapshot(&mut backend, saved.generation, &saved.snapshot)
+        .map(|_| ())
+        .map_err(|error| format!("background world snapshot commit failed: {error:?}"))
+}
+
 /// Exercises the generation commit point and verified load through the real SAF adapter.
 pub(crate) fn verify_generation_snapshot_round_trip<'local>(
     env: &mut JNIEnv<'local>,
     storage: JObject<'local>,
 ) -> Result<(), String> {
-    let mut backend = JniGenerationWorldStorage::new(env, storage);
+    let mut backend = JniWorldStorage::new(env, storage);
     let metadata = WorldMetadata::new(0x5255_5354_4F52_4941, TerrainConfig::default())
         .map_err(|error| format!("invalid session test metadata: {error:?}"))?;
-    let mut session = match backend.read_committed_manifest()? {
-        Some(_) => WorldSession::load(&mut backend)
-            .map_err(|error| format!("could not reopen committed world session: {error:?}"))?,
-        None => WorldSession::create(metadata),
+    let has_manifest = backend.read_committed_manifest()?.is_some();
+    let has_legacy_metadata = backend.read(WorldFile::Metadata)?.is_some();
+    let mut session = if has_manifest || has_legacy_metadata {
+        WorldSession::open(&mut backend)
+            .map_err(|error| format!("could not open committed/legacy world session: {error:?}"))?
+    } else {
+        WorldSession::create(metadata)
     };
     if session.metadata() != metadata {
         return Err("existing session metadata differs from the diagnostic world".to_owned());
@@ -419,7 +437,7 @@ pub(crate) fn verify_generation_snapshot_round_trip<'local>(
     session
         .close(&mut backend)
         .map_err(|error| format!("world session close/save failed: {error:?}"))?;
-    let reopened = WorldSession::load(&mut backend)
+    let reopened = WorldSession::open(&mut backend)
         .map_err(|error| format!("world session reopen failed: {error:?}"))?;
     if reopened.metadata() != metadata {
         return Err("world session metadata changed after close/reopen".to_owned());
