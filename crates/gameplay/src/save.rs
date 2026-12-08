@@ -10,7 +10,9 @@ use crate::{
 };
 use rustoria_content_registry::{
     items::{ContentInventory, ItemRegistry},
-    stable_inventory::{StableBlockInventory, StableInventoryError, StableItemInventory},
+    stable_inventory::{
+        StableBlockInventory, StableInventoryError, StableItemInventory, STABLE_INVENTORY_SLOTS,
+    },
     BlockRegistry, LEGACY_EXTERNAL_BLOCK_ID_START,
 };
 use rustoria_world::Block;
