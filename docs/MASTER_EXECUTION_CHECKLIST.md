@@ -569,3 +569,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Guard the new JNI export in ARMv7/x86_64 symbol checks.
 - [ ] Add visual feedback for split failure/full inventory and drag/drop gestures.
 - [ ] Run deferred CI and device inventory acceptance.
+
+
+## HUD and inventory UI policy — validated 2026-12-08
+
+- [x] Rust owns HUD layout metrics, action descriptors, action/static labels, item-stack text formatting, selected-slot clamping, overlay visibility flags, and crafting-output availability.
+- [x] Removed Java item-label lookup and bitfield interpretation; Android applies Rust-produced labels and metadata to native views.
+- [x] Rust owns HUD action latches and inventory slot mutations, including tap-select/swap, repeat-tap split-half, and long-press crafting placement.
+- [x] CI run [48103243773](https://github.com/ReMahmoud98/Rustoria/actions/runs/48103243773) passed Rust formatting/check/Clippy/tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 builds, and JNI/ELF export checks.
+- [ ] Add explicit drag/drop gestures and feedback for rejected/full-inventory operations.
+- [ ] Validate HUD, crafting, inventory, and multi-touch behavior on an emulator and physical Android device.
