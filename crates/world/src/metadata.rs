@@ -478,7 +478,7 @@ mod tests {
             PREVIOUS_TERRAIN_ALGORITHM_VERSION,
         )
         .unwrap();
-        metadata.set_content_fingerprint(Some((7, 0xA1B2_C3D4_E5F6_0718)));
+        metadata.content_fingerprint = Some((7, 0xA1B2_C3D4_E5F6_0718));
         let decoded = WorldMetadata::from_bytes(&metadata.to_bytes()).unwrap();
         assert_eq!(
             decoded.terrain_algorithm_version(),
