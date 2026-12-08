@@ -127,9 +127,8 @@ impl NativeTerrainSession {
         let position = legacy_player.position();
         let velocity = legacy_player.velocity();
         let rotation = legacy_player.view_rotation_degrees();
-        let mut gameplay = GameSession::new_without_world(Vec3::new(
-            position[0], position[1], position[2],
-        ));
+        let mut gameplay =
+            GameSession::new_without_world(Vec3::new(position[0], position[1], position[2]));
         {
             let player = gameplay.player_mut();
             player.position = Vec3::new(position[0], position[1], position[2]);
