@@ -117,3 +117,10 @@ This is a responsibility-level audit, not permission to delete files. Each mixed
 
 
 - [x] Legacy chunk filename parsing, coordinate validation/sorting, duplicate detection, and the 1,024-entry cap are now Rust-owned; Android SAF only enumerates documents and forwards bounded candidate names.
+
+
+## Generation cleanup policy — 2026-12-08
+
+- [x] Rust decides which generation files are obsolete, validates the committed generation, bounds provider listings, and protects the current plus previous generation.
+- [x] Android SAF only enumerates candidate documents and executes Rust-approved deletions after the manifest commit point.
+- [ ] Migrate the atomic replacement state machine from Java into Rust while keeping SAF document operations as the platform adapter.
