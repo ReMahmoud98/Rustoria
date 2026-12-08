@@ -353,6 +353,19 @@ mod tests {
     }
 
     #[test]
+    fn stable_codec_caps_match_world_transaction_and_android_storage_limits() {
+        assert_eq!(MAX_STABLE_CHUNK_SIZE, 2 * 1024 * 1024);
+        assert_eq!(
+            MAX_STABLE_WORLD_SNAPSHOT_CHUNK_BYTES,
+            rustoria_world::MAX_SNAPSHOT_TOTAL_CHUNK_BYTES
+        );
+        assert_eq!(
+            MAX_STABLE_CHUNK_SIZE,
+            rustoria_world::MAX_STABLE_CHUNK_ENCODED_SIZE
+        );
+    }
+
+    #[test]
     fn stable_world_snapshot_uses_stable_chunk_envelopes() {
         let registry = BlockRegistry::new();
         let metadata = WorldMetadata::default_for_seed(91);
