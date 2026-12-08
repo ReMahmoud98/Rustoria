@@ -408,13 +408,17 @@ pub fn load_committed_snapshot<S: GenerationWorldStorage>(
 pub fn load_committed_snapshot_with_player<S: GenerationWorldStorage>(
     storage: &mut S,
 ) -> Result<LoadedSnapshot, SnapshotLoadError<S::Error>> {
-    let manifest_bytes = storage
-        .read_committed_manifest()
+    storage
+        .with_transaction(|storage| {
+            let manifest_bytes = storage
+                .read_committed_manifest()
+                .map_err(SnapshotLoadError::Storage)?
+                .ok_or(SnapshotLoadError::MissingManifest)?;
+            let manifest =
+                WorldManifest::from_bytes(&manifest_bytes).map_err(SnapshotLoadError::Manifest)?;
+            load_snapshot_for_manifest_with_player(storage, &manifest)
+        })
         .map_err(SnapshotLoadError::Storage)?
-        .ok_or(SnapshotLoadError::MissingManifest)?;
-    let manifest =
-        WorldManifest::from_bytes(&manifest_bytes).map_err(SnapshotLoadError::Manifest)?;
-    load_snapshot_for_manifest_with_player(storage, &manifest)
 }
 
 /// Raw chunk payloads returned after manifest digest and coordinate-header validation.
@@ -431,13 +435,17 @@ pub type LoadedSnapshotBytes = (
 pub fn load_committed_snapshot_bytes_with_player<S: GenerationWorldStorage>(
     storage: &mut S,
 ) -> Result<LoadedSnapshotBytes, SnapshotLoadError<S::Error>> {
-    let manifest_bytes = storage
-        .read_committed_manifest()
+    storage
+        .with_transaction(|storage| {
+            let manifest_bytes = storage
+                .read_committed_manifest()
+                .map_err(SnapshotLoadError::Storage)?
+                .ok_or(SnapshotLoadError::MissingManifest)?;
+            let manifest =
+                WorldManifest::from_bytes(&manifest_bytes).map_err(SnapshotLoadError::Manifest)?;
+            load_snapshot_bytes_for_manifest_with_player(storage, &manifest)
+        })
         .map_err(SnapshotLoadError::Storage)?
-        .ok_or(SnapshotLoadError::MissingManifest)?;
-    let manifest =
-        WorldManifest::from_bytes(&manifest_bytes).map_err(SnapshotLoadError::Manifest)?;
-    load_snapshot_bytes_for_manifest_with_player(storage, &manifest)
 }
 
 /// Loads raw chunks from one already-pinned manifest and validates all digests.
@@ -797,6 +805,19 @@ mod tests {
             load_committed_snapshot(&mut storage),
             Err(SnapshotLoadError::MissingPlayerSnapshot)
         ));
+    }
+
+    #[test]
+    fn committed_snapshot_reads_are_serialized_as_one_storage_transaction() {
+        let mut storage = MemoryGenerationStorage::default();
+        let snapshot = snapshot(Block::STONE).with_player_snapshot(b"player-state".to_vec());
+        commit_snapshot(&mut storage, 1, &snapshot).unwrap();
+        let transactions_before_load = storage.transactions_started;
+
+        load_committed_snapshot_bytes_with_player(&mut storage).unwrap();
+
+        assert_eq!(storage.transactions_started, transactions_before_load + 1);
+        assert!(!storage.transaction_active);
     }
 
     #[test]
