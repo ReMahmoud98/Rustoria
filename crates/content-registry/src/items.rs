@@ -570,7 +570,9 @@ impl ItemRegistry {
     }
 
     pub fn tools(&self) -> impl Iterator<Item = (&ContentKey, ToolDefinition)> {
-        self.tools.iter().map(|(key, definition)| (key, *definition))
+        self.tools
+            .iter()
+            .map(|(key, definition)| (key, *definition))
     }
 
     pub fn register_recipe(&mut self, recipe: Recipe) -> Result<(), ItemRegistryError> {
@@ -726,8 +728,7 @@ impl ItemRegistry {
             .items
             .keys()
             .filter(|candidate| {
-                !BASE_PRESENTATION_ITEM_KEYS.contains(&candidate.as_str())
-                    && *candidate < key
+                !BASE_PRESENTATION_ITEM_KEYS.contains(&candidate.as_str()) && *candidate < key
             })
             .count();
         u16::try_from(BASE_PRESENTATION_ITEM_KEYS.len() + extra_index + 1).ok()
@@ -782,11 +783,16 @@ mod tests {
     fn tool_registry_requires_single_item_stacks_and_valid_runtime_stats() {
         let mut registry = ItemRegistry::new();
         let tool = key("rustoria:pickaxe");
-        registry.register_item(tool.clone(), ItemDefinition {
-            max_stack: 1,
-            texture_key: key("rustoria:tool_texture"),
-            block_key: None,
-        }).unwrap();
+        registry
+            .register_item(
+                tool.clone(),
+                ItemDefinition {
+                    max_stack: 1,
+                    texture_key: key("rustoria:tool_texture"),
+                    block_key: None,
+                },
+            )
+            .unwrap();
         let definition = ToolDefinition {
             kind: ToolKind::Pickaxe,
             max_durability: 80,
@@ -795,17 +801,31 @@ mod tests {
         };
         registry.register_tool(tool.clone(), definition).unwrap();
         assert_eq!(registry.tool(&tool), Some(definition));
-        assert_eq!(registry.register_tool(tool.clone(), definition), Err(ItemRegistryError::DuplicateTool));
+        assert_eq!(
+            registry.register_tool(tool.clone(), definition),
+            Err(ItemRegistryError::DuplicateTool)
+        );
 
         let mut invalid = ItemRegistry::new();
         let stackable = key("rustoria:stackable_pickaxe");
-        invalid.register_item(stackable.clone(), ItemDefinition {
-            max_stack: 64,
-            texture_key: key("rustoria:tool_texture"),
-            block_key: None,
-        }).unwrap();
-        assert_eq!(invalid.register_tool(stackable, definition), Err(ItemRegistryError::InvalidTool));
-        assert_eq!(invalid.register_tool(key("rustoria:missing"), definition), Err(ItemRegistryError::UnknownItem));
+        invalid
+            .register_item(
+                stackable.clone(),
+                ItemDefinition {
+                    max_stack: 64,
+                    texture_key: key("rustoria:tool_texture"),
+                    block_key: None,
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            invalid.register_tool(stackable, definition),
+            Err(ItemRegistryError::InvalidTool)
+        );
+        assert_eq!(
+            invalid.register_tool(key("rustoria:missing"), definition),
+            Err(ItemRegistryError::UnknownItem)
+        );
     }
 
     #[test]
@@ -997,7 +1017,9 @@ mod tests {
         let extra_key = key("rustoria:zinc_ingot");
         let mut registry = ItemRegistry::new();
         for (stable_key, definition) in content.items.items() {
-            registry.register_item(stable_key.clone(), definition.clone()).unwrap();
+            registry
+                .register_item(stable_key.clone(), definition.clone())
+                .unwrap();
         }
         registry
             .register_item(
@@ -1025,11 +1047,32 @@ mod tests {
     #[test]
     fn pickaxe_ids_extend_the_frozen_catalogue_without_shifting_raw_resources() {
         let content = crate::BaseGameContent::new();
-        assert_eq!(content.items.presentation_index(&key("rustoria:raw_coal")), Some(12));
-        assert_eq!(content.items.presentation_index(&key("rustoria:raw_iron")), Some(13));
-        assert_eq!(content.items.presentation_index(&key("rustoria:iron_pickaxe")), Some(14));
-        assert_eq!(content.items.presentation_index(&key("rustoria:stone_pickaxe")), Some(15));
-        assert_eq!(content.items.presentation_index(&key("rustoria:wooden_pickaxe")), Some(16));
+        assert_eq!(
+            content.items.presentation_index(&key("rustoria:raw_coal")),
+            Some(12)
+        );
+        assert_eq!(
+            content.items.presentation_index(&key("rustoria:raw_iron")),
+            Some(13)
+        );
+        assert_eq!(
+            content
+                .items
+                .presentation_index(&key("rustoria:iron_pickaxe")),
+            Some(14)
+        );
+        assert_eq!(
+            content
+                .items
+                .presentation_index(&key("rustoria:stone_pickaxe")),
+            Some(15)
+        );
+        assert_eq!(
+            content
+                .items
+                .presentation_index(&key("rustoria:wooden_pickaxe")),
+            Some(16)
+        );
     }
 
     #[test]
