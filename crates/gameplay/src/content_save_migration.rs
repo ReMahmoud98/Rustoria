@@ -9,8 +9,8 @@ use rustoria_content_registry::{items::ItemRegistry, BlockRegistry, ContentKey};
 /// Decode a player payload and migrate v2/v3 block-only inventories into v5.
 ///
 /// Version 2 numeric external IDs require an explicit mapping. Version 3 stable
-/// block keys still require a registered placeable-item binding. Version 4 keeps
-/// all item kinds, including non-block items, and is decoded without conversion.
+/// block keys still require a registered placeable-item binding. Version 4 keeps all item kinds and is decoded with full starting tool durability;
+/// version 5 additionally restores the persisted per-slot durability values.
 pub fn decode_content_player_save(
     bytes: &[u8],
     blocks: &BlockRegistry,
