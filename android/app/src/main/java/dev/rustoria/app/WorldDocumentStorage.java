@@ -21,8 +21,9 @@ import java.util.List;
  *   g<generation>_world.rstw / g<generation>_chunk_<x>_<z>.rstc
  *   world.manifest (committed generation pointer)
  *
- * Generation files are immutable by convention and are retained until a
- * separately validated garbage-collection policy exists. Writes stage and sync a temporary document before swapping it into place.
+  * Generation files are immutable by convention. The committed manifest selects the active
+  * generation; post-commit cleanup is planned by Rust and retains the active and previous
+  * generations. Writes stage and sync a temporary document before swapping it into place.
  * Providers that cannot rename documents fail safely rather than silently
  * falling back to app-private storage.
  */
