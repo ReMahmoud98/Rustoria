@@ -39,7 +39,7 @@ unsafe fn compile_shader(shader_type: u32, source: &str) -> Option<u32> {
     if shader == 0 {
         return None;
     }
-    let source_ptr = source.as_ptr();
+    let source_ptr = source.as_ptr().cast::<i8>();
     // SAFETY: source_ptr remains valid for the duration of glShaderSource.
     unsafe {
         glShaderSource(shader, 1, &source_ptr, std::ptr::null());
@@ -89,8 +89,8 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
 
         glAttachShader(program, vertex);
         glAttachShader(program, fragment);
-        glBindAttribLocation(program, 0, position_name.as_ptr());
-        glBindAttribLocation(program, 1, color_name.as_ptr());
+        glBindAttribLocation(program, 0, position_name.as_ptr().cast::<i8>());
+        glBindAttribLocation(program, 1, color_name.as_ptr().cast::<i8>());
         glLinkProgram(program);
         glDeleteShader(vertex);
         glDeleteShader(fragment);
@@ -104,8 +104,8 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
 
         let position = glGetAttribLocation(program, position_name.as_ptr());
         let color = glGetAttribLocation(program, color_name.as_ptr());
-        let matrix = glGetUniformLocation(program, matrix_name.as_ptr());
-        let chunk_offset = glGetUniformLocation(program, chunk_offset_name.as_ptr());
+        let matrix = glGetUniformLocation(program, matrix_name.as_ptr().cast::<i8>());
+        let chunk_offset = glGetUniformLocation(program, chunk_offset_name.as_ptr().cast::<i8>());
         if position < 0 || color < 0 || matrix < 0 || chunk_offset < 0 {
             glDeleteProgram(program);
             return None;
