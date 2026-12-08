@@ -583,7 +583,7 @@ fn tick_entity(
     let dx = player.position.x - entity.position.x;
     let dz = player.position.z - entity.position.z;
     let distance_squared = dx * dx + dz * dz;
-    let mut desired = [0.0_f32, 0.0_f32];
+    let desired: [f32; 2];
 
     if entity.kind.is_hostile() && distance_squared <= HOSTILE_NOTICE_DISTANCE.powi(2) {
         let distance = distance_squared.sqrt().max(0.001);
