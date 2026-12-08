@@ -11,6 +11,7 @@ pub use rustoria_world as world;
 
 pub mod frame_budget;
 pub mod frame_metrics;
+pub mod frame_pacing;
 mod generation_worker_pool;
 pub mod mesh_jobs;
 pub mod mesh_worker_pool;
@@ -1297,4 +1298,21 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMemorySta
         return std::ptr::null_mut();
     }
     array.into_raw()
+}
+
+/// Estimates a frame interval from Android vsync observations using Rust-owned policy.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeEstimateFrameInterval(
+    _env: JNIEnv,
+    _class: JClass,
+    elapsed_vsyncs: jni::sys::jlong,
+    target_interval_nanos: jni::sys::jlong,
+    observed_vsync_gap_nanos: jni::sys::jlong,
+) -> jni::sys::jlong {
+    frame_pacing::estimate_frame_interval(
+        elapsed_vsyncs,
+        target_interval_nanos,
+        observed_vsync_gap_nanos,
+    )
 }
