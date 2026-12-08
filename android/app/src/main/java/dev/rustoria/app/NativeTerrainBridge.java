@@ -36,6 +36,32 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int CRAFTING_GRID_SLOTS = requireGameplayUiLimit(2);
     static final int CRAFTING_GRID_COLUMNS = requireGameplayUiLimit(3);
 
+    private static final int[] HUD_LAYOUT = nativeHudLayoutMetrics();
+    static final int HUD_ACTION_SIZE_DP = requireHudLayoutMetric(0);
+    static final int HUD_JUMP_MARGIN_DP = requireHudLayoutMetric(1);
+    static final int HUD_MINE_RIGHT_MARGIN_DP = requireHudLayoutMetric(2);
+    static final int HUD_PLACE_RIGHT_MARGIN_DP = requireHudLayoutMetric(3);
+    static final int HUD_BAG_RIGHT_MARGIN_DP = requireHudLayoutMetric(4);
+    static final int HUD_PAUSE_RIGHT_MARGIN_DP = requireHudLayoutMetric(5);
+    static final int HUD_RESUME_RIGHT_MARGIN_DP = requireHudLayoutMetric(6);
+    static final int HUD_ACTION_TOP_MARGIN_DP = requireHudLayoutMetric(7);
+    static final int HUD_HOTBAR_HEIGHT_DP = requireHudLayoutMetric(8);
+    static final int HUD_HOTBAR_BOTTOM_MARGIN_DP = requireHudLayoutMetric(9);
+    static final int HUD_HOTBAR_CELL_WIDTH_DP = requireHudLayoutMetric(10);
+    static final int HUD_HOTBAR_CELL_HEIGHT_DP = requireHudLayoutMetric(11);
+    static final int HUD_INVENTORY_PANEL_WIDTH_DP = requireHudLayoutMetric(12);
+    static final int HUD_INVENTORY_PANEL_HEIGHT_DP = requireHudLayoutMetric(13);
+    static final int HUD_PAUSE_PANEL_WIDTH_DP = requireHudLayoutMetric(14);
+    static final int HUD_PAUSE_PANEL_HEIGHT_DP = requireHudLayoutMetric(15);
+    static final int HUD_CROSSHAIR_SIZE_DP = requireHudLayoutMetric(16);
+
+    private static int requireHudLayoutMetric(int index) {
+        if (HUD_LAYOUT == null || HUD_LAYOUT.length != 17 || HUD_LAYOUT[index] <= 0) {
+            throw new IllegalStateException("Rust HUD layout metrics are unavailable");
+        }
+        return HUD_LAYOUT[index];
+    }
+
     private static int requireGameplayUiLimit(int index) {
         if (GAMEPLAY_UI_LIMITS == null || GAMEPLAY_UI_LIMITS.length != 4
                 || GAMEPLAY_UI_LIMITS[index] <= 0) {
@@ -532,6 +558,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     private static native int[] nativeGpuLimits();
     private static native int[] nativeGameplayUiLimits();
+    private static native int[] nativeHudLayoutMetrics();
     private static native float[] nativeTouchEvent(long handle, int action, int actionPointerId,
             int viewWidthPx, float density, java.nio.ByteBuffer pointerBuffer, int pointerCount);
     private static native void nativeCancelTouchGesture(long handle);
