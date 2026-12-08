@@ -1549,6 +1549,27 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingS
     output.into_raw()
 }
 
+/// Splits half of an inventory stack into the first empty visible inventory slot.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSplitInventoryStackToFirstEmptySlot(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    source_slot: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if source_slot < 0 {
+        return 0;
+    }
+    session.split_inventory_stack_to_first_empty_slot(source_slot as usize) as jint
+}
+
 /// Moves an inventory stack into the first available crafting cell using Rust slot/count policy.
 #[cfg(target_os = "android")]
 #[no_mangle]
