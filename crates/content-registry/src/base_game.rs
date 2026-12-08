@@ -6,8 +6,8 @@
 #![forbid(unsafe_code)]
 
 use crate::items::{
-    EntityDropDefinition, ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient, ToolDefinition,
-    ToolKind,
+    EntityDropDefinition, ItemDefinition, ItemRegistry, ItemRegistryError, Recipe,
+    RecipeIngredient, ToolDefinition, ToolKind,
 };
 use crate::materials::{register_base_materials, MaterialRegistry};
 use crate::BlockRegistry;
@@ -48,7 +48,17 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
                 texture_key: key(texture),
                 block_key: if matches!(
                     name,
-                    "planks" | "stick" | "raw_coal" | "raw_iron" | "apple" | "bread" | "raw_beef" | "leather" | "wool" | "mutton" | "rotten_flesh"
+                    "planks"
+                        | "stick"
+                        | "raw_coal"
+                        | "raw_iron"
+                        | "apple"
+                        | "bread"
+                        | "raw_beef"
+                        | "leather"
+                        | "wool"
+                        | "mutton"
+                        | "rotten_flesh"
                 ) || name.ends_with("_pickaxe")
                 {
                     None
@@ -150,11 +160,51 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
     })?;
     registry.register_block_drop(key("coal_ore"), key("raw_coal"))?;
     registry.register_block_drop(key("iron_ore"), key("raw_iron"))?;
-    registry.register_entity_drop(key("cow"), EntityDropDefinition { item: key("raw_beef"), min_count: 1, max_count: 2, chance_permille: 1_000 })?;
-    registry.register_entity_drop(key("cow"), EntityDropDefinition { item: key("leather"), min_count: 1, max_count: 1, chance_permille: 500 })?;
-    registry.register_entity_drop(key("sheep"), EntityDropDefinition { item: key("wool"), min_count: 1, max_count: 1, chance_permille: 1_000 })?;
-    registry.register_entity_drop(key("sheep"), EntityDropDefinition { item: key("mutton"), min_count: 1, max_count: 2, chance_permille: 1_000 })?;
-    registry.register_entity_drop(key("zombie"), EntityDropDefinition { item: key("rotten_flesh"), min_count: 1, max_count: 2, chance_permille: 750 })?;
+    registry.register_entity_drop(
+        key("cow"),
+        EntityDropDefinition {
+            item: key("raw_beef"),
+            min_count: 1,
+            max_count: 2,
+            chance_permille: 1_000,
+        },
+    )?;
+    registry.register_entity_drop(
+        key("cow"),
+        EntityDropDefinition {
+            item: key("leather"),
+            min_count: 1,
+            max_count: 1,
+            chance_permille: 500,
+        },
+    )?;
+    registry.register_entity_drop(
+        key("sheep"),
+        EntityDropDefinition {
+            item: key("wool"),
+            min_count: 1,
+            max_count: 1,
+            chance_permille: 1_000,
+        },
+    )?;
+    registry.register_entity_drop(
+        key("sheep"),
+        EntityDropDefinition {
+            item: key("mutton"),
+            min_count: 1,
+            max_count: 2,
+            chance_permille: 1_000,
+        },
+    )?;
+    registry.register_entity_drop(
+        key("zombie"),
+        EntityDropDefinition {
+            item: key("rotten_flesh"),
+            min_count: 1,
+            max_count: 2,
+            chance_permille: 750,
+        },
+    )?;
     Ok(())
 }
 
