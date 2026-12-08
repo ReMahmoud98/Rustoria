@@ -49,7 +49,6 @@ impl<'env, 'local> JniAtomicReplaceOperations<'env, 'local> {
             }
         }
     }
-
 }
 
 impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
@@ -75,11 +74,7 @@ impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
         }
     }
 
-    fn validate(
-        &mut self,
-        document: &Self::Document,
-        logical_name: &str,
-    ) -> Result<(), String> {
+    fn validate(&mut self, document: &Self::Document, logical_name: &str) -> Result<(), String> {
         let java_document = self.java_string(document)?;
         let java_logical_name = self.java_string(logical_name)?;
         let result = self.env.call_method(
