@@ -324,6 +324,34 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate(
     .unwrap_or(0)
 }
 
+/// Opens an existing SAF-backed world or creates a new session without
+/// ever replacing an invalid existing save. The Java storage object remains
+/// the platform boundary; world/session ownership stays in Rust.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateFromStorage<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    storage: JObject<'local>,
+    seed: jni::sys::jlong,
+) -> jni::sys::jlong {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        android_storage::open_or_create_world_session(&mut env, storage, seed as u64)
+    }));
+    match result {
+        Ok(Ok(world)) => {
+            Box::into_raw(Box::new(Mutex::new(NativeTerrainSession::from_session(world))))
+                as jni::sys::jlong
+        }
+        Ok(Err(_)) | Err(_) => {
+            if env.exception_check().unwrap_or(false) {
+                let _ = env.exception_clear();
+            }
+            0
+        }
+    }
+}
+
 /// Persists first-person yaw/pitch on the native session owner thread.
 #[cfg(target_os = "android")]
 #[no_mangle]
