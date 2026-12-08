@@ -32,6 +32,8 @@ public final class GlesPreviewActivity extends Activity {
     private float movementOriginY;
     private boolean movementTouch;
     private boolean movementMoved;
+    private int movementPointerId = -1;
+    private int lookPointerId = -1;
     private final Choreographer.FrameCallback framePump = new Choreographer.FrameCallback() {
         @Override public void doFrame(long frameTimeNanos) {
             if (!framePumpActive || surface == null || renderer == null) return;
@@ -76,39 +78,65 @@ public final class GlesPreviewActivity extends Activity {
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
             int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN) {
-                lastX = event.getX();
-                lastY = event.getY();
-                movementTouch = event.getX() < view.getWidth() * 0.42f;
-                movementMoved = false;
-                movementOriginX = event.getX();
-                movementOriginY = event.getY();
-                if (movementTouch) renderer.setMoveInput(0f, 0f);
+            int actionIndex = event.getActionIndex();
+            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
+                int pointerId = event.getPointerId(actionIndex);
+                float x = event.getX(actionIndex);
+                float y = event.getY(actionIndex);
+                if (x < view.getWidth() * 0.42f && movementPointerId == -1) {
+                    movementPointerId = pointerId;
+                    movementTouch = true;
+                    movementMoved = false;
+                    movementOriginX = x;
+                    movementOriginY = y;
+                    renderer.setMoveInput(0f, 0f);
+                } else if (lookPointerId == -1) {
+                    lookPointerId = pointerId;
+                    lastX = x;
+                    lastY = y;
+                }
                 return true;
             }
             if (action == MotionEvent.ACTION_MOVE) {
-                float dx = event.getX() - lastX;
-                float dy = event.getY() - lastY;
-                lastX = event.getX();
-                lastY = event.getY();
-                if (movementTouch) {
-                    float radius = 72f * getResources().getDisplayMetrics().density;
-                    float moveX = event.getX() - movementOriginX;
-                    float moveY = event.getY() - movementOriginY;
-                    movementMoved |= Math.abs(moveX) + Math.abs(moveY) > radius * 0.18f;
-                    renderer.setMoveInput(clamp(moveX / radius), clamp(-moveY / radius));
-                } else {
-                    renderer.rotate(dx * 0.28f, dy * 0.28f);
+                float radius = 72f * getResources().getDisplayMetrics().density;
+                for (int index = 0; index < event.getPointerCount(); index++) {
+                    int pointerId = event.getPointerId(index);
+                    float x = event.getX(index);
+                    float y = event.getY(index);
+                    if (pointerId == movementPointerId) {
+                        float moveX = x - movementOriginX;
+                        float moveY = y - movementOriginY;
+                        movementMoved |= Math.abs(moveX) + Math.abs(moveY) > radius * 0.18f;
+                        renderer.setMoveInput(clamp(moveX / radius), clamp(-moveY / radius));
+                    } else if (pointerId == lookPointerId) {
+                        float dx = x - lastX;
+                        float dy = y - lastY;
+                        lastX = x;
+                        lastY = y;
+                        renderer.rotate(dx * 0.28f, dy * 0.28f);
+                    }
                 }
                 surface.requestRender();
                 return true;
             }
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                if (movementTouch) {
-                    if (action == MotionEvent.ACTION_UP && !movementMoved) renderer.requestJump();
+            if (action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_UP) {
+                int pointerId = event.getPointerId(actionIndex);
+                if (pointerId == movementPointerId) {
+                    if (!movementMoved) renderer.requestJump();
+                    movementPointerId = -1;
+                    movementTouch = false;
                     renderer.setMoveInput(0f, 0f);
                 }
+                if (pointerId == lookPointerId) lookPointerId = -1;
+                surface.requestRender();
+                return true;
+            }
+            if (action == MotionEvent.ACTION_CANCEL) {
+                movementPointerId = -1;
+                lookPointerId = -1;
                 movementTouch = false;
+                movementMoved = false;
+                renderer.setMoveInput(0f, 0f);
                 surface.requestRender();
                 return true;
             }
@@ -120,7 +148,7 @@ public final class GlesPreviewActivity extends Activity {
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
 
         TextView label = new TextView(this);
-        label.setText("RUSTORIA · SAVED WORLD SESSION · RUST + GLES2\nLeft drag: move · right drag: look · tap left: jump");
+        label.setText("RUSTORIA · RUST PLAYER SESSION · GLES2\nLeft finger: move · second finger: look · JUMP button");
         label.setTextColor(0xFFEFF5FA);
         label.setTextSize(14);
         label.setGravity(Gravity.CENTER);
@@ -128,6 +156,26 @@ public final class GlesPreviewActivity extends Activity {
         FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(
                 -1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         root.addView(label, labelParams);
+
+        TextView jump = new TextView(this);
+        jump.setText("JUMP");
+        jump.setTextColor(0xFFEFF5FA);
+        jump.setTextSize(14);
+        jump.setGravity(Gravity.CENTER);
+        jump.setBackgroundColor(0xAA193737);
+        jump.setPadding(22, 16, 22, 16);
+        jump.setOnTouchListener((button, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                renderer.requestJump();
+                surface.requestRender();
+            }
+            return true;
+        });
+        FrameLayout.LayoutParams jumpParams = new FrameLayout.LayoutParams(
+                -2, -2, Gravity.BOTTOM | Gravity.RIGHT);
+        int margin = Math.round(20 * getResources().getDisplayMetrics().density);
+        jumpParams.setMargins(margin, margin, margin, margin);
+        root.addView(jump, jumpParams);
         setContentView(root);
     }
 
