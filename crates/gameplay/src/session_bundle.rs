@@ -25,7 +25,8 @@ pub fn encode_session_bundle(
         return Err(EntitySaveError::InvalidLength);
     }
     let player_len = u32::try_from(player.len()).map_err(|_| EntitySaveError::InvalidLength)?;
-    let entity_len = u32::try_from(entity_bytes.len()).map_err(|_| EntitySaveError::InvalidLength)?;
+    let entity_len =
+        u32::try_from(entity_bytes.len()).map_err(|_| EntitySaveError::InvalidLength)?;
     let mut bytes = Vec::with_capacity(HEADER + player.len() + entity_bytes.len() + TRAILER);
     bytes.extend_from_slice(&MAGIC);
     bytes.extend_from_slice(&VERSION.to_le_bytes());
@@ -39,9 +40,7 @@ pub fn encode_session_bundle(
 }
 
 /// Unwraps a bundled snapshot, or returns a legacy player-only payload unchanged.
-pub fn decode_session_bundle(
-    bytes: &[u8],
-) -> Result<(Vec<u8>, Option<Vec<u8>>), EntitySaveError> {
+pub fn decode_session_bundle(bytes: &[u8]) -> Result<(Vec<u8>, Option<Vec<u8>>), EntitySaveError> {
     if bytes.get(..4) != Some(&MAGIC[..]) {
         return Ok((bytes.to_vec(), None));
     }
@@ -65,7 +64,10 @@ pub fn decode_session_bundle(
         return Err(EntitySaveError::ChecksumMismatch);
     }
     let player_end = HEADER + player_len;
-    Ok((bytes[HEADER..player_end].to_vec(), Some(bytes[player_end..checksum_offset].to_vec())))
+    Ok((
+        bytes[HEADER..player_end].to_vec(),
+        Some(bytes[player_end..checksum_offset].to_vec()),
+    ))
 }
 
 fn read_u16(bytes: &[u8], offset: usize) -> u16 {
@@ -94,7 +96,9 @@ mod tests {
     #[test]
     fn bundle_round_trip_keeps_player_and_entities_together() {
         let mut entities = EntityManager::new(42);
-        entities.spawn(EntityKind::Cow, Vec3::new(2.0, 3.0, 4.0)).unwrap();
+        entities
+            .spawn(EntityKind::Cow, Vec3::new(2.0, 3.0, 4.0))
+            .unwrap();
         let encoded = encode_session_bundle(b"player-save", &entities).unwrap();
         let (player, entity_bytes) = decode_session_bundle(&encoded).unwrap();
         assert_eq!(player, b"player-save");
@@ -105,7 +109,10 @@ mod tests {
 
     #[test]
     fn legacy_player_payload_remains_unchanged() {
-        assert_eq!(decode_session_bundle(b"RPLY-old-save").unwrap(), (b"RPLY-old-save".to_vec(), None));
+        assert_eq!(
+            decode_session_bundle(b"RPLY-old-save").unwrap(),
+            (b"RPLY-old-save".to_vec(), None)
+        );
     }
 
     #[test]
@@ -113,6 +120,9 @@ mod tests {
         let entities = EntityManager::new(7);
         let mut encoded = encode_session_bundle(b"player-save", &entities).unwrap();
         encoded[HEADER] ^= 1;
-        assert_eq!(decode_session_bundle(&encoded), Err(EntitySaveError::ChecksumMismatch));
+        assert_eq!(
+            decode_session_bundle(&encoded),
+            Err(EntitySaveError::ChecksumMismatch)
+        );
     }
 }
