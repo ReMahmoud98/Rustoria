@@ -1123,10 +1123,14 @@ public final class GlesPreviewActivity extends Activity {
                 int vertexCount = drawCommandBuffer.getInt();
                 terrain.markGpuChunkUsed(chunkX, chunkZ, frameNumber);
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, buffer);
-                GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_SHORT,
-                        false, 10, 0);
-                GLES20.glVertexAttribPointer(colorLocation, 3, GLES20.GL_UNSIGNED_BYTE,
-                        true, 10, 6);
+                GLES20.glVertexAttribPointer(positionLocation, NativeTerrainBridge.PACKED_POSITION_COMPONENTS,
+                        GLES20.GL_UNSIGNED_SHORT,
+                        false, NativeTerrainBridge.PACKED_VERTEX_STRIDE,
+                        NativeTerrainBridge.PACKED_POSITION_OFFSET);
+                GLES20.glVertexAttribPointer(colorLocation, NativeTerrainBridge.PACKED_COLOR_COMPONENTS,
+                        GLES20.GL_UNSIGNED_BYTE,
+                        true, NativeTerrainBridge.PACKED_VERTEX_STRIDE,
+                        NativeTerrainBridge.PACKED_COLOR_OFFSET);
                 GLES20.glUniform2f(chunkOffsetLocation, chunkX, chunkZ);
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, vertexCount);
                 drawCallsThisFrame++;
@@ -1174,7 +1178,7 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glUniform2f(chunkOffsetLocation, positionScratch[0], positionScratch[1]);
             GLES20.glLineWidth(2f);
             GLES20.glDepthFunc(GLES20.GL_LEQUAL);
-            GLES20.glDrawArrays(GLES20.GL_LINES, 0, packedBytes / 10);
+            GLES20.glDrawArrays(GLES20.GL_LINES, 0, packedBytes / NativeTerrainBridge.PACKED_VERTEX_STRIDE);
             GLES20.glDepthFunc(GLES20.GL_LESS);
         }
 
@@ -1220,7 +1224,7 @@ public final class GlesPreviewActivity extends Activity {
                 int packedLength = terrain.nextMeshUploadInto(positionScratch, uploadBuffer);
                 if (packedLength <= 0
                         || packedLength > MAX_PACKED_MESH_BYTES
-                        || packedLength % 10 != 0) {
+                        || packedLength % NativeTerrainBridge.PACKED_VERTEX_STRIDE != 0) {
                     break;
                 }
                 uploadBuffer.position(0);
@@ -1273,7 +1277,7 @@ public final class GlesPreviewActivity extends Activity {
                 final GpuChunk uploaded;
                 try {
                     uploaded = new GpuChunk(chunkX, chunkZ,
-                            replacementBuffer, packedLength / 10, packedLength);
+                            replacementBuffer, packedLength / NativeTerrainBridge.PACKED_VERTEX_STRIDE, packedLength);
                     chunks.put(key, uploaded);
                 } catch (OutOfMemoryError allocationFailure) {
                     if (existing == null) chunks.remove(key);

@@ -23,9 +23,14 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int MAX_RETIRED_GPU_BUFFERS = requireGpuLimit(2);
     static final int MAX_PACKED_MESH_BYTES_PER_CHUNK = requireGpuLimit(3);
     static final int GLES_DRAW_RECORD_BYTES = requireGpuLimit(4);
+    static final int PACKED_VERTEX_STRIDE = requireGpuLimit(5);
+    static final int PACKED_POSITION_COMPONENTS = requireGpuLimit(6);
+    static final int PACKED_POSITION_OFFSET = requireGpuLimit(7);
+    static final int PACKED_COLOR_COMPONENTS = requireGpuLimit(8);
+    static final int PACKED_COLOR_OFFSET = requireGpuLimit(9);
 
     private static int requireGpuLimit(int index) {
-        if (GPU_LIMITS == null || GPU_LIMITS.length != 5 || GPU_LIMITS[index] <= 0) {
+        if (GPU_LIMITS == null || GPU_LIMITS.length != 10 || GPU_LIMITS[index] < 0) {
             throw new IllegalStateException("Rust GPU residency limits are unavailable");
         }
         return GPU_LIMITS[index];
