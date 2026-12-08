@@ -410,3 +410,10 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Damage and inventory updates are staged on clones and committed together. If the inventory cannot fit all rolled drops, the attack is rejected and both creature and inventory remain unchanged. This avoids losing drops but is a temporary policy until world item entities/pickups exist.
 - Integrated creature targeting into the existing content-backed touch mine action: a targeted creature receives one attack per press; releasing the action rearms it. When no creature is targeted, the existing hold-to-mine block behavior remains unchanged.
 - Added tests covering registry validation, base-game tables, content-backed touch combat, guaranteed beef collection, and full-inventory rollback. Tests have not yet been executed.
+
+
+## Formatting correction and validation rerun — 2026-12-08
+
+- The first CI run for the creature-drop batch failed at the formatting gate. The diff identified formatting in base-game registration, item-registry methods, gameplay touch/combat routing, entity-save validation, and existing session/session-bundle code.
+- Applied the formatting changes from the CI diff. This is a source correction, not a successful formatting result; a new workflow run is required to confirm it.
+- The first run's workspace check, Clippy, and Rust tests were skipped because formatting failed. Android JVM and native ABI jobs were still running when inspected. A complete rerun on the corrected HEAD is pending.
