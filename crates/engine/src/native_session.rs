@@ -6,7 +6,12 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use rustoria_content_registry::{BaseGameContent, BlockRegistry};
+use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
+use rustoria_gameplay::{GameFrameInput, GameFrameReport, GameplayController, Vec3};
 use rustoria_world::{
+    commit_next_snapshot, commit_snapshot, GenerationWorldStorage, SnapshotCommitError,
+    TerrainConfigError, WorldManifest, WorldMetadata, WorldSnapshot,
     Block, BlockEditResult, ChunkPosition, PlayerMovementInput, PlayerMovementOutcome,
     SaveFinishOutcome, SaveJob, SaveQueueError, SaveReason, SaveRequestOutcome, StreamingConfig,
     WorldSaveKey, WorldSaveQueue, WorldSaveSnapshot, WorldSession, WorldSessionError,
@@ -34,6 +39,22 @@ pub struct NativeSaveTicket {
     pub snapshot: WorldSaveSnapshot,
 }
 
+/// Failure while committing a built-in gameplay world/player snapshot.
+#[derive(Debug, PartialEq)]
+pub enum NativeGameplaySaveError<E> {
+    Build(AtomicSaveBuildError),
+    Commit(SnapshotCommitError<E>),
+}
+
+/// Failure while restoring a committed built-in gameplay session.
+#[derive(Debug, PartialEq)]
+pub enum NativeGameplayLoadError<E> {
+    Load(CommittedSessionLoadError<E>),
+    TerrainConfig(TerrainConfigError),
+    Runtime(crate::TerrainRestoreError),
+    MissingEmbeddedWorld,
+}
+
 /// One native world session. All methods require exclusive mutable access,
 /// which makes the owning-thread rule explicit and avoids cross-thread world
 /// mutation from Java or GLES callbacks.
@@ -47,6 +68,9 @@ pub struct NativeTerrainSession {
     frame_budget: FrameBudgetController,
     frame_metrics: FrameTimeWindow,
     save_queue: WorldSaveQueue,
+    gameplay: GameplayController,
+    metadata: WorldMetadata,
+    content: BaseGameContent,
 }
 
 impl NativeTerrainSession {
@@ -80,6 +104,7 @@ impl NativeTerrainSession {
     fn from_runtime(mut runtime: TerrainRuntime, config: StreamingConfig) -> Self {
         let settings = PerformanceSettings::default();
         runtime.apply_performance_settings(settings);
+        let metadata = *runtime.session().metadata();
         Self {
             runtime,
             // The CPU mesh set can cover every loaded chunk, not only GPU residents.
@@ -94,7 +119,67 @@ impl NativeTerrainSession {
             // Each native session currently owns one world. The app-level
             // storage executor serializes commits across sessions.
             save_queue: WorldSaveQueue::new(1),
+            gameplay: GameplayController::new(GameSession::new_without_world(Vec3::new(8.5, 40.0, 8.5))),
+            metadata,
+            content: BaseGameContent::new(),
         }
+    }
+
+    /// Opens the last committed stable-key world/player generation.
+    pub fn load_committed_stable<S: GenerationWorldStorage>(
+        storage: &mut S,
+        registry: &BlockRegistry,
+    ) -> Result<(WorldMetadata, Self), NativeGameplayLoadError<S::Error>> {
+        Self::load_committed_stable_with_legacy_mapping(storage, registry, &[])
+    }
+
+    /// Restores a committed world and migrates legacy external block IDs only
+    /// through caller-supplied mappings.
+    pub fn load_committed_stable_with_legacy_mapping<S: GenerationWorldStorage>(
+        storage: &mut S,
+        registry: &BlockRegistry,
+        legacy_mapping: &[(Block, rustoria_content_registry::ContentKey)],
+    ) -> Result<(WorldMetadata, Self), NativeGameplayLoadError<S::Error>> {
+        let (metadata, mut gameplay_session) =
+            GameSession::load_committed_content_with_legacy_mapping(
+                storage,
+                registry,
+                &BaseGameContent::new().items,
+                legacy_mapping,
+            )
+            .map_err(NativeGameplayLoadError::Load)?;
+        let world = gameplay_session
+            .take_embedded_world()
+            .ok_or(NativeGameplayLoadError::MissingEmbeddedWorld)?;
+        let player = gameplay_session.player();
+        let center = ChunkPosition::from_block(
+            player.position.x.floor() as i32,
+            player.position.z.floor() as i32,
+        );
+
+        let settings = PerformanceSettings::default();
+        let config = StreamingConfig {
+            view_distance_chunks: settings.render_distance_chunks,
+            preload_margin_chunks: 1,
+            max_loaded_chunks: 96,
+            max_generation_jobs: settings.generation_budget_per_tick,
+        };
+        let mut runtime = crate::TerrainRuntime::new_with_terrain_config(
+            metadata.seed,
+            metadata.terrain_config,
+            config,
+            settings.mesh_budget_per_tick,
+        )
+        .map_err(NativeGameplayLoadError::TerrainConfig)?;
+        runtime.apply_performance_settings(settings);
+        runtime
+            .restore_world(world, center)
+            .map_err(NativeGameplayLoadError::Runtime)?;
+
+        let mut native = Self::from_runtime(runtime, config);
+        native.gameplay = GameplayController::new(gameplay_session);
+        native.metadata = metadata;
+        Ok((metadata, native))
     }
 
     /// Read-only access to gameplay state and persistence metadata.
@@ -267,6 +352,151 @@ impl NativeTerrainSession {
         self.runtime
             .session_mut()
             .step_player_movement(input, delta_seconds)
+    }
+
+    /// Advances Rust-owned player simulation and interactions against the same
+    /// streamed world used by terrain rendering.
+    pub fn gameplay_frame(&mut self, input: GameFrameInput, delta_seconds: f32) -> GameFrameReport {
+        self.gameplay.frame_with_content_world(
+            input,
+            delta_seconds,
+            &mut self.runtime,
+            &self.content.blocks,
+            &self.content.items,
+        )
+    }
+
+    /// Returns nine crafting-grid [item index, count] pairs plus recipe output.
+    pub fn crafting_state(&self) -> [i32; 20] {
+        let mut state = [0i32; 20];
+        let session = self.gameplay.session();
+        for (slot, stack) in session.crafting_grid().iter().enumerate() {
+            if let Some(stack) = stack {
+                if let Some(index) = self.content.items.presentation_index(&stack.item) {
+                    state[slot * 2] = i32::from(index);
+                    state[slot * 2 + 1] = i32::from(stack.count);
+                }
+            }
+        }
+        if let Some(recipe) = session.matching_crafting_recipe(&self.content.items) {
+            if let Some(index) = self.content.items.presentation_index(&recipe.output_item) {
+                state[18] = i32::from(index);
+                state[19] = i32::from(recipe.output_count);
+            }
+        }
+        state
+    }
+
+    pub fn move_inventory_to_crafting(
+        &mut self,
+        inventory_slot: usize,
+        grid_slot: usize,
+        amount: u16,
+    ) -> bool {
+        self.gameplay.session_mut()
+            .move_inventory_to_crafting(inventory_slot, grid_slot, amount, &self.content.items)
+            .is_ok()
+    }
+
+    pub fn return_crafting_slot(&mut self, grid_slot: usize) -> bool {
+        self.gameplay.session_mut()
+            .return_crafting_to_inventory(grid_slot, &self.content.items)
+            .is_ok()
+    }
+
+    pub fn return_all_crafting(&mut self) -> bool {
+        self.gameplay.session_mut()
+            .return_all_crafting_to_inventory(&self.content.items)
+            .is_ok()
+    }
+
+    pub fn craft_one(&mut self) -> bool {
+        self.gameplay.session_mut().craft_one(&self.content.items).is_ok()
+    }
+
+    pub fn move_inventory_stack(&mut self, from: usize, to: usize) -> u16 {
+        self.gameplay.session_mut()
+            .move_inventory_stack(from, to, &self.content.items)
+            .unwrap_or(0)
+    }
+
+    pub fn split_inventory_stack(&mut self, from: usize, to: usize, amount: u16) -> bool {
+        self.gameplay.session_mut()
+            .split_inventory_stack(from, to, amount, &self.content.items)
+            .is_ok()
+    }
+
+    pub fn swap_inventory_slots(&mut self, first: usize, second: usize) -> bool {
+        self.gameplay.session_mut()
+            .swap_inventory_slots(first, second, &self.content.items)
+            .is_ok()
+    }
+
+    /// Builds a complete world/player snapshot using stable chunk and item keys.
+    pub fn build_gameplay_save_snapshot(
+        &self,
+        metadata: &WorldMetadata,
+        registry: &BlockRegistry,
+    ) -> Result<WorldSnapshot, AtomicSaveBuildError> {
+        self.gameplay.session().build_atomic_save_snapshot_from_world_content(
+            metadata,
+            self.runtime.world(),
+            registry,
+            &self.content.items,
+        )
+    }
+
+    pub fn commit_gameplay_save_snapshot<S: GenerationWorldStorage>(
+        &mut self,
+        storage: &mut S,
+        generation: u64,
+        metadata: &WorldMetadata,
+        registry: &BlockRegistry,
+    ) -> Result<WorldManifest, NativeGameplaySaveError<S::Error>> {
+        let snapshot = self.build_gameplay_save_snapshot(metadata, registry)
+            .map_err(NativeGameplaySaveError::Build)?;
+        let saved_revisions: Vec<_> = snapshot.chunks.iter().filter_map(|(position, _)| {
+            self.runtime.world().get_chunk(*position)
+                .map(|chunk| (*position, chunk.revision()))
+        }).collect();
+        let manifest = commit_snapshot(storage, generation, &snapshot)
+            .map_err(NativeGameplaySaveError::Commit)?;
+        for (position, revision) in saved_revisions {
+            if self.runtime.world().chunk_is_dirty(position) == Some(true) {
+                self.runtime.mark_chunk_saved(position, revision);
+            }
+        }
+        Ok(manifest)
+    }
+
+    pub fn commit_current_world<S: GenerationWorldStorage>(
+        &mut self,
+        storage: &mut S,
+    ) -> Result<WorldManifest, NativeGameplaySaveError<S::Error>> {
+        let snapshot = self.build_gameplay_save_snapshot(&self.metadata, &self.content.blocks)
+            .map_err(NativeGameplaySaveError::Build)?;
+        let saved_revisions: Vec<_> = snapshot.chunks.iter().filter_map(|(position, _)| {
+            self.runtime.world().get_chunk(*position)
+                .map(|chunk| (*position, chunk.revision()))
+        }).collect();
+        let manifest = commit_next_snapshot(storage, &snapshot)
+            .map_err(NativeGameplaySaveError::Commit)?;
+        for (position, revision) in saved_revisions {
+            self.runtime.mark_chunk_saved(position, revision);
+        }
+        Ok(manifest)
+    }
+
+    pub fn content(&self) -> &BaseGameContent {
+        &self.content
+    }
+
+    pub fn world_metadata(&self) -> &WorldMetadata {
+        &self.metadata
+    }
+
+    pub fn gameplay_report_state(&self) -> (u64, rustoria_gameplay::PlayerState) {
+        (self.gameplay.session().tick_number(), self.gameplay.session().player())
     }
 
     /// Applies a block edit on the session's owner thread.
