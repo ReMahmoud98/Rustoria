@@ -127,3 +127,15 @@ Rust is the only implementation language for all game and application behavior. 
 - [x] Added regression tests for clamping, tap jump, dual-pointer movement/look, and cancel reset.
 - [x] CI run [48099299475](https://github.com/ReMahmoud98/Rustoria/actions/runs/48099299475) passed formatting, workspace checks, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks.
 - [ ] Validate multi-touch behavior and one-shot jump on a physical Android device. Emulator/device input execution was not part of this CI run.
+
+
+## Rust-owned HUD and inventory presentation policy — 2026-12-08
+
+- [x] Added Rust-owned HUD layout metrics, stable action descriptors, action labels, and static overlay labels.
+- [x] Added Rust formatting for hotbar, inventory, crafting-grid, and crafting-output stack labels; removed the per-item Java label JNI path.
+- [x] Moved selected-hotbar clamping, pause/inventory/crosshair/hotbar visibility decoding, and crafting-output availability into Rust.
+- [x] Moved held and one-shot HUD action state into the native session. Java forwards stable action IDs and pressed/released events.
+- [x] Moved inventory tap-select/tap-swap, repeat-tap half-stack splitting, and long-press inventory-to-crafting placement into Rust transactional operations.
+- [x] CI run [48103243773](https://github.com/ReMahmoud98/Rustoria/actions/runs/48103243773) passed formatting, workspace checks, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks.
+- [ ] Implement explicit drag/drop gestures and visual failure feedback for full inventories.
+- [ ] Run physical-device HUD, inventory, crafting, and multi-touch acceptance. CI does not execute the UI on a device.
