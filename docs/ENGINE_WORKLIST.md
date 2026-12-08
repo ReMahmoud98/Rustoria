@@ -10,6 +10,41 @@
 - PR #1 (`fix/saf-instrumentation-format-bounds`) remains an unmerged archival source because it diverges from the merged main history. It contains additional HUD, telemetry, SAF hardening, and built-in gameplay/content work, as well as obsolete mod-loader crates that must not be integrated. Reconcile only the product-relevant work into `main`; do not merge or copy the mod-loader implementation.
 - Do not delete or overwrite the remaining source branch until its useful changes have been reconciled and verified. The available GitHub connection does not expose a branch-delete operation.
 
+## Mainline integration and audit checkpoint — 2026-12-08
+
+All new work remains on `main`. The repository currently has three branch refs: `main`, the already-merged `rustoria/continuous-world-performance` source branch, and the still-open historical `fix/saf-instrumentation-format-bounds` source branch. The first is an ancestor of the merge already in `main`; the second remains available only as a selective source until every useful non-mod change is reconciled. The GitHub connection does not expose branch deletion, so these source refs have not been deleted.
+
+### Integrated into main from the historical source
+
+- Built-in Rust gameplay and content-registry crates, with no ModLoader, mod API, mod manifest runtime, or downloadable mod support.
+- Stable-key chunk/player generation persistence and Android SAF storage support, including atomic player payload commits.
+- Rust gameplay JNI entry points for player frames, block interactions, crafting, inventory operations, and immutable gameplay-save tickets.
+- A background SAF commit worker; save completion is serialized through the synchronized JNI bridge and Rust session mutex rather than performing file I/O in the render loop.
+- A first gameplay HUD, hotbar, inventory/crafting panel, pause controls, target outline, frame pacing estimate, and runtime telemetry.
+- Legacy player pose, survival values, and supported built-in item stacks are migrated into the new gameplay session. Unmapped legacy inventory data remains in the original metadata as a backup; the active content inventory is still 27 slots, not the full 36-slot Minecraft-style layout.
+
+### Validation observed
+
+- Workflow run `48043162778` on commit `8303a49015ecd1258d21373435903ca1a4732c14`: Android JVM tests passed; ARMv7 and x86_64 native ABI checks passed; APK packaging was skipped.
+- The Rust host job stopped at `cargo fmt --check` before workspace check, Clippy, or tests. Formatting corrections have since been committed to `main`; they require a fresh full host run before Rust validation can be marked complete.
+- No APK has been built in this integration pass. No target-device gameplay, save/reload, FPS, RAM/PSS, or thermal measurement has been claimed.
+
+### Known constraints found during source audit
+
+- Restoring a committed session is bounded to the runtime's 96 resident-chunk budget. Oversized saves are rejected rather than partially loaded or overwritten; disk paging for larger worlds remains unimplemented.
+- The gameplay save worker moves SAF I/O off the GL thread, but snapshot encoding/capture still happens synchronously when the ticket is prepared. Its frame-time impact needs measurement and likely incremental snapshot work.
+- The active content inventory currently has 27 slots; nine legacy inventory slots are retained in metadata but are not yet available in the live UI/session.
+- Android lifecycle, SAF fault recovery, GLES context recreation, and gameplay controls still need target-device validation. LAN multiplayer and broad content/gameplay parity remain incomplete.
+
+### Next gates
+
+1. Re-run Rust formatting, workspace check, Clippy, and tests on the current `main` head.
+2. Add pre-decode manifest chunk-count checks so oversized worlds are rejected before allocating all decoded chunks.
+3. Complete full inventory migration/UI without dropping legacy item data.
+4. Audit snapshot-capture frame cost, worker payload bounds, GLES resource lifecycle, and save recovery.
+5. Measure frame-time percentiles, memory/PSS, and save/reload reliability on the ARMv7 target device.
+6. Keep APK packaging disabled until the source gates are complete and the user explicitly authorizes it.
+
 ## Direct-to-main workflow
 
 1. Read the current `main` revision and all target files before each edit.
