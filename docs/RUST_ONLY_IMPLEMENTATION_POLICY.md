@@ -114,3 +114,6 @@ This is a responsibility-level audit, not permission to delete files. Each mixed
 - [x] Added a Rust-owned logical filename validator and file-size bounds in `crates/world/src/storage_policy.rs`.
 - [x] Android SAF read/write paths now ask Rust whether a logical file name is supported and what byte bounds apply; Java no longer owns generation filename regexes or duplicated payload ceilings.
 - [ ] Move legacy chunk directory filename parsing and listing limits into Rust; keep only Cursor/Uri enumeration in Java.
+
+
+- [x] Legacy chunk filename parsing, coordinate validation/sorting, duplicate detection, and the 1,024-entry cap are now Rust-owned; Android SAF only enumerates documents and forwards bounded candidate names.
