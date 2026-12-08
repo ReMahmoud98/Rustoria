@@ -256,6 +256,25 @@ impl TerrainRuntime {
         Ok(())
     }
 
+    /// Creates an empty runtime while preserving every saved world setting,
+    /// including its terrain algorithm and content fingerprint.
+    pub fn new_with_metadata(
+        metadata: WorldMetadata,
+        config: StreamingConfig,
+        mesh_budget: usize,
+    ) -> Result<Self, TerrainConfigError> {
+        TerrainGenerator::with_config_and_version(
+            metadata.seed,
+            metadata.terrain_config,
+            metadata.terrain_algorithm_version,
+        )?;
+        Ok(Self::from_session(
+            WorldSession::create(metadata),
+            config,
+            mesh_budget,
+        ))
+    }
+
     /// Builds a runtime around a committed session and queues meshes for its
     /// already-loaded chunks. Oversized saves are rejected before any state changes.
     pub fn from_session_with_restore(
