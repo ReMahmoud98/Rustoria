@@ -84,7 +84,10 @@ fn look_at(eye: [f32; 3], target: [f32; 3], up: [f32; 3]) -> Option<[f32; 16]> {
     matrix[13] = -dot(corrected_up, eye);
     matrix[14] = dot(forward, eye);
     matrix[15] = 1.0;
-    matrix.iter().all(|value| value.is_finite()).then_some(matrix)
+    matrix
+        .iter()
+        .all(|value| value.is_finite())
+        .then_some(matrix)
 }
 
 fn multiply4(left: &[f32; 16], right: &[f32; 16]) -> [f32; 16] {
