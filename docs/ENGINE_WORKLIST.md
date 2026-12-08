@@ -304,3 +304,12 @@ The user has made Rust the only implementation language for Rustoria's game. Thi
 **Current status:** Rust owns the world, simulation, content, gameplay rules, save policy, frame pacing, frustum math, and frozen base-game HUD labels, but the migration is not complete. `GlesPreviewActivity.java` still contains in-game View-based UI, GLES shader setup, GPU resource management, uploads, and draw calls; `MainActivity.java` still builds home/drawer screens. Do not mark the Rust-only gate complete until those remaining game-facing responsibilities have moved to Rust and the Android Java layer is reduced to the platform adapter described in the architecture document.
 
 Allowed non-Rust code is limited to Android lifecycle/surface integration, SAF and permission APIs, JNI boundary/ownership, raw platform input delivery, and build configuration. No external ModLoader or plug-in runtime is permitted.
+
+
+## Mainline renderer migration checkpoint — Rust-owned shader sources (2026-12-08)
+
+- Added `crates/renderer/src/shaders.rs` for the built-in terrain vertex and fragment shaders, with a stable checked lookup and a source-contract regression test.
+- Added a JNI getter returning the Rust-owned shader source. Android no longer embeds game shader strings in `GlesPreviewActivity.java`; it requests them from Rust before GLES compilation.
+- CI now verifies the shader-source JNI export for both ARMv7 and x86_64 native libraries.
+- Commits: `3bb7d1b`, `2f5a294`, `ebdab4c`, `1dade43`, `773e2d6`, `0a03cd6`.
+- CI/device validation is pending. This change moves shader source ownership only; GLES object creation, upload, resource retirement, and draw calls remain in Java and are the next renderer migration scope.
