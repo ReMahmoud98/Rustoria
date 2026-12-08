@@ -11,9 +11,9 @@ use crate::{
 
 pub const MAX_WORLD_METADATA_FILE_BYTES: usize = 512;
 pub const MAX_WORLD_CHUNK_FILE_BYTES: usize = crate::chunk_codec::MAX_STABLE_CHUNK_ENCODED_SIZE;
-pub const MAX_WORLD_MANIFEST_FILE_BYTES: usize =
-    WORLD_MANIFEST_HEADER_SIZE + MAX_MANIFEST_CHUNKS * WORLD_MANIFEST_ENTRY_SIZE
-        + WORLD_MANIFEST_TRAILER_SIZE;
+pub const MAX_WORLD_MANIFEST_FILE_BYTES: usize = WORLD_MANIFEST_HEADER_SIZE
+    + MAX_MANIFEST_CHUNKS * WORLD_MANIFEST_ENTRY_SIZE
+    + WORLD_MANIFEST_TRAILER_SIZE;
 
 /// Returns inclusive minimum and maximum byte lengths for a supported logical file name.
 pub fn world_file_size_bounds(name: &str) -> Option<(usize, usize)> {
