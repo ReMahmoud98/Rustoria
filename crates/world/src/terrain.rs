@@ -6,7 +6,6 @@ use crate::{
 };
 
 /// Small integer-noise terrain settings suitable for constrained devices.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub const LEGACY_TERRAIN_ALGORITHM_VERSION: u16 = 1;
 pub const PREVIOUS_TERRAIN_ALGORITHM_VERSION: u16 = 2;
 pub const THIRD_TERRAIN_ALGORITHM_VERSION: u16 = 3;
@@ -20,6 +19,7 @@ pub enum TerrainBiome {
     Desert,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainConfig {
     pub base_height: u8,
     pub amplitude: u8,
@@ -276,7 +276,10 @@ impl TerrainGenerator {
 
                     for height in 1..=4 {
                         let y = (surface + height) as usize;
-                        if chunk.get_world(center_x, y, center_z).is_some_and(Block::is_air) {
+                        if chunk
+                            .get_world(center_x, y, center_z)
+                            .is_some_and(Block::is_air)
+                        {
                             chunk.set_world(center_x, y, center_z, Block::OAK_LOG);
                         }
                     }
@@ -448,14 +451,7 @@ impl TerrainGenerator {
                             if ChunkPosition::from_block(x, z) == position
                                 && chunk.get_world(x, y, z).is_some_and(Block::is_air)
                             {
-                                set_chunk_world_block(
-                                    chunk,
-                                    position,
-                                    x,
-                                    y,
-                                    z,
-                                    Block::OAK_LEAVES,
-                                );
+                                set_chunk_world_block(chunk, position, x, y, z, Block::OAK_LEAVES);
                             }
                         }
                     }
@@ -547,7 +543,11 @@ mod tests {
     fn generated_columns_have_grass_dirt_stone_and_air_layers() {
         let generator = TerrainGenerator::with_config_and_version(
             7,
-            TerrainConfig { base_height: 64, amplitude: 16, cell_size: 24 },
+            TerrainConfig {
+                base_height: 64,
+                amplitude: 16,
+                cell_size: 24,
+            },
             THIRD_TERRAIN_ALGORITHM_VERSION,
         )
         .unwrap();
@@ -579,7 +579,11 @@ mod tests {
             .unwrap();
         let generator = TerrainGenerator::with_config_and_version(
             seed,
-            TerrainConfig { base_height: 64, amplitude: 16, cell_size: 24 },
+            TerrainConfig {
+                base_height: 64,
+                amplitude: 16,
+                cell_size: 24,
+            },
             THIRD_TERRAIN_ALGORITHM_VERSION,
         )
         .unwrap();
@@ -675,7 +679,11 @@ mod tests {
     fn negative_chunk_uses_absolute_world_coordinates() {
         let generator = TerrainGenerator::with_config_and_version(
             1234,
-            TerrainConfig { base_height: 64, amplitude: 16, cell_size: 24 },
+            TerrainConfig {
+                base_height: 64,
+                amplitude: 16,
+                cell_size: 24,
+            },
             THIRD_TERRAIN_ALGORITHM_VERSION,
         )
         .unwrap();
