@@ -135,6 +135,14 @@ mod tests {
     }
 
     #[test]
+    fn rejects_overflowed_plane_coefficients() {
+        let mut matrix = identity();
+        matrix[3] = f32::MAX;
+        matrix[0] = f32::MAX;
+        assert!(Frustum::from_column_major(&matrix).is_none());
+    }
+
+    #[test]
     fn rejects_non_finite_matrix_and_sphere_inputs() {
         let mut matrix = identity();
         matrix[5] = f32::NAN;
