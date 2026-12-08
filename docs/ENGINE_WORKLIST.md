@@ -353,3 +353,6 @@ All feasible game and application behavior must be implemented in Rust. No new n
 - Rust now validates supported world logical filenames and owns min/max byte bounds for manifests, metadata, legacy/generation chunks, and generation player payloads.
 - Android SAF read/write paths call the Rust JNI policy; Java only unpacks the returned bounds before performing stream I/O.
 - Remaining Java storage policy: legacy chunk filename parsing/coordinate extraction and listing cap.
+
+
+- Rust owns legacy chunk filename parsing, coordinate validation, deterministic sorting, duplicate detection, and the 1,024-entry cap; JNI guards cover ARMv7 and x86_64.
