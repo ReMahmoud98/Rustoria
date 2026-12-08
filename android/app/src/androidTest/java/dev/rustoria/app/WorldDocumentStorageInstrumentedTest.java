@@ -446,7 +446,7 @@ public final class WorldDocumentStorageInstrumentedTest {
         storage.writeGenerationMetadata(3L, metadataBytes(43));
         storage.writeGenerationMetadata(4L, metadataBytes(44));
 
-        int removed = storage.cleanupObsoleteGenerationFiles(3L);
+        int removed = storage.cleanupObsoleteGenerationFiles();
 
         assertEquals(2, removed);
         Set<String> names = listWorldDocumentNames();
