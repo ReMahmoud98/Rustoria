@@ -7,8 +7,8 @@
 #![forbid(unsafe_code)]
 
 use crate::{
-    entities::EntityId,
     controls::{map_touch_frame, HudState, InteractionIntent, TouchFrame, TouchSettings},
+    entities::EntityId,
     inventory::{ItemStack, INVENTORY_SLOTS},
     session::{GameSession, InteractionError},
     Block, BlockHit, GameplayWorldAccess, PlayerState, MAX_INTERACTION_DISTANCE,
@@ -402,14 +402,21 @@ impl GameplayController {
                     self.mining_progress = 0.0;
                 }
                 if place_pressed && !input.touch.mine {
-                    interaction = Some(match self.session.place_selected_content_in(
-                        world, MAX_INTERACTION_DISTANCE, blocks, items,
-                    ) {
-                        Ok(position) => {
-                            InteractionResult::Success(InteractionOutcome::Placed(position))
+                    interaction = Some(
+                        match self.session.place_selected_content_in(
+                            world,
+                            MAX_INTERACTION_DISTANCE,
+                            blocks,
+                            items,
+                        ) {
+                            Ok(position) => {
+                                InteractionResult::Success(InteractionOutcome::Placed(position))
+                            }
+                            Err(error) => {
+                                InteractionResult::Failed(InteractionFailure::Place(error))
+                            }
                         },
-                        Err(error) => InteractionResult::Failed(InteractionFailure::Place(error)),
-                    });
+                    );
                 }
             } else {
                 self.mining_target = None;
@@ -455,7 +462,6 @@ impl GameplayController {
         }
     }
 }
-
 
 fn mining_hardness(block: Block) -> f32 {
     match block {
