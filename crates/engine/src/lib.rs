@@ -1794,6 +1794,8 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeResetGpuC
     session.reset_gpu_context();
 }
 
+#[cfg(target_os = "android")]
+#[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNextGpuRemoval(
     mut env: JNIEnv,
     _class: JClass,
