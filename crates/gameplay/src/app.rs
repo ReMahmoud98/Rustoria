@@ -537,6 +537,37 @@ mod tests {
     }
 
     #[test]
+    fn releasing_mine_resets_partial_block_break_progress() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut controller = GameplayController::new(make_session(false));
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        chunk.set(1, 2, 4, Block::DIRT);
+        world.insert_chunk(chunk);
+        let held = GameFrameInput {
+            touch: TouchFrame {
+                mine: true,
+                ..TouchFrame::default()
+            },
+            ..GameFrameInput::default()
+        };
+
+        let first = controller.frame_with_content_world(
+            held, 0.25, &mut world, &content.blocks, &content.items,
+        );
+        assert_eq!(first.mining_progress, 0.5);
+        let released = controller.frame_with_content_world(
+            GameFrameInput::default(), 0.0, &mut world, &content.blocks, &content.items,
+        );
+        assert_eq!(released.mining_progress, 0.0);
+        let restarted = controller.frame_with_content_world(
+            held, 0.25, &mut world, &content.blocks, &content.items,
+        );
+        assert_eq!(restarted.mining_progress, 0.5);
+        assert_eq!(world.get_block(1, 2, 4), Some(Block::DIRT));
+    }
+
+    #[test]
     fn touch_look_and_movement_are_applied_by_rust_controller() {
         let mut controller = GameplayController::new(make_session(false));
         let report = controller.frame(
