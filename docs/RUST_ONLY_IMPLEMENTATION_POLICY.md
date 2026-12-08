@@ -60,3 +60,12 @@ Initial classification:
 ## Definition of done
 
 Rust owns all game and application behavior. Any non-Rust files are strictly required platform declarations or minimal OS adapters, have documented reasons, and contain no duplicated game/application policy. The project has no mod loader and no externally installed gameplay mods.
+
+
+## Mainline migration checkpoint — Rust world ID validation (2026-12-08)
+
+- [x] Added `crates/engine/src/world_catalogue.rs` with the canonical 1–48 byte ASCII identifier rule and boundary/security regression tests.
+- [x] Exposed the validator through `NativeTerrainBridge.nativeIsValidWorldId`; the Android SAF adapter now delegates identifier acceptance to Rust instead of maintaining a Java regular expression.
+- [x] Added ARMv7 and x86_64 JNI symbol checks for the new export.
+- [ ] Continue migrating catalogue ordering and world-ID creation policy after selecting a Rust-owned entropy source; retain SAF cursor/URI traversal as Android platform glue.
+- Validation is pending the push-triggered CI run; no APK or device test is claimed.
