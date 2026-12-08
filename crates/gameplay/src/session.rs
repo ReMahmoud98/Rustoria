@@ -1350,6 +1350,38 @@ mod tests {
     }
 
     #[test]
+    fn breaking_last_durability_tool_frees_slot_for_mined_drop() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.5, 1.0, 2.5));
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        chunk.set(1, 2, 4, Block::COAL_ORE);
+        world.insert_chunk(chunk);
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        let inventory = game.content_inventory_mut().unwrap();
+        inventory.insert_registered(
+            ContentKey::new("rustoria:wooden_pickaxe").unwrap(), 1, &content.items,
+        ).unwrap();
+        inventory.set_tool_durability(0, 1, &content.items).unwrap();
+        for slot in 1..CRAFTING_INVENTORY_SLOTS {
+            inventory.insert(
+                ContentKey::new(format!("example:occupied_{slot}")).unwrap(),
+                1,
+                1,
+            ).unwrap();
+        }
+
+        assert_eq!(
+            game.mine_target_content_in(&mut world, 6.0, &content.blocks, &content.items),
+            Ok(Block::COAL_ORE)
+        );
+        assert_eq!(world.get_block(1, 2, 4), Some(Block::AIR));
+        let first_slot = game.content_inventory().unwrap().slot(0).unwrap();
+        assert_eq!(first_slot.item.as_str(), "rustoria:raw_coal");
+        assert_eq!(first_slot.count, 1);
+    }
+
+    #[test]
     fn content_mining_cannot_remove_bedrock_even_with_iron_pickaxe() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut game = GameSession::new_without_world(Vec3::new(1.5, 1.0, 2.5));
