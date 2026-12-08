@@ -1308,15 +1308,10 @@ mod tests {
                 },
             )
             .unwrap();
+        let extra_index = u16::try_from(content.items.item_count() + 1).unwrap();
+        assert_eq!(registry.presentation_index(&extra_key), Some(extra_index));
         assert_eq!(
-            registry.presentation_index(&extra_key),
-            Some((BASE_PRESENTATION_ITEM_KEYS.len() + 1) as u16)
-        );
-        assert_eq!(
-            registry
-                .item_at_presentation_index((BASE_PRESENTATION_ITEM_KEYS.len() + 1) as u16)
-                .unwrap()
-                .0,
+            registry.item_at_presentation_index(extra_index).unwrap().0,
             &extra_key
         );
     }
