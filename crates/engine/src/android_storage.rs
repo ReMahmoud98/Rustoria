@@ -4,7 +4,7 @@
 //! logical file keys and byte arrays across JNI; it never creates filesystem
 //! paths or uses app-private storage.
 
-use crate::NativeTerrainSession;
+use crate::{NativeGameplaySaveTicket, NativeTerrainSession};
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
 use rustoria_content_registry::BaseGameContent;
@@ -459,6 +459,19 @@ pub(crate) fn load_or_create_native_session<'local>(
         Some(session) => Ok(session),
         None => Ok(NativeTerrainSession::new(seed)),
     }
+}
+
+/// Commits an immutable gameplay snapshot without holding the live session mutex.
+pub(crate) fn commit_gameplay_snapshot<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+    ticket: &mut NativeGameplaySaveTicket,
+) -> Result<u64, String> {
+    let mut backend = JniGenerationWorldStorage::new(env, storage);
+    let manifest = rustoria_world::commit_next_snapshot(&mut backend, ticket.snapshot())
+        .map_err(|error| format!("{error:?}"))?;
+    ticket.mark_committed(manifest.generation());
+    Ok(manifest.generation())
 }
 
 /// Commits the current built-in world and stable player payload as one generation.
