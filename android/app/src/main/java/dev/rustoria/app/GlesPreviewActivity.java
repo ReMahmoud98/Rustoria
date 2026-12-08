@@ -1295,11 +1295,6 @@ public final class GlesPreviewActivity extends Activity {
 
                 uploadedBytesThisFrame += packedLength;
                 if (existing != null) {
-                    // Rust moves the previous allocation into its retired-byte
-                    // ledger before GLES attempts deletion.
-                    if (!terrain.recordRetiredGpuBytes(previousBytes)) {
-                        android.util.Log.e("Rustoria", "Could not charge replaced GLES buffer");
-                    }
                     glBufferScratch[0] = existing.buffer;
                     GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                     if (GLES20.glGetError() == GLES20.GL_NO_ERROR) {

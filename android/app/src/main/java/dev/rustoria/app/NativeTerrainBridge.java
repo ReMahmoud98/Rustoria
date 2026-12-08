@@ -191,11 +191,6 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeReleaseGpuBuffer(requireHandle(), x, z, bufferDeleted);
     }
 
-    public synchronized boolean recordRetiredGpuBytes(int bytes) {
-        requireOwnerThread();
-        return nativeRecordRetiredGpuBytes(requireHandle(), bytes);
-    }
-
     public synchronized boolean releaseRetiredGpuBytes(int bytes) {
         requireOwnerThread();
         return nativeReleaseRetiredGpuBytes(requireHandle(), bytes);
@@ -455,7 +450,6 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native boolean nativeReserveGpuUpload(long handle, int x, int z, int bytes);
     private static native boolean nativeCancelGpuUpload(long handle, int x, int z, boolean stagedBufferDeleted);
     private static native boolean nativeReleaseGpuBuffer(long handle, int x, int z, boolean bufferDeleted);
-    private static native boolean nativeRecordRetiredGpuBytes(long handle, int bytes);
     private static native boolean nativeReleaseRetiredGpuBytes(long handle, int bytes);
     private static native int nativeOldestGpuChunk(long handle, int protectedX, int protectedZ, int[] positionOut);
     private static native boolean nativeMarkGpuChunkUsed(long handle, int x, int z, long frame);

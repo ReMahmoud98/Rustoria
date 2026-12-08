@@ -138,7 +138,6 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReserveGpuUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCancelGpuUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseGpuBuffer
-            Java_dev_rustoria_app_NativeTerrainBridge_nativeRecordRetiredGpuBytes
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseRetiredGpuBytes
             Java_dev_rustoria_app_NativeTerrainBridge_nativeOldestGpuChunk
             Java_dev_rustoria_app_NativeTerrainBridge_nativeMarkGpuChunkUsed
@@ -254,7 +253,6 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReserveGpuUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCancelGpuUpload
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseGpuBuffer
-            Java_dev_rustoria_app_NativeTerrainBridge_nativeRecordRetiredGpuBytes
             Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseRetiredGpuBytes
             Java_dev_rustoria_app_NativeTerrainBridge_nativeOldestGpuChunk
             Java_dev_rustoria_app_NativeTerrainBridge_nativeMarkGpuChunkUsed

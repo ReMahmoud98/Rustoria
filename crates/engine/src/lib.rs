@@ -1656,27 +1656,6 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseGp
 /// Charges an old buffer whose deletion failed after a successful replacement.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeRecordRetiredGpuBytes(
-    _env: JNIEnv,
-    _class: JClass,
-    handle: jni::sys::jlong,
-    bytes: jint,
-) -> jni::sys::jboolean {
-    let Ok(bytes) = usize::try_from(bytes) else {
-        return 0;
-    };
-    let Some(pointer) = native_session_ptr(handle) else {
-        return 0;
-    };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
-        return 0;
-    };
-    session.record_retired_gpu_bytes(bytes) as jni::sys::jboolean
-}
-
-/// Releases a retired buffer charge after a successful GLES deletion retry.
-#[cfg(target_os = "android")]
-#[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseRetiredGpuBytes(
     _env: JNIEnv,
     _class: JClass,
