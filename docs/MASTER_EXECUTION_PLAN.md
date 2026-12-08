@@ -640,3 +640,20 @@ The mod API now defines a stable nine-bit capability set with unknown-bit reject
 
 
 The WASM static policy gate now maps imported host functions to manifest-requested capabilities and rejects imports without the corresponding declaration. The capability set includes a dedicated game-state-read bit. This is not runtime authorization: the future WASM host must still enforce the user's granted subset on every host call and apply execution metering.
+
+
+## Mainline source audit refresh — 2026-12-08
+
+This section supersedes the 2026-12-06 baseline statements above where they conflict with the current `main` source.
+
+- [x] Generation-based atomic world/player persistence is implemented: v2 manifests pin metadata, stable-key chunk payloads, and a content-aware player snapshot; Android SAF writes staged generation files and publishes the manifest last.
+- [x] The active Android gameplay prototype uses a Rust-owned native session and background save worker; touch movement/look, mining/placement, hotbar, HUD/inventory/crafting and pause state are wired through the Rust gameplay frame path.
+- [x] Rust owns world ID validation and generation; Android catalogue code calls the JNI bridge.
+- [x] Fixed the Android SAF generation-player size ceiling, save-race follow-up for paused inventory/crafting mutations, and stable chunk/aggregate payload-limit mismatches.
+- [ ] Add safe generation garbage collection; old generation files currently accumulate intentionally.
+- [ ] Move Java atomic replacement policy and storage filename/size validation into Rust.
+- [ ] Continue moving HUD/view construction and GLES render policy from `GlesPreviewActivity.java` into Rust-owned systems.
+- [ ] Finish direct resume/first-run/recovery product flow, texture/material rendering, broad content systems, and full device acceptance.
+- [ ] Add and commit `Cargo.lock` for reproducible native builds.
+
+The regular push CI covers Rust checks/tests, Android JVM tests, instrumentation-source compilation, and ARMv7/x86_64 native ABI/JNI checks. APK packaging and connected emulator instrumentation remain opt-in; no physical ARMv7 acceptance result is claimed.
