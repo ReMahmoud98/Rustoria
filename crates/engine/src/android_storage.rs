@@ -452,7 +452,6 @@ pub(crate) fn load_or_create_native_session<'local>(
             .map_err(|error| format!("{error:?}"))?;
         return Ok(NativeTerrainSession::from_session(
             legacy,
-            StreamingConfig::default(),
         ));
     }
 
