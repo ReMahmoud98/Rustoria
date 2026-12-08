@@ -128,6 +128,8 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeLegacyChunkCoordinates
             Java_dev_rustoria_app_NativeTerrainBridge_nativeMaxGenerationCleanupFiles
             Java_dev_rustoria_app_NativeTerrainBridge_nativeObsoleteGenerationFiles
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeAtomicReplace
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeRecoverDocument
             Java_dev_rustoria_app_NativeTerrainBridge_nativeWorldFileBounds
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNewWorldId
             Java_dev_rustoria_app_NativeTerrainBridge_nativeIsValidWorldId
@@ -228,6 +230,10 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeSortWorldIds
             Java_dev_rustoria_app_NativeTerrainBridge_nativeMaxLegacyChunkListingEntries
             Java_dev_rustoria_app_NativeTerrainBridge_nativeLegacyChunkCoordinates
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeMaxGenerationCleanupFiles
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeObsoleteGenerationFiles
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeAtomicReplace
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeRecoverDocument
             Java_dev_rustoria_app_NativeTerrainBridge_nativeWorldFileBounds
             Java_dev_rustoria_app_NativeTerrainBridge_nativeNewWorldId
             Java_dev_rustoria_app_NativeTerrainBridge_nativeIsValidWorldId
