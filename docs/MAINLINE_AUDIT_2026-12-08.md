@@ -230,3 +230,12 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - NativeTerrainSession retains tracker state across events. Tap-to-jump is delivered as a one-frame pulse, avoiding a stuck jump-held state.
 - Added tests for movement clamping, tap jump, dual-pointer movement/look, and cancel reset.
 - CI run [48099299475](https://github.com/ReMahmoud98/Rustoria/actions/runs/48099299475) passed formatting, workspace, Clippy, Rust tests, Android JVM/instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks. Physical multi-touch validation remains pending.
+
+
+## Rust-owned HUD layout policy — 2026-12-08
+
+- Added a validated, ordered Rust gameplay HUD layout metric contract covering action-control geometry, hotbar geometry, inventory/pause panel dimensions, and crosshair size.
+- Exported the metric array through `nativeHudLayoutMetrics`; Android validates the exact contract length and positive values before use.
+- Migrated the corresponding Android view dimensions and placement margins to the Rust-supplied values. Android retains dp conversion and native view creation.
+- Added the JNI export to both ABI symbol guard lists in CI and a Rust regression test for the metric contract.
+- Remaining work: move action identifiers/labels and more presentation/layout decisions into Rust descriptors, then add Android UI instrumentation for the native HUD.
