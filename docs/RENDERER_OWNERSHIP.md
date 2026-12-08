@@ -172,3 +172,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Terrain v4 remains selectable for saved worlds and keeps its prior cave shape; versions 1–3 retain their historical terrain/tree path.
 - Biome classification and modern tree generation remain active for both v4 and v5. Generation remains integer-only and independent of chunk load order.
 - Added a regression test for deterministic v5 output and increased underground cave-air coverage relative to v4. Validation is intentionally deferred; no test or CI result is claimed for this change.
+
+## Terrain v5 ore veins and save compatibility
+
+- Terrain v5 now generates larger, deterministic coal/iron deposits from absolute-coordinate 6x5x6 cells, with iron concentrated deeper and coal above the deep band.
+- Terrain v4 retains its original small-deposit distribution; legacy terrain versions remain pinned to their historical generation rules.
+- World metadata decoding now explicitly accepts terrain algorithm versions 1–5, including the newly preserved v4 compatibility version. The world metadata format itself is unchanged.
+- Added a metadata round-trip regression test for both terrain v4 and v5. Validation remains deferred; no test result is claimed.
