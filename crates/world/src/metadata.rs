@@ -7,6 +7,8 @@
 use crate::{
     Difficulty, GameMode, InventoryError, PlayerInventory, PlayerState, PlayerStateError,
     TerrainConfig, TerrainConfigError, TerrainGenerator, WorldRules, WorldRulesError,
+    LEGACY_TERRAIN_ALGORITHM_VERSION, PREVIOUS_TERRAIN_ALGORITHM_VERSION,
+    THIRD_TERRAIN_ALGORITHM_VERSION, TERRAIN_ALGORITHM_VERSION,
     LEGACY_PLAYER_STATE_SIZE, PLAYER_INVENTORY_SIZE, PLAYER_STATE_SIZE, PREVIOUS_PLAYER_STATE_SIZE,
     WORLD_RULES_SIZE,
 };
@@ -20,15 +22,14 @@ pub const WORLD_V3_METADATA_SIZE: usize = LEGACY_WORLD_METADATA_SIZE
     + WORLD_RULES_SIZE
     + PREVIOUS_PLAYER_STATE_SIZE
     + PLAYER_INVENTORY_SIZE;
-pub const WORLD_METADATA_SIZE: usize =
+pub const WORLD_V4_METADATA_SIZE: usize =
     LEGACY_WORLD_METADATA_SIZE + WORLD_RULES_SIZE + PLAYER_STATE_SIZE + PLAYER_INVENTORY_SIZE;
-pub const WORLD_FORMAT_VERSION: u16 = 4;
-pub const TERRAIN_ALGORITHM_VERSION: u16 = 3;
-const LEGACY_TERRAIN_ALGORITHM_VERSION: u16 = 1;
-const PREVIOUS_TERRAIN_ALGORITHM_VERSION: u16 = 2;
+pub const WORLD_METADATA_SIZE: usize = WORLD_V4_METADATA_SIZE + 10;
+pub const WORLD_FORMAT_VERSION: u16 = 5;
 const LEGACY_WORLD_FORMAT_VERSION: u16 = 1;
 const PREVIOUS_WORLD_FORMAT_VERSION: u16 = 2;
 const THIRD_WORLD_FORMAT_VERSION: u16 = 3;
+const FOURTH_WORLD_FORMAT_VERSION: u16 = 4;
 const MAGIC: [u8; 4] = *b"RSTW";
 
 /// Metadata and persistent gameplay state for one world generation.
@@ -36,6 +37,8 @@ const MAGIC: [u8; 4] = *b"RSTW";
 pub struct WorldMetadata {
     pub seed: u64,
     pub terrain_config: TerrainConfig,
+    pub terrain_algorithm_version: u16,
+    pub content_fingerprint: Option<(u16, u64)>,
     pub(crate) rules: WorldRules,
     pub(crate) player_state: PlayerState,
     pub(crate) inventory: PlayerInventory,
@@ -56,10 +59,28 @@ impl WorldMetadata {
         terrain_config: TerrainConfig,
         rules: WorldRules,
     ) -> Result<Self, WorldMetadataError> {
-        TerrainGenerator::with_config(seed, terrain_config)
-            .map_err(WorldMetadataError::InvalidTerrainConfig)?;
-        let mut metadata = Self::with_default_gameplay(seed, terrain_config);
+        let mut metadata = Self::new_with_algorithm_version(
+            seed,
+            terrain_config,
+            TERRAIN_ALGORITHM_VERSION,
+        )?;
         metadata.rules = rules;
+        Ok(metadata)
+    }
+
+    pub fn new_with_algorithm_version(
+        seed: u64,
+        terrain_config: TerrainConfig,
+        terrain_algorithm_version: u16,
+    ) -> Result<Self, WorldMetadataError> {
+        TerrainGenerator::with_config_and_version(
+            seed,
+            terrain_config,
+            terrain_algorithm_version,
+        )
+        .map_err(WorldMetadataError::InvalidTerrainConfig)?;
+        let mut metadata = Self::with_default_gameplay(seed, terrain_config);
+        metadata.terrain_algorithm_version = terrain_algorithm_version;
         Ok(metadata)
     }
 
@@ -67,6 +88,8 @@ impl WorldMetadata {
         Self {
             seed,
             terrain_config,
+            terrain_algorithm_version: TERRAIN_ALGORITHM_VERSION,
+            content_fingerprint: None,
             rules: WorldRules::new(GameMode::Survival, Difficulty::Normal, false)
                 .expect("default world rules are valid"),
             player_state: PlayerState::default(),
@@ -76,6 +99,18 @@ impl WorldMetadata {
 
     pub fn default_for_seed(seed: u64) -> Self {
         Self::with_default_gameplay(seed, TerrainConfig::default())
+    }
+
+    pub const fn terrain_algorithm_version(&self) -> u16 {
+        self.terrain_algorithm_version
+    }
+
+    pub const fn content_fingerprint(&self) -> Option<(u16, u64)> {
+        self.content_fingerprint
+    }
+
+    pub(crate) fn set_content_fingerprint(&mut self, fingerprint: Option<(u16, u64)>) {
+        self.content_fingerprint = fingerprint;
     }
 
     pub const fn rules(&self) -> WorldRules {
@@ -102,12 +137,12 @@ impl WorldMetadata {
         self.inventory = inventory;
     }
 
-    /// Encodes the complete version-4 world metadata and gameplay record.
+    /// Encodes the complete version-5 world metadata and gameplay record.
     pub fn to_bytes(self) -> [u8; WORLD_METADATA_SIZE] {
         let mut bytes = [0; WORLD_METADATA_SIZE];
         bytes[0..4].copy_from_slice(&MAGIC);
         bytes[4..6].copy_from_slice(&WORLD_FORMAT_VERSION.to_le_bytes());
-        bytes[6..8].copy_from_slice(&TERRAIN_ALGORITHM_VERSION.to_le_bytes());
+        bytes[6..8].copy_from_slice(&self.terrain_algorithm_version.to_le_bytes());
         bytes[8..16].copy_from_slice(&self.seed.to_le_bytes());
         bytes[16] = self.terrain_config.base_height;
         bytes[17] = self.terrain_config.amplitude;
@@ -122,15 +157,21 @@ impl WorldMetadata {
         offset += PLAYER_STATE_SIZE;
         let inventory = self.inventory.to_bytes();
         bytes[offset..offset + PLAYER_INVENTORY_SIZE].copy_from_slice(&inventory);
+        offset += PLAYER_INVENTORY_SIZE;
+        if let Some((version, fingerprint)) = self.content_fingerprint {
+            bytes[offset..offset + 2].copy_from_slice(&version.to_le_bytes());
+            bytes[offset + 2..offset + 10].copy_from_slice(&fingerprint.to_le_bytes());
+        }
         bytes
     }
 
-    /// Decodes world metadata versions 1 through 4, migrating missing gameplay
+    /// Decodes world metadata versions 1 through 5, migrating missing gameplay
     /// fields to safe defaults without rewriting the source record.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, WorldMetadataError> {
         if bytes.len() != LEGACY_WORLD_METADATA_SIZE
             && bytes.len() != PREVIOUS_WORLD_METADATA_SIZE
             && bytes.len() != WORLD_V3_METADATA_SIZE
+            && bytes.len() != WORLD_V4_METADATA_SIZE
             && bytes.len() != WORLD_METADATA_SIZE
         {
             return Err(WorldMetadataError::InvalidLength {
@@ -147,6 +188,7 @@ impl WorldMetadata {
             LEGACY_WORLD_FORMAT_VERSION => LEGACY_WORLD_METADATA_SIZE,
             PREVIOUS_WORLD_FORMAT_VERSION => PREVIOUS_WORLD_METADATA_SIZE,
             THIRD_WORLD_FORMAT_VERSION => WORLD_V3_METADATA_SIZE,
+            FOURTH_WORLD_FORMAT_VERSION => WORLD_V4_METADATA_SIZE,
             WORLD_FORMAT_VERSION => WORLD_METADATA_SIZE,
             found => return Err(WorldMetadataError::UnsupportedFormatVersion { found }),
         };
@@ -160,6 +202,7 @@ impl WorldMetadata {
         let terrain_version = u16::from_le_bytes([bytes[6], bytes[7]]);
         if terrain_version != LEGACY_TERRAIN_ALGORITHM_VERSION
             && terrain_version != PREVIOUS_TERRAIN_ALGORITHM_VERSION
+            && terrain_version != THIRD_TERRAIN_ALGORITHM_VERSION
             && terrain_version != TERRAIN_ALGORITHM_VERSION
         {
             return Err(WorldMetadataError::UnsupportedTerrainAlgorithm {
@@ -175,7 +218,8 @@ impl WorldMetadata {
             amplitude: bytes[17],
             cell_size: bytes[18],
         };
-        let mut metadata = Self::new(seed, terrain_config)?;
+        let mut metadata =
+            Self::new_with_algorithm_version(seed, terrain_config, terrain_version)?;
 
         if format_version >= PREVIOUS_WORLD_FORMAT_VERSION {
             let mut offset = LEGACY_WORLD_METADATA_SIZE;
@@ -185,7 +229,7 @@ impl WorldMetadata {
             let player_state_size = match format_version {
                 PREVIOUS_WORLD_FORMAT_VERSION => LEGACY_PLAYER_STATE_SIZE,
                 THIRD_WORLD_FORMAT_VERSION => PREVIOUS_PLAYER_STATE_SIZE,
-                WORLD_FORMAT_VERSION => PLAYER_STATE_SIZE,
+                FOURTH_WORLD_FORMAT_VERSION | WORLD_FORMAT_VERSION => PLAYER_STATE_SIZE,
                 _ => unreachable!("validated world metadata version"),
             };
             metadata.player_state =
@@ -195,6 +239,16 @@ impl WorldMetadata {
             metadata.inventory =
                 PlayerInventory::from_bytes(&bytes[offset..offset + PLAYER_INVENTORY_SIZE])
                     .map_err(WorldMetadataError::InvalidInventory)?;
+            offset += PLAYER_INVENTORY_SIZE;
+            if format_version == WORLD_FORMAT_VERSION {
+                let fingerprint_version = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
+                let fingerprint = u64::from_le_bytes([
+                    bytes[offset + 2], bytes[offset + 3], bytes[offset + 4], bytes[offset + 5],
+                    bytes[offset + 6], bytes[offset + 7], bytes[offset + 8], bytes[offset + 9],
+                ]);
+                metadata.content_fingerprint = (fingerprint_version != 0)
+                    .then_some((fingerprint_version, fingerprint));
+            }
         }
 
         Ok(metadata)
