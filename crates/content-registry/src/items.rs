@@ -1235,7 +1235,10 @@ mod tests {
         inventory.swap_slots(0, 4).unwrap();
         assert_eq!(inventory.tool_durability(0), None);
         assert_eq!(inventory.tool_durability(4), Some(2));
-        assert_eq!(inventory.damage_selected_tool(&content.items), Ok(false));
+        assert_eq!(
+            inventory.damage_selected_tool(&content.items),
+            Err(ItemRegistryError::EmptySlot)
+        );
         inventory.select_hotbar(4);
         assert_eq!(inventory.damage_selected_tool(&content.items), Ok(false));
         assert_eq!(inventory.tool_durability(4), Some(1));
