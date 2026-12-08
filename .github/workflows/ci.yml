@@ -146,6 +146,7 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeTouchEvent
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCancelTouchGesture
             Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayUiLimits
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeSetHudActionState
             Java_dev_rustoria_app_NativeTerrainBridge_nativeHudLayoutMetrics
             Java_dev_rustoria_app_NativeTerrainBridge_nativeHudActionDescriptors
             Java_dev_rustoria_app_NativeTerrainBridge_nativeHudActionLabels
