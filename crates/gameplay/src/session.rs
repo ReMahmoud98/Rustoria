@@ -1893,4 +1893,43 @@ mod tests {
         assert_eq!(game.world().get_block(1, 2, 3), Some(Block::DIRT));
         assert!(game.inventory.selected_stack().is_empty());
     }
+    #[test]
+    fn authoritative_session_ticks_hostile_creatures_and_applies_damage() {
+        let mut game = session();
+        let initial_health = game.survival().health();
+        game.spawn_entity(EntityKind::Zombie, Vec3::new(2.0, 1.0, 2.5))
+            .unwrap();
+
+        game.tick(PlayerInput::default(), 0.05);
+
+        assert!(game.survival().health() < initial_health);
+        assert_eq!(game.entities().len(), 1);
+    }
+
+    #[test]
+    fn peaceful_session_removes_hostile_creatures_without_attacking() {
+        let mut game = session();
+        game.set_difficulty(Difficulty::Peaceful);
+        game.spawn_entity(EntityKind::Zombie, Vec3::new(2.0, 1.0, 2.5))
+            .unwrap();
+        let initial_health = game.survival().health();
+
+        game.tick(PlayerInput::default(), 0.05);
+
+        assert_eq!(game.survival().health(), initial_health);
+        assert!(game.entities().is_empty());
+    }
+
+    #[test]
+    fn entity_damage_removes_defeated_creatures() {
+        let mut game = session();
+        let id = game
+            .spawn_entity(EntityKind::Sheep, Vec3::new(4.0, 1.0, 4.0))
+            .unwrap();
+
+        assert_eq!(game.entities_mut().damage_entity(id, 3), Some(5));
+        assert_eq!(game.entities_mut().damage_entity(id, 5), Some(0));
+        assert!(game.entities().is_empty());
+    }
+
 }
