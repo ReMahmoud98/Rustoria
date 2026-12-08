@@ -200,3 +200,4 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Stone and coal ore require a pickaxe; iron ore requires at least stone-pickaxe harvest level. Dirt, grass, logs, leaves, and sand retain hand-harvest behavior.
 - Bedrock cannot be mined, including with the highest registered pickaxe. Failed harvest checks leave both world and inventory unchanged.
 - Added regression coverage for tier checks, transactional failure, and bedrock protection. Validation remains deferred; no test or CI result is claimed.
+- Bedrock protection is enforced in all gameplay mining entry points, including compatibility sessions and externally owned worlds, not only the stable-key inventory path.
