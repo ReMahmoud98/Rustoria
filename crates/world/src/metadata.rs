@@ -1,8 +1,8 @@
 //! Versioned metadata for a saved Rustoria world.
 //!
-//! Version 4 stores terrain identity, world rules, and the bounded player
-//! profile (including view orientation) in one generation-scoped record.
-//! Versions 1–3 remain readable and migrate missing player fields to defaults.
+//! Version 5 stores the terrain algorithm, built-in content fingerprint, world
+//! rules, and bounded player profile in one generation-scoped record.
+//! Versions 1–4 remain readable and migrate missing fields safely.
 
 use crate::{
     Difficulty, GameMode, InventoryError, PlayerInventory, PlayerState, PlayerStateError,
@@ -107,10 +107,6 @@ impl WorldMetadata {
 
     pub const fn content_fingerprint(&self) -> Option<(u16, u64)> {
         self.content_fingerprint
-    }
-
-    pub(crate) fn set_content_fingerprint(&mut self, fingerprint: Option<(u16, u64)>) {
-        self.content_fingerprint = fingerprint;
     }
 
     pub const fn rules(&self) -> WorldRules {
