@@ -10,9 +10,8 @@ use jni::JNIEnv;
 use rustoria_content_registry::BaseGameContent;
 use rustoria_world::{
     commit_snapshot, load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage,
-    StreamingConfig, TerrainConfig, World, WorldFile, WorldMetadata, WorldSaveSnapshot, WorldSession,
-    WorldStorage,
-    MAX_LOADED_CHUNKS,
+    StreamingConfig, TerrainConfig, World, WorldFile, WorldMetadata, WorldSaveSnapshot,
+    WorldSession, WorldStorage, MAX_LOADED_CHUNKS,
 };
 
 struct JniWorldStorage<'env, 'local> {
