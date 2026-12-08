@@ -50,6 +50,15 @@ impl EntityKind {
         }
     }
 
+    /// Stable content key used to resolve this creature's registered drop table.
+    pub const fn content_key(self) -> &'static str {
+        match self {
+            Self::Cow => "rustoria:cow",
+            Self::Sheep => "rustoria:sheep",
+            Self::Zombie => "rustoria:zombie",
+        }
+    }
+
     pub const fn is_hostile(self) -> bool {
         matches!(self, Self::Zombie)
     }
@@ -500,19 +509,31 @@ impl EntityManager {
         true
     }
 
-    /// Applies authoritative combat damage and immediately removes defeated
-    /// creatures. Returns the remaining health when the ID was found.
-    pub fn damage_entity(&mut self, id: EntityId, amount: u8) -> Option<u8> {
+    /// Applies combat damage and returns the defeated creature snapshot, if any.
+    /// The snapshot is copied before removal so the caller can resolve its drops.
+    pub fn damage_entity_with_snapshot(
+        &mut self,
+        id: EntityId,
+        amount: u8,
+    ) -> Option<(u8, Option<EntitySnapshot>)> {
         let index = self.entities.iter().position(|entity| entity.id == id)?;
         if amount == 0 {
-            return Some(self.entities[index].health);
+            return Some((self.entities[index].health, None));
         }
         self.entities[index].health = self.entities[index].health.saturating_sub(amount);
         let remaining = self.entities[index].health;
-        if remaining == 0 {
-            self.entities.swap_remove(index);
-        }
-        Some(remaining)
+        let defeated = if remaining == 0 {
+            Some(self.entities.swap_remove(index).snapshot())
+        } else {
+            None
+        };
+        Some((remaining, defeated))
+    }
+
+    /// Compatibility wrapper for callers that only need remaining health.
+    pub fn damage_entity(&mut self, id: EntityId, amount: u8) -> Option<u8> {
+        self.damage_entity_with_snapshot(id, amount)
+            .map(|(remaining, _)| remaining)
     }
 
     /// Advances all live entities by a bounded amount of simulation time.
