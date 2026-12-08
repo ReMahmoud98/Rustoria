@@ -1509,7 +1509,6 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCameraMat
     env.set_float_array_region(&output, 0, &matrix).is_ok() as jboolean
 }
 
-
 /// Returns a built-in GLES shader source owned by the Rust renderer.
 #[cfg(target_os = "android")]
 #[no_mangle]
