@@ -223,7 +223,7 @@
 
 ## Current execution pointer
 
-**Next exact work:** build the real session-backed gameplay surface: open/create a world through SAF, retain one authoritative `WorldSession`, drive fixed-step Rust movement from Android touch input, apply yaw/pitch to the camera, and render the session's streamed terrain. Wire the existing bounded `WorldSaveWorker` to pause/close and world selection with owner-thread completion/error handling. Do not create a second `World`, discard either persistence format, or route the app icon to the preview activity.
+**Next exact work:** connect the new `NativeTerrainBridge(WorldDocumentStorage, seed)` constructor to the production world catalogue and GLES gameplay activity. Initialize/open sessions without blocking the render loop, drive fixed-step Rust movement and yaw/pitch camera state, and render the same authoritative session. Then wire the bounded `WorldSaveWorker` to autosave/pause/close and owner-thread completion/error handling. Keep the existing preview and both save formats until the full flow is verified. Do not create a second `World`, discard either persistence format, or route the app icon to the preview activity.
 
 **Current batch rule:** inspect first, document the ownership/persistence design, then implement a coherent group of Phase 1 tasks. Update this file after each coherent group and run the comprehensive validation suite once at the batch boundary. No intermediate APK packaging.
 
@@ -254,3 +254,14 @@
 - Android ARMv7 smoke APK packaging was explicitly skipped. No APK was packaged or installed. Android DocumentsProvider instrumentation and target-device gameplay/SAF validation remain pending.
 - The run immediately before this success exposed and led to fixes for legacy vertex-length assertions, terrain-edit fixtures that accidentally targeted already-generated stone after the surface moved to Y≈64, and a hard-coded 64-high chunk-memory expectation. These are now covered by the passing run.
 - The 256-high chunk codec, renderer transfer, Rust tests, Android Java compilation/unit tests, and ARMv7/x86_64 native compilation are validated by CI. Do not interpret this as a playable-game or device-GLES acceptance result.
+
+
+## Latest implementation batch — fail-closed SAF world-session initialization (2026-12-08)
+
+- Added portable `WorldSession::open_or_create`: it opens the committed manifest first, imports a legacy world only when legacy metadata exists, and creates a new in-memory session only when no manifest, metadata, or legacy chunk files exist.
+- Existing corrupt manifests, corrupt legacy metadata, and orphaned legacy chunk files fail closed. The method never treats damaged or partial world data as a fresh empty world and never overwrites the source files.
+- Added the Android JNI adapter entry point and Java `NativeTerrainBridge(WorldDocumentStorage, seed)` constructor. The Rust session is now attachable to the existing terrain runtime without creating a second authoritative `World`.
+- Added Rust regression coverage for empty-folder initialization, committed-world reopen (the stored seed wins over a new seed), legacy import, corrupt manifest/metadata, orphaned chunks, and native-runtime attachment.
+- Added the new JNI method to both CI symbol-verification lists.
+- Validation: GitHub Actions run [48010829630](https://github.com/ReMahmoud98/Rustoria/actions/runs/48010829630) passed Rust formatting, workspace check, Clippy, all Rust tests (215 passed), Android JVM unit tests, and ARMv7 + x86_64 native builds/JNI export checks. APK packaging was skipped; no APK was built.
+- Remaining acceptance work: connect the constructor to world selection and the actual gameplay renderer, then integrate autosave/pause/close and test SAF on emulator and the target ARMv7 device. This batch does not claim that the app is playable yet.
