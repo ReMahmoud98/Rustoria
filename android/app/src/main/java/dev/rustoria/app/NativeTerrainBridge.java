@@ -19,6 +19,11 @@ public final class NativeTerrainBridge implements AutoCloseable {
         System.loadLibrary("rustoria_engine");
     }
 
+    /** Resolves a compact item label from the Rust base-game catalogue. */
+    static String itemLabel(int presentationIndex) {
+        return nativeItemLabel(presentationIndex);
+    }
+
     /** Runs one allocation-free batch of visibility tests in the Rust renderer. */
     static int cullSpheres(float[] matrix, java.nio.ByteBuffer spheres,
             java.nio.ByteBuffer visibility, int count) {
@@ -343,6 +348,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static native long nativeCreate(long seed);
+    private static native String nativeItemLabel(int presentationIndex);
     private static native int nativeCullSpheres(float[] matrix,
             java.nio.ByteBuffer spheres, java.nio.ByteBuffer visibility, int count);
     private static native long nativeEstimateFrameInterval(long elapsedVsyncs,
