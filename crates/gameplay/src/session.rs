@@ -2,7 +2,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::entities::{EntityId, EntityKind, EntityManager, EntitySpawnError};
+use crate::entities::{EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError};
 use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
 use crate::{
     inventory::{Inventory, InventoryError},
@@ -265,6 +265,17 @@ impl GameSession {
     /// Mutable entity access is intended for authoritative spawn/despawn systems.
     pub fn entities_mut(&mut self) -> &mut EntityManager {
         &mut self.entities
+    }
+
+    /// Encodes the creature population as a versioned world-owned save payload.
+    pub fn encode_entity_state(&self) -> Result<Vec<u8>, EntitySaveError> {
+        self.entities.encode_save()
+    }
+
+    /// Replaces the live population only after the complete payload validates.
+    pub fn restore_entity_state(&mut self, bytes: &[u8]) -> Result<(), EntitySaveError> {
+        self.entities = EntityManager::decode_save(bytes)?;
+        Ok(())
     }
 
     pub fn spawn_entity(
