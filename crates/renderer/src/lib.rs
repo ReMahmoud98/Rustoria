@@ -3,7 +3,9 @@
 //! Mesh vertices use byte-sized chunk-local coordinates and RGB channels.
 //! Four vertices plus six u32 indices describe each visible quad.
 
+pub mod camera;
 pub mod frustum;
+pub use camera::view_projection_matrix;
 pub mod particles;
 pub use frustum::Frustum;
 pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
