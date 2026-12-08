@@ -1,5 +1,6 @@
 //! Portable voxel-world primitives for Rustoria.
 
+pub mod atomic_replace;
 pub mod block;
 pub mod chunk;
 pub mod chunk_codec;
