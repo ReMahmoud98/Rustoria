@@ -72,6 +72,9 @@ pub struct NativeTerrainSession {
     frame_metrics: FrameTimeWindow,
     save_queue: WorldSaveQueue,
     gameplay: GameplayController,
+    gameplay_revision: u64,
+    last_gameplay_tick: u64,
+    last_gameplay_hotbar: usize,
     metadata: WorldMetadata,
     content: BaseGameContent,
 }
@@ -81,7 +84,7 @@ pub struct NativeTerrainSession {
 pub struct NativeGameplaySaveTicket {
     snapshot: WorldSnapshot,
     chunk_revisions: Vec<(ChunkPosition, u64)>,
-    gameplay_tick: u64,
+    gameplay_revision: u64,
     committed_generation: Option<u64>,
 }
 
@@ -208,6 +211,8 @@ impl NativeTerrainSession {
         )?;
         let mut native = Self::from_runtime(runtime, config);
         native.gameplay = GameplayController::new(gameplay);
+        native.last_gameplay_tick = native.gameplay.session().tick_number();
+        native.last_gameplay_hotbar = native.gameplay.session().selected_hotbar();
         native.content = content;
         native.metadata = metadata;
         Ok(native)
@@ -242,6 +247,9 @@ impl NativeTerrainSession {
             gameplay: GameplayController::new(GameSession::new_without_world(Vec3::new(
                 8.5, 40.0, 8.5,
             ))),
+            gameplay_revision: 0,
+            last_gameplay_tick: 0,
+            last_gameplay_hotbar: 0,
             metadata,
             content,
         }
@@ -503,13 +511,24 @@ impl NativeTerrainSession {
     /// Advances Rust-owned player simulation and interactions against the same
     /// streamed world used by terrain rendering.
     pub fn gameplay_frame(&mut self, input: GameFrameInput, delta_seconds: f32) -> GameFrameReport {
-        self.gameplay.frame_with_content_world(
+        let report = self.gameplay.frame_with_content_world(
             input,
             delta_seconds,
             &mut self.runtime,
             &self.content.blocks,
             &self.content.items,
-        )
+        );
+        // Fixed-step ticks capture pose/survival changes; interaction and hotbar
+        // comparisons capture persistent UI actions while simulation is paused.
+        if report.tick_number != self.last_gameplay_tick
+            || report.interaction.is_some()
+            || report.selected_hotbar != self.last_gameplay_hotbar
+        {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        self.last_gameplay_tick = report.tick_number;
+        self.last_gameplay_hotbar = report.selected_hotbar;
+        report
     }
 
     /// Returns nine crafting-grid [item index, count] pairs plus recipe output.
@@ -539,52 +558,80 @@ impl NativeTerrainSession {
         grid_slot: usize,
         amount: u16,
     ) -> bool {
-        self.gameplay
+        let changed = self.gameplay
             .session_mut()
             .move_inventory_to_crafting(inventory_slot, grid_slot, amount, &self.content.items)
-            .is_ok()
+            .is_ok();
+        if changed {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        changed
     }
 
     pub fn return_crafting_slot(&mut self, grid_slot: usize) -> bool {
-        self.gameplay
+        let changed = self.gameplay
             .session_mut()
             .return_crafting_to_inventory(grid_slot, &self.content.items)
-            .is_ok()
+            .is_ok();
+        if changed {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        changed
     }
 
     pub fn return_all_crafting(&mut self) -> bool {
-        self.gameplay
+        let changed = self.gameplay
             .session_mut()
             .return_all_crafting_to_inventory(&self.content.items)
-            .is_ok()
+            .is_ok();
+        if changed {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        changed
     }
 
     pub fn craft_one(&mut self) -> bool {
-        self.gameplay
+        let changed = self.gameplay
             .session_mut()
             .craft_one(&self.content.items)
-            .is_ok()
+            .is_ok();
+        if changed {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        changed
     }
 
     pub fn move_inventory_stack(&mut self, from: usize, to: usize) -> u16 {
-        self.gameplay
+        let moved = self.gameplay
             .session_mut()
             .move_inventory_stack(from, to, &self.content.items)
-            .unwrap_or(0)
+            .unwrap_or(0);
+        if moved > 0 {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        moved
     }
 
     pub fn split_inventory_stack(&mut self, from: usize, to: usize, amount: u16) -> bool {
-        self.gameplay
+        let changed = self.gameplay
             .session_mut()
             .split_inventory_stack(from, to, amount, &self.content.items)
-            .is_ok()
+            .is_ok();
+        if changed {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        changed
     }
 
     pub fn swap_inventory_slots(&mut self, first: usize, second: usize) -> bool {
-        self.gameplay
+        let changed = self.gameplay
             .session_mut()
             .swap_inventory_slots(first, second)
-            .is_ok()
+            .is_ok();
+        if changed {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        changed
     }
 
     /// Builds a complete world/player snapshot using stable chunk and item keys.
@@ -621,7 +668,7 @@ impl NativeTerrainSession {
         Ok(NativeGameplaySaveTicket {
             snapshot,
             chunk_revisions,
-            gameplay_tick: self.gameplay.session().tick_number(),
+            gameplay_revision: self.gameplay_revision,
             committed_generation: None,
         })
     }
@@ -639,7 +686,7 @@ impl NativeTerrainSession {
         for (position, revision) in ticket.chunk_revisions {
             self.runtime.mark_chunk_saved(position, revision);
         }
-        Some(self.gameplay.session().tick_number() != ticket.gameplay_tick)
+        Some(self.gameplay_revision != ticket.gameplay_revision)
     }
 
     pub fn commit_gameplay_save_snapshot<S: GenerationWorldStorage>(
