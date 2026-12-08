@@ -164,7 +164,7 @@ impl ContentInventory {
 
     /// Returns remaining durability for a registered tool in a slot.
     pub fn tool_durability(&self, slot: usize) -> Option<u16> {
-        let stack = self.slots.get(slot)?.as_ref()?;
+        self.slots.get(slot)?.as_ref()?;
         (self.tool_durability[slot] > 0).then_some(self.tool_durability[slot])
     }
 
@@ -204,8 +204,14 @@ impl ContentInventory {
         durability: u16,
         registry: &ItemRegistry,
     ) -> Result<(), ItemRegistryError> {
-        let stack = self.slots.get(slot).and_then(Option::as_ref).ok_or(ItemRegistryError::EmptySlot)?;
-        let tool = registry.tool(&stack.item).ok_or(ItemRegistryError::InvalidTool)?;
+        let stack = self
+            .slots
+            .get(slot)
+            .and_then(Option::as_ref)
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        let tool = registry
+            .tool(&stack.item)
+            .ok_or(ItemRegistryError::InvalidTool)?;
         if durability == 0 || durability > tool.max_durability {
             return Err(ItemRegistryError::InvalidStack);
         }
