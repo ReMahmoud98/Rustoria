@@ -13,7 +13,7 @@ pub const CRAFTING_GRID_COLUMNS: usize = 3;
 
 /// Canonical Android HUD layout metrics in dp, exported as a stable ordered
 /// array through JNI. Android converts dp to pixels and creates native views.
-pub const HUD_LAYOUT_METRICS: [i32; 33] = [
+pub const HUD_LAYOUT_METRICS: [i32; 32] = [
     68,  // action control size
     20,  // jump control outer margin
     100, // mine control right margin
