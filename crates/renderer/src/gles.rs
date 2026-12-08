@@ -267,7 +267,7 @@ pub fn draw_terrain_commands(
 ) -> Option<usize> {
     use crate::{build_target_outline, GLES_DRAW_RECORD_BYTES, PACKED_COLOR_COMPONENTS,
         PACKED_COLOR_OFFSET, PACKED_POSITION_COMPONENTS, PACKED_POSITION_OFFSET,
-        PACKED_VERTEX_STRIDE, TARGET_OUTLINE_VERTEX_COUNT};
+        PACKED_VERTEX_STRIDE};
 
     if program <= 0
         || position_location < 0
@@ -357,7 +357,7 @@ pub fn draw_terrain_commands(
                     );
                     glLineWidth(2.0);
                     glDepthFunc(GL_LEQUAL);
-                    glDrawArrays(GL_LINES, 0, TARGET_OUTLINE_VERTEX_COUNT as i32);
+                    glDrawArrays(GL_LINES, 0, crate::target_outline::TARGET_OUTLINE_VERTEX_COUNT as i32);
                     glDepthFunc(GL_LESS);
                     draw_calls += 1;
                 }

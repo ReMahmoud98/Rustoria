@@ -39,17 +39,6 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     /** Updates the reusable view-projection array using Rust camera math. */
 
-    /** Writes Rust-generated target-outline vertices and returns the packed byte count. */
-    static int buildTargetOutline(int blockX, int blockY, int blockZ,
-            int[] chunkOut, java.nio.ByteBuffer output) {
-        if (chunkOut == null || chunkOut.length < 2 || output == null
-                || !output.isDirect() || output.isReadOnly()
-                || output.position() != 0 || output.capacity() < TARGET_OUTLINE_BYTES) {
-            return 0;
-        }
-        return nativeBuildTargetOutline(blockX, blockY, blockZ, chunkOut, output);
-    }
-
     static boolean updateCameraMatrix(float[] pose, int width, int height, float[] output) {
         if (pose == null || pose.length < 5 || output == null || output.length < 16) {
             throw new IllegalArgumentException("invalid camera matrix buffers");
@@ -534,8 +523,6 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static native String nativeAtomicReplace(WorldDocumentStorage storage, String logicalName, byte[] bytes);
     static native String nativeRecoverDocument(WorldDocumentStorage storage, String logicalName);
     static native boolean nativeIsValidWorldId(String worldId);
-    private static native int nativeBuildTargetOutline(int blockX, int blockY, int blockZ,
-            int[] chunkOut, java.nio.ByteBuffer output);
     private static native boolean nativeCameraMatrix(float[] pose, int width, int height, float[] output);
     private static native int nativeBuildDrawCommands(float[] matrix,
             java.nio.ByteBuffer candidates, java.nio.ByteBuffer output, int count, int[] statsOut);
