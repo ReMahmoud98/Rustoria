@@ -995,6 +995,7 @@ mod tests {
         let first_id = duplicate[ENTITY_SAVE_HEADER_SIZE..ENTITY_SAVE_HEADER_SIZE + 8].to_vec();
         let second_id = ENTITY_SAVE_HEADER_SIZE + ENTITY_SAVE_ENTRY_SIZE;
         duplicate[second_id..second_id + 8].copy_from_slice(&first_id);
+        refresh_entity_save_checksum(&mut duplicate);
         assert_eq!(
             EntityManager::decode_save(&duplicate).err(),
             Some(EntitySaveError::DuplicateEntityId)
@@ -1002,6 +1003,7 @@ mod tests {
 
         let mut stale_next_id = encoded;
         stale_next_id[16..24].copy_from_slice(&1u64.to_le_bytes());
+        refresh_entity_save_checksum(&mut stale_next_id);
         assert_eq!(
             EntityManager::decode_save(&stale_next_id).err(),
             Some(EntitySaveError::InvalidIdSpace)
