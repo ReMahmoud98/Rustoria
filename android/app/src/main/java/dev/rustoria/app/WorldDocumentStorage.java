@@ -10,11 +10,7 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * SAF-backed storage for one Rustoria world.
@@ -37,10 +33,6 @@ final class WorldDocumentStorage {
             new java.util.concurrent.locks.ReentrantLock();
     private static final String DIR_MIME = DocumentsContract.Document.MIME_TYPE_DIR;
     private static final String FILE_MIME = "application/octet-stream";
-    // Keep provider listings and the JNI coordinate array bounded on low-memory devices.
-    private static final int MAX_WORLD_CHUNKS = 1_024;
-    private static final Pattern CHUNK_NAME =
-            Pattern.compile("chunk_(-?\\d+)_(-?\\d+)\\.rstc");
 
     private final ContentResolver resolver;
     private final Uri treeUri;
@@ -238,49 +230,49 @@ final class WorldDocumentStorage {
     List<int[]> listChunks() throws IOException {
         WORLD_TRANSACTION_LOCK.lock();
         try {
-            List<int[]> result = new ArrayList<>();
-            Set<Long> seenCoordinates = new HashSet<>();
+            ArrayList<String> names = new ArrayList<>();
+            int maximumEntries = NativeTerrainBridge.nativeMaxLegacyChunkListingEntries();
+            if (maximumEntries <= 0) {
+                throw new IOException("Rust legacy chunk listing limit is unavailable.");
+            }
             Uri children = childrenUri(worldDirectory);
             String[] projection = {
-                    DocumentsContract.Document.COLUMN_DISPLAY_NAME
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
             };
             try (Cursor cursor = resolver.query(children, projection, null, null, null)) {
                 if (cursor == null) throw new IOException("Storage provider returned no world listing.");
                 int nameColumn = cursor.getColumnIndexOrThrow(
                         DocumentsContract.Document.COLUMN_DISPLAY_NAME);
+                int mimeColumn = cursor.getColumnIndexOrThrow(
+                        DocumentsContract.Document.COLUMN_MIME_TYPE);
                 while (cursor.moveToNext()) {
                     String displayName = cursor.getString(nameColumn);
                     if (displayName == null) {
-                        throw new IOException("Storage provider returned a chunk entry without a display name.");
+                        throw new IOException("Storage provider returned a child without a display name.");
                     }
-                    Matcher matcher = CHUNK_NAME.matcher(displayName);
-                    if (matcher.matches()) {
-                        final int x;
-                        final int z;
-                        try {
-                            x = Integer.parseInt(matcher.group(1));
-                            z = Integer.parseInt(matcher.group(2));
-                        } catch (NumberFormatException error) {
-                            throw new IOException("Chunk filename contains coordinates outside the supported range: "
-                                    + displayName, error);
-                        }
-                        long key = ((long) x << 32) ^ (z & 0xffff_ffffL);
-                        if (!seenCoordinates.add(key)) {
-                            throw new IOException("Duplicate chunk coordinates found in world storage: "
-                                    + x + ", " + z);
-                        }
-                        if (result.size() >= MAX_WORLD_CHUNKS) {
-                            throw new IOException("World contains more than the supported "
-                                    + MAX_WORLD_CHUNKS + " chunk files.");
-                        }
-                        result.add(new int[] {x, z});
+                    if (DIRECTORY_MIME.equals(cursor.getString(mimeColumn))
+                            || !displayName.startsWith("chunk_")) {
+                        continue;
                     }
+                    if (names.size() >= maximumEntries) {
+                        throw new IOException("World contains more than the supported legacy chunk files.");
+                    }
+                    names.add(displayName);
                 }
             } catch (SecurityException error) {
                 throw new IOException("Permission to list this world was revoked.", error);
             }
+            int[] coordinates = NativeTerrainBridge.nativeLegacyChunkCoordinates(
+                    names.toArray(new String[0]));
+            if (coordinates == null || coordinates.length % 2 != 0) {
+                throw new IOException("Legacy chunk filenames are duplicated or invalid.");
+            }
+            List<int[]> result = new ArrayList<>(coordinates.length / 2);
+            for (int index = 0; index < coordinates.length; index += 2) {
+                result.add(new int[] {coordinates[index], coordinates[index + 1]});
+            }
             return result;
-        
         } finally {
             WORLD_TRANSACTION_LOCK.unlock();
         }
