@@ -1135,6 +1135,28 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy(
     }
 }
 
+/// Returns renderer-owned GPU residency limits to the thin GLES adapter.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGpuLimits(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jintArray {
+    let values = [
+        MAX_GPU_MESH_BYTES as jint,
+        MAX_GPU_RESIDENT_CHUNKS as jint,
+        rustoria_renderer::MAX_RETIRED_GPU_BUFFERS as jint,
+        MAX_PACKED_MESH_BYTES_PER_CHUNK as jint,
+    ];
+    let Ok(output) = env.new_int_array(values.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&output, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
+    output.into_raw()
+}
+
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
@@ -1533,6 +1555,143 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseMe
         return 0;
     };
     session.release_mesh_upload(ChunkPosition { x, z }) as jni::sys::jboolean
+}
+
+/// Tests whether Rust's GPU budget can stage a complete mesh replacement.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCanReserveGpuUpload(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, x: jint, z: jint, bytes: jint,
+) -> jni::sys::jboolean {
+    let Ok(bytes) = usize::try_from(bytes) else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.can_reserve_gpu_upload(ChunkPosition { x, z }, bytes) as jni::sys::jboolean
+}
+
+/// Reserves GPU bytes before asking GLES to allocate a new buffer.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReserveGpuUpload(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, x: jint, z: jint, bytes: jint,
+) -> jni::sys::jboolean {
+    let Ok(bytes) = usize::try_from(bytes) else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.reserve_gpu_upload(ChunkPosition { x, z }, bytes) as jni::sys::jboolean
+}
+
+/// Cancels a staged allocation and preserves its charge when GLES deletion failed.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCancelGpuUpload(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, x: jint, z: jint,
+    staged_buffer_deleted: jni::sys::jboolean,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.cancel_gpu_upload(ChunkPosition { x, z }, staged_buffer_deleted != 0) as jni::sys::jboolean
+}
+
+/// Releases an active VBO after the GLES deletion attempt.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseGpuBuffer(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, x: jint, z: jint,
+    buffer_deleted: jni::sys::jboolean,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.release_gpu_buffer(ChunkPosition { x, z }, buffer_deleted != 0) as jni::sys::jboolean
+}
+
+/// Charges an old buffer whose deletion failed after a successful replacement.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeRecordRetiredGpuBytes(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, bytes: jint,
+) -> jni::sys::jboolean {
+    let Ok(bytes) = usize::try_from(bytes) else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.record_retired_gpu_bytes(bytes) as jni::sys::jboolean
+}
+
+/// Releases a retired buffer charge after a successful GLES deletion retry.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseRetiredGpuBytes(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, bytes: jint,
+) -> jni::sys::jboolean {
+    let Ok(bytes) = usize::try_from(bytes) else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.release_retired_gpu_bytes(bytes) as jni::sys::jboolean
+}
+
+/// Returns the least-recently-used Rust-tracked resident, excluding a protected key.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeOldestGpuChunk(
+    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+    protected_x: jint, protected_z: jint, position_out: jintArray,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else { return -1; };
+    if position_out.is_null() { return -1; }
+    let output = unsafe { JIntArray::from_raw(position_out) };
+    if env.get_array_length(&output).unwrap_or(0) < 2 { return -1; }
+    let Ok(session) = (unsafe { &*pointer }).lock() else { return -1; };
+    let Some(position) = session.oldest_gpu_chunk(ChunkPosition { x: protected_x, z: protected_z }) else {
+        return 0;
+    };
+    if env.set_int_array_region(&output, 0, &[position.x, position.z]).is_err() {
+        return -1;
+    }
+    1
+}
+
+/// Updates the Rust LRU clock for a chunk that was actually drawn.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMarkGpuChunkUsed(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, x: jint, z: jint, frame: jni::sys::jlong,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.mark_gpu_chunk_used(ChunkPosition { x, z }, frame.max(0) as u64) as jni::sys::jboolean
+}
+
+/// Returns [active bytes, reserved bytes, retired bytes, residents, pending, retired count].
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGpuMemoryStats(
+    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+) -> jintArray {
+    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
+    let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let stats = session.gpu_memory_stats();
+    let values = [
+        stats.active_bytes.min(i32::MAX as usize) as jint,
+        stats.reserved_bytes.min(i32::MAX as usize) as jint,
+        stats.retired_bytes.min(i32::MAX as usize) as jint,
+        stats.resident_buffers as jint,
+        stats.pending_uploads as jint,
+        stats.retired_buffers as jint,
+    ];
+    let Ok(output) = env.new_int_array(values.len() as jint) else { return std::ptr::null_mut(); };
+    if env.set_int_array_region(&output, 0, &values).is_err() { return std::ptr::null_mut(); }
+    output.into_raw()
+}
+
+/// Clears GPU handles/accounting after the current EGL context has been discarded.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeResetGpuContext(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+) {
+    let Some(pointer) = native_session_ptr(handle) else { return; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return; };
+    session.reset_gpu_context();
 }
 
 #[cfg(target_os = "android")]
