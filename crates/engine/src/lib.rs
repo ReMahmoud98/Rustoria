@@ -2178,7 +2178,8 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeFormatHud
     let Some(labels) = ui_presentation::format_hud_labels(&values) else {
         return std::ptr::null_mut();
     };
-    let Ok(output) = env.new_object_array(labels.len() as jint, "java/lang/String", JObject::null())
+    let Ok(output) =
+        env.new_object_array(labels.len() as jint, "java/lang/String", JObject::null())
     else {
         return std::ptr::null_mut();
     };
@@ -2186,7 +2187,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeFormatHud
         let Ok(value) = env.new_string(label) else {
             return std::ptr::null_mut();
         };
-        if env.set_object_array_element(&output, index as jint, value).is_err() {
+        if env
+            .set_object_array_element(&output, index as jint, value)
+            .is_err()
+        {
             return std::ptr::null_mut();
         }
     }
