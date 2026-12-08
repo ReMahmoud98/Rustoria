@@ -308,6 +308,22 @@ public final class WorldDocumentStorageInstrumentedTest {
     }
 
     @Test
+    public void backupRecoveryRejectsCopyProviderThatLeavesBackupBehind() throws Exception {
+        byte[] saved = metadataBytes(151);
+        storage.writeMetadata(saved);
+        Uri target = findWorldChild("world.rstw");
+        assertNotNull(DocumentsContract.renameDocument(
+                context.getContentResolver(), target, "world.rstw.bak"));
+        TestDocumentsProvider.setFailure(context, "test-copy-backup-recovery", true);
+
+        assertAmbiguousRecoveryPairRejected();
+        Set<String> names = listWorldDocumentNames();
+        assertTrue(names.contains("world.rstw"));
+        assertTrue(names.contains("world.rstw.bak"));
+        TestDocumentsProvider.setFailure(context, "test-copy-backup-recovery", false);
+    }
+
+    @Test
     public void staleTemporaryDocumentIsRemovedBeforeNextAtomicWrite() throws Exception {
         Uri worldDirectory = findWorldDirectory();
         Uri parent = DocumentsContract.buildDocumentUriUsingTree(
@@ -349,7 +365,7 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     private Uri findWorldDirectory() throws Exception {
         Uri rootChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
-                treeUri, TestDocumentsProvider.ROOT_ID);
+                treeUri, DocumentsContract.getTreeDocumentId(treeUri));
         Uri rustoria = findChild(rootChildren, "Rustoria");
         Uri worldsChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, DocumentsContract.getDocumentId(rustoria));
@@ -361,7 +377,7 @@ public final class WorldDocumentStorageInstrumentedTest {
 
     private Set<String> listWorldDocumentNames() throws Exception {
         Uri rootChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
-                treeUri, TestDocumentsProvider.ROOT_ID);
+                treeUri, DocumentsContract.getTreeDocumentId(treeUri));
         Uri rustoria = findChild(rootChildren, "Rustoria");
         Uri worldsChildren = DocumentsContract.buildChildDocumentsUriUsingTree(
                 treeUri, DocumentsContract.getDocumentId(rustoria));
@@ -383,6 +399,27 @@ public final class WorldDocumentStorageInstrumentedTest {
             while (cursor.moveToNext()) names.add(cursor.getString(nameColumn));
         }
         return names;
+    }
+
+
+    private static byte[] filledBytes(int length, int seed) {
+        byte[] bytes = new byte[length];
+        for (int index = 0; index < bytes.length; index++) {
+            bytes[index] = (byte) (seed + index);
+        }
+        return bytes;
+    }
+
+    private static byte[] metadataBytes(int seed) {
+        return filledBytes(19, seed);
+    }
+
+    private static byte[] chunkBytes(int seed) {
+        return filledBytes(18 + 16 * 64 * 16 * 2, seed);
+    }
+
+    private static byte[] manifestBytes(int seed) {
+        return filledBytes(28 + 8, seed);
     }
 
     private Uri findChild(Uri childrenUri, String expectedName) throws Exception {
