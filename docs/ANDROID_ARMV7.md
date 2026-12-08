@@ -19,13 +19,7 @@ shared library (`cdylib`). On Android it exports the
 `rustoria_android_smoke_value` C ABI marker and the JNI entry point
 `Java_dev_rustoria_app_MainActivity_nativeSmoke`.
 
-The Android app has a Rustoria-branded landing/status screen and vector launcher
-icon. A separate GLES2 terrain preview is driven by the Rust `NativeTerrainSession`:
-Rust performs terrain generation, streaming, meshing, packed vertex preparation,
-and adaptive work scheduling; Android performs the context-bound GLES2 calls.
-The preview is still not a playable game or completed main menu because it uses
-a temporary seeded session and lacks world selection, player camera controls,
-block interaction, and the gameplay save/resume lifecycle.
+The Android app has a Rustoria-branded diagnostic landing/status screen, SAF world catalogue, and a separate GLES2 gameplay prototype driven by the Rust `NativeTerrainSession`. Rust owns terrain generation, streaming, meshing, player movement/look, targeting, mining/placement, HUD/inventory/crafting state, stable world/player snapshot construction, and adaptive work scheduling; Android forwards platform input/surface events, performs GLES2 API calls, and executes SAF document operations. The prototype has touch controls and background save tickets, but remains visually provisional and is not a finished main-menu/gameplay product. Lifecycle, provider behavior, full emulator instrumentation, and physical ARMv7 save/reopen/performance acceptance remain outstanding.
 
 GitHub Actions run
 [47877318249](https://github.com/ReMahmoud98/Rustoria/actions/runs/47877318249)
