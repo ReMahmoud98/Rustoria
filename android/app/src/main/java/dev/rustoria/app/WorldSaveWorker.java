@@ -58,6 +58,29 @@ final class WorldSaveWorker implements AutoCloseable {
         }
     }
 
+    /** Enqueues an immutable built-in gameplay snapshot for background SAF commit. */
+    boolean submitGameplay(
+            long ticket,
+            WorldDocumentStorage storage,
+            Completion completion) {
+        if (ticket <= 0L || storage == null || completion == null) return false;
+        try {
+            executor.execute(() -> {
+                boolean succeeded = false;
+                try {
+                    succeeded = NativeTerrainBridge.commitGameplaySaveSnapshot(ticket, storage);
+                } catch (RuntimeException | LinkageError ignored) {
+                    // The previous manifest remains authoritative; owner-thread completion
+                    // frees the ticket without acknowledging any chunk revisions.
+                }
+                completion.onComplete(ticket, succeeded);
+            });
+            return true;
+        } catch (RejectedExecutionException rejected) {
+            return false;
+        }
+    }
+
     /** Stops accepting work but lets any active atomic save finish normally. */
     @Override
     public void close() {
