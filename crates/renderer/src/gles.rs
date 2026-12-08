@@ -100,10 +100,10 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
                 }
             };
 
-        let position_name = CString::new("aPosition").ok()?;
-        let color_name = CString::new("aColor").ok()?;
-        let matrix_name = CString::new("uMvp").ok()?;
-        let chunk_offset_name = CString::new("uChunkOffset").ok()?;
+        let position_name = CString::new(super::shaders::TERRAIN_POSITION_ATTRIBUTE).ok()?;
+        let color_name = CString::new(super::shaders::TERRAIN_COLOR_ATTRIBUTE).ok()?;
+        let matrix_name = CString::new(super::shaders::TERRAIN_MVP_UNIFORM).ok()?;
+        let chunk_offset_name = CString::new(super::shaders::TERRAIN_CHUNK_OFFSET_UNIFORM).ok()?;
 
         let program = glCreateProgram();
         if program == 0 {
@@ -114,8 +114,16 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
 
         glAttachShader(program, vertex);
         glAttachShader(program, fragment);
-        glBindAttribLocation(program, 0, position_name.as_ptr().cast::<i8>());
-        glBindAttribLocation(program, 1, color_name.as_ptr().cast::<i8>());
+        glBindAttribLocation(
+            program,
+            super::shaders::TERRAIN_POSITION_ATTRIBUTE_LOCATION,
+            position_name.as_ptr().cast::<i8>(),
+        );
+        glBindAttribLocation(
+            program,
+            super::shaders::TERRAIN_COLOR_ATTRIBUTE_LOCATION,
+            color_name.as_ptr().cast::<i8>(),
+        );
         glLinkProgram(program);
         glDeleteShader(vertex);
         glDeleteShader(fragment);
@@ -355,7 +363,7 @@ pub fn draw_terrain_commands(
                         outline.chunk_x as f32,
                         outline.chunk_z as f32,
                     );
-                    glLineWidth(2.0);
+                    glLineWidth(super::shaders::TARGET_OUTLINE_LINE_WIDTH);
                     glDepthFunc(GL_LEQUAL);
                     glDrawArrays(
                         GL_LINES,
