@@ -56,12 +56,24 @@ mod tests {
         let vertex = terrain_shader_source(0).unwrap();
         let fragment = terrain_shader_source(1).unwrap();
 
-        for required in ["aPosition", "aColor", "uMvp", "uChunkOffset", "gl_Position"] {
+        for required in [
+            TERRAIN_POSITION_ATTRIBUTE,
+            TERRAIN_COLOR_ATTRIBUTE,
+            TERRAIN_MVP_UNIFORM,
+            TERRAIN_CHUNK_OFFSET_UNIFORM,
+            "gl_Position",
+        ] {
             assert!(
                 vertex.contains(required),
                 "missing vertex symbol: {required}"
             );
         }
+        assert_ne!(
+            TERRAIN_POSITION_ATTRIBUTE_LOCATION,
+            TERRAIN_COLOR_ATTRIBUTE_LOCATION
+        );
+        assert!(TARGET_OUTLINE_LINE_WIDTH.is_finite());
+        assert!(TARGET_OUTLINE_LINE_WIDTH > 0.0);
         assert!(fragment.contains("precision mediump float"));
         assert!(fragment.contains("gl_FragColor"));
         assert!(fragment.contains("varying vec3 vColor"));
