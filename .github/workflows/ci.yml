@@ -264,7 +264,6 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeGpuMemoryStats
             Java_dev_rustoria_app_NativeTerrainBridge_nativeResetGpuContext
             Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDrawCommands
-            Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildTargetOutline
             Java_dev_rustoria_app_NativeTerrainBridge_nativeEstimateFrameInterval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeRecordFrameInterval
             Java_dev_rustoria_app_NativeTerrainBridge_nativeFrameMetrics
