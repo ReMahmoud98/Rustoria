@@ -366,3 +366,6 @@ Detailed findings and remaining risks: `docs/MAINLINE_AUDIT_2026-12-08.md`.
 - [x] Moved world manifest/metadata/chunk/player logical filename validation and min/max file-size bounds into `crates/world/src/storage_policy.rs`.
 - [x] Connected Android SAF read/write checks through JNI and added Rust boundary tests plus JVM packed-bound decoding tests.
 - [ ] Move legacy chunk coordinate parsing and provider listing cap from Java into Rust.
+
+
+- [x] Moved legacy chunk filename parsing, signed-coordinate validation, sorting, duplicate detection and listing bounds into Rust; Android SAF now only enumerates and forwards bounded candidate names.
