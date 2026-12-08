@@ -135,7 +135,6 @@ pub fn delete_terrain_program(program: i32) -> bool {
     true
 }
 
-
 /// Generates and allocates one dynamic array buffer. If allocation fails after
 /// generation, the returned name is preserved so the caller can retire/delete it.
 pub fn create_array_buffer(size: usize, data: Option<*const c_void>) -> (i32, bool) {

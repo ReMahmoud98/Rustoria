@@ -2148,8 +2148,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateArr
         }
         Some(address.cast_const().cast::<std::ffi::c_void>())
     };
-    let (buffer, succeeded) =
-        rustoria_renderer::gles::create_array_buffer(size as usize, data_ptr);
+    let (buffer, succeeded) = rustoria_renderer::gles::create_array_buffer(size as usize, data_ptr);
     let result = [buffer, succeeded as jint];
     match env.new_int_array(2) {
         Ok(array) => {
@@ -2227,7 +2226,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDeleteArr
     let Ok(length) = env.get_array_length(&buffers) else {
         return 0;
     };
-    if length <= 0 || length as usize > rustoria_renderer::MAX_RETIRED_GPU_BUFFERS + rustoria_renderer::MAX_GPU_RESIDENT_CHUNKS + 1 {
+    if length <= 0
+        || length as usize
+            > rustoria_renderer::MAX_RETIRED_GPU_BUFFERS
+                + rustoria_renderer::MAX_GPU_RESIDENT_CHUNKS
+                + 1
+    {
         return 0;
     }
     let mut names = vec![0_i32; length as usize];
