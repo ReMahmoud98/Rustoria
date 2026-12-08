@@ -22,6 +22,20 @@ public final class NativeTerrainBridge implements AutoCloseable {
         if (handle == 0L) throw new IllegalStateException("Could not create native terrain session");
     }
 
+    /**
+     * Opens the selected world through Android SAF. Existing committed saves
+     * are loaded by Rust; an empty world folder starts a new unsaved session.
+     * Invalid existing saves fail instead of being replaced.
+     */
+    public NativeTerrainBridge(WorldDocumentStorage storage, long seed) {
+        if (storage == null) throw new IllegalArgumentException("storage must not be null");
+        handle = nativeCreateFromStorage(storage, seed);
+        if (handle == 0L) {
+            throw new IllegalStateException(
+                    "Could not open or initialize the Rust world session. Existing saves were not replaced.");
+        }
+    }
+
     /** Advances bounded terrain streaming and returns Rust's mesh-upload allowance. */
     public synchronized int tick(int centerChunkX, int centerChunkZ,
             long frameIntervalNanos, long targetFrameNanos) {
@@ -181,6 +195,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static native long nativeCreate(long seed);
+    private static native long nativeCreateFromStorage(WorldDocumentStorage storage, long seed);
     private static native void nativeDestroy(long handle);
     private static native boolean nativeSetPlayerViewRotation(long handle, float yawDegrees, float pitchDegrees);
     private static native float[] nativePlayerPose(long handle);
