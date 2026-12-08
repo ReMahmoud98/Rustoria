@@ -389,6 +389,74 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeLegacyChu
     output.into_raw()
 }
 
+/// Returns the maximum number of provider entries accepted by generation cleanup.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMaxGenerationCleanupFiles(
+    _env: JNIEnv,
+    _class: JClass,
+) -> jint {
+    rustoria_world::MAX_GENERATION_CLEANUP_FILES as jint
+}
+
+/// Chooses obsolete generation files in Rust, preserving the committed and previous generation.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeObsoleteGenerationFiles(
+    mut env: JNIEnv,
+    _class: JClass,
+    names: JObjectArray,
+    committed_generation: jni::sys::jlong,
+) -> JObjectArray {
+    if names.is_null() || committed_generation <= 0 {
+        return std::ptr::null_mut();
+    }
+    let Ok(length) = env.get_array_length(&names) else {
+        return std::ptr::null_mut();
+    };
+    if length < 0 || length as usize > rustoria_world::MAX_GENERATION_CLEANUP_FILES {
+        return std::ptr::null_mut();
+    }
+    let mut values = Vec::with_capacity(length as usize);
+    for index in 0..length {
+        let Ok(object) = env.get_object_array_element(&names, index) else {
+            return std::ptr::null_mut();
+        };
+        if object.is_null() {
+            continue;
+        }
+        let value = JString::from(object);
+        let Ok(value) = env.get_string(&value) else {
+            return std::ptr::null_mut();
+        };
+        values.push(value.to_string_lossy().into_owned());
+    }
+    let Ok(obsolete) =
+        rustoria_world::obsolete_generation_files(values, committed_generation as u64)
+    else {
+        return std::ptr::null_mut();
+    };
+    let Ok(output) = env.new_object_array(
+        obsolete.len() as jint,
+        "java/lang/String",
+        JObject::null(),
+    ) else {
+        return std::ptr::null_mut();
+    };
+    for (index, name) in obsolete.iter().enumerate() {
+        let Ok(value) = env.new_string(name) else {
+            return std::ptr::null_mut();
+        };
+        if env
+            .set_object_array_element(&output, index as jint, value)
+            .is_err()
+        {
+            return std::ptr::null_mut();
+        }
+    }
+    output.into_raw()
+}
+
 /// Returns Rust-owned minimum/maximum byte bounds for a logical world storage file.
 #[cfg(target_os = "android")]
 #[no_mangle]
