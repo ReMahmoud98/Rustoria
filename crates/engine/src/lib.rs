@@ -240,12 +240,14 @@ mod preview_tests {
         assert_eq!(vertices.len() % rustoria_renderer::PACKED_VERTEX_STRIDE, 0);
         assert!(vertices.len() <= 1_500_000);
         // X/Z occupy the 3×3 window and Y remains within the chunk height.
-        assert!(vertices.chunks_exact(rustoria_renderer::PACKED_VERTEX_STRIDE).all(|v| {
-            let x = u16::from_ne_bytes([v[0] as u8, v[1] as u8]);
-            let y = u16::from_ne_bytes([v[2] as u8, v[3] as u8]);
-            let z = u16::from_ne_bytes([v[4] as u8, v[5] as u8]);
-            (0..=48).contains(&x) && (0..=256).contains(&y) && (0..=48).contains(&z)
-        }));
+        assert!(vertices
+            .chunks_exact(rustoria_renderer::PACKED_VERTEX_STRIDE)
+            .all(|v| {
+                let x = u16::from_ne_bytes([v[0] as u8, v[1] as u8]);
+                let y = u16::from_ne_bytes([v[2] as u8, v[3] as u8]);
+                let z = u16::from_ne_bytes([v[4] as u8, v[5] as u8]);
+                (0..=48).contains(&x) && (0..=256).contains(&y) && (0..=48).contains(&z)
+            }));
     }
 
     #[test]

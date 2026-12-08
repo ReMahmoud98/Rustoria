@@ -399,7 +399,11 @@ impl TerrainRuntime {
         let Some(mesh) = self.meshes.get(&position) else {
             return false;
         };
-        let Some(required) = mesh.indices.len().checked_mul(rustoria_renderer::PACKED_VERTEX_STRIDE) else {
+        let Some(required) = mesh
+            .indices
+            .len()
+            .checked_mul(rustoria_renderer::PACKED_VERTEX_STRIDE)
+        else {
             return false;
         };
         if required == 0 || required > MAX_PACKED_MESH_BYTES_PER_CHUNK {
@@ -431,7 +435,10 @@ impl TerrainRuntime {
         output: &mut [u8],
     ) -> Option<usize> {
         let mesh = self.meshes.get(&position)?;
-        let required = mesh.indices.len().checked_mul(rustoria_renderer::PACKED_VERTEX_STRIDE)?;
+        let required = mesh
+            .indices
+            .len()
+            .checked_mul(rustoria_renderer::PACKED_VERTEX_STRIDE)?;
         if required == 0 || required > MAX_PACKED_MESH_BYTES_PER_CHUNK || required > output.len() {
             return None;
         }
@@ -440,7 +447,8 @@ impl TerrainRuntime {
             let vertex = mesh.vertices.get(index as usize)?;
             let offset = vertex_index * rustoria_renderer::PACKED_VERTEX_STRIDE;
             for (axis, coordinate) in vertex.position.iter().enumerate() {
-                let coordinate_offset = offset + rustoria_renderer::PACKED_POSITION_OFFSET + axis * 2;
+                let coordinate_offset =
+                    offset + rustoria_renderer::PACKED_POSITION_OFFSET + axis * 2;
                 output[coordinate_offset..coordinate_offset + 2]
                     .copy_from_slice(&coordinate.to_ne_bytes());
             }
@@ -1133,7 +1141,8 @@ mod tests {
     fn packed_mesh_upload_rejects_payloads_over_the_shared_limit() {
         let mut runtime = TerrainRuntime::new(41, compact_config(), 1);
         let position = ChunkPosition::default();
-        let vertex_count = MAX_PACKED_MESH_BYTES_PER_CHUNK / rustoria_renderer::PACKED_VERTEX_STRIDE + 1;
+        let vertex_count =
+            MAX_PACKED_MESH_BYTES_PER_CHUNK / rustoria_renderer::PACKED_VERTEX_STRIDE + 1;
         let vertex = rustoria_renderer::PackedMeshVertex {
             position: [0, 0, 0],
             color: [255, 255, 255],
