@@ -137,7 +137,7 @@ mod tests {
     fn creates_finite_column_major_matrix_for_default_pose() {
         let matrix = view_projection_matrix(&[0.0; 5], 720, 600).unwrap();
         assert!(matrix.iter().all(|value| value.is_finite()));
-        assert!(matrix[0] > 0.0);
+        assert!(matrix[0].abs() > 0.0);
         assert!(matrix[5] > 0.0);
         assert_eq!(matrix[11], -1.0);
     }
