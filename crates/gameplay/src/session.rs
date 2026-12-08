@@ -275,6 +275,44 @@ impl GameSession {
         self.entities.spawn(kind, position)
     }
 
+    pub fn try_spawn_natural_entity(
+        &mut self,
+        kind: EntityKind,
+        position: Vec3,
+        light_level: u8,
+        chunk_loaded: bool,
+    ) -> Result<Option<EntityId>, EntitySpawnError> {
+        self.entities.try_spawn_natural(
+            kind,
+            position,
+            self.player,
+            self.difficulty,
+            light_level,
+            chunk_loaded,
+        )
+    }
+
+    /// Attacks the nearest creature intersected by the player's look ray.
+    /// Knockback and health mutation are both applied by the Rust entity owner.
+    pub fn attack_target_entity(
+        &mut self,
+        max_distance: f32,
+        damage: u8,
+        horizontal_knockback: f32,
+        vertical_knockback: f32,
+    ) -> Option<(EntityId, u8)> {
+        let id = self.entities.target_entity(self.player, max_distance)?;
+        if horizontal_knockback > 0.0 {
+            let _ = self.entities.knockback_entity(
+                id,
+                self.player.position,
+                horizontal_knockback,
+                vertical_knockback,
+            );
+        }
+        self.entities.damage_entity(id, damage).map(|remaining| (id, remaining))
+    }
+
     pub const fn difficulty(&self) -> Difficulty {
         self.difficulty
     }
