@@ -32,6 +32,15 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeItemLabel(presentationIndex);
     }
 
+    /** Returns a built-in GLES shader source owned by the Rust renderer. */
+    static String shaderSource(int kind) {
+        String source = nativeShaderSource(kind);
+        if (source == null || source.isEmpty()) {
+            throw new IllegalArgumentException("Unknown Rustoria shader kind: " + kind);
+        }
+        return source;
+    }
+
     /** Runs one allocation-free batch of visibility tests in the Rust renderer. */
     static int cullSpheres(float[] matrix, java.nio.ByteBuffer spheres,
             java.nio.ByteBuffer visibility, int count) {
@@ -357,6 +366,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     private static native long nativeCreate(long seed);
     private static native String nativeItemLabel(int presentationIndex);
+    private static native String nativeShaderSource(int kind);
     private static native boolean nativeCameraMatrix(float[] pose, int width, int height, float[] output);
     private static native int nativeCullSpheres(float[] matrix,
             java.nio.ByteBuffer spheres, java.nio.ByteBuffer visibility, int count);
