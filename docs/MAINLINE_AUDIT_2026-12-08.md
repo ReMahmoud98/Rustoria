@@ -332,3 +332,13 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - GameFrameReport now exposes mining progress and per-slot durability for renderer/UI integration. Tests have been added but not run in this batch.
 - Android's reusable gameplay buffer was extended from 67 to 95 floats. The final 28 values carry normalized mining progress and 27 slot durability values; the HUD reads and displays these values without moving gameplay rules into Java.
 - Tool-to-crafting-grid transfers are rejected until that temporary grid can represent per-instance durability, preventing silent reset of worn tools.
+
+
+## Built-in creature simulation foundation — 2026-12-08
+
+- Added `crates/gameplay/src/entities.rs` as a platform-independent, bounded creature simulation foundation for cows, sheep, and zombies.
+- Rust owns stable runtime entity IDs, spawn validation, a hard 64-entity population cap, deterministic wandering, passive flee steering, hostile player pursuit, attack cooldown/difficulty scaling, and voxel AABB collision.
+- Entity updates use bounded catch-up time and short movement steps; missing/unloaded chunks are treated as solid boundaries. Invalid positions and non-finite deltas are rejected.
+- Exported the entity manager and snapshot/report types from `rustoria-gameplay`.
+- This is the first creature simulation layer, not a claim of complete mob parity: native-session ticking, natural spawn/despawn rules, drops, combat hitboxes, persistence, animation, and renderer integration remain to be connected.
+- No formatting, compilation, test, CI, APK, emulator, or device validation was run for this implementation batch, per the deferred-validation instruction.
