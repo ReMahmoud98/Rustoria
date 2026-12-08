@@ -340,5 +340,16 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Rust owns stable runtime entity IDs, spawn validation, a hard 64-entity population cap, deterministic wandering, passive flee steering, hostile player pursuit, attack cooldown/difficulty scaling, and voxel AABB collision.
 - Entity updates use bounded catch-up time and short movement steps; missing/unloaded chunks are treated as solid boundaries. Invalid positions and non-finite deltas are rejected.
 - Exported the entity manager and snapshot/report types from `rustoria-gameplay`.
-- This is the first creature simulation layer, not a claim of complete mob parity: native-session ticking, natural spawn/despawn rules, drops, combat hitboxes, persistence, animation, and renderer integration remain to be connected.
+- The simulation is now ticked by both embedded-world and externally owned authoritative `GameSession` paths. World metadata seeds the entity manager and supplies the saved difficulty; hostile damage is applied to the existing Rust survival state, and Peaceful removes hostile entities.
+- Session APIs expose bounded spawn/despawn/damage operations. Creature state is runtime-only at this stage: natural spawn/despawn rules, drops, player attack hitboxes, save persistence, animation, and renderer integration remain open.
 - No formatting, compilation, test, CI, APK, emulator, or device validation was run for this implementation batch, per the deferred-validation instruction.
+
+
+## Creature simulation session integration — 2026-12-08
+
+- Integrated the creature manager into both `GameSession::tick` and `GameSession::tick_in_world`, so legacy embedded worlds and the engine-owned external world path advance the same Rust AI simulation.
+- Loaded sessions initialize entity randomness from the saved world seed and apply the saved world difficulty. New compatibility sessions default to Normal difficulty.
+- Hostile creature damage is applied through the existing survival state; Peaceful difficulty removes hostile creatures before they can attack.
+- Added session-facing spawn, damage, read-only snapshot, and difficulty APIs. Entity health reaching zero removes the creature immediately.
+- Added regression tests for hostile damage, Peaceful behavior, and entity defeat. These tests were added but not executed.
+- No formatting, compilation, test, CI, APK, emulator, or device validation was run for this implementation batch.
