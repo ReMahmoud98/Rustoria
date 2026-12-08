@@ -334,7 +334,10 @@ mod tests {
             .copy_from_slice(&current[player_start..player_start + LEGACY_PLAYER_STATE_SIZE]);
         previous[player_start + 4] = 1;
         let inventory_start = player_start + LEGACY_PLAYER_STATE_SIZE;
-        previous[inventory_start..].copy_from_slice(&current[player_start + PLAYER_STATE_SIZE..]);
+        previous[inventory_start..inventory_start + PLAYER_INVENTORY_SIZE].copy_from_slice(
+            &current[player_start + PLAYER_STATE_SIZE
+                ..player_start + PLAYER_STATE_SIZE + PLAYER_INVENTORY_SIZE],
+        );
 
         let migrated = WorldMetadata::from_bytes(&previous).unwrap();
         assert_eq!(migrated.player_state().exhaustion_milli(), 0);
@@ -506,7 +509,10 @@ mod tests {
             .copy_from_slice(&current[player_start..player_start + PREVIOUS_PLAYER_STATE_SIZE]);
         previous[player_start + 4] = 2;
         let inventory_start = player_start + PREVIOUS_PLAYER_STATE_SIZE;
-        previous[inventory_start..].copy_from_slice(&current[player_start + PLAYER_STATE_SIZE..]);
+        previous[inventory_start..inventory_start + PLAYER_INVENTORY_SIZE].copy_from_slice(
+            &current[player_start + PLAYER_STATE_SIZE
+                ..player_start + PLAYER_STATE_SIZE + PLAYER_INVENTORY_SIZE],
+        );
 
         let migrated = WorldMetadata::from_bytes(&previous).unwrap();
         assert_eq!(migrated.player_state().view_rotation_degrees(), [0.0, 0.0]);
