@@ -359,3 +359,10 @@ Detailed findings and remaining risks: `docs/MAINLINE_AUDIT_2026-12-08.md`.
 - [x] Added JNI export checks for catalogue sorting and maximum-entry policy on ARMv7/x86_64.
 - [x] Replaced the world picker’s unbounded refresh executor with a bounded queue.
 - [ ] Continue removing remaining Java-owned UI/input/render/storage policy.
+
+
+## Rust-owned storage policy — 2026-12-08
+
+- [x] Moved world manifest/metadata/chunk/player logical filename validation and min/max file-size bounds into `crates/world/src/storage_policy.rs`.
+- [x] Connected Android SAF read/write checks through JNI and added Rust boundary tests plus JVM packed-bound decoding tests.
+- [ ] Move legacy chunk coordinate parsing and provider listing cap from Java into Rust.
