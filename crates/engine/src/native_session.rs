@@ -558,7 +558,8 @@ impl NativeTerrainSession {
         grid_slot: usize,
         amount: u16,
     ) -> bool {
-        let changed = self.gameplay
+        let changed = self
+            .gameplay
             .session_mut()
             .move_inventory_to_crafting(inventory_slot, grid_slot, amount, &self.content.items)
             .is_ok();
@@ -569,7 +570,8 @@ impl NativeTerrainSession {
     }
 
     pub fn return_crafting_slot(&mut self, grid_slot: usize) -> bool {
-        let changed = self.gameplay
+        let changed = self
+            .gameplay
             .session_mut()
             .return_crafting_to_inventory(grid_slot, &self.content.items)
             .is_ok();
@@ -580,7 +582,8 @@ impl NativeTerrainSession {
     }
 
     pub fn return_all_crafting(&mut self) -> bool {
-        let changed = self.gameplay
+        let changed = self
+            .gameplay
             .session_mut()
             .return_all_crafting_to_inventory(&self.content.items)
             .is_ok();
@@ -591,7 +594,8 @@ impl NativeTerrainSession {
     }
 
     pub fn craft_one(&mut self) -> bool {
-        let changed = self.gameplay
+        let changed = self
+            .gameplay
             .session_mut()
             .craft_one(&self.content.items)
             .is_ok();
@@ -602,7 +606,8 @@ impl NativeTerrainSession {
     }
 
     pub fn move_inventory_stack(&mut self, from: usize, to: usize) -> u16 {
-        let moved = self.gameplay
+        let moved = self
+            .gameplay
             .session_mut()
             .move_inventory_stack(from, to, &self.content.items)
             .unwrap_or(0);
@@ -613,7 +618,8 @@ impl NativeTerrainSession {
     }
 
     pub fn split_inventory_stack(&mut self, from: usize, to: usize, amount: u16) -> bool {
-        let changed = self.gameplay
+        let changed = self
+            .gameplay
             .session_mut()
             .split_inventory_stack(from, to, amount, &self.content.items)
             .is_ok();
@@ -624,7 +630,8 @@ impl NativeTerrainSession {
     }
 
     pub fn swap_inventory_slots(&mut self, first: usize, second: usize) -> bool {
-        let changed = self.gameplay
+        let changed = self
+            .gameplay
             .session_mut()
             .swap_inventory_slots(first, second)
             .is_ok();
@@ -1015,8 +1022,7 @@ mod tests {
             item: key,
             count: 4,
         });
-        let inventory =
-            ContentInventory::from_snapshot(slots, 0, &session.content.items).unwrap();
+        let inventory = ContentInventory::from_snapshot(slots, 0, &session.content.items).unwrap();
         session
             .gameplay
             .session_mut()
@@ -1028,7 +1034,10 @@ mod tests {
 
         assert!(session.move_inventory_to_crafting(0, 0, 1));
         assert_eq!(session.gameplay.session().tick_number(), 0);
-        assert_eq!(session.complete_gameplay_save_ticket(ticket, true), Some(true));
+        assert_eq!(
+            session.complete_gameplay_save_ticket(ticket, true),
+            Some(true)
+        );
     }
 
     #[test]
