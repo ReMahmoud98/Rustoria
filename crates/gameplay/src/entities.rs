@@ -249,7 +249,11 @@ impl EntityManager {
             return Err(EntitySaveError::CapacityExceeded);
         }
         let body_length = ENTITY_SAVE_HEADER_SIZE
-            .checked_add(count.checked_mul(ENTITY_SAVE_ENTRY_SIZE).ok_or(EntitySaveError::InvalidLength)?)
+            .checked_add(
+                count
+                    .checked_mul(ENTITY_SAVE_ENTRY_SIZE)
+                    .ok_or(EntitySaveError::InvalidLength)?,
+            )
             .ok_or(EntitySaveError::InvalidLength)?;
         let expected = body_length
             .checked_add(ENTITY_SAVE_TRAILER_SIZE)
@@ -477,11 +481,7 @@ impl EntityManager {
         horizontal: f32,
         vertical: f32,
     ) -> bool {
-        if !horizontal.is_finite()
-            || !vertical.is_finite()
-            || horizontal <= 0.0
-            || vertical < 0.0
-        {
+        if !horizontal.is_finite() || !vertical.is_finite() || horizontal <= 0.0 || vertical < 0.0 {
             return false;
         }
         let Some(entity) = self.entities.iter_mut().find(|entity| entity.id == id) else {
@@ -746,7 +746,9 @@ mod tests {
     fn entity_population_is_hard_bounded() {
         let mut entities = EntityManager::new(7);
         for _ in 0..MAX_LIVE_ENTITIES {
-            entities.spawn(EntityKind::Cow, Vec3::new(8.0, 1.0, 8.0)).unwrap();
+            entities
+                .spawn(EntityKind::Cow, Vec3::new(8.0, 1.0, 8.0))
+                .unwrap();
         }
         assert_eq!(
             entities.spawn(EntityKind::Sheep, Vec3::new(8.0, 1.0, 8.0)),
@@ -771,7 +773,9 @@ mod tests {
     fn hostile_creatures_are_removed_in_peaceful_difficulty() {
         let world = flat_world();
         let mut entities = EntityManager::new(3);
-        entities.spawn(EntityKind::Zombie, Vec3::new(5.0, 1.0, 8.0)).unwrap();
+        entities
+            .spawn(EntityKind::Zombie, Vec3::new(5.0, 1.0, 8.0))
+            .unwrap();
         let report = entities.tick(&world, player(), Difficulty::Peaceful, 1.0 / 20.0);
         assert_eq!(report.removed, 1);
         assert!(entities.is_empty());
@@ -781,11 +785,15 @@ mod tests {
     fn hostile_creature_chases_and_attacks_with_difficulty_scaling() {
         let world = flat_world();
         let mut entities = EntityManager::new(4);
-        entities.spawn(EntityKind::Zombie, Vec3::new(9.0, 1.0, 8.0)).unwrap();
+        entities
+            .spawn(EntityKind::Zombie, Vec3::new(9.0, 1.0, 8.0))
+            .unwrap();
         let report = entities.tick(&world, player(), Difficulty::Normal, 0.05);
         assert!(entities.snapshots().next().unwrap().position.x < 9.0);
         let mut close = EntityManager::new(4);
-        close.spawn(EntityKind::Zombie, Vec3::new(8.8, 1.0, 8.0)).unwrap();
+        close
+            .spawn(EntityKind::Zombie, Vec3::new(8.8, 1.0, 8.0))
+            .unwrap();
         let report = close.tick(&world, player(), Difficulty::Hard, 0.05);
         assert_eq!(report.player_damage, 3);
     }
@@ -794,7 +802,9 @@ mod tests {
     fn passive_creature_moves_away_from_nearby_player() {
         let world = flat_world();
         let mut entities = EntityManager::new(5);
-        entities.spawn(EntityKind::Cow, Vec3::new(9.0, 1.0, 8.0)).unwrap();
+        entities
+            .spawn(EntityKind::Cow, Vec3::new(9.0, 1.0, 8.0))
+            .unwrap();
         entities.tick(&world, player(), Difficulty::Normal, 0.05);
         assert!(entities.snapshots().next().unwrap().position.x > 9.0);
     }
@@ -803,7 +813,9 @@ mod tests {
     fn catch_up_and_invalid_deltas_are_bounded() {
         let world = flat_world();
         let mut entities = EntityManager::new(6);
-        entities.spawn(EntityKind::Cow, Vec3::new(9.0, 1.0, 8.0)).unwrap();
+        entities
+            .spawn(EntityKind::Cow, Vec3::new(9.0, 1.0, 8.0))
+            .unwrap();
         let before = entities.snapshots().next().unwrap().position;
         entities.tick(&world, player(), Difficulty::Normal, f32::NAN);
         assert_eq!(entities.snapshots().next().unwrap().position, before);
@@ -916,8 +928,12 @@ mod tests {
     #[test]
     fn entity_state_round_trip_preserves_population_seed_ids_and_motion() {
         let mut entities = EntityManager::new(0x5255_5354);
-        let cow = entities.spawn(EntityKind::Cow, Vec3::new(3.5, 1.0, 4.5)).unwrap();
-        let zombie = entities.spawn(EntityKind::Zombie, Vec3::new(9.5, 1.0, 8.5)).unwrap();
+        let cow = entities
+            .spawn(EntityKind::Cow, Vec3::new(3.5, 1.0, 4.5))
+            .unwrap();
+        let zombie = entities
+            .spawn(EntityKind::Zombie, Vec3::new(9.5, 1.0, 8.5))
+            .unwrap();
         entities.damage_entity(cow, 2);
         entities.knockback_entity(zombie, Vec3::new(8.0, 1.0, 8.0), 3.0, 1.0);
         let expected: Vec<_> = entities.snapshots().collect();
@@ -938,7 +954,9 @@ mod tests {
     #[test]
     fn entity_state_decoder_rejects_bad_header_length_ids_and_entity_fields() {
         let mut entities = EntityManager::new(4);
-        entities.spawn(EntityKind::Cow, Vec3::new(3.0, 1.0, 3.0)).unwrap();
+        entities
+            .spawn(EntityKind::Cow, Vec3::new(3.0, 1.0, 3.0))
+            .unwrap();
         let encoded = entities.encode_save().unwrap();
 
         let mut bad_header = encoded.clone();
@@ -987,8 +1005,12 @@ mod tests {
     #[test]
     fn entity_state_decoder_rejects_duplicate_ids_and_non_monotonic_next_id() {
         let mut entities = EntityManager::new(5);
-        entities.spawn(EntityKind::Cow, Vec3::new(2.0, 1.0, 2.0)).unwrap();
-        entities.spawn(EntityKind::Sheep, Vec3::new(3.0, 1.0, 3.0)).unwrap();
+        entities
+            .spawn(EntityKind::Cow, Vec3::new(2.0, 1.0, 2.0))
+            .unwrap();
+        entities
+            .spawn(EntityKind::Sheep, Vec3::new(3.0, 1.0, 3.0))
+            .unwrap();
         let encoded = entities.encode_save().unwrap();
 
         let mut duplicate = encoded.clone();
