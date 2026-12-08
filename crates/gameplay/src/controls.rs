@@ -174,8 +174,7 @@ impl TouchGestureTracker {
         } else {
             0.42
         };
-        let radius_dp = if policy.movement_radius_dp.is_finite()
-            && policy.movement_radius_dp > 0.0
+        let radius_dp = if policy.movement_radius_dp.is_finite() && policy.movement_radius_dp > 0.0
         {
             policy.movement_radius_dp
         } else {
@@ -196,7 +195,9 @@ impl TouchGestureTracker {
         match action {
             TouchGestureAction::Down | TouchGestureAction::PointerDown => {
                 if let Some(pointer) = pointers.iter().find(|pointer| {
-                    pointer.id == action_pointer_id && pointer.x.is_finite() && pointer.y.is_finite()
+                    pointer.id == action_pointer_id
+                        && pointer.x.is_finite()
+                        && pointer.y.is_finite()
                 }) {
                     if self.movement_pointer_id.is_none() && pointer.x < width * zone_ratio {
                         self.movement_pointer_id = Some(pointer.id);
@@ -374,20 +375,23 @@ mod tests {
     fn gesture_tracker_maps_movement_and_clamps_axes() {
         let mut tracker = TouchGestureTracker::default();
         let policy = TouchGesturePolicy::default();
-        let down = [TouchPointerSample { id: 1, x: 20.0, y: 50.0 }];
-        let output = tracker.handle_event(
-            TouchGestureAction::Down, 1, 1000.0, 1.0, &down, policy,
-        );
+        let down = [TouchPointerSample {
+            id: 1,
+            x: 20.0,
+            y: 50.0,
+        }];
+        let output = tracker.handle_event(TouchGestureAction::Down, 1, 1000.0, 1.0, &down, policy);
         assert_eq!((output.move_x, output.move_y), (0.0, 0.0));
 
-        let moved = [TouchPointerSample { id: 1, x: 500.0, y: -500.0 }];
-        let output = tracker.handle_event(
-            TouchGestureAction::Move, 1, 1000.0, 1.0, &moved, policy,
-        );
+        let moved = [TouchPointerSample {
+            id: 1,
+            x: 500.0,
+            y: -500.0,
+        }];
+        let output =
+            tracker.handle_event(TouchGestureAction::Move, 1, 1000.0, 1.0, &moved, policy);
         assert_eq!((output.move_x, output.move_y), (1.0, 1.0));
-        let output = tracker.handle_event(
-            TouchGestureAction::Up, 1, 1000.0, 1.0, &moved, policy,
-        );
+        let output = tracker.handle_event(TouchGestureAction::Up, 1, 1000.0, 1.0, &moved, policy);
         assert!(!output.jump_pressed);
         assert_eq!((output.move_x, output.move_y), (0.0, 0.0));
     }
@@ -396,14 +400,15 @@ mod tests {
     fn gesture_tracker_turns_a_movement_zone_tap_into_one_jump_pulse() {
         let mut tracker = TouchGestureTracker::default();
         let policy = TouchGesturePolicy::default();
-        let pointer = [TouchPointerSample { id: 4, x: 10.0, y: 10.0 }];
+        let pointer = [TouchPointerSample {
+            id: 4,
+            x: 10.0,
+            y: 10.0,
+        }];
         tracker.handle_event(TouchGestureAction::Down, 4, 500.0, 1.0, &pointer, policy);
-        let output =
-            tracker.handle_event(TouchGestureAction::Up, 4, 500.0, 1.0, &pointer, policy);
+        let output = tracker.handle_event(TouchGestureAction::Up, 4, 500.0, 1.0, &pointer, policy);
         assert!(output.jump_pressed);
-        let output = tracker.handle_event(
-            TouchGestureAction::Other, -1, 500.0, 1.0, &[], policy,
-        );
+        let output = tracker.handle_event(TouchGestureAction::Other, -1, 500.0, 1.0, &[], policy);
         assert!(!output.jump_pressed);
         assert_eq!((output.move_x, output.move_y), (0.0, 0.0));
     }
@@ -412,24 +417,41 @@ mod tests {
     fn gesture_tracker_separates_movement_and_look_pointers() {
         let mut tracker = TouchGestureTracker::default();
         let policy = TouchGesturePolicy::default();
-        let first = [TouchPointerSample { id: 1, x: 10.0, y: 10.0 }];
+        let first = [TouchPointerSample {
+            id: 1,
+            x: 10.0,
+            y: 10.0,
+        }];
         tracker.handle_event(TouchGestureAction::Down, 1, 1000.0, 1.0, &first, policy);
         let second = [
-            TouchPointerSample { id: 1, x: 10.0, y: 10.0 },
-            TouchPointerSample { id: 2, x: 800.0, y: 200.0 },
+            TouchPointerSample {
+                id: 1,
+                x: 10.0,
+                y: 10.0,
+            },
+            TouchPointerSample {
+                id: 2,
+                x: 800.0,
+                y: 200.0,
+            },
         ];
         tracker.handle_event(TouchGestureAction::PointerDown, 2, 1000.0, 1.0, &second, policy);
         let moved = [
-            TouchPointerSample { id: 1, x: 30.0, y: 10.0 },
-            TouchPointerSample { id: 2, x: 825.0, y: 190.0 },
+            TouchPointerSample {
+                id: 1,
+                x: 30.0,
+                y: 10.0,
+            },
+            TouchPointerSample {
+                id: 2,
+                x: 825.0,
+                y: 190.0,
+            },
         ];
-        let output = tracker.handle_event(
-            TouchGestureAction::Move, -1, 1000.0, 1.0, &moved, policy,
-        );
+        let output = tracker.handle_event(TouchGestureAction::Move, -1, 1000.0, 1.0, &moved, policy);
         assert!(output.move_x > 0.0);
         assert_eq!((output.look_dx, output.look_dy), (25.0, -10.0));
-        let output =
-            tracker.handle_event(TouchGestureAction::Move, -1, 1000.0, 1.0, &moved, policy);
+        let output = tracker.handle_event(TouchGestureAction::Move, -1, 1000.0, 1.0, &moved, policy);
         assert_eq!((output.look_dx, output.look_dy), (0.0, 0.0));
     }
 
@@ -437,11 +459,13 @@ mod tests {
     fn gesture_tracker_cancel_resets_all_active_pointer_state() {
         let mut tracker = TouchGestureTracker::default();
         let policy = TouchGesturePolicy::default();
-        let pointer = [TouchPointerSample { id: 7, x: 10.0, y: 10.0 }];
+        let pointer = [TouchPointerSample {
+            id: 7,
+            x: 10.0,
+            y: 10.0,
+        }];
         tracker.handle_event(TouchGestureAction::Down, 7, 500.0, 1.0, &pointer, policy);
-        let output = tracker.handle_event(
-            TouchGestureAction::Cancel, -1, 500.0, 1.0, &[], policy,
-        );
+        let output = tracker.handle_event(TouchGestureAction::Cancel, -1, 500.0, 1.0, &[], policy);
         assert_eq!(output, TouchGestureOutput::default());
         let output = tracker.handle_event(
             TouchGestureAction::Up, 7, 500.0, 1.0, &pointer, policy,

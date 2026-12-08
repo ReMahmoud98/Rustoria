@@ -8,7 +8,9 @@ use std::collections::{HashMap, VecDeque};
 
 use rustoria_content_registry::items::{ContentInventory, CraftingStack};
 use rustoria_content_registry::{BaseGameContent, BlockRegistry, ContentKey};
-use rustoria_gameplay::controls::{TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample};
+use rustoria_gameplay::controls::{
+    TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
+};
 use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::{
     GameFrameInput, GameFrameReport, GameplayController, SurvivalSnapshot, SurvivalState, Vec3,

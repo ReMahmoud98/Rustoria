@@ -1182,9 +1182,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTouchEven
 ) -> jfloatArray {
     use rustoria_gameplay::controls::{TouchPointerSample, MAX_TOUCH_POINTERS};
 
-    if pointer_buffer.is_null()
-        || pointer_count < 0
-        || pointer_count as usize > MAX_TOUCH_POINTERS
+    if pointer_buffer.is_null() || pointer_count < 0 || pointer_count as usize > MAX_TOUCH_POINTERS
     {
         return std::ptr::null_mut();
     }
@@ -1210,8 +1208,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTouchEven
         for (index, sample) in pointers.iter_mut().take(pointer_count as usize).enumerate() {
             let offset = index * 12;
             sample.id = i32::from_ne_bytes(bytes[offset..offset + 4].try_into().unwrap_or([0; 4]));
-            sample.x = f32::from_ne_bytes(bytes[offset + 4..offset + 8].try_into().unwrap_or([0; 4]));
-            sample.y = f32::from_ne_bytes(bytes[offset + 8..offset + 12].try_into().unwrap_or([0; 4]));
+            sample.x =
+                f32::from_ne_bytes(bytes[offset + 4..offset + 8].try_into().unwrap_or([0; 4]));
+            sample.y =
+                f32::from_ne_bytes(bytes[offset + 8..offset + 12].try_into().unwrap_or([0; 4]));
         }
     }
 
