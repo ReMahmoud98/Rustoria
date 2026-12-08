@@ -530,7 +530,7 @@ impl EntityManager {
         }
         let mut remaining = delta_seconds.min(ENTITY_MAX_CATCH_UP_SECONDS);
         let mut report = EntityTickReport::default();
-        let hostile_damage = difficulty.hostile_damage_permille();
+        let hostile_damage = difficulty.capabilities().hostile_damage_permille;
 
         while remaining > 0.0 {
             let dt = remaining.min(ENTITY_STEP_SECONDS);
