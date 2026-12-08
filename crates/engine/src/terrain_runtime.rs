@@ -256,6 +256,38 @@ impl TerrainRuntime {
         Ok(())
     }
 
+    /// Builds a runtime around a committed session and queues meshes for its
+    /// already-loaded chunks. Oversized saves are rejected before any state changes.
+    pub fn from_session_with_restore(
+        session: WorldSession,
+        config: StreamingConfig,
+        mesh_budget: usize,
+    ) -> Result<Self, TerrainRestoreError> {
+        let count = session.world().chunk_count();
+        if count > config.max_loaded_chunks {
+            return Err(TerrainRestoreError::TooManyChunks {
+                found: count,
+                maximum: config.max_loaded_chunks,
+            });
+        }
+        let player = session.metadata().player_state();
+        let position = player.position();
+        let center = ChunkPosition::from_block(
+            position[0].floor() as i32,
+            position[2].floor() as i32,
+        );
+        let mut runtime = Self::from_session(session, config, mesh_budget);
+        let positions = runtime.session.world().chunk_positions();
+        for position in positions {
+            if !runtime.streaming.restore_resident(position, center) {
+                return Err(TerrainRestoreError::TrackingFailed { position });
+            }
+            runtime.bump_mesh_epoch(position);
+            runtime.mesh_queue.enqueue(position);
+        }
+        Ok(runtime)
+    }
+
     /// Applies validated settings to streaming, meshing, and particle systems.
     pub fn apply_performance_settings(
         &mut self,
