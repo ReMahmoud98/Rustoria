@@ -5,7 +5,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::items::{CraftingStack, ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient, ToolDefinition, ToolKind};
+use crate::items::{ItemDefinition, ItemRegistry, ItemRegistryError, Recipe, RecipeIngredient, ToolDefinition, ToolKind};
 use crate::materials::{register_base_materials, MaterialRegistry};
 use crate::BlockRegistry;
 use crate::ContentKey;
