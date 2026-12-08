@@ -239,3 +239,12 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Migrated the corresponding Android view dimensions and placement margins to the Rust-supplied values. Android retains dp conversion and native view creation.
 - Added the JNI export to the shared CI symbol guard (checked for both ARMv7 and x86_64) and a Rust regression test for the metric contract.
 - Remaining work: move action identifiers/labels and more presentation/layout decisions into Rust descriptors, then add Android UI instrumentation for the native HUD.
+
+
+## HUD action and panel presentation migration — 2026-12-08
+
+- Added Rust-owned action descriptors for jump, mine, place, pause, inventory, and resume, including stable action IDs, anchor identifiers, and dp placement margins.
+- Moved action labels, inventory/crafting/output/return/pause/banner labels into the Rust engine presentation module and exposed them through JNI.
+- Expanded Rust HUD layout metrics to cover crafting cells and rows, crafting action buttons, inventory rows and cells, headings, and spacing. Android now consumes these metrics rather than duplicating those layout values.
+- Consolidated the standalone jump view into the descriptor-driven action builder and ensured every action touch requests a frame under render-when-dirty mode.
+- Added the three new JNI exports to the shared ABI symbol guard. Validation intentionally remains deferred until the requested implementation batch is complete.
