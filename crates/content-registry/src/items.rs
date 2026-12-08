@@ -1257,9 +1257,15 @@ mod tests {
             });
         }
         let mut inventory = ContentInventory::new();
-        let recipe = content.items.craft_shapeless(&mut grid, &mut inventory).unwrap();
+        let recipe = content
+            .items
+            .craft_shapeless(&mut grid, &mut inventory)
+            .unwrap();
         assert_eq!(recipe.key.as_str(), "rustoria:recipe_wooden_pickaxe");
-        assert_eq!(inventory.slot(0).unwrap().item.as_str(), "rustoria:wooden_pickaxe");
+        assert_eq!(
+            inventory.slot(0).unwrap().item.as_str(),
+            "rustoria:wooden_pickaxe"
+        );
         assert_eq!(inventory.tool_durability(0), Some(59));
     }
 
