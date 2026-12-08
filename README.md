@@ -1,49 +1,46 @@
 # Rustoria
 
-Rustoria is an independent, Rust-first voxel sandbox project for Android, beginning with an ARMv7 feasibility target.
-
-Rustoria aims for broad Minecraft-like gameplay parity, using an independent clean-room implementation with Rust owning the world, simulation, gameplay rules, content, and renderer core. Rustoria is a standalone game, not a launcher. It does not bundle Minecraft source code, proprietary assets, Java Edition, a JVM, Forge, Fabric, or any external modloader. Features traditionally supplied by mods are implemented as permanent built-in Rustoria game systems.
+Rustoria is an independent, clean-room voxel sandbox game for Android, built primarily in Rust. It targets the broad block-building and survival genre with original code, original content, and an ARMv7-first engineering budget. It is a standalone game, not a Minecraft launcher or compatibility layer.
 
 ## Current status
 
-**Prototype 0.1 — Rust world/runtime foundation and Android graphics preview.** The repository contains Rust crates for voxel-world primitives, deterministic 256-block-high terrain and tree generation, v1-to-v2 chunk migration, chunk streaming, bounded generation/meshing workers, greedy CPU meshing, player physics and view state, inventory/crafting/survival foundations, versioned world/chunk codecs, generation-manifest persistence, and native JNI session ownership. Android includes a GLES2 terrain preview driven by the Rust runtime, incremental packed-mesh uploads, GPU residency acknowledgements, frame pacing, and a SAF storage diagnostic.
+**Early playable gameplay prototype — not release-ready.** The Rust workspace now includes deterministic voxel terrain, chunk streaming and meshing, player movement and collision, DDA block targeting, block breaking/placement, built-in item and recipe registries, inventory/crafting/survival foundations, and generation-based world/player persistence. Android includes a SAF-backed world catalogue, JNI gameplay entry points, a GLES2 renderer, touch controls, a first HUD/hotbar/inventory/pause interface, target-block outline, and background world-save commits.
 
-This is **not yet a playable game**. The separate GLES2 preview already streams and renders terrain generated and meshed by the Rust engine, with bounded GPU uploads; it is not merely a colored-cube probe. However, it still uses a temporary seeded session and preview camera. SAF-backed world creation/open/list/resume, player camera and touch movement, block interaction, gameplay HUD, and the full save/pause/reopen lifecycle are not yet connected. The current MainActivity is a diagnostic/status screen, not the finished game menu. Android shared-storage access must use SAF; world data must stay in the user's selected shared internal-storage folder under `Rustoria/`, never `Android/data` or app-private storage.
+The prototype is not feature-complete and has not yet passed target-device acceptance. Current known limits include a 27-slot active content inventory (legacy overflow slots remain preserved in world metadata), a 96-resident-chunk runtime restore budget (larger-world disk paging is not implemented), limited built-in content, no LAN multiplayer, and incomplete Android lifecycle/GLES fault testing. CI success is not a substitute for measuring real gameplay, frame-time percentiles, memory/PSS, and save/reload reliability on ARMv7 hardware.
 
-## Product priorities
+## Product rules
 
-The immediate goal is a genuinely playable Android game: create/enter/reopen a world, render 3D terrain, move and interact with touch controls, and save progress in shared internal storage. Then deliver functional settings for graphics, performance, controls, and HUD/interface, followed by measured ARMv7 stability work. Built-in content expansion follows the playable core and uses the same versioned Rust systems and save formats. Settings must not be displayed as functional until they are connected to real engine behavior.
+- Rust owns world data, generation, simulation, gameplay rules, content, inventory/crafting, save snapshots, and renderer policy.
+- Android Java is platform glue for lifecycle, SAF/permissions, JNI, and GLES context-bound operations.
+- All gameplay and content are built into Rustoria. There is no external ModLoader, mod API, mod manifest runtime, plug-in host, or downloadable mod installation.
+- Do not bundle Minecraft/Forge code, proprietary assets, names, logos, or branding. Use original or properly licensed code and assets.
+- Preserve user worlds across upgrades, permission failures, interrupted writes, and recovery.
+- Keep ARMv7 / `armeabi-v7a` a first-class target and bound memory, queues, and worker counts.
 
 ## Workspace
 
-- `crates/engine` — top-level runtime facade.
-- `crates/world` — block and chunk data primitives.
-- `crates/renderer` — renderer-facing types and backend boundary.
-- `docs/ROADMAP.md` — detailed project task board.
-- `docs/EXECUTION_PLAN.md` — ordered phases, dependencies, and acceptance gates.
-- `docs/PERSISTENCE.md` — save/load API and storage adapter guarantees.
-- `docs/WORLD_MANIFEST.md` — additive manifest binary format and the required future commit/recovery protocol.
-- `docs/SAF_TEST_MATRIX.md` — planned provider and failure-path validation matrix.
-- `docs/ANDROID_ARMV7.md` — Android target notes and validation checklist.
+- `crates/world` — block/chunk primitives, terrain, metadata, manifests, and persistence.
+- `crates/renderer` — CPU mesh generation and renderer-facing data.
+- `crates/gameplay` — player simulation, targeting, inventory, crafting, survival, and session save state.
+- `crates/content-registry` — stable built-in block/item identities, materials, recipes, and inventory encoding.
+- `crates/engine` — runtime scheduling, streaming, native session ownership, JNI, and Android storage bridge.
+- `android/app` — SAF, world catalogue, JNI bridge, GLES2 rendering, and the early gameplay interface.
+- `docs/MAINLINE_AUDIT_2026-12-08.md` — current integration audit, validation state, and known constraints.
+- `docs/ENGINE_WORKLIST.md` — main-only engineering worklist and acceptance gates.
+- `docs/ROADMAP.md` — longer-term milestone checklist.
 
 ## Build and test
 
 Install a stable Rust toolchain, then run:
 
 ```sh
-cargo test --workspace
+cargo fmt --all -- --check
 cargo check --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
 ```
 
-The Android debug APK is packaged by the GitHub Actions workflow. CI packaging does not prove the GLES2 cube preview works on the physical phone; that screen still needs a device check. The isolated SAF/JNI round-trip has passed on the user's phone, but gameplay world creation and save/load are not connected yet. See `docs/ANDROID_STORAGE.md` and `docs/ANDROID_ARMV7.md`.
-
-## Principles
-
-1. Rust owns gameplay and engine logic.
-2. Keep the core workspace portable and testable on a desktop host.
-3. Validate ARMv7 and graphics-driver support on real devices before choosing a rendering backend.
-4. Keep gameplay content built into the game; do not add a modloader, plugin runtime, or external mod installation workflow.
-5. Use only original or properly licensed code and assets.
+GitHub Actions validates Rust, Android JVM/instrumentation sources, and native Android ABIs. APK packaging remains a separate gate and is not part of the current integration checks unless explicitly enabled. A successful source/CI check does not prove device stability or performance.
 
 ## License
 
