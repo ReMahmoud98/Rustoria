@@ -415,7 +415,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Move array-buffer generation/allocation, packed mesh uploads, outline subdata updates, buffer deletion, and bounded GL error draining into Rust.
 - [x] Remove corresponding Java GLES resource calls; Java now retains opaque names and forwards direct buffers to Rust.
 - [x] CI run [48094434934](https://github.com/ReMahmoud98/Rustoria/actions/runs/48094434934) passed Rust format/check/Clippy/tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 builds, and JNI/ELF checks.
-- [ ] Move remaining per-frame GL buffer binding, vertex attribute setup, and draw submission behind Rust renderer entry points.
+- [x] Move per-frame GL buffer binding, vertex attribute setup, and draw submission behind Rust renderer entry points.
 - [ ] Run opt-in APK/emulator instrumentation and physical ARMv7 GLES lifecycle acceptance.
 
 
@@ -434,3 +434,11 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Removed an invalid second `JFloatArray::from_raw` conversion in `nativeDrawTerrain`; its parameter is already the safe JNI wrapper type `JFloatArray`. The neighboring `nativeBuildDrawCommands` and `nativeCameraMatrix` parameters are raw JNI array pointers and correctly retain their conversions.
 - [x] Corrected rustfmt layout in the draw JNI bridge and GLES draw executor.
 - [ ] Re-run Android ARMv7/x86_64 native builds and the complete Rust CI on the current `main` head. The prior run [48095620734](https://github.com/ReMahmoud98/Rustoria/actions/runs/48095620734) failed before these corrections: the engine build reported E0308 at the duplicate wrapper conversion; its JVM unit-test job passed. No passing result is claimed for the corrected code yet.
+
+
+## Shader interface policy follow-up — 2026-12-08
+
+- [x] Centralize terrain attribute/uniform names and fixed attribute locations in `crates/renderer/src/shaders.rs`; GLES program linking consumes the shared constants.
+- [x] Move target-outline line-width policy into the Rust renderer shader/draw contract and cover the interface with unit tests.
+- [ ] Confirm CI on the latest shader-contract commits.
+- [ ] Continue HUD/inventory/crafting/pause UI policy and Android touch gesture policy migration, reusing existing gameplay state and input mapping.
