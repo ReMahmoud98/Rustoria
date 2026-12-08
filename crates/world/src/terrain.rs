@@ -775,6 +775,7 @@ mod tests {
     #[test]
     fn terrain_v5_biome_regions_are_stable_across_positive_and_negative_coordinates() {
         let v5 = TerrainGenerator::new(0x5255_5354_4F52_4941);
+        let v5_repeat = TerrainGenerator::new(0x5255_5354_4F52_4941);
         let v4 = TerrainGenerator::with_config_and_version(
             0x5255_5354_4F52_4941,
             TerrainConfig::default(),
@@ -789,7 +790,7 @@ mod tests {
             (96, 97),
             (191, 193),
         ] {
-            assert_eq!(v5.biome_at(x, z), v5.biome_at(x, z));
+            assert_eq!(v5.biome_at(x, z), v5_repeat.biome_at(x, z));
             assert_eq!(
                 v4.biome_at(x, z),
                 biome_from_hash(biome_cell_hash(
