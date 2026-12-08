@@ -51,7 +51,8 @@ pub use manager::{
 pub use manifest::{
     ManifestChunkEntry, WorldManifest, WorldManifestError, MAX_MANIFEST_CHUNKS,
     MAX_WORLD_GENERATION, WORLD_MANIFEST_ENTRY_SIZE, WORLD_MANIFEST_HEADER_SIZE,
-    WORLD_MANIFEST_TRAILER_SIZE, WORLD_MANIFEST_VERSION,
+    MAX_PLAYER_SNAPSHOT_SIZE, WORLD_MANIFEST_TRAILER_SIZE, WORLD_MANIFEST_V1_HEADER_SIZE,
+    WORLD_MANIFEST_V1_VERSION, WORLD_MANIFEST_VERSION,
 };
 pub use metadata::{
     WorldMetadata, WorldMetadataError, LEGACY_WORLD_METADATA_SIZE, PREVIOUS_WORLD_METADATA_SIZE,
@@ -79,8 +80,12 @@ pub use streaming::{
 };
 pub use terrain::{TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator};
 pub use transaction::{
-    commit_snapshot, load_committed_snapshot, load_snapshot_for_manifest, GenerationWorldStorage,
-    SnapshotBuildError, SnapshotCommitError, SnapshotLoadError, WorldSnapshot, MAX_SNAPSHOT_CHUNKS,
+    commit_next_snapshot, commit_snapshot, load_committed_snapshot,
+    load_committed_snapshot_bytes_with_player, load_committed_snapshot_with_player,
+    load_snapshot_bytes_for_manifest_with_player, load_snapshot_for_manifest,
+    load_snapshot_for_manifest_with_player, GenerationWorldStorage, LoadedSnapshotBytes,
+    SnapshotBuildError, SnapshotCommitError, SnapshotLoadError, WorldSnapshot,
+    MAX_SNAPSHOT_CHUNKS, MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
 };
 pub use world::{
     BlockEditError, BlockEditImpact, BlockEditOutcome, BlockEditResult, BlockRaycastError,
