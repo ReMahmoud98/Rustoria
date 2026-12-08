@@ -7,7 +7,8 @@
 use crate::{
     Difficulty, GameMode, InventoryError, PlayerInventory, PlayerState, PlayerStateError,
     TerrainConfig, TerrainConfigError, TerrainGenerator, WorldRules, WorldRulesError,
-    LEGACY_PLAYER_STATE_SIZE, LEGACY_TERRAIN_ALGORITHM_VERSION, PLAYER_INVENTORY_SIZE,
+    FOURTH_TERRAIN_ALGORITHM_VERSION, LEGACY_PLAYER_STATE_SIZE, LEGACY_TERRAIN_ALGORITHM_VERSION,
+    PLAYER_INVENTORY_SIZE,
     PLAYER_STATE_SIZE, PREVIOUS_PLAYER_STATE_SIZE, PREVIOUS_TERRAIN_ALGORITHM_VERSION,
     TERRAIN_ALGORITHM_VERSION, THIRD_TERRAIN_ALGORITHM_VERSION, WORLD_RULES_SIZE,
 };
@@ -191,6 +192,7 @@ impl WorldMetadata {
         if terrain_version != LEGACY_TERRAIN_ALGORITHM_VERSION
             && terrain_version != PREVIOUS_TERRAIN_ALGORITHM_VERSION
             && terrain_version != THIRD_TERRAIN_ALGORITHM_VERSION
+            && terrain_version != FOURTH_TERRAIN_ALGORITHM_VERSION
             && terrain_version != TERRAIN_ALGORITHM_VERSION
         {
             return Err(WorldMetadataError::UnsupportedTerrainAlgorithm {
