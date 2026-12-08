@@ -188,6 +188,7 @@ public final class GlesPreviewActivity extends Activity {
             } else if (type == MotionEvent.ACTION_UP || type == MotionEvent.ACTION_CANCEL) {
                 target.setActionState(action, false);
             }
+            surface.requestRender();
             return true;
         });
     }
@@ -220,7 +221,7 @@ public final class GlesPreviewActivity extends Activity {
             cell.setBackground(slot == 0 ? selectedControlBackground() : controlBackground());
             LinearLayout.LayoutParams cellParams =
                     new LinearLayout.LayoutParams(dp(NativeTerrainBridge.HUD_HOTBAR_CELL_WIDTH_DP), dp(NativeTerrainBridge.HUD_HOTBAR_CELL_HEIGHT_DP));
-            cellParams.setMargins(dp(NativeTerrainBridge.HUD_INVENTORY_CELL_GAP_DP), 0, dp(NativeTerrainBridge.HUD_INVENTORY_CELL_GAP_DP), 0);
+            cellParams.setMargins(dp(NativeTerrainBridge.HUD_HOTBAR_CELL_GAP_DP), 0, dp(NativeTerrainBridge.HUD_HOTBAR_CELL_GAP_DP), 0);
             hotbar.addView(cell, cellParams);
             cell.setOnClickListener(view -> {
                 target.selectHotbar(selectedSlot);
@@ -315,7 +316,7 @@ public final class GlesPreviewActivity extends Activity {
         returnAll.setGravity(Gravity.CENTER);
         returnAll.setBackground(controlBackground());
         LinearLayout.LayoutParams returnParams =
-                new LinearLayout.LayoutParams(dp(76), dp(34));
+                new LinearLayout.LayoutParams(dp(NativeTerrainBridge.HUD_CRAFTING_ACTION_WIDTH_DP), dp(NativeTerrainBridge.HUD_CRAFTING_ACTION_HEIGHT_DP));
         returnParams.setMargins(dp(NativeTerrainBridge.HUD_RETURN_ACTION_GAP_DP), 0, 0, 0);
         craftingActions.addView(returnAll, returnParams);
         returnAll.setOnClickListener(view ->
@@ -342,7 +343,7 @@ public final class GlesPreviewActivity extends Activity {
                         ? selectedControlBackground() : controlBackground());
                 LinearLayout.LayoutParams cellParams =
                         new LinearLayout.LayoutParams(dp(NativeTerrainBridge.HUD_INVENTORY_CELL_WIDTH_DP), dp(NativeTerrainBridge.HUD_INVENTORY_CELL_HEIGHT_DP));
-                cellParams.setMargins(dp(1), 0, dp(1), 0);
+                cellParams.setMargins(dp(NativeTerrainBridge.HUD_INVENTORY_CELL_GAP_DP), 0, dp(NativeTerrainBridge.HUD_INVENTORY_CELL_GAP_DP), 0);
                 row.addView(cell, cellParams);
                 inventoryViews[slot] = cell;
                 cell.setOnClickListener(view ->
