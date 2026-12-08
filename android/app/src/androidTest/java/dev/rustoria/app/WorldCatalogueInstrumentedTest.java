@@ -32,7 +32,7 @@ public final class WorldCatalogueInstrumentedTest {
     private boolean treeGrantIssued;
 
     @Before
-    public void setUp() {
+    public void setUp() throws Exception {
         context = InstrumentationRegistry.getInstrumentation().getContext();
         treeUri = DocumentsContract.buildTreeDocumentUri(
                 TestDocumentsProvider.AUTHORITY, TestDocumentsProvider.ROOT_ID);
