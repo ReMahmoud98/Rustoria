@@ -605,3 +605,11 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Retain biome-specific tree density and desert exclusion.
 - [x] Add regression coverage for v4 compatibility and v5 height variants.
 - [ ] Run deferred terrain/world tests and full Android validation after the implementation batch.
+
+## Terrain v5 biome regions — 2026-12-08
+
+- [x] Shape v5 biome regions with deterministic jittered centers and nearest-center ownership.
+- [x] Preserve biome identity proportions and the existing biome-specific tree policy.
+- [x] Keep v4 biome assignment unchanged for saved worlds pinned to terrain v4.
+- [x] Add regression coverage for positive/negative coordinate selection and v4 compatibility.
+- [ ] Run deferred world-generation tests, workspace validation, and Android builds after the implementation batch.
