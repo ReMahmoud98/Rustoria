@@ -313,3 +313,8 @@ Allowed non-Rust code is limited to Android lifecycle/surface integration, SAF a
 - CI now verifies the shader-source JNI export for both ARMv7 and x86_64 native libraries.
 - Commits: `3bb7d1b`, `2f5a294`, `ebdab4c`, `1dade43`, `773e2d6`, `0a03cd6`.
 - CI/device validation is pending. This change moves shader source ownership only; GLES object creation, upload, resource retirement, and draw calls remain in Java and are the next renderer migration scope.
+
+
+## Binding Rust-only policy — 2026-12-08
+
+All feasible game and application behavior must be implemented in Rust. No new non-Rust application logic is permitted. Android manifests/resources and strictly required platform adapters are the only potential non-Rust boundary, with no game policy or state ownership. The 13 existing Java sources are now an explicit audit/migration scope; do not delete them before tested replacements exist. Full policy and migration order: `docs/RUST_ONLY_IMPLEMENTATION_POLICY.md`.
