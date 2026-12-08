@@ -340,9 +340,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateFro
         android_storage::open_or_create_world_session(&mut env, storage, seed as u64)
     }));
     match result {
-        Ok(Ok(world)) => Box::into_raw(Box::new(Mutex::new(NativeTerrainSession::from_session(
-            world,
-        )))) as jni::sys::jlong,
+        Ok(Ok(world)) => match NativeTerrainSession::from_session(world) {
+            Ok(session) => Box::into_raw(Box::new(Mutex::new(session))) as jni::sys::jlong,
+            Err(_) => 0,
+        },
         Ok(Err(_)) | Err(_) => {
             if env.exception_check().unwrap_or(false) {
                 let _ = env.exception_clear();
