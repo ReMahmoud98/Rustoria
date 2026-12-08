@@ -257,6 +257,7 @@ impl GameplayController {
             inventory: self.session.inventory().snapshot_slots(),
             item_inventory: [(0, 0); INVENTORY_SLOTS],
             item_inventory_valid: false,
+            mining_progress: 0.0,
         }
     }
 
