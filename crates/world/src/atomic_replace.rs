@@ -25,10 +25,7 @@ pub trait AtomicReplaceOperations {
 }
 
 /// Restores a lone validated backup and refuses ambiguous provider copy states.
-pub fn recover<O: AtomicReplaceOperations>(
-    operations: &mut O,
-    name: &str,
-) -> Result<(), String> {
+pub fn recover<O: AtomicReplaceOperations>(operations: &mut O, name: &str) -> Result<(), String> {
     let current = operations.find(name)?;
     let backup_name = format!("{name}.bak");
     let backup = operations.find(&backup_name)?;
@@ -113,9 +110,7 @@ pub fn replace<O: AtomicReplaceOperations>(
             Ok(Some(moved)) => moved,
             Ok(None) => {
                 operations.delete_quietly(&temporary);
-                return Err(
-                    "Storage provider cannot safely stage the previous save.".to_owned(),
-                );
+                return Err("Storage provider cannot safely stage the previous save.".to_owned());
             }
             Err(error) => {
                 operations.delete_quietly(&temporary);
@@ -186,7 +181,9 @@ fn rollback<O: AtomicReplaceOperations>(
     };
     let rollback = match operations.rename(backup, name) {
         Ok(Some(_)) => Ok(()),
-        Ok(None) => Err(format!("The previous save remains recoverable as {backup_name}.")),
+        Ok(None) => Err(format!(
+            "The previous save remains recoverable as {backup_name}."
+        )),
         Err(error) => Err(error),
     };
     rollback.map_err(|error| {
@@ -299,9 +296,7 @@ mod tests {
             if new_name == TARGET && document.name.ends_with(".bak") && self.fail_rollback {
                 return Err("injected rollback failure".to_owned());
             }
-            if new_name == TARGET
-                && document.name.ends_with(".bak")
-                && self.copy_backup_on_recovery
+            if new_name == TARGET && document.name.ends_with(".bak") && self.copy_backup_on_recovery
             {
                 let copied = Document {
                     name: new_name.to_owned(),
@@ -514,7 +509,10 @@ mod tests {
             .unwrap_err()
             .contains("Both the save file and its recovery backup exist"));
         assert_eq!(operations.documents[TARGET].bytes, OLD);
-        assert_eq!(operations.documents[&format!("{TARGET}.bak")].bytes, &[7, 7, 7]);
+        assert_eq!(
+            operations.documents[&format!("{TARGET}.bak")].bytes,
+            &[7, 7, 7]
+        );
         assert!(!operations.documents.contains_key(&format!("{TARGET}.tmp")));
     }
 
