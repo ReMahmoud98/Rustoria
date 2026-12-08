@@ -194,6 +194,14 @@ public final class GlesPreviewActivity extends Activity {
         });
     }
 
+    private GradientDrawable inventorySelectionBackground() {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xFF8A5A24);
+        background.setCornerRadius(dp(10));
+        background.setStroke(dp(3), 0xFFFFE0A3);
+        return background;
+    }
+
     private GradientDrawable selectedControlBackground() {
         GradientDrawable background = new GradientDrawable();
         background.setColor(0xDD315F83);
@@ -350,10 +358,13 @@ public final class GlesPreviewActivity extends Activity {
                 cell.setOnClickListener(view -> {
                     if (selectedInventorySlot < 0) {
                         selectedInventorySlot = slot;
+                        cell.setBackground(inventorySelectionBackground());
                         return;
                     }
                     int sourceSlot = selectedInventorySlot;
                     selectedInventorySlot = -1;
+                    inventoryViews[sourceSlot].setBackground(sourceSlot < NativeTerrainBridge.HOTBAR_SLOTS
+                            ? selectedControlBackground() : controlBackground());
                     if (sourceSlot != slot) {
                         surface.queueEvent(() -> {
                             if (renderer != null) renderer.swapInventorySlots(sourceSlot, slot);
@@ -413,8 +424,10 @@ public final class GlesPreviewActivity extends Activity {
             }
             for (int slot = 0; slot < NativeTerrainBridge.INVENTORY_SLOTS; slot++) {
                 inventoryViews[slot].setText(labels[NativeTerrainBridge.HOTBAR_SLOTS + slot]);
-                inventoryViews[slot].setBackground(slot < NativeTerrainBridge.HOTBAR_SLOTS && slot == selected
-                        ? selectedControlBackground() : controlBackground());
+                inventoryViews[slot].setBackground(slot == selectedInventorySlot
+                        ? inventorySelectionBackground()
+                        : (slot < NativeTerrainBridge.HOTBAR_SLOTS && slot == selected
+                                ? selectedControlBackground() : controlBackground()));
             }
             hotbarContainer.setVisibility(hotbarVisible ? View.VISIBLE : View.GONE);
             inventoryPanel.setVisibility(inventoryOpen ? View.VISIBLE : View.GONE);
