@@ -681,14 +681,8 @@ public final class GlesPreviewActivity extends Activity {
             setMoveInput(0f, 0f);
             pendingLookDxMilli.set(0);
             pendingLookDyMilli.set(0);
-            jumpHeld.set(false);
             jumpPressed.set(false);
             terrain.cancelTouchGesture();
-            mineHeld.set(false);
-            placeHeld.set(false);
-            pausePressed.set(false);
-            inventoryPressed.set(false);
-            resumePressed.set(false);
             pendingHotbarSlot.set(-1);
         }
 
