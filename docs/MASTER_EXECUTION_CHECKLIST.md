@@ -291,4 +291,5 @@
 - Added simultaneous multi-touch: one pointer drives movement while a second controls look; a dedicated jump control no longer requires interrupting movement.
 - Added `WorldCatalogueInstrumentedTest` for sorted valid world-folder enumeration, generated-ID validity/uniqueness, unsupported tree rejection, and fail-closed permission revocation.
 - Extended the ordinary no-APK CI job to compile Android instrumentation Java sources. This catches test-source compilation errors but does not execute the instrumentation suite or assemble an APK.
+- GitHub Actions run [48014392880](https://github.com/ReMahmoud98/Rustoria/actions/runs/48014392880) passed on commit `97cbf23242fff9ca9b26643d1710f89c222d9ae8`: Rust formatting/workspace/Clippy/tests, Android JVM tests, compilation of the new DocumentsProvider instrumentation sources, and ARMv7 + x86_64 native/JNI checks. The ARMv7 smoke APK job was skipped. This verifies instrumentation source compilation only; it does not mean the provider tests ran.
 - APK packaging remained skipped. No APK was built. Emulator DocumentsProvider instrumentation and target-device gameplay/save/reopen acceptance remain mandatory.
