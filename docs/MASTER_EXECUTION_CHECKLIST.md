@@ -613,3 +613,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Keep v4 biome assignment unchanged for saved worlds pinned to terrain v4.
 - [x] Add regression coverage for positive/negative coordinate selection and v4 compatibility.
 - [ ] Run deferred world-generation tests, workspace validation, and Android builds after the implementation batch.
+
+## Mining harvest requirements — 2026-12-08
+
+- [x] Add stable-key mining harvest eligibility in the item registry.
+- [x] Require pickaxes for stone and coal ore; require stone-tier pickaxe or better for iron ore.
+- [x] Make bedrock unbreakable through the stable-key gameplay mining path.
+- [x] Preserve transactional behavior: failed eligibility checks do not alter world blocks or inventory.
+- [x] Add regression coverage for hand mining, tool tiers, and bedrock.
+- [ ] Add persistent tool durability and mining wear to the player-save model.
+- [ ] Add timed mining progress and block hardness feedback to the gameplay frame/report.
+- [ ] Run deferred formatting, tests, CI, and Android release validation after the implementation batch.
