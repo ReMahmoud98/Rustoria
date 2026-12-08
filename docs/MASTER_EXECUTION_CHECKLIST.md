@@ -559,3 +559,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Show and clear the transient selected-slot highlight as the inventory overlay changes.
 - [ ] Add explicit drag/drop and split-stack gestures for inventory/crafting cells.
 - [ ] Run deferred CI and device acceptance for inventory and crafting interactions.
+
+
+## Inventory stack splitting — 2026-12-08
+
+- [x] Add Rust-owned split-half operation with first-empty destination selection.
+- [x] Keep source/destination mutation inside the existing Rust inventory transaction.
+- [x] Bind the selected-slot repeat tap to the split operation.
+- [x] Guard the new JNI export in ARMv7/x86_64 symbol checks.
+- [ ] Add visual feedback for split failure/full inventory and drag/drop gestures.
+- [ ] Run deferred CI and device inventory acceptance.
