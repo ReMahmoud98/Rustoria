@@ -100,3 +100,10 @@ This is a responsibility-level audit, not permission to delete files. Each mixed
 - [ ] Move UI state/layout policy and GLES resource/draw policy out of `GlesPreviewActivity.java`; leave only Android API calls and lifecycle/input/surface forwarding.
 - [ ] Keep debug DocumentsProvider and Android instrumentation Java only where Android framework test APIs require them.
 - The complete current responsibility map and known gaps are recorded in `docs/MAINLINE_AUDIT_2026-12-08.md`.
+
+
+## World catalogue migration — 2026-12-08
+
+- [x] Rust now filters invalid world directory names, sorts valid IDs, rejects duplicate IDs, and caps provider listings at 4,096 entries.
+- [x] Android SAF enumeration passes bounded directory names through the Rust catalogue JNI policy; Java no longer owns catalogue sorting or world-ID validation.
+- [x] World-picker refresh work now uses a bounded one-entry queue.
