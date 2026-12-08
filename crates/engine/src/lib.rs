@@ -331,6 +331,19 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellCurrentSect
     state.current_section_id() as jint
 }
 
+/// Creates a new world catalogue identifier using Rust-owned uniqueness policy.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNewWorldId(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jni::sys::jstring {
+    match env.new_string(world_catalogue::new_world_id()) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
 /// Validates a world catalogue identifier using Rust-owned path policy.
 #[cfg(target_os = "android")]
 #[no_mangle]
