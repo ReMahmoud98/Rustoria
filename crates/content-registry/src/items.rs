@@ -14,7 +14,7 @@ pub const CRAFTING_INVENTORY_SLOTS: usize = 27;
 /// Frozen one-based base-game HUD identities. Never reorder or reuse these
 /// indices: Android's compact HUD maps them to short labels, while saves keep
 /// stable namespaced keys and never persist these presentation values.
-pub const BASE_PRESENTATION_ITEM_KEYS: [&str; 13] = [
+pub const BASE_PRESENTATION_ITEM_KEYS: [&str; 16] = [
     "rustoria:bedrock",
     "rustoria:coal_ore",
     "rustoria:dirt",
@@ -29,6 +29,9 @@ pub const BASE_PRESENTATION_ITEM_KEYS: [&str; 13] = [
     // Preserve pre-tool extension IDs for raw ore drops.
     "rustoria:raw_coal",
     "rustoria:raw_iron",
+    "rustoria:iron_pickaxe",
+    "rustoria:stone_pickaxe",
+    "rustoria:wooden_pickaxe",
 ];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
