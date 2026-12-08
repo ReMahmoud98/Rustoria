@@ -516,3 +516,15 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Add Rust regression coverage and JNI ABI export guards.
 - [ ] Move action identifiers/labels and remaining HUD layout descriptors into Rust.
 - [ ] Add Android instrumentation for HUD layout, overlay transitions, and touch hit targets across representative screen sizes.
+
+
+## Rust-owned HUD action and detailed panel presentation — 2026-12-08
+
+- [x] Define stable Rust action descriptors for jump, mine, place, pause, inventory, and resume, including action IDs and platform-neutral anchor/placement values.
+- [x] Move HUD action labels and static inventory/crafting/pause/banner labels into Rust presentation data.
+- [x] Expand Rust-owned layout metrics to cover crafting cells/actions, inventory rows/cells, headings, and spacing.
+- [x] Build Android native action views from Rust descriptors and preserve frame requests for touch actions.
+- [x] Add JNI ABI symbol guards for action descriptors and label exports.
+- [ ] Add adaptive layout profiles for compact/large screens and landscape orientation.
+- [ ] Add UI instrumentation for HUD layout, overlay transitions, crafting actions, and touch hit targets.
+- [ ] Run the deferred full CI and device validation after the implementation batch is complete.
