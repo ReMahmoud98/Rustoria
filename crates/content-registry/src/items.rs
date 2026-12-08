@@ -776,16 +776,15 @@ impl ItemRegistry {
             .match_shapeless(grid)
             .cloned()
             .ok_or(ItemRegistryError::EmptyGrid)?;
-        let output_def = self
-            .items
+        self.items
             .get(&recipe.output_item)
             .ok_or(ItemRegistryError::UnknownItem)?;
-        // Preflight output capacity by attempting insertion on a clone.
+        // Preflight output capacity and initialize tool durability on a clone.
         let mut next_inventory = inventory.clone();
-        next_inventory.insert(
+        next_inventory.insert_registered(
             recipe.output_item.clone(),
             recipe.output_count,
-            output_def.max_stack,
+            self,
         )?;
         let mut next_grid = grid.clone();
         for ingredient in &recipe.ingredients {
