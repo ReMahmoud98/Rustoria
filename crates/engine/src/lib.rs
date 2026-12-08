@@ -40,7 +40,7 @@ mod android_storage;
 #[cfg(target_os = "android")]
 use jni::objects::{JByteBuffer, JClass, JFloatArray, JIntArray, JObject};
 #[cfg(target_os = "android")]
-use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray};
+use jni::sys::{jboolean, jbyteArray, jfloat, jfloatArray, jint, jintArray, jstring};
 #[cfg(target_os = "android")]
 use jni::JNIEnv;
 #[cfg(target_os = "android")]
@@ -1448,4 +1448,27 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCullSpher
         ));
     }
     count as jint
+}
+
+/// Resolves compact HUD item labels from the Rust base-game content registry.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeItemLabel(
+    mut env: JNIEnv,
+    _class: JClass,
+    presentation_index: jint,
+) -> jni::sys::jstring {
+    let label = if presentation_index <= 0 {
+        String::new()
+    } else if let Ok(index) = u16::try_from(presentation_index) {
+        rustoria_content_registry::items::base_presentation_label(index)
+            .map(str::to_owned)
+            .unwrap_or_else(|| format!("#{presentation_index}"))
+    } else {
+        format!("#{presentation_index}")
+    };
+    match env.new_string(label) {
+        Ok(value) => value.into_raw(),
+        Err(_) => std::ptr::null_mut(),
+    }
 }
