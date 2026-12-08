@@ -215,3 +215,9 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Removed the Android Java `GLES20` import and all remaining `GLES20` references from `GlesPreviewActivity.java`. Java retains GLSurfaceView/EGL lifecycle callbacks and forwards the required dimensions/frame events.
 - Combined with the prior migrations, Rust now owns shader compilation/program lifecycle, GPU buffer lifecycle, terrain/outline draw submission, vertex attribute setup, uniforms, and frame state.
 - CI run [48097278533](https://github.com/ReMahmoud98/Rustoria/actions/runs/48097278533) passed formatting, workspace checks, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging and device GLES execution remain explicit release gates.
+
+## Gameplay UI dimensions follow-up — 2026-12-08
+
+- Added a Rust JNI snapshot for canonical hotbar, inventory, and crafting grid dimensions.
+- Updated Android UI arrays, row/column loops, state snapshot sizes, and slot bounds to consume those Rust values instead of duplicating 9/27/3 constants.
+- Added the new JNI entry point to the CI native export guard.
