@@ -152,3 +152,6 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 
 - The inventory panel now supports tap-to-select followed by tap-to-swap, and long-press to move the selected stack into the first available crafting cell.
 - Android owns only transient view selection/highlight and pointer gesture dispatch. Slot swapping, source stack counts, first-fit crafting placement, and transactional inventory/grid mutation execute through the Rust native session.
+
+
+- Inventory panel gesture set: tap once to select, tap a different slot to swap, tap the selected slot again to split half into the first empty visible slot, and long-press a slot to move its full stack into crafting. Rust owns all slot/count/target selection and transactional mutations; Android owns only the temporary selection highlight and gesture dispatch.
