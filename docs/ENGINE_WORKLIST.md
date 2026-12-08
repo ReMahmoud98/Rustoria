@@ -1,6 +1,26 @@
 # Rustoria engineering worklist
 
-This is a supplementary engineering worklist and historical implementation log. The canonical project order and next-task pointer live in `docs/MASTER_EXECUTION_CHECKLIST.md`; if a status here conflicts with the master checklist, the master checklist wins. Work proceeds in coherent batches, and a checked item does not imply that an Android device build or performance target has been verified.
+# Main-only integration policy
+
+**Effective 2026-12-08:** `main` is the only active development and integration branch for Rustoria. New implementation work, fixes, documentation, and validation checkpoints are committed directly to `main`. Do not create new feature, fix, release, or experiment branches and do not start new pull requests.
+
+## Existing branch migration
+
+- PR #2 (`rustoria/continuous-world-performance`) was merged into `main` at `9592d36435b6ad3e1bbbf7295d669390a914b532`.
+- PR #1 (`fix/saf-instrumentation-format-bounds`) remains an unmerged archival source because it diverges from the merged main history. It contains additional HUD, telemetry, SAF hardening, and built-in gameplay/content work, as well as obsolete mod-loader crates that must not be integrated. Reconcile only the product-relevant work into `main`; do not merge or copy the mod-loader implementation.
+- Do not delete or overwrite the remaining source branch until its useful changes have been reconciled and verified. The available GitHub connection does not expose a branch-delete operation.
+
+## Direct-to-main workflow
+
+1. Read the current `main` revision and all target files before each edit.
+2. Make one coherent, reviewable batch directly on `main`.
+3. Run the relevant GitHub Actions checks after each batch; do not claim success while checks are pending or failing.
+4. Keep APK packaging disabled unless separately authorized.
+5. Update this policy and the engineering worklist in the same mainline checkpoint when the project state changes.
+6. Preserve the Rust-first architecture: no external ModLoader, mod manifests, plug-in runtime, or downloadable mod installation. All intended gameplay features are built-in Rust systems.
+
+
+This is a supplementary engineering worklist and historical implementation log. The canonical project order and next-task pointer live in this worklist until a current master checklist is restored on `main`. Work proceeds in coherent batches, and a checked item does not imply that an Android device build or performance target has been verified.
 
 ## Working rules
 
