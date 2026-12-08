@@ -95,3 +95,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 
 - `crates/gameplay/src/controls.rs::TouchGesturePolicy` owns the movement-zone ratio, movement radius in dp, and tap-to-jump movement threshold.
 - Android retrieves the compact policy once per Activity and performs only pointer capture and dp-to-pixel conversion. Look deltas are forwarded raw; sensitivity is applied by Rust `TouchSettings`.
+
+
+## Rust-owned HUD visibility state
+
+- `HudState` now updates crosshair and hotbar visibility whenever inventory/pause overlays open or close.
+- `presentation_flags()` exports a stable bitfield for pause, inventory, crosshair, and hotbar state. The gameplay JNI snapshot carries this bitfield; Android applies the flags to native views without recomputing overlay visibility policy.
+- Android continues to construct and render platform-native views; gameplay overlay state and visibility decisions remain Rust-owned.
