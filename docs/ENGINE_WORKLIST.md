@@ -327,3 +327,15 @@ All feasible game and application behavior must be implemented in Rust. No new n
 - Added CI checks for the JNI export on ARMv7 and x86_64.
 - Remaining catalogue work: move stable ordering and ID creation policy into Rust when a suitable Rust-owned entropy source is available. Keep Android SAF queries, cursors, and document URIs in the platform adapter.
 - CI validation is pending; do not mark the full catalogue migration complete.
+
+
+## Mainline full-source audit and defect fixes — 2026-12-08
+
+- Fixed Android generation-player file-size validation; added JVM tests for player, metadata, chunk and invalid-name bounds.
+- Fixed async save follow-up detection for inventory/crafting changes that occur while simulation is paused; added a Rust regression test.
+- Unified stable chunk (2 MiB) and aggregate snapshot (32 MiB) caps across content-registry, world transaction validation and Android SAF.
+- Moved world ID generation and validation policy into Rust and exposed the generator/validator through JNI.
+- Added preflight rejection for legacy Android worlds exceeding the mobile runtime's 96-chunk budget before loading them into memory.
+- Next: safe generation GC, Rust atomic-replacement state machine, Rust storage filename policy, and the Rust-owned UI/GLES boundary.
+- CI push checks do not package an APK or execute connected instrumentation; those remain opt-in, followed by physical ARMv7 validation.
+- Full audit: `docs/MAINLINE_AUDIT_2026-12-08.md`.
