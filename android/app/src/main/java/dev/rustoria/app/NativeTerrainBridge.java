@@ -513,15 +513,17 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     /** Advances built-in Rust gameplay and fills the reusable 67-float state buffer. */
+    public synchronized boolean setHudActionState(int actionId, boolean pressed) {
+        requireOwnerThread();
+        return nativeSetHudActionState(requireHandle(), actionId, pressed);
+    }
+
     public synchronized java.nio.ByteBuffer gameplayFrame(
             float moveX, float moveY, float lookDx, float lookDy,
-            boolean jump, boolean mine, boolean place, boolean pausePressed,
-            boolean inventoryPressed, boolean resumePressed, int hotbarSlot,
-            float deltaSeconds) {
+            boolean jumpTap, int hotbarSlot, float deltaSeconds) {
         requireOwnerThread();
         int result = nativeGameplayFrame(requireHandle(), moveX, moveY, lookDx, lookDy,
-                jump, mine, place, pausePressed, inventoryPressed, resumePressed,
-                hotbarSlot, deltaSeconds, gameplayState);
+                jumpTap, hotbarSlot, deltaSeconds, gameplayState);
         return result == 1 ? gameplayState : null;
     }
 
@@ -672,10 +674,10 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native long nativeEstimateFrameInterval(long elapsedVsyncs,
             long targetIntervalNanos, long observedVsyncGapNanos);
     private static native long nativeCreateOrLoad(long seed, WorldDocumentStorage storage);
+    private static native boolean nativeSetHudActionState(long handle, int actionId, boolean pressed);
     private static native int nativeGameplayFrame(long handle, float moveX, float moveY,
-            float lookDx, float lookDy, boolean jump, boolean mine, boolean place,
-            boolean pausePressed, boolean inventoryPressed, boolean resumePressed,
-            int hotbarSlot, float deltaSeconds, java.nio.ByteBuffer stateOutput);
+            float lookDx, float lookDy, boolean jumpTap, int hotbarSlot,
+            float deltaSeconds, java.nio.ByteBuffer stateOutput);
     private static native int[] nativeCraftingState(long handle);
     private static native int nativeMoveInventoryToCrafting(long handle, int inventorySlot, int gridSlot, int amount);
     private static native int nativeReturnCraftingSlot(long handle, int gridSlot);
