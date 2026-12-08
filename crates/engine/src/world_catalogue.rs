@@ -3,6 +3,22 @@
 //! Android SAF enumeration remains in the platform adapter; identifier policy
 //! is centralized here so Java cannot silently widen the accepted world names.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+static WORLD_ID_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// Creates a collision-resistant, filesystem-safe world ID without Java UUID policy.
+pub fn new_world_id() -> String {
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_nanos() as u64)
+        .unwrap_or_default();
+    let process_id = std::process::id();
+    let counter = WORLD_ID_COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!("world_{timestamp:016x}{process_id:08x}{counter:08x}")
+}
+
 /// Returns whether an identifier is safe and compatible with the catalogue layout.
 ///
 /// The accepted alphabet intentionally matches the existing on-disk contract:
@@ -18,6 +34,15 @@ pub fn is_valid_world_id(value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::is_valid_world_id;
+
+    #[test]
+    fn generated_world_ids_are_valid_and_unique_within_the_process() {
+        let first = new_world_id();
+        let second = new_world_id();
+        assert!(is_valid_world_id(&first));
+        assert!(is_valid_world_id(&second));
+        assert_ne!(first, second);
+    }
 
     #[test]
     fn accepts_supported_world_identifiers() {
