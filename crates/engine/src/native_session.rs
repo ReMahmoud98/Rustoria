@@ -143,7 +143,7 @@ impl NativeTerrainSession {
         // Migrate the first 27 legacy slots into the current built-in content
         // inventory. The remaining legacy slots stay in WorldMetadata unchanged
         // as a lossless backup until the full 36-slot UI is implemented.
-        let mut slots = [None; CRAFTING_INVENTORY_SLOTS];
+        let mut slots = std::array::from_fn(|_| None);
         for (slot, destination) in slots.iter_mut().enumerate() {
             let Some(stack) = legacy_inventory.get(slot) else {
                 continue;
