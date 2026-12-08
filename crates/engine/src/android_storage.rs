@@ -8,6 +8,7 @@ use crate::{NativeGameplaySaveTicket, NativeTerrainSession};
 use jni::objects::{JByteArray, JObject, JValue};
 use jni::JNIEnv;
 use rustoria_content_registry::BaseGameContent;
+use rustoria_world::{StreamingConfig, WorldSession};
 use rustoria_world::{
     commit_snapshot, load_world, save_world, Block, Chunk, ChunkPosition, GenerationWorldStorage,
     TerrainConfig, World, WorldFile, WorldMetadata, WorldSaveSnapshot, WorldSession, WorldStorage,
@@ -446,18 +447,28 @@ pub(crate) fn load_or_create_native_session<'local>(
     seed: u64,
 ) -> Result<NativeTerrainSession, String> {
     let mut backend = JniGenerationWorldStorage::new(env, storage);
-    let loaded = backend.with_transaction(|backend| {
-        let has_manifest = backend.read_committed_manifest()?.is_some();
-        if !has_manifest {
-            return Ok(None);
+    let has_manifest = backend.read_committed_manifest()?.is_some();
+    if !has_manifest {
+        let legacy = WorldSession::open_or_create(&mut backend, seed)
+            .map_err(|error| format!("{error:?}"))?;
+        return Ok(NativeTerrainSession::from_session(legacy, StreamingConfig::default()));
+    }
+
+    match NativeTerrainSession::load_committed_stable(
+        &mut backend,
+        &BaseGameContent::new().blocks,
+    ) {
+        Ok((_, session)) => Ok(session),
+        Err(crate::NativeGameplayLoadError::Load(
+            rustoria_gameplay::session::CommittedSessionLoadError::MissingPlayerSnapshot,
+        )) => {
+            // Version-1 manifests predate the separate stable player payload.
+            // Keep their world and legacy player metadata intact rather than
+            // treating the save as corrupt or replacing it with a new world.
+            let legacy = WorldSession::load(&mut backend).map_err(|error| format!("{error:?}"))?;
+            Ok(NativeTerrainSession::from_session(legacy, StreamingConfig::default()))
         }
-        NativeTerrainSession::load_committed_stable(backend, &BaseGameContent::new().blocks)
-            .map(|(_, session)| Some(session))
-            .map_err(|error| format!("{error:?}"))
-    })?;
-    match loaded? {
-        Some(session) => Ok(session),
-        None => Ok(NativeTerrainSession::new(seed)),
+        Err(error) => Err(format!("{error:?}")),
     }
 }
 
