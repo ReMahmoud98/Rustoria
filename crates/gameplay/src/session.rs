@@ -926,14 +926,12 @@ impl GameSession {
                 step_input.pitch_delta = 0.0;
             }
             tick_player(&mut self.player, step_input, world, SIMULATION_STEP_SECONDS);
-            let entity_report = self.entities.tick(
-                world,
-                self.player,
-                self.difficulty,
-                SIMULATION_STEP_SECONDS,
-            );
+            let entity_report =
+                self.entities
+                    .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
             if entity_report.player_damage > 0 {
-                self.survival.apply_damage(entity_report.player_damage.min(u16::from(u8::MAX)) as u8);
+                self.survival
+                    .apply_damage(entity_report.player_damage.min(u16::from(u8::MAX)) as u8);
             }
             self.survival.tick(SIMULATION_STEP_SECONDS);
             self.tick = self.tick.wrapping_add(1);
