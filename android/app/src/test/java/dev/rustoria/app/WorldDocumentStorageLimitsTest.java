@@ -21,7 +21,7 @@ public final class WorldDocumentStorageLimitsTest {
             throws Exception {
         assertEquals(19, WorldDocumentStorage.minimumFileBytes("g17_world.rstw"));
         assertEquals(512, WorldDocumentStorage.maximumFileBytes("g17_world.rstw"));
-        assertEquals(18 + 16 * 256 * 16 * 2,
+        assertEquals(18 + 16 * 64 * 16 * 2,
                 WorldDocumentStorage.minimumFileBytes("g17_chunk_-8_5.rstc"));
         assertEquals(2 * 1024 * 1024,
                 WorldDocumentStorage.maximumFileBytes("g17_chunk_-8_5.rstc"));
