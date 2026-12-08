@@ -10,6 +10,7 @@ pub mod entities;
 pub mod inventory;
 pub mod save;
 pub mod session;
+pub mod session_bundle;
 pub mod survival;
 pub mod world_access;
 
