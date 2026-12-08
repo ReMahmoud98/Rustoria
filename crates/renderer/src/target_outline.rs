@@ -110,7 +110,7 @@ mod tests {
     fn outline_preserves_the_world_top_boundary_in_u16_coordinates() {
         let outline = build_target_outline(15, 255, 15).unwrap();
         assert_eq!(read_u16(&outline.vertices, 2), 255);
-        assert_eq!(read_u16(&outline.vertices, 12), 256);
+        assert_eq!(read_u16(&outline.vertices, 32), 256);
     }
 
     #[test]
