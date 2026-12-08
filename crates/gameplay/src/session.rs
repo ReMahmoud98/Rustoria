@@ -2005,4 +2005,35 @@ mod tests {
         assert_eq!(target.health, 6);
     }
 
+    #[test]
+    fn session_entity_state_round_trip_restores_population_and_rejects_partial_state() {
+        let mut source = session();
+        let id = source
+            .spawn_entity(EntityKind::Sheep, Vec3::new(6.0, 1.0, 6.0))
+            .unwrap();
+        source.entities_mut().damage_entity(id, 2);
+        let payload = source.encode_entity_state().unwrap();
+
+        let mut destination = session();
+        destination
+            .spawn_entity(EntityKind::Zombie, Vec3::new(7.0, 1.0, 7.0))
+            .unwrap();
+        destination.restore_entity_state(&payload).unwrap();
+        let restored: Vec<_> = destination.entities().snapshots().collect();
+        assert_eq!(restored.len(), 1);
+        assert_eq!(restored[0].id, id);
+        assert_eq!(restored[0].kind, EntityKind::Sheep);
+        assert_eq!(restored[0].health, EntityKind::Sheep.max_health() - 2);
+
+        let before = restored;
+        assert_eq!(
+            destination.restore_entity_state(&payload[..payload.len() - 1]),
+            Err(EntitySaveError::InvalidLength)
+        );
+        assert_eq!(
+            destination.entities().snapshots().collect::<Vec<_>>(),
+            before
+        );
+    }
+
 }
