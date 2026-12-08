@@ -329,9 +329,9 @@ impl GameplayController {
                         } else {
                             0.0
                         };
-                        self.mining_progress =
-                            (self.mining_progress + elapsed * selected_tool_speed / hardness)
-                                .min(1.0);
+                        self.mining_progress = (self.mining_progress
+                            + elapsed * selected_tool_speed / hardness)
+                            .min(1.0);
                         if self.mining_progress >= 1.0 {
                             interaction = Some(match self.session.mine_target_content_in(
                                 world, MAX_INTERACTION_DISTANCE, blocks, items,
