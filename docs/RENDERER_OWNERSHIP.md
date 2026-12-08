@@ -201,3 +201,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Bedrock cannot be mined, including with the highest registered pickaxe. Failed harvest checks leave both world and inventory unchanged.
 - Added regression coverage for tier checks, transactional failure, and bedrock protection. Validation remains deferred; no test or CI result is claimed.
 - Bedrock protection is enforced in all gameplay mining entry points, including compatibility sessions and externally owned worlds, not only the stable-key inventory path.
+
+## Mining progress and tool durability — 2026-12-08
+
+- The stable-content gameplay frame now accumulates mining progress while the mine control remains held. Progress is reset when the control is released, the target block changes, or world input is unavailable.
+- Block hardness is owned by Rust gameplay data; mining speed comes from the selected registered tool. The frame report exposes normalized mining progress and per-slot tool durability for presentation.
+- Successful mining damages the selected registered tool transactionally with the world edit and drop insertion. A tool is removed when its durability reaches zero; failed mining does not consume durability.
+- Content player saves are now RPLY v5 and persist tool durability in the stable RITM inventory payload. RPLY v4 / RITM v1 remains readable and initializes existing tools at full durability.
+- Regression coverage was added for mining progress, tool wear/breakage, and durability save round-trips. Validation remains deferred; no test or CI result is claimed.
