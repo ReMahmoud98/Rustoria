@@ -2150,7 +2150,6 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawTerra
     {
         return -1;
     }
-    let matrix_array = unsafe { JFloatArray::from_raw(matrix_array) };
     if env.get_array_length(&matrix_array).unwrap_or(0) < 16 {
         return -1;
     }
