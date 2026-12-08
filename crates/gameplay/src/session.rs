@@ -1,3 +1,16 @@
+fn entity_drop_roll(entity_id: u64, item_key: &str, salt: u64) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64 ^ entity_id ^ salt.rotate_left(17);
+    for byte in item_key.bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash ^= hash >> 30;
+    hash = hash.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    hash ^= hash >> 27;
+    hash = hash.wrapping_mul(0x94d0_49bb_1331_11eb);
+    hash ^ (hash >> 31)
+}
+
 //! Minimal authoritative single-player session for the first playable voxel loop.
 
 #![forbid(unsafe_code)]
@@ -341,6 +354,59 @@ impl GameSession {
         self.entities
             .damage_entity(id, damage)
             .map(|remaining| (id, remaining))
+    }
+
+    /// Attacks a creature and awards its registered deterministic drops.
+    ///
+    /// Entity removal and inventory updates are committed together. If the
+    /// inventory cannot accept every rolled drop, neither the hit nor the
+    /// inventory changes, avoiding silent resource loss until world item
+    /// entities are introduced.
+    pub fn attack_target_entity_with_drops(
+        &mut self,
+        max_distance: f32,
+        damage: u8,
+        horizontal_knockback: f32,
+        vertical_knockback: f32,
+        items: &ItemRegistry,
+    ) -> Result<Option<(EntityId, u8)>, ItemRegistryError> {
+        let Some(id) = self.entities.target_entity(self.player, max_distance) else {
+            return Ok(None);
+        };
+        let mut next_entities = self.entities.clone();
+        let mut next_inventory = self
+            .content_inventory
+            .clone()
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        if horizontal_knockback > 0.0 {
+            let _ = next_entities.knockback_entity(
+                id,
+                self.player.position,
+                horizontal_knockback,
+                vertical_knockback,
+            );
+        }
+        let Some((remaining, defeated)) = next_entities.damage_entity_with_snapshot(id, damage)
+        else {
+            return Ok(None);
+        };
+        if let Some(defeated) = defeated {
+            let entity_key = ContentKey::new(defeated.kind.content_key())
+                .map_err(|_| ItemRegistryError::InvalidEntityDrop)?;
+            for drop in items.drops_for_entity(&entity_key) {
+                let roll = entity_drop_roll(id.0, drop.item.as_str(), 0) % 1_000;
+                if roll >= u64::from(drop.chance_permille) {
+                    continue;
+                }
+                let range = u64::from(drop.max_count - drop.min_count + 1);
+                let count = drop.min_count
+                    + (entity_drop_roll(id.0, drop.item.as_str(), 1) % range) as u16;
+                next_inventory.insert_registered(drop.item.clone(), count, items)?;
+            }
+        }
+        self.entities = next_entities;
+        self.content_inventory = Some(next_inventory);
+        Ok(Some((id, remaining)))
     }
 
     pub const fn difficulty(&self) -> Difficulty {
