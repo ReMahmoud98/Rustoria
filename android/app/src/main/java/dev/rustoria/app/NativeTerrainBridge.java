@@ -30,6 +30,18 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int PACKED_COLOR_OFFSET = requireGpuLimit(9);
     static final int TARGET_OUTLINE_BYTES = requireGpuLimit(10);
 
+    /** Returns Rust-owned touch gesture defaults in a compact stable order. */
+    static float[] touchGesturePolicy() {
+        float[] policy = nativeTouchGesturePolicy();
+        if (policy == null || policy.length != 3
+                || !Float.isFinite(policy[0]) || !Float.isFinite(policy[1])
+                || !Float.isFinite(policy[2]) || policy[0] <= 0f || policy[0] >= 1f
+                || policy[1] <= 0f || policy[2] < 0f || policy[2] > 1f) {
+            throw new IllegalStateException("Rust touch gesture policy is unavailable");
+        }
+        return policy;
+    }
+
     private static int requireGpuLimit(int index) {
         if (GPU_LIMITS == null || GPU_LIMITS.length != 11 || GPU_LIMITS[index] < 0) {
             throw new IllegalStateException("Rust GPU residency limits are unavailable");
@@ -501,6 +513,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static native int[] nativeGpuLimits();
+    private static native float[] nativeTouchGesturePolicy();
     private static native boolean nativeCanReserveGpuUpload(long handle, int x, int z, int bytes);
     private static native boolean nativeReserveGpuUpload(long handle, int x, int z, int bytes);
     private static native boolean nativeCancelGpuUpload(long handle, int x, int z, boolean stagedBufferDeleted);
