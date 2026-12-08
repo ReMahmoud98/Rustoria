@@ -724,6 +724,25 @@ impl ItemRegistry {
         Ok(())
     }
 
+    /// Returns whether the selected hotbar item can harvest a block's registered drop.
+    /// Bedrock is intentionally unbreakable; stone and ores require a pickaxe, and
+    /// iron ore requires at least stone-pickaxe harvest level.
+    pub fn can_harvest_block(
+        &self,
+        block_key: &ContentKey,
+        selected_item: Option<&ContentKey>,
+    ) -> bool {
+        let (required_kind, required_level) = match block_key.as_str() {
+            "rustoria:bedrock" => return false,
+            "rustoria:stone" | "rustoria:coal_ore" => (ToolKind::Pickaxe, 0),
+            "rustoria:iron_ore" => (ToolKind::Pickaxe, 1),
+            _ => return true,
+        };
+        selected_item
+            .and_then(|item| self.tool(item))
+            .is_some_and(|tool| tool.kind == required_kind && tool.harvest_level >= required_level)
+    }
+
     /// Resolves an explicit block drop, falling back to the matching placeable
     /// block item for ordinary terrain blocks.
     pub fn drop_for_block(&self, block_key: &ContentKey) -> Option<&ContentKey> {
@@ -1075,6 +1094,27 @@ mod tests {
                 .0,
             &extra_key
         );
+    }
+
+    #[test]
+    fn mining_harvest_rules_require_the_correct_pickaxe_tier() {
+        let content = crate::BaseGameContent::new();
+        let stone = key("rustoria:stone");
+        let coal = key("rustoria:coal_ore");
+        let iron = key("rustoria:iron_ore");
+        let bedrock = key("rustoria:bedrock");
+        let wooden = key("rustoria:wooden_pickaxe");
+        let stone_pick = key("rustoria:stone_pickaxe");
+        let iron_pick = key("rustoria:iron_pickaxe");
+
+        assert!(!content.items.can_harvest_block(&stone, None));
+        assert!(content.items.can_harvest_block(&stone, Some(&wooden)));
+        assert!(content.items.can_harvest_block(&coal, Some(&wooden)));
+        assert!(!content.items.can_harvest_block(&iron, Some(&wooden)));
+        assert!(content.items.can_harvest_block(&iron, Some(&stone_pick)));
+        assert!(content.items.can_harvest_block(&iron, Some(&iron_pick)));
+        assert!(!content.items.can_harvest_block(&bedrock, Some(&iron_pick)));
+        assert!(content.items.can_harvest_block(&key("rustoria:dirt"), None));
     }
 
     #[test]
