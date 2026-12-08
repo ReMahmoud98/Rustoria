@@ -6,7 +6,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
-import android.opengl.Matrix;
 import android.os.Bundle;
 import android.view.Choreographer;
 import android.view.Gravity;
@@ -632,11 +631,9 @@ public final class GlesPreviewActivity extends Activity {
         private int retiredBufferCount;
         private int gpuMeshBytes;
         private long frameNumber;
-        private final float[] projection = new float[16];
-        private final float[] view = new float[16];
-        private final float[] model = new float[16];
-        private final float[] viewModel = new float[16];
         private final float[] mvp = new float[16];
+        private int surfaceWidth = 1;
+        private int surfaceHeight = 1;
         // Fixed direct buffers batch all visibility tests in Rust without per-frame allocation.
         private final GpuChunk[] frameChunkScratch =
                 new GpuChunk[NativeTerrainBridge.MAX_FRUSTUM_SPHERES];
@@ -1012,8 +1009,8 @@ public final class GlesPreviewActivity extends Activity {
         @Override
         public void onSurfaceChanged(GL10 gl, int width, int height) {
             GLES20.glViewport(0, 0, width, height);
-            float aspect = width / (float) Math.max(1, height);
-            Matrix.perspectiveM(projection, 0, 52f, aspect, 0.1f, 30f);
+            surfaceWidth = Math.max(1, width);
+            surfaceHeight = Math.max(1, height);
         }
 
         @Override
@@ -1117,26 +1114,12 @@ public final class GlesPreviewActivity extends Activity {
                 }
             }
 
-            // The gameplay session reports yaw/pitch in radians.
-            final float horizontalScale = 0.28f / 16f;
-            final float verticalScale = 0.0175f;
-            float yawRadians = playerPose[3];
-            float pitchRadians = playerPose[4];
-            float sinYaw = (float) Math.sin(yawRadians);
-            float cosYaw = (float) Math.cos(yawRadians);
-            float sinPitch = (float) Math.sin(pitchRadians);
-            float cosPitch = (float) Math.cos(pitchRadians);
-            float eyeX = playerPose[0] * horizontalScale;
-            float eyeY = playerPose[1] * verticalScale - 1.12f + 1.62f * verticalScale;
-            float eyeZ = playerPose[2] * horizontalScale;
-            float lookX = eyeX - sinYaw * cosPitch * horizontalScale;
-            float lookY = eyeY - sinPitch * verticalScale;
-            float lookZ = eyeZ + cosYaw * cosPitch * horizontalScale;
-            Matrix.setLookAtM(view, 0, eyeX, eyeY, eyeZ,
-                    lookX, lookY, lookZ, 0f, 1f, 0f);
-            Matrix.setIdentityM(model, 0);
-            Matrix.multiplyMM(viewModel, 0, view, 0, model, 0);
-            Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0);
+            // Camera and projection policy are owned by Rust; Android only
+            // supplies the current viewport and the latest Rust gameplay pose.
+            if (!NativeTerrainBridge.updateCameraMatrix(
+                    playerPose, surfaceWidth, surfaceHeight, mvp)) {
+                return;
+            }
 
             frameNumber++;
             visibleGpuChunks = 0;
