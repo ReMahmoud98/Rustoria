@@ -223,10 +223,21 @@
 
 ## Current execution pointer
 
-**Next exact work:** run the added Android DocumentsProvider instrumentation for catalogue listing, SAF create/open, storage transaction recovery, and permission loss; then extend it to save-ticket completion/retry and pause/resume/close/reopen before target ARMv7 end-to-end acceptance. The normal CI path compiles instrumentation sources without packaging; executing `connectedDebugAndroidTest` currently belongs to the opt-in workflow that assembles debug and test APKs, so do not invoke it until APK/test-APK validation is explicitly authorized. After persistence acceptance, implement the gameplay HUD, block targeting/editing controls, inventory/hotbar, and pause/menu UI. Do not create a second `World`, discard either persistence format, or package an APK before the full validation gate.
+**Verified checkpoint (2026-12-08):** The current branch includes the SAF-backed world catalogue/create/open flow, storage-backed native session construction, background snapshot worker, periodic autosave plus pause/close save requests, first-person yaw/pitch, fixed-step Rust movement, simultaneous move/look touch input, and the 256-block chunk/mesh format. The Android renderer still contains platform-bound GLES and touch-event forwarding code; the Rust-only migration is not complete.
 
-**Current batch rule:** inspect first, document the ownership/persistence design, then implement a coherent group of Phase 1 tasks. Update this file after each coherent group and run the comprehensive validation suite once at the batch boundary. No intermediate APK packaging.
+**Validation evidence:** GitHub Actions run [48014392880](https://github.com/ReMahmoud98/Rustoria/actions/runs/48014392880) passed formatting, workspace check, Clippy, Rust tests, Android JVM tests, compilation of Android DocumentsProvider instrumentation sources, ARMv7/x86_64 native builds, and JNI/ELF export checks. The APK job was skipped. Instrumentation was compiled, not executed; no physical-device gameplay, SAF, GLES, frame-time, memory, or thermal acceptance is established.
 
+**Next implementation batch (do not package APK or run the final comprehensive suite mid-batch):**
+1. Connect the existing Rust `WorldSession` targeting/break/place, selected-hotbar, inventory and crafting APIs through `NativeTerrainSession` and the minimal JNI bridge; do not reimplement game rules in Java.
+2. Add Rust-owned HUD/menu state and action contracts, then make Android forward pointer/key events only. Build the gameplay HUD, target feedback, hotbar/inventory interaction, and pause/resume menu against the authoritative session.
+3. Complete terrain-aware spawn resolution and safe collision handoff at streamed chunk boundaries; do not treat a preview-ready chunk as proof of a valid spawn.
+4. Connect block edits and inventory changes to the existing save-ticket/autosave lifecycle; preserve revision-safe acknowledgement and fail-closed recovery.
+5. Audit all touched JNI ownership, thread, bounds, and lifecycle paths; update this checklist and the architecture/worklist docs with exact source changes.
+6. At the batch boundary, run the full agreed validation once: Rust fmt/check/Clippy/tests, Android JVM and DocumentsProvider instrumentation, ARMv7/x86_64 native/JNI checks, then device acceptance. APK packaging remains a separate step and is not implied by passing CI.
+
+**Non-negotiable product direction:** Rust owns all game rules, simulation, world/session decisions, UI state, input mapping, inventory, content registries, and rendering policy. Android Java/Kotlin is transitional platform glue only (entry/lifecycle, SAF picker/URI operations, JNI transport, and GLES calls requiring the Android context). No external ModLoader, plugin runtime, Java mod compatibility, or downloadable mod installation system. Features previously imagined as mods belong in the built-in Rust game systems.
+
+Do not create a second authoritative `World`, discard either persistence format, weaken storage validation, delete existing world data, or package an APK before the implementation batch and final validation gates are complete.
 
 ## Latest implementation batch — 256-block vertical world expansion
 
