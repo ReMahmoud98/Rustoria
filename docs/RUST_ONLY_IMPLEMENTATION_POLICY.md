@@ -41,7 +41,7 @@ Prefer Rust-native Android entry points and Rust crates for platform integration
 
 ## Current inventory (2026-12-08)
 
-The repository inventory contains 53 Rust source files and 13 Java source files, plus Android manifests/resources and Gradle Kotlin build scripts. The Java files include app entry points, storage/document-provider adapters, a GLES activity, JNI declarations, and Android tests. They must be reviewed individually and classified before deciding which can be deleted or replaced.
+The current repository inventory contains 12 Java source files and multiple Rust crates, plus Android manifests/resources and Gradle Kotlin build scripts. The two provider-independent atomic replacement Java files have been migrated to Rust and deleted. The Java files include app entry points, storage/document-provider adapters, a GLES activity, JNI declarations, and Android tests. They must be reviewed individually and classified before deciding which can be deleted or replaced.
 
 Initial classification:
 - Clearly migratable: game-facing screen/activity orchestration, HUD/presentation policy, world catalogue policy, save scheduling/policy, rendering policy and resource lifecycle, and testable application logic.
@@ -50,7 +50,7 @@ Initial classification:
 
 ## Required next work
 
-1. Audit all 13 Java files and the Android manifest/resources/build scripts. Record each class, each public/native method, each Android API used, and its migration classification.
+1. Audit all remaining 12 Java files and the Android manifest/resources/build scripts. Record each class, each public/native method, each Android API used, and its migration classification.
 2. Design a Rust-owned Android application/runtime entry point. Evaluate NativeActivity or a Rust Android app crate against the project's minimum Android API, GLES2 requirements, lifecycle, and storage requirements.
 3. Move app navigation, world selection/catalogue logic, save orchestration, HUD, input interpretation, and rendering policy to Rust. Leave only mandatory OS callbacks and data transfer in platform glue.
 4. Move GLES shader/program/buffer ownership and draw policy to Rust while respecting the current GL context thread. Keep the platform adapter limited to invoking GLES calls if the selected Rust bindings cannot own context creation.
@@ -80,14 +80,14 @@ Rust owns all game and application behavior. Any non-Rust files are strictly req
 | `NativeTerrainBridge.java` | JNI declarations and Java-side native-session ownership/argument validation | Keep as a minimal JNI boundary; move any policy/state that can live in Rust, avoiding duplicate Java state |
 | `StorageAccess.java` | SAF tree URI inspection and directory creation | Platform adapter; keep Android DocumentsContract operations here, move any reusable naming/validation policy to Rust |
 | `WorldCatalogue.java` | SAF folder enumeration plus world-ID filtering, sorting and ID creation | Mixed; ID validation now delegates to Rust; move remaining catalogue policy to Rust, retain Cursor/Uri traversal in Java |
-| `WorldDocumentStorage.java` | SAF document reads/writes, URI traversal, file naming, generation checks and transaction integration | Mixed; retain ContentResolver/DocumentsContract I/O, migrate format/name/generation rules and transaction policy to Rust |
-| `AtomicDocumentReplacement.java` | Provider-independent save replacement/recovery/rollback state machine | Migratable Rust business logic; preserve behavior with Rust tests before removing Java implementation |
+| `WorldDocumentStorage.java` | SAF document reads/writes, URI traversal and primitive document operations | Platform adapter; Rust owns validation, generation cleanup and atomic replacement/recovery policy |
+| `AtomicDocumentReplacement.java` | Deleted after migration to `crates/world/src/atomic_replace.rs` | Rust owns replacement, recovery, validation ordering and rollback; Java exposes only primitive SAF operations |
 | `WorldSaveWorker.java` | Bounded background executor and save completion callback dispatch | Mixed; Android/JNI thread attachment and callback dispatch are boundary concerns, while queue/backpressure/save scheduling policy should move to Rust |
 | `WorldPickerActivity.java` | Activity lifecycle, world-list views, async catalogue request and launching a world | Mixed; keep Android UI launch/lifecycle boundary only, move list state and orchestration policy to Rust |
 | `TestDocumentsProvider.java` | Debug-only Android DocumentsProvider implementation for SAF integration tests | Test-only platform implementation; retain while SAF integration tests depend on Android framework APIs |
 | `WorldCatalogueInstrumentedTest.java` | End-to-end SAF catalogue/provider tests | Android instrumentation boundary; retain for platform integration coverage |
 | `WorldDocumentStorageInstrumentedTest.java` | End-to-end SAF storage/provider and system-picker tests | Android instrumentation boundary; retain for platform integration coverage |
-| `AtomicDocumentReplacementTest.java` | JVM tests for provider-independent transaction policy | Replace with Rust unit tests after the transaction state machine has been migrated and equivalence is demonstrated |
+| `AtomicDocumentReplacementTest.java` | Deleted after migration | Rust unit tests now cover staging, replacement, recovery, rollback and provider-failure states |
 
 This is a responsibility-level audit, not permission to delete files. Each mixed file must be split incrementally, with Rust behavior wired into the running app and tests passing before the old Java policy is removed.
 
@@ -96,7 +96,7 @@ This is a responsibility-level audit, not permission to delete files. Each mixed
 
 - [x] World ID generation moved from Java UUID logic to `crates/engine/src/world_catalogue.rs`; Android calls the Rust JNI generator and validator.
 - [x] Android SAF world-directory construction now delegates world-ID validation to Rust.
-- [ ] Move logical storage filename validation, generation naming, file-size bounds, and atomic replacement decisions into Rust.
+- [x] Move logical storage filename validation, generation range checks, file-size bounds, and atomic replacement/recovery decisions into Rust.
 - [ ] Move UI state/layout policy and GLES resource/draw policy out of `GlesPreviewActivity.java`; leave only Android API calls and lifecycle/input/surface forwarding.
 - [ ] Keep debug DocumentsProvider and Android instrumentation Java only where Android framework test APIs require them.
 - The complete current responsibility map and known gaps are recorded in `docs/MAINLINE_AUDIT_2026-12-08.md`.
@@ -123,4 +123,4 @@ This is a responsibility-level audit, not permission to delete files. Each mixed
 
 - [x] Rust decides which generation files are obsolete, validates the committed generation, bounds provider listings, and protects the current plus previous generation.
 - [x] Android SAF only enumerates candidate documents and executes Rust-approved deletions after the manifest commit point.
-- [ ] Migrate the atomic replacement state machine from Java into Rust while keeping SAF document operations as the platform adapter.
+- [x] Migrate the atomic replacement state machine into Rust; Java now exposes only SAF lookup, validation, write, rename and delete primitives.
