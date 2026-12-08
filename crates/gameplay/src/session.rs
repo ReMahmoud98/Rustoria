@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::entities::{EntityId, EntityKind, EntityManager, EntitySpawnError};
 use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
 use crate::{
     inventory::{Inventory, InventoryError},
@@ -25,7 +26,7 @@ use rustoria_content_registry::{
 use rustoria_world::{
     load_committed_snapshot_bytes_with_player, Block, BlockEditError, BlockEditOutcome, Chunk,
     ChunkCodecError, GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError, World,
-    WorldMetadata, WorldSnapshot,
+    Difficulty, WorldMetadata, WorldSnapshot,
 };
 
 #[derive(Debug, PartialEq)]
@@ -77,6 +78,8 @@ pub struct GameSession {
     crafting_grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS],
     tick: u64,
     survival: SurvivalState,
+    difficulty: Difficulty,
+    entities: EntityManager,
     simulation_clock: SimulationClock,
 }
 
@@ -141,6 +144,8 @@ impl GameSession {
             crafting_grid: std::array::from_fn(|_| None),
             tick: saved.tick,
             survival: saved.survival,
+            difficulty: metadata.rules().difficulty(),
+            entities: EntityManager::new(metadata.seed),
             simulation_clock: SimulationClock::new(),
         };
         Ok((metadata, session))
@@ -217,6 +222,8 @@ impl GameSession {
             crafting_grid: std::array::from_fn(|_| None),
             tick: 0,
             survival: SurvivalState::new(),
+            difficulty: Difficulty::Normal,
+            entities: EntityManager::new(0),
             simulation_clock: SimulationClock::new(),
         }
     }
@@ -246,6 +253,32 @@ impl GameSession {
     }
     pub fn player(&self) -> PlayerState {
         self.player
+    }
+
+    /// Read-only built-in creature simulation state for renderer/UI snapshots.
+    pub fn entities(&self) -> &EntityManager {
+        &self.entities
+    }
+
+    /// Mutable entity access is intended for authoritative spawn/despawn systems.
+    pub fn entities_mut(&mut self) -> &mut EntityManager {
+        &mut self.entities
+    }
+
+    pub fn spawn_entity(
+        &mut self,
+        kind: EntityKind,
+        position: Vec3,
+    ) -> Result<EntityId, EntitySpawnError> {
+        self.entities.spawn(kind, position)
+    }
+
+    pub const fn difficulty(&self) -> Difficulty {
+        self.difficulty
+    }
+
+    pub fn set_difficulty(&mut self, difficulty: Difficulty) {
+        self.difficulty = difficulty;
     }
     pub fn player_mut(&mut self) -> &mut PlayerState {
         &mut self.player
@@ -694,6 +727,15 @@ impl GameSession {
                 return;
             };
             tick_player(&mut self.player, step_input, world, SIMULATION_STEP_SECONDS);
+            let entity_report = self.entities.tick(
+                world,
+                self.player,
+                self.difficulty,
+                SIMULATION_STEP_SECONDS,
+            );
+            if entity_report.player_damage > 0 {
+                self.survival.apply_damage(entity_report.player_damage.min(u16::from(u8::MAX)) as u8);
+            }
             self.survival.tick(SIMULATION_STEP_SECONDS);
             self.tick = self.tick.wrapping_add(1);
         }
@@ -741,6 +783,15 @@ impl GameSession {
                 step_input.pitch_delta = 0.0;
             }
             tick_player(&mut self.player, step_input, world, SIMULATION_STEP_SECONDS);
+            let entity_report = self.entities.tick(
+                world,
+                self.player,
+                self.difficulty,
+                SIMULATION_STEP_SECONDS,
+            );
+            if entity_report.player_damage > 0 {
+                self.survival.apply_damage(entity_report.player_damage.min(u16::from(u8::MAX)) as u8);
+            }
             self.survival.tick(SIMULATION_STEP_SECONDS);
             self.tick = self.tick.wrapping_add(1);
         }
