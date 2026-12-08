@@ -35,7 +35,10 @@ pub fn world_file_size_bounds(name: &str) -> Option<(usize, usize)> {
 }
 
 fn generation_file(name: &str, suffix: &str) -> bool {
-    let Some(generation) = name.strip_prefix('g').and_then(|rest| rest.strip_suffix(suffix)) else {
+    let Some(generation) = name
+        .strip_prefix('g')
+        .and_then(|rest| rest.strip_suffix(suffix))
+    else {
         return false;
     };
     valid_generation(generation)
