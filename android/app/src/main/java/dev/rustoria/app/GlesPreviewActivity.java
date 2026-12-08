@@ -607,17 +607,13 @@ public final class GlesPreviewActivity extends Activity {
 
         private static final int MAX_PACKED_MESH_BYTES =
                 NativeTerrainBridge.MAX_PACKED_MESH_BYTES_PER_CHUNK;
-        private static final int MAX_GPU_MESH_BYTES = 24 * 1024 * 1024;
-        private static final int MAX_GPU_RESIDENT_CHUNKS =
-                MAX_GPU_MESH_BYTES / MAX_PACKED_MESH_BYTES - 1;
-        private static final int MAX_RETIRED_GPU_BUFFERS = 96;
+        private static final int MAX_RETIRED_GPU_BUFFERS = NativeTerrainBridge.MAX_RETIRED_GPU_BUFFERS;
         private final java.util.HashMap<Long, GpuChunk> chunks = new java.util.HashMap<>(32);
         private final java.util.HashSet<Long> evictedThisFrame = new java.util.HashSet<>(32);
         // Fixed storage keeps failed GL deletions bounded without allocating on retry.
         private final int[] retiredBufferIds = new int[MAX_RETIRED_GPU_BUFFERS];
         private final int[] retiredBufferBytes = new int[MAX_RETIRED_GPU_BUFFERS];
         private int retiredBufferCount;
-        private int gpuMeshBytes;
         private long frameNumber;
         private final float[] mvp = new float[16];
         private int surfaceWidth = 1;
@@ -707,7 +703,6 @@ public final class GlesPreviewActivity extends Activity {
 
         long uploadedBytesThisFrame() { return uploadedBytesThisFrame; }
 
-        int gpuMeshBytes() { return gpuMeshBytes; }
 
         void rotate(float dx, float dy) {
             pendingLookDxMilli.addAndGet(Math.round(dx * 1000f));
@@ -795,11 +790,6 @@ public final class GlesPreviewActivity extends Activity {
             requestSave(1);
             // Keep the authoritative Rust world session alive across EGL loss.
             // Release native upload ownership before discarding context objects.
-            if (terrain != null) {
-                for (GpuChunk chunk : chunks.values()) {
-                    terrain.releaseMeshUpload(chunk.x, chunk.z);
-                }
-            }
             releaseGpuResources();
         }
 
@@ -894,7 +884,6 @@ public final class GlesPreviewActivity extends Activity {
             chunks.clear();
             outlineBufferId = 0;
             retiredBufferCount = 0;
-            gpuMeshBytes = 0;
             if (program != 0) {
                 GLES20.glDeleteProgram(program);
                 program = 0;
@@ -923,11 +912,7 @@ public final class GlesPreviewActivity extends Activity {
             // A recreated EGL context invalidates GPU handles, not the saved
             // world session. Re-open only when no session is currently attached.
             if (terrain == null && pendingTerrain == null) openSessionAsync();
-            if (terrain != null) {
-                for (GpuChunk chunk : chunks.values()) {
-                    terrain.releaseMeshUpload(chunk.x, chunk.z);
-                }
-            }
+            if (terrain != null) terrain.resetGpuContext();
             lastFrameNanos = 0L;
             maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
             latestObservedVsyncGapNanos = latestVsyncIntervalNanos;
@@ -1134,7 +1119,7 @@ public final class GlesPreviewActivity extends Activity {
                     continue;
                 }
                 visibleGpuChunks++;
-                chunk.lastUsedFrame = frameNumber;
+                terrain.markGpuChunkUsed(chunk.x, chunk.z, frameNumber);
                 GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, chunk.buffer);
                 GLES20.glVertexAttribPointer(positionLocation, 3, GLES20.GL_UNSIGNED_SHORT,
                         false, 10, 0);
@@ -1194,11 +1179,13 @@ public final class GlesPreviewActivity extends Activity {
         private void publishRuntimeTelemetry() {
             int[] frame = terrain.frameMetrics();
             int[] memory = terrain.memoryStats();
-            if (frame == null || memory == null || frame.length < 7 || memory.length < 7) return;
+            int[] gpu = terrain.gpuMemoryStats();
+            if (frame == null || memory == null || gpu == null
+                    || frame.length < 7 || memory.length < 7 || gpu.length < 6) return;
             String value = String.format(Locale.US,
                     "Frame avg %.2f ms · p95 %.2f ms · p99 %.2f ms · worst %.2f ms · est. %.1f FPS\n"
                             + "CPU meshes %.1f MiB · worker estimate %.1f MiB\n"
-                            + "Loaded chunks %d · CPU meshes %d · excludes scratch/direct/GPU memory",
+                            + "Loaded chunks %d · CPU meshes %d\nGPU active %.1f MiB · retired %.1f MiB · residents %d",
                     frame[1] / 1000.0,
                     frame[5] / 1000.0,
                     frame[6] / 1000.0,
@@ -1207,7 +1194,10 @@ public final class GlesPreviewActivity extends Activity {
                     memory[4] / (1024.0 * 1024.0),
                     memory[3] / (1024.0 * 1024.0),
                     memory[5],
-                    memory[6]);
+                    memory[6],
+                    gpu[0] / (1024.0 * 1024.0),
+                    gpu[2] / (1024.0 * 1024.0),
+                    gpu[3]);
             telemetrySink.accept(value);
         }
 
@@ -1220,8 +1210,6 @@ public final class GlesPreviewActivity extends Activity {
                     uploadBuffer = ByteBuffer.allocateDirect(MAX_PACKED_MESH_BYTES)
                             .order(ByteOrder.nativeOrder());
                 } catch (OutOfMemoryError allocationFailure) {
-                    // Leave the Rust mesh unacknowledged; a later tick may
-                    // retry after transient native-memory pressure subsides.
                     return;
                 }
             }
@@ -1236,22 +1224,21 @@ public final class GlesPreviewActivity extends Activity {
                 uploadBuffer.position(0);
                 uploadBuffer.limit(packedLength);
 
-                long key = chunkKey(positionScratch[0], positionScratch[1]);
-                // A just-evicted coordinate is not eligible for re-upload in
-                // this same drain pass; it can be reconsidered on the next tick.
+                int chunkX = positionScratch[0];
+                int chunkZ = positionScratch[1];
+                long key = chunkKey(chunkX, chunkZ);
                 if (evictedThisFrame.contains(key)) continue;
                 GpuChunk existing = chunks.get(key);
                 int previousBytes = existing == null ? 0 : existing.bytes;
-                if (existing == null && chunks.size() >= MAX_GPU_RESIDENT_CHUNKS) break;
-                if (retiredBufferCount > 0) {
-                    // Do not allocate more GPU storage while any failed delete
-                    // is outstanding. This bounds memory and prevents LRU churn.
+                if (retiredBufferCount > 0
+                        || !ensureGpuCapacity(packedLength, chunkX, chunkZ)
+                        || !terrain.reserveGpuUpload(chunkX, chunkZ, packedLength)) {
                     break;
                 }
-                // Reserve the complete replacement payload while the previous
-                // VBO remains valid. This keeps failed updates transactional.
-                if (!ensureGpuCapacity(packedLength, key)) break;
-                if (!clearGlErrors()) break;
+                if (!clearGlErrors()) {
+                    terrain.cancelGpuUpload(chunkX, chunkZ, true);
+                    break;
+                }
 
                 glBufferScratch[0] = 0;
                 GLES20.glGenBuffers(1, glBufferScratch, 0);
@@ -1259,7 +1246,9 @@ public final class GlesPreviewActivity extends Activity {
                 int generateError = GLES20.glGetError();
                 if (generateError != GLES20.GL_NO_ERROR || replacementBuffer == 0) {
                     if (replacementBuffer != 0) {
-                        discardStagedBuffer(replacementBuffer, packedLength);
+                        discardStagedBuffer(replacementBuffer, packedLength, chunkX, chunkZ);
+                    } else {
+                        terrain.cancelGpuUpload(chunkX, chunkZ, true);
                     }
                     continue;
                 }
@@ -1276,45 +1265,40 @@ public final class GlesPreviewActivity extends Activity {
                 if (bindError != GLES20.GL_NO_ERROR
                         || uploadError != GLES20.GL_NO_ERROR
                         || unbindError != GLES20.GL_NO_ERROR) {
-                    discardStagedBuffer(replacementBuffer, packedLength);
+                    discardStagedBuffer(replacementBuffer, packedLength, chunkX, chunkZ);
                     continue;
                 }
 
-                // Prepare Java bookkeeping before acknowledging the Rust
-                // revision. Allocation failure must not strand an acknowledged
-                // mesh without a tracked VBO.
                 final GpuChunk uploaded;
                 try {
-                    uploaded = new GpuChunk(positionScratch[0], positionScratch[1],
-                            replacementBuffer, packedLength / 10, packedLength, frameNumber);
+                    uploaded = new GpuChunk(chunkX, chunkZ,
+                            replacementBuffer, packedLength / 10, packedLength);
                     chunks.put(key, uploaded);
                 } catch (OutOfMemoryError allocationFailure) {
                     if (existing == null) chunks.remove(key);
                     else chunks.put(key, existing);
-                    discardStagedBuffer(replacementBuffer, packedLength);
+                    discardStagedBuffer(replacementBuffer, packedLength, chunkX, chunkZ);
                     continue;
                 }
 
-                // Rust may reject an acknowledgement if the CPU mesh revision
-                // changed while this payload was being prepared. Restore the
-                // previous map entry and discard the staged replacement.
-                if (!terrain.acknowledgeMeshUpload(positionScratch[0], positionScratch[1])) {
+                if (!terrain.acknowledgeMeshUpload(chunkX, chunkZ)) {
                     if (existing == null) chunks.remove(key);
                     else chunks.put(key, existing);
-                    discardStagedBuffer(replacementBuffer, packedLength);
+                    discardStagedBuffer(replacementBuffer, packedLength, chunkX, chunkZ);
                     continue;
                 }
 
-                gpuMeshBytes += packedLength;
                 uploadedBytesThisFrame += packedLength;
-                // Delete the old VBO only after Rust and GLES both accepted
-                // the replacement. If deletion fails, retain its handle and
-                // payload charge until a later GL-thread retry succeeds.
                 if (existing != null) {
+                    // Rust moves the previous allocation into its retired-byte
+                    // ledger before GLES attempts deletion.
+                    if (!terrain.recordRetiredGpuBytes(previousBytes)) {
+                        android.util.Log.e("Rustoria", "Could not charge replaced GLES buffer");
+                    }
                     glBufferScratch[0] = existing.buffer;
                     GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                     if (GLES20.glGetError() == GLES20.GL_NO_ERROR) {
-                        gpuMeshBytes = Math.max(0, gpuMeshBytes - previousBytes);
+                        terrain.releaseRetiredGpuBytes(previousBytes);
                     } else {
                         addRetiredBuffer(existing.buffer, previousBytes);
                     }
@@ -1336,7 +1320,10 @@ public final class GlesPreviewActivity extends Activity {
                 glBufferScratch[0] = retiredBufferIds[i];
                 GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                 if (GLES20.glGetError() != GLES20.GL_NO_ERROR) continue;
-                gpuMeshBytes = Math.max(0, gpuMeshBytes - retiredBufferBytes[i]);
+                int bytes = retiredBufferBytes[i];
+                if (!terrain.releaseRetiredGpuBytes(bytes)) {
+                    android.util.Log.e("Rustoria", "Retired GLES byte accounting mismatch");
+                }
                 int last = --retiredBufferCount;
                 retiredBufferIds[i] = retiredBufferIds[last];
                 retiredBufferBytes[i] = retiredBufferBytes[last];
@@ -1346,19 +1333,21 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         private void addRetiredBuffer(int buffer, int bytes) {
-            if (retiredBufferCount >= MAX_RETIRED_GPU_BUFFERS) return;
+            if (retiredBufferCount >= MAX_RETIRED_GPU_BUFFERS) {
+                android.util.Log.e("Rustoria", "Retired GLES handle table is full");
+                return;
+            }
             retiredBufferIds[retiredBufferCount] = buffer;
             retiredBufferBytes[retiredBufferCount] = bytes;
             retiredBufferCount++;
         }
 
-        private void discardStagedBuffer(int buffer, int bytes) {
+        private void discardStagedBuffer(int buffer, int bytes, int chunkX, int chunkZ) {
             glBufferScratch[0] = buffer;
             GLES20.glDeleteBuffers(1, glBufferScratch, 0);
-            if (GLES20.glGetError() != GLES20.GL_NO_ERROR) {
-                addRetiredBuffer(buffer, bytes);
-                gpuMeshBytes += bytes;
-            }
+            boolean deleted = GLES20.glGetError() == GLES20.GL_NO_ERROR;
+            terrain.cancelGpuUpload(chunkX, chunkZ, deleted);
+            if (!deleted) addRetiredBuffer(buffer, bytes);
         }
 
         private boolean drainGpuRemovals(int maximum) {
@@ -1370,57 +1359,49 @@ public final class GlesPreviewActivity extends Activity {
                 long key = chunkKey(positionScratch[0], positionScratch[1]);
                 GpuChunk pending = chunks.get(key);
                 if (pending != null) {
-                    // Do not drop the Rust notification or Java accounting if
-                    // GLES rejects deletion; retry it on a later render tick.
                     if (!clearGlErrors()) return false;
                     glBufferScratch[0] = pending.buffer;
                     GLES20.glDeleteBuffers(1, glBufferScratch, 0);
                     if (GLES20.glGetError() != GLES20.GL_NO_ERROR) return false;
                     chunks.remove(key);
-                    gpuMeshBytes = Math.max(0, gpuMeshBytes - pending.bytes);
                 }
-                // A missing Java entry means this VBO was already evicted and
-                // deleted by the LRU path, so the notification is now obsolete.
                 if (!terrain.acknowledgeGpuRemoval(positionScratch[0], positionScratch[1])) {
                     return false;
                 }
             }
-            // Conservatively defer uploads for one frame when the work budget
-            // was exhausted; the next call confirms whether the queue is empty.
             return processed < maximum;
         }
 
-        private boolean ensureGpuCapacity(int additionalBytes, long protectedKey) {
-            while ((long) gpuMeshBytes + additionalBytes > MAX_GPU_MESH_BYTES) {
-                long oldestKey = 0L;
-                GpuChunk oldest = null;
-                for (java.util.Map.Entry<Long, GpuChunk> entry : chunks.entrySet()) {
-                    if (entry.getKey() == protectedKey) continue;
-                    GpuChunk candidate = entry.getValue();
-                    if (oldest == null || candidate.lastUsedFrame < oldest.lastUsedFrame) {
-                        oldest = candidate;
-                        oldestKey = entry.getKey();
-                    }
+        /** Rust owns the byte/count budget and chooses the LRU resident to evict. */
+        private boolean ensureGpuCapacity(int additionalBytes, int protectedX, int protectedZ) {
+            while (!terrain.canReserveGpuUpload(protectedX, protectedZ, additionalBytes)) {
+                if (retiredBufferCount > 0) return false;
+                int eviction = terrain.oldestGpuChunk(protectedX, protectedZ, positionScratch);
+                if (eviction <= 0) return false;
+                long oldestKey = chunkKey(positionScratch[0], positionScratch[1]);
+                GpuChunk oldest = chunks.get(oldestKey);
+                if (oldest == null) {
+                    // The Rust ledger is authoritative; a missing Java handle
+                    // means the context adapter has already discarded that name.
+                    terrain.releaseGpuBuffer(positionScratch[0], positionScratch[1], true);
+                    continue;
                 }
-                if (oldest == null || retiredBufferCount >= MAX_RETIRED_GPU_BUFFERS) {
+                if (!clearGlErrors()
+                        || !terrain.releaseMeshUpload(oldest.x, oldest.z)) {
                     return false;
                 }
-                // Rust must first relinquish the uploaded revision. If JNI
-                // cannot confirm that transition, keep the live VBO untouched.
-                if (!clearGlErrors()) return false;
-                if (!terrain.releaseMeshUpload(oldest.x, oldest.z)) return false;
                 evictedThisFrame.add(oldestKey);
                 glBufferScratch[0] = oldest.buffer;
                 GLES20.glDeleteBuffers(1, glBufferScratch, 0);
-                if (GLES20.glGetError() != GLES20.GL_NO_ERROR) {
-                    // Rust can now re-offer this mesh, but the failed GL handle
-                    // remains charged until a later deletion retry succeeds.
-                    chunks.remove(oldestKey);
+                boolean deleted = GLES20.glGetError() == GLES20.GL_NO_ERROR;
+                chunks.remove(oldestKey);
+                if (!terrain.releaseGpuBuffer(oldest.x, oldest.z, deleted)) {
+                    return false;
+                }
+                if (!deleted) {
                     addRetiredBuffer(oldest.buffer, oldest.bytes);
                     return false;
                 }
-                chunks.remove(oldestKey);
-                gpuMeshBytes = Math.max(0, gpuMeshBytes - oldest.bytes);
             }
             return true;
         }
@@ -1435,16 +1416,12 @@ public final class GlesPreviewActivity extends Activity {
             final int buffer;
             int vertexCount;
             int bytes;
-            long lastUsedFrame;
-
-            GpuChunk(int x, int z, int buffer, int vertexCount,
-                    int bytes, long lastUsedFrame) {
+            GpuChunk(int x, int z, int buffer, int vertexCount, int bytes) {
                 this.x = x;
                 this.z = z;
                 this.buffer = buffer;
                 this.vertexCount = vertexCount;
                 this.bytes = bytes;
-                this.lastUsedFrame = lastUsedFrame;
             }
         }
 
