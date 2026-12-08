@@ -557,8 +557,8 @@ public final class GlesPreviewActivity extends Activity {
         private volatile WorldDocumentStorage activeStorage;
         private GLSurfaceView ownerSurface;
         private final WorldSaveWorker saveWorker = new WorldSaveWorker();
-        private boolean saveInFlight;
-        private int finalSaveAttempts;
+        private volatile boolean saveInFlight;
+        private volatile int finalSaveAttempts;
         private long lastAutosaveNanos;
 
         TerrainRenderer(Context context, Uri treeUri, String worldId, long worldSeed,
@@ -835,27 +835,25 @@ public final class GlesPreviewActivity extends Activity {
                 if (disposed && reason == 2) finishClose();
                 return;
             }
-            if (ticket <= 0L) {
+            if (ticket == 0L) {
                 if (disposed && reason == 2) finishClose();
                 return;
             }
             if (reason == 2) finalSaveAttempts++;
             saveInFlight = true;
             boolean accepted = saveWorker.submitGameplay(ticket, activeStorage, (completedTicket, succeeded) -> {
-                GLSurfaceView surface = ownerSurface;
-                if (surface == null) return;
-                surface.queueEvent(() -> {
-                    boolean completed = false;
-                    boolean followUpSave = false;
-                    if (terrain != null) {
-                        try {
-                            int result = terrain.completeGameplaySave(completedTicket, succeeded);
-                            completed = result > 0;
-                            followUpSave = result == 2;
-                        } catch (RuntimeException failure) {
-                            android.util.Log.e("Rustoria", "Could not complete world save", failure);
-                        }
+                int result = 0;
+                if (terrain != null) {
+                    try {
+                        result = terrain.completeGameplaySave(completedTicket, succeeded);
+                    } catch (RuntimeException failure) {
+                        android.util.Log.e("Rustoria", "Could not complete world save", failure);
                     }
+                }
+                final int completionResult = result;
+                Runnable finish = () -> {
+                    boolean completed = completionResult > 0;
+                    boolean followUpSave = completionResult == 2;
                     saveInFlight = false;
                     if (disposed) {
                         if (finalSaveAttempts < 3) requestSave(2);
@@ -863,7 +861,19 @@ public final class GlesPreviewActivity extends Activity {
                     } else if (succeeded && completed && followUpSave) {
                         requestSave(0);
                     }
-                });
+                };
+                GLSurfaceView surface = ownerSurface;
+                if (surface != null) {
+                    try {
+                        surface.queueEvent(finish);
+                    } catch (RuntimeException failure) {
+                        saveInFlight = false;
+                        if (disposed) finishClose();
+                    }
+                } else {
+                    saveInFlight = false;
+                    if (disposed) finishClose();
+                }
             });
             if (!accepted) {
                 saveInFlight = false;
