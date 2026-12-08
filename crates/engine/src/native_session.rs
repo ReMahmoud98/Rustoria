@@ -1007,6 +1007,31 @@ mod tests {
     }
 
     #[test]
+    fn inventory_mutation_during_gameplay_save_queues_a_follow_up_without_a_simulation_tick() {
+        let mut session = NativeTerrainSession::new(55);
+        let key = ContentKey::new("rustoria:log").unwrap();
+        let mut slots = std::array::from_fn(|_| None);
+        slots[0] = Some(CraftingStack {
+            item: key,
+            count: 4,
+        });
+        let inventory =
+            ContentInventory::from_snapshot(slots, 0, &session.content.items).unwrap();
+        session
+            .gameplay
+            .session_mut()
+            .restore_content_inventory(inventory);
+
+        let mut ticket = session.prepare_gameplay_save_ticket().unwrap();
+        ticket.mark_committed(1);
+        assert_eq!(session.gameplay.session().tick_number(), 0);
+
+        assert!(session.move_inventory_to_crafting(0, 0, 1));
+        assert_eq!(session.gameplay.session().tick_number(), 0);
+        assert_eq!(session.complete_gameplay_save_ticket(ticket, true), Some(true));
+    }
+
+    #[test]
     fn records_valid_rendered_frame_intervals_and_ignores_invalid_ones() {
         let mut session = NativeTerrainSession::new(9);
         assert!(session.record_frame_interval_ns(16_666_667));
