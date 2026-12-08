@@ -77,7 +77,8 @@ public final class GlesPreviewActivity extends Activity {
         }
         Uri treeUri = getIntent().getData();
         String worldId = getIntent().getStringExtra("world_id");
-        if (treeUri == null || !NativeTerrainBridge.nativeIsValidWorldId(worldId)) {
+        if (treeUri == null || worldId == null
+                || !NativeTerrainBridge.nativeIsValidWorldId(worldId)) {
             TextView unavailable = new TextView(this);
             unavailable.setText("Open a world from the Rustoria world catalogue.");
             unavailable.setTextColor(0xFFEFF5FA);
