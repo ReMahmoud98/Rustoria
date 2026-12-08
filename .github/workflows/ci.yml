@@ -96,6 +96,7 @@ jobs:
           readelf -h "$X86_LIB" | grep -q 'Machine:.*X86-64'
           JNI_SYMBOLS=(
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateFromStorage
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
             Java_dev_rustoria_app_NativeTerrainBridge_nativeSetPlayerViewRotation
             Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerPose
@@ -178,6 +179,7 @@ jobs:
 
           JNI_SYMBOLS=(
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCreate
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateFromStorage
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDestroy
             Java_dev_rustoria_app_NativeTerrainBridge_nativeSetPlayerViewRotation
             Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerPose
