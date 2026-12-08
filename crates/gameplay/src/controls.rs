@@ -127,15 +127,31 @@ impl HudState {
     pub fn toggle_inventory(&mut self) {
         if !self.pause_open {
             self.inventory_open = !self.inventory_open;
+            self.update_overlay_visibility();
         }
     }
     pub fn open_pause(&mut self) {
         self.pause_open = true;
         self.inventory_open = false;
+        self.update_overlay_visibility();
     }
     pub fn close_overlay(&mut self) {
         self.pause_open = false;
         self.inventory_open = false;
+        self.update_overlay_visibility();
+    }
+    fn update_overlay_visibility(&mut self) {
+        let gameplay_visible = !self.pause_open && !self.inventory_open;
+        self.crosshair_visible = gameplay_visible;
+        self.hotbar_visible = gameplay_visible;
+    }
+    /// Stable bitfield consumed by the platform HUD renderer.
+    /// Bits: pause=0, inventory=1, crosshair visible=2, hotbar visible=3.
+    pub const fn presentation_flags(self) -> u8 {
+        (self.pause_open as u8)
+            | ((self.inventory_open as u8) << 1)
+            | ((self.crosshair_visible as u8) << 2)
+            | ((self.hotbar_visible as u8) << 3)
     }
     pub fn accepts_world_input(self) -> bool {
         !self.pause_open && !self.inventory_open
@@ -184,11 +200,16 @@ mod tests {
         assert!(hud.accepts_world_input());
         hud.toggle_inventory();
         assert!(!hud.accepts_world_input());
+        assert!(!hud.crosshair_visible && !hud.hotbar_visible);
+        assert_eq!(hud.presentation_flags() & 0b1100, 0);
         hud.open_pause();
         assert!(hud.pause_open);
         assert!(!hud.inventory_open);
+        assert_eq!(hud.presentation_flags() & 0b0011, 0b0001);
         hud.close_overlay();
         assert!(hud.accepts_world_input());
+        assert!(hud.crosshair_visible && hud.hotbar_visible);
+        assert_eq!(hud.presentation_flags() & 0b1100, 0b1100);
     }
 
     #[test]
