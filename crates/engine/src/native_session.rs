@@ -1294,6 +1294,33 @@ mod tests {
     }
 
     #[test]
+    fn native_session_gpu_ledger_tracks_replace_retire_and_context_reset() {
+        let mut session = NativeTerrainSession::new(31);
+        let position = ChunkPosition { x: -4, z: 9 };
+
+        session.runtime.mesh_revisions.insert(position, 1);
+        session.pending_mesh_uploads.insert(position, 1);
+        assert!(session.reserve_gpu_upload(position, 128));
+        assert!(session.acknowledge_mesh_upload(position));
+        assert_eq!(session.gpu_memory_stats().active_bytes, 128);
+
+        session.runtime.mesh_revisions.insert(position, 2);
+        session.pending_mesh_uploads.insert(position, 2);
+        assert!(session.reserve_gpu_upload(position, 256));
+        assert!(session.acknowledge_mesh_upload(position));
+        assert_eq!(session.gpu_memory_stats().active_bytes, 256);
+        assert!(session.record_retired_gpu_bytes(128));
+        assert_eq!(session.gpu_memory_stats().retired_bytes, 128);
+        assert!(session.release_retired_gpu_bytes(128));
+
+        assert!(session.release_gpu_buffer(position, false));
+        assert_eq!(session.gpu_memory_stats().active_bytes, 0);
+        assert_eq!(session.gpu_memory_stats().retired_bytes, 256);
+        session.reset_gpu_context();
+        assert_eq!(session.gpu_memory_stats(), GpuMemoryStats::default());
+    }
+
+    #[test]
     fn gpu_removal_is_retained_until_explicit_acknowledgement() {
         let mut session = NativeTerrainSession::new(11);
         let position = ChunkPosition { x: 4, z: -3 };
