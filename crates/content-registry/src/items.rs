@@ -1225,6 +1225,26 @@ mod tests {
     }
 
     #[test]
+    fn tool_durability_moves_with_slots_and_breaks_transactionally() {
+        let content = crate::BaseGameContent::new();
+        let wooden = key("rustoria:wooden_pickaxe");
+        let mut inventory = ContentInventory::new();
+        inventory.insert_registered(wooden.clone(), 1, &content.items).unwrap();
+        assert_eq!(inventory.tool_durability(0), Some(59));
+        inventory.set_tool_durability(0, 2, &content.items).unwrap();
+        inventory.swap_slots(0, 4).unwrap();
+        assert_eq!(inventory.tool_durability(0), None);
+        assert_eq!(inventory.tool_durability(4), Some(2));
+        assert_eq!(inventory.damage_selected_tool(&content.items), Ok(false));
+        inventory.select_hotbar(4);
+        assert_eq!(inventory.damage_selected_tool(&content.items), Ok(false));
+        assert_eq!(inventory.tool_durability(4), Some(1));
+        assert_eq!(inventory.damage_selected_tool(&content.items), Ok(true));
+        assert!(inventory.slot(4).is_none());
+        assert_eq!(inventory.tool_durability(4), None);
+    }
+
+    #[test]
     fn pickaxe_ids_extend_the_frozen_catalogue_without_shifting_raw_resources() {
         let content = crate::BaseGameContent::new();
         assert_eq!(
