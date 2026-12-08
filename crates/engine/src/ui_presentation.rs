@@ -27,8 +27,8 @@ pub const HUD_STATIC_LABELS: [&str; 6] = [
     "CRAFTING",
     "OUTPUT",
     "RETURN",
-    "PAUSED\\nTap PLAY to resume",
-    "RUSTORIA · RUST PLAYER SESSION · GLES2\\nLeft finger: move · second finger: look · JUMP button",
+    "PAUSED\nTap PLAY to resume",
+    "RUSTORIA · RUST PLAYER SESSION · GLES2\nLeft finger: move · second finger: look · JUMP button",
 ];
 
 /// Formats one stable content index/count pair without exposing item rules to Android.
