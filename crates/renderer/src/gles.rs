@@ -13,12 +13,7 @@ const GL_LINK_STATUS: u32 = 0x8B82;
 #[link(name = "GLESv2")]
 extern "C" {
     fn glCreateShader(shader_type: u32) -> u32;
-    fn glShaderSource(
-        shader: u32,
-        count: i32,
-        strings: *const *const i8,
-        lengths: *const i32,
-    );
+    fn glShaderSource(shader: u32, count: i32, strings: *const *const i8, lengths: *const i32);
     fn glCompileShader(shader: u32);
     fn glGetShaderiv(shader: u32, pname: u32, params: *mut i32);
     fn glDeleteShader(shader: u32);
@@ -64,16 +59,14 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
     // SAFETY: this API is called by JNI only from the active Android GLES thread.
     unsafe {
         let vertex = compile_shader(GL_VERTEX_SHADER, super::shaders::TERRAIN_VERTEX_SHADER)?;
-        let fragment = match compile_shader(
-            GL_FRAGMENT_SHADER,
-            super::shaders::TERRAIN_FRAGMENT_SHADER,
-        ) {
-            Some(shader) => shader,
-            None => {
-                glDeleteShader(vertex);
-                return None;
-            }
-        };
+        let fragment =
+            match compile_shader(GL_FRAGMENT_SHADER, super::shaders::TERRAIN_FRAGMENT_SHADER) {
+                Some(shader) => shader,
+                None => {
+                    glDeleteShader(vertex);
+                    return None;
+                }
+            };
 
         let position_name = CString::new("aPosition").ok()?;
         let color_name = CString::new("aColor").ok()?;
