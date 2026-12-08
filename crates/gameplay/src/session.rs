@@ -754,6 +754,9 @@ impl GameSession {
         let hit = self
             .target_block_in(world.world(), max_distance)
             .ok_or(InteractionError::NoTarget)?;
+        if hit.block == Block::BEDROCK {
+            return Err(InteractionError::CannotHarvest);
+        }
         self.inventory
             .insert(hit.block, 1)
             .map_err(InteractionError::Inventory)?;
@@ -945,6 +948,9 @@ impl GameSession {
             max_distance,
         )
         .ok_or(InteractionError::NoTarget)?;
+        if hit.block == Block::BEDROCK {
+            return Err(InteractionError::CannotHarvest);
+        }
         // Reserve inventory capacity before mutating the world. Insert then roll
         // back if the world edit unexpectedly fails.
         self.inventory
@@ -1411,6 +1417,27 @@ mod tests {
         assert_eq!(game.mine_target(5.0), Ok(Block::DIRT));
         assert_eq!(game.world().get_block(1, 2, 4), Some(Block::AIR));
         assert_eq!(game.inventory.slot(0).unwrap().block, Block::DIRT);
+    }
+
+    #[test]
+    fn legacy_mining_paths_also_preserve_bedrock() {
+        let mut game = session();
+        game.world_mut().set_block(1, 2, 4, Block::BEDROCK).unwrap();
+        assert_eq!(game.mine_target(5.0), Err(InteractionError::CannotHarvest));
+        assert_eq!(game.world().get_block(1, 2, 4), Some(Block::BEDROCK));
+        assert!(game.inventory().slot(0).unwrap().is_empty());
+
+        let mut external = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        chunk.set(1, 2, 4, Block::BEDROCK);
+        external.insert_chunk(chunk);
+        let mut external_game = GameSession::new_without_world(Vec3::new(1.5, 1.0, 2.5));
+        assert_eq!(
+            external_game.mine_target_in(&mut external, 5.0),
+            Err(InteractionError::CannotHarvest)
+        );
+        assert_eq!(external.get_block(1, 2, 4), Some(Block::BEDROCK));
+        assert!(external_game.inventory().slot(0).unwrap().is_empty());
     }
 
     #[test]
