@@ -9,7 +9,8 @@ use crate::{
 pub const LEGACY_TERRAIN_ALGORITHM_VERSION: u16 = 1;
 pub const PREVIOUS_TERRAIN_ALGORITHM_VERSION: u16 = 2;
 pub const THIRD_TERRAIN_ALGORITHM_VERSION: u16 = 3;
-pub const TERRAIN_ALGORITHM_VERSION: u16 = 4;
+pub const FOURTH_TERRAIN_ALGORITHM_VERSION: u16 = 4;
+pub const TERRAIN_ALGORITHM_VERSION: u16 = 5;
 
 /// Broad deterministic surface biome classification.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -55,6 +56,7 @@ pub enum TerrainGenerationError {
 ///
 /// Versions 1–3 preserve the historical grass/dirt/stone and oak-tree layout.
 /// Version 4 adds deterministic biomes, bedrock, caves, ores, and tree density.
+/// Version 5 expands underground chambers into larger, overlapping cave systems.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainGenerator {
     seed: u64,
@@ -122,7 +124,7 @@ impl TerrainGenerator {
     /// Returns a large-scale biome chosen from absolute coordinates and the world seed.
     /// Each biome cell is 96x96 blocks, independent of chunk load order.
     pub fn biome_at(&self, world_x: i32, world_z: i32) -> TerrainBiome {
-        if self.algorithm_version != TERRAIN_ALGORITHM_VERSION {
+        if self.algorithm_version < FOURTH_TERRAIN_ALGORITHM_VERSION {
             return TerrainBiome::Plains;
         }
         let cell_x = world_x.div_euclid(96);
@@ -204,7 +206,7 @@ impl TerrainGenerator {
             .checked_add(CHUNK_DEPTH as i32 - 1)
             .ok_or(TerrainGenerationError::ChunkCoordinateOverflow { position })?;
 
-        let modern_generation = self.algorithm_version == TERRAIN_ALGORITHM_VERSION;
+        let modern_generation = self.algorithm_version >= FOURTH_TERRAIN_ALGORITHM_VERSION;
         let mut chunk = Chunk::new(position);
         for local_z in 0..CHUNK_DEPTH {
             if cancellation.is_some_and(GenerationCancellationToken::is_cancelled) {
@@ -232,7 +234,11 @@ impl TerrainGenerator {
                             } else {
                                 Block::DIRT
                             }
-                        } else if self.is_cave(world_x, y, world_z, surface) {
+                        } else if if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                            self.is_cave_network(world_x, y, world_z, surface)
+                        } else {
+                            self.is_cave(world_x, y, world_z, surface)
+                        } {
                             Block::AIR
                         } else {
                             self.ore_at(world_x, y, world_z).unwrap_or(Block::STONE)
@@ -338,6 +344,39 @@ impl TerrainGenerator {
         let dz = i64::from(world_z) - i64::from(center_z);
         let radius = 2 + ((hash >> 32) % 2) as i64;
         dx * dx + dy * dy + dz * dz <= radius * radius
+    }
+
+    /// Carves broad, overlapping cave chambers for terrain algorithm v5.
+    ///
+    /// Chamber centers are derived from absolute 8x6x8 cells, so the result is
+    /// stable across chunk boundaries and generation order. The horizontal
+    /// weighting produces room-like passages rather than isolated tiny pits.
+    fn is_cave_network(&self, world_x: i32, y: usize, world_z: i32, surface: usize) -> bool {
+        if y < 5 || y.saturating_add(4) >= surface {
+            return false;
+        }
+        let cell_x = world_x.div_euclid(8);
+        let cell_y = (y as i32).div_euclid(6);
+        let cell_z = world_z.div_euclid(8);
+        let hash = splitmix64(
+            self.seed
+                ^ (cell_x as u64).wrapping_mul(0x9E37_79B1_85EB_CA87)
+                ^ (cell_y as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
+                ^ (cell_z as u64).wrapping_mul(0x1656_67B1_9E37_79F9)
+                ^ 0xCA7E_5EED_2026_0005,
+        );
+        if hash % 3 != 0 {
+            return false;
+        }
+        let center_x = cell_x * 8 + 1 + ((hash >> 8) % 6) as i32;
+        let center_y = cell_y * 6 + 1 + ((hash >> 16) % 4) as i32;
+        let center_z = cell_z * 8 + 1 + ((hash >> 24) % 6) as i32;
+        let dx = i64::from(world_x) - i64::from(center_x);
+        let dy = y as i64 - i64::from(center_y);
+        let dz = i64::from(world_z) - i64::from(center_z);
+        let radius = 3 + ((hash >> 32) % 3) as i64;
+        // A slightly flattened vertical profile creates walkable chambers.
+        dx * dx + 2 * dy * dy + dz * dz <= radius * radius
     }
 
     /// Places sparse, deterministic ore clusters in 4x4x4 world cells.
