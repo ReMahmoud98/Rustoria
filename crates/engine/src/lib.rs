@@ -1391,6 +1391,29 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
     ) as jint
 }
 
+/// Latches one HUD action in the authoritative Rust gameplay session.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSetHudActionState(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    action_id: jint,
+    pressed: jboolean,
+) -> jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if session.set_hud_action_state(action_id, pressed != 0) {
+        1
+    } else {
+        0
+    }
+}
+
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayFrame(
@@ -1402,11 +1425,6 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
     look_dx: jfloat,
     look_dy: jfloat,
     jump: jni::sys::jboolean,
-    mine: jni::sys::jboolean,
-    place: jni::sys::jboolean,
-    pause_pressed: jni::sys::jboolean,
-    inventory_pressed: jni::sys::jboolean,
-    resume_pressed: jni::sys::jboolean,
     hotbar_slot: jint,
     delta_seconds: jfloat,
     state_output: JObject,
@@ -1444,12 +1462,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
                 look_dx,
                 look_dy,
                 jump: jump != 0,
-                mine: mine != 0,
-                place: place != 0,
+                mine: false,
+                place: false,
             },
-            pause_pressed: pause_pressed != 0,
-            inventory_pressed: inventory_pressed != 0,
-            resume_pressed: resume_pressed != 0,
+            pause_pressed: false,
+            inventory_pressed: false,
+            resume_pressed: false,
             hotbar_slot: (hotbar_slot >= 0).then_some(hotbar_slot as usize),
         },
         delta_seconds,
