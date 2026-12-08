@@ -5,6 +5,7 @@
 
 pub mod camera;
 pub mod frustum;
+pub mod shaders;
 pub use camera::view_projection_matrix;
 pub mod particles;
 pub use frustum::Frustum;
