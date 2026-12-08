@@ -640,3 +640,17 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Extend the Rust-to-Android gameplay frame payload with mining progress and per-slot durability.
 - [x] Display selected mining progress and tool durability in the Android HUD item labels.
 - [x] Prevent moving durable tools into the temporary crafting grid until that grid can preserve per-instance metadata.
+
+
+## Built-in creature simulation foundation — 2026-12-08
+
+- [x] Add platform-independent creature types for cows, sheep, and zombies.
+- [x] Add monotonic runtime entity IDs, finite-position validation, and a hard 64-entity population cap.
+- [x] Add deterministic passive wandering/flee behavior and hostile pursuit/attack cooldown behavior.
+- [x] Apply difficulty-based hostile damage scaling and remove hostile creatures in Peaceful mode.
+- [x] Add bounded fixed-step catch-up and voxel collision against the authoritative world snapshot.
+- [x] Export entity manager, snapshots, spawn errors, and tick reports from the gameplay crate.
+- [ ] Connect entity simulation to the native gameplay session and authoritative external world tick.
+- [ ] Add natural spawn/despawn budgets, daylight behavior, entity drops, and player attack/knockback integration.
+- [ ] Add entity snapshot persistence and renderer-facing interpolation/animation state.
+- [ ] Defer formatting, compilation, tests, CI, and Android acceptance until the requested implementation batch is complete.
