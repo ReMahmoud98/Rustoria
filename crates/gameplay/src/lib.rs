@@ -6,12 +6,17 @@
 pub mod app;
 pub mod content_save_migration;
 pub mod controls;
+pub mod entities;
 pub mod inventory;
 pub mod save;
 pub mod session;
 pub mod survival;
 pub mod world_access;
 
+pub use entities::{
+    EntityId, EntityKind, EntityManager, EntitySnapshot, EntitySpawnError, EntityTickReport,
+    MAX_LIVE_ENTITIES,
+};
 pub use survival::{SurvivalSnapshot, SurvivalState};
 pub use world_access::{GameplayWorldAccess, GameplayWorldEditError};
 
