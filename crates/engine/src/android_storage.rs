@@ -87,12 +87,9 @@ impl<'env, 'local> JniWorldStorage<'env, 'local> {
     /// Cleanup is deliberately best-effort and runs only after manifest publication.
     /// The Rust planner chooses deletions; Java performs the SAF document operations.
     fn cleanup_obsolete_generations(&mut self) {
-        let result = self.env.call_method(
-            &self.storage,
-            "cleanupObsoleteGenerationFiles",
-            "()I",
-            &[],
-        );
+        let result =
+            self.env
+                .call_method(&self.storage, "cleanupObsoleteGenerationFiles", "()I", &[]);
         if result.is_err() && self.env.exception_check().unwrap_or(false) {
             let _ = self.env.exception_clear();
         }
