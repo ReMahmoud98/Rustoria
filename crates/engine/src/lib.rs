@@ -1188,6 +1188,28 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTouchGest
     output.into_raw()
 }
 
+/// Returns canonical Rust gameplay UI dimensions: hotbar, inventory, crafting slots and columns.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayUiLimits(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jintArray {
+    let values = [
+        rustoria_gameplay::inventory::HOTBAR_SLOTS as jint,
+        rustoria_gameplay::inventory::INVENTORY_SLOTS as jint,
+        rustoria_content_registry::items::CRAFTING_GRID_SLOTS as jint,
+        rustoria_gameplay::controls::CRAFTING_GRID_COLUMNS as jint,
+    ];
+    let Ok(output) = env.new_int_array(values.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&output, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
+    output.into_raw()
+}
+
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
