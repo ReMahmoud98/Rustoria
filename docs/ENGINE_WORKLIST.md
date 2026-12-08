@@ -318,3 +318,12 @@ Allowed non-Rust code is limited to Android lifecycle/surface integration, SAF a
 ## Binding Rust-only policy — 2026-12-08
 
 All feasible game and application behavior must be implemented in Rust. No new non-Rust application logic is permitted. Android manifests/resources and strictly required platform adapters are the only potential non-Rust boundary, with no game policy or state ownership. The 13 existing Java sources are now an explicit audit/migration scope; do not delete them before tested replacements exist. Full policy and migration order: `docs/RUST_ONLY_IMPLEMENTATION_POLICY.md`.
+
+
+## Mainline catalogue policy migration — 2026-12-08
+
+- Added a Rust-owned world identifier validator in `crates/engine/src/world_catalogue.rs` and regression tests for the exact supported identifier contract.
+- Routed the Android catalogue filter through `NativeTerrainBridge.nativeIsValidWorldId`; Java no longer defines its own identifier regular expression.
+- Added CI checks for the JNI export on ARMv7 and x86_64.
+- Remaining catalogue work: move stable ordering and ID creation policy into Rust when a suitable Rust-owned entropy source is available. Keep Android SAF queries, cursors, and document URIs in the platform adapter.
+- CI validation is pending; do not mark the full catalogue migration complete.
