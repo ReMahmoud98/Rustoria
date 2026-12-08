@@ -704,7 +704,7 @@ mod tests {
             .unwrap();
         assert!(moved.velocity.z > 0.0);
         assert_eq!(entities.damage_entity(near, 10), Some(0));
-        assert_eq!(entities.target_entity(player, 6.0).is_some(), true);
+        assert!(entities.target_entity(player, 6.0).is_some());
     }
 
 }
