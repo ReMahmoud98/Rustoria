@@ -1224,12 +1224,14 @@ public final class GlesPreviewActivity extends Activity {
         private void publishRuntimeTelemetry() {
             int[] frame = terrain.frameMetrics();
             int[] memory = terrain.memoryStats();
-            if (frame == null || memory == null || frame.length < 4 || memory.length < 7) return;
+            if (frame == null || memory == null || frame.length < 7 || memory.length < 7) return;
             String value = String.format(Locale.US,
                     "Frame avg %.2f ms · worst %.2f ms · est. %.1f FPS\n"
                             + "CPU meshes %.1f MiB · worker estimate %.1f MiB\n"
                             + "Loaded chunks %d · CPU meshes %d · excludes scratch/direct/GPU memory",
                     frame[1] / 1000.0,
+                    frame[5] / 1000.0,
+                    frame[6] / 1000.0,
                     frame[2] / 1000.0,
                     frame[3] / 1000.0,
                     memory[4] / (1024.0 * 1024.0),
