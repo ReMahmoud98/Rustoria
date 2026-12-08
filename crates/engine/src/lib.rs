@@ -23,7 +23,7 @@ pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
 pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
 pub use native_session::{
     NativeGameplayLoadError, NativeGameplaySaveError, NativeGameplaySaveTicket, NativeSaveTicket,
-    NativeTerrainSession, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS,
+    NativeTerrainSession, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS, MAX_MOBILE_LOADED_CHUNKS,
 };
 pub use terrain_runtime::{
     PerformanceSettings, TerrainEditError, TerrainMemoryStats, TerrainRestoreError, TerrainRuntime,
