@@ -113,3 +113,11 @@ A migration is complete only when the Rust implementation is authoritative, the 
 
 - Cleanup now derives the active generation by parsing the actual committed manifest read while holding the shared SAF transaction lock; it no longer trusts a possibly stale generation number passed by a completed writer.
 - Stable player/chunk snapshot load entry points now hold the same storage transaction lock across manifest and generation-file reads, preventing cleanup from deleting a generation while it is being loaded.
+
+
+## Rust atomic replacement migration validation — 2026-12-08
+
+- Rust now owns the full replace/recover/rollback state machine in `crates/world/src/atomic_replace.rs`; 14 Rust tests cover staging failures, existing-file validation, ambiguous target/backup pairs, provider copy-style rename behavior, rollback, cleanup failures, and idempotent recovery.
+- Deleted `AtomicDocumentReplacement.java` and `AtomicDocumentReplacementTest.java` after the Rust replacement tests were in place.
+- Android now returns opaque SAF document URI strings to Rust. Rust preserves those handles through lookup, validation, staging, rename, rollback and deletion; Java does not re-find a renamed document by display name.
+- CI run `48079282217` passed formatting, workspace checks, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI export checks. The opt-in emulator instrumentation tests and APK smoke workflow have not been run.
