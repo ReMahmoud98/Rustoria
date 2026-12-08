@@ -271,3 +271,10 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added long-press to move a full stack into the first free crafting cell through the new Rust first-fit operation.
 - Added a visible selected-slot state and clear/reset behavior when crafting or closing the inventory overlay. Android stores only transient view-selection state; item/slot mutation remains Rust-owned.
 - Validation remains deferred until the implementation batch is complete.
+
+
+## Inventory stack splitting — 2026-12-08
+
+- Added a Rust session operation that splits half of a source stack into the first empty visible inventory slot, rejecting empty/one-item stacks or a full inventory without mutation.
+- Exposed the operation through JNI and connected the inventory panel's second tap on the selected slot to the Rust split operation.
+- Added the new JNI symbol to the shared ABI guard. Validation remains intentionally deferred.
