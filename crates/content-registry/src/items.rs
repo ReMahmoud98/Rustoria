@@ -1226,6 +1226,30 @@ mod tests {
     }
 
     #[test]
+    fn crafted_pickaxes_receive_full_initial_durability() {
+        let content = crate::BaseGameContent::new();
+        let mut grid: [Option<CraftingStack>; CRAFTING_GRID_SLOTS] =
+            std::array::from_fn(|_| None);
+        for slot in 0..3 {
+            grid[slot] = Some(CraftingStack {
+                item: key("rustoria:planks"),
+                count: 1,
+            });
+        }
+        for slot in 3..5 {
+            grid[slot] = Some(CraftingStack {
+                item: key("rustoria:stick"),
+                count: 1,
+            });
+        }
+        let mut inventory = ContentInventory::new();
+        let recipe = content.items.craft_shapeless(&mut grid, &mut inventory).unwrap();
+        assert_eq!(recipe.key.as_str(), "rustoria:recipe_wooden_pickaxe");
+        assert_eq!(inventory.slot(0).unwrap().item.as_str(), "rustoria:wooden_pickaxe");
+        assert_eq!(inventory.tool_durability(0), Some(59));
+    }
+
+    #[test]
     fn tool_durability_moves_with_slots_and_breaks_transactionally() {
         let content = crate::BaseGameContent::new();
         let wooden = key("rustoria:wooden_pickaxe");
