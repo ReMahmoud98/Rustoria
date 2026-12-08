@@ -94,25 +94,26 @@ impl GpuMemoryBudget {
     }
 
     /// Commits a successfully uploaded and revision-acknowledged buffer.
-    /// Returns the replaced allocation's byte count, if any. The caller must
-    /// subsequently report a failed old-buffer deletion as retired bytes.
+    /// The caller separately reports a failed deletion of a replaced VBO.
     pub fn commit_upload(&mut self, position: ChunkPosition, frame: u64) -> bool {
         let Some(bytes) = self.pending.remove(&position) else {
             return false;
         };
         self.reserved_bytes = self.reserved_bytes.saturating_sub(bytes);
-        let previous = self.active.insert(
-            position,
-            Allocation {
-                bytes,
-                last_used_frame: frame,
-            },
-        );
+        let previous_bytes = self
+            .active
+            .insert(
+                position,
+                Allocation {
+                    bytes,
+                    last_used_frame: frame,
+                },
+            )
+            .map_or(0, |allocation| allocation.bytes);
         self.active_bytes = self
             .active_bytes
-            .saturating_sub(previous.map_or(0, |allocation| allocation.bytes))
+            .saturating_sub(previous_bytes)
             .saturating_add(bytes);
-        let _ = previous;
         true
     }
 
@@ -144,7 +145,10 @@ impl GpuMemoryBudget {
     }
 
     pub fn add_retired_bytes(&mut self, bytes: usize) -> bool {
-        if bytes == 0 || self.retired_buffers >= MAX_RETIRED_GPU_BUFFERS {
+        if bytes == 0
+            || bytes > MAX_PACKED_MESH_BYTES_PER_CHUNK
+            || self.retired_buffers >= MAX_RETIRED_GPU_BUFFERS
+        {
             return false;
         }
         self.retired_bytes = self.retired_bytes.saturating_add(bytes);
