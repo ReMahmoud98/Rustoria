@@ -152,7 +152,10 @@ impl TerrainGenerator {
                 let dz = i64::from(world_z) - center_z;
                 let distance = dx * dx + dz * dz;
                 let candidate = (distance, cell_z, cell_x, hash);
-                if nearest.is_none_or(|current| candidate < current) {
+                if match nearest {
+                    None => true,
+                    Some(current) => candidate < current,
+                } {
                     nearest = Some(candidate);
                 }
             }
