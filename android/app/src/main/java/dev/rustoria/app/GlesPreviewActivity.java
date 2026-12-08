@@ -18,6 +18,8 @@ import android.widget.TextView;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -534,6 +536,9 @@ public final class GlesPreviewActivity extends Activity {
         private final Uri treeUri;
         private final String worldId;
         private final long worldSeed;
+        private final java.util.function.Consumer<String> telemetrySink;
+        private final java.util.function.Consumer<int[]> hudSink;
+        private final java.util.function.Consumer<int[]> craftingSink;
         private final ExecutorService sessionOpener = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "Rustoria-World-Open");
             thread.setDaemon(true);
@@ -549,11 +554,17 @@ public final class GlesPreviewActivity extends Activity {
         private int finalSaveAttempts;
         private long lastAutosaveNanos;
 
-        TerrainRenderer(Context context, Uri treeUri, String worldId, long worldSeed) {
+        TerrainRenderer(Context context, Uri treeUri, String worldId, long worldSeed,
+                java.util.function.Consumer<String> telemetrySink,
+                java.util.function.Consumer<int[]> hudSink,
+                java.util.function.Consumer<int[]> craftingSink) {
             this.appContext = context.getApplicationContext();
             this.treeUri = treeUri;
             this.worldId = worldId;
             this.worldSeed = worldSeed;
+            this.telemetrySink = telemetrySink;
+            this.hudSink = hudSink;
+            this.craftingSink = craftingSink;
         }
 
         void setSurface(GLSurfaceView surface) {
@@ -570,7 +581,7 @@ public final class GlesPreviewActivity extends Activity {
                     WorldDocumentStorage storage =
                             new WorldDocumentStorage(appContext, treeUri, worldId);
                     activeStorage = storage;
-                    opened = new NativeTerrainBridge(storage, worldSeed);
+                    opened = new NativeTerrainBridge(worldSeed, storage);
                     if (disposed) {
                         opened.close();
                         return;
@@ -654,6 +665,22 @@ public final class GlesPreviewActivity extends Activity {
         private volatile long vsyncSequence;
         private volatile long latestVsyncIntervalNanos = 16_666_667L;
         private long consumedVsyncSequence;
+        private final AtomicInteger pendingLookDxMilli = new AtomicInteger();
+        private final AtomicInteger pendingLookDyMilli = new AtomicInteger();
+        private final AtomicInteger movementXMilli = new AtomicInteger();
+        private final AtomicInteger movementYMilli = new AtomicInteger();
+        private final AtomicInteger pendingHotbarSlot = new AtomicInteger(-1);
+        private final AtomicBoolean jumpHeld = new AtomicBoolean();
+        private final AtomicBoolean mineHeld = new AtomicBoolean();
+        private final AtomicBoolean placeHeld = new AtomicBoolean();
+        private final AtomicBoolean pausePressed = new AtomicBoolean();
+        private final AtomicBoolean inventoryPressed = new AtomicBoolean();
+        private final AtomicBoolean resumePressed = new AtomicBoolean();
+        private int[] latestHudState = new int[56];
+        private float playerWorldX = 8.5f;
+        private float playerWorldZ = 8.5f;
+        private long lastHotbarUiUpdateNanos;
+        private long lastTelemetryNanos;
 
         void onVsync(long frameTimeNanos) {
             if (lastVsyncFrameTimeNanos != 0L) {
@@ -677,24 +704,85 @@ public final class GlesPreviewActivity extends Activity {
         int gpuMeshBytes() { return gpuMeshBytes; }
 
         void rotate(float dx, float dy) {
-            angleY += dx;
-            angleX = Math.max(-89.9f, Math.min(89.9f, angleX + dy));
-            viewRotationDirty = true;
+            pendingLookDxMilli.addAndGet(Math.round(dx * 1000f));
+            pendingLookDyMilli.addAndGet(Math.round(dy * 1000f));
         }
 
         void setMoveInput(float strafe, float forward) {
-            moveStrafe = clamp(strafe);
-            moveForward = clamp(forward);
+            movementXMilli.set(Math.round(clamp(strafe) * 1000f));
+            movementYMilli.set(Math.round(clamp(forward) * 1000f));
         }
 
         void requestJump() {
-            jumpRequested = true;
+            jumpHeld.set(true);
+        }
+
+        void setActionState(int action, boolean pressed) {
+            switch (action) {
+                case 0: jumpHeld.set(pressed); break;
+                case 1: mineHeld.set(pressed); break;
+                case 2: placeHeld.set(pressed); break;
+                case 3: if (pressed) pausePressed.set(true); break;
+                case 4: if (pressed) inventoryPressed.set(true); break;
+                case 5: if (pressed) resumePressed.set(true); break;
+                default: break;
+            }
+        }
+
+        void selectHotbar(int slot) {
+            if (slot >= 0 && slot < 9) pendingHotbarSlot.set(slot);
+        }
+
+        void moveInventoryIntoCrafting(int inventorySlot) {
+            if (terrain == null || inventorySlot < 0 || inventorySlot >= 27) return;
+            int count = latestHudState[2 + inventorySlot * 2];
+            if (count <= 0) return;
+            int[] state = terrain.craftingState();
+            for (int gridSlot = 0; gridSlot < 9; gridSlot++) {
+                if (state[gridSlot * 2] == 0) {
+                    if (terrain.moveInventoryToCrafting(inventorySlot, gridSlot, count)) {
+                        craftingSink.accept(terrain.craftingState());
+                    }
+                    return;
+                }
+            }
+        }
+
+        void returnCraftingSlot(int gridSlot) {
+            if (terrain != null && terrain.returnCraftingSlot(gridSlot)) {
+                craftingSink.accept(terrain.craftingState());
+            }
+        }
+
+        void returnAllCrafting() {
+            if (terrain != null && terrain.returnAllCrafting()) {
+                craftingSink.accept(terrain.craftingState());
+            }
+        }
+
+        void craftOne() {
+            if (terrain != null && terrain.craftOne()) {
+                craftingSink.accept(terrain.craftingState());
+            }
+        }
+
+        void clearInput() {
+            setMoveInput(0f, 0f);
+            pendingLookDxMilli.set(0);
+            pendingLookDyMilli.set(0);
+            jumpHeld.set(false);
+            mineHeld.set(false);
+            placeHeld.set(false);
+            pausePressed.set(false);
+            inventoryPressed.set(false);
+            resumePressed.set(false);
+            pendingHotbarSlot.set(-1);
         }
 
         /** Runs on the GL thread before GLSurfaceView pauses its context. */
         void pauseSession() {
             // Do not carry held controls or wall-clock time across backgrounding.
-            setMoveInput(0f, 0f);
+            clearInput();
             jumpRequested = false;
             simulationAccumulatorNanos = 0L;
             lastSimulationNanos = 0L;
@@ -713,7 +801,7 @@ public final class GlesPreviewActivity extends Activity {
             if (terrain == null || activeStorage == null || saveInFlight) return;
             final long ticket;
             try {
-                ticket = terrain.prepareSave(reason);
+                ticket = terrain.prepareGameplaySave();
             } catch (RuntimeException failure) {
                 android.util.Log.e("Rustoria", "Could not capture world save snapshot", failure);
                 // A final snapshot that cannot be captured cannot be retried by
@@ -728,14 +816,17 @@ public final class GlesPreviewActivity extends Activity {
             }
             if (reason == 2) finalSaveAttempts++;
             saveInFlight = true;
-            boolean accepted = saveWorker.submit(ticket, activeStorage, (completedTicket, succeeded) -> {
+            boolean accepted = saveWorker.submitGameplay(ticket, activeStorage, (completedTicket, succeeded) -> {
                 GLSurfaceView surface = ownerSurface;
                 if (surface == null) return;
                 surface.queueEvent(() -> {
                     boolean completed = false;
+                    boolean followUpSave = false;
                     if (terrain != null) {
                         try {
-                            completed = terrain.completeSave(completedTicket, succeeded);
+                            int result = terrain.completeGameplaySave(completedTicket, succeeded);
+                            completed = result > 0;
+                            followUpSave = result == 2;
                         } catch (RuntimeException failure) {
                             android.util.Log.e("Rustoria", "Could not complete world save", failure);
                         }
@@ -744,14 +835,14 @@ public final class GlesPreviewActivity extends Activity {
                     if (disposed) {
                         if (finalSaveAttempts < 3) requestSave(2);
                         else finishClose();
-                    } else if (succeeded && completed) {
+                    } else if (succeeded && completed && followUpSave) {
                         requestSave(0);
                     }
                 });
             });
             if (!accepted) {
                 saveInFlight = false;
-                terrain.completeSave(ticket, false);
+                terrain.completeGameplaySave(ticket, false);
                 if (disposed) {
                     if (finalSaveAttempts < 3) requestSave(2);
                     else finishClose();
