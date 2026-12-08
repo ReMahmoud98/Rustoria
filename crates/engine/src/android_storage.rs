@@ -14,6 +14,185 @@ use rustoria_world::{
     MAX_LOADED_CHUNKS,
 };
 
+struct JniAtomicReplaceOperations<'env, 'local> {
+    env: &'env mut JNIEnv<'local>,
+    storage: JObject<'local>,
+}
+
+impl<'env, 'local> JniAtomicReplaceOperations<'env, 'local> {
+    fn new(env: &'env mut JNIEnv<'local>, storage: JObject<'local>) -> Self {
+        Self { env, storage }
+    }
+
+    fn clear_pending_exception(&mut self) {
+        if self.env.exception_check().unwrap_or(false) {
+            let _ = self.env.exception_clear();
+        }
+    }
+
+    fn java_string(&mut self, value: &str) -> Result<jni::objects::JString<'local>, String> {
+        match self.env.new_string(value) {
+            Ok(value) => Ok(value),
+            Err(error) => {
+                self.clear_pending_exception();
+                Err(error.to_string())
+            }
+        }
+    }
+
+    fn java_bytes(&mut self, bytes: &[u8]) -> Result<JByteArray<'local>, String> {
+        match self.env.byte_array_from_slice(bytes) {
+            Ok(bytes) => Ok(bytes),
+            Err(error) => {
+                self.clear_pending_exception();
+                Err(error.to_string())
+            }
+        }
+    }
+
+    fn call_boolean(
+        &mut self,
+        method: &str,
+        signature: &str,
+        arguments: &[JValue],
+    ) -> Result<bool, String> {
+        let result = self
+            .env
+            .call_method(&self.storage, method, signature, arguments);
+        match result {
+            Ok(value) => value.z().map_err(|error| error.to_string()),
+            Err(error) => {
+                self.clear_pending_exception();
+                Err(error.to_string())
+            }
+        }
+    }
+
+    fn call_void(
+        &mut self,
+        method: &str,
+        signature: &str,
+        arguments: &[JValue],
+    ) -> Result<(), String> {
+        let result = self
+            .env
+            .call_method(&self.storage, method, signature, arguments);
+        match result {
+            Ok(_) => Ok(()),
+            Err(error) => {
+                self.clear_pending_exception();
+                Err(error.to_string())
+            }
+        }
+    }
+}
+
+impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
+    type Document = String;
+
+    fn find(&mut self, name: &str) -> Result<Option<Self::Document>, String> {
+        let java_name = self.java_string(name)?;
+        self.call_boolean(
+            "atomicFindFile",
+            "(Ljava/lang/String;)Z",
+            &[JValue::Object(java_name.as_ref())],
+        )
+        .map(|found| found.then(|| name.to_owned()))
+    }
+
+    fn validate(
+        &mut self,
+        document: &Self::Document,
+        logical_name: &str,
+    ) -> Result<(), String> {
+        let java_document = self.java_string(document)?;
+        let java_logical_name = self.java_string(logical_name)?;
+        self.call_void(
+            "atomicValidateFile",
+            "(Ljava/lang/String;Ljava/lang/String;)V",
+            &[
+                JValue::Object(java_document.as_ref()),
+                JValue::Object(java_logical_name.as_ref()),
+            ],
+        )
+    }
+
+    fn create_and_write(
+        &mut self,
+        name: &str,
+        bytes: &[u8],
+    ) -> Result<Option<Self::Document>, String> {
+        let java_name = self.java_string(name)?;
+        let java_bytes = self.java_bytes(bytes)?;
+        self.call_boolean(
+            "atomicCreateAndWriteFile",
+            "(Ljava/lang/String;[B)Z",
+            &[
+                JValue::Object(java_name.as_ref()),
+                JValue::Object(java_bytes.as_ref()),
+            ],
+        )
+        .map(|created| created.then(|| name.to_owned()))
+    }
+
+    fn rename(
+        &mut self,
+        document: &Self::Document,
+        new_name: &str,
+    ) -> Result<Option<Self::Document>, String> {
+        let java_document = self.java_string(document)?;
+        let java_new_name = self.java_string(new_name)?;
+        self.call_boolean(
+            "atomicRenameFile",
+            "(Ljava/lang/String;Ljava/lang/String;)Z",
+            &[
+                JValue::Object(java_document.as_ref()),
+                JValue::Object(java_new_name.as_ref()),
+            ],
+        )
+        .map(|renamed| renamed.then(|| new_name.to_owned()))
+    }
+
+    fn delete(&mut self, document: &Self::Document) -> Result<(), String> {
+        let java_document = self.java_string(document)?;
+        self.call_void(
+            "atomicDeleteFile",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(java_document.as_ref())],
+        )
+    }
+
+    fn delete_quietly(&mut self, document: &Self::Document) {
+        let Ok(java_document) = self.java_string(document) else {
+            return;
+        };
+        let _ = self.call_void(
+            "atomicDeleteFileQuietly",
+            "(Ljava/lang/String;)V",
+            &[JValue::Object(java_document.as_ref())],
+        );
+    }
+}
+
+pub(crate) fn replace_world_document<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+    name: &str,
+    bytes: &[u8],
+) -> Result<(), String> {
+    let mut operations = JniAtomicReplaceOperations::new(env, storage);
+    rustoria_world::atomic_replace::replace(&mut operations, name, bytes)
+}
+
+pub(crate) fn recover_world_document<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+    name: &str,
+) -> Result<(), String> {
+    let mut operations = JniAtomicReplaceOperations::new(env, storage);
+    rustoria_world::atomic_replace::recover(&mut operations, name)
+}
+
 struct JniWorldStorage<'env, 'local> {
     env: &'env mut JNIEnv<'local>,
     storage: JObject<'local>,
