@@ -9,8 +9,7 @@ use std::collections::{HashMap, VecDeque};
 use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS};
 use rustoria_content_registry::{BaseGameContent, BlockRegistry, ContentKey};
 use rustoria_gameplay::controls::{
-    HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker,
-    TouchPointerSample,
+    HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
 };
 use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::{
@@ -518,7 +517,11 @@ impl NativeTerrainSession {
 
     /// Advances Rust-owned player simulation and interactions against the same
     /// streamed world used by terrain rendering.
-    pub fn gameplay_frame(&mut self, mut input: GameFrameInput, delta_seconds: f32) -> GameFrameReport {
+    pub fn gameplay_frame(
+        &mut self,
+        mut input: GameFrameInput,
+        delta_seconds: f32,
+    ) -> GameFrameReport {
         let actions = self.hud_actions.take_frame();
         input.touch.jump |= actions.jump_held;
         input.touch.mine |= actions.mine_held;
