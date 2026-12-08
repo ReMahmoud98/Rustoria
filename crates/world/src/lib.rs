@@ -81,7 +81,7 @@ pub use streaming::{
 pub use terrain::{
     TerrainBiome, TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator,
     LEGACY_TERRAIN_ALGORITHM_VERSION, PREVIOUS_TERRAIN_ALGORITHM_VERSION,
-    THIRD_TERRAIN_ALGORITHM_VERSION, TERRAIN_ALGORITHM_VERSION,
+    TERRAIN_ALGORITHM_VERSION, THIRD_TERRAIN_ALGORITHM_VERSION,
 };
 pub use transaction::{
     commit_next_snapshot, commit_snapshot, load_committed_snapshot,
