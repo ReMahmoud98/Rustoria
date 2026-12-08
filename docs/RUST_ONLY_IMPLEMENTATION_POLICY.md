@@ -107,3 +107,10 @@ This is a responsibility-level audit, not permission to delete files. Each mixed
 - [x] Rust now filters invalid world directory names, sorts valid IDs, rejects duplicate IDs, and caps provider listings at 4,096 entries.
 - [x] Android SAF enumeration passes bounded directory names through the Rust catalogue JNI policy; Java no longer owns catalogue sorting or world-ID validation.
 - [x] World-picker refresh work now uses a bounded one-entry queue.
+
+
+## SAF logical file policy migration — 2026-12-08
+
+- [x] Added a Rust-owned logical filename validator and file-size bounds in `crates/world/src/storage_policy.rs`.
+- [x] Android SAF read/write paths now ask Rust whether a logical file name is supported and what byte bounds apply; Java no longer owns generation filename regexes or duplicated payload ceilings.
+- [ ] Move legacy chunk directory filename parsing and listing limits into Rust; keep only Cursor/Uri enumeration in Java.
