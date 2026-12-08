@@ -402,12 +402,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMaxGenera
 /// Chooses obsolete generation files in Rust, preserving the committed and previous generation.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeObsoleteGenerationFiles(
-    mut env: JNIEnv,
-    _class: JClass,
-    names: JObjectArray,
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeObsoleteGenerationFiles<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    names: JObjectArray<'local>,
     committed_generation: jni::sys::jlong,
-) -> JObjectArray {
+) -> JObjectArray<'local> {
     if names.is_null() || committed_generation <= 0 {
         return std::ptr::null_mut();
     }
@@ -436,11 +436,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeObsoleteG
     else {
         return std::ptr::null_mut();
     };
-    let Ok(output) = env.new_object_array(
-        obsolete.len() as jint,
-        "java/lang/String",
-        JObject::null(),
-    ) else {
+    let Ok(output) =
+        env.new_object_array(obsolete.len() as jint, "java/lang/String", JObject::null())
+    else {
         return std::ptr::null_mut();
     };
     for (index, name) in obsolete.iter().enumerate() {
