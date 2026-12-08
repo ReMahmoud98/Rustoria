@@ -824,6 +824,9 @@ impl GameSession {
         next_inventory
             .insert_registered(item_key, 1, items)
             .map_err(InteractionError::ContentInventory)?;
+        next_inventory
+            .damage_selected_tool(items)
+            .map_err(InteractionError::ContentInventory)?;
         match world.edit_block(
             hit.position[0],
             hit.position[1] as usize,
@@ -1359,7 +1362,7 @@ mod tests {
         let bytes = game
             .save_content_player_state(&content.blocks, &content.items)
             .unwrap();
-        assert_eq!(u16::from_le_bytes([bytes[4], bytes[5]]), 4);
+        assert_eq!(u16::from_le_bytes([bytes[4], bytes[5]]), 5);
 
         let mut restored = GameSession::new_without_world(Vec3::new(0.0, 1.0, 0.0));
         restored
