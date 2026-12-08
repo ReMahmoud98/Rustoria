@@ -54,9 +54,55 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int HUD_PAUSE_PANEL_WIDTH_DP = requireHudLayoutMetric(14);
     static final int HUD_PAUSE_PANEL_HEIGHT_DP = requireHudLayoutMetric(15);
     static final int HUD_CROSSHAIR_SIZE_DP = requireHudLayoutMetric(16);
+    static final int HUD_CRAFTING_CELL_WIDTH_DP = requireHudLayoutMetric(17);
+    static final int HUD_CRAFTING_CELL_HEIGHT_DP = requireHudLayoutMetric(18);
+    static final int HUD_CRAFTING_ROW_HEIGHT_DP = requireHudLayoutMetric(19);
+    static final int HUD_CRAFTING_ACTION_ROW_HEIGHT_DP = requireHudLayoutMetric(20);
+    static final int HUD_CRAFTING_ACTION_WIDTH_DP = requireHudLayoutMetric(21);
+    static final int HUD_CRAFTING_ACTION_HEIGHT_DP = requireHudLayoutMetric(22);
+    static final int HUD_RETURN_ACTION_GAP_DP = requireHudLayoutMetric(23);
+    static final int HUD_INVENTORY_ROW_HEIGHT_DP = requireHudLayoutMetric(24);
+    static final int HUD_INVENTORY_CELL_WIDTH_DP = requireHudLayoutMetric(25);
+    static final int HUD_INVENTORY_CELL_HEIGHT_DP = requireHudLayoutMetric(26);
+    static final int HUD_INVENTORY_HEADING_HEIGHT_DP = requireHudLayoutMetric(27);
+    static final int HUD_CRAFTING_HEADING_HEIGHT_DP = requireHudLayoutMetric(28);
+    static final int HUD_HOTBAR_CELL_GAP_DP = requireHudLayoutMetric(29);
+    static final int HUD_CRAFTING_CELL_GAP_DP = requireHudLayoutMetric(30);
+    static final int HUD_INVENTORY_CELL_GAP_DP = requireHudLayoutMetric(31);
+
+    static final int[] HUD_ACTION_DESCRIPTORS = requireHudActionDescriptors();
+    static final String[] HUD_ACTION_LABELS = requireHudLabels(nativeHudActionLabels(), 6);
+    static final String[] HUD_STATIC_LABELS = requireHudLabels(nativeHudStaticLabels(), 6);
+
+    private static int[] requireHudActionDescriptors() {
+        int[] descriptors = nativeHudActionDescriptors();
+        if (descriptors == null || descriptors.length != 30) {
+            throw new IllegalStateException("Rust HUD action descriptors are unavailable");
+        }
+        for (int index = 0; index < 6; index++) {
+            int offset = index * 5;
+            if (descriptors[offset] != index || (descriptors[offset + 1] != 0
+                    && descriptors[offset + 1] != 1)) {
+                throw new IllegalStateException("Rust HUD action descriptor is invalid");
+            }
+        }
+        return descriptors;
+    }
+
+    private static String[] requireHudLabels(String[] labels, int expectedLength) {
+        if (labels == null || labels.length != expectedLength) {
+            throw new IllegalStateException("Rust HUD labels are unavailable");
+        }
+        for (String label : labels) {
+            if (label == null || label.isEmpty()) {
+                throw new IllegalStateException("Rust HUD label is invalid");
+            }
+        }
+        return labels;
+    }
 
     private static int requireHudLayoutMetric(int index) {
-        if (HUD_LAYOUT == null || HUD_LAYOUT.length != 17 || HUD_LAYOUT[index] <= 0) {
+        if (HUD_LAYOUT == null || HUD_LAYOUT.length != 33 || HUD_LAYOUT[index] <= 0) {
             throw new IllegalStateException("Rust HUD layout metrics are unavailable");
         }
         return HUD_LAYOUT[index];
@@ -576,6 +622,9 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int[] nativeGpuLimits();
     private static native int[] nativeGameplayUiLimits();
     private static native int[] nativeHudLayoutMetrics();
+    private static native int[] nativeHudActionDescriptors();
+    private static native String[] nativeHudActionLabels();
+    private static native String[] nativeHudStaticLabels();
     private static native float[] nativeTouchEvent(long handle, int action, int actionPointerId,
             int viewWidthPx, float density, java.nio.ByteBuffer pointerBuffer, int pointerCount);
     private static native void nativeCancelTouchGesture(long handle);
