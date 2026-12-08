@@ -371,6 +371,30 @@ impl GenerationWorldStorage for JniWorldStorage<'_, '_> {
     }
 }
 
+/// Opens an existing manifest/legacy world, or creates a new in-memory world
+/// when neither committed metadata nor a manifest exists. A corrupt manifest
+/// or legacy record is an error; it is never silently replaced with a new world.
+pub(crate) fn open_or_create_world_session<'local>(
+    env: &mut JNIEnv<'local>,
+    storage: JObject<'local>,
+    seed: u64,
+) -> Result<WorldSession, String> {
+    let mut backend = JniWorldStorage::new(env, storage);
+    let has_manifest = backend
+        .read_committed_manifest()?
+        .is_some();
+    let has_legacy_metadata = backend
+        .read(WorldFile::Metadata)?
+        .is_some();
+
+    if has_manifest || has_legacy_metadata {
+        WorldSession::open(&mut backend)
+            .map_err(|error| format!("could not open existing world safely: {error:?}"))
+    } else {
+        Ok(WorldSession::create(WorldMetadata::default_for_seed(seed)))
+    }
+}
+
 /// Commits an immutable snapshot on the calling worker thread. The JNIEnv is
 /// supplied by that thread's JNI entry point and is never moved across threads.
 pub(crate) fn commit_world_save_snapshot<'local>(
