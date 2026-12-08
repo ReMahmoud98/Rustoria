@@ -382,3 +382,12 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added an FNV-1a 64-bit trailer checksum to the standalone entity payload. Decode verifies the checksum before reading entity records, then performs semantic validation.
 - Regression cases now distinguish accidental payload corruption from structurally invalid entity records and recompute checksums when intentionally testing semantic corruption.
 - The checksum is an integrity/error-detection mechanism, not a cryptographic authenticity guarantee.
+
+
+## Committed creature-state integration — 2026-12-08
+
+- Added a backward-compatible RSGS session envelope around the existing player save bytes and the independently versioned/checksummed entity payload.
+- All three atomic gameplay snapshot builders now package player and creature state together. The existing world-generation transaction writes and verifies this combined payload before publishing the manifest, so the two gameplay states share one commit point.
+- Both stable-key and content-key committed-session loaders unwrap and validate the bundle before applying player state; malformed entity data fails the load rather than silently dropping creatures. Older player-only payloads remain readable and initialize an empty entity manager from the world seed.
+- Raised the manifest's bounded player-payload maximum from 4 KiB to 8 KiB. The manifest record layout/version is unchanged; existing v1/v2 manifests remain decodable.
+- Added regression tests for bundle round-trip, legacy player-only compatibility, and checksum corruption. These tests have not yet been run.
