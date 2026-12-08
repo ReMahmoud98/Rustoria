@@ -597,3 +597,11 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Allow world metadata to load and round-trip terrain versions 4 and 5 without changing the metadata binary layout.
 - [x] Add regression coverage for terrain-version metadata round trips.
 - [ ] Run the deferred world-generation and metadata tests, workspace validation, and Android builds after the implementation batch.
+
+## Terrain v5 tree variation — 2026-12-08
+
+- [x] Add deterministic variable oak trunk heights (4–6 blocks) and height-matched canopy layers in terrain v5.
+- [x] Preserve terrain v4 trunk height, canopy geometry, and upper-world placement cutoff.
+- [x] Retain biome-specific tree density and desert exclusion.
+- [x] Add regression coverage for v4 compatibility and v5 height variants.
+- [ ] Run deferred terrain/world tests and full Android validation after the implementation batch.
