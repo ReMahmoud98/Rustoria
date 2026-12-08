@@ -146,3 +146,9 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Selecting an inventory cell now calls `nativeMoveInventoryToFirstCraftingSlot` with only the source slot.
 - Rust reads the authoritative stack count, finds the first available crafting cell, and performs the existing transactional inventory/grid move. Android no longer reads item counts from its HUD snapshot or selects a destination crafting slot.
 - The existing explicit slot/amount API remains available for future drag-and-drop and split-stack interactions; the tap-to-craft-grid path uses the safer Rust first-fit operation.
+
+
+## Inventory slot interaction adapter
+
+- The inventory panel now supports tap-to-select followed by tap-to-swap, and long-press to move the selected stack into the first available crafting cell.
+- Android owns only transient view selection/highlight and pointer gesture dispatch. Slot swapping, source stack counts, first-fit crafting placement, and transactional inventory/grid mutation execute through the Rust native session.
