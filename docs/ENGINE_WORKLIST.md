@@ -210,6 +210,12 @@ This is a supplementary engineering worklist and historical implementation log. 
 - [ ] No real DocumentsProvider integration, GLES instrumentation, target-device profiling, FPS/RAM measurement, or thermal test has been performed.
 
 
+## Phase F follow-up: storage-backed native session entry point (2026-12-08)
+
+- Added a Rust JNI entry point that opens a committed generation or legacy save through the same SAF adapter used by snapshot commits.
+- Empty world folders create a new in-memory `WorldSession` using the requested seed. Existing manifest/metadata are never silently replaced; malformed saves fail closed.
+- Added the matching Java `NativeTerrainBridge(WorldDocumentStorage, seed)` constructor. The production world picker, renderer attachment, background save worker, and pause/close completion flow remain to be wired.
+
 ## Phase F follow-up: 256-high world and packed renderer migration (2026-12-07)
 
 - Expanded chunk data from 16×64×16 to 16×256×16. Chunk codec v2 writes 131,090-byte records and continues to read v1 64-high records by preserving the lower 64 layers and filling the upper 192 layers with air.
