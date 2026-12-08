@@ -1,0 +1,62 @@
+# Rust-only implementation policy
+
+Status: binding project-wide engineering rule
+Effective date: 2026-12-08
+
+## Non-negotiable rule
+
+All application behavior, game behavior, engine systems, runtime policy, and developer tooling that can reasonably be implemented in Rust MUST be implemented in Rust. Do not add new Java, Kotlin, JavaScript, Python, C/C++, or other-language application logic.
+
+Rust is the sole implementation language for:
+- the game engine, gameplay, world simulation, entities, AI, physics, collision, inventory, crafting, and built-in content;
+- rendering policy, shader source ownership, mesh generation, GPU resource policy, and draw submission;
+- UI layout, HUD, menus, input mapping, touch interpretation, and game-facing presentation state;
+- audio policy, resource management, asset pipelines, serialization, world saves, and runtime services;
+- launcher/runtime orchestration, configuration interpretation, diagnostics, and project-owned build/development tools where technically feasible;
+- automated tests and test fixtures for project-owned logic.
+
+Systems that were previously described as "mods" are first-party built-in game systems. Rustoria is a standalone voxel sandbox game, not a Minecraft launcher and not a mod loader.
+
+## Platform boundary: minimal exceptions only
+
+Android and the Android packaging ecosystem impose platform contracts that are not Rust application logic. The following may remain only where the platform requires them:
+- AndroidManifest.xml and Android resource/deployment descriptors;
+- Gradle wrapper/build configuration required to package and sign an Android application;
+- the thinnest possible Android lifecycle, permission, surface/context, and OS document-provider adapter when no supported Rust API can own that contract.
+
+These files must contain declarations or forwarding glue only. They must not contain game rules, rendering policy, UI/game state, world logic, persistence policy, or business logic. Do not describe these platform metadata formats as a second game implementation language.
+
+Prefer Rust-native Android entry points and Rust crates for platform integration when compatible with the supported Android versions and graphics APIs. Any remaining Java/Kotlin adapter must be documented with the exact Android API contract that forces it to exist, and must be kept minimal and replaceable.
+
+## Migration requirements
+
+1. Do not rewrite working Rust systems or duplicate their behavior in another language.
+2. For each existing non-Rust source file, classify it as (a) mandatory platform boundary, or (b) migratable application logic.
+3. Migrate category (b) to Rust incrementally, with tests and compatibility checks, then remove the obsolete implementation.
+4. Keep category (a) as the smallest possible adapter. Move decisions and state ownership into Rust.
+5. Do not add a new non-Rust dependency or source file without documenting why Rust cannot satisfy the relevant platform contract.
+6. Keep JNI/FFI interfaces narrow, typed, versioned where appropriate, and covered by ABI/symbol checks.
+7. Preserve Android storage permissions, document-provider behavior, lifecycle correctness, GL-context thread affinity, world compatibility, and low-memory-device constraints during migration.
+8. A task is not complete merely because the Rust code compiles: update the migration checklist and validate the affected Android ABIs and integration tests.
+
+## Current inventory (2026-12-08)
+
+The repository inventory contains 53 Rust source files and 13 Java source files, plus Android manifests/resources and Gradle Kotlin build scripts. The Java files include app entry points, storage/document-provider adapters, a GLES activity, JNI declarations, and Android tests. They must be reviewed individually and classified before deciding which can be deleted or replaced.
+
+Initial classification:
+- Clearly migratable: game-facing screen/activity orchestration, HUD/presentation policy, world catalogue policy, save scheduling/policy, rendering policy and resource lifecycle, and testable application logic.
+- Likely platform-boundary candidates pending API-by-API review: Android lifecycle callbacks, runtime permission requests, SAF/document-provider calls, Android Surface/EGL/GLES context ownership, and framework-required manifest/resource/build declarations.
+- No Java file is to be deleted until its behavior has a tested Rust replacement and Android integration is verified.
+
+## Required next work
+
+1. Audit all 13 Java files and the Android manifest/resources/build scripts. Record each class, each public/native method, each Android API used, and its migration classification.
+2. Design a Rust-owned Android application/runtime entry point. Evaluate NativeActivity or a Rust Android app crate against the project's minimum Android API, GLES2 requirements, lifecycle, and storage requirements.
+3. Move app navigation, world selection/catalogue logic, save orchestration, HUD, input interpretation, and rendering policy to Rust. Leave only mandatory OS callbacks and data transfer in platform glue.
+4. Move GLES shader/program/buffer ownership and draw policy to Rust while respecting the current GL context thread. Keep the platform adapter limited to invoking GLES calls if the selected Rust bindings cannot own context creation.
+5. Replace Java-only tests for migrated logic with Rust unit/integration tests; retain Android instrumentation only for OS integration that cannot be tested outside Android.
+6. Re-run formatting, Clippy, workspace tests, Android JVM/instrumentation checks, ARMv7 and x86_64 ABI checks, and device smoke tests.
+
+## Definition of done
+
+Rust owns all game and application behavior. Any non-Rust files are strictly required platform declarations or minimal OS adapters, have documented reasons, and contain no duplicated game/application policy. The project has no mod loader and no externally installed gameplay mods.
