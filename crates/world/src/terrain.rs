@@ -234,19 +234,22 @@ impl TerrainGenerator {
                             } else {
                                 Block::DIRT
                             }
-                        } else if if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
-                            self.is_cave_network(world_x, y, world_z, surface)
                         } else {
-                            self.is_cave(world_x, y, world_z, surface)
-                        } {
-                            Block::AIR
-                        } else {
-                            let ore = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
-                                self.ore_at_v5(world_x, y, world_z)
+                            let is_cave = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                                self.is_cave_network(world_x, y, world_z, surface)
                             } else {
-                                self.ore_at(world_x, y, world_z)
+                                self.is_cave(world_x, y, world_z, surface)
                             };
-                            ore.unwrap_or(Block::STONE)
+                            if is_cave {
+                                Block::AIR
+                            } else {
+                                let ore = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                                    self.ore_at_v5(world_x, y, world_z)
+                                } else {
+                                    self.ore_at(world_x, y, world_z)
+                                };
+                                ore.unwrap_or(Block::STONE)
+                            }
                         };
                         chunk.set(local_x, y, local_z, block);
                     }
