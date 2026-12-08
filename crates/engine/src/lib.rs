@@ -18,7 +18,7 @@ pub mod mesh_jobs;
 pub mod mesh_worker_pool;
 pub mod native_session;
 pub mod terrain_runtime;
-mod ui_presentation;
+pub mod ui_presentation;
 pub mod world_catalogue;
 pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
 pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
