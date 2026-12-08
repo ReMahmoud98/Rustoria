@@ -1397,21 +1397,5 @@ public final class GlesPreviewActivity extends Activity {
             }
         }
 
-        private static int compile(int type, String source) {
-            int shader = GLES20.glCreateShader(type);
-            if (shader == 0) {
-                throw new IllegalStateException("GLES2 could not allocate shader");
-            }
-            GLES20.glShaderSource(shader, source);
-            GLES20.glCompileShader(shader);
-            int[] status = new int[1];
-            GLES20.glGetShaderiv(shader, GLES20.GL_COMPILE_STATUS, status, 0);
-            if (status[0] == 0) {
-                String log = GLES20.glGetShaderInfoLog(shader);
-                GLES20.glDeleteShader(shader);
-                throw new IllegalStateException("GLES2 shader compile failed: " + log);
-            }
-            return shader;
-        }
     }
 }
