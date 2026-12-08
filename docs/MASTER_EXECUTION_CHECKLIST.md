@@ -728,3 +728,12 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 
 - [x] Apply rustfmt changes reported by the first CI run to the newly changed content/gameplay files and the pre-existing session-bundle/session formatting that the workspace gate also flagged.
 - [ ] Re-run the complete CI workflow against the formatting-corrected HEAD; workspace checks, Clippy, Rust tests, Android unit tests, and ARMv7/x86_64 native builds remain pending.
+
+
+## CI findings and Clippy correction — 2026-12-08
+
+- [x] Formatting gate passes on the corrected source tree (run 48121748218).
+- [x] Workspace check passes on the corrected source tree (run 48121748218).
+- [x] Fix a Clippy error in the existing world terrain seed literal grouping reported by that run.
+- [x] Move a test-only stable inventory constant import into its test module to remove a library warning.
+- [ ] Re-run Clippy and the full Rust test suite on the latest HEAD; Android ABI/JVM checks also require a final latest-HEAD result.
