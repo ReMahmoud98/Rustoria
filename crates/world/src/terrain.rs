@@ -511,11 +511,7 @@ impl TerrainGenerator {
                 }
                 let surface = usize::from(self.height_at(tree_x, tree_z));
                 // Terrain v5's tallest canopy reaches two blocks above its trunk.
-                let tree_height = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
-                    4 + ((hash >> 32) % 3) as usize
-                } else {
-                    4
-                };
+                let tree_height = modern_tree_height(hash, self.algorithm_version);
                 if surface + tree_height + 1 >= CHUNK_HEIGHT {
                     continue;
                 }
@@ -566,6 +562,14 @@ impl TerrainGenerator {
             ^ z.wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
         let hashed = splitmix64(mixed);
         ((hashed >> 53) as i32) - 1024
+    }
+}
+
+fn modern_tree_height(hash: u64, algorithm_version: u16) -> usize {
+    if algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+        4 + ((hash >> 32) % 3) as usize
+    } else {
+        4
     }
 }
 
@@ -700,6 +704,20 @@ mod tests {
             east.get_world(center.0 + 1, surface + 3, center.1),
             Some(Block::OAK_LEAVES)
         );
+    }
+
+    #[test]
+    fn modern_tree_height_varies_only_in_terrain_v5() {
+        for hash in 0..32_u64 {
+            assert_eq!(
+                modern_tree_height(hash, FOURTH_TERRAIN_ALGORITHM_VERSION),
+                4
+            );
+        }
+        let heights: std::collections::BTreeSet<_> = (0..32_u64)
+            .map(|hash| modern_tree_height(hash, TERRAIN_ALGORITHM_VERSION))
+            .collect();
+        assert_eq!(heights, [4, 5, 6].into_iter().collect());
     }
 
     #[test]
