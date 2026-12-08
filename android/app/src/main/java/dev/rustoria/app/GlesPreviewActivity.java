@@ -244,7 +244,9 @@ public final class GlesPreviewActivity extends Activity {
         root.addView(control, params);
         control.setOnTouchListener((view, event) -> {
             int type = event.getActionMasked();
-            if (type == MotionEvent.ACTION_DOWN || type == MotionEvent.ACTION_MOVE) {
+            if (type == MotionEvent.ACTION_DOWN) {
+                target.setActionState(action, true);
+            } else if (type == MotionEvent.ACTION_MOVE && action <= 2) {
                 target.setActionState(action, true);
             } else if (type == MotionEvent.ACTION_UP || type == MotionEvent.ACTION_CANCEL) {
                 target.setActionState(action, false);
