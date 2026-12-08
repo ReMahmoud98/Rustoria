@@ -248,3 +248,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Expanded Rust HUD layout metrics to cover crafting cells and rows, crafting action buttons, inventory rows and cells, headings, and spacing. Android now consumes these metrics rather than duplicating those layout values.
 - Consolidated the standalone jump view into the descriptor-driven action builder and ensured every action touch requests a frame under render-when-dirty mode.
 - Added the three new JNI exports to the shared ABI symbol guard. Validation intentionally remains deferred until the requested implementation batch is complete.
+
+
+## Gameplay HUD input ownership — 2026-12-08
+
+- Added Rust `HudActionState` and `HudActionFrame` for held jump/mine/place actions and one-shot pause/inventory/resume actions.
+- Added a JNI action-state entry point; Android now forwards stable action IDs and pressed/released state rather than maintaining gameplay action atomics or translating IDs into Java booleans.
+- The native session merges latched HUD actions into each authoritative gameplay frame and consumes overlay pulses once. Touch cancellation resets the action latch as well as pointer tracking.
+- Simplified the gameplay-frame JNI contract and added the new symbol to the shared ARMv7/x86_64 ABI guard. Validation remains deferred until the requested implementation batch is complete.
