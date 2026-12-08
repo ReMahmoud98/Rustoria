@@ -579,3 +579,12 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] CI run [48103243773](https://github.com/ReMahmoud98/Rustoria/actions/runs/48103243773) passed Rust formatting/check/Clippy/tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 builds, and JNI/ELF export checks.
 - [ ] Add explicit drag/drop gestures and feedback for rejected/full-inventory operations.
 - [ ] Validate HUD, crafting, inventory, and multi-touch behavior on an emulator and physical Android device.
+
+## Terrain generation v5 — 2026-12-08
+
+- [x] Advance the current terrain algorithm version while preserving an explicit v4 compatibility version.
+- [x] Add deterministic, larger overlapping cave chambers for more connected underground spaces.
+- [x] Preserve v4 cave generation and legacy terrain generation behavior through version-pinned selection.
+- [x] Keep biome and modern tree generation active across v4 and v5.
+- [x] Add regression coverage for deterministic output and cave coverage relative to v4.
+- [ ] Run deferred world-generation tests, workspace validation, and Android builds after the implementation batch.
