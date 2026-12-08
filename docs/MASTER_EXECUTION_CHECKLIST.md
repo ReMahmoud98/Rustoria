@@ -624,3 +624,4 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Add persistent tool durability and mining wear to the player-save model.
 - [ ] Add timed mining progress and block hardness feedback to the gameplay frame/report.
 - [ ] Run deferred formatting, tests, CI, and Android release validation after the implementation batch.
+- [x] Apply bedrock protection to stable-key, legacy embedded-world, and legacy external-world mining APIs.
