@@ -11,6 +11,28 @@ use crate::{
 /// Built-in crafting presentation grid width; the content registry owns slot count.
 pub const CRAFTING_GRID_COLUMNS: usize = 3;
 
+/// Canonical Android HUD layout metrics in dp, exported as a stable ordered
+/// array through JNI. Android converts dp to pixels and creates native views.
+pub const HUD_LAYOUT_METRICS: [i32; 17] = [
+    68,  // action control size
+    20,  // jump control outer margin
+    100, // mine control right margin
+    180, // place control right margin
+    20,  // bag control right margin
+    100, // pause control right margin
+    180, // resume control right margin
+    82,  // top action controls top margin
+    48,  // hotbar container height
+    112, // hotbar bottom margin
+    34,  // hotbar cell width
+    44,  // hotbar cell height
+    324, // inventory panel width
+    390, // inventory panel height
+    260, // pause panel width
+    96,  // pause panel height
+    32,  // crosshair width and height
+];
+
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TouchFrame {
     pub move_x: f32,
@@ -341,6 +363,14 @@ impl HudState {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hud_layout_metrics_are_positive_and_match_the_jni_contract() {
+        assert_eq!(HUD_LAYOUT_METRICS.len(), 17);
+        assert!(HUD_LAYOUT_METRICS.iter().all(|metric| *metric > 0));
+        assert!(HUD_LAYOUT_METRICS[10] < HUD_LAYOUT_METRICS[0]);
+        assert!(HUD_LAYOUT_METRICS[12] > HUD_LAYOUT_METRICS[10]);
+    }
 
     #[test]
     fn default_gesture_policy_has_bounded_geometry() {
