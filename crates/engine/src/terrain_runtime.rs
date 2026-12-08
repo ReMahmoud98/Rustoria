@@ -272,10 +272,8 @@ impl TerrainRuntime {
         }
         let player = session.metadata().player_state();
         let position = player.position();
-        let center = ChunkPosition::from_block(
-            position[0].floor() as i32,
-            position[2].floor() as i32,
-        );
+        let center =
+            ChunkPosition::from_block(position[0].floor() as i32, position[2].floor() as i32);
         let mut runtime = Self::from_session(session, config, mesh_budget);
         let positions = runtime.session.world().chunk_positions();
         for position in positions {
