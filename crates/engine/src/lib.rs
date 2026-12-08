@@ -446,6 +446,100 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeStepPlaye
     session.step_player_movement(input, delta_seconds).is_ok() as jni::sys::jboolean
 }
 
+/// Returns the targeted block position as [x, y, z], or null when no block is hit.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTargetedBlockPosition(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jintArray {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
+    let Some(position) = session.targeted_block_position() else {
+        return std::ptr::null_mut();
+    };
+    let Ok(array) = env.new_int_array(3) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&array, 0, &position).is_err() {
+        return std::ptr::null_mut();
+    }
+    array.into_raw()
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBreakTargetedBlock(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session.break_targeted_block() as jni::sys::jboolean
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePlaceSelectedBlock(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session.place_selected_block() as jni::sys::jboolean
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSelectHotbarSlot(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    slot: jint,
+) -> jni::sys::jboolean {
+    let Ok(slot) = u8::try_from(slot) else {
+        return 0;
+    };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session.select_hotbar_slot(slot) as jni::sys::jboolean
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeConsumeSelectedFood(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session.consume_selected_food() as jni::sys::jboolean
+}
+
 /// Captures a save payload on the native owner thread. Returns zero when
 /// there is no immediate job, a positive opaque ticket on success, or -1 on error.
 #[cfg(target_os = "android")]
