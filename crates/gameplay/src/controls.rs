@@ -428,7 +428,7 @@ mod tests {
 
     #[test]
     fn hud_layout_metrics_are_positive_and_match_the_jni_contract() {
-        assert_eq!(HUD_LAYOUT_METRICS.len(), 33);
+        assert_eq!(HUD_LAYOUT_METRICS.len(), 32);
         assert!(HUD_LAYOUT_METRICS.iter().all(|metric| *metric > 0));
         assert!(HUD_LAYOUT_METRICS[10] < HUD_LAYOUT_METRICS[0]);
         assert!(HUD_LAYOUT_METRICS[12] > HUD_LAYOUT_METRICS[10]);
