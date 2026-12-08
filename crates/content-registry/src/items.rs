@@ -1058,6 +1058,51 @@ mod tests {
     }
 
     #[test]
+    fn entity_drop_registration_validates_items_ranges_and_duplicate_rules() {
+        let mut registry = ItemRegistry::new();
+        let beef = key("rustoria:beef");
+        registry.register_item(beef.clone(), item()).unwrap();
+        let drop = EntityDropDefinition {
+            item: beef.clone(),
+            min_count: 1,
+            max_count: 2,
+            chance_permille: 750,
+        };
+        registry
+            .register_entity_drop(key("rustoria:cow"), drop.clone())
+            .unwrap();
+        assert_eq!(registry.drops_for_entity(&key("rustoria:cow")), &[drop.clone()]);
+        assert_eq!(
+            registry.register_entity_drop(key("rustoria:cow"), drop),
+            Err(ItemRegistryError::DuplicateEntityDrop)
+        );
+        assert_eq!(
+            registry.register_entity_drop(
+                key("rustoria:sheep"),
+                EntityDropDefinition {
+                    item: beef.clone(),
+                    min_count: 0,
+                    max_count: 1,
+                    chance_permille: 1_000,
+                },
+            ),
+            Err(ItemRegistryError::InvalidEntityDrop)
+        );
+        assert_eq!(
+            registry.register_entity_drop(
+                key("rustoria:sheep"),
+                EntityDropDefinition {
+                    item: beef,
+                    min_count: 1,
+                    max_count: 2,
+                    chance_permille: 1_001,
+                },
+            ),
+            Err(ItemRegistryError::InvalidEntityDrop)
+        );
+    }
+
+    #[test]
     fn recipe_registration_is_validated_and_deterministic() {
         let mut registry = ItemRegistry::new();
         let wood = key("rustoria:wood");
