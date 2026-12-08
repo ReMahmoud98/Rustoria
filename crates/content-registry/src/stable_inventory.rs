@@ -17,8 +17,10 @@ pub const STABLE_INVENTORY_STACK_LIMIT: u16 = 64;
 const MAGIC: &[u8; 4] = b"RINV";
 const HEADER_SIZE: usize = 4 + 2 + 1 + 1;
 const CHECKSUM_SIZE: usize = 4;
-pub const MAX_STABLE_INVENTORY_SIZE: usize =
-    HEADER_SIZE + STABLE_INVENTORY_SLOTS * (1 + 2 + 1 + MAX_CONTENT_KEY_LENGTH) + STABLE_INVENTORY_SLOTS * 2 + CHECKSUM_SIZE;
+pub const MAX_STABLE_INVENTORY_SIZE: usize = HEADER_SIZE
+    + STABLE_INVENTORY_SLOTS * (1 + 2 + 1 + MAX_CONTENT_KEY_LENGTH)
+    + STABLE_INVENTORY_SLOTS * 2
+    + CHECKSUM_SIZE;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StableBlockStack {
@@ -259,15 +261,11 @@ impl StableItemInventory {
             self.tool_durability,
             registry,
         )
-            .map_err(|error| match error {
-                crate::items::ItemRegistryError::UnknownItem => {
-                    StableInventoryError::UnknownContentKey
-                }
-                crate::items::ItemRegistryError::InvalidHotbar => {
-                    StableInventoryError::InvalidHotbar
-                }
-                _ => StableInventoryError::InvalidStack,
-            })
+        .map_err(|error| match error {
+            crate::items::ItemRegistryError::UnknownItem => StableInventoryError::UnknownContentKey,
+            crate::items::ItemRegistryError::InvalidHotbar => StableInventoryError::InvalidHotbar,
+            _ => StableInventoryError::InvalidStack,
+        })
     }
 
     pub fn encode(&self) -> Result<Vec<u8>, StableInventoryError> {
@@ -393,8 +391,12 @@ impl StableItemInventory {
         if version == STABLE_ITEM_INVENTORY_VERSION {
             for durability in &mut result.tool_durability {
                 *durability = u16::from_le_bytes([
-                    *bytes.get(cursor).ok_or(StableInventoryError::InvalidLength)?,
-                    *bytes.get(cursor + 1).ok_or(StableInventoryError::InvalidLength)?,
+                    *bytes
+                        .get(cursor)
+                        .ok_or(StableInventoryError::InvalidLength)?,
+                    *bytes
+                        .get(cursor + 1)
+                        .ok_or(StableInventoryError::InvalidLength)?,
                 ]);
                 cursor += 2;
             }
@@ -413,7 +415,9 @@ impl StableItemInventory {
         for (index, stack) in result.slots.iter().enumerate() {
             match stack {
                 Some(stack) => match registry.tool(&stack.item) {
-                    Some(tool) if result.tool_durability[index] > 0 && result.tool_durability[index] <= tool.max_durability => {}
+                    Some(tool)
+                        if result.tool_durability[index] > 0
+                            && result.tool_durability[index] <= tool.max_durability => {}
                     Some(_) => return Err(StableInventoryError::InvalidStack),
                     None if result.tool_durability[index] == 0 => {}
                     None => return Err(StableInventoryError::InvalidStack),
