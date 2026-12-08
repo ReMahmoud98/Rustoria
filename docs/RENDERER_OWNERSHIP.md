@@ -193,3 +193,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Biome identity remains deterministic from the selected cell hash. Forest/plains/desert proportions and the existing tree-density policy are retained.
 - Terrain v4 keeps its original direct grid-cell biome assignment; saved v4 worlds do not inherit the v5 region reshaping.
 - Added regression coverage across positive and negative coordinates and for the v4 selection contract. Validation remains deferred.
+
+## Rust-owned mining harvest rules — 2026-12-08
+
+- Stable content mining now consults the Rust item registry before reserving a drop or editing the authoritative world.
+- Stone and coal ore require a pickaxe; iron ore requires at least stone-pickaxe harvest level. Dirt, grass, logs, leaves, and sand retain hand-harvest behavior.
+- Bedrock cannot be mined, including with the highest registered pickaxe. Failed harvest checks leave both world and inventory unchanged.
+- Added regression coverage for tier checks, transactional failure, and bedrock protection. Validation remains deferred; no test or CI result is claimed.
