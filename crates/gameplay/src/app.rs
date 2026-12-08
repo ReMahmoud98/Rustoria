@@ -584,6 +584,50 @@ mod tests {
     }
 
     #[test]
+    fn content_frame_uses_mine_press_to_attack_targeted_creatures_and_collect_drops() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut controller = GameplayController::new(make_session(false));
+        let id = controller
+            .session_mut()
+            .spawn_entity(crate::EntityKind::Cow, Vec3::new(1.5, 2.0, 4.5))
+            .unwrap();
+        let mut authoritative = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        authoritative.insert_chunk(chunk);
+        let report = controller.frame_with_content_world(
+            GameFrameInput {
+                touch: TouchFrame {
+                    mine: true,
+                    ..TouchFrame::default()
+                },
+                ..GameFrameInput::default()
+            },
+            0.0,
+            &mut authoritative,
+            &content.blocks,
+            &content.items,
+        );
+
+        assert_eq!(
+            report.interaction,
+            Some(InteractionResult::Success(InteractionOutcome::Attacked(
+                id, 6
+            )))
+        );
+        let inventory = controller.session().content_inventory().unwrap();
+        assert!(inventory
+            .snapshot_slots()
+            .iter()
+            .flatten()
+            .any(|stack| stack.item.as_str() == "rustoria:raw_beef"));
+    }
+
+    #[test]
     fn releasing_mine_resets_partial_block_break_progress() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut controller = GameplayController::new(make_session(false));
