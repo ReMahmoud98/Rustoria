@@ -90,3 +90,13 @@ Rust owns all game and application behavior. Any non-Rust files are strictly req
 | `AtomicDocumentReplacementTest.java` | JVM tests for provider-independent transaction policy | Replace with Rust unit tests after the transaction state machine has been migrated and equivalence is demonstrated |
 
 This is a responsibility-level audit, not permission to delete files. Each mixed file must be split incrementally, with Rust behavior wired into the running app and tests passing before the old Java policy is removed.
+
+
+## Mainline audit follow-up — 2026-12-08
+
+- [x] World ID generation moved from Java UUID logic to `crates/engine/src/world_catalogue.rs`; Android calls the Rust JNI generator and validator.
+- [x] Android SAF world-directory construction now delegates world-ID validation to Rust.
+- [ ] Move logical storage filename validation, generation naming, file-size bounds, and atomic replacement decisions into Rust.
+- [ ] Move UI state/layout policy and GLES resource/draw policy out of `GlesPreviewActivity.java`; leave only Android API calls and lifecycle/input/surface forwarding.
+- [ ] Keep debug DocumentsProvider and Android instrumentation Java only where Android framework test APIs require them.
+- The complete current responsibility map and known gaps are recorded in `docs/MAINLINE_AUDIT_2026-12-08.md`.
