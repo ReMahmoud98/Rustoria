@@ -341,7 +341,7 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Entity updates use bounded catch-up time and short movement steps; missing/unloaded chunks are treated as solid boundaries. Invalid positions and non-finite deltas are rejected.
 - Exported the entity manager and snapshot/report types from `rustoria-gameplay`.
 - The simulation is now ticked by both embedded-world and externally owned authoritative `GameSession` paths. World metadata seeds the entity manager and supplies the saved difficulty; hostile damage is applied to the existing Rust survival state, and Peaceful removes hostile entities.
-- Session APIs expose bounded spawn/despawn/damage operations. Creature state is runtime-only at this stage: natural spawn/despawn rules, drops, player attack hitboxes, save persistence, animation, and renderer integration remain open.
+- Session APIs expose bounded spawn/despawn/damage operations, deterministic natural-spawn eligibility using caller-supplied light/chunk facts, look-ray creature targeting, and melee damage/knockback. Distant entities are culled by the simulation manager. Creature state is runtime-only at this stage: automated spawn scheduling, drops, persistence, animation, and renderer integration remain open.
 - No formatting, compilation, test, CI, APK, emulator, or device validation was run for this implementation batch, per the deferred-validation instruction.
 
 
@@ -352,4 +352,15 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Hostile creature damage is applied through the existing survival state; Peaceful difficulty removes hostile creatures before they can attack.
 - Added session-facing spawn, damage, read-only snapshot, and difficulty APIs. Entity health reaching zero removes the creature immediately.
 - Added regression tests for hostile damage, Peaceful behavior, and entity defeat. These tests were added but not executed.
+- No formatting, compilation, test, CI, APK, emulator, or device validation was run for this implementation batch.
+
+
+## Creature spawn and melee policy — 2026-12-08
+
+- Added deterministic natural-spawn eligibility for passive creatures and zombies. Rust validates loaded-chunk state, horizontal player-distance bands, local light thresholds, Peaceful restrictions, nearby same-kind density, population capacity, and a seed/tick/position-derived spawn roll.
+- Added distance-based despawning beyond the bounded simulation radius.
+- Added player look-ray creature targeting, nearest-hit selection, bounded knockback, and health damage with immediate removal at zero health.
+- Exposed natural spawn and melee attack operations through the authoritative `GameSession` API.
+- Added regression coverage for spawn eligibility/determinism, nearest creature targeting, knockback, and session melee integration. Tests have not been executed.
+- Natural spawning is currently an explicit Rust API: the future world scheduler must supply loaded-chunk and light-level facts. No lighting engine or automatic spawn scheduler is claimed.
 - No formatting, compilation, test, CI, APK, emulator, or device validation was run for this implementation batch.
