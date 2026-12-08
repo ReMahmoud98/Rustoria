@@ -132,13 +132,14 @@ impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
             return Ok(None);
         }
         let value = JString::from(object);
-        match self.env.get_string(&value) {
+        let result = match self.env.get_string(&value) {
             Ok(value) => Ok(Some(value.to_string_lossy().into_owned())),
             Err(error) => {
                 self.clear_pending_exception();
                 Err(error.to_string())
             }
-        }
+        };
+        result
     }
 
     fn rename(
@@ -168,13 +169,14 @@ impl AtomicReplaceOperations for JniAtomicReplaceOperations<'_, '_> {
             return Ok(None);
         }
         let value = JString::from(object);
-        match self.env.get_string(&value) {
+        let result = match self.env.get_string(&value) {
             Ok(value) => Ok(Some(value.to_string_lossy().into_owned())),
             Err(error) => {
                 self.clear_pending_exception();
                 Err(error.to_string())
             }
-        }
+        };
+        result
     }
 
     fn delete(&mut self, document: &Self::Document) -> Result<(), String> {
