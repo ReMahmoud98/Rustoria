@@ -427,3 +427,10 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Re-run CI on the corrected latest `main` head. The preceding run failed at rustfmt; the follow-up formatting corrections have not yet received a successful CI result.
 - [ ] Execute opt-in APK/emulator instrumentation and physical ARMv7 GLES lifecycle acceptance.
 - [ ] Continue Rust-owned HUD/inventory/crafting/pause presentation and touch gesture policy; existing gameplay HUD state, inventory/crafting rules, and touch-to-game-input mapping already live in `crates/gameplay`.
+
+
+## JNI draw bridge correction — 2026-12-08
+
+- [x] Removed an invalid second `JFloatArray::from_raw` conversion in `nativeDrawTerrain`; its parameter is already the safe JNI wrapper type `JFloatArray`. The neighboring `nativeBuildDrawCommands` and `nativeCameraMatrix` parameters are raw JNI array pointers and correctly retain their conversions.
+- [x] Corrected rustfmt layout in the draw JNI bridge and GLES draw executor.
+- [ ] Re-run Android ARMv7/x86_64 native builds and the complete Rust CI on the current `main` head. The prior run [48095620734](https://github.com/ReMahmoud98/Rustoria/actions/runs/48095620734) failed before these corrections: the engine build reported E0308 at the duplicate wrapper conversion; its JVM unit-test job passed. No passing result is claimed for the corrected code yet.
