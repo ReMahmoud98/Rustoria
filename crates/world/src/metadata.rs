@@ -8,9 +8,9 @@ use crate::{
     Difficulty, GameMode, InventoryError, PlayerInventory, PlayerState, PlayerStateError,
     TerrainConfig, TerrainConfigError, TerrainGenerator, WorldRules, WorldRulesError,
     FOURTH_TERRAIN_ALGORITHM_VERSION, LEGACY_PLAYER_STATE_SIZE, LEGACY_TERRAIN_ALGORITHM_VERSION,
-    PLAYER_INVENTORY_SIZE,
-    PLAYER_STATE_SIZE, PREVIOUS_PLAYER_STATE_SIZE, PREVIOUS_TERRAIN_ALGORITHM_VERSION,
-    TERRAIN_ALGORITHM_VERSION, THIRD_TERRAIN_ALGORITHM_VERSION, WORLD_RULES_SIZE,
+    PLAYER_INVENTORY_SIZE, PLAYER_STATE_SIZE, PREVIOUS_PLAYER_STATE_SIZE,
+    PREVIOUS_TERRAIN_ALGORITHM_VERSION, TERRAIN_ALGORITHM_VERSION, THIRD_TERRAIN_ALGORITHM_VERSION,
+    WORLD_RULES_SIZE,
 };
 
 pub const LEGACY_WORLD_METADATA_SIZE: usize = 19;
@@ -352,10 +352,7 @@ mod tests {
 
     #[test]
     fn metadata_accepts_and_round_trips_terrain_v4_and_v5() {
-        for terrain_version in [
-            FOURTH_TERRAIN_ALGORITHM_VERSION,
-            TERRAIN_ALGORITHM_VERSION,
-        ] {
+        for terrain_version in [FOURTH_TERRAIN_ALGORITHM_VERSION, TERRAIN_ALGORITHM_VERSION] {
             let metadata = WorldMetadata::new_with_algorithm_version(
                 0x5255_5354_4F52_4941,
                 TerrainConfig::default(),
