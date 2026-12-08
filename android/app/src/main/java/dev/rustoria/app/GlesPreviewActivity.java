@@ -637,8 +637,14 @@ public final class GlesPreviewActivity extends Activity {
         private final float[] model = new float[16];
         private final float[] viewModel = new float[16];
         private final float[] mvp = new float[16];
-        // Reused six-plane frustum; avoids per-frame/per-chunk allocations.
-        private final TerrainFrustum frustum = new TerrainFrustum();
+        // Fixed direct buffers batch all visibility tests in Rust without per-frame allocation.
+        private final GpuChunk[] frameChunkScratch =
+                new GpuChunk[NativeTerrainBridge.MAX_FRUSTUM_SPHERES];
+        private final ByteBuffer frustumSphereBuffer = ByteBuffer.allocateDirect(
+                NativeTerrainBridge.MAX_FRUSTUM_SPHERES * 4 * Float.BYTES)
+                .order(ByteOrder.nativeOrder());
+        private final ByteBuffer visibilityMaskBuffer = ByteBuffer.allocateDirect(
+                NativeTerrainBridge.MAX_FRUSTUM_SPHERES).order(ByteOrder.nativeOrder());
         private int visibleGpuChunks;
         private int culledGpuChunks;
         private int drawCallsThisFrame;
@@ -1131,7 +1137,6 @@ public final class GlesPreviewActivity extends Activity {
             Matrix.setIdentityM(model, 0);
             Matrix.multiplyMM(viewModel, 0, view, 0, model, 0);
             Matrix.multiplyMM(mvp, 0, projection, 0, viewModel, 0);
-            frustum.update(mvp);
 
             frameNumber++;
             visibleGpuChunks = 0;
@@ -1142,14 +1147,28 @@ public final class GlesPreviewActivity extends Activity {
             GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, 0);
             GLES20.glEnableVertexAttribArray(positionLocation);
             GLES20.glEnableVertexAttribArray(colorLocation);
+            frustumSphereBuffer.clear();
+            int cullCount = 0;
             for (GpuChunk chunk : chunks.values()) {
-                // The preview's region geometry spans 0.28 world units in X/Z
-                // and 1.35 units vertically. A conservative sphere avoids
-                // false negatives while skipping regions outside the camera.
-                float centerX = (chunk.x + 0.5f) * 0.28f;
-                float centerY = 0.025f;
-                float centerZ = (chunk.z + 0.5f) * 0.28f;
-                if (!frustum.isSphereVisible(centerX, centerY, centerZ, 0.72f)) {
+                if (cullCount >= frameChunkScratch.length) break;
+                frameChunkScratch[cullCount] = chunk;
+                // Coordinates and conservative radius are packed as platform data;
+                // the actual plane extraction and visibility decisions are Rust-owned.
+                frustumSphereBuffer.putFloat((chunk.x + 0.5f) * 0.28f);
+                frustumSphereBuffer.putFloat(0.025f);
+                frustumSphereBuffer.putFloat((chunk.z + 0.5f) * 0.28f);
+                frustumSphereBuffer.putFloat(0.72f);
+                cullCount++;
+            }
+            frustumSphereBuffer.flip();
+            visibilityMaskBuffer.clear();
+            int culledCount = NativeTerrainBridge.cullSpheres(
+                    mvp, frustumSphereBuffer, visibilityMaskBuffer, cullCount);
+            boolean hasVisibilityMask = culledCount == cullCount;
+            for (int i = 0; i < cullCount; i++) {
+                GpuChunk chunk = frameChunkScratch[i];
+                frameChunkScratch[i] = null;
+                if (hasVisibilityMask && visibilityMaskBuffer.get(i) == 0) {
                     culledGpuChunks++;
                     continue;
                 }
