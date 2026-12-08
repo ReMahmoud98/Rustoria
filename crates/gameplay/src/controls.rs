@@ -54,7 +54,7 @@ impl TouchSettings {
             sensitivity: if self.sensitivity.is_finite() {
                 self.sensitivity.clamp(0.0001, 0.03)
             } else {
-                0.0035
+                0.00098
             },
             invert_look_y: self.invert_look_y,
         }
