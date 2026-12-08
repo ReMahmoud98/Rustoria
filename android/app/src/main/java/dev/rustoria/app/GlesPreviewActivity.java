@@ -115,7 +115,7 @@ public final class GlesPreviewActivity extends Activity {
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
 
         TextView label = new TextView(this);
-        label.setText("RUSTORIA · RUST PLAYER SESSION · GLES2\nLeft finger: move · second finger: look · JUMP button");
+        label.setText(NativeTerrainBridge.HUD_STATIC_LABELS[5]);
         label.setTextColor(0xFFEFF5FA);
         label.setTextSize(14);
         label.setGravity(Gravity.CENTER);
@@ -124,29 +124,6 @@ public final class GlesPreviewActivity extends Activity {
                 -1, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         root.addView(label, labelParams);
 
-        TextView jump = new TextView(this);
-        jump.setText("JUMP");
-        jump.setTextColor(0xFFEFF5FA);
-        jump.setTextSize(14);
-        jump.setGravity(Gravity.CENTER);
-        jump.setBackgroundColor(0xAA193737);
-        jump.setPadding(22, 16, 22, 16);
-        jump.setOnTouchListener((button, event) -> {
-            int action = event.getActionMasked();
-            if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_MOVE) {
-                renderer.setActionState(0, true);
-                surface.requestRender();
-            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                renderer.setActionState(0, false);
-                surface.requestRender();
-            }
-            return true;
-        });
-        FrameLayout.LayoutParams jumpParams = new FrameLayout.LayoutParams(
-                -2, -2, Gravity.BOTTOM | Gravity.RIGHT);
-        int margin = dp(NativeTerrainBridge.HUD_JUMP_MARGIN_DP);
-        jumpParams.setMargins(margin, margin, margin, margin);
-        root.addView(jump, jumpParams);
         telemetry = new TextView(this);
         telemetry.setText("Waiting for Rust gameplay telemetry…");
         telemetry.setTextColor(0xFFE0E8F0);
@@ -157,11 +134,7 @@ public final class GlesPreviewActivity extends Activity {
         telemetryParams.setMargins(dp(12), 0, dp(12), dp(164));
         root.addView(telemetry, telemetryParams);
 
-        addActionControl(root, renderer, "MINE", 1, Gravity.BOTTOM | Gravity.RIGHT, NativeTerrainBridge.HUD_MINE_RIGHT_MARGIN_DP, NativeTerrainBridge.HUD_JUMP_MARGIN_DP, 0);
-        addActionControl(root, renderer, "PLACE", 2, Gravity.BOTTOM | Gravity.RIGHT, NativeTerrainBridge.HUD_PLACE_RIGHT_MARGIN_DP, NativeTerrainBridge.HUD_JUMP_MARGIN_DP, 0);
-        addActionControl(root, renderer, "BAG", 4, Gravity.TOP | Gravity.RIGHT, NativeTerrainBridge.HUD_BAG_RIGHT_MARGIN_DP, 0, NativeTerrainBridge.HUD_ACTION_TOP_MARGIN_DP);
-        addActionControl(root, renderer, "PAUSE", 3, Gravity.TOP | Gravity.RIGHT, NativeTerrainBridge.HUD_PAUSE_RIGHT_MARGIN_DP, 0, NativeTerrainBridge.HUD_ACTION_TOP_MARGIN_DP);
-        addActionControl(root, renderer, "PLAY", 5, Gravity.TOP | Gravity.RIGHT, NativeTerrainBridge.HUD_RESUME_RIGHT_MARGIN_DP, 0, NativeTerrainBridge.HUD_ACTION_TOP_MARGIN_DP);
+        addHudActionControls(root, renderer);
         hotbarContainer = addHotbarControls(root, renderer);
         addInventoryPanel(root);
         addPausePanel(root);
@@ -179,6 +152,19 @@ public final class GlesPreviewActivity extends Activity {
         background.setCornerRadius(dp(28));
         background.setStroke(dp(2), 0xFF71859A);
         return background;
+    }
+
+    private void addHudActionControls(FrameLayout root, TerrainRenderer target) {
+        int[] descriptors = NativeTerrainBridge.HUD_ACTION_DESCRIPTORS;
+        String[] labels = NativeTerrainBridge.HUD_ACTION_LABELS;
+        for (int index = 0; index < labels.length; index++) {
+            int offset = index * 5;
+            int gravity = descriptors[offset + 1] == 0
+                    ? Gravity.BOTTOM | Gravity.RIGHT : Gravity.TOP | Gravity.RIGHT;
+            addActionControl(root, target, labels[index], descriptors[offset],
+                    gravity, descriptors[offset + 2], descriptors[offset + 3],
+                    descriptors[offset + 4]);
+        }
     }
 
     private void addActionControl(FrameLayout root, TerrainRenderer target, String label,
@@ -234,7 +220,7 @@ public final class GlesPreviewActivity extends Activity {
             cell.setBackground(slot == 0 ? selectedControlBackground() : controlBackground());
             LinearLayout.LayoutParams cellParams =
                     new LinearLayout.LayoutParams(dp(NativeTerrainBridge.HUD_HOTBAR_CELL_WIDTH_DP), dp(NativeTerrainBridge.HUD_HOTBAR_CELL_HEIGHT_DP));
-            cellParams.setMargins(dp(1), 0, dp(1), 0);
+            cellParams.setMargins(dp(NativeTerrainBridge.HUD_INVENTORY_CELL_GAP_DP), 0, dp(NativeTerrainBridge.HUD_INVENTORY_CELL_GAP_DP), 0);
             hotbar.addView(cell, cellParams);
             cell.setOnClickListener(view -> {
                 target.selectHotbar(selectedSlot);
@@ -267,25 +253,25 @@ public final class GlesPreviewActivity extends Activity {
         root.addView(inventoryPanel, panelParams);
 
         TextView heading = new TextView(this);
-        heading.setText("INVENTORY");
+        heading.setText(NativeTerrainBridge.HUD_STATIC_LABELS[0]);
         heading.setTextColor(0xFFF3F7FC);
         heading.setTextSize(14);
         heading.setGravity(Gravity.CENTER);
-        inventoryPanel.addView(heading, new LinearLayout.LayoutParams(-1, dp(28)));
+        inventoryPanel.addView(heading, new LinearLayout.LayoutParams(-1, dp(NativeTerrainBridge.HUD_INVENTORY_HEADING_HEIGHT_DP)));
 
         TextView craftingHeading = new TextView(this);
-        craftingHeading.setText("CRAFTING · " + NativeTerrainBridge.CRAFTING_GRID_COLUMNS + " × " + NativeTerrainBridge.CRAFTING_GRID_COLUMNS);
+        craftingHeading.setText(NativeTerrainBridge.HUD_STATIC_LABELS[1] + " · " + NativeTerrainBridge.CRAFTING_GRID_COLUMNS + " × " + NativeTerrainBridge.CRAFTING_GRID_COLUMNS);
         craftingHeading.setTextColor(0xFFF3F7FC);
         craftingHeading.setTextSize(12);
         craftingHeading.setGravity(Gravity.CENTER);
-        inventoryPanel.addView(craftingHeading, new LinearLayout.LayoutParams(-1, dp(24)));
+        inventoryPanel.addView(craftingHeading, new LinearLayout.LayoutParams(-1, dp(NativeTerrainBridge.HUD_CRAFTING_HEADING_HEIGHT_DP)));
 
         craftingViews = new TextView[NativeTerrainBridge.CRAFTING_GRID_SLOTS];
         for (int rowIndex = 0; rowIndex < NativeTerrainBridge.CRAFTING_GRID_SLOTS / NativeTerrainBridge.CRAFTING_GRID_COLUMNS; rowIndex++) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER);
-            inventoryPanel.addView(row, new LinearLayout.LayoutParams(-1, dp(36)));
+            inventoryPanel.addView(row, new LinearLayout.LayoutParams(-1, dp(NativeTerrainBridge.HUD_CRAFTING_ROW_HEIGHT_DP)));
             for (int column = 0; column < NativeTerrainBridge.CRAFTING_GRID_COLUMNS; column++) {
                 int gridSlot = rowIndex * NativeTerrainBridge.CRAFTING_GRID_COLUMNS + column;
                 TextView cell = new TextView(this);
@@ -295,8 +281,8 @@ public final class GlesPreviewActivity extends Activity {
                 cell.setGravity(Gravity.CENTER);
                 cell.setBackground(controlBackground());
                 LinearLayout.LayoutParams cellParams =
-                        new LinearLayout.LayoutParams(dp(38), dp(32));
-                cellParams.setMargins(dp(2), 0, dp(2), 0);
+                        new LinearLayout.LayoutParams(dp(NativeTerrainBridge.HUD_CRAFTING_CELL_WIDTH_DP), dp(NativeTerrainBridge.HUD_CRAFTING_CELL_HEIGHT_DP));
+                cellParams.setMargins(dp(NativeTerrainBridge.HUD_CRAFTING_CELL_GAP_DP), 0, dp(NativeTerrainBridge.HUD_CRAFTING_CELL_GAP_DP), 0);
                 row.addView(cell, cellParams);
                 craftingViews[gridSlot] = cell;
                 cell.setOnClickListener(view -> surface.queueEvent(() -> {
@@ -309,28 +295,28 @@ public final class GlesPreviewActivity extends Activity {
         craftingActions.setOrientation(LinearLayout.HORIZONTAL);
         craftingActions.setGravity(Gravity.CENTER);
         inventoryPanel.addView(craftingActions,
-                new LinearLayout.LayoutParams(-1, dp(38)));
+                new LinearLayout.LayoutParams(-1, dp(NativeTerrainBridge.HUD_CRAFTING_ACTION_ROW_HEIGHT_DP)));
         craftingOutput = new TextView(this);
-        craftingOutput.setText("OUTPUT");
+        craftingOutput.setText(NativeTerrainBridge.HUD_STATIC_LABELS[2]);
         craftingOutput.setTextColor(0xFFF3F7FC);
         craftingOutput.setTextSize(10);
         craftingOutput.setGravity(Gravity.CENTER);
         craftingOutput.setBackground(selectedControlBackground());
         craftingActions.addView(craftingOutput,
-                new LinearLayout.LayoutParams(dp(76), dp(34)));
+                new LinearLayout.LayoutParams(dp(NativeTerrainBridge.HUD_CRAFTING_ACTION_WIDTH_DP), dp(NativeTerrainBridge.HUD_CRAFTING_ACTION_HEIGHT_DP)));
         craftingOutput.setOnClickListener(view ->
                 surface.queueEvent(() -> {
                     if (renderer != null) renderer.craftOne();
                 }));
         TextView returnAll = new TextView(this);
-        returnAll.setText("RETURN");
+        returnAll.setText(NativeTerrainBridge.HUD_STATIC_LABELS[3]);
         returnAll.setTextColor(0xFFF3F7FC);
         returnAll.setTextSize(10);
         returnAll.setGravity(Gravity.CENTER);
         returnAll.setBackground(controlBackground());
         LinearLayout.LayoutParams returnParams =
                 new LinearLayout.LayoutParams(dp(76), dp(34));
-        returnParams.setMargins(dp(8), 0, 0, 0);
+        returnParams.setMargins(dp(NativeTerrainBridge.HUD_RETURN_ACTION_GAP_DP), 0, 0, 0);
         craftingActions.addView(returnAll, returnParams);
         returnAll.setOnClickListener(view ->
                 surface.queueEvent(() -> {
@@ -343,7 +329,7 @@ public final class GlesPreviewActivity extends Activity {
             row.setOrientation(LinearLayout.HORIZONTAL);
             row.setGravity(Gravity.CENTER);
             LinearLayout.LayoutParams rowParams =
-                    new LinearLayout.LayoutParams(-1, dp(48));
+                    new LinearLayout.LayoutParams(-1, dp(NativeTerrainBridge.HUD_INVENTORY_ROW_HEIGHT_DP));
             inventoryPanel.addView(row, rowParams);
             for (int column = 0; column < NativeTerrainBridge.HOTBAR_SLOTS; column++) {
                 int slot = rowIndex * NativeTerrainBridge.HOTBAR_SLOTS + column;
@@ -355,7 +341,7 @@ public final class GlesPreviewActivity extends Activity {
                 cell.setBackground(slot < NativeTerrainBridge.HOTBAR_SLOTS
                         ? selectedControlBackground() : controlBackground());
                 LinearLayout.LayoutParams cellParams =
-                        new LinearLayout.LayoutParams(dp(32), dp(42));
+                        new LinearLayout.LayoutParams(dp(NativeTerrainBridge.HUD_INVENTORY_CELL_WIDTH_DP), dp(NativeTerrainBridge.HUD_INVENTORY_CELL_HEIGHT_DP));
                 cellParams.setMargins(dp(1), 0, dp(1), 0);
                 row.addView(cell, cellParams);
                 inventoryViews[slot] = cell;
@@ -370,7 +356,7 @@ public final class GlesPreviewActivity extends Activity {
 
     private void addPausePanel(FrameLayout root) {
         pausePanel = new TextView(this);
-        pausePanel.setText("PAUSED\nTap PLAY to resume");
+        pausePanel.setText(NativeTerrainBridge.HUD_STATIC_LABELS[4]);
         pausePanel.setTextColor(0xFFF3F7FC);
         pausePanel.setTextSize(16);
         pausePanel.setGravity(Gravity.CENTER);
