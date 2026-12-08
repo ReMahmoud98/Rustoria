@@ -506,3 +506,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Removed the old Java touch-policy JNI array and Java pointer ownership fields.
 - [x] CI run [48099299475](https://github.com/ReMahmoud98/Rustoria/actions/runs/48099299475) passed Rust formatting/check/Clippy/tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks.
 - [ ] Run physical-device multi-touch and pause/cancel acceptance tests.
+
+
+## HUD layout policy migration — 2026-12-08
+
+- [x] Define canonical Rust-owned dp metrics for gameplay action controls, hotbar, inventory/pause panels, and crosshair.
+- [x] Expose metrics through JNI and validate the fixed-size contract in the Android bridge.
+- [x] Consume Rust-owned metrics when constructing Android native HUD views; retain Android dp-to-pixel conversion and view lifecycle.
+- [x] Add Rust regression coverage and JNI ABI export guards.
+- [ ] Move action identifiers/labels and remaining HUD layout descriptors into Rust.
+- [ ] Add Android instrumentation for HUD layout, overlay transitions, and touch hit targets across representative screen sizes.
