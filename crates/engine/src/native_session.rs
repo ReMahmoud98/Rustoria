@@ -6,7 +6,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS};
+use rustoria_content_registry::items::{ContentInventory, CraftingStack};
 use rustoria_content_registry::{BaseGameContent, BlockRegistry, ContentKey};
 use rustoria_gameplay::controls::{
     HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
