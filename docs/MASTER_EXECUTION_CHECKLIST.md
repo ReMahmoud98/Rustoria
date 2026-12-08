@@ -680,3 +680,17 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Connect the natural-spawn API to a bounded world/chunk scheduler and actual lighting data.
 - [ ] Add creature drops, death effects, persistence, animation snapshots, and renderer integration.
 - [ ] Defer formatting, compilation, tests, CI, and Android acceptance until the implementation batch is complete.
+
+
+## Creature-state persistence — 2026-12-08
+
+- [x] Add a versioned endian-stable codec for bounded entity state.
+- [x] Persist world seed, simulation tick, and monotonic entity ID allocation state.
+- [x] Validate payload header, version, exact size, capacity, IDs, entity kinds, health, finite motion, and position bounds.
+- [x] Expose entity payload encode/restore through `GameSession`.
+- [x] Ensure restore is atomic and malformed payloads cannot replace the current population.
+- [x] Add codec and session regression tests (not executed yet).
+- [ ] Include entity payload in committed world-generation snapshots and Android save transactions.
+- [ ] Persist AI timers/behavior state where continuity requirements justify it; add migration policy for future entity versions.
+- [ ] Add drops, death effects, animation snapshots, and renderer integration.
+- [ ] Defer formatting, compilation, tests, CI, and Android acceptance until the requested implementation batch is complete.
