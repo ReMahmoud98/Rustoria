@@ -1,6 +1,6 @@
-//! Explicit migration from legacy block-only player saves to the content-key v4 format.
+//! Explicit migration from legacy block-only player saves to the content-key v5 format.
 //!
-//! New saves should use v4. This decoder exists for controlled world migration and
+//! New saves should use v5; v4 remains readable with full starting tool durability. This decoder exists for controlled world migration and
 //! deliberately rejects legacy content that cannot be mapped without guessing.
 
 use crate::save::{ContentPlayerSave, PlayerSave, PlayerSaveError};
@@ -25,7 +25,7 @@ pub fn decode_content_player_save(
     }
     let version = u16::from_le_bytes([bytes[4], bytes[5]]);
     match version {
-        ContentPlayerSave::VERSION => ContentPlayerSave::decode(bytes, items),
+        4 | ContentPlayerSave::VERSION => ContentPlayerSave::decode(bytes, items),
         3 => {
             let legacy = PlayerSave::decode_stable(bytes, blocks)?;
             ContentPlayerSave::from_legacy(legacy, blocks, items)
