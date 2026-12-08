@@ -635,7 +635,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Initialize durability for inserted and crafted tools; damage tools only after successful mining and remove them at zero durability.
 - [x] Persist durability in RPLY v5 / RITM v2 while retaining RPLY v4 / RITM v1 compatibility.
 - [x] Expose per-slot durability to the renderer-facing gameplay report.
-- [ ] Connect progress and durability values to the Android HUD rendering path.
+- [x] Connect progress and durability values to the Android HUD rendering path.
 - [ ] Run deferred formatting, tests, CI, and Android release validation after the implementation batch.
 - [x] Extend the Rust-to-Android gameplay frame payload with mining progress and per-slot durability.
 - [x] Display selected mining progress and tool durability in the Android HUD item labels.
