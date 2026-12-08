@@ -1,0 +1,67 @@
+# Rust-only game architecture and migration plan
+
+## Binding product rule
+
+Rustoria's game implementation is written in **Rust only**. Do not add gameplay, game-state, game-presentation, rendering, input interpretation, content, simulation, or performance-policy logic in Java, Kotlin, C, or C++. Do not add an external ModLoader, plug-in runtime, or downloadable mod system.
+
+Non-Rust code is permitted only as Android platform integration and build configuration. The Android adapter may:
+- create and manage the Android Activity / Surface / EGL lifecycle;
+- request Android permissions and invoke the system Storage Access Framework picker;
+- receive Android touch/key/lifecycle callbacks and forward normalized events to Rust;
+- hold the JNI boundary and enforce platform thread/handle ownership;
+- perform only the platform-specific work that cannot be moved into the Rust engine.
+
+The long-term renderer boundary is: Android owns the native surface and context lifecycle; Rust owns the renderer, shader sources, matrix/frustum math, GPU resource policy, uploads, and draw commands while executing on the current GLES context thread.
+
+## Current source audit on `main`
+
+This is an audit of the current tree, not a claim that migration is complete.
+
+| File | Current responsibility | Target |
+| --- | --- | --- |
+| `GlesPreviewActivity.java` | Android lifecycle and Choreographer callbacks, but also in-game touch controls, hotbar/inventory/pause Views, HUD presentation, frame interval estimation, view/projection matrices, frustum culling, GLES shader setup, VBO uploads/deletion, and draw calls | Reduce to Android surface/lifecycle/input forwarding. Move game UI, renderer, math, GPU resource policy, and drawing into Rust |
+| `MainActivity.java` | Android Activity shell and SAF selection/status, but also constructs home, drawer, and section UI | Keep Android bootstrap and SAF operations; move game-facing menus and navigation presentation to Rust |
+| `TerrainFrustum.java` | Pure frustum plane extraction and sphere visibility math | Move to Rust renderer with unit tests |
+| `FramePacing.java` | Pure frame interval estimation | Move to Rust engine with unit tests; Java should only forward Choreographer timing observations |
+| `HudItemLabels.java` | Item presentation labels | Resolve labels from the Rust content registry and expose them through a narrow presentation API |
+| `NativeTerrainBridge.java` | JNI declarations, session handle checks, and owner-thread guards | Keep as a thin Android/JNI adapter; no game rules or presentation policy |
+| `StorageAccess.java`, `WorldDocumentStorage.java`, `AtomicDocumentReplacement.java`, `WorldSaveWorker.java` | SAF permissions, Android document I/O, and platform worker integration | May remain platform adapters; portable validation, save policy, and world state stay in Rust |
+| `WorldPickerActivity.java`, `WorldCatalogue.java` | Android world-picker/catalogue integration | Keep only the SAF/document-provider bridge in Android; move game-facing world list state and presentation to Rust |
+
+The current Android Java layer is therefore **not yet a thin platform adapter**: the GLES activity still contains substantial game UI and rendering implementation. This must be migrated in stages rather than described as already Rust-only.
+
+## Ordered migration gates
+
+1. **Rust presentation contract**
+   - Define Rust-owned menu/HUD state, screen transitions, action identifiers, and normalized input events.
+   - Keep gameplay actions authoritative in `crates/gameplay`; keep content labels and item identities authoritative in `crates/content-registry`.
+   - Avoid duplicating inventory, crafting, selected-slot, pause, or player state in Java.
+
+2. **Pure algorithms**
+   - Port frame pacing estimation and frustum visibility math to Rust.
+   - Add Rust unit tests for invalid inputs, boundary values, coalesced vsync callbacks, and frustum plane edge cases.
+   - Remove Java implementations after Rust callers are connected.
+
+3. **Rust GLES renderer**
+   - Move shader sources/compilation, projection/view transforms, frustum culling, mesh upload/replacement, VBO retirement/eviction, target outlines, and draw submission into Rust.
+   - Keep all GLES calls on the Android-owned current GL context thread.
+   - Preserve bounded GPU payload accounting, upload acknowledgements, retry behavior, and safe context-loss handling.
+   - Java may create/pause/resume the surface and call a small Rust frame entry point; it must not own draw policy or GPU resources.
+
+4. **Rust in-game interface**
+   - Replace Android View-based hotbar, inventory/crafting panel, pause panel, crosshair, and HUD with Rust-rendered interface elements.
+   - Java forwards raw platform touch/key events; Rust interprets them and produces game actions.
+   - Keep accessibility/platform integration narrowly scoped and do not reintroduce game rules in Java.
+
+5. **Rust menu flow**
+   - Move home/game menu, world list presentation, settings, and in-game navigation state into Rust.
+   - Retain Android's system document picker and permission grant APIs behind the platform adapter.
+
+6. **Architecture enforcement**
+   - Add CI checks that flag new gameplay/rendering logic in Android Java sources and verify JNI declarations have matching Rust exports.
+   - Keep all work directly on `main`; do not create feature branches.
+   - Do not package an APK until source gates are complete and the user explicitly authorizes it.
+
+## Acceptance criteria
+
+The Rust-only game rule is complete only when game simulation, content, UI state/presentation, rendering policy, shader and draw logic, input interpretation, and performance policy live in Rust. Android Java remains only for Android APIs and the minimal surface/SAF/JNI adapter. Rust host tests, Clippy, ARMv7 and x86_64 native ABI/JNI checks must pass; real-device rendering, input, lifecycle, save/reload, and performance still require separate acceptance evidence.
