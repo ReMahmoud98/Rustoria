@@ -225,7 +225,7 @@ public final class GlesPreviewActivity extends Activity {
                 "uniform vec2 uChunkOffset;\n" +
                 "varying vec3 vColor;\n" +
                 "void main(){ vec3 p=vec3((aPosition.x/16.0+uChunkOffset.x)*0.28," +
-                "aPosition.y/256.0*1.35-0.65," +
+                "aPosition.y*0.0175-1.12," +
                 "(aPosition.z/16.0+uChunkOffset.y)*0.28); " +
                 "gl_Position=uMvp*vec4(p,1.0); vColor=aColor; }";
         private static final String FRAGMENT =
@@ -568,7 +568,7 @@ public final class GlesPreviewActivity extends Activity {
 
             // Convert the Rust block-space pose into the same scene scale used by the mesh shader.
             final float horizontalScale = 0.28f / 16f;
-            final float verticalScale = 1.35f / 256f;
+            final float verticalScale = horizontalScale;
             float yawRadians = (float) Math.toRadians(playerPose[3]);
             float pitchRadians = (float) Math.toRadians(playerPose[4]);
             float sinYaw = (float) Math.sin(yawRadians);
