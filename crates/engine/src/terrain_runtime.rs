@@ -183,8 +183,12 @@ impl TerrainRuntime {
         let config = config.normalized();
         let mesh_capacity = config.max_loaded_chunks.saturating_mul(5);
         let metadata = session.metadata();
-        let generator = TerrainGenerator::with_config(metadata.seed, metadata.terrain_config)
-            .expect("WorldSession metadata contains a validated terrain configuration");
+        let generator = TerrainGenerator::with_config_and_version(
+            metadata.seed,
+            metadata.terrain_config,
+            metadata.terrain_algorithm_version,
+        )
+        .expect("WorldSession metadata contains validated terrain settings and version");
         Self {
             generation_workers: GenerationWorkerPool::new(generator),
             generation_jobs_in_flight: HashSet::with_capacity(
