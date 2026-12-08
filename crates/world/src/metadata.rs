@@ -7,10 +7,9 @@
 use crate::{
     Difficulty, GameMode, InventoryError, PlayerInventory, PlayerState, PlayerStateError,
     TerrainConfig, TerrainConfigError, TerrainGenerator, WorldRules, WorldRulesError,
-    LEGACY_TERRAIN_ALGORITHM_VERSION, PREVIOUS_TERRAIN_ALGORITHM_VERSION,
-    THIRD_TERRAIN_ALGORITHM_VERSION, TERRAIN_ALGORITHM_VERSION,
-    LEGACY_PLAYER_STATE_SIZE, PLAYER_INVENTORY_SIZE, PLAYER_STATE_SIZE, PREVIOUS_PLAYER_STATE_SIZE,
-    WORLD_RULES_SIZE,
+    LEGACY_PLAYER_STATE_SIZE, LEGACY_TERRAIN_ALGORITHM_VERSION, PLAYER_INVENTORY_SIZE,
+    PLAYER_STATE_SIZE, PREVIOUS_PLAYER_STATE_SIZE, PREVIOUS_TERRAIN_ALGORITHM_VERSION,
+    TERRAIN_ALGORITHM_VERSION, THIRD_TERRAIN_ALGORITHM_VERSION, WORLD_RULES_SIZE,
 };
 
 pub const LEGACY_WORLD_METADATA_SIZE: usize = 19;
@@ -59,11 +58,8 @@ impl WorldMetadata {
         terrain_config: TerrainConfig,
         rules: WorldRules,
     ) -> Result<Self, WorldMetadataError> {
-        let mut metadata = Self::new_with_algorithm_version(
-            seed,
-            terrain_config,
-            TERRAIN_ALGORITHM_VERSION,
-        )?;
+        let mut metadata =
+            Self::new_with_algorithm_version(seed, terrain_config, TERRAIN_ALGORITHM_VERSION)?;
         metadata.rules = rules;
         Ok(metadata)
     }
@@ -73,12 +69,8 @@ impl WorldMetadata {
         terrain_config: TerrainConfig,
         terrain_algorithm_version: u16,
     ) -> Result<Self, WorldMetadataError> {
-        TerrainGenerator::with_config_and_version(
-            seed,
-            terrain_config,
-            terrain_algorithm_version,
-        )
-        .map_err(WorldMetadataError::InvalidTerrainConfig)?;
+        TerrainGenerator::with_config_and_version(seed, terrain_config, terrain_algorithm_version)
+            .map_err(WorldMetadataError::InvalidTerrainConfig)?;
         let mut metadata = Self::with_default_gameplay(seed, terrain_config);
         metadata.terrain_algorithm_version = terrain_algorithm_version;
         Ok(metadata)
@@ -214,8 +206,7 @@ impl WorldMetadata {
             amplitude: bytes[17],
             cell_size: bytes[18],
         };
-        let mut metadata =
-            Self::new_with_algorithm_version(seed, terrain_config, terrain_version)?;
+        let mut metadata = Self::new_with_algorithm_version(seed, terrain_config, terrain_version)?;
 
         if format_version >= PREVIOUS_WORLD_FORMAT_VERSION {
             let mut offset = LEGACY_WORLD_METADATA_SIZE;
@@ -239,11 +230,17 @@ impl WorldMetadata {
             if format_version == WORLD_FORMAT_VERSION {
                 let fingerprint_version = u16::from_le_bytes([bytes[offset], bytes[offset + 1]]);
                 let fingerprint = u64::from_le_bytes([
-                    bytes[offset + 2], bytes[offset + 3], bytes[offset + 4], bytes[offset + 5],
-                    bytes[offset + 6], bytes[offset + 7], bytes[offset + 8], bytes[offset + 9],
+                    bytes[offset + 2],
+                    bytes[offset + 3],
+                    bytes[offset + 4],
+                    bytes[offset + 5],
+                    bytes[offset + 6],
+                    bytes[offset + 7],
+                    bytes[offset + 8],
+                    bytes[offset + 9],
                 ]);
-                metadata.content_fingerprint = (fingerprint_version != 0)
-                    .then_some((fingerprint_version, fingerprint));
+                metadata.content_fingerprint =
+                    (fingerprint_version != 0).then_some((fingerprint_version, fingerprint));
             }
         }
 
@@ -450,7 +447,10 @@ mod tests {
         previous[6..8].copy_from_slice(&THIRD_TERRAIN_ALGORITHM_VERSION.to_le_bytes());
         let decoded = WorldMetadata::from_bytes(&previous).unwrap();
         assert_eq!(decoded.seed, metadata.seed);
-        assert_eq!(decoded.terrain_algorithm_version(), THIRD_TERRAIN_ALGORITHM_VERSION);
+        assert_eq!(
+            decoded.terrain_algorithm_version(),
+            THIRD_TERRAIN_ALGORITHM_VERSION
+        );
         assert_eq!(decoded.content_fingerprint(), None);
     }
 
@@ -480,8 +480,14 @@ mod tests {
         .unwrap();
         metadata.set_content_fingerprint(Some((7, 0xA1B2_C3D4_E5F6_0718)));
         let decoded = WorldMetadata::from_bytes(&metadata.to_bytes()).unwrap();
-        assert_eq!(decoded.terrain_algorithm_version(), PREVIOUS_TERRAIN_ALGORITHM_VERSION);
-        assert_eq!(decoded.content_fingerprint(), Some((7, 0xA1B2_C3D4_E5F6_0718)));
+        assert_eq!(
+            decoded.terrain_algorithm_version(),
+            PREVIOUS_TERRAIN_ALGORITHM_VERSION
+        );
+        assert_eq!(
+            decoded.content_fingerprint(),
+            Some((7, 0xA1B2_C3D4_E5F6_0718))
+        );
     }
 
     #[test]
