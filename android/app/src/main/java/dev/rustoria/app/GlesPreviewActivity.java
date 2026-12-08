@@ -93,7 +93,7 @@ public final class GlesPreviewActivity extends Activity {
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
 
         TextView label = new TextView(this);
-        label.setText("RUSTORIA · DISPLAY-PACED TERRAIN · RUST + GLES2\nTouch and drag to rotate · adaptive CPU and mesh scheduling");
+        label.setText("RUSTORIA · SAVED WORLD SESSION · RUST + GLES2\nTouch and drag to rotate · autosave on pause");
         label.setTextColor(0xFFEFF5FA);
         label.setTextSize(14);
         label.setGravity(Gravity.CENTER);
