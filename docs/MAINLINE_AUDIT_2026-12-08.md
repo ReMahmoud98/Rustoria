@@ -76,3 +76,11 @@ The GLES activity now receives Rust gameplay frames and uses the returned player
 ## Definition of done
 
 A migration is complete only when the Rust implementation is authoritative, the Android app actually calls it, the previous Java policy is removed (not duplicated), automated regression tests cover the behavior, CI passes on `main`, and the relevant Android integration/device gate has been run. No APK or device-support claim is implied by this audit.
+
+
+## Additional catalogue hardening — 2026-12-08
+
+- World catalogue filtering, stable sorting, duplicate-ID rejection, and the 4,096-entry cap are now Rust-owned and exposed through JNI. Android only enumerates SAF directory entries and passes bounded names to Rust.
+- The gameplay entry and SAF storage constructor now call Rust world-ID validation rather than keeping Java regular expressions for IDs.
+- The world-picker refresh executor now has a one-entry bounded queue with newest-refresh coalescing instead of an unbounded single-thread executor.
+- The new Rust catalogue/JNI changes pass Rust format, workspace check, Clippy, and tests in the current run; Android JVM tests also passed. The ARMv7/x86_64 JNI ABI checks and instrumentation-source compilation are still running at this checkpoint.
