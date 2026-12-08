@@ -401,17 +401,17 @@ mod tests {
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
-        bytes[4..6].copy_from_slice(&5_u16.to_le_bytes());
+        bytes[4..6].copy_from_slice(&6_u16.to_le_bytes());
         assert_eq!(
             WorldMetadata::from_bytes(&bytes),
-            Err(WorldMetadataError::UnsupportedFormatVersion { found: 5 })
+            Err(WorldMetadataError::UnsupportedFormatVersion { found: 6 })
         );
 
         let mut bytes = WorldMetadata::default_for_seed(1).to_bytes();
-        bytes[6..8].copy_from_slice(&4_u16.to_le_bytes());
+        bytes[6..8].copy_from_slice(&99_u16.to_le_bytes());
         assert_eq!(
             WorldMetadata::from_bytes(&bytes),
-            Err(WorldMetadataError::UnsupportedTerrainAlgorithm { found: 4 })
+            Err(WorldMetadataError::UnsupportedTerrainAlgorithm { found: 99 })
         );
     }
 
@@ -446,15 +446,20 @@ mod tests {
         assert_eq!(&bytes[8..16], &[8, 7, 6, 5, 4, 3, 2, 1]);
     }
     #[test]
-    fn metadata_v4_with_previous_terrain_algorithm_remains_readable() {
+    fn metadata_v4_with_terrain_algorithm_three_remains_readable() {
         let metadata = WorldMetadata::default_for_seed(5150);
-        let mut previous = metadata.to_bytes();
-        previous[6..8].copy_from_slice(&PREVIOUS_TERRAIN_ALGORITHM_VERSION.to_le_bytes());
-        assert_eq!(WorldMetadata::from_bytes(&previous), Ok(metadata));
+        let mut previous = metadata.to_bytes().to_vec();
+        previous.truncate(WORLD_V4_METADATA_SIZE);
+        previous[4..6].copy_from_slice(&FOURTH_WORLD_FORMAT_VERSION.to_le_bytes());
+        previous[6..8].copy_from_slice(&THIRD_TERRAIN_ALGORITHM_VERSION.to_le_bytes());
+        let decoded = WorldMetadata::from_bytes(&previous).unwrap();
+        assert_eq!(decoded.seed, metadata.seed);
+        assert_eq!(decoded.terrain_algorithm_version(), THIRD_TERRAIN_ALGORITHM_VERSION);
+        assert_eq!(decoded.content_fingerprint(), None);
     }
 
     #[test]
-    fn metadata_v4_persists_player_view_rotation() {
+    fn metadata_v5_persists_player_view_rotation() {
         let mut metadata = WorldMetadata::default_for_seed(314);
         metadata
             .player_state
@@ -467,6 +472,20 @@ mod tests {
             decoded.player_state().view_rotation_degrees(),
             [123.0, -34.0]
         );
+    }
+
+    #[test]
+    fn metadata_v5_round_trips_content_fingerprint_and_algorithm_version() {
+        let mut metadata = WorldMetadata::new_with_algorithm_version(
+            8128,
+            TerrainConfig::default(),
+            PREVIOUS_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
+        metadata.set_content_fingerprint(Some((7, 0xA1B2_C3D4_E5F6_0718)));
+        let decoded = WorldMetadata::from_bytes(&metadata.to_bytes()).unwrap();
+        assert_eq!(decoded.terrain_algorithm_version(), PREVIOUS_TERRAIN_ALGORITHM_VERSION);
+        assert_eq!(decoded.content_fingerprint(), Some((7, 0xA1B2_C3D4_E5F6_0718)));
     }
 
     #[test]
