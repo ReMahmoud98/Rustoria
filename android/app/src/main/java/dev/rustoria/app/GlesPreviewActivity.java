@@ -276,6 +276,7 @@ public final class GlesPreviewActivity extends Activity {
         private volatile boolean viewRotationDirty;
         private final float[] playerPose = new float[5];
         private boolean hasPlayerPose;
+        private boolean spawnTerrainReady;
         private long simulationAccumulatorNanos;
         private long lastSimulationNanos;
         private long lastTickNanos;
@@ -509,10 +510,21 @@ public final class GlesPreviewActivity extends Activity {
             long simulationElapsed = lastSimulationNanos == 0L
                     ? 16_666_667L : Math.max(0L, now - lastSimulationNanos);
             lastSimulationNanos = now;
-            simulationAccumulatorNanos = Math.min(
-                    100_000_000L, simulationAccumulatorNanos + simulationElapsed);
+            int spawnChunkX = (int) Math.floor(playerPose[0] / 16.0f);
+            int spawnChunkZ = (int) Math.floor(playerPose[2] / 16.0f);
+            if (!spawnTerrainReady) {
+                // Do not apply gravity or movement into an empty world while the
+                // first terrain column is still being generated and uploaded.
+                spawnTerrainReady = chunks.containsKey(chunkKey(spawnChunkX, spawnChunkZ));
+                if (!spawnTerrainReady) simulationAccumulatorNanos = 0L;
+            }
+            if (spawnTerrainReady) {
+                simulationAccumulatorNanos = Math.min(
+                        100_000_000L, simulationAccumulatorNanos + simulationElapsed);
+            }
             int simulationSteps = 0;
-            while (simulationAccumulatorNanos >= 16_666_667L && simulationSteps < 5) {
+            while (spawnTerrainReady && simulationAccumulatorNanos >= 16_666_667L
+                    && simulationSteps < 5) {
                 boolean jump = jumpRequested;
                 jumpRequested = false;
                 terrain.stepPlayerMovement(moveStrafe, moveForward, jump, 1f / 60f);
