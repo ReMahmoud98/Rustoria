@@ -67,6 +67,7 @@ public final class GlesPreviewActivity extends Activity {
         }
         long seed = getIntent().getLongExtra("world_seed", System.nanoTime());
         renderer = new TerrainRenderer(getApplicationContext(), treeUri, worldId, seed);
+        renderer.setSurface(surface);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
@@ -115,6 +116,12 @@ public final class GlesPreviewActivity extends Activity {
     }
 
     @Override
+    protected void onDestroy() {
+        if (surface != null && renderer != null) surface.queueEvent(renderer::release);
+        super.onDestroy();
+    }
+
+    @Override
     protected void onPause() {
         framePumpActive = false;
         Choreographer.getInstance().removeFrameCallback(framePump);
@@ -138,12 +145,21 @@ public final class GlesPreviewActivity extends Activity {
         private volatile NativeTerrainBridge pendingTerrain;
         private volatile boolean openStarted;
         private volatile boolean disposed;
+        private volatile WorldDocumentStorage activeStorage;
+        private GLSurfaceView ownerSurface;
+        private final WorldSaveWorker saveWorker = new WorldSaveWorker();
+        private boolean saveInFlight;
+        private long lastAutosaveNanos;
 
         TerrainRenderer(Context context, Uri treeUri, String worldId, long worldSeed) {
             this.appContext = context.getApplicationContext();
             this.treeUri = treeUri;
             this.worldId = worldId;
             this.worldSeed = worldSeed;
+        }
+
+        void setSurface(GLSurfaceView surface) {
+            ownerSurface = surface;
         }
 
         private void openSessionAsync() {
@@ -155,6 +171,7 @@ public final class GlesPreviewActivity extends Activity {
                     // SAF enumeration and manifest/chunk reads stay off the GL thread.
                     WorldDocumentStorage storage =
                             new WorldDocumentStorage(appContext, treeUri, worldId);
+                    activeStorage = storage;
                     opened = new NativeTerrainBridge(storage, worldSeed);
                     if (disposed) {
                         opened.close();
@@ -259,9 +276,54 @@ public final class GlesPreviewActivity extends Activity {
 
         /** Runs on the GL thread before GLSurfaceView pauses its context. */
         void pauseSession() {
+            requestSave(1);
             // Keep the authoritative Rust world session alive across EGL loss.
-            // Only context-owned GPU objects are discarded here.
+            // Release native upload ownership before discarding context objects.
+            if (terrain != null) {
+                for (GpuChunk chunk : chunks.values()) {
+                    terrain.releaseMeshUpload(chunk.x, chunk.z);
+                }
+            }
             releaseGpuResources();
+        }
+
+        private void requestSave(int reason) {
+            if (terrain == null || activeStorage == null || saveInFlight) return;
+            final long ticket;
+            try {
+                ticket = terrain.prepareSave(reason);
+            } catch (RuntimeException failure) {
+                android.util.Log.e("Rustoria", "Could not capture world save snapshot", failure);
+                return;
+            }
+            if (ticket <= 0L) return;
+            saveInFlight = true;
+            boolean accepted = saveWorker.submit(ticket, activeStorage, (completedTicket, succeeded) -> {
+                GLSurfaceView surface = ownerSurface;
+                if (surface == null) return;
+                surface.queueEvent(() -> {
+                    if (terrain != null) {
+                        try {
+                            terrain.completeSave(completedTicket, succeeded);
+                        } catch (RuntimeException failure) {
+                            android.util.Log.e("Rustoria", "Could not complete world save", failure);
+                        }
+                    }
+                    saveInFlight = false;
+                    if (disposed) closeNativeSession();
+                });
+            });
+            if (!accepted) {
+                saveInFlight = false;
+                terrain.completeSave(ticket, false);
+            }
+        }
+
+        private void closeNativeSession() {
+            if (terrain != null) {
+                terrain.close();
+                terrain = null;
+            }
         }
 
         /** Releases only objects owned by the currently active EGL context. */
@@ -286,16 +348,15 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         void release() {
+            requestSave(2);
             disposed = true;
+            saveWorker.close();
             NativeTerrainBridge pending = pendingTerrain;
             pendingTerrain = null;
             if (pending != null) {
                 try { pending.close(); } catch (RuntimeException ignored) { }
             }
-            if (terrain != null) {
-                terrain.close();
-                terrain = null;
-            }
+            if (!saveInFlight) closeNativeSession();
             releaseGpuResources();
             sessionOpener.shutdown();
         }
@@ -378,6 +439,11 @@ public final class GlesPreviewActivity extends Activity {
             uploadedBytesThisFrame = 0L;
 
             long now = System.nanoTime();
+            if (lastAutosaveNanos == 0L) lastAutosaveNanos = now;
+            if (now - lastAutosaveNanos >= 60_000_000_000L) {
+                lastAutosaveNanos = now;
+                requestSave(0);
+            }
             long currentVsyncSequence = vsyncSequence;
             long elapsedVsyncs = currentVsyncSequence - consumedVsyncSequence;
             if (elapsedVsyncs > 0L) {
