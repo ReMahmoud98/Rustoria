@@ -11,7 +11,7 @@ const GL_COMPILE_STATUS: u32 = 0x8B81;
 const GL_LINK_STATUS: u32 = 0x8B82;
 
 #[link(name = "GLESv2")]
-unsafe extern "C" {
+extern "C" {
     fn glCreateShader(shader_type: u32) -> u32;
     fn glShaderSource(
         shader: u32,
@@ -75,6 +75,11 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
             }
         };
 
+        let position_name = CString::new("aPosition").ok()?;
+        let color_name = CString::new("aColor").ok()?;
+        let matrix_name = CString::new("uMvp").ok()?;
+        let chunk_offset_name = CString::new("uChunkOffset").ok()?;
+
         let program = glCreateProgram();
         if program == 0 {
             glDeleteShader(vertex);
@@ -84,8 +89,8 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
 
         glAttachShader(program, vertex);
         glAttachShader(program, fragment);
-        glBindAttribLocation(program, 0, c"aPosition".as_ptr());
-        glBindAttribLocation(program, 1, c"aColor".as_ptr());
+        glBindAttribLocation(program, 0, position_name.as_ptr());
+        glBindAttribLocation(program, 1, color_name.as_ptr());
         glLinkProgram(program);
         glDeleteShader(vertex);
         glDeleteShader(fragment);
@@ -97,10 +102,10 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
             return None;
         }
 
-        let position = glGetAttribLocation(program, c"aPosition".as_ptr());
-        let color = glGetAttribLocation(program, c"aColor".as_ptr());
-        let matrix = glGetUniformLocation(program, c"uMvp".as_ptr());
-        let chunk_offset = glGetUniformLocation(program, c"uChunkOffset".as_ptr());
+        let position = glGetAttribLocation(program, position_name.as_ptr());
+        let color = glGetAttribLocation(program, color_name.as_ptr());
+        let matrix = glGetUniformLocation(program, matrix_name.as_ptr());
+        let chunk_offset = glGetUniformLocation(program, chunk_offset_name.as_ptr());
         if position < 0 || color < 0 || matrix < 0 || chunk_offset < 0 {
             glDeleteProgram(program);
             return None;
