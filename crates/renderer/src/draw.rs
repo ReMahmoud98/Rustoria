@@ -85,7 +85,13 @@ mod tests {
 
         let stats = build_gles_draw_commands(&identity(), &input, &mut output, 3).unwrap();
 
-        assert_eq!(stats, DrawListStats { visible: 1, culled: 2 });
+        assert_eq!(
+            stats,
+            DrawListStats {
+                visible: 1,
+                culled: 2
+            }
+        );
         assert_eq!(&output[..16], &input[..16]);
     }
 

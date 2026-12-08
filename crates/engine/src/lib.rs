@@ -1997,7 +1997,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDraw
     let required = count.saturating_mul(rustoria_renderer::GLES_DRAW_RECORD_BYTES);
     let candidate_buffer = JByteBuffer::from(candidate_buffer);
     let output_buffer = JByteBuffer::from(output_buffer);
-    if env.get_direct_buffer_capacity(&candidate_buffer).unwrap_or(0) < required
+    if env
+        .get_direct_buffer_capacity(&candidate_buffer)
+        .unwrap_or(0)
+        < required
         || env.get_direct_buffer_capacity(&output_buffer).unwrap_or(0) < required
     {
         return 0;
@@ -2024,12 +2027,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDraw
         }
         let candidates = unsafe { std::slice::from_raw_parts(candidate_address, required) };
         let output = unsafe { std::slice::from_raw_parts_mut(output_address, required) };
-        rustoria_renderer::build_gles_draw_commands(
-            &matrix_values,
-            candidates,
-            output,
-            count,
-        )
+        rustoria_renderer::build_gles_draw_commands(&matrix_values, candidates, output, count)
     };
     let Some(stats) = stats else {
         return 0;
