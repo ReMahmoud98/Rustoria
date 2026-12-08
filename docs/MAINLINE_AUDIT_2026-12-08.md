@@ -130,3 +130,10 @@ A migration is complete only when the Rust implementation is authoritative, the 
 - Removed Java-owned block-corner and edge tables plus local-coordinate packing. Android retains only the GLES calls that require the active EGL context.
 - Added four Rust regression tests for packed layout, negative coordinates, top-of-world coordinates, and out-of-range Y rejection.
 - Validation is pending the next push CI run; no emulator or physical-device GLES test is claimed.
+
+
+## Target-outline Rust migration validation — 2026-12-08
+
+- GitHub Actions run [48083228581](https://github.com/ReMahmoud98/Rustoria/actions/runs/48083228581) passed Rust formatting, workspace checks, Clippy, all Rust tests, Android JVM unit tests, Android DocumentsProvider instrumentation-source compilation, ARMv7 and x86_64 native builds, and JNI/ELF export checks.
+- The new Rust target-outline tests passed for packed layout/color, negative world coordinates, the upper Y=256 outline edge, and invalid Y values.
+- APK packaging was skipped. The DocumentsProvider instrumentation sources were compiled but the emulator tests were not executed; no physical-device GLES acceptance is claimed.

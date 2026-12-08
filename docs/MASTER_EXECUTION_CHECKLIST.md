@@ -391,5 +391,5 @@ Detailed findings and remaining risks: `docs/MAINLINE_AUDIT_2026-12-08.md`.
 - [x] Added a JNI direct-buffer bridge and migrated Java to upload Rust-generated outline vertices on the GLES context thread.
 - [x] Removed Java corner/edge geometry tables and Java-side outline packing.
 - [x] Added Rust tests for packed vertex layout, negative coordinates, the Y=256 upper edge, and invalid heights.
-- [ ] Validate formatting, workspace compilation, Clippy, Rust tests, Android JVM/instrumentation compilation, ARMv7/x86_64 native builds, and JNI export checks in the next push CI run.
+- [x] Validation passed in GitHub Actions run [48083228581](https://github.com/ReMahmoud98/Rustoria/actions/runs/48083228581): formatting, workspace check, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK packaging was skipped; emulator instrumentation and physical-device GLES validation remain pending.
 - [ ] Continue migrating GPU buffer residency/accounting, upload/replacement/retirement policy, and renderer draw policy into Rust while leaving actual GLES API calls on the Android-owned context thread.
