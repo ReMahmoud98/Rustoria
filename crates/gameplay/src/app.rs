@@ -712,6 +712,13 @@ mod tests {
         assert_eq!(released.mining_progress, 0.0);
         assert!(controller.session().entities().snapshots().next().is_none());
         assert!(!controller.mine_entity_action_consumed);
+        assert!(!controller.mine_was_down);
+        assert!(controller.hud.accepts_world_input());
+        assert!(controller.session().content_inventory().is_some());
+        assert!(controller
+            .session()
+            .target_block_in(&world, MAX_INTERACTION_DISTANCE)
+            .is_some());
         let restarted = controller.frame_with_content_world(
             held,
             0.25,
