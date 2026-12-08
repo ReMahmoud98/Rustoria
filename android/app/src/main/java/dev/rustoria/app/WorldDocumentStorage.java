@@ -37,24 +37,10 @@ final class WorldDocumentStorage {
             new java.util.concurrent.locks.ReentrantLock();
     private static final String DIR_MIME = DocumentsContract.Document.MIME_TYPE_DIR;
     private static final String FILE_MIME = "application/octet-stream";
-    private static final int MIN_WORLD_METADATA_BYTES = 19;
-    // Rust validates exact versioned lengths; Java only enforces a conservative upper bound.
-    private static final int MAX_WORLD_METADATA_BYTES = 512;
-    private static final int LEGACY_CHUNK_FILE_BYTES = 18 + 16 * 64 * 16 * 2;
-    private static final int CHUNK_FILE_BYTES = 18 + 16 * 256 * 16 * 2;
-    private static final int MAX_CHUNK_FILE_BYTES = 2 * 1024 * 1024;
-    private static final int MAX_MANIFEST_FILE_BYTES = 36 + 65_536 * 16 + 8;
-    private static final int MAX_PLAYER_SNAPSHOT_BYTES = 4_096;
     // Keep provider listings and the JNI coordinate array bounded on low-memory devices.
     private static final int MAX_WORLD_CHUNKS = 1_024;
     private static final Pattern CHUNK_NAME =
             Pattern.compile("chunk_(-?\\d+)_(-?\\d+)\\.rstc");
-    private static final Pattern GENERATION_CHUNK_NAME =
-            Pattern.compile("g([1-9]\\d*)_chunk_(-?\\d+)_(-?\\d+)\\.rstc");
-    private static final Pattern GENERATION_METADATA_NAME =
-            Pattern.compile("g([1-9]\\d*)_world\\.rstw");
-    private static final Pattern GENERATION_PLAYER_NAME =
-            Pattern.compile("g([1-9]\\d*)_player\\.rply");
 
     private final ContentResolver resolver;
     private final Uri treeUri;
@@ -225,12 +211,7 @@ final class WorldDocumentStorage {
     }
 
     private static void validateLogicalName(String name) throws IOException {
-        if ("world.rstw".equals(name) || "world.manifest".equals(name)) return;
-        if (name != null && (CHUNK_NAME.matcher(name).matches()
-                || GENERATION_CHUNK_NAME.matcher(name).matches()
-                || GENERATION_METADATA_NAME.matcher(name).matches()
-                || GENERATION_PLAYER_NAME.matcher(name).matches())) return;
-        throw new IOException("Unsupported world storage file name.");
+        worldFileBounds(name);
     }
 
     private static String generationPlayerName(long generation) throws IOException {
@@ -361,32 +342,18 @@ final class WorldDocumentStorage {
         }
     }
 
+    private static long worldFileBounds(String name) throws IOException {
+        long bounds = NativeTerrainBridge.nativeWorldFileBounds(name);
+        if (bounds == 0L) throw new IOException("Unsupported world storage file name.");
+        return bounds;
+    }
+
     static int minimumFileBytes(String name) throws IOException {
-        if ("world.manifest".equals(name)) return 28 + 8;
-        if (GENERATION_PLAYER_NAME.matcher(name).matches()) return 1;
-        if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
-            return MIN_WORLD_METADATA_BYTES;
-        }
-        if (CHUNK_NAME.matcher(name).matches()
-                || GENERATION_CHUNK_NAME.matcher(name).matches()) {
-            return LEGACY_CHUNK_FILE_BYTES;
-        }
-        throw new IOException("Unsupported world storage file name.");
+        return (int) (worldFileBounds(name) >>> 32);
     }
 
     static int maximumFileBytes(String name) throws IOException {
-        if ("world.manifest".equals(name)) return MAX_MANIFEST_FILE_BYTES;
-        if ("world.rstw".equals(name) || GENERATION_METADATA_NAME.matcher(name).matches()) {
-            return MAX_WORLD_METADATA_BYTES;
-        }
-        if (GENERATION_PLAYER_NAME.matcher(name).matches()) {
-            return MAX_PLAYER_SNAPSHOT_BYTES;
-        }
-        if (CHUNK_NAME.matcher(name).matches()
-                || GENERATION_CHUNK_NAME.matcher(name).matches()) {
-            return MAX_CHUNK_FILE_BYTES;
-        }
-        throw new IOException("Unsupported world storage file name.");
+        return (int) (worldFileBounds(name) & 0xffff_ffffL);
     }
 
     private Uri findOrCreateDirectory(Uri parent, String name) throws IOException {
