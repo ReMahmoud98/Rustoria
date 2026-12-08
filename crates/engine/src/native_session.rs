@@ -878,7 +878,8 @@ mod tests {
             .unwrap();
         world.edit_block(-31, 12, 65, Block::STONE).unwrap();
 
-        let native = NativeTerrainSession::from_session(world).expect("single-chunk world fits runtime budget");
+        let native = NativeTerrainSession::from_session(world)
+            .expect("single-chunk world fits runtime budget");
         assert_eq!(native.world_session().metadata().seed, 808);
         assert_eq!(
             native.world_session().world().get_block(-31, 12, 65),
