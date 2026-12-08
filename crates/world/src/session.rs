@@ -1091,6 +1091,50 @@ mod tests {
         WorldMetadata::new(123, TerrainConfig::default()).unwrap()
     }
 
+    #[test]
+    fn open_or_create_initializes_only_a_completely_empty_world_folder() {
+        let mut storage = MemoryStorage::default();
+        let session = WorldSession::open_or_create(&mut storage, 777).unwrap();
+
+        assert_eq!(session.metadata().seed, 777);
+        assert_eq!(session.committed_generation(), 0);
+        assert!(session.is_dirty());
+        assert!(storage.manifest.is_none());
+        assert!(storage.legacy_metadata.is_none());
+    }
+
+    #[test]
+    fn open_or_create_reopens_committed_world_instead_of_using_new_seed() {
+        let mut storage = MemoryStorage::default();
+        let mut original = session_with_edited_chunk();
+        original.close(&mut storage).unwrap();
+
+        let reopened = WorldSession::open_or_create(&mut storage, 999).unwrap();
+        assert_eq!(reopened.metadata().seed, 123);
+        assert_eq!(
+            reopened.world().get_block(-1, 3, 33),
+            Some(Block::STONE)
+        );
+        assert_eq!(reopened.committed_generation(), 1);
+        assert!(!reopened.is_dirty());
+    }
+
+    #[test]
+    fn open_or_create_never_replaces_a_corrupt_existing_manifest() {
+        let corrupt = b"not-a-valid-world-manifest".to_vec();
+        let mut storage = MemoryStorage {
+            manifest: Some(corrupt.clone()),
+            ..MemoryStorage::default()
+        };
+
+        assert!(matches!(
+            WorldSession::open_or_create(&mut storage, 999),
+            Err(WorldSessionOpenError::Manifest(_))
+        ));
+        assert_eq!(storage.manifest, Some(corrupt));
+        assert!(storage.legacy_metadata.is_none());
+    }
+
     fn session_with_edited_chunk() -> WorldSession {
         let mut session = WorldSession::create(metadata());
         let position = ChunkPosition { x: -1, z: 2 };
