@@ -41,7 +41,8 @@ pub struct TouchSettings {
 impl Default for TouchSettings {
     fn default() -> Self {
         Self {
-            sensitivity: 0.0035,
+            // Replaces the former Android-side 0.28 look multiplier (0.28 × 0.0035).
+            sensitivity: 0.00098,
             invert_look_y: false,
         }
     }
@@ -144,6 +145,7 @@ mod tests {
         );
         assert_eq!(mapped.player.strafe, 1.0);
         assert_eq!(mapped.player.forward, 0.0);
+        assert!((mapped.player.yaw_delta - 0.0098).abs() < 0.00001);
         assert!(mapped.player.jump_pressed);
         assert_eq!(mapped.interaction, InteractionIntent::Mine);
     }
