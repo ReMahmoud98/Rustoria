@@ -82,7 +82,9 @@ impl ItemBrowser {
     }
 
     pub fn entry(&self, key: &ContentKey) -> Option<&ItemBrowserEntry> {
-        self.by_key.get(key).and_then(|index| self.entries.get(*index))
+        self.by_key
+            .get(key)
+            .and_then(|index| self.entries.get(*index))
     }
 
     /// Searches stable item IDs case-insensitively and optionally filters by tab.
