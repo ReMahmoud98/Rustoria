@@ -45,7 +45,7 @@ The record stride is 16 bytes and the batch is capped by the Rust resident-chunk
 - Stride: 10 bytes.
 - Position: three native-endian unsigned 16-bit coordinates, offset 0.
 - Color: three unsigned bytes (RGB), offset 6.
-- Padding: one byte at offset 9.
+- Atlas tile index: one byte at offset 9 (255 is the untextured/target-outline sentinel).
 - The same Rust-owned layout is used for terrain meshes and target outlines and is exposed to Java through the Rust GPU-limit/config JNI call.
 
 ## Validation boundary
@@ -320,3 +320,12 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Terrain and dropped items share the same generated 256×256 atlas texture and one existing 256 KiB GPU auxiliary reservation. Atlas upload happens before terrain drawing and is recreated after EGL context loss.
 - The target outline disables the atlas-tile array and sets tile 255 so it continues to render using its existing RGB color.
 - CI run 48316367042 passed Rust and Android JVM tests plus ARMv7/x86_64 native builds and JNI export verification. APK packaging and device-side shader execution were skipped; no visual/device acceptance is claimed.
+
+
+## Atlas-backed terrain shader and outline contract — 2026-12-09
+
+- The existing 10-byte packed record is retained: bytes 0–5 are position, bytes 6–7 carry block-local repeating UV for textured vertices (or fallback R/G), byte 8 carries brightness (or fallback B), and byte 9 carries the atlas tile index. Tile 255 remains untextured.
+- Rust owns terrain and dropped-item shader sources, stable attribute/uniform names and locations, program compilation/linking, atlas sampler binding, transparent-texel discard, and outline line-width/depth-function policy.
+- Terrain and dropped-item rendering share the generated 256×256 atlas texture and its single GPU-budget reservation. The outline disables the atlas-tile attribute and uses sentinel 255 so its RGB line color is preserved.
+- The Android adapter supplies context-bound GL names and the active EGL context only; it does not select shader policy, vertex layout, texture sampling behavior, or target-outline rendering rules.
+- CI run [48370262101](https://github.com/ReMahmoud98/Rustoria/actions/runs/48370262101) passed the configured Rust, Android JVM, instrumentation-source, ARMv7/x86_64, and JNI/ELF checks. APK packaging and actual GLES visual/device validation were skipped.
