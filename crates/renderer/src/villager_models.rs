@@ -10,6 +10,25 @@ use rustoria_content_registry::villages::{
 
 pub const MAX_VILLAGER_MODEL_VERTICES: usize = 384;
 pub const MAX_VILLAGER_MODEL_INDICES: usize = 576;
+pub const MAX_VILLAGER_MODEL_INSTANCES: usize = 64;
+pub const VILLAGER_MODEL_VERTEX_STRIDE: usize = 16;
+pub const MAX_VILLAGER_MODEL_BATCH_VERTICES: usize =
+    MAX_VILLAGER_MODEL_INSTANCES * MAX_VILLAGER_MODEL_INDICES;
+pub const MAX_VILLAGER_MODEL_BATCH_BYTES: usize =
+    MAX_VILLAGER_MODEL_BATCH_VERTICES * VILLAGER_MODEL_VERTEX_STRIDE;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VillagerModelInstance {
+    pub position: [f32; 3],
+    pub appearance: VillagerAppearance,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct VillagerModelRenderBatch {
+    /// Interleaved world-space XYZ float32 and normalized RGBA8 vertex records.
+    pub vertices: Vec<u8>,
+    pub vertex_count: usize,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VillagerModelVertex {
@@ -21,6 +40,47 @@ pub struct VillagerModelVertex {
 pub struct VillagerModelMesh {
     pub vertices: Vec<VillagerModelVertex>,
     pub indices: Vec<u16>,
+}
+
+/// Builds a bounded world-space vertex batch from up to 64 registered villager instances.
+pub fn build_villager_model_render_batch(
+    instances: &[VillagerModelInstance],
+) -> Option<VillagerModelRenderBatch> {
+    if instances.len() > MAX_VILLAGER_MODEL_INSTANCES
+        || instances.iter().any(|instance| {
+            instance
+                .position
+                .iter()
+                .any(|coordinate| !coordinate.is_finite() || coordinate.abs() > 30_000_000.0)
+        })
+    {
+        return None;
+    }
+    let mut batch = VillagerModelRenderBatch {
+        vertices: Vec::with_capacity(instances.len() * 264 * VILLAGER_MODEL_VERTEX_STRIDE),
+        vertex_count: 0,
+    };
+    for instance in instances {
+        let mesh = build_villager_model(&instance.appearance);
+        for index in &mesh.indices {
+            let vertex = mesh.vertices.get(usize::from(*index))?;
+            for axis in 0..3 {
+                let world = instance.position[axis] + vertex.position[axis];
+                if !world.is_finite() {
+                    return None;
+                }
+                batch.vertices.extend_from_slice(&world.to_ne_bytes());
+            }
+            batch.vertices.extend_from_slice(&vertex.color);
+            batch.vertex_count += 1;
+            if batch.vertex_count > MAX_VILLAGER_MODEL_BATCH_VERTICES
+                || batch.vertices.len() > MAX_VILLAGER_MODEL_BATCH_BYTES
+            {
+                return None;
+            }
+        }
+    }
+    Some(batch)
 }
 
 /// Builds a deterministic low-poly model with distinct clothing, hair, and accessory shapes.
@@ -407,6 +467,25 @@ mod tests {
             mesh,
             build_villager_model(&appearance(VillagerStyle::Classic, VillagerAgeGroup::Adult))
         );
+    }
+
+    #[test]
+    fn villager_render_batch_translates_world_positions_and_enforces_limits() {
+        let instance = VillagerModelInstance {
+            position: [12.0, 5.0, -7.0],
+            appearance: appearance(VillagerStyle::Traveler, VillagerAgeGroup::Adult),
+        };
+        let batch = build_villager_model_render_batch(&[instance.clone()]).unwrap();
+        assert_eq!(batch.vertices.len(), batch.vertex_count * VILLAGER_MODEL_VERTEX_STRIDE);
+        assert!(batch.vertex_count > 0);
+        let x = f32::from_ne_bytes(batch.vertices[0..4].try_into().unwrap());
+        let y = f32::from_ne_bytes(batch.vertices[4..8].try_into().unwrap());
+        let z = f32::from_ne_bytes(batch.vertices[8..12].try_into().unwrap());
+        assert!((x - (12.0 - 0.27)).abs() < f32::EPSILON);
+        assert!((y - 5.0).abs() < f32::EPSILON);
+        assert!((z - (-7.0 - 0.17)).abs() < f32::EPSILON);
+        let too_many = vec![instance; MAX_VILLAGER_MODEL_INSTANCES + 1];
+        assert!(build_villager_model_render_batch(&too_many).is_none());
     }
 
     #[test]
