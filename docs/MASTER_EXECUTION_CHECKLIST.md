@@ -895,8 +895,16 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Add deterministic atlas-generation coverage and bump the base-game content fingerprint version to 7 for the atlas coordinate change.
 - [x] Normalize atlas UV helpers against the fixed 256×256 dimensions and add UV regression assertions.
 - [x] CI run 48288299032: Rust formatting, workspace check, Clippy, and Rust tests passed.
-- [ ] Await Android JVM and ARMv7/x86_64 ABI results from CI run 48288299032; APK packaging was skipped.
+- [x] CI run 48288299032 completed: Android JVM unit tests and ARMv7/x86_64 native ABI checks passed; APK packaging was skipped.
 - [ ] Connect the generated atlas bytes to a GLES2 texture object with nearest filtering and explicit context-loss lifecycle handling.
 - [ ] Add UVs/material selection to dropped-item geometry and sample the atlas in the item shader.
 - [ ] Connect terrain face material IDs and atlas UVs to chunk meshing and the opaque/cutout render passes.
 - [ ] Replace bootstrap procedural tiles with reviewed source assets and document their provenance; run visual validation on ARMv7.
+
+
+## Item-to-atlas presentation bridge — 2026-12-09
+
+- [x] Added `BaseGameContent::item_atlas_region`, resolving the frozen one-based HUD presentation index through the registered item definition and stable texture key to its atlas region.
+- [x] Added coverage for all 18 frozen presentation identities, including 16×16 tile dimensions, atlas bounds, and invalid index rejection.
+- [ ] Consume these resolved regions in the dropped-item vertex stream, then upload/bind the atlas through the Rust-owned GLES2 path. The current dropped-item renderer still uses its placeholder color attribute; this bridge does not claim textured rendering.
+- Validation pending for implementation commit `8e7aceb88d7b0841d36274f419d9302b18b24e13`; no APK or device visual test was run.
