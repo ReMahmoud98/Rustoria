@@ -269,7 +269,8 @@ mod tests {
             decode_session_bundle(&bytes),
             Err(EntitySaveError::ChecksumMismatch)
         );
-        let mut bytes = encode_session_bundle(b"player", &entities, &dropped, &VillagerManager::new()).unwrap();
+        let mut bytes =
+            encode_session_bundle(b"player", &entities, &dropped, &VillagerManager::new()).unwrap();
         bytes.push(0);
         assert_eq!(
             decode_session_bundle(&bytes),
