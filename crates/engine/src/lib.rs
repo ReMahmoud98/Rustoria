@@ -1791,7 +1791,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildVill
     }
     let output = JByteBuffer::from(vertex_output);
     if env.get_direct_buffer_capacity(&output).unwrap_or(0)
-        < rustoria_renderer::MAX_VILLAGER_MODEL_BATCH_BYTES as jlong
+        < rustoria_renderer::MAX_VILLAGER_MODEL_BATCH_BYTES as jni::sys::jlong
     {
         return std::ptr::null_mut();
     }
@@ -2846,9 +2846,6 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDraw
     }
     1
 }
-
-#[cfg(target_os = "android")]
-#[no_mangle]
 
 /// Returns decoded Rust HUD selection and visibility metadata.
 #[cfg(target_os = "android")]
