@@ -2679,8 +2679,8 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDrop
     range_output: JObject,
 ) -> jintArray {
     use rustoria_renderer::{
-        build_dropped_item_render_batch_with_uvs, decode_dropped_item_records, MAX_DROPPED_ITEM_RECORDS,
-        MAX_DROPPED_ITEM_VERTEX_BYTES,
+        build_dropped_item_render_batch_with_uvs, decode_dropped_item_records,
+        MAX_DROPPED_ITEM_RECORDS, MAX_DROPPED_ITEM_VERTEX_BYTES,
     };
     const RANGE_BYTES: usize = 12;
     if matrix_array.is_null()
@@ -2727,9 +2727,15 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDrop
         return std::ptr::null_mut();
     };
     let atlas_uvs: Vec<Option<[[f32; 2]; 4]>> = (0..24)
-        .map(|index| session.content().item_atlas_region(index).map(|region| region.uv_corners()))
+        .map(|index| {
+            session
+                .content()
+                .item_atlas_region(index)
+                .map(|region| region.uv_corners())
+        })
         .collect();
-    let Some(batch) = build_dropped_item_render_batch_with_uvs(&instances, &matrix, &atlas_uvs) else {
+    let Some(batch) = build_dropped_item_render_batch_with_uvs(&instances, &matrix, &atlas_uvs)
+    else {
         return std::ptr::null_mut();
     };
 
@@ -2807,14 +2813,28 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildItem
     output: JObject,
 ) -> jboolean {
     const ATLAS_BYTES: usize = 256 * 256 * 4;
-    if output.is_null() { return 0; }
+    if output.is_null() {
+        return 0;
+    }
     let buffer = JByteBuffer::from(output);
-    if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < ATLAS_BYTES { return 0; }
-    let Ok(address) = env.get_direct_buffer_address(&buffer) else { return 0; };
-    if address.is_null() { return 0; }
-    let atlas = rustoria_content_registry::BaseGameContent::new().materials.build_rgba_atlas();
-    if atlas.len() != ATLAS_BYTES { return 0; }
-    unsafe { std::ptr::copy_nonoverlapping(atlas.as_ptr(), address.cast::<u8>(), ATLAS_BYTES); }
+    if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < ATLAS_BYTES {
+        return 0;
+    }
+    let Ok(address) = env.get_direct_buffer_address(&buffer) else {
+        return 0;
+    };
+    if address.is_null() {
+        return 0;
+    }
+    let atlas = rustoria_content_registry::BaseGameContent::new()
+        .materials
+        .build_rgba_atlas();
+    if atlas.len() != ATLAS_BYTES {
+        return 0;
+    }
+    unsafe {
+        std::ptr::copy_nonoverlapping(atlas.as_ptr(), address.cast::<u8>(), ATLAS_BYTES);
+    }
     1
 }
 
@@ -2827,14 +2847,24 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateIte
     pixels: JObject,
 ) -> jint {
     const ATLAS_BYTES: usize = 256 * 256 * 4;
-    if pixels.is_null() { return 0; }
+    if pixels.is_null() {
+        return 0;
+    }
     let buffer = JByteBuffer::from(pixels);
-    if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < ATLAS_BYTES { return 0; }
-    let Ok(address) = env.get_direct_buffer_address(&buffer) else { return 0; };
-    if address.is_null() { return 0; }
+    if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < ATLAS_BYTES {
+        return 0;
+    }
+    let Ok(address) = env.get_direct_buffer_address(&buffer) else {
+        return 0;
+    };
+    if address.is_null() {
+        return 0;
+    }
     rustoria_renderer::gles::create_item_atlas_texture(
-        address.cast_const().cast::<std::ffi::c_void>(), ATLAS_BYTES
-    ).unwrap_or(0)
+        address.cast_const().cast::<std::ffi::c_void>(),
+        ATLAS_BYTES,
+    )
+    .unwrap_or(0)
 }
 
 /// Deletes the atlas texture on its owning GLES context thread.
