@@ -2,6 +2,7 @@
 
 #![forbid(unsafe_code)]
 
+use crate::dropped_items::DroppedItemManager;
 use crate::entities::{EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError};
 use crate::dropped_items::DroppedItemManager;
 use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
@@ -126,7 +127,11 @@ impl GameSession {
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
         let (player_bytes, entity_bytes, dropped_item_bytes) =
             decode_session_bundle(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
-        let restored_dropped_items = dropped_item_bytes.as_deref().map(DroppedItemManager::decode_save).transpose().map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?;
+        let restored_dropped_items = dropped_item_bytes
+            .as_deref()
+            .map(DroppedItemManager::decode_save)
+            .transpose()
+            .map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?;
         let restored_entities = entity_bytes
             .as_deref()
             .map(EntityManager::decode_save)
@@ -304,9 +309,13 @@ impl GameSession {
         &mut self.entities
     }
 
-    pub fn dropped_items(&self) -> &DroppedItemManager { &self.dropped_items }
+    pub fn dropped_items(&self) -> &DroppedItemManager {
+        &self.dropped_items
+    }
 
-    pub fn dropped_items_mut(&mut self) -> &mut DroppedItemManager { &mut self.dropped_items }
+    pub fn dropped_items_mut(&mut self) -> &mut DroppedItemManager {
+        &mut self.dropped_items
+    }
 
     /// Encodes the creature population as a versioned world-owned save payload.
     pub fn encode_entity_state(&self) -> Result<Vec<u8>, EntitySaveError> {
@@ -370,29 +379,58 @@ impl GameSession {
     /// Places deterministic creature drops into the bounded world-item manager.
     /// Creature removal and all generated stacks commit atomically.
     pub fn attack_target_entity_with_drops(
-        &mut self, max_distance: f32, damage: u8, horizontal_knockback: f32,
-        vertical_knockback: f32, items: &ItemRegistry,
+        &mut self,
+        max_distance: f32,
+        damage: u8,
+        horizontal_knockback: f32,
+        vertical_knockback: f32,
+        items: &ItemRegistry,
     ) -> Result<Option<(EntityId, u8)>, ItemRegistryError> {
-        let Some(id) = self.entities.target_entity(self.player, max_distance) else { return Ok(None); };
+        let Some(id) = self.entities.target_entity(self.player, max_distance) else {
+            return Ok(None);
+        };
         let mut next_entities = self.entities.clone();
         let mut next_dropped_items = self.dropped_items.clone();
         if horizontal_knockback > 0.0 {
-            let _ = next_entities.knockback_entity(id, self.player.position, horizontal_knockback, vertical_knockback);
+            let _ = next_entities.knockback_entity(
+                id,
+                self.player.position,
+                horizontal_knockback,
+                vertical_knockback,
+            );
         }
-        let Some((remaining, defeated)) = next_entities.damage_entity_with_snapshot(id, damage) else { return Ok(None); };
+        let Some((remaining, defeated)) = next_entities.damage_entity_with_snapshot(id, damage)
+        else {
+            return Ok(None);
+        };
         if let Some(defeated) = defeated {
-            let entity_key = ContentKey::new(defeated.kind.content_key()).map_err(|_| ItemRegistryError::InvalidEntityDrop)?;
+            let entity_key = ContentKey::new(defeated.kind.content_key())
+                .map_err(|_| ItemRegistryError::InvalidEntityDrop)?;
             for drop in items.drops_for_entity(&entity_key) {
                 let roll = entity_drop_roll(id.0, drop.item.as_str(), 0) % 1_000;
-                if roll >= u64::from(drop.chance_permille) { continue; }
+                if roll >= u64::from(drop.chance_permille) {
+                    continue;
+                }
                 let range = u64::from(drop.max_count - drop.min_count + 1);
-                let count = drop.min_count + (entity_drop_roll(id.0, drop.item.as_str(), 1) % range) as u16;
-                let max_stack = items.item(&drop.item).ok_or(ItemRegistryError::InvalidEntityDrop)?.max_stack;
-                next_dropped_items.spawn_stack(
-                    drop.item.clone(), count, max_stack,
-                    [defeated.position.x, defeated.position.y + 0.35, defeated.position.z],
-                    [0.0, 1.8, 0.0],
-                ).map_err(|_| ItemRegistryError::InvalidEntityDrop)?;
+                let count = drop.min_count
+                    + (entity_drop_roll(id.0, drop.item.as_str(), 1) % range) as u16;
+                let max_stack = items
+                    .item(&drop.item)
+                    .ok_or(ItemRegistryError::InvalidEntityDrop)?
+                    .max_stack;
+                next_dropped_items
+                    .spawn_stack(
+                        drop.item.clone(),
+                        count,
+                        max_stack,
+                        [
+                            defeated.position.x,
+                            defeated.position.y + 0.35,
+                            defeated.position.z,
+                        ],
+                        [0.0, 1.8, 0.0],
+                    )
+                    .map_err(|_| ItemRegistryError::InvalidEntityDrop)?;
             }
         }
         self.entities = next_entities;
