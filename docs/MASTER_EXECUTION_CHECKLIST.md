@@ -1121,7 +1121,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Invoke `advance_projectiles` from the engine's simulation owner loop and render the returned snapshots. The controller API is integrated, but platform-frame wiring is still pending.
 - [ ] Add save/reopen policy for in-flight projectiles only if gameplay design requires persistence.
 - Validation: tests and CI intentionally deferred until the end of the current large implementation batch; no passing result is claimed for this increment.
-- Implementation commit: pending in this working increment.
+- Implementation commit: `44e8e628f93348d09ea9c90109a17d1b27a74905`.
 
 ## Structure stamping increment (2026-12-09)
 

@@ -188,7 +188,9 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
         }
     }
     // A small raised central roof ridge distinguishes the silhouette.
-    let ridge_x = origin_x + i32::from(width / 2);
+    let ridge_x = origin_x
+        .checked_add(i32::from(width / 2))
+        .ok_or(StructureStampError::CoordinateOutOfRange)?;
     for dz in 1..depth - 1 {
         let z = origin_z.checked_add(i32::from(dz)).ok_or(StructureStampError::CoordinateOutOfRange)?;
         edits.insert((ridge_x, roof_y.checked_add(1).ok_or(StructureStampError::VerticalOutOfRange)?, z), trim);
