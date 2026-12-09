@@ -1192,3 +1192,15 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Android/JNI callback wiring for the new tap-crafting operation, visual selected-cell feedback, drag/drop, recipe-book catalogue screens, and category/search UI remain pending. This increment adds native-session policy, not a completed Android screen.
 - **Validation:** CI run [48371416632](https://github.com/ReMahmoud98/Rustoria/actions/runs/48371416632) passed formatting, workspace check, Clippy, all Rust tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK packaging and device execution were skipped.
 - Implementation head at validation: `865254b68dcf389a3a0f9a5630287b3242425e9a`.
+
+
+## Android JNI crafting-cell tap bridge — 2026-12-09
+
+- [x] Added a bounded JNI entry point for crafting-cell taps; the native session remains authoritative for selection, validation, and inventory/crafting transfers.
+- [x] Added a JNI query for the selected crafting source cell so Android can render selection feedback without mirroring policy.
+- [x] Exposed synchronized `NativeTerrainBridge.tapCraftingSlot` and `craftingSelectionSlot` methods, using the existing owner-thread guard.
+- [ ] Wire the Android gameplay panel's actual crafting-cell touch listener to these bridge methods and render selected-cell feedback; no claim is made that the visible panel is connected end-to-end yet.
+- [ ] Add Android UI interaction coverage and verify on an emulator/device.
+- **Validation:** Rust checks workflow run [48372267678](https://github.com/ReMahmoud98/Rustoria/actions/runs/48372267678) was in progress when this note was written. Results are not yet claimed.
+- JNI implementation commit: `76b51bee4a3c0aa5f1bd7a8069abd906c602681b`.
+- Java bridge commit: `2a1f22b32363ece118b49cfcef740ffb6d98dcae`.
