@@ -1131,3 +1131,5 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Replace the generic shell with authored per-structure templates, detailed interiors, loot containers, decorations, and encounter triggers.
 - [ ] Call the planner and stamper from terrain generation with biome/site suitability, stable generation ownership, and chunk-edge coordination.
 - Validation remains deferred to the end of the requested implementation batch; no test/CI success is claimed.
+
+- Implementation commit for this increment: `8d296786995e6a6f260dd9b0322e2d2780ff84d6`.
