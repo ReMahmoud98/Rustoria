@@ -65,6 +65,21 @@ impl AtlasRegion {
             f32::from(self.y + self.height) / f32::from(ATLAS_PIXEL_HEIGHT),
         ]
     }
+
+    /// Returns the four normalized UV corners in top-left, top-right,
+    /// bottom-right, bottom-left order. Coordinates address texel centers,
+    /// avoiding sampling across adjacent atlas tiles with linear filtering.
+    pub fn uv_corners(self) -> [[f32; 2]; 4] {
+        let half_texel_x = 0.5 / f32::from(ATLAS_PIXEL_WIDTH);
+        let half_texel_y = 0.5 / f32::from(ATLAS_PIXEL_HEIGHT);
+        let min = self.uv_min();
+        let max = self.uv_max();
+        let left = min[0] + half_texel_x;
+        let top = min[1] + half_texel_y;
+        let right = (max[0] - half_texel_x).max(left);
+        let bottom = (max[1] - half_texel_y).max(top);
+        [[left, top], [right, top], [right, bottom], [left, bottom]]
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -518,6 +533,28 @@ mod tests {
                 .uv_min(),
             [0.0625, 0.0]
         );
+    }
+
+    #[test]
+    fn atlas_uv_corners_stay_inside_their_texels() {
+        let mut registry = MaterialRegistry::default();
+        register_base_materials(&mut registry).unwrap();
+        let key = ContentKey::new("rustoria:item_apple").unwrap();
+        let region = registry.atlas_region(&key).unwrap();
+        let corners = region.uv_corners();
+        let min = region.uv_min();
+        let max = region.uv_max();
+        let half_x = 0.5 / f32::from(ATLAS_PIXEL_WIDTH);
+        let half_y = 0.5 / f32::from(ATLAS_PIXEL_HEIGHT);
+
+        assert_eq!(corners[0], [min[0] + half_x, min[1] + half_y]);
+        assert_eq!(corners[1][1], corners[0][1]);
+        assert_eq!(corners[2], [max[0] - half_x, max[1] - half_y]);
+        assert_eq!(corners[3][0], corners[0][0]);
+        for [u, v] in corners {
+            assert!(u >= min[0] && u <= max[0]);
+            assert!(v >= min[1] && v <= max[1]);
+        }
     }
 
     #[test]
