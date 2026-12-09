@@ -759,6 +759,24 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added atomic stack insertion: nearby matching stacks merge first; remaining quantity is split into legal stack sizes; capacity failure leaves the manager unchanged.
 - [x] Added a versioned little-endian save codec with strict length, key, ID-space, finite-coordinate/velocity, stack-bound, and checksum validation. Decoder constructs a fresh manager and rejects partial/corrupt payloads.
 - [x] Added unit coverage for merge behavior, bounded-capacity atomicity, byte-for-byte save round-trip, and corruption/trailing-byte rejection.
-- [ ] Not yet connected to creature death drops, physics/world collision, pickup/inventory overflow, renderer snapshots, or the session bundle. The existing combat path still awards drops directly to inventory and rejects lethal hits if inventory cannot fit them. Do not mark world drops complete until these integration paths and save compatibility are implemented.
-- Next exact work: integrate dropped-item state into `GameSession` and the backward-compatible session bundle, then route creature drops into world stacks; follow with bounded physics/pickup and renderer-facing snapshots. Re-evaluate the 8 KiB manifest player-payload ceiling before increasing the bundle maximum.
-- Implementation commits: `d8af32de6c4313fdb4c52d9e0e4a166ce039a911` (manager and codec), `301b94c09fd304eabc49fc5ad68b3480308abae5` (public exports). CI has not yet been run for this increment.
+- [x] Connect dropped-item state to `GameSession` and the backward-compatible RSGS v2 session bundle; preserve RSGS v1 and player-only reads.
+- [x] Route lethal creature drops into bounded world stacks with atomic creature/drop commit semantics.
+- [x] Add fixed-step gravity, floor collision, bounded damping, unloaded-chunk boundaries, and age-based expiry.
+- [x] Add transactional pickup into `ContentInventory`; inventory-full stacks remain in the world.
+- [x] Raise the manifest player-payload ceiling to 16 KiB without changing manifest layout/version.
+- [x] Add persistence, legacy compatibility, physics, pickup, and no-loss regression tests.
+- [ ] Add renderer-facing packed snapshots and actual world-item draw commands; rendering is not yet integrated.
+- [ ] Run final validation on the latest docs-updated HEAD and perform APK/device acceptance.
+
+
+## World-space item integration — 2026-12-09
+
+- [x] `GameSession` owns `DroppedItemManager` as authoritative world state.
+- [x] Creature death produces registered world stacks; full item capacity rejects the lethal transaction without deleting the creature.
+- [x] World stacks receive bounded fixed-step motion and settle against loaded block geometry.
+- [x] Stable-key inventory pickup is transactional and leaves stacks untouched when the inventory cannot fit them.
+- [x] Content-backed frame loop performs nearby pickup and maps pickup success/failure into the JNI interaction status.
+- [x] RSGS v2 stores player, creature, and dropped-item state together; RSGS v1 and player-only saves remain readable.
+- [x] Manifest player snapshot maximum is now 16 KiB; manifest wire layout/version is unchanged.
+- [ ] Build renderer snapshots and GPU draw integration for world items.
+- [ ] Record final validation result for run 48270519248; no APK or physical-device validation is included in the configured workflow.
