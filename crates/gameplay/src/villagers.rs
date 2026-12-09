@@ -282,9 +282,17 @@ impl VillagerManager {
                 offset += 7;
                 let appearance = match present {
                     0 => {
-                        if [style, gender, age_group, face_variant, outfit_variant, accent_palette, accessory_variant]
-                            .iter()
-                            .any(|value| *value != 0)
+                        if [
+                            style,
+                            gender,
+                            age_group,
+                            face_variant,
+                            outfit_variant,
+                            accent_palette,
+                            accessory_variant,
+                        ]
+                        .iter()
+                        .any(|value| *value != 0)
                         {
                             return Err(EntitySaveError::InvalidEntity);
                         }
@@ -308,8 +316,8 @@ impl VillagerManager {
                     }
                     _ => return Err(EntitySaveError::InvalidEntity),
                 };
-                let marriage_status = marriage_status_from_id(bytes[offset])
-                    .ok_or(EntitySaveError::InvalidEntity)?;
+                let marriage_status =
+                    marriage_status_from_id(bytes[offset]).ok_or(EntitySaveError::InvalidEntity)?;
                 offset += 1;
                 if marriage_status != VillagerMarriageStatus::Single
                     && !matches!(
