@@ -745,8 +745,15 @@ mod tests {
         let pixel = |texture_name: &str, x: usize, y: usize| {
             let region = registry.atlas_region(&key(texture_name)).unwrap();
             let offset = (((usize::from(region.y) + y) * usize::from(ATLAS_PIXEL_WIDTH))
-                + usize::from(region.x) + x) * 4;
-            [atlas[offset], atlas[offset + 1], atlas[offset + 2], atlas[offset + 3]]
+                + usize::from(region.x)
+                + x)
+                * 4;
+            [
+                atlas[offset],
+                atlas[offset + 1],
+                atlas[offset + 2],
+                atlas[offset + 3],
+            ]
         };
 
         let grass = pixel("rustoria:block_grass_top", 0, 0);
