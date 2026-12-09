@@ -1270,3 +1270,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Android has not yet decoded this record into a villager list or uploaded/drawn villager meshes. The bridge is a data contract, not a completed renderer/UI.
 - **Validation:** CI run [48376864502](https://github.com/ReMahmoud98/Rustoria/actions/runs/48376864502) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK smoke job was skipped.
 - Validated head: `b13fa0f74c4c18df39027d9fbbcd8c8491829ac2`.
+
+
+## CPU villager model geometry — 2026-12-09
+
+- [x] Added `rustoria-renderer::villager_models` with deterministic low-poly mesh generation from `VillagerAppearance`.
+- [x] Generated head, nose, robe, arms, legs, hair silhouettes, style-specific clothing details, and accessory geometry; skin/outfit/accent palettes vary by appearance metadata.
+- [x] Youth/adult/elder scale and masculine/feminine/neutral hair silhouettes are distinct without hard-coded gender color assumptions.
+- [x] Mesh vertex/index counts are bounded; tests cover deterministic output, valid triangle indices, finite coordinates, and style/age variation.
+- [ ] The CPU mesh is not yet uploaded or drawn by the GLES renderer. World transforms, GPU buffer ownership/budgeting, animation, texture/skin assets, and on-device rendering remain pending.
+- **Validation:** CI run [48378013582](https://github.com/ReMahmoud98/Rustoria/actions/runs/48378013582) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK smoke was skipped.
+- Validated code head: `22c65f0079411123cde548ebf4fd46c430de81fd`.
