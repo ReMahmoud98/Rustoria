@@ -259,7 +259,7 @@ pub fn build_villager_model(appearance: &VillagerAppearance) -> VillagerModelMes
     }
 
     if appearance.accessory_variant != 0 {
-        let side = if appearance.accessory_variant % 2 == 0 {
+        let side: f32 = if appearance.accessory_variant % 2 == 0 {
             -1.0
         } else {
             1.0
