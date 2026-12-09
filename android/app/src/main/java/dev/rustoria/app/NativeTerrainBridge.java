@@ -39,12 +39,6 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int PACKED_COLOR_OFFSET = requireGpuLimit(9);
     static final int TARGET_OUTLINE_BYTES = requireGpuLimit(10);
 
-    static final int DROPPED_ITEM_MAX_RECORDS = 48;
-    static final int DROPPED_ITEM_MAX_RANGES = DROPPED_ITEM_MAX_RECORDS;
-    static final int DROPPED_ITEM_MAX_VERTICES = DROPPED_ITEM_MAX_RECORDS * 36;
-    static final int DROPPED_ITEM_VERTEX_BYTES = DROPPED_ITEM_MAX_VERTICES * PACKED_VERTEX_STRIDE;
-    static final int DROPPED_ITEM_RANGE_BYTES = DROPPED_ITEM_MAX_RECORDS * 12;
-
     private static final int[] GAMEPLAY_UI_LIMITS = nativeGameplayUiLimits();
     static final int HOTBAR_SLOTS = requireGameplayUiLimit(0);
     static final int INVENTORY_SLOTS = requireGameplayUiLimit(1);
