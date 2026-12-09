@@ -398,14 +398,94 @@ pub fn base_game_adventure_registry() -> AdventureRegistry {
             .expect("built-in boss encounters must be valid");
     }
     let monster_encounters = [
-        ("camp_zombies", "zombie", "abandoned_camp", I, 1, 3, 1_000, 1_000, 220),
-        ("mine_spiders", "cave_spider", "shallow_mine", I, 2, 4, 900, 900, 180),
-        ("tower_skeletons", "skeleton", "ruined_tower", II, 2, 4, 1_100, 1_000, 140),
-        ("temple_guardians", "guardian", "desert_temple", II, 2, 3, 1_500, 1_250, 90),
-        ("crypt_husks", "husk", "ancient_crypt", II, 3, 5, 1_200, 1_100, 110),
-        ("fortress_blazes", "blaze", "mountain_fortress", III, 2, 4, 1_600, 1_400, 65),
-        ("keep_wither_skeletons", "skeleton", "obsidian_keep", III, 3, 5, 1_800, 1_600, 55),
-        ("end_sentinels", "enderman", "end_sanctum", IV, 2, 3, 2_200, 1_800, 35),
+        (
+            "camp_zombies",
+            "zombie",
+            "abandoned_camp",
+            I,
+            1,
+            3,
+            1_000,
+            1_000,
+            220,
+        ),
+        (
+            "mine_spiders",
+            "cave_spider",
+            "shallow_mine",
+            I,
+            2,
+            4,
+            900,
+            900,
+            180,
+        ),
+        (
+            "tower_skeletons",
+            "skeleton",
+            "ruined_tower",
+            II,
+            2,
+            4,
+            1_100,
+            1_000,
+            140,
+        ),
+        (
+            "temple_guardians",
+            "guardian",
+            "desert_temple",
+            II,
+            2,
+            3,
+            1_500,
+            1_250,
+            90,
+        ),
+        (
+            "crypt_husks",
+            "husk",
+            "ancient_crypt",
+            II,
+            3,
+            5,
+            1_200,
+            1_100,
+            110,
+        ),
+        (
+            "fortress_blazes",
+            "blaze",
+            "mountain_fortress",
+            III,
+            2,
+            4,
+            1_600,
+            1_400,
+            65,
+        ),
+        (
+            "keep_wither_skeletons",
+            "skeleton",
+            "obsidian_keep",
+            III,
+            3,
+            5,
+            1_800,
+            1_600,
+            55,
+        ),
+        (
+            "end_sentinels",
+            "enderman",
+            "end_sanctum",
+            IV,
+            2,
+            3,
+            2_200,
+            1_800,
+            35,
+        ),
     ];
     for (name, entity, structure, tier, min_group, max_group, health, damage, weight) in
         monster_encounters
@@ -462,7 +542,12 @@ mod tests {
         assert_eq!(registry.boss_count(), 4);
         assert_eq!(registry.monster_encounter_count(), 8);
         assert!(registry.bosses_at_tier(AdventureTier::IV).count() >= 1);
-        for tier in [AdventureTier::I, AdventureTier::II, AdventureTier::III, AdventureTier::IV] {
+        for tier in [
+            AdventureTier::I,
+            AdventureTier::II,
+            AdventureTier::III,
+            AdventureTier::IV,
+        ] {
             assert!(registry.monster_encounters_at_tier(tier).next().is_some());
         }
         assert!(registry.monster_encounters().all(|encounter| {
