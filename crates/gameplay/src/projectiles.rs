@@ -84,10 +84,14 @@ impl From<&ProjectileDefinition> for ProjectileDefinitionRuntime {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct ProjectileManager {
     projectiles: Vec<Projectile>,
     next_id: u64,
+}
+
+impl Default for ProjectileManager {
+    fn default() -> Self { Self::new() }
 }
 
 impl ProjectileManager {

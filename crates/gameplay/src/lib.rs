@@ -20,7 +20,7 @@ pub use dropped_items::{
     DroppedItemError, DroppedItemManager, DroppedItemSnapshot, MAX_DROPPED_ITEM_SAVE_BYTES,
     MAX_DROPPED_ITEM_STACKS, MAX_DROPPED_ITEM_STACK_SIZE,
 };
-pub use projectiles::{ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSpawnError, ProjectileTickReport, MAX_LIVE_PROJECTILES};
+pub use projectiles::{ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot, ProjectileSpawnError, ProjectileTickReport, MAX_LIVE_PROJECTILES};
 pub use entities::{
     EntityId, EntityKind, EntityManager, EntitySaveError, EntitySnapshot, EntitySpawnError,
     EntityTickReport, MAX_LIVE_ENTITIES,
