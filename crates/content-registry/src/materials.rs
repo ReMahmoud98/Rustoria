@@ -331,161 +331,169 @@ fn pixel_noise(seed: u32, x: u16, y: u16) -> u32 {
     value ^ (value >> 16)
 }
 
-/// Small, deterministic original pixel-art tiles for the built-in catalogue.
+fn palette(seed: u32, x: u16, y: u16, colors: &[[u8; 3]]) -> [u8; 3] {
+    let index = (pixel_noise(seed, x, y) as usize) % colors.len();
+    colors[index]
+}
+
+fn is_pickaxe_head(x: u16, y: u16) -> bool {
+    (2..=13).contains(&x)
+        && (2..=5).contains(&y)
+        && (x <= 5 || y <= 3 || x >= 10)
+}
+
+/// Generates deliberately clustered 16x16 pixel art. Variation is grouped into
+/// readable patches and material motifs instead of independent per-pixel noise.
 fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
-    let noise = pixel_noise(texture_seed(key), x, y);
-    let shade = (noise % 19) as i16 - 9;
-    let rgb = if key.ends_with("block_grass_top") {
-        [62_i16, 142, 55]
-    } else if key.ends_with("block_grass_side") && y < 4 {
-        [68, 151, 58]
-    } else if key.ends_with("block_dirt") || (key.ends_with("block_grass_side") && y >= 4) {
-        if noise % 9 == 0 {
-            [112, 76, 48]
+    let seed = texture_seed(key);
+    let coarse = pixel_noise(seed, x / 3, y / 3);
+    let fine = pixel_noise(seed ^ 0xA511_E9B3, x, y);
+    let (rgb, alpha) = if key.ends_with("block_stone") {
+        let colors = [[91, 96, 99], [105, 110, 112], [119, 123, 124], [83, 88, 91]];
+        let crack = (x % 7 == 0 && y % 5 <= 2) || (y % 8 == 0 && x % 6 == 2);
+        (if crack { [68, 74, 77] } else { palette(seed, x / 2, y / 2, &colors) }, 255)
+    } else if key.ends_with("block_dirt")
+        || (key.ends_with("block_grass_side") && y >= 5)
+    {
+        let colors = [[112, 73, 46], [128, 84, 53], [143, 96, 61], [119, 79, 51]];
+        let pebble = coarse % 13 == 0 && (x + y) % 3 != 0;
+        (if pebble { [91, 59, 39] } else { palette(seed, x / 2, y / 2, &colors) }, 255)
+    } else if key.ends_with("block_grass_top") {
+        let colors = [[47, 119, 48], [57, 137, 52], [69, 151, 57], [79, 160, 63]];
+        let blade = (x % 5 == 1 && y % 7 <= 2) || (x % 9 == 6 && y % 5 == 0);
+        (if blade { [91, 174, 69] } else { palette(seed, x / 2, y / 2, &colors) }, 255)
+    } else if key.ends_with("block_grass_side") {
+        let fringe = 3 + (pixel_noise(seed, x / 2, 0) % 3) as u16;
+        if y <= fringe {
+            let colors = [[47, 119, 48], [57, 137, 52], [76, 155, 59]];
+            (palette(seed, x / 2, y / 2, &colors), 255)
         } else {
-            [126, 86, 54]
+            let colors = [[112, 73, 46], [128, 84, 53], [143, 96, 61]];
+            (palette(seed, x / 2, y / 2, &colors), 255)
         }
     } else if key.ends_with("block_sand") {
-        if noise % 7 == 0 {
-            [207, 181, 112]
-        } else {
-            [224, 199, 132]
-        }
+        let ripple = (y + (x / 4) % 3) % 6 == 0;
+        let colors = [[210, 185, 124], [224, 200, 139], [235, 213, 153], [199, 175, 116]];
+        (if ripple { [190, 166, 111] } else { palette(seed, x / 2, y / 2, &colors) }, 255)
     } else if key.ends_with("block_wood_side") {
-        let grain = (x % 5 == 0) || (x % 7 == 1 && noise % 3 == 0);
-        if grain {
-            [91, 57, 32]
+        let band = x % 6;
+        if band == 0 || (band == 1 && fine % 3 == 0) {
+            ([91, 57, 34], 255)
+        } else if band == 2 {
+            ([174, 126, 76], 255)
         } else {
-            [151, 103, 58]
+            (palette(seed, x / 2, y / 2, &[[128, 83, 48], [148, 99, 57], [160, 110, 64]]), 255)
         }
     } else if key.ends_with("block_wood_top") {
         let dx = i32::from(x) - 7;
         let dy = i32::from(y) - 7;
-        let distance_squared = dx * dx + dy * dy;
-        let mut radius = 0;
-        while (radius + 1) * (radius + 1) <= distance_squared {
-            radius += 1;
-        }
-        let ring = radius % 5;
-        if ring == 0 {
-            [91, 57, 34]
-        } else {
-            [166, 119, 70]
-        }
+        let ring = (dx.abs().max(dy.abs()) + ((dx + dy).abs() % 3)) % 5;
+        let color = match ring {
+            0 => [100, 62, 37],
+            1 => [177, 129, 78],
+            2 => [145, 96, 55],
+            _ => [160, 111, 67],
+        };
+        (if x == 7 && y == 7 { [104, 66, 40] } else { color }, 255)
     } else if key.ends_with("block_leaves") {
-        if noise % 6 == 0 {
-            [0, 0, 0]
-        } else if noise % 3 == 0 {
-            [45, 112, 43]
+        let cluster = pixel_noise(seed, x / 3, y / 3) % 11;
+        if cluster == 0 && (x + y) % 2 == 0 {
+            ([0, 0, 0], 0)
         } else {
-            [65, 137, 52]
+            let colors = [[34, 94, 43], [44, 116, 47], [57, 137, 53], [76, 151, 59]];
+            (palette(seed, x / 2, y / 2, &colors), 255)
         }
     } else if key.ends_with("block_coal_ore") {
-        if noise % 8 == 0 {
-            [35, 35, 37]
+        let vein = (coarse % 7 == 0) || (fine % 29 == 0 && (x + y) % 3 == 0);
+        if vein {
+            (palette(seed, x / 2, y / 2, &[[31, 33, 35], [43, 45, 47], [57, 59, 60]]), 255)
         } else {
-            [112, 112, 108]
+            (palette(seed, x / 2, y / 2, &[[88, 94, 98], [104, 109, 111], [121, 124, 124]]), 255)
         }
     } else if key.ends_with("block_iron_ore") {
-        if noise % 9 == 0 {
-            [174, 119, 91]
+        let vein = coarse % 8 == 0 || (fine % 31 == 0 && x % 3 == 1);
+        if vein {
+            (palette(seed, x / 2, y / 2, &[[170, 104, 76], [194, 132, 98], [215, 157, 116]]), 255)
         } else {
-            [128, 126, 120]
+            (palette(seed, x / 2, y / 2, &[[91, 96, 99], [108, 112, 114], [125, 127, 127]]), 255)
         }
     } else if key.ends_with("block_bedrock") {
-        if noise % 4 == 0 {
-            [49, 49, 53]
-        } else {
-            [78, 78, 82]
-        }
+        let seam = (x + y * 3) % 7 <= 1;
+        (if seam { [42, 44, 48] } else { palette(seed, x / 2, y / 2, &[[58, 60, 64], [73, 75, 79], [86, 87, 90]]) }, 255)
     } else if key.ends_with("item_wooden_pickaxe")
         || key.ends_with("item_stone_pickaxe")
         || key.ends_with("item_iron_pickaxe")
     {
         let handle = (4..=13).contains(&x)
-            && (3..=12).contains(&y)
-            && (i32::from(x) + i32::from(y) - 16).abs() <= 1;
-        let head = (2..=12).contains(&x) && (2..=5).contains(&y) && (x <= 5 || y <= 3 || x >= 10);
-        if head {
-            if key.ends_with("wooden_pickaxe") {
-                [139, 91, 48]
+            && (3..=13).contains(&y)
+            && (i32::from(x) + i32::from(y) - 17).abs() <= 1;
+        if is_pickaxe_head(x, y) {
+            let metal = if key.ends_with("wooden_pickaxe") {
+                if y == 2 { [176, 128, 76] } else { [139, 91, 48] }
             } else if key.ends_with("stone_pickaxe") {
-                [139, 145, 150]
+                if y == 2 { [190, 197, 199] } else { [125, 136, 143] }
+            } else if y == 2 {
+                [246, 218, 143]
             } else {
-                [213, 187, 112]
-            }
+                [198, 164, 91]
+            };
+            (metal, 255)
         } else if handle {
-            [103, 68, 39]
+            (if x == 7 { [158, 108, 63] } else { [103, 68, 39] }, 255)
         } else {
-            [0, 0, 0]
+            ([0, 0, 0], 0)
         }
     } else if key.ends_with("item_apple") {
         let dx = i32::from(x) - 8;
         let dy = i32::from(y) - 10;
         if (dx * dx) / 2 + dy * dy <= 27 {
-            [196, 48, 42]
+            (if x <= 6 && y >= 8 { [218, 62, 51] } else if fine % 9 == 0 { [239, 104, 78] } else { [183, 39, 39] }, 255)
         } else if (5..=10).contains(&x) && (2..=4).contains(&y) {
-            [68, 137, 54]
-        } else if x == 8 && y == 5 {
-            [92, 64, 35]
+            ([70, 146, 58], 255)
+        } else if x == 8 && (5..=7).contains(&y) {
+            ([104, 72, 39], 255)
         } else {
-            [0, 0, 0]
+            ([0, 0, 0], 0)
         }
     } else if key.ends_with("item_bread") {
         let dx = i32::from(x) - 8;
         let dy = i32::from(y) - 9;
         if dx * dx + dy * dy * 2 <= 43 {
-            if noise % 7 == 0 {
-                [218, 177, 105]
-            } else {
-                [177, 119, 62]
-            }
+            (if y <= 6 || fine % 13 == 0 { [232, 190, 118] } else { [174, 111, 55] }, 255)
         } else {
-            [0, 0, 0]
+            ([0, 0, 0], 0)
         }
     } else if key.ends_with("item_raw_beef") || key.ends_with("item_mutton") {
-        if noise % 5 == 0 {
-            [224, 188, 164]
+        let meat = (x > 3 && x < 13 && y > 4 && y < 12)
+            || ((x + y) % 5 == 0 && (4..=11).contains(&x) && (4..=11).contains(&y));
+        if meat {
+            (if fine % 7 == 0 { [236, 194, 172] } else { [159, 65, 62] }, 255)
         } else {
-            [151, 62, 59]
+            ([0, 0, 0], 0)
         }
     } else if key.ends_with("item_leather") {
-        if noise % 6 == 0 {
-            [111, 67, 39]
+        if (3..=12).contains(&x) && (3..=12).contains(&y) {
+            (palette(seed, x / 3, y / 3, &[[112, 68, 41], [137, 86, 51], [161, 108, 67]]), 255)
         } else {
-            [155, 104, 62]
+            ([0, 0, 0], 0)
         }
     } else if key.ends_with("item_wool") {
-        if noise % 4 == 0 {
-            [205, 199, 180]
+        if (2..=13).contains(&x) && (2..=13).contains(&y) {
+            (if coarse % 4 == 0 { [205, 199, 182] } else { [239, 234, 216] }, 255)
         } else {
-            [235, 229, 210]
+            ([0, 0, 0], 0)
         }
     } else if key.ends_with("item_rotten_flesh") {
-        if noise % 5 == 0 {
-            [92, 102, 56]
+        if (3..=12).contains(&x) && (3..=12).contains(&y) {
+            (if coarse % 5 == 0 { [91, 105, 56] } else { [139, 76, 66] }, 255)
         } else {
-            [133, 76, 65]
+            ([0, 0, 0], 0)
         }
     } else {
         let seed_color = texture_seed(key);
-        [
-            72 + ((seed_color & 0x7F) as i16),
-            72 + (((seed_color >> 8) & 0x7F) as i16),
-            72 + (((seed_color >> 16) & 0x7F) as i16),
-        ]
+        ([72 + (seed_color & 0x7F) as u8, 72 + ((seed_color >> 8) & 0x7F) as u8, 72 + ((seed_color >> 16) & 0x7F) as u8], 255)
     };
-    let adjust = |channel: i16| channel.saturating_add(shade).clamp(0, 255) as u8;
-    let alpha = if key.ends_with("block_leaves") || key.starts_with("rustoria:item_") {
-        if rgb == [0, 0, 0] {
-            0
-        } else {
-            255
-        }
-    } else {
-        255
-    };
-    [adjust(rgb[0]), adjust(rgb[1]), adjust(rgb[2]), alpha]
+    [rgb[0], rgb[1], rgb[2], alpha]
 }
 
 #[cfg(test)]
@@ -572,6 +580,30 @@ mod tests {
         assert!(registry.texture_count() <= MAX_ATLAS_TILES);
         assert_eq!(ATLAS_PIXEL_WIDTH, 256);
         assert_eq!(ATLAS_PIXEL_HEIGHT, 256);
+    }
+
+    #[test]
+    fn built_in_material_tiles_use_coherent_palettes_and_clean_cutout_alpha() {
+        let mut registry = MaterialRegistry::new();
+        register_base_materials(&mut registry).unwrap();
+        let atlas = registry.build_rgba_atlas();
+        let pixel = |key: &str, x: usize, y: usize| {
+            let region = registry.atlas_region(&key(key)).unwrap();
+            let offset = (((usize::from(region.y) + y) * usize::from(ATLAS_PIXEL_WIDTH))
+                + usize::from(region.x) + x) * 4;
+            [atlas[offset], atlas[offset + 1], atlas[offset + 2], atlas[offset + 3]]
+        };
+
+        let grass = pixel("rustoria:block_grass_top", 0, 0);
+        let stone = pixel("rustoria:block_stone", 0, 0);
+        let sand = pixel("rustoria:block_sand", 0, 0);
+        assert!(grass[1] > grass[0]);
+        assert!(stone[0].abs_diff(stone[1]) < 35);
+        assert!(sand[0] > grass[0]);
+        assert_eq!(pixel("rustoria:block_leaves", 0, 0)[3], 0);
+        assert_eq!(pixel("rustoria:block_leaves", 8, 8)[3], 255);
+        assert_eq!(pixel("rustoria:item_apple", 0, 0)[3], 0);
+        assert_eq!(pixel("rustoria:item_apple", 8, 10)[3], 255);
     }
 
     #[test]
