@@ -201,10 +201,12 @@ impl VillageRegistry {
 pub fn base_game_village_registry() -> VillageRegistry {
     use InteractionKind::*;
     use Profession::*;
-    use VillagerStyle::*;
     use VillageBiome::*;
+    use VillagerStyle::*;
 
-    let social = vec![Talk, Gift, Follow, Stay, Socialize, AskForHelp, ShareRumor, Emote];
+    let social = vec![
+        Talk, Gift, Follow, Stay, Socialize, AskForHelp, ShareRumor, Emote,
+    ];
     let mut registry = VillageRegistry::new();
 
     for (profession, site, label, tiers) in [
@@ -224,34 +226,48 @@ pub fn base_game_village_registry() -> VillageRegistry {
     ] {
         let mut interactions = social.clone();
         interactions.extend([Trade, Work, AcceptQuest, Celebrate]);
-        registry.register_profession(ProfessionDefinition {
-            profession,
-            job_site: key(site),
-            workstation_label: label,
-            trade_tier_count: tiers,
-            available_interactions: interactions,
-        }).expect("built-in profession definitions are valid");
+        registry
+            .register_profession(ProfessionDefinition {
+                profession,
+                job_site: key(site),
+                workstation_label: label,
+                trade_tier_count: tiers,
+                available_interactions: interactions,
+            })
+            .expect("built-in profession definitions are valid");
     }
 
     for (biome, buildings, roads, landmark, min_b, max_b, min_v, max_v, farms, gathering) in [
-        (Plains, "village_plains", "village_road_dirt", "village_well", 5, 18, 2, 16, true, true),
-        (Desert, "village_desert", "village_road_sandstone", "village_desert_well", 4, 15, 2, 14, true, true),
-        (Savanna, "village_savanna", "village_road_acacia", "village_gathering_hut", 4, 14, 2, 12, true, true),
-        (Taiga, "village_taiga", "village_road_spruce", "village_taiga_square", 4, 13, 2, 12, true, true),
-        (Snowy, "village_snowy", "village_road_snow", "village_snowy_square", 3, 11, 2, 10, false, true),
+        (
+            Plains, "village_plains", "village_road_dirt", "village_well", 5, 18, 2, 16, true, true,
+        ),
+        (
+            Desert, "village_desert", "village_road_sandstone", "village_desert_well", 4, 15, 2, 14, true, true,
+        ),
+        (
+            Savanna, "village_savanna", "village_road_acacia", "village_gathering_hut", 4, 14, 2, 12, true, true,
+        ),
+        (
+            Taiga, "village_taiga", "village_road_spruce", "village_taiga_square", 4, 13, 2, 12, true, true,
+        ),
+        (
+            Snowy, "village_snowy", "village_road_snow", "village_snowy_square", 3, 11, 2, 10, false, true,
+        ),
     ] {
-        registry.register_village(VillageDefinition {
-            biome,
-            building_set: key(buildings),
-            road_set: key(roads),
-            landmark: key(landmark),
-            min_buildings: min_b,
-            max_buildings: max_b,
-            min_villagers: min_v,
-            max_villagers: max_v,
-            has_farms: farms,
-            has_well_or_gathering_point: gathering,
-        }).expect("built-in village definitions are valid");
+        registry
+            .register_village(VillageDefinition {
+                biome,
+                building_set: key(buildings),
+                road_set: key(roads),
+                landmark: key(landmark),
+                min_buildings: min_b,
+                max_buildings: max_b,
+                min_villagers: min_v,
+                max_villagers: max_v,
+                has_farms: farms,
+                has_well_or_gathering_point: gathering,
+            })
+            .expect("built-in village definitions are valid");
     }
 
     for (style, face, outfit, palette, accessory) in [
@@ -270,13 +286,15 @@ pub fn base_game_village_registry() -> VillageRegistry {
         (Elder, 12, 24, 12, 12),
         (Youthful, 13, 26, 13, 13),
     ] {
-        registry.register_appearance(VillagerAppearance {
-            style,
-            face_variant: face,
-            outfit_variant: outfit,
-            accent_palette: palette,
-            accessory_variant: accessory,
-        }).expect("built-in appearance definitions are valid");
+        registry
+            .register_appearance(VillagerAppearance {
+                style,
+                face_variant: face,
+                outfit_variant: outfit,
+                accent_palette: palette,
+                accessory_variant: accessory,
+            })
+            .expect("built-in appearance definitions are valid");
     }
     registry
 }
@@ -318,10 +336,18 @@ mod tests {
     fn villager_interactions_include_trade_and_social_actions() {
         let registry = base_game_village_registry();
         let farmer = registry.profession(Profession::Farmer).unwrap();
-        for action in [InteractionKind::Talk, InteractionKind::Trade, InteractionKind::Gift,
-            InteractionKind::Follow, InteractionKind::Stay, InteractionKind::Work,
-            InteractionKind::AskForHelp, InteractionKind::AcceptQuest,
-            InteractionKind::ShareRumor, InteractionKind::Celebrate] {
+        for action in [
+            InteractionKind::Talk,
+            InteractionKind::Trade,
+            InteractionKind::Gift,
+            InteractionKind::Follow,
+            InteractionKind::Stay,
+            InteractionKind::Work,
+            InteractionKind::AskForHelp,
+            InteractionKind::AcceptQuest,
+            InteractionKind::ShareRumor,
+            InteractionKind::Celebrate,
+        ] {
             assert!(farmer.available_interactions.contains(&action));
         }
     }
@@ -329,25 +355,31 @@ mod tests {
     #[test]
     fn invalid_village_population_and_appearance_are_rejected() {
         let mut registry = VillageRegistry::new();
-        assert_eq!(registry.register_village(VillageDefinition {
-            biome: VillageBiome::Plains,
-            building_set: key("village_plains"),
-            road_set: key("village_road"),
-            landmark: key("village_well"),
-            min_buildings: 0,
-            max_buildings: 1,
-            min_villagers: 1,
-            max_villagers: 2,
-            has_farms: true,
-            has_well_or_gathering_point: true,
-        }), Err(VillageRegistryError::InvalidPopulation));
-        assert_eq!(registry.register_appearance(VillagerAppearance {
-            style: VillagerStyle::Classic,
-            face_variant: 255,
-            outfit_variant: 0,
-            accent_palette: 0,
-            accessory_variant: 0,
-        }), Err(VillageRegistryError::InvalidAppearance));
+        assert_eq!(
+            registry.register_village(VillageDefinition {
+                biome: VillageBiome::Plains,
+                building_set: key("village_plains"),
+                road_set: key("village_road"),
+                landmark: key("village_well"),
+                min_buildings: 0,
+                max_buildings: 1,
+                min_villagers: 1,
+                max_villagers: 2,
+                has_farms: true,
+                has_well_or_gathering_point: true,
+            }),
+            Err(VillageRegistryError::InvalidPopulation)
+        );
+        assert_eq!(
+            registry.register_appearance(VillagerAppearance {
+                style: VillagerStyle::Classic,
+                face_variant: 255,
+                outfit_variant: 0,
+                accent_palette: 0,
+                accessory_variant: 0,
+            }),
+            Err(VillageRegistryError::InvalidAppearance)
+        );
     }
 }
 
@@ -522,6 +554,8 @@ mod interaction_tests {
         assert_eq!(talk.relationship_points, 1);
         let follow = state.interact(farmer, InteractionKind::Follow, false).unwrap();
         assert_eq!(follow.activity, VillagerActivity::FollowingPlayer);
+        state.tick();
+        state.tick();
         let gift = state.interact(farmer, InteractionKind::Gift, false).unwrap();
         assert_eq!(gift.relationship_points, 6);
         assert_eq!(gift.interaction_count, 3);
