@@ -2250,7 +2250,7 @@ mod tests {
                 )
                 .unwrap();
         }
-        let before_drops: Vec<_> = game.dropped_items().snapshots().collect();
+        let before_drops = game.dropped_items().encode_save().unwrap();
         let id = game
             .spawn_entity(EntityKind::Cow, Vec3::new(1.5, 2.0, 4.5))
             .unwrap();
@@ -2263,7 +2263,7 @@ mod tests {
         assert_eq!(game.entities().snapshots().next().unwrap().health, 10);
         assert_eq!(game.content_inventory().unwrap(), &full_inventory);
         assert_eq!(
-            game.dropped_items().snapshots().collect::<Vec<_>>(),
+            game.dropped_items().encode_save().unwrap(),
             before_drops
         );
     }
