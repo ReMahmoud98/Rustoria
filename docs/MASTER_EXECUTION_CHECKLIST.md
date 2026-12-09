@@ -1033,3 +1033,11 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Add original/licensed entity models, textures, animations, and sounds; do not copy Minecraft assets.
 
 **Scope note:** this increment registers content data only. The new entries are not yet fully simulated or rendered; the current live entity simulation remains limited to cow, sheep, and zombie. Nether/End metadata exists, but separate playable dimensions and portals are not complete.
+
+
+### Validation evidence for the catalogue increment
+
+- Code commit: 93242b85a08ba6719371edfee4ebd3add0b7a2dd.
+- CI run: 48319411339 — passed Rust formatting, workspace checks, Clippy, Rust tests, Android JVM storage tests, Android DocumentsProvider instrumentation source compilation, ARMv7 and x86_64 native builds, and JNI/ELF export checks.
+- Android ARMv7 smoke APK packaging was skipped by workflow policy. No APK or device-side entity/dimension gameplay validation is claimed.
+- Current implementation branch at this documentation update: main. The next exact task is to make the existing live EntityManager registry-driven while preserving the version-1 entity save decoder and stable legacy tags; then add bounded projectile simulation and impact handling.
