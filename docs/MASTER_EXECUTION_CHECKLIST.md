@@ -1152,3 +1152,12 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added regression coverage for Follow and Defense directive expiry.
 - [ ] Villager agents still need save/restore, generated-village population assignment, workstation discovery, collision-aware pathfinding, and actual job/trade inventory execution.
 - **Validation:** tests/CI are deferred until the current larger batch is complete; no passing result is claimed.
+
+
+## Session-owned boss encounter tracking — 2026-12-09
+
+- [x] Added a BossEncounterManager to each authoritative GameSession, so encounter tracking follows the lifetime of the world session instead of living only as an isolated helper.
+- [x] Added session APIs to start a registry-validated encounter against an existing live boss entity, advance phase/defeat tracking from authoritative entity health, cancel an encounter, and inspect the active count.
+- [ ] The simulation owner must call tick_boss_encounters once per simulation tick and consume emitted phase/defeat events. Boss spawning, ability execution, arena enforcement, reward granting, and encounter save/restore remain pending.
+- **Validation:** tests and CI remain intentionally deferred; this increment has not been compiled or tested.
+- Implementation commit: pending.

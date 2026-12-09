@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 use crate::dropped_items::DroppedItemManager;
+use crate::encounters::{BossEncounterError, BossEncounterEvent, BossEncounterManager};
 use crate::entities::{EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError};
 use crate::villagers::{VillagerHome, VillagerManager, VillagerRuntimeError, VillagerTickReport};
 use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
@@ -24,7 +25,7 @@ use rustoria_content_registry::{
         ContentInventory, CraftingStack, ItemRegistry, ItemRegistryError, Recipe,
         CRAFTING_GRID_SLOTS, CRAFTING_INVENTORY_SLOTS,
     },
-    BlockRegistry, ContentKey, InteractionKind, Profession, VillageRegistry,
+    AdventureRegistry, BlockRegistry, ContentKey, InteractionKind, Profession, VillageRegistry,
     VillagerInteractionResult,
 };
 use rustoria_world::{
@@ -100,6 +101,7 @@ pub struct GameSession {
     difficulty: Difficulty,
     entities: EntityManager,
     villagers: VillagerManager,
+    boss_encounters: BossEncounterManager,
     dropped_items: DroppedItemManager,
     simulation_clock: SimulationClock,
 }
@@ -180,6 +182,7 @@ impl GameSession {
             difficulty: metadata.rules().difficulty(),
             entities: restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed)),
             villagers: VillagerManager::new(),
+            boss_encounters: BossEncounterManager::new(),
             dropped_items: restored_dropped_items.unwrap_or_default(),
             simulation_clock: SimulationClock::new(),
         };
@@ -247,6 +250,7 @@ impl GameSession {
             difficulty: metadata.rules().difficulty(),
             entities: restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed)),
             villagers: VillagerManager::new(),
+            boss_encounters: BossEncounterManager::new(),
             dropped_items: restored_dropped_items.unwrap_or_default(),
             simulation_clock: SimulationClock::new(),
         };
@@ -276,6 +280,7 @@ impl GameSession {
             difficulty: Difficulty::Normal,
             entities: EntityManager::new(0),
             villagers: VillagerManager::new(),
+            boss_encounters: BossEncounterManager::new(),
             dropped_items: DroppedItemManager::new(),
             simulation_clock: SimulationClock::new(),
         }
@@ -350,6 +355,32 @@ impl GameSession {
     pub fn tick_villagers(&mut self) -> VillagerTickReport {
         self.villagers
             .tick(&mut self.entities, self.tick as u32, self.player.position)
+    }
+
+    /// Starts a registry-validated boss encounter owned by this world session.
+    /// The boss must already exist as the encounter's registered entity kind.
+    pub fn start_boss_encounter(
+        &mut self,
+        registry: &AdventureRegistry,
+        encounter: &ContentKey,
+        boss: EntityId,
+    ) -> Result<u8, BossEncounterError> {
+        self.boss_encounters
+            .start(registry, encounter, boss, &self.entities)
+    }
+
+    /// Advances active encounter phase tracking against authoritative entity health.
+    /// Call once per simulation tick; returned events are for abilities/rewards to consume.
+    pub fn tick_boss_encounters(&mut self) -> Vec<BossEncounterEvent> {
+        self.boss_encounters.tick(&self.entities)
+    }
+
+    pub fn cancel_boss_encounter(&mut self, boss: EntityId) -> bool {
+        self.boss_encounters.cancel(boss)
+    }
+
+    pub fn active_boss_encounters(&self) -> usize {
+        self.boss_encounters.active_count()
     }
 
     pub fn dropped_items(&self) -> &DroppedItemManager {
