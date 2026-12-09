@@ -264,8 +264,8 @@ pub fn build_villager_model(appearance: &VillagerAppearance) -> VillagerModelMes
         } else {
             1.0
         };
-        let x0 = side * 0.30;
-        let x1 = side * 0.47;
+        let x0: f32 = side * 0.30;
+        let x1: f32 = side * 0.47;
         append_box(
             &mut mesh,
             [x0.min(x1), 1.38, -0.05],
