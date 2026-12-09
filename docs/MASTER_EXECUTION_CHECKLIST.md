@@ -893,6 +893,9 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Constrain the stable texture manifest to a fixed 256×256 RGBA8 atlas with 16×16 tiles and a 256-tile maximum.
 - [x] Generate deterministic original pixel patterns from registered Rustoria texture keys, including transparent pixels for leaves and item sprites.
 - [x] Add deterministic atlas-generation coverage and bump the base-game content fingerprint version to 7 for the atlas coordinate change.
+- [x] Normalize atlas UV helpers against the fixed 256×256 dimensions and add UV regression assertions.
+- [x] CI run 48288299032: Rust formatting, workspace check, Clippy, and Rust tests passed.
+- [ ] Await Android JVM and ARMv7/x86_64 ABI results from CI run 48288299032; APK packaging was skipped.
 - [ ] Connect the generated atlas bytes to a GLES2 texture object with nearest filtering and explicit context-loss lifecycle handling.
 - [ ] Add UVs/material selection to dropped-item geometry and sample the atlas in the item shader.
 - [ ] Connect terrain face material IDs and atlas UVs to chunk meshing and the opaque/cutout render passes.
