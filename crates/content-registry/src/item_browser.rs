@@ -5,7 +5,8 @@
 
 #![forbid(unsafe_code)]
 
-use crate::{ContentKey, ItemRegistry, Recipe};
+use crate::items::{ItemRegistry, Recipe};
+use crate::ContentKey;
 use std::collections::BTreeMap;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
@@ -137,7 +138,7 @@ impl ItemBrowser {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{ItemDefinition, ItemRegistry, Recipe, RecipeIngredient};
+    use crate::items::{ItemDefinition, ItemRegistry, Recipe, RecipeIngredient};
 
     fn key(value: &str) -> ContentKey {
         ContentKey::new(format!("rustoria:{value}")).unwrap()
