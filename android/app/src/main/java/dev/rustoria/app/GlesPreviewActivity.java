@@ -773,6 +773,15 @@ public final class GlesPreviewActivity extends Activity {
         private int droppedItemAtlasLocation;
         private int droppedItemMatrixLocation;
         private int droppedItemChunkOffsetLocation;
+        private final ByteBuffer villagerModelVertices = ByteBuffer.allocateDirect(
+                NativeTerrainBridge.VILLAGER_MODEL_VERTEX_BYTES).order(ByteOrder.nativeOrder());
+        private int villagerModelProgram;
+        private int villagerModelBuffer;
+        private boolean villagerModelBudgetReserved;
+        private boolean villagerModelBufferReady;
+        private int villagerModelPositionLocation;
+        private int villagerModelColorLocation;
+        private int villagerModelMatrixLocation;
         private NativeTerrainBridge terrain;
         private int program;
         private int positionLocation;
@@ -1062,7 +1071,8 @@ public final class GlesPreviewActivity extends Activity {
         /** Releases only objects owned by the currently active EGL context. */
         private void releaseGpuResources() {
             int bufferCount = chunks.size() + retiredBufferCount
-                    + (outlineBufferId == 0 ? 0 : 1) + (droppedItemBuffer == 0 ? 0 : 1);
+                    + (outlineBufferId == 0 ? 0 : 1) + (droppedItemBuffer == 0 ? 0 : 1)
+                    + (villagerModelBuffer == 0 ? 0 : 1);
             if (bufferCount > 0) {
                 int[] buffers = new int[bufferCount];
                 int index = 0;
@@ -1072,11 +1082,15 @@ public final class GlesPreviewActivity extends Activity {
                 }
                 if (outlineBufferId != 0) buffers[index++] = outlineBufferId;
                 if (droppedItemBuffer != 0) buffers[index++] = droppedItemBuffer;
+                if (villagerModelBuffer != 0) buffers[index++] = villagerModelBuffer;
                 NativeTerrainBridge.deleteArrayBuffers(buffers);
             }
             chunks.clear();
             outlineBufferId = 0;
             droppedItemBuffer = 0;
+            villagerModelBuffer = 0;
+            villagerModelBudgetReserved = false;
+            villagerModelBufferReady = false;
             if (itemAtlasTexture != 0) {
                 NativeTerrainBridge.deleteItemAtlasTexture(itemAtlasTexture);
                 itemAtlasTexture = 0;
@@ -1093,6 +1107,10 @@ public final class GlesPreviewActivity extends Activity {
             if (droppedItemProgram != 0) {
                 NativeTerrainBridge.deleteTerrainProgram(droppedItemProgram);
                 droppedItemProgram = 0;
+            }
+            if (villagerModelProgram != 0) {
+                NativeTerrainBridge.deleteTerrainProgram(villagerModelProgram);
+                villagerModelProgram = 0;
             }
         }
 
@@ -1131,6 +1149,10 @@ public final class GlesPreviewActivity extends Activity {
             droppedItemBudgetReserved = false;
             droppedItemBufferReady = false;
             droppedItemProgram = 0;
+            villagerModelProgram = 0;
+            villagerModelBuffer = 0;
+            villagerModelBudgetReserved = false;
+            villagerModelBufferReady = false;
             retiredBufferCount = 0;
             program = 0;
             NativeTerrainBridge.initializeGlesContext();
@@ -1158,6 +1180,11 @@ public final class GlesPreviewActivity extends Activity {
             droppedItemMatrixLocation = itemProgramInfo[3];
             droppedItemChunkOffsetLocation = itemProgramInfo[4];
             droppedItemAtlasLocation = itemProgramInfo[5];
+            int[] villagerProgramInfo = NativeTerrainBridge.createVillagerModelProgram();
+            villagerModelProgram = villagerProgramInfo[0];
+            villagerModelPositionLocation = villagerProgramInfo[1];
+            villagerModelColorLocation = villagerProgramInfo[2];
+            villagerModelMatrixLocation = villagerProgramInfo[3];
         }
 
         @Override
@@ -1371,6 +1398,43 @@ public final class GlesPreviewActivity extends Activity {
                                 itemVertexCount, droppedItemRanges, itemRangeCount);
                         if (itemDrawCalls < 0) return;
                         drawCallsThisFrame += itemDrawCalls;
+                    }
+                }
+            }
+            if (villagerModelProgram != 0 && villagerModelBuffer == 0
+                    && !villagerModelBudgetReserved) {
+                if (terrain.reserveGpuAuxiliaryBytes(NativeTerrainBridge.VILLAGER_MODEL_VERTEX_BYTES)) {
+                    villagerModelBudgetReserved = true;
+                    int[] modelAllocation = NativeTerrainBridge.createArrayBuffer(
+                            NativeTerrainBridge.VILLAGER_MODEL_VERTEX_BYTES, null);
+                    villagerModelBuffer = modelAllocation[0];
+                    villagerModelBufferReady = villagerModelBuffer != 0 && modelAllocation[1] == 1;
+                    if (!villagerModelBufferReady) {
+                        if (villagerModelBuffer == 0
+                                || NativeTerrainBridge.deleteArrayBuffer(villagerModelBuffer)) {
+                            villagerModelBuffer = 0;
+                            terrain.releaseGpuAuxiliaryBytes(
+                                    NativeTerrainBridge.VILLAGER_MODEL_VERTEX_BYTES);
+                            villagerModelBudgetReserved = false;
+                        }
+                    }
+                }
+            }
+            if (villagerModelProgram != 0 && villagerModelBuffer != 0
+                    && villagerModelBudgetReserved && villagerModelBufferReady) {
+                villagerModelVertices.clear();
+                int[] modelStats = terrain.buildVillagerModelRenderBatch(villagerModelVertices);
+                int modelVertexCount = modelStats[0];
+                if (modelVertexCount > 0) {
+                    int vertexBytes = modelVertexCount * NativeTerrainBridge.VILLAGER_MODEL_VERTEX_STRIDE;
+                    if (NativeTerrainBridge.updateArrayBufferSubData(
+                            villagerModelBuffer, villagerModelVertices, vertexBytes)) {
+                        int modelDrawCalls = NativeTerrainBridge.drawVillagerModels(
+                                villagerModelProgram, villagerModelPositionLocation,
+                                villagerModelColorLocation, villagerModelMatrixLocation,
+                                mvp, villagerModelBuffer, modelVertexCount);
+                        if (modelDrawCalls < 0) return;
+                        drawCallsThisFrame += modelDrawCalls;
                     }
                 }
             }
