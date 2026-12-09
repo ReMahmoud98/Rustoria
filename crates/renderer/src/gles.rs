@@ -164,10 +164,7 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
 /// Compiles the dedicated fixed-point dropped-item program on the active GLES thread.
 pub fn create_dropped_item_program() -> Option<[i32; 5]> {
     unsafe {
-        let vertex = compile_shader(
-            GL_VERTEX_SHADER,
-            super::shaders::DROPPED_ITEM_VERTEX_SHADER,
-        )?;
+        let vertex = compile_shader(GL_VERTEX_SHADER, super::shaders::DROPPED_ITEM_VERTEX_SHADER)?;
         let fragment =
             match compile_shader(GL_FRAGMENT_SHADER, super::shaders::TERRAIN_FRAGMENT_SHADER) {
                 Some(shader) => shader,
