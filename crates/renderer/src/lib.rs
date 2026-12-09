@@ -36,8 +36,10 @@ pub use mesh_format::{
 pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
 pub use target_outline::{build_target_outline, TargetOutline, TARGET_OUTLINE_BYTES};
 pub use villager_models::{
-    build_villager_model, VillagerModelMesh, VillagerModelVertex, MAX_VILLAGER_MODEL_INDICES,
-    MAX_VILLAGER_MODEL_VERTICES,
+    build_villager_model, build_villager_model_render_batch, VillagerModelInstance,
+    VillagerModelMesh, VillagerModelRenderBatch, VillagerModelVertex,
+    MAX_VILLAGER_MODEL_BATCH_BYTES, MAX_VILLAGER_MODEL_BATCH_VERTICES, MAX_VILLAGER_MODEL_INDICES,
+    MAX_VILLAGER_MODEL_INSTANCES, MAX_VILLAGER_MODEL_VERTICES, VILLAGER_MODEL_VERTEX_STRIDE,
 };
 
 use std::collections::{HashSet, VecDeque};
