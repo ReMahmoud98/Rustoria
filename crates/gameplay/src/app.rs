@@ -326,9 +326,8 @@ impl GameplayController {
                     }
                     Ok(_) => {}
                     Err(error) => {
-                        interaction = Some(InteractionResult::Failed(
-                            InteractionFailure::Pickup(error),
-                        ));
+                        interaction =
+                            Some(InteractionResult::Failed(InteractionFailure::Pickup(error)));
                     }
                 }
                 if input.touch.mine {
