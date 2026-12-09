@@ -5,8 +5,10 @@
 
 #![forbid(unsafe_code)]
 
+use crate::adventure::{base_game_adventure_registry, AdventureRegistry, AdventureTier, StructureEnvironment};
 use crate::dimensions::{register_base_game_dimensions, DimensionRegistry};
 use crate::entities::{register_base_game_entities, EntityRegistry};
+use crate::item_browser::ItemBrowser;
 use crate::items::{
     EntityDropDefinition, ItemDefinition, ItemRegistry, ItemRegistryError, Recipe,
     RecipeIngredient, ToolDefinition, ToolKind,
@@ -341,6 +343,8 @@ pub struct BaseGameContent {
     pub entities: EntityRegistry,
     pub dimensions: DimensionRegistry,
     pub villages: VillageRegistry,
+    pub adventure: AdventureRegistry,
+    pub item_browser: ItemBrowser,
 }
 
 impl BaseGameContent {
@@ -368,6 +372,8 @@ impl BaseGameContent {
         register_base_game_dimensions(&mut dimensions)
             .expect("compiled-in base-game dimensions must be valid");
         let villages = base_game_village_registry();
+        let adventure = base_game_adventure_registry();
+        let item_browser = ItemBrowser::build(&items);
 
         let blocks = BlockRegistry::new();
         for (_, item) in items.items() {
@@ -385,6 +391,8 @@ impl BaseGameContent {
             entities,
             dimensions,
             villages,
+            adventure,
+            item_browser,
         }
     }
 
@@ -552,6 +560,9 @@ mod catalogue_tests {
         assert_eq!(content.villages.village_count(), 5);
         assert_eq!(content.villages.profession_count(), 13);
         assert_eq!(content.villages.appearances().len(), 14);
+        assert_eq!(content.adventure.structure_count(), 8);
+        assert_eq!(content.adventure.boss_count(), 4);
+        assert_eq!(content.item_browser.len(), content.items.item_count());
         assert_eq!(content.blocks.len(), 10);
         assert_eq!(content.materials.texture_count(), 21);
         assert_eq!(content.materials.material_count(), 9);
@@ -564,7 +575,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 9;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 10;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -668,6 +679,63 @@ impl BaseGameContent {
             hash.write_u8(appearance.outfit_variant);
             hash.write_u8(appearance.accent_palette);
             hash.write_u8(appearance.accessory_variant);
+        }
+
+        for structure in self.adventure.structures() {
+            hash.write_u8(15);
+            hash.write_key(&structure.key);
+            hash.write_u8(match structure.tier {
+                AdventureTier::I => 1,
+                AdventureTier::II => 2,
+                AdventureTier::III => 3,
+                AdventureTier::IV => 4,
+            });
+            hash.write_u8(match structure.environment {
+                StructureEnvironment::Surface => 1,
+                StructureEnvironment::Forest => 2,
+                StructureEnvironment::Desert => 3,
+                StructureEnvironment::Mountain => 4,
+                StructureEnvironment::Underground => 5,
+                StructureEnvironment::Nether => 6,
+                StructureEnvironment::End => 7,
+            });
+            hash.write_u16(structure.min_footprint[0]);
+            hash.write_u16(structure.min_footprint[1]);
+            hash.write_u16(structure.max_footprint[0]);
+            hash.write_u16(structure.max_footprint[1]);
+            hash.write_u16(structure.placement_weight_permille);
+            hash.write_u8(u8::from(structure.has_loot));
+            if let Some(boss_key) = structure.boss_encounter.as_ref() {
+                hash.write_u8(1);
+                hash.write_key(boss_key);
+            } else {
+                hash.write_u8(0);
+            }
+        }
+        for boss in self.adventure.bosses() {
+            hash.write_u8(16);
+            hash.write_key(&boss.key);
+            hash.write_key(&boss.entity_key);
+            hash.write_key(&boss.arena_structure);
+            hash.write_u8(match boss.tier {
+                AdventureTier::I => 1,
+                AdventureTier::II => 2,
+                AdventureTier::III => 3,
+                AdventureTier::IV => 4,
+            });
+            hash.write_u8(boss.phase_count);
+            hash.write_u16(boss.health_multiplier_permille);
+            hash.write_u16(boss.damage_multiplier_permille);
+            hash.write_u8(match boss.reward_tier {
+                AdventureTier::I => 1,
+                AdventureTier::II => 2,
+                AdventureTier::III => 3,
+                AdventureTier::IV => 4,
+            });
+            hash.write_u64(boss.ability_keys.len() as u64);
+            for ability in &boss.ability_keys {
+                hash.write_key(ability);
+            }
         }
 
         for (key, definition) in self.dimensions.entries() {
