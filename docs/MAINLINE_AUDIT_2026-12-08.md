@@ -435,3 +435,16 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Passed: Android ARMv7 and x86_64 native ABI builds and JNI export verification.
 - Android smoke APK packaging was skipped by workflow configuration; no APK or physical-device acceptance is claimed.
 - The creature drop feature is integrated into the content-backed touch action and existing inventory. A lethal attack awards its registered drops; if the inventory cannot fit them all, the attack is rejected atomically. World-space dropped item entities and pickup physics remain the next gameplay milestone.
+
+
+## World-space dropped items and pickup — 2026-12-09
+
+- Connected the bounded Rust `DroppedItemManager` to `GameSession`; it now owns the live world stacks alongside player and creature state.
+- Lethal creature attacks stage entity removal and all registered drops against cloned managers, then commit together. Full world-item capacity rejects the lethal hit without removing the creature or losing its drops; player inventory capacity is no longer a prerequisite for killing.
+- Added fixed-step gravity, floor collision, horizontal damping, loaded-chunk boundary handling, and a five-minute simulation lifetime for world stacks.
+- Added transactional pickup into the stable-key `ContentInventory`. A stack is collected as a unit; if inventory capacity is exhausted it remains in the world. The content-backed gameplay frame attempts pickup within a 1.5-block radius and reports the result through the existing JNI interaction status channel.
+- Upgraded the combined session envelope to RSGS v2, storing player, creature, and dropped-item payloads in the same atomic manifest snapshot. RSGS v1 and legacy player-only payloads remain readable.
+- Increased the bounded manifest player-payload limit from 8 KiB to 16 KiB; the manifest record layout and manifest version remain unchanged.
+- Added regression coverage for v1 envelope compatibility, v2 bundle round-trip, committed-world restoration of dropped stacks, creature-drop rollback on capacity exhaustion, physics settling, successful pickup, and inventory-full pickup retention.
+- The Rust renderer does not yet draw dropped-item stacks. The next renderer task is a bounded, stable-key render snapshot and draw path; no item-rendering integration is claimed.
+- Validation workflow [48270519248](https://github.com/ReMahmoud98/Rustoria/actions/runs/48270519248) is being checked against the completed implementation. Record its final job results below before treating the batch as validated.
