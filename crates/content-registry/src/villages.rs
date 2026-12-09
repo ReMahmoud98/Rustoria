@@ -47,6 +47,20 @@ pub enum VillagerStyle {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum VillagerGender {
+    Masculine,
+    Feminine,
+    Neutral,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum VillagerAgeGroup {
+    Youth,
+    Adult,
+    Elder,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub enum InteractionKind {
     Talk,
     Trade,
@@ -60,11 +74,23 @@ pub enum InteractionKind {
     ShareRumor,
     Celebrate,
     Emote,
+    AskDirections,
+    ShareMeal,
+    InviteToGathering,
+    Apologize,
+    Warn,
+    RequestAid,
+    GiveQuestReward,
+    Hire,
+    Dismiss,
+    JoinDefense,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VillagerAppearance {
     pub style: VillagerStyle,
+    pub gender: VillagerGender,
+    pub age_group: VillagerAgeGroup,
     pub face_variant: u8,
     pub outfit_variant: u8,
     pub accent_palette: u8,
@@ -203,9 +229,12 @@ pub fn base_game_village_registry() -> VillageRegistry {
     use Profession::*;
     use VillageBiome::*;
     use VillagerStyle::*;
+    use VillagerGender::*;
+    use VillagerAgeGroup::*;
 
     let social = vec![
-        Talk, Gift, Follow, Stay, Socialize, AskForHelp, ShareRumor, Emote,
+        Talk, Gift, Follow, Stay, Socialize, AskForHelp, ShareRumor, Emote, AskDirections,
+        ShareMeal, InviteToGathering, Apologize, Warn, RequestAid, JoinDefense,
     ];
     let mut registry = VillageRegistry::new();
 
@@ -225,7 +254,7 @@ pub fn base_game_village_registry() -> VillageRegistry {
         (Mason, "stonecutter", "Mason", 5),
     ] {
         let mut interactions = social.clone();
-        interactions.extend([Trade, Work, AcceptQuest, Celebrate]);
+        interactions.extend([Trade, Work, AcceptQuest, Celebrate, GiveQuestReward, Hire, Dismiss]);
         registry
             .register_profession(ProfessionDefinition {
                 profession,
@@ -315,25 +344,34 @@ pub fn base_game_village_registry() -> VillageRegistry {
             .expect("built-in village definitions are valid");
     }
 
-    for (style, face, outfit, palette, accessory) in [
-        (Classic, 0, 0, 0, 0),
-        (Traveler, 1, 2, 1, 1),
-        (Artisan, 2, 4, 2, 2),
-        (Scholar, 3, 6, 3, 3),
-        (Merchant, 4, 8, 4, 4),
-        (Elder, 5, 10, 5, 5),
-        (Youthful, 6, 12, 6, 6),
-        (Classic, 7, 14, 7, 7),
-        (Traveler, 8, 16, 8, 8),
-        (Artisan, 9, 18, 9, 9),
-        (Scholar, 10, 20, 10, 10),
-        (Merchant, 11, 22, 11, 11),
-        (Elder, 12, 24, 12, 12),
-        (Youthful, 13, 26, 13, 13),
+    for (style, gender, age_group, face, outfit, palette, accessory) in [
+        (Classic, Masculine, Adult, 0, 0, 0, 0),
+        (Traveler, Feminine, Adult, 1, 2, 1, 1),
+        (Artisan, Neutral, Adult, 2, 4, 2, 2),
+        (Scholar, Masculine, Elder, 3, 6, 3, 3),
+        (Merchant, Feminine, Adult, 4, 8, 4, 4),
+        (Elder, Neutral, Elder, 5, 10, 5, 5),
+        (Youthful, Masculine, Youth, 6, 12, 6, 6),
+        (Classic, Feminine, Adult, 7, 14, 7, 7),
+        (Traveler, Neutral, Youth, 8, 16, 8, 8),
+        (Artisan, Masculine, Adult, 9, 18, 9, 9),
+        (Scholar, Feminine, Elder, 10, 20, 10, 10),
+        (Merchant, Neutral, Adult, 11, 22, 11, 11),
+        (Elder, Masculine, Elder, 12, 24, 12, 12),
+        (Youthful, Feminine, Youth, 13, 26, 13, 13),
+        (Classic, Neutral, Youth, 14, 28, 14, 14),
+        (Traveler, Masculine, Elder, 15, 30, 15, 15),
+        (Artisan, Feminine, Youth, 0, 1, 2, 3),
+        (Scholar, Neutral, Adult, 1, 3, 4, 5),
+        (Merchant, Masculine, Youth, 2, 5, 6, 7),
+        (Elder, Feminine, Elder, 3, 7, 8, 9),
+        (Youthful, Neutral, Youth, 4, 9, 10, 11),
     ] {
         registry
             .register_appearance(VillagerAppearance {
                 style,
+                gender,
+                age_group,
                 face_variant: face,
                 outfit_variant: outfit,
                 accent_palette: palette,
@@ -392,6 +430,11 @@ mod tests {
             InteractionKind::AcceptQuest,
             InteractionKind::ShareRumor,
             InteractionKind::Celebrate,
+            InteractionKind::AskDirections,
+            InteractionKind::ShareMeal,
+            InteractionKind::InviteToGathering,
+            InteractionKind::RequestAid,
+            InteractionKind::JoinDefense,
         ] {
             assert!(farmer.available_interactions.contains(&action));
         }
@@ -418,6 +461,8 @@ mod tests {
         assert_eq!(
             registry.register_appearance(VillagerAppearance {
                 style: VillagerStyle::Classic,
+                gender: VillagerGender::Neutral,
+                age_group: VillagerAgeGroup::Adult,
                 face_variant: 255,
                 outfit_variant: 0,
                 accent_palette: 0,
