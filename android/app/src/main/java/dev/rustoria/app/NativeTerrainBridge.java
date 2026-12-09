@@ -698,6 +698,43 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeCraftingSelectionSlot(requireHandle());
     }
 
+    public synchronized boolean interactVillager(long entityId, int actionId, boolean tradeAvailable) {
+        requireOwnerThread();
+        return nativeInteractVillager(requireHandle(), entityId, actionId, tradeAvailable ? 1 : 0) == 1;
+    }
+
+    /** Packed style/gender/age/face/outfit/accent/accessory bytes, or -1 if unavailable. */
+    public synchronized long villagerAppearance(long entityId) {
+        requireOwnerThread();
+        return nativeVillagerAppearance(requireHandle(), entityId);
+    }
+
+    /** 0=single, 1=proposal pending, 2=married to player, -1=unknown villager. */
+    public synchronized int villagerMarriageStatus(long entityId) {
+        requireOwnerThread();
+        return nativeVillagerMarriageStatus(requireHandle(), entityId);
+    }
+
+    public synchronized boolean proposeVillagerMarriage(long entityId) {
+        requireOwnerThread();
+        return nativeProposeVillagerMarriage(requireHandle(), entityId) == 1;
+    }
+
+    public synchronized boolean acceptVillagerMarriage(long entityId) {
+        requireOwnerThread();
+        return nativeAcceptVillagerMarriage(requireHandle(), entityId) == 1;
+    }
+
+    public synchronized boolean cancelVillagerMarriage(long entityId) {
+        requireOwnerThread();
+        return nativeCancelVillagerMarriage(requireHandle(), entityId) == 1;
+    }
+
+    public synchronized boolean divorceVillagerFromPlayer(long entityId) {
+        requireOwnerThread();
+        return nativeDivorceVillagerFromPlayer(requireHandle(), entityId) == 1;
+    }
+
     public synchronized boolean returnCraftingSlot(int gridSlot) {
         requireOwnerThread();
         return nativeReturnCraftingSlot(requireHandle(), gridSlot) == 1;
@@ -868,6 +905,13 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int nativeInventorySelectionSlot(long handle);
     private static native int nativeTapCraftingSlot(long handle, int gridSlot);
     private static native int nativeCraftingSelectionSlot(long handle);
+    private static native int nativeInteractVillager(long handle, long entityId, int actionId, int tradeAvailable);
+    private static native long nativeVillagerAppearance(long handle, long entityId);
+    private static native int nativeVillagerMarriageStatus(long handle, long entityId);
+    private static native int nativeProposeVillagerMarriage(long handle, long entityId);
+    private static native int nativeAcceptVillagerMarriage(long handle, long entityId);
+    private static native int nativeCancelVillagerMarriage(long handle, long entityId);
+    private static native int nativeDivorceVillagerFromPlayer(long handle, long entityId);
     private static native int nativeReturnCraftingSlot(long handle, int gridSlot);
     private static native int nativeMoveCraftingToInventory(long handle, int gridSlot, int inventorySlot);
     private static native int nativeReturnAllCrafting(long handle);
