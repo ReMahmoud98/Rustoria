@@ -2,6 +2,8 @@ package dev.rustoria.app;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.ClipData;
+import android.content.ClipDescription;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.opengl.GLSurfaceView;
@@ -10,9 +12,11 @@ import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -355,6 +359,73 @@ public final class GlesPreviewActivity extends Activity {
                 cellParams.setMargins(dp(NativeTerrainBridge.HUD_INVENTORY_CELL_GAP_DP), 0, dp(NativeTerrainBridge.HUD_INVENTORY_CELL_GAP_DP), 0);
                 row.addView(cell, cellParams);
                 inventoryViews[slot] = cell;
+                final float[] dragOrigin = new float[2];
+                final boolean[] dragStarted = new boolean[1];
+                final int dragSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+                cell.setOnTouchListener((view, event) -> {
+                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                        dragOrigin[0] = event.getX();
+                        dragOrigin[1] = event.getY();
+                        dragStarted[0] = false;
+                        return false;
+                    }
+                    if (event.getActionMasked() == MotionEvent.ACTION_MOVE && !dragStarted[0]) {
+                        float dx = event.getX() - dragOrigin[0];
+                        float dy = event.getY() - dragOrigin[1];
+                        if (dx * dx + dy * dy > dragSlop * dragSlop) {
+                            ClipData data = ClipData.newPlainText(
+                                    "rustoria-inventory-slot", Integer.toString(slot));
+                            View.DragShadowBuilder shadow = new View.DragShadowBuilder(view);
+                            dragStarted[0] = view.startDragAndDrop(data, shadow, null, 0);
+                            if (dragStarted[0]) {
+                                view.setAlpha(0.65f);
+                                return true;
+                            }
+                        }
+                    }
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP
+                            || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                        boolean consumed = dragStarted[0];
+                        dragStarted[0] = false;
+                        view.setAlpha(1f);
+                        return consumed;
+                    }
+                    return dragStarted[0];
+                });
+                cell.setOnDragListener((view, event) -> {
+                    if (event.getAction() == View.DRAG_STARTED) {
+                        return event.getClipDescription() != null
+                                && event.getClipDescription().hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN);
+                    }
+                    if (event.getAction() == View.DRAG_DROP) {
+                        int sourceSlot;
+                        try {
+                            sourceSlot = Integer.parseInt(
+                                    event.getClipData().getItemAt(0).getText().toString());
+                        } catch (RuntimeException invalidPayload) {
+                            return false;
+                        }
+                        if (sourceSlot < 0 || sourceSlot >= inventoryViews.length
+                                || sourceSlot == slot) return false;
+                        selectedInventorySlot = -1;
+                        surface.queueEvent(() -> {
+                            if (renderer == null) return;
+                            int moved = renderer.moveInventoryStack(sourceSlot, slot);
+                            if (moved <= 0) {
+                                runOnUiThread(() -> Toast.makeText(
+                                        GlesPreviewActivity.this,
+                                        "Stack could not be moved",
+                                        Toast.LENGTH_SHORT).show());
+                            }
+                        });
+                        return true;
+                    }
+                    if (event.getAction() == View.DRAG_ENDED) {
+                        view.setAlpha(1f);
+                        return true;
+                    }
+                    return true;
+                });
                 cell.setOnClickListener(view -> {
                     if (selectedInventorySlot < 0) {
                         selectedInventorySlot = slot;
