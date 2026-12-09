@@ -2191,7 +2191,7 @@ mod tests {
     }
 
     #[test]
-    fn lethal_creature_attack_awards_registered_drops_to_content_inventory() {
+    fn lethal_creature_attack_places_registered_drops_in_the_world() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut game = session();
         game.activate_content_inventory(&content.blocks, &content.items)
@@ -2205,18 +2205,26 @@ mod tests {
             Ok(Some((id, 0)))
         );
         assert!(game.entities().is_empty());
-        let inventory = game.content_inventory().unwrap();
-        let beef = inventory
-            .snapshot_slots()
-            .into_iter()
-            .flatten()
+        assert_eq!(
+            game.content_inventory()
+                .unwrap()
+                .snapshot_slots()
+                .iter()
+                .flatten()
+                .count(),
+            0
+        );
+        let beef = game
+            .dropped_items()
+            .snapshots()
             .find(|stack| stack.item.as_str() == "rustoria:raw_beef")
             .unwrap();
         assert!((1..=2).contains(&beef.count));
+        assert_eq!(beef.position, [1.5, 2.35, 4.5]);
     }
 
     #[test]
-    fn creature_death_and_drop_are_atomic_when_inventory_is_full() {
+    fn creature_death_and_world_drop_are_atomic_when_item_capacity_is_full() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut game = session();
         game.activate_content_inventory(&content.blocks, &content.items)
@@ -2230,17 +2238,34 @@ mod tests {
         let full_inventory =
             ContentInventory::from_snapshot(full_slots, 0, &content.items).unwrap();
         game.restore_content_inventory(full_inventory.clone());
+        let beef = ContentKey::new("rustoria:raw_beef").unwrap();
+        for index in 0..crate::MAX_DROPPED_ITEM_STACKS {
+            game.dropped_items_mut()
+                .spawn_stack(
+                    beef.clone(),
+                    64,
+                    64,
+                    [index as f32 * 3.0, 2.0, 12.0],
+                    [0.0, 0.0, 0.0],
+                )
+                .unwrap();
+        }
+        let before_drops: Vec<_> = game.dropped_items().snapshots().collect();
         let id = game
             .spawn_entity(EntityKind::Cow, Vec3::new(1.5, 2.0, 4.5))
             .unwrap();
 
         assert_eq!(
             game.attack_target_entity_with_drops(6.0, 20, 0.0, 0.0, &content.items),
-            Err(ItemRegistryError::InventoryFull)
+            Err(ItemRegistryError::InvalidEntityDrop)
         );
         assert_eq!(game.entities().snapshots().next().unwrap().id, id);
         assert_eq!(game.entities().snapshots().next().unwrap().health, 10);
         assert_eq!(game.content_inventory().unwrap(), &full_inventory);
+        assert_eq!(
+            game.dropped_items().snapshots().collect::<Vec<_>>(),
+            before_drops
+        );
     }
 
     #[test]
