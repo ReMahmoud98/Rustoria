@@ -68,6 +68,30 @@ pub enum InventoryTap {
     Invalid,
 }
 
+/// Rust-owned source selection for moving a crafting-grid stack back to inventory.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct CraftingSelection {
+    selected: Option<usize>,
+}
+
+impl CraftingSelection {
+    pub fn select(&mut self, slot: usize, slot_count: usize) -> bool {
+        if slot >= slot_count {
+            return false;
+        }
+        self.selected = Some(slot);
+        true
+    }
+
+    pub fn clear(&mut self) {
+        self.selected = None;
+    }
+
+    pub const fn selected(&self) -> Option<usize> {
+        self.selected
+    }
+}
+
 impl InventorySelection {
     pub fn tap(&mut self, slot: usize, slot_count: usize) -> InventoryTap {
         if slot >= slot_count {
@@ -280,6 +304,19 @@ mod tests {
         selection.clear();
         assert_eq!(selection.selected(), None);
         assert_eq!(selection.tap(2, INVENTORY_SLOTS), InventoryTap::Selected(2));
+    }
+
+    #[test]
+    fn crafting_selection_rejects_out_of_range_and_can_be_replaced() {
+        let mut selection = CraftingSelection::default();
+        assert!(!selection.select(CRAFTING_GRID_SLOTS, CRAFTING_GRID_SLOTS));
+        assert_eq!(selection.selected(), None);
+        assert!(selection.select(3, CRAFTING_GRID_SLOTS));
+        assert_eq!(selection.selected(), Some(3));
+        assert!(selection.select(7, CRAFTING_GRID_SLOTS));
+        assert_eq!(selection.selected(), Some(7));
+        selection.clear();
+        assert_eq!(selection.selected(), None);
     }
 
     #[test]
