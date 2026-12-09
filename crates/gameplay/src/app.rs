@@ -8,10 +8,11 @@
 
 use crate::{
     controls::{map_touch_frame, HudState, InteractionIntent, TouchFrame, TouchSettings},
+    projectiles::{ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot, ProjectileSpawnError, ProjectileTickReport},
     entities::EntityId,
     inventory::{ItemStack, INVENTORY_SLOTS},
     session::{GameSession, InteractionError},
-    Block, BlockHit, GameplayWorldAccess, PlayerState, MAX_INTERACTION_DISTANCE,
+    Block, BlockHit, GameplayWorldAccess, PlayerState, Vec3, MAX_INTERACTION_DISTANCE,
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -76,6 +77,7 @@ pub struct GameplayController {
     mine_entity_action_consumed: bool,
     mining_target: Option<([i32; 3], Block)>,
     mining_progress: f32,
+    projectiles: ProjectileManager,
 }
 
 impl GameplayController {
@@ -89,6 +91,7 @@ impl GameplayController {
             mine_entity_action_consumed: false,
             mining_target: None,
             mining_progress: 0.0,
+            projectiles: ProjectileManager::new(),
         }
     }
 
@@ -106,6 +109,52 @@ impl GameplayController {
 
     pub fn set_touch_settings(&mut self, settings: TouchSettings) {
         self.touch_settings = settings.validate();
+    }
+    /// Launches a built-in projectile from the player's eye along the current
+    /// view direction. The caller supplies the compiled entity registry and
+    /// projectile content key; no external content or mod loader is involved.
+    pub fn launch_projectile(
+        &mut self,
+        registry: &rustoria_content_registry::EntityRegistry,
+        key: &rustoria_content_registry::ContentKey,
+        speed: f32,
+    ) -> Result<ProjectileId, ProjectileSpawnError> {
+        if !speed.is_finite() || speed <= 0.0 || speed > 100.0 {
+            return Err(ProjectileSpawnError::InvalidVelocity);
+        }
+        let player = self.session.player();
+        let direction = player.look_direction();
+        let origin = player.eye_position();
+        let position = Vec3::new(
+            origin.x + direction.x * 0.7,
+            origin.y + direction.y * 0.7,
+            origin.z + direction.z * 0.7,
+        );
+        let velocity = Vec3::new(
+            direction.x * speed,
+            direction.y * speed,
+            direction.z * speed,
+        );
+        self.projectiles.spawn(registry, key, position, velocity, None)
+    }
+
+    /// Advances transient projectiles against the same world and entity manager
+    /// used by this gameplay session. Call from the simulation owner thread.
+    pub fn advance_projectiles(
+        &mut self,
+        world: &rustoria_world::World,
+        delta_seconds: f32,
+    ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
+        self.projectiles
+            .tick(world, self.session.entities_mut(), delta_seconds)
+    }
+
+    pub fn projectile_snapshots(&self) -> Vec<ProjectileSnapshot> {
+        self.projectiles.snapshots().collect()
+    }
+
+    pub fn clear_projectiles(&mut self) {
+        self.projectiles = ProjectileManager::new();
     }
 
     /// Applies one platform input snapshot and advances the fixed-step game.

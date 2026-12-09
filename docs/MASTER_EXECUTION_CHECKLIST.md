@@ -1110,3 +1110,15 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] This is deterministic placement planning only. Structure templates/pieces, block stamping, chunk-boundary persistence, loot containers, and generated-world integration remain pending.
 - [ ] Boss/monster encounter runtime and save state remain pending. Projectile manager is a bounded simulation subsystem but is not yet wired to player item actions, persistence, or visual rendering.
 - **Validation status:** this implementation batch is intentionally accumulating before CI/tests, per the user's requested workflow.
+
+## Gameplay integration increment — transient projectiles (2026-12-09)
+
+- [x] Added a controller-owned bounded projectile manager to the Rust gameplay frame coordinator.
+- [x] Added `GameplayController::launch_projectile`, deriving spawn position and velocity from the authoritative player eye/view direction and validating launch speed before registry lookup.
+- [x] Added `advance_projectiles` to apply bounded projectile simulation and entity damage against the session's entity manager and the caller-supplied authoritative world.
+- [x] Exposed renderer-facing projectile snapshots and an explicit clear operation. Projectiles remain transient and are not written to the current save bundle.
+- [ ] Wire a touch/HUD fire action and built-in item-to-projectile mappings; the current inventory definitions do not yet encode projectile ammunition/launch behavior.
+- [ ] Invoke `advance_projectiles` from the engine's simulation owner loop and render the returned snapshots. The controller API is integrated, but platform-frame wiring is still pending.
+- [ ] Add save/reopen policy for in-flight projectiles only if gameplay design requires persistence.
+- Validation: tests and CI intentionally deferred until the end of the current large implementation batch; no passing result is claimed for this increment.
+- Implementation commit: pending in this working increment.
