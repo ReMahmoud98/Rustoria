@@ -6,13 +6,12 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use rustoria_content_registry::items::{ContentInventory, CraftingStack};
+use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS};
 use rustoria_content_registry::{BaseGameContent, BlockRegistry, ContentKey};
 use rustoria_gameplay::controls::{
     HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
 };
 use rustoria_gameplay::inventory::INVENTORY_SLOTS;
-use rustoria_content_registry::items::CRAFTING_GRID_SLOTS;
 use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::{
     GameFrameInput, GameFrameReport, GameplayController, SurvivalSnapshot, SurvivalState, Vec3,
@@ -690,9 +689,7 @@ impl NativeTerrainSession {
     /// Selects a non-empty crafting cell as the source for the next inventory tap.
     /// Android supplies only the tapped cell; stack validation and transfer stay in Rust.
     pub fn select_crafting_slot(&mut self, slot: usize) -> bool {
-        if slot >= CRAFTING_GRID_SLOTS
-            || self.gameplay.session().crafting_grid()[slot].is_none()
-        {
+        if slot >= CRAFTING_GRID_SLOTS || self.gameplay.session().crafting_grid()[slot].is_none() {
             return false;
         }
         self.inventory_selection.clear();
