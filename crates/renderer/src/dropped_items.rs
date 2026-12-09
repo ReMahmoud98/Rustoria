@@ -12,8 +12,7 @@ pub const MAX_DROPPED_ITEM_RECORDS: usize = 48;
 pub const DROPPED_ITEM_VERTICES_PER_STACK: usize = 36;
 pub const MAX_DROPPED_ITEM_VERTICES: usize =
     MAX_DROPPED_ITEM_RECORDS * DROPPED_ITEM_VERTICES_PER_STACK;
-pub const MAX_DROPPED_ITEM_VERTEX_BYTES: usize =
-    MAX_DROPPED_ITEM_VERTICES * PACKED_VERTEX_STRIDE;
+pub const MAX_DROPPED_ITEM_VERTEX_BYTES: usize = MAX_DROPPED_ITEM_VERTICES * PACKED_VERTEX_STRIDE;
 pub const DROPPED_ITEM_HALF_EXTENT: f32 = 0.12;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -140,8 +139,7 @@ pub fn build_dropped_item_render_batch(
         let local_x = (x - chunk_x as f32 * 16.0) * 256.0;
         let local_z = (z - chunk_z as f32 * 16.0) * 256.0;
         let y_fixed = y * 256.0;
-        let half =
-            (DROPPED_ITEM_HALF_EXTENT + f32::from(item.count.min(64)) * 0.0005) * 256.0;
+        let half = (DROPPED_ITEM_HALF_EXTENT + f32::from(item.count.min(64)) * 0.0005) * 256.0;
         let min_x = (local_x - half).clamp(0.0, 4095.0) as u16;
         let max_x = (local_x + half).clamp(0.0, 4095.0) as u16;
         let min_y = (y_fixed - half).clamp(0.0, 65535.0) as u16;
