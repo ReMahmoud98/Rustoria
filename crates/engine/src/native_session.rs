@@ -729,6 +729,24 @@ impl NativeTerrainSession {
         changed
     }
 
+    /// Commits a crafting-cell drag/drop into one exact inventory slot.
+    /// All stack validation and mutation remain in the authoritative Rust session.
+    pub fn move_crafting_to_inventory(
+        &mut self,
+        grid_slot: usize,
+        inventory_slot: usize,
+    ) -> bool {
+        let changed = self
+            .gameplay
+            .session_mut()
+            .move_crafting_to_inventory(grid_slot, inventory_slot, &self.content.items)
+            .is_ok();
+        if changed {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        changed
+    }
+
     pub fn return_all_crafting(&mut self) -> bool {
         let changed = self
             .gameplay
