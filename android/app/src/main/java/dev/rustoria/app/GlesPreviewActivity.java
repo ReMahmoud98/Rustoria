@@ -300,11 +300,46 @@ public final class GlesPreviewActivity extends Activity {
                 cellParams.setMargins(dp(NativeTerrainBridge.HUD_CRAFTING_CELL_GAP_DP), 0, dp(NativeTerrainBridge.HUD_CRAFTING_CELL_GAP_DP), 0);
                 row.addView(cell, cellParams);
                 craftingViews[gridSlot] = cell;
+                final float[] craftingDragOrigin = new float[2];
+                final boolean[] craftingDragStarted = new boolean[1];
+                final int craftingDragSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+                cell.setOnTouchListener((view, event) -> {
+                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                        craftingDragOrigin[0] = event.getX();
+                        craftingDragOrigin[1] = event.getY();
+                        craftingDragStarted[0] = false;
+                        return false;
+                    }
+                    if (event.getActionMasked() == MotionEvent.ACTION_MOVE && !craftingDragStarted[0]) {
+                        float dx = event.getX() - craftingDragOrigin[0];
+                        float dy = event.getY() - craftingDragOrigin[1];
+                        if (dx * dx + dy * dy > craftingDragSlop * craftingDragSlop) {
+                            ClipData data = ClipData.newPlainText(
+                                    "rustoria-crafting-slot", Integer.toString(gridSlot));
+                            View.DragShadowBuilder shadow = new View.DragShadowBuilder(view);
+                            craftingDragStarted[0] = view.startDragAndDrop(data, shadow, null, 0);
+                            if (craftingDragStarted[0]) {
+                                view.setAlpha(0.65f);
+                                return true;
+                            }
+                        }
+                    }
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP
+                            || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                        boolean consumed = craftingDragStarted[0];
+                        craftingDragStarted[0] = false;
+                        view.setAlpha(1f);
+                        return consumed;
+                    }
+                    return craftingDragStarted[0];
+                });
                 cell.setOnDragListener((view, event) -> {
                     if (event.getAction() == DragEvent.ACTION_DRAG_STARTED) {
                         return event.getClipDescription() != null
                                 && event.getClipDescription().hasMimeType(
-                                        ClipDescription.MIMETYPE_TEXT_PLAIN);
+                                        ClipDescription.MIMETYPE_TEXT_PLAIN)
+                                && "rustoria-inventory-slot".contentEquals(
+                                        event.getClipDescription().getLabel());
                     }
                     if (event.getAction() == DragEvent.ACTION_DROP) {
                         int sourceSlot;
@@ -426,7 +461,9 @@ public final class GlesPreviewActivity extends Activity {
                 cell.setOnDragListener((view, event) -> {
                     if (event.getAction() == DragEvent.ACTION_DRAG_STARTED) {
                         return event.getClipDescription() != null
-                                && event.getClipDescription().hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN);
+                                && event.getClipDescription().hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN)
+                                && ("rustoria-inventory-slot".contentEquals(event.getClipDescription().getLabel())
+                                        || "rustoria-crafting-slot".contentEquals(event.getClipDescription().getLabel()));
                     }
                     if (event.getAction() == DragEvent.ACTION_DROP) {
                         int sourceSlot;
@@ -436,16 +473,27 @@ public final class GlesPreviewActivity extends Activity {
                         } catch (RuntimeException invalidPayload) {
                             return false;
                         }
-                        if (sourceSlot < 0 || sourceSlot >= inventoryViews.length
-                                || sourceSlot == slot) return false;
+                        CharSequence dragLabel = event.getClipDescription() == null
+                                ? "" : event.getClipDescription().getLabel();
+                        boolean fromCrafting = "rustoria-crafting-slot".contentEquals(dragLabel);
+                        if (fromCrafting) {
+                            if (sourceSlot < 0 || sourceSlot >= NativeTerrainBridge.CRAFTING_GRID_SLOTS) {
+                                return false;
+                            }
+                        } else if (sourceSlot < 0 || sourceSlot >= inventoryViews.length
+                                || sourceSlot == slot) {
+                            return false;
+                        }
                         selectedInventorySlot = -1;
                         surface.queueEvent(() -> {
                             if (renderer == null) return;
-                            int moved = renderer.moveInventoryStack(sourceSlot, slot);
-                            if (moved <= 0) {
+                            boolean moved = fromCrafting
+                                    ? renderer.moveCraftingToInventory(sourceSlot, slot)
+                                    : renderer.moveInventoryStack(sourceSlot, slot) > 0;
+                            if (!moved) {
                                 runOnUiThread(() -> Toast.makeText(
                                         GlesPreviewActivity.this,
-                                        "Stack could not be moved",
+                                        fromCrafting ? "Crafting stack could not be moved" : "Stack could not be moved",
                                         Toast.LENGTH_SHORT).show());
                             }
                         });
@@ -827,6 +875,17 @@ public final class GlesPreviewActivity extends Activity {
             if (terrain.moveInventoryToFirstCraftingSlot(inventorySlot)) {
                 craftingSink.accept(terrain.craftingState());
             }
+        }
+
+        boolean moveCraftingToInventory(int gridSlot, int inventorySlot) {
+            if (terrain == null || gridSlot < 0
+                    || gridSlot >= NativeTerrainBridge.CRAFTING_GRID_SLOTS
+                    || inventorySlot < 0 || inventorySlot >= NativeTerrainBridge.INVENTORY_SLOTS) {
+                return false;
+            }
+            if (!terrain.moveCraftingToInventory(gridSlot, inventorySlot)) return false;
+            craftingSink.accept(terrain.craftingState());
+            return true;
         }
 
         boolean moveInventoryToCrafting(int inventorySlot, int gridSlot) {
