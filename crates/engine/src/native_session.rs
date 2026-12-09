@@ -1357,6 +1357,44 @@ mod tests {
     }
 
     #[test]
+    fn crafting_grid_selection_moves_stack_back_to_inventory_on_next_tap() {
+        let mut native = NativeTerrainSession::new(56);
+        let key = ContentKey::new("rustoria:log").unwrap();
+        let mut slots = std::array::from_fn(|_| None);
+        slots[0] = Some(CraftingStack {
+            item: key,
+            count: 4,
+        });
+        let inventory = ContentInventory::from_snapshot(slots, 0, &native.content.items).unwrap();
+        native
+            .gameplay
+            .session_mut()
+            .restore_content_inventory(inventory);
+
+        assert!(native.move_inventory_to_crafting(0, 0, 4));
+        assert_eq!(native.crafting_state()[1], 4);
+        assert!(native.select_crafting_slot(0));
+        assert_eq!(native.crafting_selection_slot(), 0);
+        assert_eq!(native.tap_inventory_slot(1), -1);
+        assert_eq!(native.crafting_selection_slot(), -1);
+        assert_eq!(native.crafting_state()[1], 0);
+        let inventory = native
+            .gameplay
+            .session()
+            .content_inventory()
+            .expect("content inventory remains authoritative");
+        assert_eq!(inventory.slot(1).unwrap().count, 4);
+    }
+
+    #[test]
+    fn crafting_grid_selection_rejects_empty_and_out_of_range_cells() {
+        let mut native = NativeTerrainSession::new(57);
+        assert!(!native.select_crafting_slot(0));
+        assert!(!native.select_crafting_slot(CRAFTING_GRID_SLOTS));
+        assert_eq!(native.crafting_selection_slot(), -1);
+    }
+
+    #[test]
     fn records_valid_rendered_frame_intervals_and_ignores_invalid_ones() {
         let mut session = NativeTerrainSession::new(9);
         assert!(session.record_frame_interval_ns(16_666_667));
