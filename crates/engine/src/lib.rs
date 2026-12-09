@@ -1752,6 +1752,134 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerR
         .unwrap_or(std::ptr::null_mut())
 }
 
+/// Builds world-space villager vertices directly into a caller-owned direct buffer.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildVillagerModelRenderBatch(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    vertex_output: JObject,
+) -> jintArray {
+    if vertex_output.is_null() {
+        return std::ptr::null_mut();
+    }
+    let output = JByteBuffer::from(vertex_output);
+    if env.get_direct_buffer_capacity(&output).unwrap_or(0)
+        < rustoria_renderer::MAX_VILLAGER_MODEL_BATCH_BYTES as jlong
+    {
+        return std::ptr::null_mut();
+    }
+    let Ok(address) = env.get_direct_buffer_address(&output) else {
+        return std::ptr::null_mut();
+    };
+    if address.is_null() {
+        return std::ptr::null_mut();
+    }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
+    let Some(batch) = session.villager_model_render_batch() else {
+        return std::ptr::null_mut();
+    };
+    if batch.vertices.len() > rustoria_renderer::MAX_VILLAGER_MODEL_BATCH_BYTES {
+        return std::ptr::null_mut();
+    }
+    // SAFETY: the direct buffer capacity was checked against the maximum bounded output size.
+    unsafe {
+        std::ptr::copy_nonoverlapping(
+            batch.vertices.as_ptr(),
+            address.cast::<u8>(),
+            batch.vertices.len(),
+        );
+    }
+    let result = [batch.vertex_count as jint];
+    match env.new_int_array(1) {
+        Ok(array) => {
+            if env.set_int_array_region(&array, 0, &result).is_ok() {
+                array.into_raw()
+            } else {
+                std::ptr::null_mut()
+            }
+        }
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// Compiles the solid-color villager model program on the current GLES thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateVillagerModelProgram(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jintArray {
+    let Some(program) = rustoria_renderer::gles::create_villager_model_program() else {
+        return std::ptr::null_mut();
+    };
+    match env.new_int_array(program.len() as jint) {
+        Ok(array) => {
+            if env.set_int_array_region(&array, 0, &program).is_ok() {
+                array.into_raw()
+            } else {
+                let _ = rustoria_renderer::gles::delete_terrain_program(program[0]);
+                std::ptr::null_mut()
+            }
+        }
+        Err(_) => {
+            let _ = rustoria_renderer::gles::delete_terrain_program(program[0]);
+            std::ptr::null_mut()
+        }
+    }
+}
+
+/// Draws a bounded solid-color villager model vertex buffer on the owning GLES thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawVillagerModels(
+    mut env: JNIEnv,
+    _class: JClass,
+    program: jint,
+    position_location: jint,
+    color_location: jint,
+    matrix_location: jint,
+    matrix_array: JFloatArray,
+    vertex_buffer: jint,
+    vertex_count: jint,
+) -> jint {
+    if matrix_array.is_null()
+        || vertex_count < 0
+        || vertex_count as usize > rustoria_renderer::MAX_VILLAGER_MODEL_BATCH_VERTICES
+        || env.get_array_length(&matrix_array).unwrap_or(0) < 16
+    {
+        return -1;
+    }
+    if vertex_count == 0 {
+        return 0;
+    }
+    let mut matrix = [0.0_f32; 16];
+    if env
+        .get_float_array_region(&matrix_array, 0, &mut matrix)
+        .is_err()
+    {
+        return -1;
+    }
+    match rustoria_renderer::gles::draw_villager_models(
+        program,
+        position_location,
+        color_location,
+        matrix_location,
+        &matrix,
+        vertex_buffer,
+        vertex_count as usize,
+    ) {
+        Some(draw_calls) => draw_calls as jint,
+        None => -1,
+    }
+}
+
 /// Executes one bounded Rust-owned villager interaction.
 #[cfg(target_os = "android")]
 #[no_mangle]
