@@ -228,7 +228,7 @@ impl DroppedItemManager {
         for _ in 0..count {
             if offset
                 .checked_add(ENTRY_FIXED)
-                .is_none_or(|end| end > checksum_at)
+                .map_or(true, |end| end > checksum_at)
             {
                 return Err(DroppedItemError::InvalidLength);
             }
