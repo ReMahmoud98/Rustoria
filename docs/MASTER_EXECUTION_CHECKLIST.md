@@ -908,3 +908,11 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added coverage for all 18 frozen presentation identities, including 16×16 tile dimensions, atlas bounds, and invalid index rejection.
 - [ ] Consume these resolved regions in the dropped-item vertex stream, then upload/bind the atlas through the Rust-owned GLES2 path. The current dropped-item renderer still uses its placeholder color attribute; this bridge does not claim textured rendering.
 - Implementation commit `8e7aceb88d7b0841d36274f419d9302b18b24e13` first required a formatting-only follow-up (`723707740c9adbbe479221456979ea820d695f07`); CI then exposed an incorrect out-of-range test index (19 is a valid registered item), corrected to 24 in `7ca7f833cbb634c1552ea3e00d924e0a964019eb`. Validation for the corrected head is pending. No APK or device visual test was run.
+
+
+## Texel-centered atlas UV contract — 2026-12-09
+
+- [x] Added `AtlasRegion::uv_corners` returning normalized top-left, top-right, bottom-right, bottom-left coordinates inset by half a texel. This avoids edge sampling from neighboring tiles when linear filtering is used.
+- [x] Added a regression test checking the four corners remain within the registered region.
+- [ ] The GLES dropped-item path still uses position + RGB placeholder vertices. The UV helper is not yet consumed by a textured vertex stream or sampler; texture upload, binding, and context-loss ownership remain pending.
+- Validation: prior atlas lookup bridge CI run `48293163620` passed; validation of this new commit is pending.
