@@ -505,11 +505,17 @@ mod tests {
             }
         );
         assert_eq!(
-            registry.atlas_region(&key("rustoria:dirt")).unwrap().uv_max(),
+            registry
+                .atlas_region(&key("rustoria:dirt"))
+                .unwrap()
+                .uv_max(),
             [0.0625, 0.0625]
         );
         assert_eq!(
-            registry.atlas_region(&key("rustoria:stone")).unwrap().uv_min(),
+            registry
+                .atlas_region(&key("rustoria:stone"))
+                .unwrap()
+                .uv_min(),
             [0.0625, 0.0]
         );
     }
