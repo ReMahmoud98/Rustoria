@@ -192,6 +192,11 @@ pub fn plan_village_region(
     }
     let region_origin_x = region_x.checked_mul(STRUCTURE_REGION_BLOCKS)?;
     let region_origin_z = region_z.checked_mul(STRUCTURE_REGION_BLOCKS)?;
+    if region_origin_x.unsigned_abs() > 30_000_000
+        || region_origin_z.unsigned_abs() > 30_000_000
+    {
+        return None;
+    }
     let seed = mix64(
         world_seed
             ^ (region_x as u64).rotate_left(13)
@@ -220,14 +225,14 @@ pub fn plan_village_region(
         let row = index / 5;
         let jitter_x = (index_seed & 3) as i64;
         let jitter_z = ((index_seed >> 8) & 3) as i64;
-        let origin_x = region_origin_x + 8 + column as i64 * 22 + jitter_x;
-        let origin_z = region_origin_z + 8 + row as i64 * 27 + jitter_z;
+        let origin_x = region_origin_x.checked_add(8 + column as i64 * 22 + jitter_x)?;
+        let origin_z = region_origin_z.checked_add(8 + row as i64 * 27 + jitter_z)?;
         let width = 9 + (index_seed >> 16) as u8 % 5;
         let depth = 9 + (index_seed >> 24) as u8 % 5;
         let profession = if definition.has_farms && index == 0 {
             Profession::Farmer
         } else {
-            professions[(index_seed as usize) % professions.len()].profession
+            professions[(index_seed % professions.len() as u64) as usize].profession
         };
         let job_site = registry.profession(profession)?.job_site.clone();
         let center_x = origin_x as f32 + f32::from(width) * 0.5;
@@ -257,7 +262,7 @@ pub fn plan_village_region(
         let appearance = if appearances.is_empty() {
             None
         } else {
-            Some(appearances[(index_seed as usize) % appearances.len()].clone())
+            Some(appearances[(index_seed % appearances.len() as u64) as usize].clone())
         };
         villagers.push(VillageVillagerSpawn {
             profession: building.profession,
