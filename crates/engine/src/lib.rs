@@ -1587,6 +1587,28 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSplitInve
 }
 
 /// Moves an inventory stack into the first available crafting cell using Rust slot/count policy.
+/// Moves an entire inventory stack into a chosen crafting cell using Rust-owned counts.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryToCraftingAll(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    inventory_slot: jint,
+    grid_slot: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if inventory_slot < 0 || grid_slot < 0 {
+        return 0;
+    }
+    session.move_inventory_to_crafting_all(inventory_slot as usize, grid_slot as usize) as jint
+}
+
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInventoryToFirstCraftingSlot(
