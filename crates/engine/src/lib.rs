@@ -1732,6 +1732,26 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingS
     session.crafting_selection_slot()
 }
 
+/// Returns a bounded checksummed snapshot of registered villager presentation data.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerRenderSnapshot(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jni::sys::jbyteArray {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
+    let snapshot = session.villager_render_snapshot();
+    env.byte_array_from_slice(&snapshot)
+        .map(|array| array.into_raw())
+        .unwrap_or(std::ptr::null_mut())
+}
+
 /// Executes one bounded Rust-owned villager interaction.
 #[cfg(target_os = "android")]
 #[no_mangle]
