@@ -2524,6 +2524,53 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCameraMat
     env.set_float_array_region(&output, 0, &matrix).is_ok() as jboolean
 }
 
+/// Builds a bounded CPU item mesh directly into caller-owned direct buffers.
+/// Result: [vertex_count, range_count, accepted, culled, invalid].
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDroppedItemRenderBatch(
+    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
+    matrix_array: JFloatArray, vertex_output: JObject, range_output: JObject,
+) -> jintArray {
+    use rustoria_renderer::{build_dropped_item_render_batch, decode_dropped_item_records,
+        MAX_DROPPED_ITEM_VERTEX_BYTES, MAX_DROPPED_ITEM_RECORDS};
+    const RANGE_BYTES: usize = 12;
+    if matrix_array.is_null() || vertex_output.is_null() || range_output.is_null()
+        || env.get_array_length(&matrix_array).unwrap_or(0) < 16 { return std::ptr::null_mut(); }
+    let vertex_buffer = JByteBuffer::from(vertex_output);
+    let range_buffer = JByteBuffer::from(range_output);
+    if env.get_direct_buffer_capacity(&vertex_buffer).unwrap_or(0) < MAX_DROPPED_ITEM_VERTEX_BYTES as jlong
+        || env.get_direct_buffer_capacity(&range_buffer).unwrap_or(0) < (MAX_DROPPED_ITEM_RECORDS * RANGE_BYTES) as jlong
+    { return std::ptr::null_mut(); }
+    let Ok(vertex_address) = env.get_direct_buffer_address(&vertex_buffer) else { return std::ptr::null_mut(); };
+    let Ok(range_address) = env.get_direct_buffer_address(&range_buffer) else { return std::ptr::null_mut(); };
+    if vertex_address.is_null() || range_address.is_null() { return std::ptr::null_mut(); }
+    let mut matrix = [0.0_f32; 16];
+    if env.get_float_array_region(&matrix_array, 0, &mut matrix).is_err() { return std::ptr::null_mut(); }
+    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
+    let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    let snapshot = session.dropped_item_render_snapshot();
+    let Some(instances) = decode_dropped_item_records(&snapshot) else { return std::ptr::null_mut(); };
+    let Some(batch) = build_dropped_item_render_batch(&instances, &matrix) else { return std::ptr::null_mut(); };
+    // SAFETY: both direct buffers were checked for the maximum bounded output size.
+    unsafe {
+        std::ptr::copy_nonoverlapping(batch.vertices.as_ptr(), vertex_address.cast::<u8>(), batch.vertices.len());
+        let mut cursor = range_address.cast::<u8>();
+        for range in &batch.ranges {
+            std::ptr::copy_nonoverlapping(range.chunk_x.to_ne_bytes().as_ptr(), cursor, 4); cursor = cursor.add(4);
+            std::ptr::copy_nonoverlapping(range.chunk_z.to_ne_bytes().as_ptr(), cursor, 4); cursor = cursor.add(4);
+            std::ptr::copy_nonoverlapping(range.first_vertex.to_ne_bytes().as_ptr(), cursor, 2); cursor = cursor.add(2);
+            std::ptr::copy_nonoverlapping(range.vertex_count.to_ne_bytes().as_ptr(), cursor, 2); cursor = cursor.add(2);
+        }
+    }
+    let result = [batch.vertex_count() as jint, batch.ranges.len() as jint,
+        batch.stats.accepted as jint, batch.stats.culled as jint, batch.stats.invalid as jint];
+    match env.new_int_array(result.len() as jint) {
+        Ok(array) => if env.set_int_array_region(&array, 0, &result).is_ok() { array.into_raw() } else { std::ptr::null_mut() },
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
 /// Compiles and links the built-in terrain GLES2 program on the current GL thread.
 #[cfg(target_os = "android")]
 #[no_mangle]
