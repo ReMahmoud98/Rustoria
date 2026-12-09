@@ -448,3 +448,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added regression coverage for v1 envelope compatibility, v2 bundle round-trip, committed-world restoration of dropped stacks, creature-drop rollback on capacity exhaustion, physics settling, successful pickup, and inventory-full pickup retention.
 - The Rust renderer does not yet draw dropped-item stacks. The next renderer task is a bounded, stable-key render snapshot and draw path; no item-rendering integration is claimed.
 - Validation workflow [48270519248](https://github.com/ReMahmoud98/Rustoria/actions/runs/48270519248) completed successfully on source commit `ee03ee8ee73f0a98e256d19511dfecc40aae0d81`. Passed: rustfmt, workspace check, Clippy with warnings denied, and all workspace tests (563 passed across non-empty targets: 49 content-registry, 95 world, 116 gameplay, 56 engine, and 247 renderer). Android storage transaction JVM tests and DocumentsProvider instrumentation-source compilation passed. Android ARMv7 and x86_64 native builds and JNI/ELF export verification passed. APK packaging was skipped by workflow configuration; no APK or physical-device acceptance is claimed.
+
+
+## Inventory drag-to-move adapter — 2026-12-09
+
+- Added an Android-native drag capture adapter for inventory cells. It sends source/destination slot indices to the existing Rust `move_inventory_stack` transaction; Java does not inspect stack contents or mutate inventory.
+- Existing tap-to-swap and repeat-tap split-half operations remain Rust-owned. A failed drag move now produces basic user-visible feedback.
+- Dragging into crafting cells and crafting-to-inventory targeting remain open.
+- CI run [48271986465](https://github.com/ReMahmoud98/Rustoria/actions/runs/48271986465) passed on source commit `2ec37d382671e8600d990895921bfffd537dd83c`: rustfmt, workspace check, Clippy, all workspace tests, Android JVM storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export verification. APK packaging and physical-device UI acceptance were skipped.
