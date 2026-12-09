@@ -650,6 +650,22 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeSplitInventoryStackToFirstEmptySlot(requireHandle(), sourceSlot) == 1;
     }
 
+    /** Forwards one inventory tap; Rust owns selection, swap, and split intent. */
+    public synchronized int tapInventorySlot(int slot) {
+        requireOwnerThread();
+        return nativeTapInventorySlot(requireHandle(), slot);
+    }
+
+    public synchronized void clearInventorySelection() {
+        requireOwnerThread();
+        nativeClearInventorySelection(requireHandle());
+    }
+
+    public synchronized int inventorySelectionSlot() {
+        requireOwnerThread();
+        return nativeInventorySelectionSlot(requireHandle());
+    }
+
     public synchronized boolean returnCraftingSlot(int gridSlot) {
         requireOwnerThread();
         return nativeReturnCraftingSlot(requireHandle(), gridSlot) == 1;
