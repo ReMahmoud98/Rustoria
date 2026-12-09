@@ -365,7 +365,7 @@ public final class GlesPreviewActivity extends Activity {
                     return true;
                 });
                 cell.setOnClickListener(view -> surface.queueEvent(() -> {
-                    if (renderer != null) renderer.returnCraftingSlot(gridSlot);
+                    if (renderer != null) renderer.tapCraftingSlot(gridSlot);
                 }));
             }
         }
@@ -600,9 +600,12 @@ public final class GlesPreviewActivity extends Activity {
                 || state.length < 2 * NativeTerrainBridge.CRAFTING_GRID_SLOTS + 2) return;
         String[] labels = NativeTerrainBridge.formatCraftingLabels(state);
         boolean outputAvailable = NativeTerrainBridge.craftingOutputAvailable(state);
+        int selectedCraftingSlot = renderer == null ? -1 : renderer.craftingSelectionSlot();
         runOnUiThread(() -> {
             for (int slot = 0; slot < NativeTerrainBridge.CRAFTING_GRID_SLOTS; slot++) {
                 craftingViews[slot].setText(labels[slot]);
+                craftingViews[slot].setBackground(slot == selectedCraftingSlot
+                        ? inventorySelectionBackground() : controlBackground());
             }
             craftingOutput.setText(labels[NativeTerrainBridge.CRAFTING_GRID_SLOTS]);
             craftingOutput.setAlpha(outputAvailable ? 1f : 0.55f);
@@ -862,11 +865,27 @@ public final class GlesPreviewActivity extends Activity {
         }
 
         int tapInventorySlot(int slot) {
-            return terrain == null ? -1 : terrain.tapInventorySlot(slot);
+            if (terrain == null) return -1;
+            int selected = terrain.tapInventorySlot(slot);
+            craftingSink.accept(terrain.craftingState());
+            return selected;
         }
 
         int inventorySelectionSlot() {
             return terrain == null ? -1 : terrain.inventorySelectionSlot();
+        }
+
+        boolean tapCraftingSlot(int slot) {
+            if (terrain == null || slot < 0 || slot >= NativeTerrainBridge.CRAFTING_GRID_SLOTS) {
+                return false;
+            }
+            boolean accepted = terrain.tapCraftingSlot(slot);
+            craftingSink.accept(terrain.craftingState());
+            return accepted;
+        }
+
+        int craftingSelectionSlot() {
+            return terrain == null ? -1 : terrain.craftingSelectionSlot();
         }
 
         void clearInventorySelection() {
