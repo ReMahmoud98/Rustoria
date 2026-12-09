@@ -649,6 +649,97 @@ mod village_plan_tests {
         }
     }
 
+    fn world_with_village_chunks() -> rustoria_world::World {
+        let mut world = rustoria_world::World::new();
+        for x in 0..8 {
+            for z in 0..8 {
+                world.insert_chunk(rustoria_world::Chunk::new(ChunkPosition { x, z }));
+            }
+        }
+        world
+    }
+
+    #[test]
+    fn village_stamp_builds_houses_roads_and_gathering_well() {
+        let registry = base_game_village_registry();
+        let plan = plan_village_region(
+            &registry,
+            0x0A11_CE55,
+            0,
+            0,
+            VillageBiome::Plains,
+            StructureTerrainSite {
+                ground_y: 64,
+                suitable: true,
+            },
+        )
+        .unwrap();
+        let mut world = world_with_village_chunks();
+        let report = stamp_village_plan(&mut world, &plan).unwrap();
+        assert!(report.changed_blocks > 0);
+        assert_eq!(report.building_count, plan.buildings.len());
+        assert_eq!(report.villager_count, plan.villagers.len());
+        let first = &plan.buildings[0];
+        assert_eq!(
+            world.get_block(first.origin_x as i32, 64, first.origin_z as i32),
+            Some(Block::OAK_LOG)
+        );
+        assert_eq!(
+            world.get_block(first.origin_x as i32, 68, first.origin_z as i32),
+            Some(Block::STONE)
+        );
+        assert_eq!(
+            world.get_block(66, 65, 64),
+            Some(Block::STONE)
+        );
+    }
+
+    #[test]
+    fn village_stamp_preflights_chunks_and_obstructions_before_editing() {
+        let registry = base_game_village_registry();
+        let plan = plan_village_region(
+            &registry,
+            0x0A11_CE55,
+            0,
+            0,
+            VillageBiome::Plains,
+            StructureTerrainSite {
+                ground_y: 64,
+                suitable: true,
+            },
+        )
+        .unwrap();
+        let mut partial_world = rustoria_world::World::new();
+        partial_world.insert_chunk(rustoria_world::Chunk::new(ChunkPosition { x: 0, z: 0 }));
+        assert!(matches!(
+            stamp_village_plan(&mut partial_world, &plan),
+            Err(VillageStampError::MissingChunk { .. })
+        ));
+        let first = &plan.buildings[0];
+        assert_eq!(
+            partial_world.get_block(first.origin_x as i32, 64, first.origin_z as i32),
+            Some(Block::AIR)
+        );
+
+        let mut obstructed_world = world_with_village_chunks();
+        obstructed_world
+            .set_block_with_impact(
+                first.origin_x as i32,
+                65,
+                first.origin_z as i32,
+                Block::STONE,
+            )
+            .unwrap();
+        assert_eq!(
+            stamp_village_plan(&mut obstructed_world, &plan),
+            Err(VillageStampError::SiteObstructed)
+        );
+        assert_eq!(
+            obstructed_world.get_block(first.origin_x as i32, 64, first.origin_z as i32),
+            Some(Block::AIR)
+        );
+    }
+
     #[test]
     fn village_planner_rejects_unsuitable_sites_and_extreme_regions() {
         let registry = base_game_village_registry();
