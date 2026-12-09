@@ -52,9 +52,7 @@ pub fn encode_session_bundle(
 }
 
 /// Reads legacy player-only payloads, RSGS v1, and the current RSGS v2 envelope.
-pub fn decode_session_bundle(
-    bytes: &[u8],
-) -> Result<DecodedSessionBundle, EntitySaveError> {
+pub fn decode_session_bundle(bytes: &[u8]) -> Result<DecodedSessionBundle, EntitySaveError> {
     if bytes.get(..4) != Some(&MAGIC[..]) {
         return Ok((bytes.to_vec(), None, None));
     }
