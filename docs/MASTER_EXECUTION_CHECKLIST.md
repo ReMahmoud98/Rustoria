@@ -807,3 +807,12 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Keep crafting cells as destinations only; do not interpret a crafting-cell drag as an inventory source.
 - [ ] Add crafting-to-inventory destination targeting and partial-stack drag gestures.
 - [ ] Run one consolidated validation pass after the current interaction/rendering batch; APK and device UI acceptance remain separate.
+
+
+## Dropped-item renderer data feed — 2026-12-09
+
+- [x] Add an owner-thread immutable snapshot from the authoritative dropped-item manager, resolving stable item keys through the existing frozen/deterministic presentation registry.
+- [x] Expose a bounded JNI/Java little-endian record stream (24 bytes per item; 48-item maximum) without giving Java mutable gameplay ownership.
+- [ ] Build compact item-instance geometry and camera-relative transforms using the existing terrain coordinate contract.
+- [ ] Integrate bounded GPU allocation/upload, frustum culling, and GLES draw submission; acknowledge that stage only after it is visible in the live frame path.
+- Validation is intentionally deferred until the renderer integration batch is complete; no test or CI result is claimed by this increment.
