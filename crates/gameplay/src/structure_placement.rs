@@ -301,6 +301,7 @@ pub const MAX_VILLAGE_STAMP_EDITS: usize = 50_000;
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VillageStampError {
     InvalidPlan,
+    SiteObstructed,
     TooManyEdits,
     MissingChunk { position: ChunkPosition },
     Edit(GameplayWorldEditError),
@@ -325,13 +326,21 @@ pub fn stamp_village_plan(
         || plan.villagers.is_empty()
         || plan.villagers.len() > 64
         || plan.ground_y as usize + 5 >= CHUNK_HEIGHT
+        || plan.buildings.iter().any(|building| {
+            !(9..=13).contains(&building.width)
+                || !(9..=13).contains(&building.depth)
+                || building.origin_x < plan.origin_x
+                || building.origin_z < plan.origin_z
+                || building.origin_x + i64::from(building.width) > plan.origin_x + 128
+                || building.origin_z + i64::from(building.depth) > plan.origin_z + 128
+        })
     {
         return Err(VillageStampError::InvalidPlan);
     }
     let mut edits = BTreeMap::new();
     let ground = i64::from(plan.ground_y);
-    let gather_x = plan.gathering_point[0].round() as i64;
-    let gather_z = plan.gathering_point[2].round() as i64;
+    let gather_x = plan.origin_x + 64;
+    let gather_z = plan.origin_z + 64;
 
     // Dirt paths connect the central square to each house before building floors
     // and the landmark are added on top.
@@ -375,8 +384,8 @@ pub fn stamp_village_plan(
                 push_village_edit(&mut edits, x_end, y, z, Block::OAK_LOG)?;
             }
         }
-        let workstation_x = building.workstation[0].round() as i64;
-        let workstation_z = building.workstation[2].round() as i64;
+        let workstation_x = building.origin_x + i64::from(building.width) / 2;
+        let workstation_z = building.origin_z + i64::from(building.depth) - 2;
         push_village_edit(
             &mut edits,
             workstation_x,
@@ -416,6 +425,9 @@ pub fn stamp_village_plan(
                     z: z.div_euclid(CHUNK_WIDTH as i32),
                 },
             })?;
+        if y > plan.ground_y as usize && !previous.is_air() {
+            return Err(VillageStampError::SiteObstructed);
+        }
         prepared.push((x, y, z, block, previous));
     }
 
