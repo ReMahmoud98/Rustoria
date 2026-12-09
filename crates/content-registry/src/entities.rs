@@ -170,13 +170,15 @@ impl EntityRegistry {
 /// Builds the initial Java-1.10.2-era creature catalogue using Rustoria's
 /// stable keys and original implementation data. Values are gameplay starting
 /// points, not a claim of complete AI or visual parity.
+type CreatureRow = (&'static str, EntityClass, SpawnGroup, f32, f32, u16, f32, u16);
+
 pub fn register_base_game_entities(
     registry: &mut EntityRegistry,
 ) -> Result<(), EntityRegistryError> {
     use EntityClass::*;
     use SpawnGroup::*;
 
-    let creatures: &[(&str, EntityClass, SpawnGroup, f32, f32, u16, f32, u16)] = &[
+    let creatures: &[CreatureRow] = &[
         ("bat", Passive, Ambient, 0.5, 0.9, 6, 0.7, 0),
         ("blaze", Hostile, Monster, 0.6, 1.8, 20, 0.23, 6),
         ("cave_spider", Hostile, Monster, 0.7, 0.5, 12, 0.3, 2),
