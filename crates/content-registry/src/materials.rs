@@ -305,9 +305,8 @@ fn texture_seed(key: &str) -> u32 {
 }
 
 fn pixel_noise(seed: u32, x: u16, y: u16) -> u32 {
-    let mut value = seed
-        ^ u32::from(x).wrapping_mul(0x9E37_79B9)
-        ^ u32::from(y).wrapping_mul(0x85EB_CA6B);
+    let mut value =
+        seed ^ u32::from(x).wrapping_mul(0x9E37_79B9) ^ u32::from(y).wrapping_mul(0x85EB_CA6B);
     value ^= value >> 16;
     value = value.wrapping_mul(0x7FEB_352D);
     value ^= value >> 15;
@@ -324,37 +323,75 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
     } else if key.ends_with("block_grass_side") && y < 4 {
         [68, 151, 58]
     } else if key.ends_with("block_dirt") || (key.ends_with("block_grass_side") && y >= 4) {
-        if noise % 9 == 0 { [112, 76, 48] } else { [126, 86, 54] }
+        if noise % 9 == 0 {
+            [112, 76, 48]
+        } else {
+            [126, 86, 54]
+        }
     } else if key.ends_with("block_sand") {
-        if noise % 7 == 0 { [207, 181, 112] } else { [224, 199, 132] }
+        if noise % 7 == 0 {
+            [207, 181, 112]
+        } else {
+            [224, 199, 132]
+        }
     } else if key.ends_with("block_wood_side") {
         let grain = (x % 5 == 0) || (x % 7 == 1 && noise % 3 == 0);
-        if grain { [91, 57, 32] } else { [151, 103, 58] }
+        if grain {
+            [91, 57, 32]
+        } else {
+            [151, 103, 58]
+        }
     } else if key.ends_with("block_wood_top") {
         let dx = i32::from(x) - 7;
         let dy = i32::from(y) - 7;
         let ring = (dx * dx + dy * dy).isqrt() % 5;
-        if ring == 0 { [91, 57, 34] } else { [166, 119, 70] }
+        if ring == 0 {
+            [91, 57, 34]
+        } else {
+            [166, 119, 70]
+        }
     } else if key.ends_with("block_leaves") {
-        if noise % 6 == 0 { [0, 0, 0] } else if noise % 3 == 0 { [45, 112, 43] } else { [65, 137, 52] }
+        if noise % 6 == 0 {
+            [0, 0, 0]
+        } else if noise % 3 == 0 {
+            [45, 112, 43]
+        } else {
+            [65, 137, 52]
+        }
     } else if key.ends_with("block_coal_ore") {
-        if noise % 8 == 0 { [35, 35, 37] } else { [112, 112, 108] }
+        if noise % 8 == 0 {
+            [35, 35, 37]
+        } else {
+            [112, 112, 108]
+        }
     } else if key.ends_with("block_iron_ore") {
-        if noise % 9 == 0 { [174, 119, 91] } else { [128, 126, 120] }
+        if noise % 9 == 0 {
+            [174, 119, 91]
+        } else {
+            [128, 126, 120]
+        }
     } else if key.ends_with("block_bedrock") {
-        if noise % 4 == 0 { [49, 49, 53] } else { [78, 78, 82] }
+        if noise % 4 == 0 {
+            [49, 49, 53]
+        } else {
+            [78, 78, 82]
+        }
     } else if key.ends_with("item_wooden_pickaxe")
         || key.ends_with("item_stone_pickaxe")
         || key.ends_with("item_iron_pickaxe")
     {
-        let handle = (4..=13).contains(&x) && (3..=12).contains(&y)
+        let handle = (4..=13).contains(&x)
+            && (3..=12).contains(&y)
             && (i32::from(x) + i32::from(y) - 16).abs() <= 1;
-        let head = (2..=12).contains(&x) && (2..=5).contains(&y)
-            && (x <= 5 || y <= 3 || x >= 10);
+        let head = (2..=12).contains(&x) && (2..=5).contains(&y) && (x <= 5 || y <= 3 || x >= 10);
         if head {
-            if key.ends_with("wooden_pickaxe") { [139, 91, 48] }
-            else if key.ends_with("stone_pickaxe") { [139, 145, 150] }
-            else { [213, 187, 112] }
+            if key.ends_with("wooden_pickaxe") {
+                [139, 91, 48]
+            } else if key.ends_with("stone_pickaxe") {
+                [139, 145, 150]
+            } else {
+                [213, 187, 112]
+            }
         } else if handle {
             [103, 68, 39]
         } else {
@@ -363,24 +400,51 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
     } else if key.ends_with("item_apple") {
         let dx = i32::from(x) - 8;
         let dy = i32::from(y) - 10;
-        if (dx * dx) / 2 + dy * dy <= 27 { [196, 48, 42] }
-        else if (5..=10).contains(&x) && (2..=4).contains(&y) { [68, 137, 54] }
-        else if x == 8 && y == 5 { [92, 64, 35] }
-        else { [0, 0, 0] }
+        if (dx * dx) / 2 + dy * dy <= 27 {
+            [196, 48, 42]
+        } else if (5..=10).contains(&x) && (2..=4).contains(&y) {
+            [68, 137, 54]
+        } else if x == 8 && y == 5 {
+            [92, 64, 35]
+        } else {
+            [0, 0, 0]
+        }
     } else if key.ends_with("item_bread") {
         let dx = i32::from(x) - 8;
         let dy = i32::from(y) - 9;
         if dx * dx + dy * dy * 2 <= 43 {
-            if noise % 7 == 0 { [218, 177, 105] } else { [177, 119, 62] }
-        } else { [0, 0, 0] }
+            if noise % 7 == 0 {
+                [218, 177, 105]
+            } else {
+                [177, 119, 62]
+            }
+        } else {
+            [0, 0, 0]
+        }
     } else if key.ends_with("item_raw_beef") || key.ends_with("item_mutton") {
-        if noise % 5 == 0 { [224, 188, 164] } else { [151, 62, 59] }
+        if noise % 5 == 0 {
+            [224, 188, 164]
+        } else {
+            [151, 62, 59]
+        }
     } else if key.ends_with("item_leather") {
-        if noise % 6 == 0 { [111, 67, 39] } else { [155, 104, 62] }
+        if noise % 6 == 0 {
+            [111, 67, 39]
+        } else {
+            [155, 104, 62]
+        }
     } else if key.ends_with("item_wool") {
-        if noise % 4 == 0 { [205, 199, 180] } else { [235, 229, 210] }
+        if noise % 4 == 0 {
+            [205, 199, 180]
+        } else {
+            [235, 229, 210]
+        }
     } else if key.ends_with("item_rotten_flesh") {
-        if noise % 5 == 0 { [92, 102, 56] } else { [133, 76, 65] }
+        if noise % 5 == 0 {
+            [92, 102, 56]
+        } else {
+            [133, 76, 65]
+        }
     } else {
         let seed_color = texture_seed(key);
         [
@@ -391,7 +455,11 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
     };
     let adjust = |channel: i16| channel.saturating_add(shade).clamp(0, 255) as u8;
     let alpha = if key.ends_with("block_leaves") || key.starts_with("rustoria:item_") {
-        if rgb == [0, 0, 0] { 0 } else { 255 }
+        if rgb == [0, 0, 0] {
+            0
+        } else {
+            255
+        }
     } else {
         255
     };
@@ -431,14 +499,16 @@ mod tests {
         );
     }
 
-
     #[test]
     fn generated_base_atlas_is_deterministic_bounded_and_contains_transparency() {
         let mut registry = MaterialRegistry::new();
         register_base_materials(&mut registry).unwrap();
         let first = registry.build_rgba_atlas();
         let second = registry.build_rgba_atlas();
-        assert_eq!(first.len(), usize::from(ATLAS_PIXEL_WIDTH) * usize::from(ATLAS_PIXEL_HEIGHT) * 4);
+        assert_eq!(
+            first.len(),
+            usize::from(ATLAS_PIXEL_WIDTH) * usize::from(ATLAS_PIXEL_HEIGHT) * 4
+        );
         assert_eq!(first, second);
         assert!(first.chunks_exact(4).any(|pixel| pixel[3] == 0));
         assert!(registry.texture_count() <= MAX_ATLAS_TILES);
