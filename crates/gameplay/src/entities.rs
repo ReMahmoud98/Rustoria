@@ -6,6 +6,7 @@
 //! capped so low-memory devices never inherit an unbounded entity workload.
 
 use crate::{PlayerState, Vec3};
+use rustoria_content_registry::{ContentKey, EntityRegistry};
 use rustoria_world::{Difficulty, World, CHUNK_HEIGHT};
 
 pub const MAX_LIVE_ENTITIES: usize = 64;
@@ -212,6 +213,56 @@ impl EntityKind {
         }
     }
 
+    /// Resolves a stable built-in content key to the legacy runtime/save kind.
+    /// Save tags remain unchanged; this mapping is the bridge for registry-owned
+    /// spawn requests until all runtime archetype properties move to registry data.
+    pub fn from_content_key(key: &str) -> Option<Self> {
+        Some(match key {
+            "rustoria:cow" => Self::Cow,
+            "rustoria:sheep" => Self::Sheep,
+            "rustoria:zombie" => Self::Zombie,
+            "rustoria:bat" => Self::Bat,
+            "rustoria:blaze" => Self::Blaze,
+            "rustoria:cave_spider" => Self::CaveSpider,
+            "rustoria:chicken" => Self::Chicken,
+            "rustoria:creeper" => Self::Creeper,
+            "rustoria:donkey" => Self::Donkey,
+            "rustoria:elder_guardian" => Self::ElderGuardian,
+            "rustoria:enderman" => Self::Enderman,
+            "rustoria:endermite" => Self::Endermite,
+            "rustoria:ender_dragon" => Self::EnderDragon,
+            "rustoria:ghast" => Self::Ghast,
+            "rustoria:giant" => Self::Giant,
+            "rustoria:guardian" => Self::Guardian,
+            "rustoria:horse" => Self::Horse,
+            "rustoria:husk" => Self::Husk,
+            "rustoria:iron_golem" => Self::IronGolem,
+            "rustoria:magma_cube" => Self::MagmaCube,
+            "rustoria:mooshroom" => Self::Mooshroom,
+            "rustoria:mule" => Self::Mule,
+            "rustoria:ocelot" => Self::Ocelot,
+            "rustoria:pig" => Self::Pig,
+            "rustoria:rabbit" => Self::Rabbit,
+            "rustoria:shulker" => Self::Shulker,
+            "rustoria:silverfish" => Self::Silverfish,
+            "rustoria:skeleton" => Self::Skeleton,
+            "rustoria:skeleton_horse" => Self::SkeletonHorse,
+            "rustoria:slime" => Self::Slime,
+            "rustoria:snow_golem" => Self::SnowGolem,
+            "rustoria:spider" => Self::Spider,
+            "rustoria:squid" => Self::Squid,
+            "rustoria:stray" => Self::Stray,
+            "rustoria:villager" => Self::Villager,
+            "rustoria:witch" => Self::Witch,
+            "rustoria:wither" => Self::Wither,
+            "rustoria:wolf" => Self::Wolf,
+            "rustoria:zombie_horse" => Self::ZombieHorse,
+            "rustoria:zombie_pigman" => Self::ZombiePigman,
+            "rustoria:zombie_villager" => Self::ZombieVillager,
+            _ => return None,
+        })
+    }
+
     pub const fn is_hostile(self) -> bool {
         matches!(
             self,
@@ -348,6 +399,7 @@ pub enum EntitySpawnError {
     CapacityReached,
     InvalidPosition,
     InvalidIdSpace,
+    UnknownArchetype,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -598,6 +650,23 @@ impl EntityManager {
             simulation_tick,
             world_seed,
         })
+    }
+
+    /// Spawns a creature by its stable built-in registry key. Unknown or
+    /// non-runtime keys fail before consuming an entity ID. The existing
+    /// save-tag mapping remains the authoritative persisted identity.
+    pub fn spawn_registered(
+        &mut self,
+        registry: &EntityRegistry,
+        key: &ContentKey,
+        position: Vec3,
+    ) -> Result<EntityId, EntitySpawnError> {
+        if registry.entity(key).is_none() {
+            return Err(EntitySpawnError::UnknownArchetype);
+        }
+        let kind = EntityKind::from_content_key(key.as_str())
+            .ok_or(EntitySpawnError::UnknownArchetype)?;
+        self.spawn(kind, position)
     }
 
     pub fn spawn(
@@ -1105,6 +1174,85 @@ mod tests {
         assert_eq!(EntityKind::from_save_tag(1), Some(EntityKind::Cow));
         assert_eq!(EntityKind::from_save_tag(2), Some(EntityKind::Sheep));
         assert_eq!(EntityKind::from_save_tag(3), Some(EntityKind::Zombie));
+    }
+
+    #[test]
+    fn registry_keys_resolve_all_legacy_runtime_kinds_without_changing_save_tags() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let kinds = [
+            EntityKind::Cow,
+            EntityKind::Sheep,
+            EntityKind::Zombie,
+            EntityKind::Bat,
+            EntityKind::Blaze,
+            EntityKind::CaveSpider,
+            EntityKind::Chicken,
+            EntityKind::Creeper,
+            EntityKind::Donkey,
+            EntityKind::ElderGuardian,
+            EntityKind::Enderman,
+            EntityKind::Endermite,
+            EntityKind::EnderDragon,
+            EntityKind::Ghast,
+            EntityKind::Giant,
+            EntityKind::Guardian,
+            EntityKind::Horse,
+            EntityKind::Husk,
+            EntityKind::IronGolem,
+            EntityKind::MagmaCube,
+            EntityKind::Mooshroom,
+            EntityKind::Mule,
+            EntityKind::Ocelot,
+            EntityKind::Pig,
+            EntityKind::Rabbit,
+            EntityKind::Shulker,
+            EntityKind::Silverfish,
+            EntityKind::Skeleton,
+            EntityKind::SkeletonHorse,
+            EntityKind::Slime,
+            EntityKind::SnowGolem,
+            EntityKind::Spider,
+            EntityKind::Squid,
+            EntityKind::Stray,
+            EntityKind::Villager,
+            EntityKind::Witch,
+            EntityKind::Wither,
+            EntityKind::Wolf,
+            EntityKind::ZombieHorse,
+            EntityKind::ZombiePigman,
+            EntityKind::ZombieVillager,
+        ];
+        for kind in kinds {
+            let key = ContentKey::new(kind.content_key()).unwrap();
+            assert!(content.entities.entity(&key).is_some());
+            assert_eq!(EntityKind::from_content_key(kind.content_key()), Some(kind));
+            assert_eq!(
+                EntityKind::from_save_tag(kind.save_tag()),
+                Some(kind),
+                "registry mapping must not alter legacy save tags"
+            );
+        }
+        assert_eq!(EntityKind::from_content_key("example:custom_mob"), None);
+    }
+
+    #[test]
+    fn registry_spawn_rejects_unknown_keys_without_consuming_entity_ids() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut manager = EntityManager::new(13);
+        let unknown = ContentKey::new("rustoria:unregistered_mob").unwrap();
+        assert_eq!(
+            manager.spawn_registered(&content.entities, &unknown, Vec3::new(4.0, 1.0, 4.0)),
+            Err(EntitySpawnError::UnknownArchetype)
+        );
+        let zombie = ContentKey::new("rustoria:zombie").unwrap();
+        assert_eq!(
+            manager.spawn_registered(&content.entities, &zombie, Vec3::new(4.0, 1.0, 4.0)),
+            Ok(EntityId(1))
+        );
+        assert_eq!(
+            manager.snapshots().next().unwrap().kind,
+            EntityKind::Zombie
+        );
     }
 
     #[test]
