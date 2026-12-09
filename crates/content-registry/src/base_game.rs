@@ -559,7 +559,7 @@ mod catalogue_tests {
         let content = BaseGameContent::new();
         assert_eq!(content.villages.village_count(), 5);
         assert_eq!(content.villages.profession_count(), 13);
-        assert_eq!(content.villages.appearances().len(), 14);
+        assert_eq!(content.villages.appearances().len(), 21);
         assert_eq!(content.adventure.structure_count(), 8);
         assert_eq!(content.adventure.boss_count(), 4);
         assert_eq!(content.item_browser.len(), content.items.item_count());
@@ -675,6 +675,8 @@ impl BaseGameContent {
         for appearance in self.villages.appearances() {
             hash.write_u8(14);
             hash.write_u8(appearance.style as u8);
+            hash.write_u8(appearance.gender as u8);
+            hash.write_u8(appearance.age_group as u8);
             hash.write_u8(appearance.face_variant);
             hash.write_u8(appearance.outfit_variant);
             hash.write_u8(appearance.accent_palette);
