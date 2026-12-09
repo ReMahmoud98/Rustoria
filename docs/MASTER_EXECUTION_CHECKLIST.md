@@ -1133,3 +1133,12 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - Validation remains deferred to the end of the requested implementation batch; no test/CI success is claimed.
 
 - Implementation commit for this increment: `8d296786995e6a6f260dd9b0322e2d2780ff84d6`.
+
+
+## Bounded item-browser paging — 2026-12-09
+
+- [x] Added a paged search API for the built-in item catalogue, returning a stable borrowed window plus total match count, offset, and effective page size.
+- [x] Capped each page at 128 entries to keep touch UI memory and rendering work bounded; zero-sized requests normalize to one and out-of-range offsets return an empty page with the correct total.
+- [x] Preserved the existing full-search and recipe-navigation APIs for compatibility; this is a frontend-ready data API, not a completed Android catalogue screen.
+- [ ] Android category tabs, search input, item detail/recipe panels, and touch paging UI remain pending.
+- **Validation:** regression tests were added but tests/CI remain intentionally deferred until the current large batch is complete.
