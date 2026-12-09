@@ -1259,3 +1259,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] No villager interaction panel, entity targeting/list UI, or appearance-driven 3D renderer has been wired yet; the Java methods are callable bridge APIs only.
 - **Validation:** CI run [48376030863](https://github.com/ReMahmoud98/Rustoria/actions/runs/48376030863) completed successfully: Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and all required JNI/ELF exports passed. APK smoke job was skipped.
 - Validated code/workflow head: `f70b9b962edcf9d228f6a62d61d05a8e0ef6b87b`.
+
+
+## Villager presentation snapshot bridge — 2026-12-09
+
+- [x] Added a stable `RVSP` v1 binary snapshot with a bounded record count and checksum. Each 32-byte record contains entity ID, world position, packed appearance variants, profession, marriage status, activity, and relationship points.
+- [x] Added gameplay presentation snapshots sourced from the authoritative entity and villager managers; unregistered/non-villager entities are excluded.
+- [x] Exposed the snapshot through `NativeTerrainSession`, JNI byte-array return, and synchronized `NativeTerrainBridge.villagerRenderSnapshot()`.
+- [x] Added tests for header/version/count, record identity, and bounded record sizing; Android CI requires the JNI export.
+- [ ] Android has not yet decoded this record into a villager list or uploaded/drawn villager meshes. The bridge is a data contract, not a completed renderer/UI.
+- **Validation:** CI run [48376864502](https://github.com/ReMahmoud98/Rustoria/actions/runs/48376864502) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK smoke job was skipped.
+- Validated head: `b13fa0f74c4c18df39027d9fbbcd8c8491829ac2`.
