@@ -753,6 +753,10 @@ public final class GlesPreviewActivity extends Activity {
         private static final int OUTLINE_BUFFER_BYTES = NativeTerrainBridge.TARGET_OUTLINE_BYTES;
         private int outlineBufferId;
         private static final int DROPPED_ITEM_RANGE_BYTES = NativeTerrainBridge.DROPPED_ITEM_RANGE_BYTES;
+        private final ByteBuffer itemAtlasPixels = ByteBuffer.allocateDirect(
+                NativeTerrainBridge.ITEM_ATLAS_BYTES).order(ByteOrder.nativeOrder());
+        private int itemAtlasTexture;
+        private boolean itemAtlasBudgetReserved;
         private final ByteBuffer droppedItemVertices = ByteBuffer.allocateDirect(
                 NativeTerrainBridge.DROPPED_ITEM_VERTEX_BYTES).order(ByteOrder.nativeOrder());
         private final ByteBuffer droppedItemRanges = ByteBuffer.allocateDirect(
@@ -762,7 +766,8 @@ public final class GlesPreviewActivity extends Activity {
         private boolean droppedItemBudgetReserved;
         private boolean droppedItemBufferReady;
         private int droppedItemPositionLocation;
-        private int droppedItemColorLocation;
+        private int droppedItemUvLocation;
+        private int droppedItemAtlasLocation;
         private int droppedItemMatrixLocation;
         private int droppedItemChunkOffsetLocation;
         private NativeTerrainBridge terrain;
@@ -1050,6 +1055,8 @@ public final class GlesPreviewActivity extends Activity {
             chunks.clear();
             outlineBufferId = 0;
             droppedItemBuffer = 0;
+            itemAtlasTexture = 0;
+            itemAtlasBudgetReserved = false;
             droppedItemBudgetReserved = false;
             droppedItemBufferReady = false;
             retiredBufferCount = 0;
@@ -1094,6 +1101,11 @@ public final class GlesPreviewActivity extends Activity {
             chunks.clear();
             outlineBufferId = 0;
             droppedItemBuffer = 0;
+            if (itemAtlasTexture != 0) {
+                NativeTerrainBridge.deleteItemAtlasTexture(itemAtlasTexture);
+                itemAtlasTexture = 0;
+            }
+            itemAtlasBudgetReserved = false;
             droppedItemBudgetReserved = false;
             droppedItemBufferReady = false;
             droppedItemProgram = 0;
@@ -1117,9 +1129,10 @@ public final class GlesPreviewActivity extends Activity {
             int[] itemProgramInfo = NativeTerrainBridge.createDroppedItemProgram();
             droppedItemProgram = itemProgramInfo[0];
             droppedItemPositionLocation = itemProgramInfo[1];
-            droppedItemColorLocation = itemProgramInfo[2];
+            droppedItemUvLocation = itemProgramInfo[2];
             droppedItemMatrixLocation = itemProgramInfo[3];
             droppedItemChunkOffsetLocation = itemProgramInfo[4];
+            droppedItemAtlasLocation = itemProgramInfo[5];
         }
 
         @Override
@@ -1276,7 +1289,21 @@ public final class GlesPreviewActivity extends Activity {
                     outlineBufferId, outlineEnabled, blockX, blockY, blockZ);
             if (drawCalls < 0) return;
             drawCallsThisFrame = drawCalls;
-            if (droppedItemProgram != 0 && droppedItemBuffer == 0 && !droppedItemBudgetReserved) {
+            if (droppedItemProgram != 0 && itemAtlasTexture == 0 && !itemAtlasBudgetReserved) {
+                if (terrain.reserveGpuAuxiliaryBytes(NativeTerrainBridge.ITEM_ATLAS_BYTES)) {
+                    itemAtlasBudgetReserved = true;
+                    itemAtlasPixels.clear();
+                    if (NativeTerrainBridge.buildItemAtlas(itemAtlasPixels)) {
+                        itemAtlasTexture = NativeTerrainBridge.createItemAtlasTexture(itemAtlasPixels);
+                    }
+                    if (itemAtlasTexture == 0) {
+                        terrain.releaseGpuAuxiliaryBytes(NativeTerrainBridge.ITEM_ATLAS_BYTES);
+                        itemAtlasBudgetReserved = false;
+                    }
+                }
+            }
+            if (droppedItemProgram != 0 && itemAtlasTexture > 0
+                    && droppedItemBuffer == 0 && !droppedItemBudgetReserved) {
                 if (terrain.reserveGpuAuxiliaryBytes(NativeTerrainBridge.DROPPED_ITEM_VERTEX_BYTES)) {
                     droppedItemBudgetReserved = true;
                     int[] itemAllocation = NativeTerrainBridge.createArrayBuffer(
@@ -1294,8 +1321,8 @@ public final class GlesPreviewActivity extends Activity {
                     }
                 }
             }
-            if (droppedItemProgram != 0 && droppedItemBuffer != 0
-                    && droppedItemBudgetReserved && droppedItemBufferReady) {
+            if (droppedItemProgram != 0 && itemAtlasTexture > 0 && droppedItemBuffer != 0
+                    && itemAtlasBudgetReserved && droppedItemBudgetReserved && droppedItemBufferReady) {
                 droppedItemVertices.clear();
                 droppedItemRanges.clear();
                 int[] itemStats = terrain.buildDroppedItemRenderBatch(
@@ -1310,8 +1337,9 @@ public final class GlesPreviewActivity extends Activity {
                         droppedItemRanges.limit(itemRangeCount * DROPPED_ITEM_RANGE_BYTES);
                         int itemDrawCalls = NativeTerrainBridge.drawDroppedItems(
                                 droppedItemProgram, droppedItemPositionLocation,
-                                droppedItemColorLocation, droppedItemMatrixLocation,
-                                droppedItemChunkOffsetLocation, mvp, droppedItemBuffer,
+                                droppedItemUvLocation, droppedItemMatrixLocation,
+                                droppedItemChunkOffsetLocation, droppedItemAtlasLocation,
+                                itemAtlasTexture, mvp, droppedItemBuffer,
                                 itemVertexCount, droppedItemRanges, itemRangeCount);
                         if (itemDrawCalls < 0) return;
                         drawCallsThisFrame += itemDrawCalls;
