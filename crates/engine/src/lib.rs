@@ -1640,6 +1640,59 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSplitInve
     session.split_inventory_stack_to_first_empty_slot(source_slot as usize) as jint
 }
 
+/// Applies the Rust-owned two-tap inventory selection/swap/split policy.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTapInventorySlot(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    slot: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return -1;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return -1;
+    };
+    if slot < 0 {
+        return -1;
+    }
+    session.tap_inventory_slot(slot as usize)
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeClearInventorySelection(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return;
+    };
+    session.clear_inventory_selection();
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeInventorySelectionSlot(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return -1;
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return -1;
+    };
+    session.inventory_selection_slot()
+}
+
 /// Moves an inventory stack into the first available crafting cell using Rust slot/count policy.
 /// Moves an entire inventory stack into a chosen crafting cell using Rust-owned counts.
 #[cfg(target_os = "android")]
