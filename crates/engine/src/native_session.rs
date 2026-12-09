@@ -1148,6 +1148,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn dropped_item_render_snapshot_is_bounded_stable_and_little_endian() {
+        let mut native = NativeTerrainSession::new(41);
+        let item = ContentKey::new("rustoria:stick").unwrap();
+        let max_stack = native.content.items.item(&item).unwrap().max_stack;
+        native
+            .gameplay
+            .session_mut()
+            .dropped_items_mut()
+            .spawn_stack(item, 7, max_stack, [1.25, 2.5, -3.75], [0.0; 3])
+            .unwrap();
+
+        let snapshot = native.dropped_item_render_snapshot();
+        assert_eq!(snapshot.len(), 24);
+        assert_eq!(u64::from_le_bytes(snapshot[0..8].try_into().unwrap()), 1);
+        assert_eq!(u16::from_le_bytes(snapshot[8..10].try_into().unwrap()), 10);
+        assert_eq!(u16::from_le_bytes(snapshot[10..12].try_into().unwrap()), 7);
+        let position: [f32; 3] = std::array::from_fn(|index| {
+            let offset = 12 + index * 4;
+            f32::from_le_bytes(snapshot[offset..offset + 4].try_into().unwrap())
+        });
+        assert_eq!(position, [1.25, 2.5, -3.75]);
+    }
+
+    #[test]
     fn native_targeting_and_break_actions_use_the_authoritative_player_view() {
         let position = ChunkPosition { x: 0, z: 0 };
         let mut world = WorldSession::create(rustoria_world::WorldMetadata::default_for_seed(91));
