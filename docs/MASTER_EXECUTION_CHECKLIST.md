@@ -1089,3 +1089,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - **Scope note:** this is a partial runtime integration, not a claim that every creature has complete registry-driven AI. The existing EntityKind compatibility path and save format remain supported.
 - Implementation commits: `b18b5887cec35fa2a937ca0e7476016caef7a084`, `67261066f1c63e842876d33b9244659ae49f7180`, and `88461b3839237edae606dabb6f6dbd5cee405d62`.
 - CI for the implementation commits was still running when this note was authored; the final workflow result must be checked before marking this batch validated. APK packaging/device gameplay remain unclaimed.
+
+ 
+## Registry-driven natural spawns and bounded projectile simulation — 2026-12-09
+
+- [x] Added registry-aware natural spawning: only Animal/Monster/Ambient/Water spawn groups are eligible; Structure/None/Utility classes do not enter ambient spawning; difficulty, light, player distance, local density, loaded-chunk and deterministic-roll gates are applied before registry-backed spawn.
+- [x] Added a bounded projectile manager (128 live projectiles) backed by the existing projectile catalogue, with validated spawn requests, owner exclusion, finite position/velocity checks, fixed-step catch-up bounds, gravity, lifetime expiry, voxel collision, entity hit detection, and damage application.
+- [x] Added projectile snapshots, explicit impact events, and per-tick counters for updates, removals, entity hits, block hits, and total damage.
+- [ ] Projectile save/restore, item/weapon action wiring, splash effects, pearl teleport, fishing behavior, explosive terrain effects, and client rendering remain follow-up integration tasks. This implementation intentionally does not mutate terrain or apply area effects.
+- [ ] Registry AI policies, archetype-specific attack patterns, and maximum-health migration remain outstanding. Existing save v1 and legacy entity tags remain unchanged.
+- **Validation status:** tests and CI are intentionally deferred until this larger implementation batch is complete, per the current work cadence.

@@ -697,6 +697,80 @@ impl EntityManager {
     /// Spawns a creature by its stable built-in registry key. Unknown or
     /// non-runtime keys fail before consuming an entity ID. The existing
     /// save-tag mapping remains the authoritative persisted identity.
+    /// Attempts a deterministic natural spawn using the registered spawn
+    /// group and class. Structure-only, utility, and explicitly disabled
+    /// archetypes cannot leak into ambient world spawning.
+    pub fn try_spawn_registered_natural(
+        &mut self,
+        registry: &EntityRegistry,
+        key: &ContentKey,
+        position: Vec3,
+        player: PlayerState,
+        difficulty: Difficulty,
+        light_level: u8,
+        chunk_loaded: bool,
+    ) -> Result<Option<EntityId>, EntitySpawnError> {
+        if !valid_position(position) || !valid_position(player.position) {
+            return Err(EntitySpawnError::InvalidPosition);
+        }
+        let definition = registry
+            .entity(key)
+            .ok_or(EntitySpawnError::UnknownArchetype)?;
+        if !chunk_loaded || self.entities.len() >= MAX_LIVE_ENTITIES {
+            return Ok(None);
+        }
+        if !matches!(
+            definition.spawn_group,
+            rustoria_content_registry::SpawnGroup::Animal
+                | rustoria_content_registry::SpawnGroup::Monster
+                | rustoria_content_registry::SpawnGroup::Ambient
+                | rustoria_content_registry::SpawnGroup::Water
+        ) {
+            return Ok(None);
+        }
+        let hostile = matches!(
+            definition.class,
+            rustoria_content_registry::EntityClass::Hostile
+        );
+        if hostile {
+            if !difficulty.capabilities().hostile_mobs_spawn || light_level > 7 {
+                return Ok(None);
+            }
+        } else if light_level < 9 {
+            return Ok(None);
+        }
+        let dx = position.x - player.position.x;
+        let dz = position.z - player.position.z;
+        let distance_squared = dx * dx + dz * dz;
+        if !(MIN_NATURAL_SPAWN_DISTANCE.powi(2)..=MAX_NATURAL_SPAWN_DISTANCE.powi(2))
+            .contains(&distance_squared)
+        {
+            return Ok(None);
+        }
+        let kind = EntityKind::from_content_key(key.as_str())
+            .ok_or(EntitySpawnError::UnknownArchetype)?;
+        if self.entities.iter().any(|entity| {
+            entity.kind == kind
+                && (entity.position.x - position.x).powi(2)
+                    + (entity.position.z - position.z).powi(2)
+                    < 64.0
+        }) {
+            return Ok(None);
+        }
+        let position_hash = (position.x.floor() as i64 as u64)
+            ^ (position.z.floor() as i64 as u64).rotate_left(19)
+            ^ (position.y.floor() as i64 as u64).rotate_left(37);
+        let mut key_hash = 0xcbf2_9ce4_8422_2325_u64;
+        for byte in key.as_str().bytes() {
+            key_hash = (key_hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01B3);
+        }
+        let roll = mix64(self.world_seed ^ self.simulation_tick ^ position_hash ^ key_hash);
+        if roll & 3 != 0 {
+            return Ok(None);
+        }
+        self.spawn_registered(registry, key, position).map(Some)
+    }
+
     pub fn spawn_registered(
         &mut self,
         registry: &EntityRegistry,
