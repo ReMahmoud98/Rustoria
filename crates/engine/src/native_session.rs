@@ -40,10 +40,9 @@ const VILLAGER_RENDER_VERSION: u16 = 1;
 const VILLAGER_RENDER_HEADER_BYTES: usize = 8;
 const VILLAGER_RENDER_RECORD_BYTES: usize = 32;
 const VILLAGER_RENDER_TRAILER_BYTES: usize = 8;
-pub const MAX_VILLAGER_RENDER_SNAPSHOT_BYTES: usize =
-    VILLAGER_RENDER_HEADER_BYTES
-        + rustoria_gameplay::MAX_VILLAGER_AGENTS * VILLAGER_RENDER_RECORD_BYTES
-        + VILLAGER_RENDER_TRAILER_BYTES;
+pub const MAX_VILLAGER_RENDER_SNAPSHOT_BYTES: usize = VILLAGER_RENDER_HEADER_BYTES
+    + rustoria_gameplay::MAX_VILLAGER_AGENTS * VILLAGER_RENDER_RECORD_BYTES
+    + VILLAGER_RENDER_TRAILER_BYTES;
 pub use rustoria_renderer::{
     GpuMemoryBudget, GpuMemoryStats, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS,
     MAX_RETIRED_GPU_BUFFERS,
@@ -1056,7 +1055,11 @@ impl NativeTerrainSession {
         bytes.extend_from_slice(&(snapshots.len() as u16).to_le_bytes());
         for snapshot in snapshots {
             bytes.extend_from_slice(&snapshot.entity.0.to_le_bytes());
-            for coordinate in [snapshot.position.x, snapshot.position.y, snapshot.position.z] {
+            for coordinate in [
+                snapshot.position.x,
+                snapshot.position.y,
+                snapshot.position.z,
+            ] {
                 bytes.extend_from_slice(&coordinate.to_le_bytes());
             }
             let appearance = snapshot
@@ -1510,10 +1513,15 @@ mod tests {
         let render_snapshot = native.villager_render_snapshot();
         assert_eq!(
             render_snapshot.len(),
-            VILLAGER_RENDER_HEADER_BYTES + VILLAGER_RENDER_RECORD_BYTES + VILLAGER_RENDER_TRAILER_BYTES
+            VILLAGER_RENDER_HEADER_BYTES
+                + VILLAGER_RENDER_RECORD_BYTES
+                + VILLAGER_RENDER_TRAILER_BYTES
         );
         assert_eq!(&render_snapshot[..4], b"RVSP");
-        assert_eq!(u16::from_le_bytes([render_snapshot[6], render_snapshot[7]]), 1);
+        assert_eq!(
+            u16::from_le_bytes([render_snapshot[6], render_snapshot[7]]),
+            1
+        );
         assert_eq!(
             u64::from_le_bytes(render_snapshot[8..16].try_into().unwrap()),
             id.0
