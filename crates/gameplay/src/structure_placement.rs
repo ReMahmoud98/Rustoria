@@ -421,3 +421,89 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
         height: height + 1,
     })
 }
+
+
+#[cfg(test)]
+mod village_plan_tests {
+    use super::*;
+    use rustoria_content_registry::villages::base_game_village_registry;
+
+    #[test]
+    fn village_layout_and_population_are_deterministic_and_bounded() {
+        let registry = base_game_village_registry();
+        let site = StructureTerrainSite {
+            ground_y: 64,
+            suitable: true,
+        };
+        let first = plan_village_region(
+            &registry,
+            0xA11C_E55,
+            3,
+            -2,
+            VillageBiome::Plains,
+            site,
+        )
+        .unwrap();
+        let second = plan_village_region(
+            &registry,
+            0xA11C_E55,
+            3,
+            -2,
+            VillageBiome::Plains,
+            site,
+        )
+        .unwrap();
+        assert_eq!(first, second);
+        let definition = registry.village(VillageBiome::Plains).unwrap();
+        assert!((usize::from(definition.min_buildings)..=usize::from(definition.max_buildings))
+            .contains(&first.buildings.len()));
+        assert!((usize::from(definition.min_villagers)..=usize::from(definition.max_villagers))
+            .contains(&first.villagers.len()));
+        assert!(first.buildings.iter().all(|building| {
+            (9..=13).contains(&building.width) && (9..=13).contains(&building.depth)
+        }));
+        assert!(first.villagers.iter().all(|villager| {
+            villager.appearance.is_some()
+                && villager.home[1] == 65.0
+                && villager.gathering_point == first.gathering_point
+        }));
+        for (index, building) in first.buildings.iter().enumerate() {
+            for other in first.buildings.iter().skip(index + 1) {
+                let separated = building.origin_x + i64::from(building.width) <= other.origin_x
+                    || other.origin_x + i64::from(other.width) <= building.origin_x
+                    || building.origin_z + i64::from(building.depth) <= other.origin_z
+                    || other.origin_z + i64::from(other.depth) <= building.origin_z;
+                assert!(separated);
+            }
+        }
+    }
+
+    #[test]
+    fn village_planner_rejects_unsuitable_sites_and_extreme_regions() {
+        let registry = base_game_village_registry();
+        assert!(plan_village_region(
+            &registry,
+            5,
+            0,
+            0,
+            VillageBiome::Plains,
+            StructureTerrainSite {
+                ground_y: 64,
+                suitable: false,
+            },
+        )
+        .is_none());
+        assert!(plan_village_region(
+            &registry,
+            5,
+            i64::MAX,
+            0,
+            VillageBiome::Plains,
+            StructureTerrainSite {
+                ground_y: 64,
+                suitable: true,
+            },
+        )
+        .is_none());
+    }
+}
