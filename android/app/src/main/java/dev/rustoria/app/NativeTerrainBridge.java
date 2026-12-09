@@ -686,6 +686,18 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeInventorySelectionSlot(requireHandle());
     }
 
+    /** Forwards one crafting-cell tap; Rust owns source selection and stack transfer. */
+    public synchronized boolean tapCraftingSlot(int gridSlot) {
+        requireOwnerThread();
+        return nativeTapCraftingSlot(requireHandle(), gridSlot) == 1;
+    }
+
+    /** Returns the selected crafting source cell, or -1 when none is selected. */
+    public synchronized int craftingSelectionSlot() {
+        requireOwnerThread();
+        return nativeCraftingSelectionSlot(requireHandle());
+    }
+
     public synchronized boolean returnCraftingSlot(int gridSlot) {
         requireOwnerThread();
         return nativeReturnCraftingSlot(requireHandle(), gridSlot) == 1;
@@ -854,6 +866,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int nativeTapInventorySlot(long handle, int slot);
     private static native void nativeClearInventorySelection(long handle);
     private static native int nativeInventorySelectionSlot(long handle);
+    private static native int nativeTapCraftingSlot(long handle, int gridSlot);
+    private static native int nativeCraftingSelectionSlot(long handle);
     private static native int nativeReturnCraftingSlot(long handle, int gridSlot);
     private static native int nativeMoveCraftingToInventory(long handle, int gridSlot, int inventorySlot);
     private static native int nativeReturnAllCrafting(long handle);
