@@ -211,3 +211,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Regression coverage was added for mining progress, tool wear/breakage, and durability save round-trips. Validation remains deferred; no test or CI result is claimed.
 - The JNI gameplay-frame buffer carries normalized mining progress and all 27 durability values to Android; the HUD now appends live durability and progress percentages to the corresponding item labels.
 - Durable tools are kept out of the temporary crafting grid because that grid intentionally stores recipe item/count pairs only; rejecting this transfer prevents accidental durability loss.
+
+
+## World dropped-item rendering boundary — 2026-12-09
+
+- The authoritative world-item owner is Rust gameplay: `GameSession::dropped_items()` exposes bounded stable IDs, content keys, counts, positions, and velocities.
+- Item identity must remain a stable content key until the renderer resolves the registered presentation index. Do not introduce transient Java-side item IDs or duplicate inventory ownership.
+- Physics, collision, expiry, pickup eligibility, and inventory transfer are Rust-owned. The renderer must consume snapshots only and must not mutate item simulation state.
+- The current implementation does not yet submit dropped-item instances to the renderer or JNI frame buffer. The next rendering increment should add a bounded packed snapshot with an explicit count, then derive instance transforms/atlas indices from Rust-authored content metadata.
