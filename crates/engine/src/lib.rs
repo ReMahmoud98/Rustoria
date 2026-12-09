@@ -785,6 +785,34 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativePlayerPos
     array.into_raw()
 }
 
+/// Returns bounded little-endian render records for authoritative dropped item stacks.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDroppedItemRenderSnapshot(
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jbyteArray {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
+    let bytes = session.dropped_item_render_snapshot();
+    let Ok(length) = jint::try_from(bytes.len()) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(array) = env.new_byte_array(length) else {
+        return std::ptr::null_mut();
+    };
+    let signed_bytes: Vec<jni::sys::jbyte> = bytes.into_iter().map(|byte| byte as jni::sys::jbyte).collect();
+    if env.set_byte_array_region(&array, 0, &signed_bytes).is_err() {
+        return std::ptr::null_mut();
+    }
+    array.into_raw()
+}
+
 /// Returns the authoritative player's normalized view direction as [x, y, z].
 #[cfg(target_os = "android")]
 #[no_mangle]
