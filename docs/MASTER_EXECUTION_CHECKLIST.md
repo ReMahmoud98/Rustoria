@@ -817,3 +817,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Integrate bounded GPU allocation/upload, frustum culling, and GLES draw submission; acknowledge that stage only after it is visible in the live frame path.
 - Implementation commits: `ffe6850`, `bba1580`, `194c1ed`, and `8d55937`. Current `main` head after this increment: `8d55937af262f1b8aaf21976b3aa1cceff2353e8`.
 - Validation is intentionally deferred until the renderer integration batch is complete; no test or CI result is claimed by this increment.
+
+
+## Dropped-item GLES rendering — 2026-12-09
+
+- [x] Decode the bounded Rust-owned item snapshot and build fixed-point cube geometry using the existing packed vertex format.
+- [x] Cull item instances against the current camera frustum and group visible geometry into chunk-offset draw ranges.
+- [x] Add a dedicated Rust-owned GLES2 item shader/program and range-based draw submission.
+- [x] Upload through one bounded reusable direct buffer/VBO and charge its 17,280-byte maximum against the shared Rust GPU budget.
+- [ ] Replace presentation-index placeholder colors with atlas-backed item materials and add rotation/bobbing policy.
+- [ ] Run the consolidated Rust, Android ABI, and JVM validation after this implementation batch; no pass result is claimed before that run completes.
+- Implementation commits: renderer geometry 3f500a9, GLES draw path ce31260, JNI build/draw 7c4d25d / 1aba8dc, Android integration 264941f / c591d21, shared budget db35a60 / cd9a553 / 12cc35d.
