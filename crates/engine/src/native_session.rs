@@ -1067,6 +1067,16 @@ impl NativeTerrainSession {
         self.gpu_memory.can_reserve_upload(position, bytes)
     }
 
+    /// Charges a fixed renderer-owned GPU allocation against the shared budget.
+    pub fn reserve_gpu_auxiliary_bytes(&mut self, bytes: usize) -> bool {
+        self.gpu_memory.reserve_auxiliary(bytes)
+    }
+
+    /// Releases a fixed renderer allocation after its GLES buffer is deleted.
+    pub fn release_gpu_auxiliary_bytes(&mut self, bytes: usize) -> bool {
+        self.gpu_memory.release_auxiliary(bytes)
+    }
+
     /// Reserves the complete replacement while the current VBO remains valid.
     pub fn reserve_gpu_upload(&mut self, position: ChunkPosition, bytes: usize) -> bool {
         self.gpu_memory.reserve_upload(position, bytes)
