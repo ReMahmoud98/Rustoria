@@ -4,64 +4,144 @@
 //! Output is a single packed GLES vertex stream plus per-chunk draw ranges.
 
 use std::collections::BTreeMap;
+
 use crate::{Frustum, PACKED_VERTEX_STRIDE};
 
 pub const DROPPED_ITEM_RECORD_BYTES: usize = 24;
 pub const MAX_DROPPED_ITEM_RECORDS: usize = 48;
 pub const DROPPED_ITEM_VERTICES_PER_STACK: usize = 36;
-pub const MAX_DROPPED_ITEM_VERTICES: usize = MAX_DROPPED_ITEM_RECORDS * DROPPED_ITEM_VERTICES_PER_STACK;
-pub const MAX_DROPPED_ITEM_VERTEX_BYTES: usize = MAX_DROPPED_ITEM_VERTICES * PACKED_VERTEX_STRIDE;
+pub const MAX_DROPPED_ITEM_VERTICES: usize =
+    MAX_DROPPED_ITEM_RECORDS * DROPPED_ITEM_VERTICES_PER_STACK;
+pub const MAX_DROPPED_ITEM_VERTEX_BYTES: usize =
+    MAX_DROPPED_ITEM_VERTICES * PACKED_VERTEX_STRIDE;
 pub const DROPPED_ITEM_HALF_EXTENT: f32 = 0.12;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DroppedItemRenderInstance { pub id: u64, pub presentation_index: u16, pub count: u16, pub position: [f32; 3] }
+pub struct DroppedItemRenderInstance {
+    pub id: u64,
+    pub presentation_index: u16,
+    pub count: u16,
+    pub position: [f32; 3],
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct DroppedItemDrawRange { pub chunk_x: i32, pub chunk_z: i32, pub first_vertex: u16, pub vertex_count: u16 }
+pub struct DroppedItemDrawRange {
+    pub chunk_x: i32,
+    pub chunk_z: i32,
+    pub first_vertex: u16,
+    pub vertex_count: u16,
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
-pub struct DroppedItemBuildStats { pub accepted: usize, pub culled: usize, pub invalid: usize }
+pub struct DroppedItemBuildStats {
+    pub accepted: usize,
+    pub culled: usize,
+    pub invalid: usize,
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct DroppedItemRenderBatch { pub vertices: Vec<u8>, pub ranges: Vec<DroppedItemDrawRange>, pub stats: DroppedItemBuildStats }
+pub struct DroppedItemRenderBatch {
+    pub vertices: Vec<u8>,
+    pub ranges: Vec<DroppedItemDrawRange>,
+    pub stats: DroppedItemBuildStats,
+}
+
 impl DroppedItemRenderBatch {
-    pub fn vertex_count(&self) -> usize { self.vertices.len() / PACKED_VERTEX_STRIDE }
-    pub fn allocated_bytes(&self) -> usize { self.vertices.capacity() + self.ranges.capacity() * std::mem::size_of::<DroppedItemDrawRange>() }
+    pub fn vertex_count(&self) -> usize {
+        self.vertices.len() / PACKED_VERTEX_STRIDE
+    }
+
+    pub fn allocated_bytes(&self) -> usize {
+        self.vertices.capacity()
+            + self.ranges.capacity() * std::mem::size_of::<DroppedItemDrawRange>()
+    }
 }
 
 /// Decodes the engine's bounded, little-endian 24-byte records.
 pub fn decode_dropped_item_records(bytes: &[u8]) -> Option<Vec<DroppedItemRenderInstance>> {
-    if bytes.len() % DROPPED_ITEM_RECORD_BYTES != 0 || bytes.len() > MAX_DROPPED_ITEM_RECORDS * DROPPED_ITEM_RECORD_BYTES { return None; }
+    if bytes.len() % DROPPED_ITEM_RECORD_BYTES != 0
+        || bytes.len() > MAX_DROPPED_ITEM_RECORDS * DROPPED_ITEM_RECORD_BYTES
+    {
+        return None;
+    }
+
     let mut instances = Vec::with_capacity(bytes.len() / DROPPED_ITEM_RECORD_BYTES);
     for record in bytes.chunks_exact(DROPPED_ITEM_RECORD_BYTES) {
         let id = u64::from_le_bytes(record[0..8].try_into().ok()?);
         let presentation_index = u16::from_le_bytes(record[8..10].try_into().ok()?);
         let count = u16::from_le_bytes(record[10..12].try_into().ok()?);
         let mut position = [0.0; 3];
-        for (axis, value) in position.iter_mut().enumerate() { let offset = 12 + axis * 4; *value = f32::from_le_bytes(record[offset..offset + 4].try_into().ok()?); }
-        if id == 0 || count == 0 || count > 64 || position.iter().any(|v| !v.is_finite()) || position[1] < 0.0 || position[1] >= 256.0 { return None; }
-        instances.push(DroppedItemRenderInstance { id, presentation_index, count, position });
+        for (axis, value) in position.iter_mut().enumerate() {
+            let offset = 12 + axis * 4;
+            *value = f32::from_le_bytes(record[offset..offset + 4].try_into().ok()?);
+        }
+        if id == 0
+            || count == 0
+            || count > 64
+            || position.iter().any(|value| !value.is_finite())
+            || position[1] < 0.0
+            || position[1] >= 256.0
+        {
+            return None;
+        }
+        instances.push(DroppedItemRenderInstance {
+            id,
+            presentation_index,
+            count,
+            position,
+        });
     }
     Some(instances)
 }
 
 /// Builds visible item cubes grouped by terrain chunk for the shared MVP path.
 /// The caller owns GPU upload and must reserve the resulting byte length first.
-pub fn build_dropped_item_render_batch(instances: &[DroppedItemRenderInstance], matrix: &[f32; 16]) -> Option<DroppedItemRenderBatch> {
-    if instances.len() > MAX_DROPPED_ITEM_RECORDS || matrix.iter().any(|v| !v.is_finite()) { return None; }
+pub fn build_dropped_item_render_batch(
+    instances: &[DroppedItemRenderInstance],
+    matrix: &[f32; 16],
+) -> Option<DroppedItemRenderBatch> {
+    if instances.len() > MAX_DROPPED_ITEM_RECORDS || matrix.iter().any(|value| !value.is_finite())
+    {
+        return None;
+    }
+
     let frustum = Frustum::from_column_major(matrix)?;
     let mut grouped: BTreeMap<(i32, i32), Vec<[u16; 3]>> = BTreeMap::new();
     let mut colors: BTreeMap<(i32, i32), Vec<[u8; 3]>> = BTreeMap::new();
     let mut stats = DroppedItemBuildStats::default();
+
     for item in instances {
-        if item.id == 0 || item.count == 0 || item.count > 64 || item.position.iter().any(|v| !v.is_finite()) || item.position[1] < 0.0 || item.position[1] >= 256.0 { stats.invalid += 1; continue; }
+        if item.id == 0
+            || item.count == 0
+            || item.count > 64
+            || item.position.iter().any(|value| !value.is_finite())
+            || item.position[1] < 0.0
+            || item.position[1] >= 256.0
+        {
+            stats.invalid += 1;
+            continue;
+        }
+
         let [x, y, z] = item.position;
         let center = [x / 16.0 * 0.28, y * 0.0175 - 1.12, z / 16.0 * 0.28];
-        if !frustum.is_sphere_visible(center[0], center[1], center[2], DROPPED_ITEM_HALF_EXTENT * 0.0175 + 0.004) { stats.culled += 1; continue; }
+        if !frustum.is_sphere_visible(
+            center[0],
+            center[1],
+            center[2],
+            DROPPED_ITEM_HALF_EXTENT * 0.0175 + 0.004,
+        ) {
+            stats.culled += 1;
+            continue;
+        }
+
         let chunk_x = (x / 16.0).floor() as i32;
         let chunk_z = (z / 16.0).floor() as i32;
         let key = (chunk_x, chunk_z);
         let local_x = (x - chunk_x as f32 * 16.0) * 256.0;
         let local_z = (z - chunk_z as f32 * 16.0) * 256.0;
         let y_fixed = y * 256.0;
-        let half = (DROPPED_ITEM_HALF_EXTENT + f32::from(item.count.min(64)) * 0.0005) * 256.0;
+        let half =
+            (DROPPED_ITEM_HALF_EXTENT + f32::from(item.count.min(64)) * 0.0005) * 256.0;
         let min_x = (local_x - half).clamp(0.0, 4095.0) as u16;
         let max_x = (local_x + half).clamp(0.0, 4095.0) as u16;
         let min_y = (y_fixed - half).clamp(0.0, 65535.0) as u16;
@@ -71,40 +151,186 @@ pub fn build_dropped_item_render_batch(instances: &[DroppedItemRenderInstance], 
         let color = presentation_color(item.presentation_index);
         let vertices = grouped.entry(key).or_default();
         let item_colors = colors.entry(key).or_default();
-        for face in CUBE_FACES { for corner in face { vertices.push([if corner[0] == 0 { min_x } else { max_x }, if corner[1] == 0 { min_y } else { max_y }, if corner[2] == 0 { min_z } else { max_z }]); item_colors.push(color); } }
+
+        for face in CUBE_FACES {
+            for corner in face {
+                vertices.push([
+                    if corner[0] == 0 { min_x } else { max_x },
+                    if corner[1] == 0 { min_y } else { max_y },
+                    if corner[2] == 0 { min_z } else { max_z },
+                ]);
+                item_colors.push(color);
+            }
+        }
         stats.accepted += 1;
     }
-    let mut batch = DroppedItemRenderBatch { vertices: Vec::with_capacity(stats.accepted * DROPPED_ITEM_VERTICES_PER_STACK * PACKED_VERTEX_STRIDE), ranges: Vec::with_capacity(grouped.len()), stats };
+
+    let mut batch = DroppedItemRenderBatch {
+        vertices: Vec::with_capacity(
+            stats.accepted * DROPPED_ITEM_VERTICES_PER_STACK * PACKED_VERTEX_STRIDE,
+        ),
+        ranges: Vec::with_capacity(grouped.len()),
+        stats,
+    };
+
     for (key, positions) in grouped {
         let first_vertex = batch.vertex_count();
         let item_colors = colors.remove(&key)?;
-        for (position, color) in positions.into_iter().zip(item_colors) { for coordinate in position { batch.vertices.extend_from_slice(&coordinate.to_ne_bytes()); } batch.vertices.extend_from_slice(&color); batch.vertices.push(0); }
+        for (position, color) in positions.into_iter().zip(item_colors) {
+            for coordinate in position {
+                batch.vertices.extend_from_slice(&coordinate.to_ne_bytes());
+            }
+            batch.vertices.extend_from_slice(&color);
+            batch.vertices.push(0);
+        }
+
         let count = batch.vertex_count().checked_sub(first_vertex)?;
-        batch.ranges.push(DroppedItemDrawRange { chunk_x: key.0, chunk_z: key.1, first_vertex: u16::try_from(first_vertex).ok()?, vertex_count: u16::try_from(count).ok()? });
+        batch.ranges.push(DroppedItemDrawRange {
+            chunk_x: key.0,
+            chunk_z: key.1,
+            first_vertex: u16::try_from(first_vertex).ok()?,
+            vertex_count: u16::try_from(count).ok()?,
+        });
     }
-    if batch.vertices.len() > MAX_DROPPED_ITEM_VERTEX_BYTES { return None; }
+
+    if batch.vertices.len() > MAX_DROPPED_ITEM_VERTEX_BYTES {
+        return None;
+    }
     Some(batch)
 }
 
 const CUBE_FACES: [[[u8; 3]; 6]; 6] = [
- [[0,0,1],[1,0,1],[1,1,1],[0,0,1],[1,1,1],[0,1,1]],
- [[1,0,0],[0,0,0],[0,1,0],[1,0,0],[0,1,0],[1,1,0]],
- [[0,0,0],[0,0,1],[0,1,1],[0,0,0],[0,1,1],[0,1,0]],
- [[1,0,1],[1,0,0],[1,1,0],[1,0,1],[1,1,0],[1,1,1]],
- [[0,1,1],[1,1,1],[1,1,0],[0,1,1],[1,1,0],[0,1,0]],
- [[0,0,0],[1,0,0],[1,0,1],[0,0,0],[1,0,1],[0,0,1]],
+    [
+        [0, 0, 1],
+        [1, 0, 1],
+        [1, 1, 1],
+        [0, 0, 1],
+        [1, 1, 1],
+        [0, 1, 1],
+    ],
+    [
+        [1, 0, 0],
+        [0, 0, 0],
+        [0, 1, 0],
+        [1, 0, 0],
+        [0, 1, 0],
+        [1, 1, 0],
+    ],
+    [
+        [0, 0, 0],
+        [0, 0, 1],
+        [0, 1, 1],
+        [0, 0, 0],
+        [0, 1, 1],
+        [0, 1, 0],
+    ],
+    [
+        [1, 0, 1],
+        [1, 0, 0],
+        [1, 1, 0],
+        [1, 0, 1],
+        [1, 1, 0],
+        [1, 1, 1],
+    ],
+    [
+        [0, 1, 1],
+        [1, 1, 1],
+        [1, 1, 0],
+        [0, 1, 1],
+        [1, 1, 0],
+        [0, 1, 0],
+    ],
+    [
+        [0, 0, 0],
+        [1, 0, 0],
+        [1, 0, 1],
+        [0, 0, 0],
+        [1, 0, 1],
+        [0, 0, 1],
+    ],
 ];
+
 fn presentation_color(index: u16) -> [u8; 3] {
- const PALETTE: [[u8; 3]; 8] = [[196,156,92],[112,176,112],[176,132,92],[148,164,188],[204,188,116],[164,124,176],[104,172,180],[188,112,104]];
- PALETTE[usize::from(index) % PALETTE.len()]
+    const PALETTE: [[u8; 3]; 8] = [
+        [196, 156, 92],
+        [112, 176, 112],
+        [176, 132, 92],
+        [148, 164, 188],
+        [204, 188, 116],
+        [164, 124, 176],
+        [104, 172, 180],
+        [188, 112, 104],
+    ];
+    PALETTE[usize::from(index) % PALETTE.len()]
 }
 
 #[cfg(test)]
 mod tests {
- use super::*;
- fn identity() -> [f32; 16] { [1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0,0.0,0.0,1.0] }
- fn record(id:u64,index:u16,count:u16,position:[f32;3])->Vec<u8>{let mut b=Vec::new();b.extend_from_slice(&id.to_le_bytes());b.extend_from_slice(&index.to_le_bytes());b.extend_from_slice(&count.to_le_bytes());for v in position{b.extend_from_slice(&v.to_le_bytes());}b}
- #[test] fn decoder_validates_record_size_identity_stack_and_height(){let b=record(7,3,4,[2.5,8.0,1.25]);let d=decode_dropped_item_records(&b).unwrap();assert_eq!(d[0].id,7);assert_eq!(d[0].presentation_index,3);assert_eq!(d[0].count,4);assert_eq!(d[0].position,[2.5,8.0,1.25]);assert!(decode_dropped_item_records(&b[..23]).is_none());assert!(decode_dropped_item_records(&record(0,0,1,[0.0;3])).is_none());assert!(decode_dropped_item_records(&record(1,0,65,[0.0;3])).is_none());}
- #[test] fn builder_emits_packed_cubes_grouped_by_chunk(){let mut b=record(1,2,1,[2.5,8.0,1.25]);b.extend_from_slice(&record(2,3,8,[18.0,10.0,1.0]));let d=decode_dropped_item_records(&b).unwrap();let batch=build_dropped_item_render_batch(&d,&identity()).unwrap();assert_eq!(batch.stats.accepted,2);assert_eq!(batch.stats.culled,0);assert_eq!(batch.vertex_count(),72);assert_eq!(batch.vertices.len(),72*PACKED_VERTEX_STRIDE);assert_eq!(batch.ranges.len(),2);assert_eq!(batch.ranges[0].chunk_x,0);assert_eq!(batch.ranges[1].chunk_x,1);assert_eq!(batch.ranges[0].vertex_count,36);}
- #[test] fn builder_culls_outside_items_and_rejects_oversized_input(){let items=[DroppedItemRenderInstance{id:1,presentation_index:0,count:1,position:[200.0,20.0,200.0]}];let batch=build_dropped_item_render_batch(&items,&identity()).unwrap();assert_eq!(batch.stats.culled,1);assert!(batch.vertices.is_empty());assert!(build_dropped_item_render_batch(&vec![items[0];MAX_DROPPED_ITEM_RECORDS+1],&identity()).is_none());}
+    use super::*;
+
+    fn identity() -> [f32; 16] {
+        [
+            1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+        ]
+    }
+
+    fn record(id: u64, index: u16, count: u16, position: [f32; 3]) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&id.to_le_bytes());
+        bytes.extend_from_slice(&index.to_le_bytes());
+        bytes.extend_from_slice(&count.to_le_bytes());
+        for value in position {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        bytes
+    }
+
+    #[test]
+    fn decoder_validates_record_size_identity_stack_and_height() {
+        let bytes = record(7, 3, 4, [2.5, 8.0, 1.25]);
+        let decoded = decode_dropped_item_records(&bytes).unwrap();
+        assert_eq!(decoded[0].id, 7);
+        assert_eq!(decoded[0].presentation_index, 3);
+        assert_eq!(decoded[0].count, 4);
+        assert_eq!(decoded[0].position, [2.5, 8.0, 1.25]);
+        assert!(decode_dropped_item_records(&bytes[..23]).is_none());
+        assert!(decode_dropped_item_records(&record(0, 0, 1, [0.0; 3])).is_none());
+        assert!(decode_dropped_item_records(&record(1, 0, 65, [0.0; 3])).is_none());
+    }
+
+    #[test]
+    fn builder_emits_packed_cubes_grouped_by_chunk() {
+        let mut bytes = record(1, 2, 1, [2.5, 8.0, 1.25]);
+        bytes.extend_from_slice(&record(2, 3, 8, [18.0, 10.0, 1.0]));
+        let decoded = decode_dropped_item_records(&bytes).unwrap();
+        let batch = build_dropped_item_render_batch(&decoded, &identity()).unwrap();
+        assert_eq!(batch.stats.accepted, 2);
+        assert_eq!(batch.stats.culled, 0);
+        assert_eq!(batch.vertex_count(), 72);
+        assert_eq!(batch.vertices.len(), 72 * PACKED_VERTEX_STRIDE);
+        assert_eq!(batch.ranges.len(), 2);
+        assert_eq!(batch.ranges[0].chunk_x, 0);
+        assert_eq!(batch.ranges[1].chunk_x, 1);
+        assert_eq!(batch.ranges[0].vertex_count, 36);
+    }
+
+    #[test]
+    fn builder_culls_outside_items_and_rejects_oversized_input() {
+        let items = [DroppedItemRenderInstance {
+            id: 1,
+            presentation_index: 0,
+            count: 1,
+            position: [200.0, 20.0, 200.0],
+        }];
+        let batch = build_dropped_item_render_batch(&items, &identity()).unwrap();
+        assert_eq!(batch.stats.culled, 1);
+        assert!(batch.vertices.is_empty());
+        assert!(
+            build_dropped_item_render_batch(
+                &vec![items[0]; MAX_DROPPED_ITEM_RECORDS + 1],
+                &identity()
+            )
+            .is_none()
+        );
+    }
 }
