@@ -19,6 +19,11 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     private static final int[] GPU_LIMITS = nativeGpuLimits();
     private static final int[] DROPPED_ITEM_LIMITS = nativeDroppedItemRenderLimits();
+    private static final int[] VILLAGER_MODEL_LIMITS = nativeVillagerModelRenderLimits();
+    static final int VILLAGER_MODEL_MAX_INSTANCES = requireVillagerModelLimit(0);
+    static final int VILLAGER_MODEL_MAX_VERTICES = requireVillagerModelLimit(1);
+    static final int VILLAGER_MODEL_VERTEX_STRIDE = requireVillagerModelLimit(2);
+    static final int VILLAGER_MODEL_VERTEX_BYTES = requireVillagerModelLimit(3);
     static final int DROPPED_ITEM_MAX_RECORDS = requireDroppedItemLimit(0);
     static final int DROPPED_ITEM_RECORD_BYTES = requireDroppedItemLimit(1);
     static final int DROPPED_ITEM_VERTICES_PER_STACK = requireDroppedItemLimit(2);
@@ -134,6 +139,14 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return DROPPED_ITEM_LIMITS[index];
     }
 
+    private static int requireVillagerModelLimit(int index) {
+        if (VILLAGER_MODEL_LIMITS == null || VILLAGER_MODEL_LIMITS.length != 4
+                || VILLAGER_MODEL_LIMITS[index] <= 0) {
+            throw new IllegalStateException("Rust villager model limits are unavailable");
+        }
+        return VILLAGER_MODEL_LIMITS[index];
+    }
+
     private static int requireGpuLimit(int index) {
         if (GPU_LIMITS == null || GPU_LIMITS.length != 11 || GPU_LIMITS[index] < 0) {
             throw new IllegalStateException("Rust GPU residency limits are unavailable");
@@ -204,6 +217,22 @@ public final class NativeTerrainBridge implements AutoCloseable {
             throw new IllegalStateException("Rust crafting label formatting failed");
         }
         return labels;
+    }
+
+    /** Creates the solid-color villager model GLES2 program on the current GL thread. */
+    static int[] createVillagerModelProgram() {
+        int[] program = nativeCreateVillagerModelProgram();
+        if (program == null || program.length != 4 || program[0] <= 0
+                || program[1] < 0 || program[2] < 0 || program[3] < 0) {
+            throw new IllegalStateException("Could not create villager model GLES program");
+        }
+        return program;
+    }
+
+    static int drawVillagerModels(int program, int position, int color, int matrixLocation,
+            float[] matrix, int vertexBuffer, int vertexCount) {
+        return nativeDrawVillagerModels(program, position, color, matrixLocation,
+                matrix, vertexBuffer, vertexCount);
     }
 
     /** Creates the fixed-point dropped-item GLES2 program on the current GL thread. */
@@ -703,6 +732,21 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeInteractVillager(requireHandle(), entityId, actionId, tradeAvailable ? 1 : 0) == 1;
     }
 
+    /** Builds world-space villager vertices into a reusable direct buffer. */
+    public synchronized int[] buildVillagerModelRenderBatch(java.nio.ByteBuffer vertices) {
+        requireOwnerThread();
+        if (vertices == null || !vertices.isDirect() || vertices.isReadOnly()
+                || vertices.position() != 0 || vertices.capacity() < VILLAGER_MODEL_VERTEX_BYTES) {
+            throw new IllegalArgumentException("invalid villager model vertex buffer");
+        }
+        int[] result = nativeBuildVillagerModelRenderBatch(requireHandle(), vertices);
+        if (result == null || result.length != 1 || result[0] < 0
+                || result[0] > VILLAGER_MODEL_MAX_VERTICES) {
+            throw new IllegalStateException("Rust villager model batch build failed");
+        }
+        return result;
+    }
+
     /** Bounded checksummed records for registered villager presentation. */
     public synchronized byte[] villagerRenderSnapshot() {
         requireOwnerThread();
@@ -912,6 +956,11 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int nativeTapCraftingSlot(long handle, int gridSlot);
     private static native int nativeCraftingSelectionSlot(long handle);
     private static native int nativeInteractVillager(long handle, long entityId, int actionId, int tradeAvailable);
+    private static native int[] nativeVillagerModelRenderLimits();
+    private static native int[] nativeBuildVillagerModelRenderBatch(long handle, java.nio.ByteBuffer vertices);
+    private static native int[] nativeCreateVillagerModelProgram();
+    private static native int nativeDrawVillagerModels(int program, int position, int color,
+            int matrixLocation, float[] matrix, int vertexBuffer, int vertexCount);
     private static native byte[] nativeVillagerRenderSnapshot(long handle);
     private static native long nativeVillagerAppearance(long handle, long entityId);
     private static native int nativeVillagerMarriageStatus(long handle, long entityId);
