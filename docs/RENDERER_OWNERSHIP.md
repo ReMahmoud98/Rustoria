@@ -271,3 +271,9 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - The atlas is currently a CPU-side content source only. No GLES texture object, texture upload, UV vertex contract, or textured dropped-item draw path is claimed by this change.
 - The content fingerprint schema version is 7 because atlas region coordinates changed. Any future atlas-layout change must continue to update the schema version.
 - The generated tiles are a bootstrap visual set; final shipped assets still require source-art files, review, and license/attribution metadata where applicable.
+
+
+## Item presentation to atlas lookup — 2026-12-09
+
+- `BaseGameContent::item_atlas_region` maps a frozen one-based HUD presentation index to the registered item's stable texture key and then to its `AtlasRegion`. This keeps presentation IDs out of save data and avoids duplicating item-to-texture tables in the renderer.
+- Regression coverage checks every frozen base-game presentation index and rejects empty/out-of-range indices. This is a CPU-side lookup seam only; dropped-item geometry and GLES still use the existing placeholder-color path until UV packing and texture lifecycle are integrated.
