@@ -1061,8 +1061,8 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Implement encounter runtime integration: boss phase transitions, telegraphed abilities, arena boundaries, rewards, respawn/defeat rules, and save/load state.
 - [x] Validate that every built-in boss/monster encounter entity key resolves to the existing EntityRegistry and that boss arena references agree with their encounter keys during BaseGameContent construction.
 - [ ] Implement encounter-specific entity AI, phase transitions, telegraphed abilities, arena boundaries, rewards, respawn/defeat rules, and save/load state.
-- [ ] Connect villager gender/age/appearance metadata to original character meshes, skin/cloth assets, animation rigs, dialogue variation, and actual spawn assignment.
-- [ ] Implement the expanded villager actions as stateful behaviors with permissions, schedules, pathfinding, cooldowns, relationship/reputation rules, and persistence.
+- [ ] Connect stored villager appearance metadata to original character meshes, skin/cloth assets, animation rigs, dialogue variation, and generated-village population assignment.
+- [ ] Complete remaining expanded villager actions with permissions, generated schedules, pathfinding, trade/job execution, and Android interaction UI. Relationship progression and adult marriage state are implemented below.
 
 **Scope note:** this increment adds deterministic Rust content/index foundations and a registry-validated entity spawn bridge. It does not yet place the eight structures in generated worlds, spawn boss encounters, provide finished character models, or render a JEI-style UI. The item browser is not yet wired into the Android HUD. Runtime entity stats and AI are still partly hard-coded and remain on the next execution path. Existing entity save version 1 and stable legacy save tags remain unchanged.
 
@@ -1236,3 +1236,15 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added tests for villager codec round-trip, corruption, wrong entity references, session restore atomicity, and session bundle compatibility.
 - **Validation:** CI run [48373702160](https://github.com/ReMahmoud98/Rustoria/actions/runs/48373702160) completed successfully: Rust fmt/check/Clippy/tests, Android JVM unit tests, ARMv7/x86_64 native builds, and JNI/ELF exports passed. APK smoke job was skipped; no emulator or physical-device test is claimed.
 - Implementation head: `40f494e8990c12c3e519cf70dc620d3bdb8fe20f`.
+
+
+## Villager appearance assignment and adult marriage progression — 2026-12-09
+
+- [x] Built-in villager registration now assigns a deterministic appearance from the registry; generation can also pass an explicit appearance through `register_with_appearance` / `GameSession::register_villager_with_appearance`.
+- [x] Added compliment and flirt interactions. Flirting is restricted to adult villagers; youth villagers cannot use flirt or enter marriage progression.
+- [x] Added marriage status transitions for adult feminine villagers: proposal requires at least 80 relationship points, then can be accepted, cancelled, or ended by divorce from the player.
+- [x] Extended villager save format to v2 to preserve appearance and marriage status; v1 villager payloads remain readable, and the outer RSGS v3 session bundle carries the expanded payload.
+- [x] Added tests for relationship threshold, eligibility restrictions, appearance restoration, marriage persistence, and social interactions.
+- [ ] Android/JNI interaction controls and renderer consumption of appearance variants are not yet wired. Character meshes, skins, cloth assets, animation rigs, generated-village population assignment, and on-device acceptance remain pending.
+- **Validation:** CI run [48374960539](https://github.com/ReMahmoud98/Rustoria/actions/runs/48374960539) completed successfully: Rust fmt/check/Clippy/tests, Android JVM unit tests, ARMv7/x86_64 native builds, and JNI/ELF exports passed. APK smoke job was skipped; no emulator/device acceptance is claimed.
+- Implementation head: `bd0230fe746d447f4a124067c2b9d6306db32b2f`.
