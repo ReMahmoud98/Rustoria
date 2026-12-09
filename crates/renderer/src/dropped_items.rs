@@ -183,13 +183,7 @@ pub fn build_dropped_item_render_batch_with_uvs(
                     if corner[1] == 0 { min_y } else { max_y },
                     (local_z + rotated_z).clamp(0.0, 4095.0) as u16,
                 ]);
-                let uv_corner = match (corner[0], corner[1]) {
-                    (0, 1) => 0,
-                    (1, 1) => 1,
-                    (1, 0) => 2,
-                    (0, 0) => 3,
-                    _ => unreachable!("cube corners are binary"),
-                };
+                let uv_corner = face_uv_corner(face_index, *corner);
                 let uv = item_uvs[uv_corner];
                 item_uv_values.push([
                     (uv[0].clamp(0.0, 1.0) * 65535.0).round() as u16,
@@ -233,6 +227,26 @@ pub fn build_dropped_item_render_batch_with_uvs(
         return None;
     }
     Some(batch)
+}
+
+/// Maps each cube vertex to the correct 2D orientation for its face.
+fn face_uv_corner(face_index: usize, corner: [u8; 3]) -> usize {
+    let (horizontal, vertical) = match face_index {
+        0 => (corner[0], corner[1]),       // front: X/Y
+        1 => (1 - corner[0], corner[1]),   // back: mirrored X/Y
+        2 => (corner[2], corner[1]),       // left: Z/Y
+        3 => (1 - corner[2], corner[1]),   // right: mirrored Z/Y
+        4 => (corner[0], 1 - corner[2]),   // top: X/Z
+        5 => (corner[0], corner[2]),       // bottom: X/Z
+        _ => return 0,
+    };
+    match (horizontal, vertical) {
+        (0, 0) => 3,
+        (1, 0) => 2,
+        (1, 1) => 1,
+        (0, 1) => 0,
+        _ => 0,
+    }
 }
 
 const CUBE_FACES: [[[u8; 3]; 6]; 6] = [
