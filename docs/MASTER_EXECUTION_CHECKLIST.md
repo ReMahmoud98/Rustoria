@@ -1245,6 +1245,17 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added marriage status transitions for adult feminine villagers: proposal requires at least 80 relationship points, then can be accepted, cancelled, or ended by divorce from the player.
 - [x] Extended villager save format to v2 to preserve appearance and marriage status; v1 villager payloads remain readable, and the outer RSGS v3 session bundle carries the expanded payload.
 - [x] Added tests for relationship threshold, eligibility restrictions, appearance restoration, marriage persistence, and social interactions.
-- [ ] Android/JNI interaction controls and renderer consumption of appearance variants are not yet wired. Character meshes, skins, cloth assets, animation rigs, generated-village population assignment, and on-device acceptance remain pending.
+- [ ] Android villager interaction UI and renderer consumption of appearance variants are not yet wired. Character meshes, skins, cloth assets, animation rigs, generated-village population assignment, and on-device acceptance remain pending.
 - **Validation:** CI run [48374960539](https://github.com/ReMahmoud98/Rustoria/actions/runs/48374960539) completed successfully: Rust fmt/check/Clippy/tests, Android JVM unit tests, ARMv7/x86_64 native builds, and JNI/ELF exports passed. APK smoke job was skipped; no emulator/device acceptance is claimed.
 - Implementation head: `bd0230fe746d447f4a124067c2b9d6306db32b2f`.
+
+
+## Android JNI villager interaction bridge — 2026-12-09
+
+- [x] Added owner-thread native-session APIs for bounded villager interactions, appearance queries, marriage status, proposal, acceptance, cancellation, and divorce.
+- [x] Added JNI exports and synchronized `NativeTerrainBridge.java` wrappers for all seven operations; action IDs are validated before reaching gameplay.
+- [x] Added native-session coverage for deterministic appearance lookup, invalid action rejection, relationship progression, proposal/accept/divorce transitions.
+- [x] Expanded Android CI's required JNI export list to include all villager interaction and marriage entry points.
+- [ ] No villager interaction panel, entity targeting/list UI, or appearance-driven 3D renderer has been wired yet; the Java methods are callable bridge APIs only.
+- **Validation:** CI run [48376030863](https://github.com/ReMahmoud98/Rustoria/actions/runs/48376030863) completed successfully: Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and all required JNI/ELF exports passed. APK smoke job was skipped.
+- Validated code/workflow head: `f70b9b962edcf9d228f6a62d61d05a8e0ef6b87b`.
