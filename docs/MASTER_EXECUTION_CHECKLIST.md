@@ -840,3 +840,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Replace presentation-index placeholder colors with atlas-backed item materials; add rotation/bobbing only with a bounded, deterministic policy.
 - [ ] Run the consolidated Rust formatting/workspace/Clippy/tests after the formatting correction. CI 48279676515 failed only at rustfmt; Android JVM and ARMv7/x86_64 ABI/JNI jobs passed. Corrected files were pushed as dc4aa49 and e7a9fbf; follow-up CI 48280127215 was running at this checkpoint.
 - [ ] APK packaging, emulator GLES validation, and physical-device acceptance remain separate release gates.
+
+
+## Inventory/crafting drag-drop — 2026-12-09
+
+- [x] Add validated insertion into an exact content-inventory slot.
+- [x] Add atomic crafting-grid-to-inventory-slot transfer with rollback on invalid destination.
+- [x] Expose the operation through native session, JNI, and the Android bridge.
+- [x] Add gameplay regression tests for successful transfer and failed-drop state preservation.
+- [ ] Wire the existing inventory/crafting panel drag/drop gesture to `NativeTerrainBridge.moveCraftingToInventory`; keep Java limited to forwarding the selected indices.
+- [ ] Await CI for commits f17a919, 5f3b415, 01911dd, 45c7a45, and 33c7cd7 before marking the implementation verified.
