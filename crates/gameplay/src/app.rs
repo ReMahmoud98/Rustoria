@@ -595,7 +595,7 @@ mod tests {
     }
 
     #[test]
-    fn content_frame_uses_mine_press_to_attack_targeted_creatures_and_collect_drops() {
+    fn content_frame_uses_mine_press_to_attack_targeted_creatures_and_spawn_world_drops() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut controller = GameplayController::new(make_session(false));
         let id = controller
@@ -670,11 +670,10 @@ mod tests {
                 id, 0
             )))
         );
-        let inventory = controller.session().content_inventory().unwrap();
-        assert!(inventory
-            .snapshot_slots()
-            .iter()
-            .flatten()
+        assert!(controller
+            .session()
+            .dropped_items()
+            .snapshots()
             .any(|stack| stack.item.as_str() == "rustoria:raw_beef"));
     }
 
