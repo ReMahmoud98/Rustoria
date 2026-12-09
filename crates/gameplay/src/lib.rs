@@ -6,8 +6,8 @@
 pub mod app;
 pub mod content_save_migration;
 pub mod controls;
-pub mod entities;
 pub mod dropped_items;
+pub mod entities;
 pub mod inventory;
 pub mod save;
 pub mod session;
