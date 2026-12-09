@@ -10,15 +10,29 @@ pub const MAX_PLAYER_BYTES: usize = 4096;
 pub const MAX_ENTITY_BYTES: usize = 32 + 64 * 40 + 8;
 pub const MAX_DROPPED_ITEM_BYTES: usize = crate::MAX_DROPPED_ITEM_SAVE_BYTES;
 
-pub fn encode_session_bundle(player: &[u8], entities: &EntityManager, dropped_items: &DroppedItemManager) -> Result<Vec<u8>, EntitySaveError> {
-    if player.is_empty() || player.len() > MAX_PLAYER_BYTES { return Err(EntitySaveError::InvalidLength); }
+pub fn encode_session_bundle(
+    player: &[u8],
+    entities: &EntityManager,
+    dropped_items: &DroppedItemManager,
+) -> Result<Vec<u8>, EntitySaveError> {
+    if player.is_empty() || player.len() > MAX_PLAYER_BYTES {
+        return Err(EntitySaveError::InvalidLength);
+    }
     let entity_bytes = entities.encode_save()?;
-    let dropped_bytes = dropped_items.encode_save().map_err(map_dropped_item_error)?;
-    if entity_bytes.len() > MAX_ENTITY_BYTES || dropped_bytes.len() > MAX_DROPPED_ITEM_BYTES { return Err(EntitySaveError::InvalidLength); }
+    let dropped_bytes = dropped_items
+        .encode_save()
+        .map_err(map_dropped_item_error)?;
+    if entity_bytes.len() > MAX_ENTITY_BYTES || dropped_bytes.len() > MAX_DROPPED_ITEM_BYTES {
+        return Err(EntitySaveError::InvalidLength);
+    }
     let player_len = u32::try_from(player.len()).map_err(|_| EntitySaveError::InvalidLength)?;
-    let entity_len = u32::try_from(entity_bytes.len()).map_err(|_| EntitySaveError::InvalidLength)?;
-    let dropped_len = u32::try_from(dropped_bytes.len()).map_err(|_| EntitySaveError::InvalidLength)?;
-    let mut bytes = Vec::with_capacity(HEADER_V2 + player.len() + entity_bytes.len() + dropped_bytes.len() + TRAILER);
+    let entity_len =
+        u32::try_from(entity_bytes.len()).map_err(|_| EntitySaveError::InvalidLength)?;
+    let dropped_len =
+        u32::try_from(dropped_bytes.len()).map_err(|_| EntitySaveError::InvalidLength)?;
+    let mut bytes = Vec::with_capacity(
+        HEADER_V2 + player.len() + entity_bytes.len() + dropped_bytes.len() + TRAILER,
+    );
     bytes.extend_from_slice(&MAGIC);
     bytes.extend_from_slice(&VERSION_V2.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
@@ -29,40 +43,99 @@ pub fn encode_session_bundle(player: &[u8], entities: &EntityManager, dropped_it
     bytes.extend_from_slice(&entity_bytes);
     bytes.extend_from_slice(&dropped_bytes);
     bytes.extend_from_slice(&digest64(&bytes).to_le_bytes());
-    if bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE { return Err(EntitySaveError::InvalidLength); }
+    if bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE {
+        return Err(EntitySaveError::InvalidLength);
+    }
     Ok(bytes)
 }
 
 /// Reads legacy player-only payloads, RSGS v1, and the current RSGS v2 envelope.
-pub fn decode_session_bundle(bytes: &[u8]) -> Result<(Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>), EntitySaveError> {
-    if bytes.get(..4) != Some(&MAGIC[..]) { return Ok((bytes.to_vec(), None, None)); }
-    if bytes.len() < HEADER_V1 + TRAILER || read_u16(bytes, 6) != 0 { return Err(EntitySaveError::InvalidHeader); }
+pub fn decode_session_bundle(
+    bytes: &[u8],
+) -> Result<(Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>), EntitySaveError> {
+    if bytes.get(..4) != Some(&MAGIC[..]) {
+        return Ok((bytes.to_vec(), None, None));
+    }
+    if bytes.len() < HEADER_V1 + TRAILER || read_u16(bytes, 6) != 0 {
+        return Err(EntitySaveError::InvalidHeader);
+    }
     let version = read_u16(bytes, 4);
     let (header, player_len, entity_len, dropped_len) = match version {
-        VERSION_V1 => (HEADER_V1, read_u32(bytes, 8) as usize, read_u32(bytes, 12) as usize, 0),
+        VERSION_V1 => (
+            HEADER_V1,
+            read_u32(bytes, 8) as usize,
+            read_u32(bytes, 12) as usize,
+            0,
+        ),
         VERSION_V2 => {
-            if bytes.len() < HEADER_V2 + TRAILER { return Err(EntitySaveError::InvalidLength); }
-            (HEADER_V2, read_u32(bytes, 8) as usize, read_u32(bytes, 12) as usize, read_u32(bytes, 16) as usize)
+            if bytes.len() < HEADER_V2 + TRAILER {
+                return Err(EntitySaveError::InvalidLength);
+            }
+            (
+                HEADER_V2,
+                read_u32(bytes, 8) as usize,
+                read_u32(bytes, 12) as usize,
+                read_u32(bytes, 16) as usize,
+            )
         }
         _ => return Err(EntitySaveError::UnsupportedVersion),
     };
-    if player_len == 0 || player_len > MAX_PLAYER_BYTES || entity_len == 0 || entity_len > MAX_ENTITY_BYTES || dropped_len > MAX_DROPPED_ITEM_BYTES || (version == VERSION_V2 && dropped_len == 0) { return Err(EntitySaveError::InvalidLength); }
-    let expected = header.checked_add(player_len).and_then(|v| v.checked_add(entity_len)).and_then(|v| v.checked_add(dropped_len)).and_then(|v| v.checked_add(TRAILER)).ok_or(EntitySaveError::InvalidLength)?;
-    if bytes.len() != expected || bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE { return Err(EntitySaveError::InvalidLength); }
+    if player_len == 0
+        || player_len > MAX_PLAYER_BYTES
+        || entity_len == 0
+        || entity_len > MAX_ENTITY_BYTES
+        || dropped_len > MAX_DROPPED_ITEM_BYTES
+        || (version == VERSION_V2 && dropped_len == 0)
+    {
+        return Err(EntitySaveError::InvalidLength);
+    }
+    let expected = header
+        .checked_add(player_len)
+        .and_then(|v| v.checked_add(entity_len))
+        .and_then(|v| v.checked_add(dropped_len))
+        .and_then(|v| v.checked_add(TRAILER))
+        .ok_or(EntitySaveError::InvalidLength)?;
+    if bytes.len() != expected || bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE {
+        return Err(EntitySaveError::InvalidLength);
+    }
     let checksum_offset = bytes.len() - TRAILER;
-    if read_u64(bytes, checksum_offset) != digest64(&bytes[..checksum_offset]) { return Err(EntitySaveError::ChecksumMismatch); }
+    if read_u64(bytes, checksum_offset) != digest64(&bytes[..checksum_offset]) {
+        return Err(EntitySaveError::ChecksumMismatch);
+    }
     let player_end = header + player_len;
     let entity_end = player_end + entity_len;
     let dropped_end = entity_end + dropped_len;
-    Ok((bytes[header..player_end].to_vec(), Some(bytes[player_end..entity_end].to_vec()), (dropped_len != 0).then(|| bytes[entity_end..dropped_end].to_vec())))
+    Ok((
+        bytes[header..player_end].to_vec(),
+        Some(bytes[player_end..entity_end].to_vec()),
+        (dropped_len != 0).then(|| bytes[entity_end..dropped_end].to_vec()),
+    ))
 }
 fn map_dropped_item_error(error: DroppedItemError) -> EntitySaveError {
-    match error { DroppedItemError::ChecksumMismatch => EntitySaveError::ChecksumMismatch, DroppedItemError::UnsupportedVersion => EntitySaveError::UnsupportedVersion, DroppedItemError::InvalidLength => EntitySaveError::InvalidLength, _ => EntitySaveError::InvalidEntity }
+    match error {
+        DroppedItemError::ChecksumMismatch => EntitySaveError::ChecksumMismatch,
+        DroppedItemError::UnsupportedVersion => EntitySaveError::UnsupportedVersion,
+        DroppedItemError::InvalidLength => EntitySaveError::InvalidLength,
+        _ => EntitySaveError::InvalidEntity,
+    }
 }
-fn read_u16(bytes: &[u8], offset: usize) -> u16 { u16::from_le_bytes([bytes[offset], bytes[offset + 1]]) }
-fn read_u32(bytes: &[u8], offset: usize) -> u32 { u32::from_le_bytes(bytes[offset..offset + 4].try_into().expect("bounded header")) }
-fn read_u64(bytes: &[u8], offset: usize) -> u64 { u64::from_le_bytes(bytes[offset..offset + 8].try_into().expect("bounded checksum")) }
-fn digest64(bytes: &[u8]) -> u64 { let mut hash = 0xcbf29ce484222325_u64; for byte in bytes { hash ^= u64::from(*byte); hash = hash.wrapping_mul(0x100000001b3); } hash }
+fn read_u16(bytes: &[u8], offset: usize) -> u16 {
+    u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
+}
+fn read_u32(bytes: &[u8], offset: usize) -> u32 {
+    u32::from_le_bytes(bytes[offset..offset + 4].try_into().expect("bounded header"))
+}
+fn read_u64(bytes: &[u8], offset: usize) -> u64 {
+    u64::from_le_bytes(bytes[offset..offset + 8].try_into().expect("bounded checksum"))
+}
+fn digest64(bytes: &[u8]) -> u64 {
+    let mut hash = 0xcbf29ce484222325_u64;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
 
 #[cfg(test)]
 mod tests {
@@ -71,18 +144,41 @@ mod tests {
     #[test]
     fn bundle_round_trip_keeps_player_entities_and_dropped_items_together() {
         let mut entities = EntityManager::new(42);
-        entities.spawn(EntityKind::Cow, Vec3::new(2.0, 3.0, 4.0)).unwrap();
+        entities
+            .spawn(EntityKind::Cow, Vec3::new(2.0, 3.0, 4.0))
+            .unwrap();
         let mut dropped = DroppedItemManager::new();
-        dropped.spawn_stack(rustoria_content_registry::ContentKey::new("rustoria:beef").unwrap(), 3, 64, [2.0, 3.0, 4.0], [0.0, 1.0, 0.0]).unwrap();
+        dropped
+            .spawn_stack(
+                rustoria_content_registry::ContentKey::new("rustoria:beef").unwrap(),
+                3,
+                64,
+                [2.0, 3.0, 4.0],
+                [0.0, 1.0, 0.0],
+            )
+            .unwrap();
         let encoded = encode_session_bundle(b"player-save", &entities, &dropped).unwrap();
         let (player, entity_bytes, dropped_bytes) = decode_session_bundle(&encoded).unwrap();
         assert_eq!(player, b"player-save");
-        assert_eq!(EntityManager::decode_save(&entity_bytes.unwrap()).unwrap().len(), 1);
-        assert_eq!(DroppedItemManager::decode_save(&dropped_bytes.unwrap()).unwrap().len(), 1);
+        assert_eq!(
+            EntityManager::decode_save(&entity_bytes.unwrap())
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(
+            DroppedItemManager::decode_save(&dropped_bytes.unwrap())
+                .unwrap()
+                .len(),
+            1
+        );
     }
     #[test]
     fn legacy_player_only_payload_remains_readable() {
-        assert_eq!(decode_session_bundle(b"legacy-player").unwrap(), (b"legacy-player".to_vec(), None, None));
+        assert_eq!(
+            decode_session_bundle(b"legacy-player").unwrap(),
+            (b"legacy-player".to_vec(), None, None)
+        );
     }
     #[test]
     fn rejects_corruption_and_trailing_bytes() {
@@ -90,9 +186,15 @@ mod tests {
         let dropped = DroppedItemManager::new();
         let mut bytes = encode_session_bundle(b"player", &entities, &dropped).unwrap();
         bytes[HEADER_V2] ^= 1;
-        assert_eq!(decode_session_bundle(&bytes), Err(EntitySaveError::ChecksumMismatch));
+        assert_eq!(
+            decode_session_bundle(&bytes),
+            Err(EntitySaveError::ChecksumMismatch)
+        );
         let mut bytes = encode_session_bundle(b"player", &entities, &dropped).unwrap();
         bytes.push(0);
-        assert_eq!(decode_session_bundle(&bytes), Err(EntitySaveError::InvalidLength));
+        assert_eq!(
+            decode_session_bundle(&bytes),
+            Err(EntitySaveError::InvalidLength)
+        );
     }
 }
