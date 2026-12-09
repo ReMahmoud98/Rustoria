@@ -609,20 +609,20 @@ mod tests {
             .unwrap();
         let mut bytes = manager.encode_save().unwrap();
         bytes[20] ^= 0x40;
-        assert_eq!(
+        assert!(matches!(
             VillagerManager::decode_save(&bytes, &entities, &registry),
             Err(EntitySaveError::ChecksumMismatch)
-        );
+        ));
 
         let payload = manager.encode_save().unwrap();
         let mut wrong_entities = EntityManager::new(43);
         wrong_entities
             .spawn(EntityKind::Cow, Vec3::new(1.0, 1.0, 1.0))
             .unwrap();
-        assert_eq!(
+        assert!(matches!(
             VillagerManager::decode_save(&payload, &wrong_entities, &registry),
             Err(EntitySaveError::InvalidEntity)
-        );
+        ));
     }
 
     #[test]
