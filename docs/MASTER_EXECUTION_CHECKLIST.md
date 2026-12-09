@@ -1004,3 +1004,9 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added GLES attribute setup for the existing 10-byte packed record and shared atlas binding; target outline explicitly selects the fallback-color branch.
 - [ ] JNI/Java adapter wiring and atlas lifecycle ordering remain pending.
 - [ ] Android shader compilation and visual validation remain pending.
+
+
+- [x] Wired the terrain program's UV, atlas-tile, and sampler locations through JNI and the Android GLES adapter.
+- [x] Reused the existing Rust-generated 256×256 atlas texture for terrain and dropped items; atlas creation now occurs before terrain draw submission and is charged once to the shared GPU auxiliary budget.
+- [x] Terrain draw is skipped safely while the atlas texture is unavailable; no invalid sampler/texture call is issued.
+- [ ] Android shader compile, APK packaging, emulator, and physical-device visual checks remain pending.

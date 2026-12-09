@@ -241,9 +241,10 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     static int[] createTerrainProgram() {
         int[] program = nativeCreateTerrainProgram();
-        if (program == null || program.length != 5
+        if (program == null || program.length != 8
                 || program[0] <= 0 || program[1] < 0 || program[2] < 0
-                || program[3] < 0 || program[4] < 0) {
+                || program[3] < 0 || program[4] < 0 || program[5] < 0
+                || program[6] < 0 || program[7] < 0) {
             throw new IllegalStateException("Rust renderer could not create the terrain program");
         }
         return program;
@@ -317,18 +318,20 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     /** Executes the Rust-planned terrain and target-outline draw list on the GLES thread. */
     static int drawTerrain(int program, int positionLocation, int colorLocation,
-            int matrixLocation, int chunkOffsetLocation, float[] matrix,
+            int uvLocation, int atlasTileLocation, int matrixLocation, int chunkOffsetLocation,
+            int atlasLocation, int atlasTexture, float[] matrix,
             java.nio.ByteBuffer commands, int count, int outlineBuffer,
             boolean outlineEnabled, int blockX, int blockY, int blockZ) {
-        if (matrix == null || matrix.length < 16 || count < 0
+        if (atlasTexture <= 0 || matrix == null || matrix.length < 16 || count < 0
                 || count > MAX_GPU_RESIDENT_CHUNKS || commands == null
                 || !commands.isDirect() || commands.isReadOnly()
                 || commands.position() != 0 || commands.limit() < count * GLES_DRAW_RECORD_BYTES) {
             return -1;
         }
-        return nativeDrawTerrain(program, positionLocation, colorLocation,
-                matrixLocation, chunkOffsetLocation, matrix, commands, count,
-                outlineBuffer, outlineEnabled, blockX, blockY, blockZ);
+        return nativeDrawTerrain(program, positionLocation, colorLocation, uvLocation,
+                atlasTileLocation, matrixLocation, chunkOffsetLocation, atlasLocation,
+                atlasTexture, matrix, commands, count, outlineBuffer, outlineEnabled,
+                blockX, blockY, blockZ);
     }
 
     /** Delegates frame timing policy to the Rust engine. */
@@ -813,9 +816,9 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native boolean nativeResizeGlesViewport(int width, int height);
     private static native void nativeClearGlesFrame();
     private static native int nativeDrawTerrain(int program, int positionLocation, int colorLocation,
-            int matrixLocation, int chunkOffsetLocation, float[] matrix,
-            java.nio.ByteBuffer commands, int count, int outlineBuffer,
-            boolean outlineEnabled, int blockX, int blockY, int blockZ);
+            int uvLocation, int atlasTileLocation, int matrixLocation, int chunkOffsetLocation,
+            int atlasLocation, int atlasTexture, float[] matrix, java.nio.ByteBuffer commands,
+            int count, int outlineBuffer, boolean outlineEnabled, int blockX, int blockY, int blockZ);
     private static native int[] nativeCreateArrayBuffer(int size, java.nio.ByteBuffer data);
     private static native boolean nativeUpdateArrayBufferSubData(
             int buffer, java.nio.ByteBuffer data, int size);

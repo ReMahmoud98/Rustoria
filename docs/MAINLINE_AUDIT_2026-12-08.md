@@ -575,3 +575,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Greedy face extents are capped at 255 to avoid u8 UV overflow for 256-high chunk walls.
 - Added Rust-owned terrain shader sources and GLES draw support for atlas tile attributes, shared atlas sampling, alpha discard, and target-outline fallback.
 - JNI/Java signature updates and atlas creation before terrain submission remain outstanding; this is not yet a complete Android rendering path.
+
+
+## Terrain atlas JNI/Android adapter wiring — 2026-12-09
+
+- JNI and Java now forward the terrain UV attribute, atlas tile attribute, sampler uniform, and atlas texture handle to Rust-owned GLES drawing.
+- The existing generated base-game atlas is created before terrain draw and shared with dropped-item rendering; its existing GPU auxiliary budget reservation is reused rather than duplicated.
+- No new Java-side material table or renderer policy was added. Java only forwards GL handles and the current context lifecycle.
+- Android shader compilation and visual/device acceptance are still pending; this commit is awaiting CI.

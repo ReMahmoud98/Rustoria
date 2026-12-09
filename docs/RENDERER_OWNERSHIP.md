@@ -300,3 +300,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Greedy face extents are capped at 255 so both UV coordinates fit in u8; a 256-block side is emitted as multiple quads.
 - Terrain GLES samples a repeating 16×16 atlas tile and discards transparent texels. Target outline forces atlas tile 255 to preserve its RGB line color.
 - JNI/Java draw wiring and atlas creation before terrain submission are still pending.
+
+
+## Terrain atlas JNI and Android adapter wiring — 2026-12-09
+
+- The terrain GLES program now returns eight validated handles/locations: program, position, color/fallback, UV, atlas tile, MVP, chunk offset, and sampler.
+- JNI forwards those values plus the shared atlas texture to the Rust GLES draw routine. Java remains a thin handle/buffer/context adapter.
+- The existing base-game atlas texture is allocated once and reused by both terrain and dropped-item programs. Its 256 KiB allocation remains reserved once in the shared GPU budget and is recreated after EGL context loss.
+- Atlas creation is attempted before terrain draw submission. If it cannot be allocated, terrain drawing is skipped for that frame instead of sampling an unbound texture.
