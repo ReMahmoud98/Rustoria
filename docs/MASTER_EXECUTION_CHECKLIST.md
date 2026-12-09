@@ -916,3 +916,11 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added a regression test checking the four corners remain within the registered region.
 - [ ] The GLES dropped-item path still uses position + RGB placeholder vertices. The UV helper is not yet consumed by a textured vertex stream or sampler; texture upload, binding, and context-loss ownership remain pending.
 - Validation: prior atlas lookup bridge CI run `48293163620` passed; validation of this new commit is pending.
+
+
+### Dropped-item face shading — 2026-12-09
+
+- The bounded 36-vertex cube builder now applies deterministic per-face brightness factors to its existing RGB placeholder colors.
+- Front/top/side/bottom faces remain distinguishable without adding vertex attributes, increasing the 10-byte packed vertex stride, or introducing a per-frame lighting pass.
+- This is an interim readability improvement only: dropped items are still palette-colored and are not yet sampling the material atlas. The atlas UV helper remains a CPU-side coordinate contract until the GLES texture upload, UV-bearing vertex data, and sampler binding are integrated and device-validated.
+- Added unit coverage for full-bright, zero, midpoint, and bounded face factors.
