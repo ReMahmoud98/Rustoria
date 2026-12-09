@@ -308,3 +308,5 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - JNI forwards those values plus the shared atlas texture to the Rust GLES draw routine. Java remains a thin handle/buffer/context adapter.
 - The existing base-game atlas texture is allocated once and reused by both terrain and dropped-item programs. Its 256 KiB allocation remains reserved once in the shared GPU budget and is recreated after EGL context loss.
 - Atlas creation is attempted before terrain draw submission. If it cannot be allocated, terrain drawing is skipped for that frame instead of sampling an unbound texture.
+
+- Atlas registry capacity is capped at 255 entries so valid tile IDs remain 0–254 and packed tile byte 255 remains an unambiguous untextured sentinel.

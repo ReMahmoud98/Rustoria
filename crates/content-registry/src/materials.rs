@@ -11,7 +11,8 @@ pub const TEXTURE_TILE_SIZE: u16 = 16;
 pub const ATLAS_COLUMNS: u16 = 16;
 pub const ATLAS_PIXEL_WIDTH: u16 = ATLAS_COLUMNS * TEXTURE_TILE_SIZE;
 pub const ATLAS_PIXEL_HEIGHT: u16 = ATLAS_PIXEL_WIDTH;
-pub const MAX_ATLAS_TILES: usize = ATLAS_COLUMNS as usize * ATLAS_COLUMNS as usize;
+/// Tile 255 is reserved as the packed-mesh "no atlas tile" sentinel.
+pub const MAX_ATLAS_TILES: usize = ATLAS_COLUMNS as usize * ATLAS_COLUMNS as usize - 1;
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 #[repr(u8)]
@@ -656,6 +657,11 @@ mod tests {
     use super::*;
     fn key(value: &str) -> ContentKey {
         ContentKey::new(value).unwrap()
+    }
+
+    #[test]
+    fn atlas_capacity_reserves_the_packed_mesh_untextured_sentinel() {
+        assert_eq!(MAX_ATLAS_TILES, 255);
     }
 
     #[test]

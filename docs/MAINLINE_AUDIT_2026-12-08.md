@@ -585,3 +585,6 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Android shader compilation and visual/device acceptance are still pending; this commit is awaiting CI.
 
 - CI run 48315664464 stopped at rustfmt-only differences in GLES attribute setup and the greedy UV regression test. These formatting changes are corrected in the follow-up commit; Android JVM checks passed, and native ABI verification was still running at the last inspection.
+
+- Reserved atlas tile byte 255 for the untextured sentinel by capping registry capacity at 255 tiles; the GLES shader's sentinel test can no longer collide with a valid registered base-game tile.
+- Follow-up after CI run 48315664464 fixes rustfmt differences in GLES attribute calls and greedy UV tests; the Android JVM and ARMv7/x86_64 ABI checks from that run passed, but its Rust job stopped at formatting.

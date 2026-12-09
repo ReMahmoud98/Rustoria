@@ -1012,3 +1012,6 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Android shader compile, APK packaging, emulator, and physical-device visual checks remain pending.
 
 - [x] Initial CI for the shader source commit found rustfmt-only differences in GLES attribute setup and the greedy UV test; formatting is corrected in this follow-up. The failed formatting run is not counted as a code/test pass.
+
+- [x] Reserved atlas tile ID 255 for the packed mesh untextured sentinel; the material registry now admits at most 255 tiles (IDs 0–254), preventing a future content expansion from colliding with the sentinel.
+- [x] Corrected the rustfmt-only differences from CI run 48315664464; the follow-up run will validate the complete JNI/Java shader wiring.
