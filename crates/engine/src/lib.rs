@@ -1732,6 +1732,31 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingS
     session.crafting_selection_slot()
 }
 
+/// Returns renderer-owned limits for villager model upload buffers.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerModelRenderLimits(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jintArray {
+    let result = [
+        rustoria_renderer::MAX_VILLAGER_MODEL_INSTANCES as jint,
+        rustoria_renderer::MAX_VILLAGER_MODEL_BATCH_VERTICES as jint,
+        rustoria_renderer::VILLAGER_MODEL_VERTEX_STRIDE as jint,
+        rustoria_renderer::MAX_VILLAGER_MODEL_BATCH_BYTES as jint,
+    ];
+    match env.new_int_array(result.len() as jint) {
+        Ok(array) => {
+            if env.set_int_array_region(&array, 0, &result).is_ok() {
+                array.into_raw()
+            } else {
+                std::ptr::null_mut()
+            }
+        }
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
 /// Returns a bounded checksummed snapshot of registered villager presentation data.
 #[cfg(target_os = "android")]
 #[no_mangle]
