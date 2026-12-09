@@ -22,7 +22,7 @@ const MAX_NATURAL_SPAWN_DISTANCE: f32 = 24.0;
 const MAX_ENTITY_DESPAWN_DISTANCE: f32 = 48.0;
 const ENTITY_TARGET_RADIUS: f32 = 0.75;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct EntityId(pub u64);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
