@@ -518,3 +518,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Renderer unit coverage verifies age decoding and that different ages produce changed geometry without changing the vertex budget.
 - Atlas-backed item textures remain unfinished; the current placeholder palette is still used.
 - CI run 48287243387 validated Android JVM tests, ARMv7 and x86_64 native builds, and JNI exports successfully. Its Rust job stopped at a rustfmt-only failure before workspace check, Clippy, or Rust tests. The formatting diff was corrected in subsequent commits; that corrected Rust job has not yet been observed passing. The workflow skipped APK packaging.
+
+## Original procedural base-game atlas — 2026-12-09
+
+- Replaced the oversized 64-column atlas coordinate layout with a fixed 16×16 tile grid in a 256×256 GLES2-friendly image; the 256-tile cap is explicit.
+- Added deterministic RGBA8 atlas generation in `MaterialRegistry::build_rgba_atlas`. Built-in tiles use original Rust-generated pixel patterns keyed by the stable texture identifiers, including transparent cutout pixels for foliage and item sprites.
+- The atlas builder consumes the existing sorted `MaterialRegistry` regions, so gameplay does not hard-code atlas coordinates and the same manifest order produces identical pixels on every platform.
+- Bumped `BASE_GAME_CONTENT_VERSION` from 6 to 7 because atlas coordinates are included in the content fingerprint.
+- This is a CPU-side original procedural atlas source and validation milestone. GLES texture allocation/upload, UV-bearing dropped-item vertices, shader sampling, terrain material UVs, and visual/device acceptance are not yet implemented. The procedural tiles are a bootstrap visual set, not a replacement for source PNGs and final art review.
