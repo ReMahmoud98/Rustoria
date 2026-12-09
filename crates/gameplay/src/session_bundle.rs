@@ -203,13 +203,9 @@ mod tests {
                 [0.0, 1.0, 0.0],
             )
             .unwrap();
-        let encoded = encode_session_bundle(
-            b"player-save",
-            &entities,
-            &dropped,
-            &VillagerManager::new(),
-        )
-        .unwrap();
+        let encoded =
+            encode_session_bundle(b"player-save", &entities, &dropped, &VillagerManager::new())
+                .unwrap();
         let (player, entity_bytes, dropped_bytes, villager_bytes) =
             decode_session_bundle(&encoded).unwrap();
         assert_eq!(player, b"player-save");
@@ -266,7 +262,8 @@ mod tests {
     fn rejects_corruption_and_trailing_bytes() {
         let entities = EntityManager::new(1);
         let dropped = DroppedItemManager::new();
-        let mut bytes = encode_session_bundle(b"player", &entities, &dropped, &VillagerManager::new()).unwrap();
+        let mut bytes =
+            encode_session_bundle(b"player", &entities, &dropped, &VillagerManager::new()).unwrap();
         bytes[HEADER_V3] ^= 1;
         assert_eq!(
             decode_session_bundle(&bytes),
