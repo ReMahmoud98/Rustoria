@@ -1216,3 +1216,10 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Emulator/physical-device interaction acceptance remains outstanding.
 - UI integration commit: `0d7b05008c2a1f8534819c9ba111d54c08c79b01`.
 - CI export-check commit: `d996ad17b45bcfefe51ebd861fc83ccaef0d227b`.
+
+
+## Crafting tap bridge and gameplay UI CI result — 2026-12-09
+
+- **CI run [48372520451](https://github.com/ReMahmoud98/Rustoria/actions/runs/48372520451): completed / success.** Rust formatting, workspace check, Clippy, all Rust tests, Android JVM unit tests, ARMv7 and x86_64 native builds, and required JNI/ELF export checks passed.
+- The workflow's Android ARMv7 smoke APK job was skipped. APK packaging, emulator execution, and physical-device interaction acceptance remain unverified.
+- Validated code/workflow head: `d996ad17b45bcfefe51ebd861fc83ccaef0d227b`. Documentation-only follow-up commits are later on `main`.
