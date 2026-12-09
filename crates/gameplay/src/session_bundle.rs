@@ -267,12 +267,12 @@ mod tests {
         let entities = EntityManager::new(1);
         let dropped = DroppedItemManager::new();
         let mut bytes = encode_session_bundle(b"player", &entities, &dropped, &VillagerManager::new()).unwrap();
-        bytes[HEADER_V2] ^= 1;
+        bytes[HEADER_V3] ^= 1;
         assert_eq!(
             decode_session_bundle(&bytes),
             Err(EntitySaveError::ChecksumMismatch)
         );
-        let mut bytes = encode_session_bundle(b"player", &entities, &dropped).unwrap();
+        let mut bytes = encode_session_bundle(b"player", &entities, &dropped, &VillagerManager::new()).unwrap();
         bytes.push(0);
         assert_eq!(
             decode_session_bundle(&bytes),
