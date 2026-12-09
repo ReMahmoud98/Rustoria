@@ -344,7 +344,7 @@ impl VillagerManager {
             .ok_or(VillagerRuntimeError::UnknownProfession)?;
         if action == InteractionKind::Flirt
             && !matches!(
-                agent.appearance,
+                agent.appearance.as_ref(),
                 Some(VillagerAppearance {
                     age_group: VillagerAgeGroup::Adult,
                     ..
@@ -460,7 +460,7 @@ impl VillagerManager {
     }
 
     pub fn appearance(&self, id: EntityId) -> Option<VillagerAppearance> {
-        self.agents.get(&id)?.appearance
+        self.agents.get(&id)?.appearance.clone()
     }
 
     pub fn marriage_status(&self, id: EntityId) -> Option<VillagerMarriageStatus> {
@@ -477,7 +477,7 @@ impl VillagerManager {
             .get_mut(&id)
             .ok_or(VillagerRuntimeError::UnknownVillager)?;
         if !matches!(
-            agent.appearance,
+            agent.appearance.as_ref(),
             Some(VillagerAppearance {
                 gender: VillagerGender::Feminine,
                 age_group: VillagerAgeGroup::Adult,
