@@ -46,6 +46,17 @@ pub struct VillagerDirective {
     pub relationship_points: u8,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct VillagerPresentationSnapshot {
+    pub entity: EntityId,
+    pub position: Vec3,
+    pub profession: Profession,
+    pub appearance: Option<VillagerAppearance>,
+    pub marriage_status: VillagerMarriageStatus,
+    pub activity: VillagerActivity,
+    pub relationship_points: u8,
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct VillagerTickReport {
     pub updated: u8,
@@ -567,6 +578,29 @@ impl VillagerManager {
             state.interaction_count(),
             state.quest_accepted(),
         ))
+    }
+
+    pub fn presentation_snapshots(
+        &self,
+        entities: &EntityManager,
+    ) -> Vec<VillagerPresentationSnapshot> {
+        self.agents
+            .iter()
+            .filter_map(|(id, agent)| {
+                let entity = entities
+                    .snapshots()
+                    .find(|snapshot| snapshot.id == *id && snapshot.kind == EntityKind::Villager)?;
+                Some(VillagerPresentationSnapshot {
+                    entity: *id,
+                    position: entity.position,
+                    profession: agent.profession,
+                    appearance: agent.appearance.clone(),
+                    marriage_status: agent.marriage_status,
+                    activity: agent.interaction.activity(),
+                    relationship_points: agent.interaction.relationship_points(),
+                })
+            })
+            .collect()
     }
 
     pub fn appearance(&self, id: EntityId) -> Option<VillagerAppearance> {
