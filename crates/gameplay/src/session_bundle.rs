@@ -10,6 +10,8 @@ pub const MAX_PLAYER_BYTES: usize = 4096;
 pub const MAX_ENTITY_BYTES: usize = 32 + 64 * 40 + 8;
 pub const MAX_DROPPED_ITEM_BYTES: usize = crate::MAX_DROPPED_ITEM_SAVE_BYTES;
 
+type DecodedSessionBundle = (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>);
+
 pub fn encode_session_bundle(
     player: &[u8],
     entities: &EntityManager,
@@ -52,7 +54,7 @@ pub fn encode_session_bundle(
 /// Reads legacy player-only payloads, RSGS v1, and the current RSGS v2 envelope.
 pub fn decode_session_bundle(
     bytes: &[u8],
-) -> Result<(Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>), EntitySaveError> {
+) -> Result<DecodedSessionBundle, EntitySaveError> {
     if bytes.get(..4) != Some(&MAGIC[..]) {
         return Ok((bytes.to_vec(), None, None));
     }
