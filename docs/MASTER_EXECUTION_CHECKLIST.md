@@ -896,9 +896,9 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Normalize atlas UV helpers against the fixed 256×256 dimensions and add UV regression assertions.
 - [x] CI run 48288299032: Rust formatting, workspace check, Clippy, and Rust tests passed.
 - [x] CI run 48288299032 completed: Android JVM unit tests and ARMv7/x86_64 native ABI checks passed; APK packaging was skipped.
-- [ ] Connect the generated atlas bytes to a GLES2 texture object with nearest filtering and explicit context-loss lifecycle handling.
-- [ ] Add UVs/material selection to dropped-item geometry and sample the atlas in the item shader.
-- [ ] Connect terrain face material IDs and atlas UVs to chunk meshing and the opaque/cutout render passes.
+- [x] Upload the generated atlas bytes to a GLES2 texture with nearest filtering and explicit context-loss lifecycle handling for dropped items.
+- [x] Add registered atlas UV selection to dropped-item geometry and sample the texture in the dedicated item shader.
+- [ ] Connect terrain face material IDs and atlas UVs to chunk meshing and the opaque/cutout terrain render passes.
 - [ ] Replace bootstrap procedural tiles with reviewed source assets and document their provenance; run visual validation on ARMv7.
 
 
