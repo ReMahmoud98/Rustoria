@@ -219,3 +219,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Item identity must remain a stable content key until the renderer resolves the registered presentation index. Do not introduce transient Java-side item IDs or duplicate inventory ownership.
 - Physics, collision, expiry, pickup eligibility, and inventory transfer are Rust-owned. The renderer must consume snapshots only and must not mutate item simulation state.
 - The current implementation does not yet submit dropped-item instances to the renderer or JNI frame buffer. The next rendering increment should add a bounded packed snapshot with an explicit count, then derive instance transforms/atlas indices from Rust-authored content metadata.
+
+
+## Gameplay render data boundary — 2026-12-09
+
+- World dropped-item simulation remains authoritative in `GameSession`; the renderer must consume a read-only bounded snapshot and never access mutable gameplay managers.
+- The current renderer still has no world-item draw submission. The next graphics increment must define the packed item instance/vertex contract, cull against the same camera/frustum policy, and keep temporary upload memory bounded and accounted for.
+- Inventory-to-crafting drag is a UI adapter only. Crafting source counts and grid mutations are resolved in `NativeTerrainSession`/`GameSession`; Android forwards slot indices and renders the resulting Rust HUD snapshot.
