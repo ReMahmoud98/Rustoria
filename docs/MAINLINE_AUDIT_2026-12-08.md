@@ -555,3 +555,5 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 
 
 - First CI attempt for terrain atlas metadata (48312969366) stopped at rustfmt-only differences. Formatting has been corrected in a follow-up commit; no compile/test pass is claimed from the failed attempt.
+
+- CI run 48313172751 first reached Rust compilation and exposed seven missing fields in test fixtures after the packed vertex extension. These were fixture-only initializers and are now updated to use the untextured sentinel; validation is pending on the corrected head.

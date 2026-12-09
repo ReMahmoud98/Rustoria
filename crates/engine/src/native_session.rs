@@ -1454,14 +1454,17 @@ mod tests {
                 crate::renderer::PackedMeshVertex {
                     position: [0, 0, 0],
                     color: [1, 2, 3],
+                    atlas_tile_index: crate::renderer::NO_ATLAS_TILE,
                 },
                 crate::renderer::PackedMeshVertex {
                     position: [1, 0, 0],
                     color: [1, 2, 3],
+                    atlas_tile_index: crate::renderer::NO_ATLAS_TILE,
                 },
                 crate::renderer::PackedMeshVertex {
                     position: [0, 1, 0],
                     color: [1, 2, 3],
+                    atlas_tile_index: crate::renderer::NO_ATLAS_TILE,
                 },
             ],
             indices: vec![0, 1, 2],
@@ -1492,14 +1495,17 @@ mod tests {
                 crate::renderer::PackedMeshVertex {
                     position: [0, 0, 0],
                     color: [4, 5, 6],
+                    atlas_tile_index: crate::renderer::NO_ATLAS_TILE,
                 },
                 crate::renderer::PackedMeshVertex {
                     position: [1, 0, 0],
                     color: [4, 5, 6],
+                    atlas_tile_index: crate::renderer::NO_ATLAS_TILE,
                 },
                 crate::renderer::PackedMeshVertex {
                     position: [0, 1, 0],
                     color: [4, 5, 6],
+                    atlas_tile_index: crate::renderer::NO_ATLAS_TILE,
                 },
             ],
             indices: vec![0, 1, 2],

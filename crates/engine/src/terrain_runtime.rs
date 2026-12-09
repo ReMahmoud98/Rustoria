@@ -1216,6 +1216,7 @@ mod tests {
                     rustoria_renderer::PackedMeshVertex {
                         position: [1, 2, 3],
                         color: [4, 5, 6],
+                        atlas_tile_index: rustoria_renderer::NO_ATLAS_TILE,
                     };
                     3
                 ],

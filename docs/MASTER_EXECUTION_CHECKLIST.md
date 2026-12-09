@@ -987,3 +987,5 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 
 
 - [x] First CI attempt 48312969366 reported rustfmt-only differences; formatting was corrected in the follow-up commit. Rust compilation/tests and Android ABI jobs from that attempt are not counted as passed until the corrected run completes.
+
+- [x] Follow-up CI exposed seven missing atlas-tile fields in existing test-only PackedMeshVertex literals; all were updated with the explicit untextured sentinel. The failed run is not counted as a passing test.
