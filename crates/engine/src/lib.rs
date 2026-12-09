@@ -806,7 +806,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDroppedIt
     let Ok(array) = env.new_byte_array(length) else {
         return std::ptr::null_mut();
     };
-    let signed_bytes: Vec<jni::sys::jbyte> = bytes.into_iter().map(|byte| byte as jni::sys::jbyte).collect();
+    let signed_bytes: Vec<jni::sys::jbyte> = bytes
+        .into_iter()
+        .map(|byte| byte as jni::sys::jbyte)
+        .collect();
     if env.set_byte_array_region(&array, 0, &signed_bytes).is_err() {
         return std::ptr::null_mut();
     }
@@ -1199,7 +1202,8 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGpuLimits
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDroppedItemRenderLimits(
-    mut env: JNIEnv, _class: JClass,
+    mut env: JNIEnv,
+    _class: JClass,
 ) -> jintArray {
     let values = [
         rustoria_renderer::MAX_DROPPED_ITEM_RECORDS as jint,
@@ -1208,8 +1212,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDroppedIt
         rustoria_renderer::PACKED_VERTEX_STRIDE as jint,
         12 as jint,
     ];
-    let Ok(output) = env.new_int_array(values.len() as jint) else { return std::ptr::null_mut(); };
-    if env.set_int_array_region(&output, 0, &values).is_err() { return std::ptr::null_mut(); }
+    let Ok(output) = env.new_int_array(values.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&output, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
     output.into_raw()
 }
 
@@ -1958,11 +1966,20 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReserveGp
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReserveGpuAuxiliaryBytes(
-    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, bytes: jint,
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    bytes: jint,
 ) -> jni::sys::jboolean {
-    let Ok(bytes) = usize::try_from(bytes) else { return 0; };
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let Ok(bytes) = usize::try_from(bytes) else {
+        return 0;
+    };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
     session.reserve_gpu_auxiliary_bytes(bytes) as jni::sys::jboolean
 }
 
@@ -1970,11 +1987,20 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReserveGp
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseGpuAuxiliaryBytes(
-    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, bytes: jint,
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    bytes: jint,
 ) -> jni::sys::jboolean {
-    let Ok(bytes) = usize::try_from(bytes) else { return 0; };
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    let Ok(bytes) = usize::try_from(bytes) else {
+        return 0;
+    };
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
     session.release_gpu_auxiliary_bytes(bytes) as jni::sys::jboolean
 }
 
@@ -2571,44 +2597,100 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCameraMat
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDroppedItemRenderBatch(
-    mut env: JNIEnv, _class: JClass, handle: jni::sys::jlong,
-    matrix_array: JFloatArray, vertex_output: JObject, range_output: JObject,
+    mut env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    matrix_array: JFloatArray,
+    vertex_output: JObject,
+    range_output: JObject,
 ) -> jintArray {
-    use rustoria_renderer::{build_dropped_item_render_batch, decode_dropped_item_records,
-        MAX_DROPPED_ITEM_VERTEX_BYTES, MAX_DROPPED_ITEM_RECORDS};
+    use rustoria_renderer::{
+        build_dropped_item_render_batch, decode_dropped_item_records, MAX_DROPPED_ITEM_RECORDS,
+        MAX_DROPPED_ITEM_VERTEX_BYTES,
+    };
     const RANGE_BYTES: usize = 12;
-    if matrix_array.is_null() || vertex_output.is_null() || range_output.is_null()
-        || env.get_array_length(&matrix_array).unwrap_or(0) < 16 { return std::ptr::null_mut(); }
+    if matrix_array.is_null()
+        || vertex_output.is_null()
+        || range_output.is_null()
+        || env.get_array_length(&matrix_array).unwrap_or(0) < 16
+    {
+        return std::ptr::null_mut();
+    }
+
     let vertex_buffer = JByteBuffer::from(vertex_output);
     let range_buffer = JByteBuffer::from(range_output);
     if env.get_direct_buffer_capacity(&vertex_buffer).unwrap_or(0) < MAX_DROPPED_ITEM_VERTEX_BYTES
-        || env.get_direct_buffer_capacity(&range_buffer).unwrap_or(0) < MAX_DROPPED_ITEM_RECORDS * RANGE_BYTES
-    { return std::ptr::null_mut(); }
-    let Ok(vertex_address) = env.get_direct_buffer_address(&vertex_buffer) else { return std::ptr::null_mut(); };
-    let Ok(range_address) = env.get_direct_buffer_address(&range_buffer) else { return std::ptr::null_mut(); };
-    if vertex_address.is_null() || range_address.is_null() { return std::ptr::null_mut(); }
+        || env.get_direct_buffer_capacity(&range_buffer).unwrap_or(0)
+            < MAX_DROPPED_ITEM_RECORDS * RANGE_BYTES
+    {
+        return std::ptr::null_mut();
+    }
+    let Ok(vertex_address) = env.get_direct_buffer_address(&vertex_buffer) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(range_address) = env.get_direct_buffer_address(&range_buffer) else {
+        return std::ptr::null_mut();
+    };
+    if vertex_address.is_null() || range_address.is_null() {
+        return std::ptr::null_mut();
+    }
+
     let mut matrix = [0.0_f32; 16];
-    if env.get_float_array_region(&matrix_array, 0, &mut matrix).is_err() { return std::ptr::null_mut(); }
-    let Some(pointer) = native_session_ptr(handle) else { return std::ptr::null_mut(); };
-    let Ok(session) = (unsafe { &*pointer }).lock() else { return std::ptr::null_mut(); };
+    if env
+        .get_float_array_region(&matrix_array, 0, &mut matrix)
+        .is_err()
+    {
+        return std::ptr::null_mut();
+    }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
     let snapshot = session.dropped_item_render_snapshot();
-    let Some(instances) = decode_dropped_item_records(&snapshot) else { return std::ptr::null_mut(); };
-    let Some(batch) = build_dropped_item_render_batch(&instances, &matrix) else { return std::ptr::null_mut(); };
+    let Some(instances) = decode_dropped_item_records(&snapshot) else {
+        return std::ptr::null_mut();
+    };
+    let Some(batch) = build_dropped_item_render_batch(&instances, &matrix) else {
+        return std::ptr::null_mut();
+    };
+
     // SAFETY: both direct buffers were checked for the maximum bounded output size.
     unsafe {
-        std::ptr::copy_nonoverlapping(batch.vertices.as_ptr(), vertex_address.cast::<u8>(), batch.vertices.len());
+        std::ptr::copy_nonoverlapping(
+            batch.vertices.as_ptr(),
+            vertex_address.cast::<u8>(),
+            batch.vertices.len(),
+        );
         let mut cursor = range_address.cast::<u8>();
         for range in &batch.ranges {
-            std::ptr::copy_nonoverlapping(range.chunk_x.to_ne_bytes().as_ptr(), cursor, 4); cursor = cursor.add(4);
-            std::ptr::copy_nonoverlapping(range.chunk_z.to_ne_bytes().as_ptr(), cursor, 4); cursor = cursor.add(4);
-            std::ptr::copy_nonoverlapping(range.first_vertex.to_ne_bytes().as_ptr(), cursor, 2); cursor = cursor.add(2);
-            std::ptr::copy_nonoverlapping(range.vertex_count.to_ne_bytes().as_ptr(), cursor, 2); cursor = cursor.add(2);
+            std::ptr::copy_nonoverlapping(range.chunk_x.to_ne_bytes().as_ptr(), cursor, 4);
+            cursor = cursor.add(4);
+            std::ptr::copy_nonoverlapping(range.chunk_z.to_ne_bytes().as_ptr(), cursor, 4);
+            cursor = cursor.add(4);
+            std::ptr::copy_nonoverlapping(range.first_vertex.to_ne_bytes().as_ptr(), cursor, 2);
+            cursor = cursor.add(2);
+            std::ptr::copy_nonoverlapping(range.vertex_count.to_ne_bytes().as_ptr(), cursor, 2);
+            cursor = cursor.add(2);
         }
     }
-    let result = [batch.vertex_count() as jint, batch.ranges.len() as jint,
-        batch.stats.accepted as jint, batch.stats.culled as jint, batch.stats.invalid as jint];
+
+    let result = [
+        batch.vertex_count() as jint,
+        batch.ranges.len() as jint,
+        batch.stats.accepted as jint,
+        batch.stats.culled as jint,
+        batch.stats.invalid as jint,
+    ];
     match env.new_int_array(result.len() as jint) {
-        Ok(array) => if env.set_int_array_region(&array, 0, &result).is_ok() { array.into_raw() } else { std::ptr::null_mut() },
+        Ok(array) => {
+            if env.set_int_array_region(&array, 0, &result).is_ok() {
+                array.into_raw()
+            } else {
+                std::ptr::null_mut()
+            }
+        }
         Err(_) => std::ptr::null_mut(),
     }
 }
@@ -2646,12 +2728,22 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateDro
     mut env: JNIEnv,
     _class: JClass,
 ) -> jintArray {
-    let Some(program) = rustoria_renderer::gles::create_dropped_item_program() else { return std::ptr::null_mut(); };
+    let Some(program) = rustoria_renderer::gles::create_dropped_item_program() else {
+        return std::ptr::null_mut();
+    };
     match env.new_int_array(program.len() as jint) {
-        Ok(array) => if env.set_int_array_region(&array, 0, &program).is_ok() { array.into_raw() } else {
-            let _ = rustoria_renderer::gles::delete_terrain_program(program[0]); std::ptr::null_mut()
-        },
-        Err(_) => { let _ = rustoria_renderer::gles::delete_terrain_program(program[0]); std::ptr::null_mut() }
+        Ok(array) => {
+            if env.set_int_array_region(&array, 0, &program).is_ok() {
+                array.into_raw()
+            } else {
+                let _ = rustoria_renderer::gles::delete_terrain_program(program[0]);
+                std::ptr::null_mut()
+            }
+        }
+        Err(_) => {
+            let _ = rustoria_renderer::gles::delete_terrain_program(program[0]);
+            std::ptr::null_mut()
+        }
     }
 }
 
@@ -2785,31 +2877,74 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawTerra
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawDroppedItems(
-    mut env: JNIEnv, _class: JClass, program: jint, position_location: jint,
-    color_location: jint, matrix_location: jint, chunk_offset_location: jint,
-    matrix_array: JFloatArray, vertex_buffer: jint, vertex_count: jint,
-    range_buffer: JObject, range_count: jint,
+    mut env: JNIEnv,
+    _class: JClass,
+    program: jint,
+    position_location: jint,
+    color_location: jint,
+    matrix_location: jint,
+    chunk_offset_location: jint,
+    matrix_array: JFloatArray,
+    vertex_buffer: jint,
+    vertex_count: jint,
+    range_buffer: JObject,
+    range_count: jint,
 ) -> jint {
     const RANGE_BYTES: usize = 12;
-    if matrix_array.is_null() || range_buffer.is_null() || vertex_count < 0 || range_count < 0
+    if matrix_array.is_null()
+        || range_buffer.is_null()
+        || vertex_count < 0
+        || range_count < 0
         || vertex_count as usize > rustoria_renderer::MAX_DROPPED_ITEM_VERTICES
         || range_count as usize > rustoria_renderer::MAX_DROPPED_ITEM_RECORDS
-        || env.get_array_length(&matrix_array).unwrap_or(0) < 16 { return -1; }
+        || env.get_array_length(&matrix_array).unwrap_or(0) < 16
+    {
+        return -1;
+    }
+
     let mut matrix = [0.0_f32; 16];
-    if env.get_float_array_region(&matrix_array, 0, &mut matrix).is_err() { return -1; }
-    let required = match (range_count as usize).checked_mul(RANGE_BYTES) { Some(value) => value, None => return -1 };
+    if env
+        .get_float_array_region(&matrix_array, 0, &mut matrix)
+        .is_err()
+    {
+        return -1;
+    }
+    let required = match (range_count as usize).checked_mul(RANGE_BYTES) {
+        Some(value) => value,
+        None => return -1,
+    };
     let buffer = JByteBuffer::from(range_buffer);
-    if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < required { return -1; }
-    let Ok(address) = env.get_direct_buffer_address(&buffer) else { return -1; };
-    if address.is_null() && required > 0 { return -1; }
-    let ranges = if required == 0 { &[][..] } else {
+    if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < required {
+        return -1;
+    }
+    let Ok(address) = env.get_direct_buffer_address(&buffer) else {
+        return -1;
+    };
+    if address.is_null() && required > 0 {
+        return -1;
+    }
+    let ranges = if required == 0 {
+        &[][..]
+    } else {
         // SAFETY: JNI verified the direct-buffer capacity and this call reads only its bounded prefix.
         unsafe { std::slice::from_raw_parts(address.cast::<u8>(), required) }
     };
+
     match rustoria_renderer::gles::draw_dropped_item_ranges(
-        program, position_location, color_location, matrix_location, chunk_offset_location,
-        &matrix, vertex_buffer, vertex_count as usize, ranges, range_count as usize,
-    ) { Some(calls) => calls as jint, None => -1 }
+        program,
+        position_location,
+        color_location,
+        matrix_location,
+        chunk_offset_location,
+        &matrix,
+        vertex_buffer,
+        vertex_count as usize,
+        ranges,
+        range_count as usize,
+    ) {
+        Some(calls) => calls as jint,
+        None => -1,
+    }
 }
 
 /// Creates an array buffer and optionally uploads the supplied direct-buffer data.
