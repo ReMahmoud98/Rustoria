@@ -1791,7 +1791,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildVill
     }
     let output = JByteBuffer::from(vertex_output);
     if env.get_direct_buffer_capacity(&output).unwrap_or(0)
-        < rustoria_renderer::MAX_VILLAGER_MODEL_BATCH_BYTES as jni::sys::jlong
+        < rustoria_renderer::MAX_VILLAGER_MODEL_BATCH_BYTES
     {
         return std::ptr::null_mut();
     }
