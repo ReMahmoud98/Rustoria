@@ -679,12 +679,7 @@ impl GameSession {
             .content_inventory
             .clone()
             .ok_or(ItemRegistryError::EmptySlot)?;
-        inventory.insert_registered_at(
-            inventory_slot,
-            stack.item,
-            stack.count,
-            items,
-        )?;
+        inventory.insert_registered_at(inventory_slot, stack.item, stack.count, items)?;
         let mut grid = self.crafting_grid.clone();
         grid[grid_slot] = None;
         self.content_inventory = Some(inventory);
@@ -1519,7 +1514,11 @@ mod tests {
             .unwrap();
         game.content_inventory_mut()
             .unwrap()
-            .insert_registered(ContentKey::new("rustoria:stick").unwrap(), 1, &content.items)
+            .insert_registered(
+                ContentKey::new("rustoria:stick").unwrap(),
+                1,
+                &content.items,
+            )
             .unwrap();
         game.move_inventory_to_crafting(0, 2, 1, &content.items)
             .unwrap();
@@ -1530,7 +1529,10 @@ mod tests {
             game.move_crafting_to_inventory(2, 1, &content.items),
             Err(ItemRegistryError::InvalidStack)
         );
-        assert_eq!(game.content_inventory().unwrap().snapshot_slots(), inventory_before);
+        assert_eq!(
+            game.content_inventory().unwrap().snapshot_slots(),
+            inventory_before
+        );
         assert_eq!(game.crafting_grid(), &grid_before);
     }
 
