@@ -2,7 +2,9 @@
 #![forbid(unsafe_code)]
 
 use crate::{EntityId, EntityManager};
-use rustoria_content_registry::{AdventureRegistry, AdventureTier, BossEncounterDefinition, ContentKey};
+use rustoria_content_registry::{
+    AdventureRegistry, AdventureTier, BossEncounterDefinition, ContentKey,
+};
 use std::collections::BTreeMap;
 
 pub const MAX_ACTIVE_BOSS_ENCOUNTERS: usize = 4;
