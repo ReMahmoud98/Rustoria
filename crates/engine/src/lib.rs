@@ -1728,6 +1728,27 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnCra
 
 #[cfg(target_os = "android")]
 #[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveCraftingToInventory(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    grid_slot: jint,
+    inventory_slot: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if grid_slot < 0 || inventory_slot < 0 {
+        return 0;
+    }
+    session.move_crafting_to_inventory(grid_slot as usize, inventory_slot as usize) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReturnAllCrafting(
     _env: JNIEnv,
     _class: JClass,
