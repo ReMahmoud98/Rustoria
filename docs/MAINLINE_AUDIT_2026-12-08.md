@@ -492,3 +492,10 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Inventory cells now accept either inventory-stack drags (existing behavior) or crafting-cell drags (new behavior). Crafting cells accept only inventory-origin drags, preserving the existing inventory-to-crafting flow.
 - The GL owner thread invokes the renderer facade, which calls the JNI bridge and refreshes the Rust crafting snapshot after a successful transfer. Failed transfers leave the authoritative state unchanged and surface a short UI message.
 - The first CI run for the feature found rustfmt-only differences; those were corrected. The follow-up run 48281844544 completed successfully. The UI-wiring run 48282082530 was still running at the time of this update; Android JVM and ARMv7/x86_64 ABI checks are not yet claimed passed for this last UI commit.
+
+
+## CI result for crafting drag/drop — 2026-12-09
+
+- CI run 48282082530 completed successfully for UI commit 8a9999736a8a1141f7adc15b97ee52c6b8b3b511: Rust tests passed, Android JVM unit tests passed, and ARMv7/x86_64 native ABI checks passed.
+- The Android ARMv7 smoke APK job was skipped by the workflow configuration; this run does not prove APK packaging, emulator rendering, or physical-device behavior.
+- The earlier rustfmt-only failure on run 48281637577 was corrected; the corrected code path subsequently passed run 48281844544, and the final UI wiring passed run 48282082530.
