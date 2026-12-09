@@ -14,6 +14,8 @@ pub const MAX_DROPPED_ITEM_VERTICES: usize =
     MAX_DROPPED_ITEM_RECORDS * DROPPED_ITEM_VERTICES_PER_STACK;
 pub const MAX_DROPPED_ITEM_VERTEX_BYTES: usize = MAX_DROPPED_ITEM_VERTICES * PACKED_VERTEX_STRIDE;
 pub const DROPPED_ITEM_HALF_EXTENT: f32 = 0.12;
+pub const DROPPED_ITEM_UV_COMPONENTS: usize = 2;
+pub const DROPPED_ITEM_UV_OFFSET: usize = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DroppedItemRenderInstance {
@@ -102,13 +104,24 @@ pub fn build_dropped_item_render_batch(
     instances: &[DroppedItemRenderInstance],
     matrix: &[f32; 16],
 ) -> Option<DroppedItemRenderBatch> {
+    const FULL_TILE: [[f32; 2]; 4] = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+    let fallback_regions = [Some(FULL_TILE); 24];
+    build_dropped_item_render_batch_with_uvs(instances, matrix, &fallback_regions)
+}
+
+/// Builds bounded geometry with UV corners indexed by the frozen one-based item presentation index.
+pub fn build_dropped_item_render_batch_with_uvs(
+    instances: &[DroppedItemRenderInstance],
+    matrix: &[f32; 16],
+    atlas_uvs: &[Option<[[f32; 2]; 4]>],
+) -> Option<DroppedItemRenderBatch> {
     if instances.len() > MAX_DROPPED_ITEM_RECORDS || matrix.iter().any(|value| !value.is_finite()) {
         return None;
     }
 
     let frustum = Frustum::from_column_major(matrix)?;
     let mut grouped: BTreeMap<(i32, i32), Vec<[u16; 3]>> = BTreeMap::new();
-    let mut colors: BTreeMap<(i32, i32), Vec<[u8; 3]>> = BTreeMap::new();
+    let mut uvs: BTreeMap<(i32, i32), Vec<[u16; 2]>> = BTreeMap::new();
     let mut stats = DroppedItemBuildStats::default();
 
     for item in instances {
@@ -119,6 +132,15 @@ pub fn build_dropped_item_render_batch(
             || item.position[1] < 0.0
             || item.position[1] >= 256.0
         {
+            stats.invalid += 1;
+            continue;
+        }
+
+        let Some(item_uvs) = atlas_uvs.get(usize::from(item.presentation_index)).and_then(|uvs| *uvs) else {
+            stats.invalid += 1;
+            continue;
+        };
+        if item_uvs.iter().flatten().any(|value| !value.is_finite() || !(0.0..=1.0).contains(value)) {
             stats.invalid += 1;
             continue;
         }
@@ -147,9 +169,8 @@ pub fn build_dropped_item_render_batch(
         let bob = (phase * 0.5).sin() * 18.0;
         let min_y = (y_fixed - half + bob).clamp(0.0, 65535.0) as u16;
         let max_y = (y_fixed + half + bob).clamp(0.0, 65535.0) as u16;
-        let color = presentation_color(item.presentation_index);
         let vertices = grouped.entry(key).or_default();
-        let item_colors = colors.entry(key).or_default();
+        let item_uv_values = uvs.entry(key).or_default();
 
         for (face_index, face) in CUBE_FACES.iter().enumerate() {
             for corner in face {
@@ -162,7 +183,18 @@ pub fn build_dropped_item_render_batch(
                     if corner[1] == 0 { min_y } else { max_y },
                     (local_z + rotated_z).clamp(0.0, 4095.0) as u16,
                 ]);
-                item_colors.push(shade_face_color(color, face_shade(face_index)));
+                let uv_corner = match (corner[0], corner[1]) {
+                    (0, 1) => 0,
+                    (1, 1) => 1,
+                    (1, 0) => 2,
+                    (0, 0) => 3,
+                    _ => unreachable!("cube corners are binary"),
+                };
+                let uv = item_uvs[uv_corner];
+                item_uv_values.push([
+                    (uv[0].clamp(0.0, 1.0) * 65535.0).round() as u16,
+                    (uv[1].clamp(0.0, 1.0) * 65535.0).round() as u16,
+                ]);
             }
         }
         stats.accepted += 1;
@@ -178,13 +210,14 @@ pub fn build_dropped_item_render_batch(
 
     for (key, positions) in grouped {
         let first_vertex = batch.vertex_count();
-        let item_colors = colors.remove(&key)?;
-        for (position, color) in positions.into_iter().zip(item_colors) {
+        let item_uv_values = uvs.remove(&key)?;
+        for (position, uv) in positions.into_iter().zip(item_uv_values) {
             for coordinate in position {
                 batch.vertices.extend_from_slice(&coordinate.to_ne_bytes());
             }
-            batch.vertices.extend_from_slice(&color);
-            batch.vertices.push(0);
+            for coordinate in uv {
+                batch.vertices.extend_from_slice(&coordinate.to_ne_bytes());
+            }
         }
 
         let count = batch.vertex_count().checked_sub(first_vertex)?;
@@ -252,32 +285,6 @@ const CUBE_FACES: [[[u8; 3]; 6]; 6] = [
         [0, 0, 1],
     ],
 ];
-
-/// Directional face factors keep the low-poly item cubes readable without
-/// requiring a lighting pass or increasing their packed vertex footprint.
-const FACE_SHADES: [u16; 6] = [255, 148, 184, 184, 224, 132];
-
-fn face_shade(face_index: usize) -> u16 {
-    FACE_SHADES.get(face_index).copied().unwrap_or(255)
-}
-
-fn shade_face_color(color: [u8; 3], shade: u16) -> [u8; 3] {
-    color.map(|channel| ((u16::from(channel) * shade) / 255) as u8)
-}
-
-fn presentation_color(index: u16) -> [u8; 3] {
-    const PALETTE: [[u8; 3]; 8] = [
-        [196, 156, 92],
-        [112, 176, 112],
-        [176, 132, 92],
-        [148, 164, 188],
-        [204, 188, 116],
-        [164, 124, 176],
-        [104, 172, 180],
-        [188, 112, 104],
-    ];
-    PALETTE[usize::from(index) % PALETTE.len()]
-}
 
 #[cfg(test)]
 mod tests {
@@ -352,14 +359,23 @@ mod tests {
     }
 
     #[test]
-    fn face_shading_is_bounded_deterministic_and_preserves_base_color() {
-        let base = [200, 100, 50];
-        assert_eq!(shade_face_color(base, 255), base);
-        assert_eq!(shade_face_color(base, 0), [0, 0, 0]);
-        assert_eq!(shade_face_color(base, 128), [100, 50, 25]);
-        assert!(FACE_SHADES.iter().all(|shade| *shade <= 255));
-        assert_eq!(face_shade(0), 255);
-        assert_eq!(face_shade(5), 132);
+    fn atlas_uvs_are_packed_into_the_existing_ten_byte_vertex_stride() {
+        const UVS: [[f32; 2]; 4] = [[0.125, 0.25], [0.25, 0.25], [0.25, 0.5], [0.125, 0.5]];
+        let regions = [None, Some(UVS)];
+        let item = DroppedItemRenderInstance { id: 1, presentation_index: 1, count: 1, position: [2.5, 8.0, 1.25], age_ticks: 0 };
+        let batch = build_dropped_item_render_batch_with_uvs(&[item], &identity(), &regions).unwrap();
+        assert_eq!(batch.vertices.len(), DROPPED_ITEM_VERTICES_PER_STACK * PACKED_VERTEX_STRIDE);
+        let first_uv = &batch.vertices[DROPPED_ITEM_UV_OFFSET..DROPPED_ITEM_UV_OFFSET + 4];
+        assert_eq!(u16::from_ne_bytes(first_uv[0..2].try_into().unwrap()), (0.125_f32 * 65535.0).round() as u16);
+        assert_eq!(u16::from_ne_bytes(first_uv[2..4].try_into().unwrap()), (0.25_f32 * 65535.0).round() as u16);
+    }
+
+    #[test]
+    fn builder_skips_items_without_registered_atlas_regions() {
+        let item = DroppedItemRenderInstance { id: 1, presentation_index: 24, count: 1, position: [2.5, 8.0, 1.25], age_ticks: 0 };
+        let batch = build_dropped_item_render_batch_with_uvs(&[item], &identity(), &[]).unwrap();
+        assert_eq!(batch.stats.invalid, 1);
+        assert!(batch.vertices.is_empty());
     }
 
     #[test]
