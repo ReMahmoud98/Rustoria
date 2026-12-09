@@ -1,6 +1,6 @@
 //! Bounded CPU geometry for authoritative world dropped-item stacks.
 //!
-//! Input records are the 24-byte little-endian stream emitted by the engine.
+//! Input records are the 28-byte little-endian stream emitted by the engine.
 //! Output is a single packed GLES vertex stream plus per-chunk draw ranges.
 
 use std::collections::BTreeMap;
@@ -57,7 +57,7 @@ impl DroppedItemRenderBatch {
     }
 }
 
-/// Decodes the engine's bounded, little-endian 24-byte records.
+/// Decodes the engine's bounded, little-endian 28-byte records.
 pub fn decode_dropped_item_records(bytes: &[u8]) -> Option<Vec<DroppedItemRenderInstance>> {
     if bytes.len() % DROPPED_ITEM_RECORD_BYTES != 0
         || bytes.len() > MAX_DROPPED_ITEM_RECORDS * DROPPED_ITEM_RECORD_BYTES
