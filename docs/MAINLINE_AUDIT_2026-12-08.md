@@ -528,3 +528,10 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - This is a CPU-side original procedural atlas source and validation milestone. GLES texture allocation/upload, UV-bearing dropped-item vertices, shader sampling, terrain material UVs, and visual/device acceptance are not yet implemented. The procedural tiles are a bootstrap visual set, not a replacement for source PNGs and final art review.
 
 - CI run 48288299032 on the atlas UV regression commit completed Rust formatting, workspace check, Clippy, and Rust tests successfully. Android JVM and ARMv7/x86_64 native ABI jobs were still running at the last inspection; APK packaging was skipped. A separate earlier Clippy failure exposed use of integer `isqrt` beyond the workspace's Rust 1.75 MSRV; replaced it with bounded integer arithmetic before the passing Rust run.
+
+
+## Rust-owned block-face atlas lookup — 2026-12-09
+
+- Added a `BaseGameContent::block_face_atlas_material` resolver that maps the stable `BlockRegistry` runtime ID and `BlockFace` to the canonical row-major atlas tile index.
+- The resolved metadata carries cutout and emissive flags from the existing material definition; directional grass and log faces are resolved from the registry rather than duplicated renderer tables.
+- Added tests for directional grass/log mapping, transparent leaves, air, and unknown block IDs. This is a CPU content-registry seam only: terrain chunk meshing, packed vertex UV/material data, terrain atlas sampling, and cutout rendering are still outstanding.

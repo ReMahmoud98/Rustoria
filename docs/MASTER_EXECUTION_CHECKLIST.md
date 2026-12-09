@@ -953,3 +953,12 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Android ARMv7 smoke APK packaging was skipped; emulator GLES and physical-device visual validation remain outstanding.
 - [ ] Verify the textured item appearance on an Android GLES device; this is not yet a visual/device acceptance claim.
 - [ ] Terrain chunk material UVs and opaque/cutout terrain passes remain a separate integration milestone.
+
+
+## Block-face atlas resolution foundation — 2026-12-09
+
+- [x] Added a Rust-owned resolver from stable built-in block IDs and face directions to the canonical atlas tile index.
+- [x] Exposed cutout/emissive material flags alongside the resolved tile, preserving directional grass and log textures.
+- [x] Added regression coverage for grass top/bottom/side, log top/side, transparent leaves, air, and unknown block IDs.
+- [ ] Consume this resolver in greedy chunk meshing and packed terrain vertices; the live terrain renderer still uses its existing color path until that integration is complete.
+- [ ] Connect the atlas texture to the terrain GLES program and add an alpha-cutout terrain draw path; item atlas rendering is already implemented separately.

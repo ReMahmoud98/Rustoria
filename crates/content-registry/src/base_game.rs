@@ -9,7 +9,8 @@ use crate::items::{
     EntityDropDefinition, ItemDefinition, ItemRegistry, ItemRegistryError, Recipe,
     RecipeIngredient, ToolDefinition, ToolKind,
 };
-use crate::materials::{register_base_materials, AtlasRegion, MaterialRegistry};
+use crate::materials::{register_base_materials, AtlasRegion, BlockFace, MaterialRegistry};
+use rustoria_world::Block;
 use crate::BlockRegistry;
 use crate::ContentKey;
 
@@ -320,6 +321,15 @@ mod tests {
     }
 }
 
+/// Renderer-facing block material resolved from the stable built-in registry.
+/// The atlas tile index is row-major in the canonical 16x16 tile grid.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BlockFaceAtlasMaterial {
+    pub texture_tile_index: u8,
+    pub cutout: bool,
+    pub emissive: bool,
+}
+
 /// Complete catalogue compiled into the base game.
 pub struct BaseGameContent {
     pub blocks: BlockRegistry,
@@ -368,6 +378,36 @@ impl BaseGameContent {
     pub fn item_atlas_region(&self, presentation_index: u16) -> Option<AtlasRegion> {
         let (_, item) = self.items.item_at_presentation_index(presentation_index)?;
         self.materials.atlas_region(&item.texture_key)
+    }
+
+    /// Resolves one built-in block face to its canonical atlas tile and render class.
+    /// This is metadata only: chunk meshing and GLES submission consume it in a
+    /// later renderer integration step. Unknown blocks fail closed.
+    pub fn block_face_atlas_material(
+        &self,
+        block: Block,
+        face: BlockFace,
+    ) -> Option<BlockFaceAtlasMaterial> {
+        let block_key = self.blocks.key_for(block)?;
+        let material = self.materials.material(block_key)?;
+        let region = self.materials.atlas_region(material.texture_for(face))?;
+        if region.width != crate::materials::TEXTURE_TILE_SIZE
+            || region.height != crate::materials::TEXTURE_TILE_SIZE
+            || region.x % crate::materials::TEXTURE_TILE_SIZE != 0
+            || region.y % crate::materials::TEXTURE_TILE_SIZE != 0
+            || region.x + region.width > crate::materials::ATLAS_PIXEL_WIDTH
+            || region.y + region.height > crate::materials::ATLAS_PIXEL_HEIGHT
+        {
+            return None;
+        }
+        let column = region.x / crate::materials::TEXTURE_TILE_SIZE;
+        let row = region.y / crate::materials::TEXTURE_TILE_SIZE;
+        let tile = row.checked_mul(crate::materials::ATLAS_COLUMNS)?.checked_add(column)?;
+        Some(BlockFaceAtlasMaterial {
+            texture_tile_index: u8::try_from(tile).ok()?,
+            cutout: material.transparent,
+            emissive: material.emissive,
+        })
     }
 }
 
@@ -420,6 +460,51 @@ mod catalogue_tests {
             "rustoria:bread" => "rustoria:item_bread",
             _ => panic!("unexpected frozen presentation key: {item_key}"),
         }
+    }
+
+    #[test]
+    fn block_face_atlas_resolution_uses_registered_directional_materials() {
+        let content = BaseGameContent::new();
+        let tile = |texture: &str| {
+            let key = ContentKey::new(texture).unwrap();
+            let region = content.materials.atlas_region(&key).unwrap();
+            (region.y / crate::materials::TEXTURE_TILE_SIZE)
+                * crate::materials::ATLAS_COLUMNS
+                + (region.x / crate::materials::TEXTURE_TILE_SIZE)
+        };
+
+        assert_eq!(
+            content.block_face_atlas_material(Block::GRASS, BlockFace::Top).unwrap().texture_tile_index,
+            tile("rustoria:block_grass_top") as u8
+        );
+        assert_eq!(
+            content.block_face_atlas_material(Block::GRASS, BlockFace::Bottom).unwrap().texture_tile_index,
+            tile("rustoria:block_dirt") as u8
+        );
+        assert_eq!(
+            content.block_face_atlas_material(Block::GRASS, BlockFace::North).unwrap().texture_tile_index,
+            tile("rustoria:block_grass_side") as u8
+        );
+        assert_eq!(
+            content.block_face_atlas_material(Block::OAK_LOG, BlockFace::Top).unwrap().texture_tile_index,
+            tile("rustoria:block_wood_top") as u8
+        );
+        assert_eq!(
+            content.block_face_atlas_material(Block::OAK_LOG, BlockFace::East).unwrap().texture_tile_index,
+            tile("rustoria:block_wood_side") as u8
+        );
+    }
+
+    #[test]
+    fn block_face_atlas_resolution_preserves_cutout_and_rejects_unknown_blocks() {
+        let content = BaseGameContent::new();
+        let leaves = content
+            .block_face_atlas_material(Block::OAK_LEAVES, BlockFace::Top)
+            .unwrap();
+        assert!(leaves.cutout);
+        assert!(!leaves.emissive);
+        assert_eq!(content.block_face_atlas_material(Block::AIR, BlockFace::Top), None);
+        assert_eq!(content.block_face_atlas_material(Block(777), BlockFace::Top), None);
     }
 
     #[test]
