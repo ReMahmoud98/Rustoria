@@ -319,7 +319,6 @@ mod tests {
         assert_eq!(batch.ranges[0].vertex_count, 36);
     }
 
-
     #[test]
     fn dropped_item_geometry_animates_from_authoritative_age_without_extra_vertices() {
         let base = DroppedItemRenderInstance {
