@@ -1903,6 +1903,16 @@ mod tests {
         let mut original = session();
         original.inventory_mut().insert(Block::DIRT, 6).unwrap();
         original.survival_mut().apply_damage(4);
+        original
+            .dropped_items_mut()
+            .spawn_stack(
+                ContentKey::new("rustoria:raw_beef").unwrap(),
+                3,
+                64,
+                [6.0, 3.0, 6.0],
+                [0.0, 0.0, 0.0],
+            )
+            .unwrap();
         let metadata = WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
         let snapshot = original
             .build_atomic_save_snapshot_stable(&metadata, &registry)
@@ -1920,6 +1930,8 @@ mod tests {
             original.inventory().snapshot_slots()
         );
         assert_eq!(restored.survival(), original.survival());
+        assert_eq!(restored.dropped_items().len(), 1);
+        assert_eq!(restored.dropped_items().snapshots().next().unwrap().count, 3);
     }
 
     #[test]
@@ -2338,6 +2350,39 @@ mod tests {
             .find(|stack| stack.item.as_str() == "rustoria:raw_beef")
             .unwrap();
         assert_eq!(beef_stack.count, 3);
+    }
+
+    #[test]
+    fn full_inventory_leaves_nearby_world_stacks_untouched() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = session();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        let full_slots = std::array::from_fn(|_| {
+            Some(CraftingStack {
+                item: ContentKey::new("rustoria:raw_beef").unwrap(),
+                count: 64,
+            })
+        });
+        let full_inventory =
+            ContentInventory::from_snapshot(full_slots, 0, &content.items).unwrap();
+        game.restore_content_inventory(full_inventory.clone());
+        game.dropped_items_mut()
+            .spawn_stack(
+                ContentKey::new("rustoria:raw_beef").unwrap(),
+                2,
+                64,
+                [1.5, 1.0, 2.5],
+                [0.0, 0.0, 0.0],
+            )
+            .unwrap();
+
+        assert_eq!(
+            game.collect_nearby_dropped_items(&content.items, 1.5),
+            Ok(0)
+        );
+        assert_eq!(game.dropped_items().len(), 1);
+        assert_eq!(game.content_inventory().unwrap(), &full_inventory);
     }
 
     #[test]
