@@ -7,6 +7,9 @@
 use std::collections::{HashMap, VecDeque};
 
 use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS};
+use rustoria_content_registry::villages::{
+    InteractionKind, VillagerAgeGroup, VillagerAppearance, VillagerGender, VillagerStyle,
+};
 use rustoria_content_registry::{BaseGameContent, BlockRegistry, ContentKey};
 use rustoria_gameplay::controls::{
     HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
@@ -1004,6 +1007,75 @@ impl NativeTerrainSession {
         )
     }
 
+    /// Executes a stable, Rust-owned villager interaction code for an entity ID.
+    pub fn interact_villager(&mut self, entity_id: u64, action: u8, trade_available: bool) -> bool {
+        let Some(action) = interaction_kind_from_native_id(action) else {
+            return false;
+        };
+        self.gameplay
+            .session_mut()
+            .interact_villager(
+                &self.content.villages,
+                rustoria_gameplay::EntityId(entity_id),
+                action,
+                trade_available,
+            )
+            .is_ok()
+    }
+
+    pub fn villager_appearance_code(&self, entity_id: u64) -> i64 {
+        let Some(appearance) = self
+            .gameplay
+            .session()
+            .villager_appearance(rustoria_gameplay::EntityId(entity_id))
+        else {
+            return -1;
+        };
+        pack_villager_appearance(appearance)
+    }
+
+    pub fn villager_marriage_status(&self, entity_id: u64) -> i32 {
+        use rustoria_gameplay::VillagerMarriageStatus::*;
+        match self
+            .gameplay
+            .session()
+            .villager_marriage_status(rustoria_gameplay::EntityId(entity_id))
+        {
+            Some(Single) => 0,
+            Some(ProposalPending) => 1,
+            Some(MarriedToPlayer) => 2,
+            None => -1,
+        }
+    }
+
+    pub fn propose_villager_marriage(&mut self, entity_id: u64) -> bool {
+        self.gameplay
+            .session_mut()
+            .propose_villager_marriage(rustoria_gameplay::EntityId(entity_id))
+            .is_ok()
+    }
+
+    pub fn accept_villager_marriage(&mut self, entity_id: u64) -> bool {
+        self.gameplay
+            .session_mut()
+            .accept_villager_marriage(rustoria_gameplay::EntityId(entity_id))
+            .is_ok()
+    }
+
+    pub fn cancel_villager_marriage(&mut self, entity_id: u64) -> bool {
+        self.gameplay
+            .session_mut()
+            .cancel_villager_marriage(rustoria_gameplay::EntityId(entity_id))
+            .is_ok()
+    }
+
+    pub fn divorce_villager_from_player(&mut self, entity_id: u64) -> bool {
+        self.gameplay
+            .session_mut()
+            .divorce_villager_from_player(rustoria_gameplay::EntityId(entity_id))
+            .is_ok()
+    }
+
     /// Applies a block edit on the session's owner thread.
     pub fn set_block(
         &mut self,
@@ -1241,6 +1313,65 @@ impl NativeTerrainSession {
     pub fn mesh_count(&self) -> usize {
         self.runtime.mesh_count()
     }
+}
+
+fn interaction_kind_from_native_id(value: u8) -> Option<InteractionKind> {
+    Some(match value {
+        0 => InteractionKind::Talk,
+        1 => InteractionKind::Gift,
+        2 => InteractionKind::Compliment,
+        3 => InteractionKind::Flirt,
+        4 => InteractionKind::Follow,
+        5 => InteractionKind::Stay,
+        6 => InteractionKind::Trade,
+        7 => InteractionKind::Socialize,
+        8 => InteractionKind::AskForHelp,
+        9 => InteractionKind::AcceptQuest,
+        10 => InteractionKind::ShareRumor,
+        11 => InteractionKind::Celebrate,
+        12 => InteractionKind::Emote,
+        13 => InteractionKind::AskDirections,
+        14 => InteractionKind::ShareMeal,
+        15 => InteractionKind::InviteToGathering,
+        16 => InteractionKind::Apologize,
+        17 => InteractionKind::Warn,
+        18 => InteractionKind::RequestAid,
+        19 => InteractionKind::GiveQuestReward,
+        20 => InteractionKind::Hire,
+        21 => InteractionKind::Dismiss,
+        22 => InteractionKind::JoinDefense,
+        23 => InteractionKind::Work,
+        _ => return None,
+    })
+}
+
+fn pack_villager_appearance(appearance: VillagerAppearance) -> i64 {
+    let style = match appearance.style {
+        VillagerStyle::Classic => 0,
+        VillagerStyle::Traveler => 1,
+        VillagerStyle::Artisan => 2,
+        VillagerStyle::Scholar => 3,
+        VillagerStyle::Merchant => 4,
+        VillagerStyle::Elder => 5,
+        VillagerStyle::Youthful => 6,
+    };
+    let gender = match appearance.gender {
+        VillagerGender::Masculine => 0,
+        VillagerGender::Feminine => 1,
+        VillagerGender::Neutral => 2,
+    };
+    let age = match appearance.age_group {
+        VillagerAgeGroup::Youth => 0,
+        VillagerAgeGroup::Adult => 1,
+        VillagerAgeGroup::Elder => 2,
+    };
+    i64::from(style)
+        | (i64::from(gender) << 8)
+        | (i64::from(age) << 16)
+        | (i64::from(appearance.face_variant) << 24)
+        | (i64::from(appearance.outfit_variant) << 32)
+        | (i64::from(appearance.accent_palette) << 40)
+        | (i64::from(appearance.accessory_variant) << 48)
 }
 
 #[cfg(test)]
