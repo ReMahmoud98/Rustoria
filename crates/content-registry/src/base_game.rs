@@ -398,7 +398,7 @@ mod catalogue_tests {
             assert!(region.y + region.height <= crate::materials::ATLAS_PIXEL_HEIGHT);
         }
         assert_eq!(content.item_atlas_region(0), None);
-        assert_eq!(content.item_atlas_region(19), None);
+        assert_eq!(content.item_atlas_region(24), None);
     }
 
     fn stable_key_texture_key(item_key: &str) -> &'static str {
