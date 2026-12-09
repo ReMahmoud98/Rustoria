@@ -77,9 +77,20 @@ impl EntityKind {
             Self::Cow | Self::Mooshroom | Self::Pig | Self::Ocelot | Self::Squid => 10,
             Self::Donkey | Self::Mule | Self::SkeletonHorse | Self::ZombieHorse => 15,
             Self::MagmaCube | Self::Slime => 16,
-            Self::Blaze | Self::Creeper | Self::Enderman | Self::Ghast | Self::Giant
-            | Self::Guardian | Self::Husk | Self::Skeleton | Self::Spider | Self::Stray
-            | Self::Villager | Self::Zombie | Self::ZombiePigman | Self::ZombieVillager => 20,
+            Self::Blaze
+            | Self::Creeper
+            | Self::Enderman
+            | Self::Ghast
+            | Self::Giant
+            | Self::Guardian
+            | Self::Husk
+            | Self::Skeleton
+            | Self::Spider
+            | Self::Stray
+            | Self::Villager
+            | Self::Zombie
+            | Self::ZombiePigman
+            | Self::ZombieVillager => 20,
             Self::Horse | Self::Shulker | Self::Witch => 26,
             Self::IronGolem | Self::Wither => 100,
             Self::ElderGuardian => 80,
@@ -90,109 +101,234 @@ impl EntityKind {
 
     const fn move_speed(self) -> f32 {
         match self {
-            Self::Bat => 0.7, Self::Blaze => 0.23, Self::CaveSpider => 0.3,
-            Self::Chicken => 0.25, Self::Cow => 1.05, Self::Creeper => 0.25,
+            Self::Bat => 0.7,
+            Self::Blaze => 0.23,
+            Self::CaveSpider => 0.3,
+            Self::Chicken => 0.25,
+            Self::Cow => 1.05,
+            Self::Creeper => 0.25,
             Self::Donkey | Self::Horse | Self::Mule | Self::ZombieHorse => 0.225,
             Self::ElderGuardian | Self::EnderDragon | Self::Wither => 0.4,
-            Self::Enderman => 0.3, Self::Endermite | Self::Silverfish => 0.25,
-            Self::Ghast => 0.1, Self::Giant => 0.5, Self::Guardian => 0.5,
+            Self::Enderman => 0.3,
+            Self::Endermite | Self::Silverfish => 0.25,
+            Self::Ghast => 0.1,
+            Self::Giant => 0.5,
+            Self::Guardian => 0.5,
             Self::Husk | Self::Zombie | Self::ZombieVillager | Self::ZombiePigman => 1.35,
-            Self::IronGolem => 0.25, Self::MagmaCube | Self::Slime => 0.25,
-            Self::Mooshroom => 0.2, Self::Ocelot | Self::Spider | Self::Wolf => 0.3,
-            Self::Pig => 0.25, Self::Rabbit => 0.3, Self::Sheep => 1.15,
-            Self::Shulker => 0.0, Self::Skeleton | Self::SkeletonHorse | Self::Stray => 0.25,
-            Self::SnowGolem => 0.2, Self::Squid => 0.2, Self::Villager => 0.5,
+            Self::IronGolem => 0.25,
+            Self::MagmaCube | Self::Slime => 0.25,
+            Self::Mooshroom => 0.2,
+            Self::Ocelot | Self::Spider | Self::Wolf => 0.3,
+            Self::Pig => 0.25,
+            Self::Rabbit => 0.3,
+            Self::Sheep => 1.15,
+            Self::Shulker => 0.0,
+            Self::Skeleton | Self::SkeletonHorse | Self::Stray => 0.25,
+            Self::SnowGolem => 0.2,
+            Self::Squid => 0.2,
+            Self::Villager => 0.5,
             Self::Witch => 0.25,
         }
     }
 
     pub const fn dimensions(self) -> (f32, f32) {
         match self {
-            Self::Bat => (0.5,0.9), Self::Blaze => (0.6,1.8), Self::CaveSpider => (0.7,0.5),
-            Self::Chicken => (0.4,0.7), Self::Cow | Self::Mooshroom | Self::Sheep => (0.9,1.4),
-            Self::Creeper => (0.6,1.7), Self::Donkey | Self::Horse | Self::Mule
-            | Self::SkeletonHorse | Self::ZombieHorse => (1.4,1.6),
-            Self::ElderGuardian => (2.0,2.0), Self::Enderman => (0.6,2.9),
-            Self::Endermite | Self::Silverfish => (0.4,0.3), Self::EnderDragon => (16.0,8.0),
-            Self::Ghast => (4.0,4.0), Self::Giant => (3.6,12.0), Self::Guardian => (0.85,0.85),
-            Self::Husk | Self::Zombie | Self::ZombiePigman | Self::ZombieVillager => (0.6,1.95),
-            Self::IronGolem => (1.4,2.7), Self::MagmaCube | Self::Slime => (1.0,1.0),
-            Self::Ocelot | Self::Pig => (0.9,0.9), Self::Rabbit => (0.4,0.5),
-            Self::Shulker => (1.0,1.0), Self::SnowGolem => (0.7,1.9),
-            Self::Skeleton | Self::Stray => (0.6,1.99), Self::Spider => (1.4,0.9),
-            Self::Squid => (0.8,0.8), Self::Villager => (0.6,1.8),
-            Self::Witch => (0.6,1.95), Self::Wolf => (0.6,0.85), Self::Wither => (0.9,3.5),
+            Self::Bat => (0.5, 0.9),
+            Self::Blaze => (0.6, 1.8),
+            Self::CaveSpider => (0.7, 0.5),
+            Self::Chicken => (0.4, 0.7),
+            Self::Cow | Self::Mooshroom | Self::Sheep => (0.9, 1.4),
+            Self::Creeper => (0.6, 1.7),
+            Self::Donkey | Self::Horse | Self::Mule | Self::SkeletonHorse | Self::ZombieHorse => {
+                (1.4, 1.6)
+            }
+            Self::ElderGuardian => (2.0, 2.0),
+            Self::Enderman => (0.6, 2.9),
+            Self::Endermite | Self::Silverfish => (0.4, 0.3),
+            Self::EnderDragon => (16.0, 8.0),
+            Self::Ghast => (4.0, 4.0),
+            Self::Giant => (3.6, 12.0),
+            Self::Guardian => (0.85, 0.85),
+            Self::Husk | Self::Zombie | Self::ZombiePigman | Self::ZombieVillager => (0.6, 1.95),
+            Self::IronGolem => (1.4, 2.7),
+            Self::MagmaCube | Self::Slime => (1.0, 1.0),
+            Self::Ocelot | Self::Pig => (0.9, 0.9),
+            Self::Rabbit => (0.4, 0.5),
+            Self::Shulker => (1.0, 1.0),
+            Self::SnowGolem => (0.7, 1.9),
+            Self::Skeleton | Self::Stray => (0.6, 1.99),
+            Self::Spider => (1.4, 0.9),
+            Self::Squid => (0.8, 0.8),
+            Self::Villager => (0.6, 1.8),
+            Self::Witch => (0.6, 1.95),
+            Self::Wolf => (0.6, 0.85),
+            Self::Wither => (0.9, 3.5),
         }
     }
 
     pub const fn content_key(self) -> &'static str {
         match self {
-            Self::Cow => "rustoria:cow", Self::Sheep => "rustoria:sheep",
-            Self::Zombie => "rustoria:zombie", Self::Bat => "rustoria:bat",
-            Self::Blaze => "rustoria:blaze", Self::CaveSpider => "rustoria:cave_spider",
-            Self::Chicken => "rustoria:chicken", Self::Creeper => "rustoria:creeper",
-            Self::Donkey => "rustoria:donkey", Self::ElderGuardian => "rustoria:elder_guardian",
-            Self::Enderman => "rustoria:enderman", Self::Endermite => "rustoria:endermite",
-            Self::EnderDragon => "rustoria:ender_dragon", Self::Ghast => "rustoria:ghast",
-            Self::Giant => "rustoria:giant", Self::Guardian => "rustoria:guardian",
-            Self::Horse => "rustoria:horse", Self::Husk => "rustoria:husk",
-            Self::IronGolem => "rustoria:iron_golem", Self::MagmaCube => "rustoria:magma_cube",
-            Self::Mooshroom => "rustoria:mooshroom", Self::Mule => "rustoria:mule",
-            Self::Ocelot => "rustoria:ocelot", Self::Pig => "rustoria:pig",
-            Self::Rabbit => "rustoria:rabbit", Self::Shulker => "rustoria:shulker",
-            Self::Silverfish => "rustoria:silverfish", Self::Skeleton => "rustoria:skeleton",
-            Self::SkeletonHorse => "rustoria:skeleton_horse", Self::Slime => "rustoria:slime",
-            Self::SnowGolem => "rustoria:snow_golem", Self::Spider => "rustoria:spider",
-            Self::Squid => "rustoria:squid", Self::Stray => "rustoria:stray",
-            Self::Villager => "rustoria:villager", Self::Witch => "rustoria:witch",
-            Self::Wither => "rustoria:wither", Self::Wolf => "rustoria:wolf",
-            Self::ZombieHorse => "rustoria:zombie_horse", Self::ZombiePigman => "rustoria:zombie_pigman",
+            Self::Cow => "rustoria:cow",
+            Self::Sheep => "rustoria:sheep",
+            Self::Zombie => "rustoria:zombie",
+            Self::Bat => "rustoria:bat",
+            Self::Blaze => "rustoria:blaze",
+            Self::CaveSpider => "rustoria:cave_spider",
+            Self::Chicken => "rustoria:chicken",
+            Self::Creeper => "rustoria:creeper",
+            Self::Donkey => "rustoria:donkey",
+            Self::ElderGuardian => "rustoria:elder_guardian",
+            Self::Enderman => "rustoria:enderman",
+            Self::Endermite => "rustoria:endermite",
+            Self::EnderDragon => "rustoria:ender_dragon",
+            Self::Ghast => "rustoria:ghast",
+            Self::Giant => "rustoria:giant",
+            Self::Guardian => "rustoria:guardian",
+            Self::Horse => "rustoria:horse",
+            Self::Husk => "rustoria:husk",
+            Self::IronGolem => "rustoria:iron_golem",
+            Self::MagmaCube => "rustoria:magma_cube",
+            Self::Mooshroom => "rustoria:mooshroom",
+            Self::Mule => "rustoria:mule",
+            Self::Ocelot => "rustoria:ocelot",
+            Self::Pig => "rustoria:pig",
+            Self::Rabbit => "rustoria:rabbit",
+            Self::Shulker => "rustoria:shulker",
+            Self::Silverfish => "rustoria:silverfish",
+            Self::Skeleton => "rustoria:skeleton",
+            Self::SkeletonHorse => "rustoria:skeleton_horse",
+            Self::Slime => "rustoria:slime",
+            Self::SnowGolem => "rustoria:snow_golem",
+            Self::Spider => "rustoria:spider",
+            Self::Squid => "rustoria:squid",
+            Self::Stray => "rustoria:stray",
+            Self::Villager => "rustoria:villager",
+            Self::Witch => "rustoria:witch",
+            Self::Wither => "rustoria:wither",
+            Self::Wolf => "rustoria:wolf",
+            Self::ZombieHorse => "rustoria:zombie_horse",
+            Self::ZombiePigman => "rustoria:zombie_pigman",
             Self::ZombieVillager => "rustoria:zombie_villager",
         }
     }
 
     pub const fn is_hostile(self) -> bool {
-        matches!(self, Self::Blaze | Self::CaveSpider | Self::Creeper | Self::Endermite
-            | Self::Ghast | Self::Giant | Self::Guardian | Self::Husk | Self::MagmaCube
-            | Self::Shulker | Self::Silverfish | Self::Skeleton | Self::Slime | Self::Spider
-            | Self::Stray | Self::Witch | Self::Zombie | Self::ZombieVillager
-            | Self::ElderGuardian | Self::EnderDragon | Self::Wither)
+        matches!(
+            self,
+            Self::Blaze
+                | Self::CaveSpider
+                | Self::Creeper
+                | Self::Endermite
+                | Self::Ghast
+                | Self::Giant
+                | Self::Guardian
+                | Self::Husk
+                | Self::MagmaCube
+                | Self::Shulker
+                | Self::Silverfish
+                | Self::Skeleton
+                | Self::Slime
+                | Self::Spider
+                | Self::Stray
+                | Self::Witch
+                | Self::Zombie
+                | Self::ZombieVillager
+                | Self::ElderGuardian
+                | Self::EnderDragon
+                | Self::Wither
+        )
     }
 
     const fn save_tag(self) -> u8 {
         match self {
-            Self::Cow => 1, Self::Sheep => 2, Self::Zombie => 3,
-            Self::Bat => 4, Self::Blaze => 5, Self::CaveSpider => 6,
-            Self::Chicken => 7, Self::Creeper => 8, Self::Donkey => 9,
-            Self::ElderGuardian => 10, Self::Enderman => 11, Self::Endermite => 12,
-            Self::EnderDragon => 13, Self::Ghast => 14, Self::Giant => 15,
-            Self::Guardian => 16, Self::Horse => 17, Self::Husk => 18,
-            Self::IronGolem => 19, Self::MagmaCube => 20, Self::Mooshroom => 21,
-            Self::Mule => 22, Self::Ocelot => 23, Self::Pig => 24, Self::Rabbit => 25,
-            Self::Shulker => 26, Self::Silverfish => 27, Self::Skeleton => 28,
-            Self::SkeletonHorse => 29, Self::Slime => 30, Self::SnowGolem => 31,
-            Self::Spider => 32, Self::Squid => 33, Self::Stray => 34, Self::Villager => 35,
-            Self::Witch => 36, Self::Wither => 37, Self::Wolf => 38, Self::ZombieHorse => 39,
-            Self::ZombiePigman => 40, Self::ZombieVillager => 41,
+            Self::Cow => 1,
+            Self::Sheep => 2,
+            Self::Zombie => 3,
+            Self::Bat => 4,
+            Self::Blaze => 5,
+            Self::CaveSpider => 6,
+            Self::Chicken => 7,
+            Self::Creeper => 8,
+            Self::Donkey => 9,
+            Self::ElderGuardian => 10,
+            Self::Enderman => 11,
+            Self::Endermite => 12,
+            Self::EnderDragon => 13,
+            Self::Ghast => 14,
+            Self::Giant => 15,
+            Self::Guardian => 16,
+            Self::Horse => 17,
+            Self::Husk => 18,
+            Self::IronGolem => 19,
+            Self::MagmaCube => 20,
+            Self::Mooshroom => 21,
+            Self::Mule => 22,
+            Self::Ocelot => 23,
+            Self::Pig => 24,
+            Self::Rabbit => 25,
+            Self::Shulker => 26,
+            Self::Silverfish => 27,
+            Self::Skeleton => 28,
+            Self::SkeletonHorse => 29,
+            Self::Slime => 30,
+            Self::SnowGolem => 31,
+            Self::Spider => 32,
+            Self::Squid => 33,
+            Self::Stray => 34,
+            Self::Villager => 35,
+            Self::Witch => 36,
+            Self::Wither => 37,
+            Self::Wolf => 38,
+            Self::ZombieHorse => 39,
+            Self::ZombiePigman => 40,
+            Self::ZombieVillager => 41,
         }
     }
 
     const fn from_save_tag(tag: u8) -> Option<Self> {
         match tag {
-            1 => Some(Self::Cow), 2 => Some(Self::Sheep), 3 => Some(Self::Zombie),
-            4 => Some(Self::Bat), 5 => Some(Self::Blaze), 6 => Some(Self::CaveSpider),
-            7 => Some(Self::Chicken), 8 => Some(Self::Creeper), 9 => Some(Self::Donkey),
-            10 => Some(Self::ElderGuardian), 11 => Some(Self::Enderman), 12 => Some(Self::Endermite),
-            13 => Some(Self::EnderDragon), 14 => Some(Self::Ghast), 15 => Some(Self::Giant),
-            16 => Some(Self::Guardian), 17 => Some(Self::Horse), 18 => Some(Self::Husk),
-            19 => Some(Self::IronGolem), 20 => Some(Self::MagmaCube), 21 => Some(Self::Mooshroom),
-            22 => Some(Self::Mule), 23 => Some(Self::Ocelot), 24 => Some(Self::Pig),
-            25 => Some(Self::Rabbit), 26 => Some(Self::Shulker), 27 => Some(Self::Silverfish),
-            28 => Some(Self::Skeleton), 29 => Some(Self::SkeletonHorse), 30 => Some(Self::Slime),
-            31 => Some(Self::SnowGolem), 32 => Some(Self::Spider), 33 => Some(Self::Squid),
-            34 => Some(Self::Stray), 35 => Some(Self::Villager), 36 => Some(Self::Witch),
-            37 => Some(Self::Wither), 38 => Some(Self::Wolf), 39 => Some(Self::ZombieHorse),
-            40 => Some(Self::ZombiePigman), 41 => Some(Self::ZombieVillager), _ => None,
+            1 => Some(Self::Cow),
+            2 => Some(Self::Sheep),
+            3 => Some(Self::Zombie),
+            4 => Some(Self::Bat),
+            5 => Some(Self::Blaze),
+            6 => Some(Self::CaveSpider),
+            7 => Some(Self::Chicken),
+            8 => Some(Self::Creeper),
+            9 => Some(Self::Donkey),
+            10 => Some(Self::ElderGuardian),
+            11 => Some(Self::Enderman),
+            12 => Some(Self::Endermite),
+            13 => Some(Self::EnderDragon),
+            14 => Some(Self::Ghast),
+            15 => Some(Self::Giant),
+            16 => Some(Self::Guardian),
+            17 => Some(Self::Horse),
+            18 => Some(Self::Husk),
+            19 => Some(Self::IronGolem),
+            20 => Some(Self::MagmaCube),
+            21 => Some(Self::Mooshroom),
+            22 => Some(Self::Mule),
+            23 => Some(Self::Ocelot),
+            24 => Some(Self::Pig),
+            25 => Some(Self::Rabbit),
+            26 => Some(Self::Shulker),
+            27 => Some(Self::Silverfish),
+            28 => Some(Self::Skeleton),
+            29 => Some(Self::SkeletonHorse),
+            30 => Some(Self::Slime),
+            31 => Some(Self::SnowGolem),
+            32 => Some(Self::Spider),
+            33 => Some(Self::Squid),
+            34 => Some(Self::Stray),
+            35 => Some(Self::Villager),
+            36 => Some(Self::Witch),
+            37 => Some(Self::Wither),
+            38 => Some(Self::Wolf),
+            39 => Some(Self::ZombieHorse),
+            40 => Some(Self::ZombiePigman),
+            41 => Some(Self::ZombieVillager),
+            _ => None,
         }
     }
 }
