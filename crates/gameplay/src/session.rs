@@ -338,7 +338,8 @@ impl GameSession {
         profession: Profession,
         home: VillagerHome,
     ) -> Result<(), VillagerRuntimeError> {
-        self.villagers.register(&self.entities, registry, id, profession, home)
+        self.villagers
+            .register(&self.entities, registry, id, profession, home)
     }
 
     pub fn interact_villager(
@@ -348,7 +349,8 @@ impl GameSession {
         action: InteractionKind,
         trade_available: bool,
     ) -> Result<VillagerInteractionResult, VillagerRuntimeError> {
-        self.villagers.interact(registry, id, action, trade_available)
+        self.villagers
+            .interact(registry, id, action, trade_available)
     }
 
     pub fn offer_villager_quest(&mut self, id: EntityId) -> Result<(), VillagerRuntimeError> {
