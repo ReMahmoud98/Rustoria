@@ -226,3 +226,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - World dropped-item simulation remains authoritative in `GameSession`; the renderer must consume a read-only bounded snapshot and never access mutable gameplay managers.
 - The current renderer still has no world-item draw submission. The next graphics increment must define the packed item instance/vertex contract, cull against the same camera/frustum policy, and keep temporary upload memory bounded and accounted for.
 - Inventory-to-crafting drag is a UI adapter only. Crafting source counts and grid mutations are resolved in `NativeTerrainSession`/`GameSession`; Android forwards slot indices and renders the resulting Rust HUD snapshot.
+
+
+## Dropped-item render feed — 2026-12-09
+
+- `NativeTerrainSession::dropped_item_render_snapshot` captures only immutable stack data from the authoritative gameplay session; the renderer receives no mutable gameplay manager or world reference.
+- The JNI/Java boundary exposes a bounded little-endian stream of 24-byte records: stable stack ID (u64), registry presentation index (u16), stack count (u16), and world position (three f32 values). The maximum is 48 records / 1,152 bytes.
+- Presentation indices are resolved through the existing deterministic `ItemRegistry::presentation_index`; unknown keys are omitted instead of receiving an unstable fallback identity.
+- This is a CPU-side ownership/data contract only. It does not claim dropped-item geometry, GPU upload, frustum culling, or GLES draw submission is complete. Those remain the next renderer integration steps.
