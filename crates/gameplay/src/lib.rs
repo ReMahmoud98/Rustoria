@@ -19,7 +19,8 @@ pub mod survival;
 pub mod villagers;
 pub use structure_placement::{
     plan_village_region, stamp_structure, StructureStampError, StructureStampReport,
-    VillageBuildingPlan, VillagePlacementPlan, VillageVillagerSpawn,
+    VillageBuildingPlan, VillagePlacementPlan, VillageStampError, VillageStampReport,
+    VillageVillagerSpawn, MAX_VILLAGE_STAMP_EDITS, stamp_village_plan,
 };
 pub mod world_access;
 
