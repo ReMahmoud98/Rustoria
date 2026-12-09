@@ -644,3 +644,14 @@ The native terrain session now exposes bounded villager interaction dispatch, pa
 ## Villager presentation snapshot bridge — 2026-12-09
 
 Added a bounded, checksummed RVSP v1 presentation contract for registered villagers. The 32-byte records carry entity identity and position, packed appearance variants, profession, marriage status, activity, and relationship points. GameSession snapshots source data from the authoritative entity and villager managers; NativeTerrainSession exposes it through JNI as a byte array and NativeTerrainBridge has a synchronized wrapper. CI run [48376864502](https://github.com/ReMahmoud98/Rustoria/actions/runs/48376864502) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF exports. Android has not yet decoded the records into a list or rendered villager meshes; APK smoke was skipped.
+
+
+## CPU villager model geometry — 2026-12-09
+
+- [x] Added `rustoria-renderer::villager_models` with deterministic low-poly mesh generation from `VillagerAppearance`.
+- [x] Generated head, nose, robe, arms, legs, hair silhouettes, style-specific clothing details, and accessory geometry; skin/outfit/accent palettes vary by appearance metadata.
+- [x] Youth/adult/elder scale and masculine/feminine/neutral hair silhouettes are distinct without hard-coded gender color assumptions.
+- [x] Mesh vertex/index counts are bounded; tests cover deterministic output, valid triangle indices, finite coordinates, and style/age variation.
+- [ ] The CPU mesh is not yet uploaded or drawn by the GLES renderer. World transforms, GPU buffer ownership/budgeting, animation, texture/skin assets, and on-device rendering remain pending.
+- **Validation:** CI run [48378013582](https://github.com/ReMahmoud98/Rustoria/actions/runs/48378013582) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK smoke was skipped.
+- Validated code head: `22c65f0079411123cde548ebf4fd46c430de81fd`.
