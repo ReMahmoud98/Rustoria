@@ -906,7 +906,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 
 - [x] Added `BaseGameContent::item_atlas_region`, resolving the frozen one-based HUD presentation index through the registered item definition and stable texture key to its atlas region.
 - [x] Added coverage for all 18 frozen presentation identities, including 16×16 tile dimensions, atlas bounds, and invalid index rejection.
-- [ ] Consume these resolved regions in the dropped-item vertex stream, then upload/bind the atlas through the Rust-owned GLES2 path. The current dropped-item renderer still uses its placeholder color attribute; this bridge does not claim textured rendering.
+- [x] Consume resolved item regions in the dropped-item vertex stream and sample the uploaded atlas through the Rust-owned GLES2 path; this supersedes the former placeholder-color stream.
 - Implementation commit `8e7aceb88d7b0841d36274f419d9302b18b24e13` first required a formatting-only follow-up (`723707740c9adbbe479221456979ea820d695f07`); CI then exposed an incorrect out-of-range test index (19 is a valid registered item), corrected to 24 in `7ca7f833cbb634c1552ea3e00d924e0a964019eb`. Validation for the corrected head is pending. No APK or device visual test was run.
 
 
@@ -914,7 +914,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 
 - [x] Added `AtlasRegion::uv_corners` returning normalized top-left, top-right, bottom-right, bottom-left coordinates inset by half a texel. This avoids edge sampling from neighboring tiles when linear filtering is used.
 - [x] Added a regression test checking the four corners remain within the registered region.
-- [ ] The GLES dropped-item path still uses position + RGB placeholder vertices. The UV helper is not yet consumed by a textured vertex stream or sampler; texture upload, binding, and context-loss ownership remain pending.
+- [x] The dropped-item path now packs position + normalized UV coordinates into the existing 10-byte vertex; the UV helper is consumed by the GLES2 item shader and atlas sampler.
 - Validation: prior atlas lookup bridge CI run `48293163620` passed; validation of this new commit is pending.
 
 
@@ -937,3 +937,18 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Android ARMv7 smoke APK was skipped; emulator GLES and physical-device visual validation remain outstanding.
 - [ ] Review the rendered atlas and in-world materials on Android GLES; no visual/device acceptance is claimed until that is performed.
 - [ ] Replace bootstrap code-generated tiles with source-controlled, reviewed pixel assets and provenance metadata before final art lock.
+
+
+## Atlas-backed dropped-item rendering — 2026-12-09
+
+- [x] Generate the canonical 256×256 RGBA8 atlas through the Rust content registry and copy it into a bounded Android direct buffer through JNI.
+- [x] Upload the atlas as a GLES2 texture with nearest filtering and clamp-to-edge wrapping; use a sampler2D fragment shader with alpha cutout.
+- [x] Resolve each dropped item's frozen presentation index through BaseGameContent to its registered AtlasRegion and texel-centered UV corners.
+- [x] Pack face-oriented UVs into the existing 10-byte vertex layout (u16 XYZ + normalized u16 UV); preserve the 36-vertex cube and 17,280-byte maximum VBO.
+- [x] Charge the 262,144-byte atlas texture and dropped-item VBO to the shared Rust GPU auxiliary-memory budget.
+- [x] Recreate the atlas after EGL context loss and delete the texture during orderly renderer release.
+- [x] Add CPU regression tests for UV packing, all six face orientations, and rejection of unregistered item atlas regions.
+- [x] Rust formatting, workspace, Clippy, and Rust tests passed in CI run 48305020282.
+- [ ] Android JVM and ARMv7/x86_64 ABI checks are still running; APK packaging was skipped.
+- [ ] Verify the textured item appearance on an Android GLES device; this is not yet a visual/device acceptance claim.
+- [ ] Terrain chunk material UVs and opaque/cutout terrain passes remain a separate integration milestone.
