@@ -429,7 +429,31 @@ mod tests {
     #[test]
     fn villagers_have_many_original_appearance_combinations() {
         let registry = base_game_village_registry();
-        assert!(registry.appearances().len() >= 14);
+        assert!(registry.appearances().len() >= 21);
+        assert!(registry
+            .appearances()
+            .iter()
+            .any(|a| a.gender == VillagerGender::Masculine));
+        assert!(registry
+            .appearances()
+            .iter()
+            .any(|a| a.gender == VillagerGender::Feminine));
+        assert!(registry
+            .appearances()
+            .iter()
+            .any(|a| a.gender == VillagerGender::Neutral));
+        assert!(registry
+            .appearances()
+            .iter()
+            .any(|a| a.age_group == VillagerAgeGroup::Youth));
+        assert!(registry
+            .appearances()
+            .iter()
+            .any(|a| a.age_group == VillagerAgeGroup::Adult));
+        assert!(registry
+            .appearances()
+            .iter()
+            .any(|a| a.age_group == VillagerAgeGroup::Elder));
         assert!(registry.appearances().iter().all(|a| {
             a.face_variant <= 15
                 && a.outfit_variant <= 31
@@ -701,6 +725,29 @@ mod interaction_tests {
             .unwrap();
         assert_eq!(gift.relationship_points, 6);
         assert_eq!(gift.interaction_count, 3);
+    }
+
+    #[test]
+    fn expanded_social_actions_drive_gathering_defense_and_dismissal_states() {
+        let registry = base_game_village_registry();
+        let farmer = registry.profession(Profession::Farmer).unwrap();
+        let mut state = VillagerInteractionState::new();
+
+        let gathering = state
+            .interact(farmer, InteractionKind::InviteToGathering, false)
+            .unwrap();
+        assert_eq!(gathering.activity, VillagerActivity::Gathering);
+
+        let defense = state
+            .interact(farmer, InteractionKind::JoinDefense, false)
+            .unwrap();
+        assert_eq!(defense.activity, VillagerActivity::DefendingVillage);
+
+        let dismissed = state
+            .interact(farmer, InteractionKind::Dismiss, false)
+            .unwrap();
+        assert_eq!(dismissed.activity, VillagerActivity::WaitingAtHome);
+        assert_eq!(dismissed.relationship_points, 3);
     }
 
     #[test]
