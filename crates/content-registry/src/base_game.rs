@@ -564,6 +564,7 @@ mod catalogue_tests {
         assert_eq!(content.villages.appearances().len(), 21);
         assert_eq!(content.adventure.structure_count(), 8);
         assert_eq!(content.adventure.boss_count(), 4);
+        assert_eq!(content.adventure.monster_encounter_count(), 8);
         assert_eq!(content.item_browser.len(), content.items.item_count());
         assert_eq!(content.blocks.len(), 10);
         assert_eq!(content.materials.texture_count(), 21);
@@ -577,7 +578,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 10;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 11;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -740,6 +741,24 @@ impl BaseGameContent {
             for ability in &boss.ability_keys {
                 hash.write_key(ability);
             }
+        }
+
+        for encounter in self.adventure.monster_encounters() {
+            hash.write_u8(17);
+            hash.write_key(&encounter.key);
+            hash.write_key(&encounter.entity_key);
+            hash.write_key(&encounter.structure_key);
+            hash.write_u8(match encounter.tier {
+                AdventureTier::I => 1,
+                AdventureTier::II => 2,
+                AdventureTier::III => 3,
+                AdventureTier::IV => 4,
+            });
+            hash.write_u8(encounter.min_group_size);
+            hash.write_u8(encounter.max_group_size);
+            hash.write_u16(encounter.health_multiplier_permille);
+            hash.write_u16(encounter.damage_multiplier_permille);
+            hash.write_u16(encounter.spawn_weight_permille);
         }
 
         for (key, definition) in self.dimensions.entries() {
