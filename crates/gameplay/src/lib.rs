@@ -40,10 +40,10 @@ pub use projectiles::{
 };
 pub use survival::{SurvivalSnapshot, SurvivalState};
 pub use villagers::{
-    VillagerDirective, VillagerHome, VillagerManager, VillagerMarriageStatus, VillagerRuntimeError,
-    VillagerPresentationSnapshot, VillagerTickReport, MARRIAGE_RELATIONSHIP_THRESHOLD,
-    MAX_VILLAGER_AGENTS,
-    MAX_VILLAGER_SAVE_BYTES, VILLAGE_DAY_TICKS,
+    VillagerDirective, VillagerHome, VillagerManager, VillagerMarriageStatus,
+    VillagerPresentationSnapshot, VillagerRuntimeError, VillagerTickReport,
+    MARRIAGE_RELATIONSHIP_THRESHOLD, MAX_VILLAGER_AGENTS, MAX_VILLAGER_SAVE_BYTES,
+    VILLAGE_DAY_TICKS,
 };
 pub use world_access::{GameplayWorldAccess, GameplayWorldEditError};
 
