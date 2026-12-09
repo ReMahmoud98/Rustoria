@@ -1055,7 +1055,10 @@ public final class GlesPreviewActivity extends Activity {
             chunks.clear();
             outlineBufferId = 0;
             droppedItemBuffer = 0;
-            itemAtlasTexture = 0;
+            if (itemAtlasTexture != 0) {
+                NativeTerrainBridge.deleteItemAtlasTexture(itemAtlasTexture);
+                itemAtlasTexture = 0;
+            }
             itemAtlasBudgetReserved = false;
             droppedItemBudgetReserved = false;
             droppedItemBufferReady = false;
@@ -1101,10 +1104,7 @@ public final class GlesPreviewActivity extends Activity {
             chunks.clear();
             outlineBufferId = 0;
             droppedItemBuffer = 0;
-            if (itemAtlasTexture != 0) {
-                NativeTerrainBridge.deleteItemAtlasTexture(itemAtlasTexture);
-                itemAtlasTexture = 0;
-            }
+            itemAtlasTexture = 0;
             itemAtlasBudgetReserved = false;
             droppedItemBudgetReserved = false;
             droppedItemBufferReady = false;
