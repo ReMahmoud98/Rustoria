@@ -604,3 +604,8 @@ The source audit above is a historical 2026-12-08 snapshot. Subsequent mainline 
 
 The 2026-12-09 gameplay batch also added bounded projectile simulation, deterministic structure planning/stamping, timed villager directives, session-owned boss encounter tracking, and automatic fixed-step encounter updates. These systems were previously deferred for validation. Follow-up CI run [48370262101](https://github.com/ReMahmoud98/Rustoria/actions/runs/48370262101) passed Rust formatting, workspace check, Clippy, Rust tests, Android JVM tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK packaging, emulator GLES execution, and physical-device acceptance remain outstanding.
 
+
+
+## Inventory and crafting interaction follow-up — 2026-12-09
+
+The engine native-session facade now owns two-way tap transfers between the built-in inventory and crafting grid. The source stack and transfer amount are resolved in Rust; Android does not select amounts or mutate inventory state. Selection is bounded, invalid slots are rejected, and failed transfers preserve selection. Android/JNI event wiring and selected-cell visuals remain pending. CI run [48371416632](https://github.com/ReMahmoud98/Rustoria/actions/runs/48371416632) passed Rust formatting, workspace check, Clippy, Rust tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 builds, and JNI/ELF export checks. APK packaging and physical-device execution were skipped.
