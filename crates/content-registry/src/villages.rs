@@ -239,19 +239,64 @@ pub fn base_game_village_registry() -> VillageRegistry {
 
     for (biome, buildings, roads, landmark, min_b, max_b, min_v, max_v, farms, gathering) in [
         (
-            Plains, "village_plains", "village_road_dirt", "village_well", 5, 18, 2, 16, true, true,
+            Plains,
+            "village_plains",
+            "village_road_dirt",
+            "village_well",
+            5,
+            18,
+            2,
+            16,
+            true,
+            true,
         ),
         (
-            Desert, "village_desert", "village_road_sandstone", "village_desert_well", 4, 15, 2, 14, true, true,
+            Desert,
+            "village_desert",
+            "village_road_sandstone",
+            "village_desert_well",
+            4,
+            15,
+            2,
+            14,
+            true,
+            true,
         ),
         (
-            Savanna, "village_savanna", "village_road_acacia", "village_gathering_hut", 4, 14, 2, 12, true, true,
+            Savanna,
+            "village_savanna",
+            "village_road_acacia",
+            "village_gathering_hut",
+            4,
+            14,
+            2,
+            12,
+            true,
+            true,
         ),
         (
-            Taiga, "village_taiga", "village_road_spruce", "village_taiga_square", 4, 13, 2, 12, true, true,
+            Taiga,
+            "village_taiga",
+            "village_road_spruce",
+            "village_taiga_square",
+            4,
+            13,
+            2,
+            12,
+            true,
+            true,
         ),
         (
-            Snowy, "village_snowy", "village_road_snow", "village_snowy_square", 3, 11, 2, 10, false, true,
+            Snowy,
+            "village_snowy",
+            "village_road_snow",
+            "village_snowy_square",
+            3,
+            11,
+            2,
+            10,
+            false,
+            true,
         ),
     ] {
         registry
@@ -552,11 +597,15 @@ mod interaction_tests {
         let mut state = VillagerInteractionState::new();
         let talk = state.interact(farmer, InteractionKind::Talk, false).unwrap();
         assert_eq!(talk.relationship_points, 1);
-        let follow = state.interact(farmer, InteractionKind::Follow, false).unwrap();
+        let follow = state
+            .interact(farmer, InteractionKind::Follow, false)
+            .unwrap();
         assert_eq!(follow.activity, VillagerActivity::FollowingPlayer);
         state.tick();
         state.tick();
-        let gift = state.interact(farmer, InteractionKind::Gift, false).unwrap();
+        let gift = state
+            .interact(farmer, InteractionKind::Gift, false)
+            .unwrap();
         assert_eq!(gift.relationship_points, 6);
         assert_eq!(gift.interaction_count, 3);
     }
@@ -575,7 +624,12 @@ mod interaction_tests {
             Err(VillagerActionError::QuestNotAvailable)
         );
         state.offer_quest();
-        assert!(state.interact(farmer, InteractionKind::AcceptQuest, false).unwrap().quest_accepted);
+        assert!(
+            state
+                .interact(farmer, InteractionKind::AcceptQuest, false)
+                .unwrap()
+                .quest_accepted
+        );
         state.complete_quest().unwrap();
         assert_eq!(state.relationship_points(), 12);
     }
