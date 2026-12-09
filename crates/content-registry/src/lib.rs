@@ -5,15 +5,22 @@
 use rustoria_world::Block;
 use std::collections::BTreeMap;
 
+pub mod adventure;
 pub mod base_game;
 pub mod dimensions;
 pub mod entities;
 pub mod items;
+pub mod item_browser;
 pub mod materials;
 pub mod stable_chunk;
 pub mod stable_inventory;
 pub mod villages;
 
+pub use adventure::{
+    base_game_adventure_registry, AdventureRegistry, AdventureRegistryError, AdventureTier,
+    BossEncounterDefinition, StructureDefinition, StructureEnvironment,
+};
+pub use item_browser::{ItemBrowser, ItemBrowserCategory, ItemBrowserEntry};
 pub use base_game::{
     register_base_game_items, BaseGameContent, BlockFaceAtlasMaterial, ContentFingerprint,
     BASE_GAME_CONTENT_VERSION,
