@@ -55,6 +55,43 @@ pub const HUD_STATIC_LABELS: [&str; 6] = [
     "RUSTORIA · RUST PLAYER SESSION · GLES2\nLeft finger: move · second finger: look · JUMP button",
 ];
 
+
+/// Rust-owned two-tap inventory selection policy. Android only forwards slot taps.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct InventorySelection {
+    selected: Option<usize>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InventoryTap {
+    Selected(usize),
+    Activate { source: usize, destination: usize },
+    Invalid,
+}
+
+impl InventorySelection {
+    pub fn tap(&mut self, slot: usize, slot_count: usize) -> InventoryTap {
+        if slot >= slot_count {
+            return InventoryTap::Invalid;
+        }
+        match self.selected.take() {
+            None => {
+                self.selected = Some(slot);
+                InventoryTap::Selected(slot)
+            }
+            Some(source) => InventoryTap::Activate { source, destination: slot },
+        }
+    }
+
+    pub fn clear(&mut self) {
+        self.selected = None;
+    }
+
+    pub const fn selected(&self) -> Option<usize> {
+        self.selected
+    }
+}
+
 /// Formats one stable content index/count pair without exposing item rules to Android.
 fn format_item_stack(presentation_index: i32, count: i32, empty_label: &str) -> String {
     if presentation_index <= 0 || count <= 0 {
@@ -204,6 +241,35 @@ mod tests {
         );
         assert_eq!(labels[1], "·");
         assert_eq!(labels[CRAFTING_GRID_SLOTS], "OUTPUT");
+    }
+
+
+    #[test]
+    fn inventory_selection_owns_two_tap_swap_and_same_slot_split_intent() {
+        let mut selection = InventorySelection::default();
+        assert_eq!(selection.tap(2, INVENTORY_SLOTS), InventoryTap::Selected(2));
+        assert_eq!(selection.selected(), Some(2));
+        assert_eq!(
+            selection.tap(5, INVENTORY_SLOTS),
+            InventoryTap::Activate { source: 2, destination: 5 }
+        );
+        assert_eq!(selection.selected(), None);
+        assert_eq!(selection.tap(4, INVENTORY_SLOTS), InventoryTap::Selected(4));
+        assert_eq!(
+            selection.tap(4, INVENTORY_SLOTS),
+            InventoryTap::Activate { source: 4, destination: 4 }
+        );
+        assert_eq!(selection.tap(INVENTORY_SLOTS, INVENTORY_SLOTS), InventoryTap::Invalid);
+        assert_eq!(selection.selected(), None);
+    }
+
+    #[test]
+    fn inventory_selection_can_be_cleared_when_panel_closes() {
+        let mut selection = InventorySelection::default();
+        assert_eq!(selection.tap(1, INVENTORY_SLOTS), InventoryTap::Selected(1));
+        selection.clear();
+        assert_eq!(selection.selected(), None);
+        assert_eq!(selection.tap(2, INVENTORY_SLOTS), InventoryTap::Selected(2));
     }
 
     #[test]
