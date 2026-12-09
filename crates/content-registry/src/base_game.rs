@@ -7,8 +7,6 @@
 
 use crate::dimensions::{register_base_game_dimensions, DimensionRegistry};
 use crate::entities::{register_base_game_entities, EntityRegistry};
-use crate::dimensions::{register_base_game_dimensions, DimensionRegistry};
-use crate::entities::{register_base_game_entities, EntityRegistry};
 use crate::items::{
     EntityDropDefinition, ItemDefinition, ItemRegistry, ItemRegistryError, Recipe,
     RecipeIngredient, ToolDefinition, ToolKind,
