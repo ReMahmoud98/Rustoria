@@ -18,8 +18,7 @@ pub mod villages;
 
 pub use adventure::{
     base_game_adventure_registry, AdventureRegistry, AdventureRegistryError, AdventureTier,
-    BossEncounterDefinition, MonsterEncounterDefinition, StructureDefinition,
-    StructureEnvironment,
+    BossEncounterDefinition, MonsterEncounterDefinition, StructureDefinition, StructureEnvironment,
 };
 pub use base_game::{
     register_base_game_items, BaseGameContent, BlockFaceAtlasMaterial, ContentFingerprint,
