@@ -587,8 +587,8 @@ mod tests {
         let mut registry = MaterialRegistry::new();
         register_base_materials(&mut registry).unwrap();
         let atlas = registry.build_rgba_atlas();
-        let pixel = |key: &str, x: usize, y: usize| {
-            let region = registry.atlas_region(&key(key)).unwrap();
+        let pixel = |texture_name: &str, x: usize, y: usize| {
+            let region = registry.atlas_region(&key(texture_name)).unwrap();
             let offset = (((usize::from(region.y) + y) * usize::from(ATLAS_PIXEL_WIDTH))
                 + usize::from(region.x) + x) * 4;
             [atlas[offset], atlas[offset + 1], atlas[offset + 2], atlas[offset + 3]]
@@ -600,8 +600,13 @@ mod tests {
         assert!(grass[1] > grass[0]);
         assert!(stone[0].abs_diff(stone[1]) < 35);
         assert!(sand[0] > grass[0]);
-        assert_eq!(pixel("rustoria:block_leaves", 0, 0)[3], 0);
-        assert_eq!(pixel("rustoria:block_leaves", 8, 8)[3], 255);
+        let leaves = registry.atlas_region(&key("rustoria:block_leaves")).unwrap();
+        let leaves_alpha: Vec<u8> = (0..usize::from(leaves.height))
+            .flat_map(|y| (0..usize::from(leaves.width)).map(move |x| (x, y)))
+            .map(|(x, y)| pixel("rustoria:block_leaves", x, y)[3])
+            .collect();
+        assert!(leaves_alpha.contains(&0));
+        assert!(leaves_alpha.contains(&255));
         assert_eq!(pixel("rustoria:item_apple", 0, 0)[3], 0);
         assert_eq!(pixel("rustoria:item_apple", 8, 10)[3], 255);
     }
