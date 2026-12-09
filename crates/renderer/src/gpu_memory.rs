@@ -98,16 +98,26 @@ impl GpuMemoryBudget {
 
     /// Charges a small fixed renderer allocation against the same global GPU budget.
     pub fn reserve_auxiliary(&mut self, bytes: usize) -> bool {
-        if bytes == 0 || self.active_bytes.saturating_add(self.reserved_bytes)
-            .saturating_add(self.retired_bytes).saturating_add(self.auxiliary_bytes)
-            .saturating_add(bytes) > MAX_GPU_MESH_BYTES { return false; }
+        if bytes == 0
+            || self
+                .active_bytes
+                .saturating_add(self.reserved_bytes)
+                .saturating_add(self.retired_bytes)
+                .saturating_add(self.auxiliary_bytes)
+                .saturating_add(bytes)
+                > MAX_GPU_MESH_BYTES
+        {
+            return false;
+        }
         self.auxiliary_bytes = self.auxiliary_bytes.saturating_add(bytes);
         true
     }
 
     /// Releases a fixed renderer allocation after its GLES buffer is deleted.
     pub fn release_auxiliary(&mut self, bytes: usize) -> bool {
-        if bytes == 0 || bytes > self.auxiliary_bytes { return false; }
+        if bytes == 0 || bytes > self.auxiliary_bytes {
+            return false;
+        }
         self.auxiliary_bytes -= bytes;
         true
     }
