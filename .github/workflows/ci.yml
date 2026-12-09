@@ -153,6 +153,13 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeInventorySelectionSlot
             Java_dev_rustoria_app_NativeTerrainBridge_nativeTapCraftingSlot
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingSelectionSlot
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeInteractVillager
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerAppearance
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerMarriageStatus
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeProposeVillagerMarriage
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeAcceptVillagerMarriage
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeCancelVillagerMarriage
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeDivorceVillagerFromPlayer
             Java_dev_rustoria_app_NativeTerrainBridge_nativeSetHudActionState
             Java_dev_rustoria_app_NativeTerrainBridge_nativeHudLayoutMetrics
             Java_dev_rustoria_app_NativeTerrainBridge_nativeHudActionDescriptors
