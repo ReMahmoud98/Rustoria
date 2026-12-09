@@ -1008,6 +1008,40 @@ mod tests {
     }
 
     #[test]
+    fn village_population_spawns_registered_villagers_with_planned_appearances() {
+        let registry = base_game_village_registry();
+        let plan = crate::structure_placement::plan_village_region(
+            &registry,
+            0xBADC_0FFE,
+            1,
+            2,
+            rustoria_content_registry::villages::VillageBiome::Plains,
+            crate::structure_placement::StructureTerrainSite {
+                ground_y: 70,
+                suitable: true,
+            },
+        )
+        .unwrap();
+        let mut entities = EntityManager::new(47);
+        let mut manager = VillagerManager::new();
+        let ids = manager
+            .spawn_village_population(&mut entities, &registry, &plan.villagers)
+            .unwrap();
+        assert_eq!(ids.len(), plan.villagers.len());
+        assert_eq!(manager.presentation_snapshots(&entities).len(), ids.len());
+        for (id, spawn) in ids.iter().zip(&plan.villagers) {
+            assert_eq!(manager.appearance(*id), spawn.appearance);
+            let entity = entities
+                .snapshots()
+                .find(|snapshot| snapshot.id == *id)
+                .unwrap();
+            assert_eq!(entity.kind, EntityKind::Villager);
+            assert_eq!(entity.position.x, spawn.home[0]);
+            assert_eq!(entity.position.z, spawn.home[2]);
+        }
+    }
+
+    #[test]
     fn adult_feminine_villager_can_progress_to_marriage_and_persist_it() {
         let registry = base_game_village_registry();
         let appearance = registry
