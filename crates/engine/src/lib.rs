@@ -1936,6 +1936,30 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReserveGp
     session.reserve_gpu_upload(ChunkPosition { x, z }, bytes) as jni::sys::jboolean
 }
 
+/// Reserves fixed renderer-owned GPU bytes within the shared memory budget.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReserveGpuAuxiliaryBytes(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, bytes: jint,
+) -> jni::sys::jboolean {
+    let Ok(bytes) = usize::try_from(bytes) else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.reserve_gpu_auxiliary_bytes(bytes) as jni::sys::jboolean
+}
+
+/// Releases a fixed renderer allocation after the GLES buffer is deleted.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeReleaseGpuAuxiliaryBytes(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, bytes: jint,
+) -> jni::sys::jboolean {
+    let Ok(bytes) = usize::try_from(bytes) else { return 0; };
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.release_gpu_auxiliary_bytes(bytes) as jni::sys::jboolean
+}
+
 /// Cancels a staged allocation and preserves its charge when GLES deletion failed.
 #[cfg(target_os = "android")]
 #[no_mangle]
