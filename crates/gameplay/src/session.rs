@@ -403,6 +403,12 @@ impl GameSession {
         self.villagers.complete_quest(id)
     }
 
+    pub fn villager_presentation_snapshots(
+        &self,
+    ) -> Vec<crate::villagers::VillagerPresentationSnapshot> {
+        self.villagers.presentation_snapshots(&self.entities)
+    }
+
     pub fn villager_appearance(
         &self,
         id: EntityId,
