@@ -427,9 +427,9 @@ mod village_plan_tests {
             suitable: true,
         };
         let first =
-            plan_village_region(&registry, 0xA11C_E55, 3, -2, VillageBiome::Plains, site).unwrap();
+            plan_village_region(&registry, 0x0A11_CE55, 3, -2, VillageBiome::Plains, site).unwrap();
         let second =
-            plan_village_region(&registry, 0xA11C_E55, 3, -2, VillageBiome::Plains, site).unwrap();
+            plan_village_region(&registry, 0x0A11_CE55, 3, -2, VillageBiome::Plains, site).unwrap();
         assert_eq!(first, second);
         let definition = registry.village(VillageBiome::Plains).unwrap();
         assert!(
