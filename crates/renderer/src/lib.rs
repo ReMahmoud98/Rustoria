@@ -29,8 +29,9 @@ pub use gpu_memory::{
     MAX_PACKED_MESH_BYTES_PER_CHUNK, MAX_RETIRED_GPU_BUFFERS,
 };
 pub use mesh_format::{
-    PACKED_COLOR_COMPONENTS, PACKED_COLOR_OFFSET, PACKED_PADDING_OFFSET,
-    PACKED_POSITION_COMPONENTS, PACKED_POSITION_OFFSET, PACKED_VERTEX_STRIDE,
+    PACKED_ATLAS_TILE_OFFSET, PACKED_COLOR_COMPONENTS, PACKED_COLOR_OFFSET,
+    PACKED_PADDING_OFFSET, PACKED_POSITION_COMPONENTS, PACKED_POSITION_OFFSET,
+    PACKED_VERTEX_STRIDE,
 };
 pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
 pub use target_outline::{build_target_outline, TargetOutline, TARGET_OUTLINE_BYTES};
@@ -204,6 +205,8 @@ impl MeshBuildQueue {
 pub struct PackedMeshVertex {
     pub position: [u16; 3],
     pub color: [u8; 3],
+    /// Canonical atlas tile index; 255 means no registered tile.
+    pub atlas_tile_index: u8,
 }
 
 /// Indexed triangle mesh. Each visible quad stores four vertices and six indices.
@@ -290,6 +293,7 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
                                 z as u16 + u16::from(corner[2]),
                             ],
                             color,
+                            atlas_tile_index: NO_ATLAS_TILE,
                         });
                     }
                     mesh.indices
@@ -300,6 +304,13 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
     }
     mesh
 }
+
+/// Direction of a block face in the canonical material registry.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MeshFaceDirection { Top, Bottom, North, South, East, West }
+
+/// Sentinel for mesh vertices whose block has no registered atlas tile.
+pub const NO_ATLAS_TILE: u8 = u8::MAX;
 
 #[derive(Clone, Copy)]
 struct FaceSpec {
@@ -380,7 +391,7 @@ pub fn build_chunk_mesh_greedy_with_neighbors(
     chunk: &Chunk,
     neighbors: ChunkNeighbors<'_>,
 ) -> ChunkMesh {
-    build_chunk_mesh_greedy_inner(chunk, neighbors, None)
+    build_chunk_mesh_greedy_inner(chunk, neighbors, None, None)
         .expect("non-cancellable greedy meshing cannot be cancelled")
 }
 
@@ -391,13 +402,35 @@ pub fn build_chunk_mesh_greedy_with_neighbors_cancellable(
     neighbors: ChunkNeighbors<'_>,
     cancellation: &AtomicBool,
 ) -> Option<ChunkMesh> {
-    build_chunk_mesh_greedy_inner(chunk, neighbors, Some(cancellation))
+    build_chunk_mesh_greedy_inner(chunk, neighbors, Some(cancellation), None)
+}
+
+
+/// Builds a greedy mesh with face-specific atlas tile metadata.
+pub fn build_chunk_mesh_greedy_with_materials(
+    chunk: &Chunk,
+    neighbors: ChunkNeighbors<'_>,
+    resolve_tile: impl Fn(Block, MeshFaceDirection) -> Option<u8>,
+) -> ChunkMesh {
+    build_chunk_mesh_greedy_inner(chunk, neighbors, None, Some(&resolve_tile))
+        .expect("non-cancellable greedy meshing cannot be cancelled")
+}
+
+/// Cancellable material-aware greedy meshing for worker-pool shutdown.
+pub fn build_chunk_mesh_greedy_with_materials_cancellable(
+    chunk: &Chunk,
+    neighbors: ChunkNeighbors<'_>,
+    cancellation: &AtomicBool,
+    resolve_tile: impl Fn(Block, MeshFaceDirection) -> Option<u8>,
+) -> Option<ChunkMesh> {
+    build_chunk_mesh_greedy_inner(chunk, neighbors, Some(cancellation), Some(&resolve_tile))
 }
 
 fn build_chunk_mesh_greedy_inner(
     chunk: &Chunk,
     neighbors: ChunkNeighbors<'_>,
     cancellation: Option<&AtomicBool>,
+    material_resolver: Option<&dyn Fn(Block, MeshFaceDirection) -> Option<u8>>,
 ) -> Option<ChunkMesh> {
     let mut mesh = ChunkMesh {
         vertices: Vec::with_capacity(256),
@@ -501,9 +534,16 @@ fn build_chunk_mesh_greedy_inner(
                         [origin[0] + dv[0], origin[1] + dv[1], origin[2] + dv[2]],
                     ];
                     let color = block_color(block);
+                    let atlas_tile_index = material_resolver
+                        .and_then(|resolve| resolve(block, mesh_face_direction(face.normal_axis, face.sign)))
+                        .unwrap_or(NO_ATLAS_TILE);
                     let base = mesh.vertices.len() as u32;
                     for position in corners {
-                        mesh.vertices.push(PackedMeshVertex { position, color });
+                        mesh.vertices.push(PackedMeshVertex {
+                            position,
+                            color,
+                            atlas_tile_index,
+                        });
                     }
                     // Each face basis is ordered so U × V points outward.
                     mesh.indices
@@ -525,6 +565,18 @@ fn build_chunk_mesh_greedy_inner(
         return None;
     }
     Some(mesh)
+}
+
+fn mesh_face_direction(axis: usize, sign: i32) -> MeshFaceDirection {
+    match (axis, sign) {
+        (0, 1) => MeshFaceDirection::East,
+        (0, -1) => MeshFaceDirection::West,
+        (1, 1) => MeshFaceDirection::Top,
+        (1, -1) => MeshFaceDirection::Bottom,
+        (2, 1) => MeshFaceDirection::South,
+        (2, -1) => MeshFaceDirection::North,
+        _ => unreachable!("greedy face axes are fixed"),
+    }
 }
 
 fn block_color(block: Block) -> [u8; 3] {
@@ -859,9 +911,11 @@ mod tests {
         let vertex = PackedMeshVertex {
             position: [16, 256, 16],
             color: [255, 255, 255],
+            atlas_tile_index: NO_ATLAS_TILE,
         };
         assert_eq!(vertex.position[1], CHUNK_HEIGHT as u16);
-        assert_eq!(std::mem::size_of::<PackedMeshVertex>(), 10);
+        assert_eq!(vertex.atlas_tile_index, NO_ATLAS_TILE);
+        assert_eq!(std::mem::size_of::<PackedMeshVertex>(), 12);
     }
 
     #[test]

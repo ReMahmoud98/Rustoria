@@ -421,7 +421,7 @@ impl TerrainRuntime {
                 output.extend_from_slice(&coordinate.to_ne_bytes());
             }
             output.extend_from_slice(&vertex.color);
-            output.push(0);
+            output.push(vertex.atlas_tile_index);
         }
         output.len() == required
     }
@@ -455,7 +455,7 @@ impl TerrainRuntime {
             let color_start = offset + rustoria_renderer::PACKED_COLOR_OFFSET;
             let color_end = color_start + rustoria_renderer::PACKED_COLOR_COMPONENTS;
             output[color_start..color_end].copy_from_slice(&vertex.color);
-            output[offset + rustoria_renderer::PACKED_PADDING_OFFSET] = 0;
+            output[offset + rustoria_renderer::PACKED_ATLAS_TILE_OFFSET] = vertex.atlas_tile_index;
         }
         Some(required)
     }
@@ -1146,6 +1146,7 @@ mod tests {
         let vertex = rustoria_renderer::PackedMeshVertex {
             position: [0, 0, 0],
             color: [255, 255, 255],
+            atlas_tile_index: rustoria_renderer::NO_ATLAS_TILE,
         };
         runtime.meshes.insert(
             position,
@@ -1172,14 +1173,17 @@ mod tests {
                     rustoria_renderer::PackedMeshVertex {
                         position: [1, 2, 3],
                         color: [4, 5, 6],
+                        atlas_tile_index: 7,
                     },
                     rustoria_renderer::PackedMeshVertex {
                         position: [7, 8, 9],
                         color: [10, 11, 12],
+                        atlas_tile_index: 8,
                     },
                     rustoria_renderer::PackedMeshVertex {
                         position: [13, 14, 15],
                         color: [16, 17, 18],
+                        atlas_tile_index: 9,
                     },
                 ],
                 indices: vec![2, 0, 1],
@@ -1194,8 +1198,8 @@ mod tests {
         assert_eq!(
             &output[..30],
             &[
-                13, 0, 14, 0, 15, 0, 16, 17, 18, 0, 1, 0, 2, 0, 3, 0, 4, 5, 6, 0, 7, 0, 8, 0, 9, 0,
-                10, 11, 12, 0
+                13, 0, 14, 0, 15, 0, 16, 17, 18, 9, 1, 0, 2, 0, 3, 0, 4, 5, 6, 7, 7, 0, 8, 0, 9, 0,
+                10, 11, 12, 8
             ]
         );
         assert_eq!(&output[30..], &[0xAA; 6]);

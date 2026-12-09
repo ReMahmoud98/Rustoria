@@ -6,12 +6,15 @@ pub const PACKED_POSITION_COMPONENTS: usize = 3;
 pub const PACKED_POSITION_OFFSET: usize = 0;
 pub const PACKED_COLOR_COMPONENTS: usize = 3;
 pub const PACKED_COLOR_OFFSET: usize = 6;
-pub const PACKED_PADDING_OFFSET: usize = 9;
+/// Atlas tile index; 255 means the vertex has no registered texture.
+pub const PACKED_ATLAS_TILE_OFFSET: usize = 9;
+/// Compatibility alias retained for code that treated byte 9 as padding.
+pub const PACKED_PADDING_OFFSET: usize = PACKED_ATLAS_TILE_OFFSET;
 
 const _: () =
     assert!(PACKED_POSITION_OFFSET + PACKED_POSITION_COMPONENTS * 2 <= PACKED_COLOR_OFFSET);
-const _: () = assert!(PACKED_COLOR_OFFSET + PACKED_COLOR_COMPONENTS <= PACKED_PADDING_OFFSET);
-const _: () = assert!(PACKED_PADDING_OFFSET + 1 == PACKED_VERTEX_STRIDE);
+const _: () = assert!(PACKED_COLOR_OFFSET + PACKED_COLOR_COMPONENTS <= PACKED_ATLAS_TILE_OFFSET);
+const _: () = assert!(PACKED_ATLAS_TILE_OFFSET + 1 == PACKED_VERTEX_STRIDE);
 
 #[cfg(test)]
 mod tests {

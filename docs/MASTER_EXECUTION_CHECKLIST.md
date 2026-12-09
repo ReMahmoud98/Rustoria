@@ -973,3 +973,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] CI run 48310951132 passed ARMv7/x86_64 native builds and JNI/ELF export verification.
 - [ ] APK packaging, emulator execution, and physical-device rendering remain unverified.
 - [ ] Terrain chunk meshing and terrain GLES atlas sampling remain outstanding; the new resolver is only the CPU-side metadata seam.
+
+
+## Terrain greedy-mesh atlas tile propagation — 2026-12-09
+
+- [x] Added a one-byte atlas tile field to CPU terrain vertices while preserving the existing 10-byte JNI/GLES transfer stride; byte 9 now carries the atlas tile index (255 means untextured).
+- [x] Added material-aware and cancellable greedy-meshing entry points with explicit six-direction face mapping.
+- [x] Connected engine mesh workers to the immutable process-wide built-in content registry; no per-chunk registry rebuild or Java material table is introduced.
+- [x] Packed mesh uploads now transfer the resolved tile byte without changing VBO size or GPU residency budget.
+- [x] Added directional grass tile and unknown-block sentinel regression tests.
+- [ ] Terrain GLES must consume the tile byte and sample the shared atlas; current terrain shader still renders the legacy color attribute.
+- [ ] Cutout foliage remains pending a dedicated alpha-aware terrain pass.

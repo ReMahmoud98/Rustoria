@@ -277,3 +277,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 
 - `BaseGameContent::item_atlas_region` maps a frozen one-based HUD presentation index to the registered item's stable texture key and then to its `AtlasRegion`. This keeps presentation IDs out of save data and avoids duplicating item-to-texture tables in the renderer.
 - Regression coverage checks every frozen base-game presentation index and rejects empty/out-of-range indices. This is a CPU-side lookup seam only; dropped-item geometry and GLES still use the existing placeholder-color path until UV packing and texture lifecycle are integrated.
+
+
+## Terrain atlas tile metadata transfer — 2026-12-09
+
+- Greedy mesh workers resolve each emitted face through one process-wide immutable `BaseGameContent` registry, shared by all workers through `OnceLock`.
+- CPU terrain vertices carry a one-byte atlas tile index. Packed JNI/GLES records retain the existing 10-byte stride: XYZ u16 at bytes 0–5, RGB at 6–8, atlas tile at byte 9; tile 255 is the untextured sentinel.
+- Android buffer/VBO capacity and GPU memory budget do not grow. This is metadata propagation only; terrain shader atlas sampling and cutout rendering are not yet connected.

@@ -6,11 +6,30 @@
 
 use std::sync::atomic::AtomicBool;
 
+use rustoria_content_registry::materials::BlockFace;
+use rustoria_content_registry::BaseGameContent;
 use rustoria_renderer::{
-    build_chunk_mesh_greedy_with_neighbors, build_chunk_mesh_greedy_with_neighbors_cancellable,
-    ChunkMesh, ChunkNeighbors,
+    build_chunk_mesh_greedy_with_materials,
+    build_chunk_mesh_greedy_with_materials_cancellable, ChunkMesh, ChunkNeighbors,
+    MeshFaceDirection,
 };
+use std::sync::OnceLock;
 use rustoria_world::{Chunk, ChunkPosition, World};
+
+/// One immutable catalogue is reused by all mesh workers.
+fn resolve_base_face_tile(block: rustoria_world::Block, face: MeshFaceDirection) -> Option<u8> {
+    static CONTENT: OnceLock<BaseGameContent> = OnceLock::new();
+    let content = CONTENT.get_or_init(BaseGameContent::new);
+    let face = match face {
+        MeshFaceDirection::Top => BlockFace::Top,
+        MeshFaceDirection::Bottom => BlockFace::Bottom,
+        MeshFaceDirection::North => BlockFace::North,
+        MeshFaceDirection::South => BlockFace::South,
+        MeshFaceDirection::East => BlockFace::East,
+        MeshFaceDirection::West => BlockFace::West,
+    };
+    content.block_face_atlas_material(block, face).map(|material| material.texture_tile_index)
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct ChunkRevision {
@@ -87,7 +106,7 @@ impl MeshBuildInput {
 
     /// Performs CPU-only greedy meshing. Safe to run away from the world owner.
     pub fn build(self) -> MeshBuildResult {
-        let mesh = build_chunk_mesh_greedy_with_neighbors(
+        let mesh = build_chunk_mesh_greedy_with_materials(
             &self.center,
             ChunkNeighbors {
                 west: self.west.as_ref(),
@@ -95,6 +114,7 @@ impl MeshBuildInput {
                 north: self.north.as_ref(),
                 south: self.south.as_ref(),
             },
+            resolve_base_face_tile,
         );
         MeshBuildResult {
             position: self.position,
@@ -106,7 +126,7 @@ impl MeshBuildInput {
     /// Performs greedy meshing but abandons the result when the worker pool is
     /// shutting down. Cancellation is checked between face slices.
     pub fn build_cancellable(self, cancellation: &AtomicBool) -> Option<MeshBuildResult> {
-        let mesh = build_chunk_mesh_greedy_with_neighbors_cancellable(
+        let mesh = build_chunk_mesh_greedy_with_materials_cancellable(
             &self.center,
             ChunkNeighbors {
                 west: self.west.as_ref(),
@@ -115,6 +135,7 @@ impl MeshBuildInput {
                 south: self.south.as_ref(),
             },
             cancellation,
+            resolve_base_face_tile,
         )?;
         Some(MeshBuildResult {
             position: self.position,
@@ -159,6 +180,45 @@ fn revision_for(world: &World, position: Option<ChunkPosition>) -> ChunkRevision
 mod tests {
     use super::*;
     use rustoria_world::Block;
+
+    #[test]
+    fn mesh_workers_attach_directional_base_game_atlas_tiles() {
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert!(chunk.set(4, 5, 6, Block::GRASS));
+        world.insert_chunk(chunk);
+        let mesh = MeshBuildInput::capture(&world, ChunkPosition::default()).unwrap().build().into_mesh();
+        assert_eq!(mesh.face_count(), 6);
+        let content = BaseGameContent::new();
+        let expected = [
+            (BlockFace::East, "rustoria:block_grass_side"),
+            (BlockFace::West, "rustoria:block_grass_side"),
+            (BlockFace::Top, "rustoria:block_grass_top"),
+            (BlockFace::Bottom, "rustoria:block_dirt"),
+            (BlockFace::South, "rustoria:block_grass_side"),
+            (BlockFace::North, "rustoria:block_grass_side"),
+        ];
+        for (face_index, (face, key)) in expected.into_iter().enumerate() {
+            let region = content.materials.atlas_region(
+                &rustoria_content_registry::ContentKey::new(key).unwrap(),
+            ).unwrap();
+            let tile = ((region.y / 16) * 16 + (region.x / 16)) as u8;
+            assert_eq!(content.block_face_atlas_material(Block::GRASS, face).unwrap().texture_tile_index, tile);
+            for vertex in &mesh.vertices[face_index * 4..face_index * 4 + 4] {
+                assert_eq!(vertex.atlas_tile_index, tile);
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_blocks_keep_the_untextured_sentinel() {
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert!(chunk.set(1, 1, 1, Block(777)));
+        world.insert_chunk(chunk);
+        let mesh = MeshBuildInput::capture(&world, ChunkPosition::default()).unwrap().build().into_mesh();
+        assert!(mesh.vertices.iter().all(|vertex| vertex.atlas_tile_index == u8::MAX));
+    }
 
     #[test]
     fn cancelled_mesh_build_returns_no_result() {
