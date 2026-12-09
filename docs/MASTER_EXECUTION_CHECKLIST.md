@@ -1170,4 +1170,4 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Oldest queued events are discarded at capacity to keep memory bounded if a consumer falls behind.
 - [ ] Boss ability execution, spawning/scaling, reward granting, arena logic, and encounter persistence remain separate implementation tasks.
 - **Validation:** tests and CI intentionally deferred; this increment has not been compiled or tested.
-- Implementation commit: pending.
+- Implementation commit: `e5b8705f617497e5e116fb0f695e3ec997fe9bc2`.
