@@ -152,7 +152,7 @@ impl VillagerManager {
             bytes.push(state.cooldown_ticks);
             bytes.extend_from_slice(&state.activity_ticks_remaining.to_le_bytes());
             bytes.push(u8::from(state.quest_available) | (u8::from(state.quest_accepted) << 1));
-            if let Some(appearance) = agent.appearance {
+            if let Some(appearance) = agent.appearance.as_ref() {
                 bytes.push(1);
                 bytes.push(style_to_id(appearance.style));
                 bytes.push(gender_to_id(appearance.gender));
@@ -313,7 +313,7 @@ impl VillagerManager {
                 offset += 1;
                 if marriage_status != VillagerMarriageStatus::Single
                     && !matches!(
-                        appearance,
+                        appearance.as_ref(),
                         Some(VillagerAppearance {
                             gender: VillagerGender::Feminine,
                             age_group: VillagerAgeGroup::Adult,
@@ -399,6 +399,26 @@ impl VillagerManager {
                 interaction: VillagerInteractionState::new(),
             },
         );
+        Ok(())
+    }
+
+    /// Registers a villager with an explicit appearance selected by village generation.
+    pub fn register_with_appearance(
+        &mut self,
+        entities: &EntityManager,
+        registry: &VillageRegistry,
+        id: EntityId,
+        profession: Profession,
+        home: VillagerHome,
+        appearance: VillagerAppearance,
+    ) -> Result<(), VillagerRuntimeError> {
+        if !registry.appearances().contains(&appearance) {
+            return Err(VillagerRuntimeError::InvalidAppearance);
+        }
+        self.register(entities, registry, id, profession, home)?;
+        if let Some(agent) = self.agents.get_mut(&id) {
+            agent.appearance = Some(appearance);
+        }
         Ok(())
     }
 
