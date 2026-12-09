@@ -728,6 +728,7 @@ public final class GlesPreviewActivity extends Activity {
         private int droppedItemProgram;
         private int droppedItemBuffer;
         private boolean droppedItemBudgetReserved;
+        private boolean droppedItemBufferReady;
         private int droppedItemPositionLocation;
         private int droppedItemColorLocation;
         private int droppedItemMatrixLocation;
@@ -995,6 +996,7 @@ public final class GlesPreviewActivity extends Activity {
             outlineBufferId = 0;
             droppedItemBuffer = 0;
             droppedItemBudgetReserved = false;
+            droppedItemBufferReady = false;
             retiredBufferCount = 0;
             if (terrain != null) terrain.resetGpuContext();
             if (program != 0) {
@@ -1038,6 +1040,7 @@ public final class GlesPreviewActivity extends Activity {
             outlineBufferId = 0;
             droppedItemBuffer = 0;
             droppedItemBudgetReserved = false;
+            droppedItemBufferReady = false;
             droppedItemProgram = 0;
             retiredBufferCount = 0;
             program = 0;
@@ -1224,15 +1227,20 @@ public final class GlesPreviewActivity extends Activity {
                     int[] itemAllocation = NativeTerrainBridge.createArrayBuffer(
                             NativeTerrainBridge.DROPPED_ITEM_VERTEX_BYTES, null);
                     droppedItemBuffer = itemAllocation[0];
-                    if (droppedItemBuffer == 0 || itemAllocation[1] != 1) {
-                        if (droppedItemBuffer != 0) NativeTerrainBridge.deleteArrayBuffer(droppedItemBuffer);
-                        droppedItemBuffer = 0;
-                        terrain.releaseGpuAuxiliaryBytes(NativeTerrainBridge.DROPPED_ITEM_VERTEX_BYTES);
-                        droppedItemBudgetReserved = false;
+                    droppedItemBufferReady = droppedItemBuffer != 0 && itemAllocation[1] == 1;
+                    if (!droppedItemBufferReady) {
+                        if (droppedItemBuffer == 0
+                                || NativeTerrainBridge.deleteArrayBuffer(droppedItemBuffer)) {
+                            droppedItemBuffer = 0;
+                            terrain.releaseGpuAuxiliaryBytes(
+                                    NativeTerrainBridge.DROPPED_ITEM_VERTEX_BYTES);
+                            droppedItemBudgetReserved = false;
+                        }
                     }
                 }
             }
-            if (droppedItemProgram != 0 && droppedItemBuffer != 0 && droppedItemBudgetReserved) {
+            if (droppedItemProgram != 0 && droppedItemBuffer != 0
+                    && droppedItemBudgetReserved && droppedItemBufferReady) {
                 droppedItemVertices.clear();
                 droppedItemRanges.clear();
                 int[] itemStats = terrain.buildDroppedItemRenderBatch(
