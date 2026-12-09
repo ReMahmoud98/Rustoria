@@ -477,7 +477,7 @@ mod tests {
             position: [12.0, 5.0, -7.0],
             appearance: appearance(VillagerStyle::Traveler, VillagerAgeGroup::Adult),
         };
-        let batch = build_villager_model_render_batch(&[instance.clone()]).unwrap();
+        let batch = build_villager_model_render_batch(std::slice::from_ref(&instance)).unwrap();
         assert_eq!(
             batch.vertices.len(),
             batch.vertex_count * VILLAGER_MODEL_VERTEX_STRIDE
