@@ -29,6 +29,26 @@ void main() {
 }
 "#;
 
+
+/// Vertex shader for fixed-point dropped-item cubes. Item vertices use 1/256
+/// block precision; X/Z are chunk-local and Y is world-local.
+pub const DROPPED_ITEM_VERTEX_SHADER: &str = r#"
+attribute vec3 aPosition;
+attribute vec3 aColor;
+uniform mat4 uMvp;
+uniform vec2 uChunkOffset;
+varying vec3 vColor;
+void main() {
+    vec3 p = vec3(
+        (aPosition.x / 4096.0 + uChunkOffset.x) * 0.28,
+        (aPosition.y / 256.0) * 0.0175 - 1.12,
+        (aPosition.z / 4096.0 + uChunkOffset.y) * 0.28
+    );
+    gl_Position = uMvp * vec4(p, 1.0);
+    vColor = aColor;
+}
+"#;
+
 /// Fragment shader for the initial opaque-color terrain material path.
 pub const TERRAIN_FRAGMENT_SHADER: &str = r#"
 precision mediump float;
@@ -85,5 +105,7 @@ mod tests {
         assert!(fragment.contains("gl_FragColor"));
         assert!(fragment.contains("varying vec3 vColor"));
         assert!(terrain_shader_source(2).is_none());
+        assert!(DROPPED_ITEM_VERTEX_SHADER.contains("aPosition.x / 4096.0"));
+        assert!(DROPPED_ITEM_VERTEX_SHADER.contains("aPosition.y / 256.0"));
     }
 }
