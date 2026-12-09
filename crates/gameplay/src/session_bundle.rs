@@ -1,21 +1,27 @@
 //! Backward-compatible envelope joining player, creature, and dropped-item state.
-use crate::{DroppedItemError, DroppedItemManager, EntityManager, EntitySaveError};
+use crate::{
+    DroppedItemError, DroppedItemManager, EntityManager, EntitySaveError, VillagerManager,
+    MAX_VILLAGER_SAVE_BYTES,
+};
 const MAGIC: [u8; 4] = *b"RSGS";
 const VERSION_V1: u16 = 1;
 const VERSION_V2: u16 = 2;
+const VERSION_V3: u16 = 3;
 const HEADER_V1: usize = 16;
 const HEADER_V2: usize = 20;
+const HEADER_V3: usize = 24;
 const TRAILER: usize = 8;
 pub const MAX_PLAYER_BYTES: usize = 4096;
 pub const MAX_ENTITY_BYTES: usize = 32 + 64 * 40 + 8;
 pub const MAX_DROPPED_ITEM_BYTES: usize = crate::MAX_DROPPED_ITEM_SAVE_BYTES;
 
-type DecodedSessionBundle = (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>);
+type DecodedSessionBundle = (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>, Option<Vec<u8>>);
 
 pub fn encode_session_bundle(
     player: &[u8],
     entities: &EntityManager,
     dropped_items: &DroppedItemManager,
+    villagers: &VillagerManager,
 ) -> Result<Vec<u8>, EntitySaveError> {
     if player.is_empty() || player.len() > MAX_PLAYER_BYTES {
         return Err(EntitySaveError::InvalidLength);
@@ -24,7 +30,11 @@ pub fn encode_session_bundle(
     let dropped_bytes = dropped_items
         .encode_save()
         .map_err(map_dropped_item_error)?;
-    if entity_bytes.len() > MAX_ENTITY_BYTES || dropped_bytes.len() > MAX_DROPPED_ITEM_BYTES {
+    let villager_bytes = villagers.encode_save()?;
+    if entity_bytes.len() > MAX_ENTITY_BYTES
+        || dropped_bytes.len() > MAX_DROPPED_ITEM_BYTES
+        || villager_bytes.len() > MAX_VILLAGER_SAVE_BYTES
+    {
         return Err(EntitySaveError::InvalidLength);
     }
     let player_len = u32::try_from(player.len()).map_err(|_| EntitySaveError::InvalidLength)?;
@@ -32,18 +42,27 @@ pub fn encode_session_bundle(
         u32::try_from(entity_bytes.len()).map_err(|_| EntitySaveError::InvalidLength)?;
     let dropped_len =
         u32::try_from(dropped_bytes.len()).map_err(|_| EntitySaveError::InvalidLength)?;
+    let villager_len =
+        u32::try_from(villager_bytes.len()).map_err(|_| EntitySaveError::InvalidLength)?;
     let mut bytes = Vec::with_capacity(
-        HEADER_V2 + player.len() + entity_bytes.len() + dropped_bytes.len() + TRAILER,
+        HEADER_V3
+            + player.len()
+            + entity_bytes.len()
+            + dropped_bytes.len()
+            + villager_bytes.len()
+            + TRAILER,
     );
     bytes.extend_from_slice(&MAGIC);
-    bytes.extend_from_slice(&VERSION_V2.to_le_bytes());
+    bytes.extend_from_slice(&VERSION_V3.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
     bytes.extend_from_slice(&player_len.to_le_bytes());
     bytes.extend_from_slice(&entity_len.to_le_bytes());
     bytes.extend_from_slice(&dropped_len.to_le_bytes());
+    bytes.extend_from_slice(&villager_len.to_le_bytes());
     bytes.extend_from_slice(player);
     bytes.extend_from_slice(&entity_bytes);
     bytes.extend_from_slice(&dropped_bytes);
+    bytes.extend_from_slice(&villager_bytes);
     bytes.extend_from_slice(&digest64(&bytes).to_le_bytes());
     if bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE {
         return Err(EntitySaveError::InvalidLength);
@@ -51,7 +70,7 @@ pub fn encode_session_bundle(
     Ok(bytes)
 }
 
-/// Reads legacy player-only payloads, RSGS v1, and the current RSGS v2 envelope.
+/// Reads legacy player-only payloads and RSGS v1/v2/v3 envelopes.
 pub fn decode_session_bundle(bytes: &[u8]) -> Result<DecodedSessionBundle, EntitySaveError> {
     if bytes.get(..4) != Some(&MAGIC[..]) {
         return Ok((bytes.to_vec(), None, None));
@@ -60,11 +79,12 @@ pub fn decode_session_bundle(bytes: &[u8]) -> Result<DecodedSessionBundle, Entit
         return Err(EntitySaveError::InvalidHeader);
     }
     let version = read_u16(bytes, 4);
-    let (header, player_len, entity_len, dropped_len) = match version {
+    let (header, player_len, entity_len, dropped_len, villager_len) = match version {
         VERSION_V1 => (
             HEADER_V1,
             read_u32(bytes, 8) as usize,
             read_u32(bytes, 12) as usize,
+            0,
             0,
         ),
         VERSION_V2 => {
@@ -76,6 +96,19 @@ pub fn decode_session_bundle(bytes: &[u8]) -> Result<DecodedSessionBundle, Entit
                 read_u32(bytes, 8) as usize,
                 read_u32(bytes, 12) as usize,
                 read_u32(bytes, 16) as usize,
+                0,
+            )
+        }
+        VERSION_V3 => {
+            if bytes.len() < HEADER_V3 + TRAILER {
+                return Err(EntitySaveError::InvalidLength);
+            }
+            (
+                HEADER_V3,
+                read_u32(bytes, 8) as usize,
+                read_u32(bytes, 12) as usize,
+                read_u32(bytes, 16) as usize,
+                read_u32(bytes, 20) as usize,
             )
         }
         _ => return Err(EntitySaveError::UnsupportedVersion),
@@ -85,7 +118,9 @@ pub fn decode_session_bundle(bytes: &[u8]) -> Result<DecodedSessionBundle, Entit
         || entity_len == 0
         || entity_len > MAX_ENTITY_BYTES
         || dropped_len > MAX_DROPPED_ITEM_BYTES
-        || (version == VERSION_V2 && dropped_len == 0)
+        || villager_len > MAX_VILLAGER_SAVE_BYTES
+        || (version >= VERSION_V2 && dropped_len == 0)
+        || (version == VERSION_V3 && villager_len == 0)
     {
         return Err(EntitySaveError::InvalidLength);
     }
@@ -93,6 +128,7 @@ pub fn decode_session_bundle(bytes: &[u8]) -> Result<DecodedSessionBundle, Entit
         .checked_add(player_len)
         .and_then(|v| v.checked_add(entity_len))
         .and_then(|v| v.checked_add(dropped_len))
+        .and_then(|v| v.checked_add(villager_len))
         .and_then(|v| v.checked_add(TRAILER))
         .ok_or(EntitySaveError::InvalidLength)?;
     if bytes.len() != expected || bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE {
@@ -105,10 +141,12 @@ pub fn decode_session_bundle(bytes: &[u8]) -> Result<DecodedSessionBundle, Entit
     let player_end = header + player_len;
     let entity_end = player_end + entity_len;
     let dropped_end = entity_end + dropped_len;
+    let villager_end = dropped_end + villager_len;
     Ok((
         bytes[header..player_end].to_vec(),
         Some(bytes[player_end..entity_end].to_vec()),
         (dropped_len != 0).then(|| bytes[entity_end..dropped_end].to_vec()),
+        (villager_len != 0).then(|| bytes[dropped_end..villager_end].to_vec()),
     ))
 }
 fn map_dropped_item_error(error: DroppedItemError) -> EntitySaveError {
@@ -165,8 +203,15 @@ mod tests {
                 [0.0, 1.0, 0.0],
             )
             .unwrap();
-        let encoded = encode_session_bundle(b"player-save", &entities, &dropped).unwrap();
-        let (player, entity_bytes, dropped_bytes) = decode_session_bundle(&encoded).unwrap();
+        let encoded = encode_session_bundle(
+            b"player-save",
+            &entities,
+            &dropped,
+            &VillagerManager::new(),
+        )
+        .unwrap();
+        let (player, entity_bytes, dropped_bytes, villager_bytes) =
+            decode_session_bundle(&encoded).unwrap();
         assert_eq!(player, b"player-save");
         assert_eq!(
             EntityManager::decode_save(&entity_bytes.unwrap())
@@ -180,6 +225,7 @@ mod tests {
                 .len(),
             1
         );
+        assert!(villager_bytes.is_some());
     }
     #[test]
     fn legacy_v1_session_bundle_restores_player_and_entity_payloads() {
@@ -196,7 +242,7 @@ mod tests {
         let digest = digest64(&bytes);
         bytes.extend_from_slice(&digest.to_le_bytes());
 
-        let (restored_player, restored_entities, restored_drops) =
+        let (restored_player, restored_entities, restored_drops, restored_villagers) =
             decode_session_bundle(&bytes).unwrap();
         assert_eq!(restored_player, player);
         assert_eq!(
@@ -206,20 +252,21 @@ mod tests {
             0
         );
         assert!(restored_drops.is_none());
+        assert!(restored_villagers.is_none());
     }
 
     #[test]
     fn legacy_player_only_payload_remains_readable() {
         assert_eq!(
             decode_session_bundle(b"legacy-player").unwrap(),
-            (b"legacy-player".to_vec(), None, None)
+            (b"legacy-player".to_vec(), None, None, None)
         );
     }
     #[test]
     fn rejects_corruption_and_trailing_bytes() {
         let entities = EntityManager::new(1);
         let dropped = DroppedItemManager::new();
-        let mut bytes = encode_session_bundle(b"player", &entities, &dropped).unwrap();
+        let mut bytes = encode_session_bundle(b"player", &entities, &dropped, &VillagerManager::new()).unwrap();
         bytes[HEADER_V2] ^= 1;
         assert_eq!(
             decode_session_bundle(&bytes),
