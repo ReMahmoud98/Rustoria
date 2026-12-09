@@ -553,6 +553,78 @@ mod tests {
         assert!(entities.snapshots().next().unwrap().position.x.is_finite());
     }
 
+
+    #[test]
+    fn villager_save_round_trip_restores_profession_home_and_social_state() {
+        let mut entities = EntityManager::new(41);
+        let id = entities
+            .spawn(EntityKind::Villager, Vec3::new(4.0, 2.0, 4.0))
+            .unwrap();
+        let registry = base_game_village_registry();
+        let mut manager = VillagerManager::new();
+        let home = VillagerHome {
+            home: Vec3::new(2.0, 2.0, 2.0),
+            workstation: Vec3::new(8.0, 2.0, 8.0),
+            gathering_point: Vec3::new(6.0, 2.0, 6.0),
+        };
+        manager
+            .register(&entities, &registry, id, Profession::Farmer, home)
+            .unwrap();
+        manager
+            .interact(&registry, id, InteractionKind::Gift, false)
+            .unwrap();
+        let bytes = manager.encode_save().unwrap();
+        let restored = VillagerManager::decode_save(&bytes, &entities, &registry).unwrap();
+        assert_eq!(
+            restored.interaction_state(id),
+            Some((VillagerActivity::Idle, 5, 1, false))
+        );
+        let mut restored = restored;
+        assert_eq!(
+            restored.tick(&mut entities, 2_000, Vec3::default()).working,
+            1
+        );
+    }
+
+    #[test]
+    fn villager_save_rejects_corruption_and_non_villager_references() {
+        let registry = base_game_village_registry();
+        let mut entities = EntityManager::new(42);
+        let id = entities
+            .spawn(EntityKind::Villager, Vec3::new(1.0, 1.0, 1.0))
+            .unwrap();
+        let mut manager = VillagerManager::new();
+        manager
+            .register(
+                &entities,
+                &registry,
+                id,
+                Profession::Farmer,
+                VillagerHome {
+                    home: Vec3::new(1.0, 1.0, 1.0),
+                    workstation: Vec3::new(2.0, 1.0, 2.0),
+                    gathering_point: Vec3::new(3.0, 1.0, 3.0),
+                },
+            )
+            .unwrap();
+        let mut bytes = manager.encode_save().unwrap();
+        bytes[20] ^= 0x40;
+        assert_eq!(
+            VillagerManager::decode_save(&bytes, &entities, &registry),
+            Err(EntitySaveError::ChecksumMismatch)
+        );
+
+        let payload = manager.encode_save().unwrap();
+        let mut wrong_entities = EntityManager::new(43);
+        wrong_entities
+            .spawn(EntityKind::Cow, Vec3::new(1.0, 1.0, 1.0))
+            .unwrap();
+        assert_eq!(
+            VillagerManager::decode_save(&payload, &wrong_entities, &registry),
+            Err(EntitySaveError::InvalidEntity)
+        );
+    }
+
     #[test]
     fn manager_rejects_non_villager() {
         let mut entities = EntityManager::new(9);
