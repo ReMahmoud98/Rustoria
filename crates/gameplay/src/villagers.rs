@@ -899,6 +899,105 @@ mod tests {
     }
 
     #[test]
+    fn adult_feminine_villager_can_progress_to_marriage_and_persist_it() {
+        let registry = base_game_village_registry();
+        let appearance = registry
+            .appearances()
+            .iter()
+            .find(|appearance| {
+                appearance.gender == VillagerGender::Feminine
+                    && appearance.age_group == VillagerAgeGroup::Adult
+            })
+            .unwrap()
+            .clone();
+        let mut entities = EntityManager::new(45);
+        let id = entities
+            .spawn(EntityKind::Villager, Vec3::new(4.0, 1.0, 4.0))
+            .unwrap();
+        let mut manager = VillagerManager::new();
+        manager
+            .register_with_appearance(
+                &entities,
+                &registry,
+                id,
+                Profession::Farmer,
+                VillagerHome {
+                    home: Vec3::new(2.0, 1.0, 2.0),
+                    workstation: Vec3::new(8.0, 1.0, 8.0),
+                    gathering_point: Vec3::new(6.0, 1.0, 6.0),
+                },
+                appearance.clone(),
+            )
+            .unwrap();
+        for _ in 0..16 {
+            manager
+                .interact(&registry, id, InteractionKind::Gift, false)
+                .unwrap();
+            manager.tick(&mut entities, 2_000, Vec3::default());
+            manager.tick(&mut entities, 2_001, Vec3::default());
+        }
+        assert_eq!(
+            manager.propose_marriage(id),
+            Ok(VillagerMarriageStatus::ProposalPending)
+        );
+        assert_eq!(
+            manager.accept_marriage_proposal(id),
+            Ok(VillagerMarriageStatus::MarriedToPlayer)
+        );
+
+        let bytes = manager.encode_save().unwrap();
+        let restored = VillagerManager::decode_save(&bytes, &entities, &registry).unwrap();
+        assert_eq!(restored.appearance(id), Some(appearance));
+        assert_eq!(
+            restored.marriage_status(id),
+            Some(VillagerMarriageStatus::MarriedToPlayer)
+        );
+    }
+
+    #[test]
+    fn youth_villagers_cannot_flirt_or_enter_marriage_progression() {
+        let registry = base_game_village_registry();
+        let appearance = registry
+            .appearances()
+            .iter()
+            .find(|appearance| {
+                appearance.gender == VillagerGender::Feminine
+                    && appearance.age_group == VillagerAgeGroup::Youth
+            })
+            .unwrap()
+            .clone();
+        let mut entities = EntityManager::new(46);
+        let id = entities
+            .spawn(EntityKind::Villager, Vec3::new(4.0, 1.0, 4.0))
+            .unwrap();
+        let mut manager = VillagerManager::new();
+        manager
+            .register_with_appearance(
+                &entities,
+                &registry,
+                id,
+                Profession::Farmer,
+                VillagerHome {
+                    home: Vec3::new(2.0, 1.0, 2.0),
+                    workstation: Vec3::new(8.0, 1.0, 8.0),
+                    gathering_point: Vec3::new(6.0, 1.0, 6.0),
+                },
+                appearance,
+            )
+            .unwrap();
+        assert_eq!(
+            manager.interact(&registry, id, InteractionKind::Flirt, false),
+            Err(VillagerRuntimeError::Interaction(
+                VillagerActionError::InteractionUnavailable
+            ))
+        );
+        assert_eq!(
+            manager.propose_marriage(id),
+            Err(VillagerRuntimeError::MarriageNotEligible)
+        );
+    }
+
+    #[test]
     fn villager_save_rejects_corruption_and_non_villager_references() {
         let registry = base_game_village_registry();
         let mut entities = EntityManager::new(42);
