@@ -655,3 +655,15 @@ Added a bounded, checksummed RVSP v1 presentation contract for registered villag
 - [ ] The CPU mesh is not yet uploaded or drawn by the GLES renderer. World transforms, GPU buffer ownership/budgeting, animation, texture/skin assets, and on-device rendering remain pending.
 - **Validation:** CI run [48378013582](https://github.com/ReMahmoud98/Rustoria/actions/runs/48378013582) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK smoke was skipped.
 - Validated code head: `22c65f0079411123cde548ebf4fd46c430de81fd`.
+
+
+## Deterministic village layout and population plans — 2026-12-09
+
+- [x] Added deterministic region/biome/seed-based village planning using the registered village definition's building and population bounds.
+- [x] Produces spaced building sites, profession/job-site assignments, home/workstation positions, a shared gathering point, and stable appearance selections.
+- [x] Added atomic population spawning: all villager entities are registered with profession, home/work/gathering locations, and appearance; any spawn/registration failure rolls back the partial population.
+- [x] Exposed the operation through `GameSession::spawn_village_population` and exported the layout plan types.
+- [x] Tests cover determinism, definition bounds, non-overlapping footprints, appearance assignment, actual entity spawn, and rejection of unsuitable/extreme regions.
+- [ ] Plans are not yet stamped into terrain or invoked automatically by chunk generation/streaming. Building blocks, roads, landmarks, chunk-ready scheduling, generated-village persistence/duplicate suppression, and in-world visual acceptance remain pending.
+- **Validation:** CI run [48381949541](https://github.com/ReMahmoud98/Rustoria/actions/runs/48381949541) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF exports. APK smoke was skipped.
+- Validated code head: `15d155e131669911534179af937f9f3cc308b877`.
