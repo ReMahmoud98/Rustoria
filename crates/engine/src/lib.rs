@@ -1195,6 +1195,24 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGpuLimits
     output.into_raw()
 }
 
+/// Returns the authoritative dropped-item CPU/GLES buffer contract.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDroppedItemRenderLimits(
+    mut env: JNIEnv, _class: JClass,
+) -> jintArray {
+    let values = [
+        rustoria_renderer::MAX_DROPPED_ITEM_RECORDS as jint,
+        rustoria_renderer::DROPPED_ITEM_RECORD_BYTES as jint,
+        rustoria_renderer::DROPPED_ITEM_VERTICES_PER_STACK as jint,
+        rustoria_renderer::PACKED_VERTEX_STRIDE as jint,
+        12 as jint,
+    ];
+    let Ok(output) = env.new_int_array(values.len() as jint) else { return std::ptr::null_mut(); };
+    if env.set_int_array_region(&output, 0, &values).is_err() { return std::ptr::null_mut(); }
+    output.into_raw()
+}
+
 /// Maps raw Android multi-pointer samples using the Rust gameplay gesture tracker.
 #[cfg(target_os = "android")]
 #[no_mangle]
