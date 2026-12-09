@@ -54,12 +54,15 @@ pub struct AtlasRegion {
 
 impl AtlasRegion {
     pub fn uv_min(self) -> [f32; 2] {
-        [self.x as f32 / 1024.0, self.y as f32 / 1024.0]
+        [
+            f32::from(self.x) / f32::from(ATLAS_PIXEL_WIDTH),
+            f32::from(self.y) / f32::from(ATLAS_PIXEL_HEIGHT),
+        ]
     }
     pub fn uv_max(self) -> [f32; 2] {
         [
-            (self.x + self.width) as f32 / 1024.0,
-            (self.y + self.height) as f32 / 1024.0,
+            f32::from(self.x + self.width) / f32::from(ATLAS_PIXEL_WIDTH),
+            f32::from(self.y + self.height) / f32::from(ATLAS_PIXEL_HEIGHT),
         ]
     }
 }
@@ -500,6 +503,14 @@ mod tests {
                 width: 16,
                 height: 16
             }
+        );
+        assert_eq!(
+            registry.atlas_region(&key("rustoria:dirt")).unwrap().uv_max(),
+            [0.0625, 0.0625]
+        );
+        assert_eq!(
+            registry.atlas_region(&key("rustoria:stone")).unwrap().uv_min(),
+            [0.0625, 0.0]
         );
     }
 
