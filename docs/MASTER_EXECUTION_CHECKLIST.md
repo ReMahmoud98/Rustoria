@@ -887,3 +887,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Correct the rustfmt-only diff reported by that run.
 - [ ] Re-run the Rust formatting gate, workspace check, Clippy, and Rust tests against the formatting-corrected commit (the first run skipped these after formatting failed).
 - [ ] Atlas texture upload, APK packaging, emulator GLES validation, and physical-device acceptance remain separate gates.
+
+## Procedural base-game texture atlas — 2026-12-09
+
+- [x] Constrain the stable texture manifest to a fixed 256×256 RGBA8 atlas with 16×16 tiles and a 256-tile maximum.
+- [x] Generate deterministic original pixel patterns from registered Rustoria texture keys, including transparent pixels for leaves and item sprites.
+- [x] Add deterministic atlas-generation coverage and bump the base-game content fingerprint version to 7 for the atlas coordinate change.
+- [ ] Connect the generated atlas bytes to a GLES2 texture object with nearest filtering and explicit context-loss lifecycle handling.
+- [ ] Add UVs/material selection to dropped-item geometry and sample the atlas in the item shader.
+- [ ] Connect terrain face material IDs and atlas UVs to chunk meshing and the opaque/cutout render passes.
+- [ ] Replace bootstrap procedural tiles with reviewed source assets and document their provenance; run visual validation on ARMv7.
