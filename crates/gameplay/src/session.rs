@@ -4,7 +4,6 @@
 
 use crate::dropped_items::DroppedItemManager;
 use crate::entities::{EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError};
-use crate::dropped_items::DroppedItemManager;
 use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
 use crate::{
     inventory::{Inventory, InventoryError},
