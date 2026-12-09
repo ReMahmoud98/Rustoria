@@ -228,15 +228,28 @@ pub fn base_game_village_registry() -> VillageRegistry {
     use InteractionKind::*;
     use Profession::*;
     use VillageBiome::*;
-    use VillagerStyle::*;
+    use VillagerAgeGroup::{Adult as AdultAge, Elder as ElderAge, Youth as YouthAge};
     use VillagerGender::{
         Feminine as FeminineGender, Masculine as MasculineGender, Neutral as NeutralGender,
     };
-    use VillagerAgeGroup::{Adult as AdultAge, Elder as ElderAge, Youth as YouthAge};
+    use VillagerStyle::*;
 
     let social = vec![
-        Talk, Gift, Follow, Stay, Socialize, AskForHelp, ShareRumor, Emote, AskDirections,
-        ShareMeal, InviteToGathering, Apologize, Warn, RequestAid, JoinDefense,
+        Talk,
+        Gift,
+        Follow,
+        Stay,
+        Socialize,
+        AskForHelp,
+        ShareRumor,
+        Emote,
+        AskDirections,
+        ShareMeal,
+        InviteToGathering,
+        Apologize,
+        Warn,
+        RequestAid,
+        JoinDefense,
     ];
     let mut registry = VillageRegistry::new();
 
@@ -256,7 +269,15 @@ pub fn base_game_village_registry() -> VillageRegistry {
         (Mason, "stonecutter", "Mason", 5),
     ] {
         let mut interactions = social.clone();
-        interactions.extend([Trade, Work, AcceptQuest, Celebrate, GiveQuestReward, Hire, Dismiss]);
+        interactions.extend([
+            Trade,
+            Work,
+            AcceptQuest,
+            Celebrate,
+            GiveQuestReward,
+            Hire,
+            Dismiss,
+        ]);
         registry
             .register_profession(ProfessionDefinition {
                 profession,
