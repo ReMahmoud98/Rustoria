@@ -7,16 +7,16 @@ pub mod app;
 pub mod content_save_migration;
 pub mod controls;
 pub mod dropped_items;
-pub mod entities;
-pub mod villagers;
 pub mod encounters;
-pub mod projectiles;
+pub mod entities;
 pub mod inventory;
+pub mod projectiles;
 pub mod save;
 pub mod session;
 pub mod session_bundle;
-pub mod survival;
 pub mod structure_placement;
+pub mod survival;
+pub mod villagers;
 pub use structure_placement::{stamp_structure, StructureStampError, StructureStampReport};
 pub mod world_access;
 
@@ -24,21 +24,21 @@ pub use dropped_items::{
     DroppedItemError, DroppedItemManager, DroppedItemSnapshot, MAX_DROPPED_ITEM_SAVE_BYTES,
     MAX_DROPPED_ITEM_STACKS, MAX_DROPPED_ITEM_STACK_SIZE,
 };
-pub use projectiles::{
-    ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot, ProjectileSpawnError,
-    ProjectileTickReport, MAX_LIVE_PROJECTILES,
+pub use encounters::{
+    BossEncounterError, BossEncounterEvent, BossEncounterManager, MAX_ACTIVE_BOSS_ENCOUNTERS,
 };
 pub use entities::{
     EntityId, EntityKind, EntityManager, EntitySaveError, EntitySnapshot, EntitySpawnError,
     EntityTickReport, MAX_LIVE_ENTITIES,
 };
+pub use projectiles::{
+    ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot, ProjectileSpawnError,
+    ProjectileTickReport, MAX_LIVE_PROJECTILES,
+};
 pub use survival::{SurvivalSnapshot, SurvivalState};
 pub use villagers::{
     VillagerDirective, VillagerHome, VillagerManager, VillagerRuntimeError, VillagerTickReport,
     MAX_VILLAGER_AGENTS, VILLAGE_DAY_TICKS,
-};
-pub use encounters::{
-    BossEncounterError, BossEncounterEvent, BossEncounterManager, MAX_ACTIVE_BOSS_ENCOUNTERS,
 };
 pub use world_access::{GameplayWorldAccess, GameplayWorldEditError};
 
