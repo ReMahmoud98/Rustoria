@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.opengl.GLSurfaceView;
 import android.os.Bundle;
 import android.view.Choreographer;
+import android.view.DragEvent;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -393,11 +394,11 @@ public final class GlesPreviewActivity extends Activity {
                     return dragStarted[0];
                 });
                 cell.setOnDragListener((view, event) -> {
-                    if (event.getAction() == View.DRAG_STARTED) {
+                    if (event.getAction() == DragEvent.ACTION_DRAG_STARTED) {
                         return event.getClipDescription() != null
                                 && event.getClipDescription().hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN);
                     }
-                    if (event.getAction() == View.DRAG_DROP) {
+                    if (event.getAction() == DragEvent.ACTION_DROP) {
                         int sourceSlot;
                         try {
                             sourceSlot = Integer.parseInt(
@@ -420,7 +421,7 @@ public final class GlesPreviewActivity extends Activity {
                         });
                         return true;
                     }
-                    if (event.getAction() == View.DRAG_ENDED) {
+                    if (event.getAction() == DragEvent.ACTION_DRAG_ENDED) {
                         view.setAlpha(1f);
                         return true;
                     }
@@ -783,6 +784,13 @@ public final class GlesPreviewActivity extends Activity {
             if (terrain.moveInventoryToFirstCraftingSlot(inventorySlot)) {
                 craftingSink.accept(terrain.craftingState());
             }
+        }
+
+        int moveInventoryStack(int first, int second) {
+            if (terrain == null || first < 0 || second < 0
+                    || first >= NativeTerrainBridge.INVENTORY_SLOTS
+                    || second >= NativeTerrainBridge.INVENTORY_SLOTS) return 0;
+            return terrain.moveInventoryStack(first, second);
         }
 
         void swapInventorySlots(int first, int second) {
