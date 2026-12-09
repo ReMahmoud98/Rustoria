@@ -263,3 +263,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Animation is applied while building the existing packed 10-byte vertex stream. It does not add vertices, GPU buffers, texture resources, per-frame Java state, or additional GPU memory.
 - Physics, age advancement, collision, pickup, and persistence remain gameplay-owned. Rendering consumes only immutable snapshot data.
 - Atlas-backed textures remain a separate milestone; the placeholder palette is unchanged.
+
+## Procedural base-game atlas source — 2026-12-09
+
+- `MaterialRegistry` now builds a deterministic 256×256 RGBA8 atlas from its sorted stable texture keys. The layout is 16 columns of 16×16 tiles and capped at 256 tiles to stay within a conservative GLES2 baseline.
+- Built-in Rustoria textures receive original deterministic pixel patterns; leaves and sprite-like item tiles include transparent pixels. No third-party art is copied.
+- The atlas is currently a CPU-side content source only. No GLES texture object, texture upload, UV vertex contract, or textured dropped-item draw path is claimed by this change.
+- The content fingerprint schema version is 7 because atlas region coordinates changed. Any future atlas-layout change must continue to update the schema version.
+- The generated tiles are a bootstrap visual set; final shipped assets still require source-art files, review, and license/attribution metadata where applicable.
