@@ -24,11 +24,11 @@ use rustoria_world::{
     WorldSaveSnapshot, WorldSession, WorldSessionError, WorldSnapshot,
 };
 
+use crate::ui_presentation::{InventorySelection, InventoryTap};
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
     TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
 };
-use crate::ui_presentation::{InventorySelection, InventoryTap};
 
 /// Native mobile world-residency cap.
 pub const MAX_MOBILE_LOADED_CHUNKS: usize = 96;
