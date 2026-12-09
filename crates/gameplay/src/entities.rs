@@ -892,7 +892,13 @@ fn tick_entity(
     entity.velocity.y -= ENTITY_GRAVITY * dt;
 
     let next_x = entity.position.x + entity.velocity.x * dt;
-    if !entity_collides(world, entity.kind, next_x, entity.position.y, entity.position.z) {
+    if !entity_collides(
+        world,
+        entity.kind,
+        next_x,
+        entity.position.y,
+        entity.position.z,
+    ) {
         entity.position.x = next_x;
     } else {
         entity.velocity.x = 0.0;
@@ -900,7 +906,13 @@ fn tick_entity(
     }
 
     let next_z = entity.position.z + entity.velocity.z * dt;
-    if !entity_collides(world, entity.kind, entity.position.x, entity.position.y, next_z) {
+    if !entity_collides(
+        world,
+        entity.kind,
+        entity.position.x,
+        entity.position.y,
+        next_z,
+    ) {
         entity.position.z = next_z;
     } else {
         entity.velocity.z = 0.0;
@@ -908,7 +920,13 @@ fn tick_entity(
     }
 
     let next_y = entity.position.y + entity.velocity.y * dt;
-    if !entity_collides(world, entity.kind, entity.position.x, next_y, entity.position.z) {
+    if !entity_collides(
+        world,
+        entity.kind,
+        entity.position.x,
+        next_y,
+        entity.position.z,
+    ) {
         entity.position.y = next_y;
     } else if entity.velocity.y < 0.0 {
         entity.position.y = next_y.ceil();
@@ -1023,17 +1041,47 @@ mod tests {
     #[test]
     fn all_catalogued_archetypes_have_unique_stable_save_tags_and_content_keys() {
         let kinds = [
-            EntityKind::Cow, EntityKind::Sheep, EntityKind::Zombie, EntityKind::Bat,
-            EntityKind::Blaze, EntityKind::CaveSpider, EntityKind::Chicken, EntityKind::Creeper,
-            EntityKind::Donkey, EntityKind::ElderGuardian, EntityKind::Enderman,
-            EntityKind::Endermite, EntityKind::EnderDragon, EntityKind::Ghast, EntityKind::Giant,
-            EntityKind::Guardian, EntityKind::Horse, EntityKind::Husk, EntityKind::IronGolem,
-            EntityKind::MagmaCube, EntityKind::Mooshroom, EntityKind::Mule, EntityKind::Ocelot,
-            EntityKind::Pig, EntityKind::Rabbit, EntityKind::Shulker, EntityKind::Silverfish,
-            EntityKind::Skeleton, EntityKind::SkeletonHorse, EntityKind::Slime,
-            EntityKind::SnowGolem, EntityKind::Spider, EntityKind::Squid, EntityKind::Stray,
-            EntityKind::Villager, EntityKind::Witch, EntityKind::Wither, EntityKind::Wolf,
-            EntityKind::ZombieHorse, EntityKind::ZombiePigman, EntityKind::ZombieVillager,
+            EntityKind::Cow,
+            EntityKind::Sheep,
+            EntityKind::Zombie,
+            EntityKind::Bat,
+            EntityKind::Blaze,
+            EntityKind::CaveSpider,
+            EntityKind::Chicken,
+            EntityKind::Creeper,
+            EntityKind::Donkey,
+            EntityKind::ElderGuardian,
+            EntityKind::Enderman,
+            EntityKind::Endermite,
+            EntityKind::EnderDragon,
+            EntityKind::Ghast,
+            EntityKind::Giant,
+            EntityKind::Guardian,
+            EntityKind::Horse,
+            EntityKind::Husk,
+            EntityKind::IronGolem,
+            EntityKind::MagmaCube,
+            EntityKind::Mooshroom,
+            EntityKind::Mule,
+            EntityKind::Ocelot,
+            EntityKind::Pig,
+            EntityKind::Rabbit,
+            EntityKind::Shulker,
+            EntityKind::Silverfish,
+            EntityKind::Skeleton,
+            EntityKind::SkeletonHorse,
+            EntityKind::Slime,
+            EntityKind::SnowGolem,
+            EntityKind::Spider,
+            EntityKind::Squid,
+            EntityKind::Stray,
+            EntityKind::Villager,
+            EntityKind::Witch,
+            EntityKind::Wither,
+            EntityKind::Wolf,
+            EntityKind::ZombieHorse,
+            EntityKind::ZombiePigman,
+            EntityKind::ZombieVillager,
         ];
         let mut tags = std::collections::BTreeSet::new();
         let mut keys = std::collections::BTreeSet::new();
