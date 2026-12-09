@@ -57,7 +57,9 @@ pub fn build_villager_model_render_batch(
         return None;
     }
     let mut batch = VillagerModelRenderBatch {
-        vertices: Vec::with_capacity(instances.len() * MAX_VILLAGER_MODEL_INDICES * VILLAGER_MODEL_VERTEX_STRIDE),
+        vertices: Vec::with_capacity(
+            instances.len() * MAX_VILLAGER_MODEL_INDICES * VILLAGER_MODEL_VERTEX_STRIDE,
+        ),
         vertex_count: 0,
     };
     for instance in instances {
@@ -476,7 +478,10 @@ mod tests {
             appearance: appearance(VillagerStyle::Traveler, VillagerAgeGroup::Adult),
         };
         let batch = build_villager_model_render_batch(&[instance.clone()]).unwrap();
-        assert_eq!(batch.vertices.len(), batch.vertex_count * VILLAGER_MODEL_VERTEX_STRIDE);
+        assert_eq!(
+            batch.vertices.len(),
+            batch.vertex_count * VILLAGER_MODEL_VERTEX_STRIDE
+        );
         assert!(batch.vertex_count > 0);
         let x = f32::from_ne_bytes(batch.vertices[0..4].try_into().unwrap());
         let y = f32::from_ne_bytes(batch.vertices[4..8].try_into().unwrap());
