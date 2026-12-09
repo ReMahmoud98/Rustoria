@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 use crate::entities::{EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError};
+use crate::dropped_items::DroppedItemManager;
 use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
 use crate::{
     inventory::{Inventory, InventoryError},
@@ -96,6 +97,7 @@ pub struct GameSession {
     survival: SurvivalState,
     difficulty: Difficulty,
     entities: EntityManager,
+    dropped_items: DroppedItemManager,
     simulation_clock: SimulationClock,
 }
 
@@ -122,8 +124,9 @@ impl GameSession {
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
-        let (player_bytes, entity_bytes) =
+        let (player_bytes, entity_bytes, dropped_item_bytes) =
             decode_session_bundle(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
+        let restored_dropped_items = dropped_item_bytes.as_deref().map(DroppedItemManager::decode_save).transpose().map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?;
         let restored_entities = entity_bytes
             .as_deref()
             .map(EntityManager::decode_save)
@@ -169,6 +172,7 @@ impl GameSession {
             survival: saved.survival,
             difficulty: metadata.rules().difficulty(),
             entities: restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed)),
+            dropped_items: restored_dropped_items.unwrap_or_default(),
             simulation_clock: SimulationClock::new(),
         };
         Ok((metadata, session))
@@ -186,8 +190,9 @@ impl GameSession {
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
-        let (player_bytes, entity_bytes) =
+        let (player_bytes, entity_bytes, dropped_item_bytes) =
             decode_session_bundle(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
+        let restored_dropped_items = dropped_item_bytes.as_deref().map(DroppedItemManager::decode_save).transpose().map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?;
         let restored_entities = entity_bytes
             .as_deref()
             .map(EntityManager::decode_save)
@@ -229,6 +234,7 @@ impl GameSession {
             survival: saved.survival,
             difficulty: metadata.rules().difficulty(),
             entities: restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed)),
+            dropped_items: restored_dropped_items.unwrap_or_default(),
             simulation_clock: SimulationClock::new(),
         };
         Ok((metadata, session))
@@ -256,6 +262,7 @@ impl GameSession {
             survival: SurvivalState::new(),
             difficulty: Difficulty::Normal,
             entities: EntityManager::new(0),
+            dropped_items: DroppedItemManager::new(),
             simulation_clock: SimulationClock::new(),
         }
     }
@@ -296,6 +303,10 @@ impl GameSession {
     pub fn entities_mut(&mut self) -> &mut EntityManager {
         &mut self.entities
     }
+
+    pub fn dropped_items(&self) -> &DroppedItemManager { &self.dropped_items }
+
+    pub fn dropped_items_mut(&mut self) -> &mut DroppedItemManager { &mut self.dropped_items }
 
     /// Encodes the creature population as a versioned world-owned save payload.
     pub fn encode_entity_state(&self) -> Result<Vec<u8>, EntitySaveError> {
@@ -356,56 +367,36 @@ impl GameSession {
             .map(|remaining| (id, remaining))
     }
 
-    /// Attacks a creature and awards its registered deterministic drops.
-    ///
-    /// Entity removal and inventory updates are committed together. If the
-    /// inventory cannot accept every rolled drop, neither the hit nor the
-    /// inventory changes, avoiding silent resource loss until world item
-    /// entities are introduced.
+    /// Places deterministic creature drops into the bounded world-item manager.
+    /// Creature removal and all generated stacks commit atomically.
     pub fn attack_target_entity_with_drops(
-        &mut self,
-        max_distance: f32,
-        damage: u8,
-        horizontal_knockback: f32,
-        vertical_knockback: f32,
-        items: &ItemRegistry,
+        &mut self, max_distance: f32, damage: u8, horizontal_knockback: f32,
+        vertical_knockback: f32, items: &ItemRegistry,
     ) -> Result<Option<(EntityId, u8)>, ItemRegistryError> {
-        let Some(id) = self.entities.target_entity(self.player, max_distance) else {
-            return Ok(None);
-        };
+        let Some(id) = self.entities.target_entity(self.player, max_distance) else { return Ok(None); };
         let mut next_entities = self.entities.clone();
-        let mut next_inventory = self
-            .content_inventory
-            .clone()
-            .ok_or(ItemRegistryError::EmptySlot)?;
+        let mut next_dropped_items = self.dropped_items.clone();
         if horizontal_knockback > 0.0 {
-            let _ = next_entities.knockback_entity(
-                id,
-                self.player.position,
-                horizontal_knockback,
-                vertical_knockback,
-            );
+            let _ = next_entities.knockback_entity(id, self.player.position, horizontal_knockback, vertical_knockback);
         }
-        let Some((remaining, defeated)) = next_entities.damage_entity_with_snapshot(id, damage)
-        else {
-            return Ok(None);
-        };
+        let Some((remaining, defeated)) = next_entities.damage_entity_with_snapshot(id, damage) else { return Ok(None); };
         if let Some(defeated) = defeated {
-            let entity_key = ContentKey::new(defeated.kind.content_key())
-                .map_err(|_| ItemRegistryError::InvalidEntityDrop)?;
+            let entity_key = ContentKey::new(defeated.kind.content_key()).map_err(|_| ItemRegistryError::InvalidEntityDrop)?;
             for drop in items.drops_for_entity(&entity_key) {
                 let roll = entity_drop_roll(id.0, drop.item.as_str(), 0) % 1_000;
-                if roll >= u64::from(drop.chance_permille) {
-                    continue;
-                }
+                if roll >= u64::from(drop.chance_permille) { continue; }
                 let range = u64::from(drop.max_count - drop.min_count + 1);
-                let count =
-                    drop.min_count + (entity_drop_roll(id.0, drop.item.as_str(), 1) % range) as u16;
-                next_inventory.insert_registered(drop.item.clone(), count, items)?;
+                let count = drop.min_count + (entity_drop_roll(id.0, drop.item.as_str(), 1) % range) as u16;
+                let max_stack = items.item(&drop.item).ok_or(ItemRegistryError::InvalidEntityDrop)?.max_stack;
+                next_dropped_items.spawn_stack(
+                    drop.item.clone(), count, max_stack,
+                    [defeated.position.x, defeated.position.y + 0.35, defeated.position.z],
+                    [0.0, 1.8, 0.0],
+                ).map_err(|_| ItemRegistryError::InvalidEntityDrop)?;
             }
         }
         self.entities = next_entities;
-        self.content_inventory = Some(next_inventory);
+        self.dropped_items = next_dropped_items;
         Ok(Some((id, remaining)))
     }
 
@@ -684,7 +675,7 @@ impl GameSession {
             .save_player_state()
             .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(
-            encode_session_bundle(&player, &self.entities)
+            encode_session_bundle(&player, &self.entities, &self.dropped_items)
                 .map_err(AtomicSaveBuildError::Entities)?,
         );
         Ok(snapshot)
@@ -726,7 +717,7 @@ impl GameSession {
                 .map_err(AtomicSaveBuildError::Player)?
         };
         snapshot.player = Some(
-            encode_session_bundle(&player, &self.entities)
+            encode_session_bundle(&player, &self.entities, &self.dropped_items)
                 .map_err(AtomicSaveBuildError::Entities)?,
         );
         Ok(snapshot)
@@ -766,7 +757,7 @@ impl GameSession {
             .encode_stable(registry)
             .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(
-            encode_session_bundle(&player, &self.entities)
+            encode_session_bundle(&player, &self.entities, &self.dropped_items)
                 .map_err(AtomicSaveBuildError::Entities)?,
         );
         Ok(snapshot)
@@ -1765,8 +1756,9 @@ mod tests {
                 .unwrap();
         let snapshot = game.build_atomic_save_snapshot(&metadata).unwrap();
         assert_eq!(snapshot.chunks.len(), 1);
-        let (player_bytes, entity_bytes) =
+        let (player_bytes, entity_bytes, dropped_item_bytes) =
             decode_session_bundle(snapshot.player.as_deref().unwrap()).unwrap();
+        assert!(dropped_item_bytes.is_some());
         assert!(entity_bytes.is_some());
         let saved = PlayerSave::decode(&player_bytes).unwrap();
         assert_eq!(saved.player, game.player());
@@ -1965,8 +1957,9 @@ mod tests {
         let snapshot = game
             .build_atomic_save_snapshot_stable(&metadata, &registry)
             .unwrap();
-        let (saved_bytes, entity_bytes) =
+        let (saved_bytes, entity_bytes, dropped_item_bytes) =
             decode_session_bundle(snapshot.player.as_deref().unwrap()).unwrap();
+        assert!(dropped_item_bytes.is_some());
         assert!(entity_bytes.is_some());
         assert_eq!(u16::from_le_bytes([saved_bytes[4], saved_bytes[5]]), 3);
 
