@@ -5,7 +5,9 @@
 
 #![forbid(unsafe_code)]
 
-use crate::adventure::{base_game_adventure_registry, AdventureRegistry, AdventureTier, StructureEnvironment};
+use crate::adventure::{
+    base_game_adventure_registry, AdventureRegistry, AdventureTier, StructureEnvironment,
+};
 use crate::dimensions::{register_base_game_dimensions, DimensionRegistry};
 use crate::entities::{register_base_game_entities, EntityRegistry};
 use crate::item_browser::ItemBrowser;
