@@ -1294,3 +1294,15 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Models are static and use procedural colors/shapes; textures, animation, generated-village population assignment, and device visual acceptance remain pending. Until village population is spawned, no naturally generated villagers will appear in-world.
 - **Validation:** CI run [48380345408](https://github.com/ReMahmoud98/Rustoria/actions/runs/48380345408) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF exports. APK smoke job was skipped.
 - Validated code head: `a30940e5ebb0b5e2d325d4a415eb958b9a412737`.
+
+
+## Deterministic village layout and population plans — 2026-12-09
+
+- [x] Added deterministic region/biome/seed-based village planning using the registered village definition's building and population bounds.
+- [x] Produces spaced building sites, profession/job-site assignments, home/workstation positions, a shared gathering point, and stable appearance selections.
+- [x] Added atomic population spawning: all villager entities are registered with profession, home/work/gathering locations, and appearance; any spawn/registration failure rolls back the partial population.
+- [x] Exposed the operation through `GameSession::spawn_village_population` and exported the layout plan types.
+- [x] Tests cover determinism, definition bounds, non-overlapping footprints, appearance assignment, actual entity spawn, and rejection of unsuitable/extreme regions.
+- [ ] Plans are not yet stamped into terrain or invoked automatically by chunk generation/streaming. Building blocks, roads, landmarks, chunk-ready scheduling, generated-village persistence/duplicate suppression, and in-world visual acceptance remain pending.
+- **Validation:** CI run [48381949541](https://github.com/ReMahmoud98/Rustoria/actions/runs/48381949541) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF exports. APK smoke was skipped.
+- Validated code head: `15d155e131669911534179af937f9f3cc308b877`.
