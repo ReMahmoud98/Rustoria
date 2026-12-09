@@ -12,8 +12,6 @@ pub const MAX_LIVE_ENTITIES: usize = 64;
 pub const ENTITY_STEP_SECONDS: f32 = 0.05;
 pub const ENTITY_MAX_CATCH_UP_SECONDS: f32 = 0.25;
 const ENTITY_GRAVITY: f32 = 20.0;
-const ENTITY_RADIUS: f32 = 0.30;
-const ENTITY_HEIGHT: f32 = 1.40;
 const HOSTILE_NOTICE_DISTANCE: f32 = 14.0;
 const PASSIVE_FLEE_DISTANCE: f32 = 5.0;
 const HOSTILE_ATTACK_DISTANCE: f32 = 1.25;
@@ -104,7 +102,7 @@ impl EntityKind {
             Self::Pig => 0.25, Self::Rabbit => 0.3, Self::Sheep => 1.15,
             Self::Shulker => 0.0, Self::Skeleton | Self::SkeletonHorse | Self::Stray => 0.25,
             Self::SnowGolem => 0.2, Self::Squid => 0.2, Self::Villager => 0.5,
-            Self::Witch => 0.25, Self::Bat => 0.7,
+            Self::Witch => 0.25,
         }
     }
 
@@ -884,6 +882,45 @@ mod tests {
 
     fn player() -> PlayerState {
         PlayerState::spawn(Vec3::new(8.0, 1.0, 8.0))
+    }
+
+    #[test]
+    fn all_catalogued_archetypes_have_unique_stable_save_tags_and_content_keys() {
+        let kinds = [
+            EntityKind::Cow, EntityKind::Sheep, EntityKind::Zombie, EntityKind::Bat,
+            EntityKind::Blaze, EntityKind::CaveSpider, EntityKind::Chicken, EntityKind::Creeper,
+            EntityKind::Donkey, EntityKind::ElderGuardian, EntityKind::Enderman,
+            EntityKind::Endermite, EntityKind::EnderDragon, EntityKind::Ghast, EntityKind::Giant,
+            EntityKind::Guardian, EntityKind::Horse, EntityKind::Husk, EntityKind::IronGolem,
+            EntityKind::MagmaCube, EntityKind::Mooshroom, EntityKind::Mule, EntityKind::Ocelot,
+            EntityKind::Pig, EntityKind::Rabbit, EntityKind::Shulker, EntityKind::Silverfish,
+            EntityKind::Skeleton, EntityKind::SkeletonHorse, EntityKind::Slime,
+            EntityKind::SnowGolem, EntityKind::Spider, EntityKind::Squid, EntityKind::Stray,
+            EntityKind::Villager, EntityKind::Witch, EntityKind::Wither, EntityKind::Wolf,
+            EntityKind::ZombieHorse, EntityKind::ZombiePigman, EntityKind::ZombieVillager,
+        ];
+        let mut tags = std::collections::BTreeSet::new();
+        let mut keys = std::collections::BTreeSet::new();
+        for kind in kinds {
+            assert!(tags.insert(kind.save_tag()));
+            assert!(keys.insert(kind.content_key()));
+            assert_eq!(EntityKind::from_save_tag(kind.save_tag()), Some(kind));
+            assert!(kind.max_health() > 0);
+            let (width, height) = kind.dimensions();
+            assert!(width.is_finite() && width > 0.0);
+            assert!(height.is_finite() && height > 0.0);
+            assert!(kind.move_speed().is_finite() && kind.move_speed() >= 0.0);
+        }
+        assert_eq!(kinds.len(), 41);
+        assert_eq!(tags.len(), kinds.len());
+        assert_eq!(keys.len(), kinds.len());
+    }
+
+    #[test]
+    fn legacy_entity_save_tags_one_to_three_still_decode_unchanged() {
+        assert_eq!(EntityKind::from_save_tag(1), Some(EntityKind::Cow));
+        assert_eq!(EntityKind::from_save_tag(2), Some(EntityKind::Sheep));
+        assert_eq!(EntityKind::from_save_tag(3), Some(EntityKind::Zombie));
     }
 
     #[test]
