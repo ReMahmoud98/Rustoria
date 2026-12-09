@@ -60,3 +60,12 @@ A visual milestone is accepted only when a playable world shows at least grass, 
 ### Dropped-item cube readability — 2026-12-09
 
 Dropped-item cubes now use fixed per-face brightness factors over the existing presentation palette. This gives the six cube faces a consistent low-poly depth cue while preserving the 10-byte vertex layout and bounded geometry allocation. It is not dynamic lighting and does not replace atlas-backed item textures.
+
+
+## Refined original pixel-art material pass — 2026-12-09
+
+- Reworked the built-in 16×16 material generator around clustered pixel groups and material-specific motifs rather than independent per-pixel noise.
+- Stone and bedrock use restrained masonry variation; dirt and grass use separate earthy/vegetation palettes; sand uses soft ripple bands; logs use longitudinal grain and end rings; ores use distinct mineral clusters; foliage keeps transparent canopy gaps.
+- Item sprites now use clearer silhouettes and small highlight/shadow groups for tools, food, leather, wool, and creature resources.
+- All patterns are deterministic from stable texture keys and remain original Rustoria artwork. This is a bootstrap art-quality pass, not copied Minecraft textures and not a claim of final artist-reviewed assets.
+- Added palette, contrast, cutout-alpha, and sprite-silhouette regression coverage. Nearest-neighbor sampling remains the intended first GLES2 baseline.
