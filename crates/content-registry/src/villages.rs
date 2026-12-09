@@ -551,6 +551,18 @@ pub struct VillagerInteractionResult {
     pub quest_accepted: bool,
 }
 
+/// Version-independent data needed to persist and validate a villager's social/task state.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct VillagerInteractionSnapshot {
+    pub activity: VillagerActivity,
+    pub relationship_points: u8,
+    pub interaction_count: u16,
+    pub cooldown_ticks: u8,
+    pub activity_ticks_remaining: u16,
+    pub quest_available: bool,
+    pub quest_accepted: bool,
+}
+
 /// Bounded, deterministic interaction state. It intentionally contains no
 /// renderer/UI references, so Android and other frontends use the same rules.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -597,6 +609,41 @@ impl VillagerInteractionState {
 
     pub const fn quest_accepted(&self) -> bool {
         self.quest_accepted
+    }
+
+    pub const fn snapshot(&self) -> VillagerInteractionSnapshot {
+        VillagerInteractionSnapshot {
+            activity: self.activity,
+            relationship_points: self.relationship_points,
+            interaction_count: self.interaction_count,
+            cooldown_ticks: self.cooldown_ticks,
+            activity_ticks_remaining: self.activity_ticks_remaining,
+            quest_available: self.quest_available,
+            quest_accepted: self.quest_accepted,
+        }
+    }
+
+    pub fn from_snapshot(snapshot: VillagerInteractionSnapshot) -> Option<Self> {
+        if snapshot.relationship_points > 100
+            || snapshot.cooldown_ticks > 2
+            || snapshot.activity_ticks_remaining > 1_200
+            || (snapshot.quest_available && snapshot.quest_accepted)
+            || (snapshot.activity == VillagerActivity::QuestAvailable && !snapshot.quest_available)
+            || (snapshot.activity == VillagerActivity::QuestAccepted && !snapshot.quest_accepted)
+            || (snapshot.quest_available && snapshot.activity != VillagerActivity::QuestAvailable)
+            || (snapshot.quest_accepted && snapshot.activity != VillagerActivity::QuestAccepted)
+        {
+            return None;
+        }
+        Some(Self {
+            activity: snapshot.activity,
+            relationship_points: snapshot.relationship_points,
+            interaction_count: snapshot.interaction_count,
+            cooldown_ticks: snapshot.cooldown_ticks,
+            activity_ticks_remaining: snapshot.activity_ticks_remaining,
+            quest_available: snapshot.quest_available,
+            quest_accepted: snapshot.quest_accepted,
+        })
     }
 
     pub fn offer_quest(&mut self) {
