@@ -509,3 +509,12 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Long-press-to-crafting and drag/drop continue to use their existing Rust mutation APIs.
 - Regression tests cover selection, different-slot activation, same-slot activation, invalid slot handling, and explicit clearing.
 - Validation of the complete change set is pending; no CI or device result is claimed here.
+
+## Age-driven dropped-item presentation — 2026-12-09
+
+- Extended the immutable dropped-item render record from 24 to 28 bytes with authoritative age_ticks (u32); the JNI snapshot and renderer decoder share the renderer's record-stride constant.
+- Dropped-item cubes now rotate around Y and bob subtly using fixed-step simulation age. The effect is deterministic and pause-safe, and it is generated into the existing bounded packed vertex stream.
+- Vertex count, packed vertex stride, VBO capacity, and GPU budget are unchanged. No Java animation clock or extra GPU resource was introduced.
+- Renderer unit coverage verifies age decoding and that different ages produce changed geometry without changing the vertex budget.
+- Atlas-backed item textures remain unfinished; the current placeholder palette is still used.
+- CI validation for this increment is pending; no build or device result is claimed yet.
