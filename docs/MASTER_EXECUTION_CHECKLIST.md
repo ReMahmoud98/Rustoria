@@ -932,6 +932,8 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Improve stone, dirt, grass top/side, sand, wood side/end, leaves, bedrock, coal/iron ore, and the existing item sprite families with coherent palettes and readable silhouettes.
 - [x] Preserve the 16×16 tile dimensions, 256×256 RGBA8 atlas, stable texture keys, sorted atlas layout, and transparent cutout behavior.
 - [x] Add regression checks for palette relationships, alpha cutouts, and visible item sprite pixels.
-- [ ] Validate formatting, workspace, Clippy, and all Rust tests on CI.
-- [ ] Review rendered atlas and in-world materials on Android GLES; no visual/device acceptance is claimed until that is performed.
+- [x] CI run 48298517115 completed successfully for the refined atlas palette pass: Rust formatting, workspace check, Clippy, and Rust tests passed.
+- [x] CI run 48298517115 completed successfully: Android JVM unit tests and ARMv7/x86_64 native ABI checks passed.
+- [ ] Android ARMv7 smoke APK was skipped; emulator GLES and physical-device visual validation remain outstanding.
+- [ ] Review the rendered atlas and in-world materials on Android GLES; no visual/device acceptance is claimed until that is performed.
 - [ ] Replace bootstrap code-generated tiles with source-controlled, reviewed pixel assets and provenance metadata before final art lock.
