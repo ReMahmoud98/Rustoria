@@ -35,6 +35,15 @@ use crate::{
 
 /// Native mobile world-residency cap.
 pub const MAX_MOBILE_LOADED_CHUNKS: usize = 96;
+const VILLAGER_RENDER_MAGIC: [u8; 4] = *b"RVSP";
+const VILLAGER_RENDER_VERSION: u16 = 1;
+const VILLAGER_RENDER_HEADER_BYTES: usize = 8;
+const VILLAGER_RENDER_RECORD_BYTES: usize = 32;
+const VILLAGER_RENDER_TRAILER_BYTES: usize = 8;
+pub const MAX_VILLAGER_RENDER_SNAPSHOT_BYTES: usize =
+    VILLAGER_RENDER_HEADER_BYTES
+        + rustoria_gameplay::MAX_VILLAGER_AGENTS * VILLAGER_RENDER_RECORD_BYTES
+        + VILLAGER_RENDER_TRAILER_BYTES;
 pub use rustoria_renderer::{
     GpuMemoryBudget, GpuMemoryStats, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS,
     MAX_RETIRED_GPU_BUFFERS,
@@ -1034,6 +1043,42 @@ impl NativeTerrainSession {
         pack_villager_appearance(appearance)
     }
 
+    /// Stable, checksummed presentation records for registered villagers.
+    pub fn villager_render_snapshot(&self) -> Vec<u8> {
+        let snapshots = self.gameplay.session().villager_presentation_snapshots();
+        let mut bytes = Vec::with_capacity(
+            VILLAGER_RENDER_HEADER_BYTES
+                + snapshots.len() * VILLAGER_RENDER_RECORD_BYTES
+                + VILLAGER_RENDER_TRAILER_BYTES,
+        );
+        bytes.extend_from_slice(&VILLAGER_RENDER_MAGIC);
+        bytes.extend_from_slice(&VILLAGER_RENDER_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&(snapshots.len() as u16).to_le_bytes());
+        for snapshot in snapshots {
+            bytes.extend_from_slice(&snapshot.entity.0.to_le_bytes());
+            for coordinate in [snapshot.position.x, snapshot.position.y, snapshot.position.z] {
+                bytes.extend_from_slice(&coordinate.to_le_bytes());
+            }
+            let appearance = snapshot
+                .appearance
+                .map(pack_villager_appearance)
+                .unwrap_or(-1);
+            bytes.extend_from_slice(&appearance.to_le_bytes());
+            bytes.push(profession_to_native_id(snapshot.profession));
+            bytes.push(match snapshot.marriage_status {
+                rustoria_gameplay::VillagerMarriageStatus::Single => 0,
+                rustoria_gameplay::VillagerMarriageStatus::ProposalPending => 1,
+                rustoria_gameplay::VillagerMarriageStatus::MarriedToPlayer => 2,
+            });
+            bytes.push(activity_to_native_id(snapshot.activity));
+            bytes.push(snapshot.relationship_points);
+        }
+        let checksum = native_villager_digest64(&bytes);
+        bytes.extend_from_slice(&checksum.to_le_bytes());
+        debug_assert!(bytes.len() <= MAX_VILLAGER_RENDER_SNAPSHOT_BYTES);
+        bytes
+    }
+
     pub fn villager_marriage_status(&self, entity_id: u64) -> i32 {
         use rustoria_gameplay::VillagerMarriageStatus::*;
         match self
@@ -1313,6 +1358,50 @@ impl NativeTerrainSession {
     pub fn mesh_count(&self) -> usize {
         self.runtime.mesh_count()
     }
+}
+
+fn profession_to_native_id(profession: rustoria_content_registry::villages::Profession) -> u8 {
+    use rustoria_content_registry::villages::Profession::*;
+    match profession {
+        None => 0,
+        Farmer => 1,
+        Fisher => 2,
+        Shepherd => 3,
+        Fletcher => 4,
+        Librarian => 5,
+        Cartographer => 6,
+        Cleric => 7,
+        Armorer => 8,
+        Weaponsmith => 9,
+        Toolsmith => 10,
+        Butcher => 11,
+        Leatherworker => 12,
+        Mason => 13,
+    }
+}
+
+fn activity_to_native_id(activity: rustoria_content_registry::villages::VillagerActivity) -> u8 {
+    use rustoria_content_registry::villages::VillagerActivity::*;
+    match activity {
+        Idle => 0,
+        FollowingPlayer => 1,
+        WaitingAtHome => 2,
+        Working => 3,
+        Trading => 4,
+        QuestAvailable => 5,
+        QuestAccepted => 6,
+        Gathering => 7,
+        DefendingVillage => 8,
+    }
+}
+
+fn native_villager_digest64(bytes: &[u8]) -> u64 {
+    let mut hash = 0xcbf29ce484222325_u64;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
 }
 
 fn interaction_kind_from_native_id(value: u8) -> Option<InteractionKind> {
