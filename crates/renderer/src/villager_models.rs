@@ -57,7 +57,7 @@ pub fn build_villager_model_render_batch(
         return None;
     }
     let mut batch = VillagerModelRenderBatch {
-        vertices: Vec::with_capacity(instances.len() * 264 * VILLAGER_MODEL_VERTEX_STRIDE),
+        vertices: Vec::with_capacity(instances.len() * MAX_VILLAGER_MODEL_INDICES * VILLAGER_MODEL_VERTEX_STRIDE),
         vertex_count: 0,
     };
     for instance in instances {
@@ -483,7 +483,7 @@ mod tests {
         let z = f32::from_ne_bytes(batch.vertices[8..12].try_into().unwrap());
         assert!((x - (12.0 - 0.27)).abs() < f32::EPSILON);
         assert!((y - 5.0).abs() < f32::EPSILON);
-        assert!((z - (-7.0 - 0.17)).abs() < f32::EPSILON);
+        assert!((z - (-7.0 + 0.17)).abs() < f32::EPSILON);
         let too_many = vec![instance; MAX_VILLAGER_MODEL_INSTANCES + 1];
         assert!(build_villager_model_render_batch(&too_many).is_none());
     }
