@@ -922,7 +922,7 @@ mod tests {
         };
         assert_eq!(vertex.position[1], CHUNK_HEIGHT as u16);
         assert_eq!(vertex.atlas_tile_index, NO_ATLAS_TILE);
-        assert_eq!(std::mem::size_of::<PackedMeshVertex>(), 12);
+        assert_eq!(std::mem::size_of::<PackedMeshVertex>(), 10);
     }
 
     #[test]
