@@ -596,3 +596,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Atlas tile 255 is reserved for untextured fallback; the content registry now caps valid entries at 255 (IDs 0–254).
 - CI run [48316367042](https://github.com/ReMahmoud98/Rustoria/actions/runs/48316367042) passed formatting, workspace check, Clippy, Rust tests, Android JVM storage tests, DocumentsProvider source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks.
 - The Android ARMv7 smoke APK job was skipped. CI did not compile/link an APK or execute the GLES shaders on an emulator or physical device. Visual correctness is not claimed.
+
+
+## Follow-up implementation and CI evidence — 2026-12-09
+
+The source audit above is a historical 2026-12-08 snapshot. Subsequent mainline work has advanced the renderer and gameplay substantially; in particular, terrain atlas UV/material data now flows through the unchanged 10-byte packed vertex contract, terrain and dropped-item programs share a Rust-generated atlas, and Rust owns shader/program setup and target-outline rendering policy. The detailed current ownership contract is recorded in `docs/RENDERER_OWNERSHIP.md`.
+
+The 2026-12-09 gameplay batch also added bounded projectile simulation, deterministic structure planning/stamping, timed villager directives, session-owned boss encounter tracking, and automatic fixed-step encounter updates. These systems were previously deferred for validation. Follow-up CI run [48370262101](https://github.com/ReMahmoud98/Rustoria/actions/runs/48370262101) passed Rust formatting, workspace check, Clippy, Rust tests, Android JVM tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK packaging, emulator GLES execution, and physical-device acceptance remain outstanding.
+
