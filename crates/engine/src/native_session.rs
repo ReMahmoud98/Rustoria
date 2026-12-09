@@ -1507,6 +1507,17 @@ mod tests {
 
         assert!(native.villager_appearance_code(id.0) >= 0);
         assert_eq!(native.villager_marriage_status(id.0), 0);
+        let render_snapshot = native.villager_render_snapshot();
+        assert_eq!(
+            render_snapshot.len(),
+            VILLAGER_RENDER_HEADER_BYTES + VILLAGER_RENDER_RECORD_BYTES + VILLAGER_RENDER_TRAILER_BYTES
+        );
+        assert_eq!(&render_snapshot[..4], b"RVSP");
+        assert_eq!(u16::from_le_bytes([render_snapshot[6], render_snapshot[7]]), 1);
+        assert_eq!(
+            u64::from_le_bytes(render_snapshot[8..16].try_into().unwrap()),
+            id.0
+        );
         assert!(!native.interact_villager(id.0, 255, false));
         for _ in 0..16 {
             assert!(native.interact_villager(id.0, 1, false));
