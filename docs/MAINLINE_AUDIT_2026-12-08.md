@@ -535,3 +535,12 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added a `BaseGameContent::block_face_atlas_material` resolver that maps the stable `BlockRegistry` runtime ID and `BlockFace` to the canonical row-major atlas tile index.
 - The resolved metadata carries cutout and emissive flags from the existing material definition; directional grass and log faces are resolved from the registry rather than duplicated renderer tables.
 - Added tests for directional grass/log mapping, transparent leaves, air, and unknown block IDs. This is a CPU content-registry seam only: terrain chunk meshing, packed vertex UV/material data, terrain atlas sampling, and cutout rendering are still outstanding.
+
+
+## Block-face atlas resolver validation — 2026-12-09
+
+- Commit `33303b370a95992ce679d168cac1c57e8423e7ca` added the Rust-owned resolver from stable block IDs and face directions to atlas tile indices plus cutout/emissive flags.
+- Commit `4f9da411e0f4bfaa2e752ef3e169e9acfaa7406c` corrected rustfmt output and exported the public resolver result type.
+- CI run [48310951132](https://github.com/ReMahmoud98/Rustoria/actions/runs/48310951132) passed formatting, workspace check, Clippy, full Rust tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks.
+- APK packaging was skipped. This validates the metadata API and Android ABI only; it does not validate terrain atlas sampling or physical-device visuals.
+- Remaining terrain-renderer work: consume face material metadata in greedy meshing, define the packed terrain UV/material contract, and connect the atlas to terrain GLES rendering with cutout handling.

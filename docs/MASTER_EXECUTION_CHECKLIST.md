@@ -962,3 +962,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added regression coverage for grass top/bottom/side, log top/side, transparent leaves, air, and unknown block IDs.
 - [ ] Consume this resolver in greedy chunk meshing and packed terrain vertices; the live terrain renderer still uses its existing color path until that integration is complete.
 - [ ] Connect the atlas texture to the terrain GLES program and add an alpha-cutout terrain draw path; item atlas rendering is already implemented separately.
+
+
+## Block-face atlas resolver validation — 2026-12-09
+
+- [x] Correct rustfmt changes reported by the first CI attempt; no Rust compile/test failure was reported by that formatting-gated run.
+- [x] Export `BlockFaceAtlasMaterial` from the content-registry crate root.
+- [x] CI run 48310951132 passed Rust formatting, workspace check, Clippy, and all Rust tests.
+- [x] CI run 48310951132 passed Android JVM storage tests and DocumentsProvider instrumentation-source compilation.
+- [x] CI run 48310951132 passed ARMv7/x86_64 native builds and JNI/ELF export verification.
+- [ ] APK packaging, emulator execution, and physical-device rendering remain unverified.
+- [ ] Terrain chunk meshing and terrain GLES atlas sampling remain outstanding; the new resolver is only the CPU-side metadata seam.
