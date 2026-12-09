@@ -559,3 +559,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - CI run 48313172751 first reached Rust compilation and exposed seven missing fields in test fixtures after the packed vertex extension. These were fixture-only initializers and are now updated to use the untextured sentinel; validation is pending on the corrected head.
 
 - CI run 48313419995 compiled the code and ran the Rust test suite; one renderer assertion incorrectly expected a 12-byte CPU vertex although the actual C-layout is 10 bytes. The expected size is corrected to 10, matching the preserved transfer stride. Corrected CI is pending.
+
+
+## Terrain atlas metadata CI validation — 2026-12-09
+
+- CI run [48313637984](https://github.com/ReMahmoud98/Rustoria/actions/runs/48313637984) on code commit deb53463e3fe0d3c1e1d77742edba4c93a22a32e passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7 and x86_64 native builds, and JNI/ELF export verification.
+- The preceding attempts caught and corrected formatting differences, missing test-fixture fields, and an incorrect test expectation about the packed vertex's C-layout size. Those failures were not counted as passing; the corrected run passed.
+- Android ARMv7 smoke APK packaging was skipped. No emulator or physical-device GLES visual result is claimed.
+- Terrain workers now propagate face-specific atlas tile IDs through byte 9 of the existing 10-byte record. The GLES terrain program still does not sample the atlas; UV generation, atlas binding, and cutout rendering remain outstanding.

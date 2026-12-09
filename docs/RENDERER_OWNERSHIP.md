@@ -284,3 +284,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Greedy mesh workers resolve each emitted face through one process-wide immutable `BaseGameContent` registry, shared by all workers through `OnceLock`.
 - CPU terrain vertices carry a one-byte atlas tile index. Packed JNI/GLES records retain the existing 10-byte stride: XYZ u16 at bytes 0–5, RGB at 6–8, atlas tile at byte 9; tile 255 is the untextured sentinel.
 - Android buffer/VBO capacity and GPU memory budget do not grow. This is metadata propagation only; terrain shader atlas sampling and cutout rendering are not yet connected.
+
+
+## Validated terrain atlas tile metadata path — 2026-12-09
+
+- Rust mesh workers use a process-wide immutable built-in content registry to resolve six-direction face atlas tiles. The atlas tile ID is included in byte 9 of the unchanged 10-byte packed terrain record.
+- The CPU vertex remains 10 bytes in C layout, and the GLES transfer/VBO stride remains 10 bytes. The byte-9 alias previously called padding is now the atlas tile index; outline callers that use the legacy zero value remain compatible.
+- CI run 48313637984 passed Rust formatting, workspace check, Clippy, Rust tests, Android JVM tests, DocumentsProvider source compilation, Android ARMv7/x86_64 native builds, and JNI/ELF checks.
+- This is metadata propagation only. Terrain shader atlas sampling, face UV coordinates, alpha-cutout foliage rendering, APK packaging, and device visuals are not yet validated.

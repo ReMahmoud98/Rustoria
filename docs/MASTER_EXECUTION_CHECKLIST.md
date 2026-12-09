@@ -991,3 +991,6 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Follow-up CI exposed seven missing atlas-tile fields in existing test-only PackedMeshVertex literals; all were updated with the explicit untextured sentinel. The failed run is not counted as a passing test.
 
 - [x] Follow-up CI found the packed CPU struct remains 10 bytes because its fields align naturally to two bytes; corrected the regression assertion from 12 to 10. The failing run is not counted as passing.
+
+- [x] Corrected terrain vertex size regression in commit deb53463e3fe0d3c1e1d77742edba4c93a22a32e. CI run [48313637984](https://github.com/ReMahmoud98/Rustoria/actions/runs/48313637984) passed formatting, workspace check, Clippy, Rust tests, Android JVM storage tests, DocumentsProvider source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks.
+- [ ] APK packaging and device-side GLES visual validation remain unverified; APK job was skipped.
