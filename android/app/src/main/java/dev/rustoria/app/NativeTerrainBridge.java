@@ -703,6 +703,12 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeInteractVillager(requireHandle(), entityId, actionId, tradeAvailable ? 1 : 0) == 1;
     }
 
+    /** Bounded checksummed records for registered villager presentation. */
+    public synchronized byte[] villagerRenderSnapshot() {
+        requireOwnerThread();
+        return nativeVillagerRenderSnapshot(requireHandle());
+    }
+
     /** Packed style/gender/age/face/outfit/accent/accessory bytes, or -1 if unavailable. */
     public synchronized long villagerAppearance(long entityId) {
         requireOwnerThread();
@@ -906,6 +912,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int nativeTapCraftingSlot(long handle, int gridSlot);
     private static native int nativeCraftingSelectionSlot(long handle);
     private static native int nativeInteractVillager(long handle, long entityId, int actionId, int tradeAvailable);
+    private static native byte[] nativeVillagerRenderSnapshot(long handle);
     private static native long nativeVillagerAppearance(long handle, long entityId);
     private static native int nativeVillagerMarriageStatus(long handle, long entityId);
     private static native int nativeProposeVillagerMarriage(long handle, long entityId);
