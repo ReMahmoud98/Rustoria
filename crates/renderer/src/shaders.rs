@@ -5,8 +5,11 @@ pub const TERRAIN_POSITION_ATTRIBUTE: &str = "aPosition";
 pub const TERRAIN_COLOR_ATTRIBUTE: &str = "aColor";
 pub const TERRAIN_MVP_UNIFORM: &str = "uMvp";
 pub const TERRAIN_CHUNK_OFFSET_UNIFORM: &str = "uChunkOffset";
+pub const DROPPED_ITEM_UV_ATTRIBUTE: &str = "aUv";
+pub const DROPPED_ITEM_ATLAS_UNIFORM: &str = "uAtlas";
 pub const TERRAIN_POSITION_ATTRIBUTE_LOCATION: u32 = 0;
 pub const TERRAIN_COLOR_ATTRIBUTE_LOCATION: u32 = 1;
+pub const DROPPED_ITEM_UV_ATTRIBUTE_LOCATION: u32 = 1;
 
 /// Built-in target outline raster policy; GLES state is restored after drawing.
 pub const TARGET_OUTLINE_LINE_WIDTH: f32 = 2.0;
@@ -33,10 +36,10 @@ void main() {
 /// block precision; X/Z are chunk-local and Y is world-local.
 pub const DROPPED_ITEM_VERTEX_SHADER: &str = r#"
 attribute vec3 aPosition;
-attribute vec3 aColor;
+attribute vec2 aUv;
 uniform mat4 uMvp;
 uniform vec2 uChunkOffset;
-varying vec3 vColor;
+varying vec2 vUv;
 void main() {
     vec3 p = vec3(
         (aPosition.x / 4096.0 + uChunkOffset.x) * 0.28,
@@ -44,7 +47,18 @@ void main() {
         (aPosition.z / 4096.0 + uChunkOffset.y) * 0.28
     );
     gl_Position = uMvp * vec4(p, 1.0);
-    vColor = aColor;
+    vUv = aUv;
+}
+"#;
+
+pub const DROPPED_ITEM_FRAGMENT_SHADER: &str = r#"
+precision mediump float;
+uniform sampler2D uAtlas;
+varying vec2 vUv;
+void main() {
+    vec4 texel = texture2D(uAtlas, vUv);
+    if (texel.a < 0.5) discard;
+    gl_FragColor = texel;
 }
 "#;
 
@@ -105,6 +119,9 @@ mod tests {
         assert!(fragment.contains("varying vec3 vColor"));
         assert!(terrain_shader_source(2).is_none());
         assert!(DROPPED_ITEM_VERTEX_SHADER.contains("aPosition.x / 4096.0"));
+        assert!(DROPPED_ITEM_VERTEX_SHADER.contains("attribute vec2 aUv"));
+        assert!(DROPPED_ITEM_FRAGMENT_SHADER.contains("texture2D(uAtlas, vUv)"));
+        assert!(DROPPED_ITEM_FRAGMENT_SHADER.contains("texel.a < 0.5"));
         assert!(DROPPED_ITEM_VERTEX_SHADER.contains("aPosition.y / 256.0"));
     }
 }
