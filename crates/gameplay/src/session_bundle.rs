@@ -73,7 +73,7 @@ pub fn encode_session_bundle(
 /// Reads legacy player-only payloads and RSGS v1/v2/v3 envelopes.
 pub fn decode_session_bundle(bytes: &[u8]) -> Result<DecodedSessionBundle, EntitySaveError> {
     if bytes.get(..4) != Some(&MAGIC[..]) {
-        return Ok((bytes.to_vec(), None, None));
+        return Ok((bytes.to_vec(), None, None, None));
     }
     if bytes.len() < HEADER_V1 + TRAILER || read_u16(bytes, 6) != 0 {
         return Err(EntitySaveError::InvalidHeader);
