@@ -320,6 +320,51 @@ impl GameSession {
         &mut self.dropped_items
     }
 
+    /// Collects nearby registered world stacks into the stable-key inventory.
+    /// Each stack is all-or-nothing; inventory-full stacks remain in the world.
+    pub fn collect_nearby_dropped_items(
+        &mut self,
+        items: &ItemRegistry,
+        pickup_radius: f32,
+    ) -> Result<u16, ItemRegistryError> {
+        let Some(mut next_inventory) = self.content_inventory.clone() else {
+            return Err(ItemRegistryError::EmptySlot);
+        };
+        if !pickup_radius.is_finite() || pickup_radius <= 0.0 {
+            return Ok(0);
+        }
+        let radius_squared = pickup_radius.min(3.0).powi(2);
+        let player = self.player.position;
+        let candidates: Vec<_> = self
+            .dropped_items
+            .snapshots()
+            .map(|stack| (stack.id, stack.item.clone(), stack.count, stack.position))
+            .collect();
+        let mut next_dropped_items = self.dropped_items.clone();
+        let mut collected = 0_u16;
+        for (id, item, count, position) in candidates {
+            let distance_squared = (position[0] - player.x).powi(2)
+                + (position[1] - player.y).powi(2)
+                + (position[2] - player.z).powi(2);
+            if distance_squared > radius_squared {
+                continue;
+            }
+            match next_inventory.insert_registered(item, count, items) {
+                Ok(()) => {
+                    next_dropped_items.remove(id);
+                    collected = collected.saturating_add(count);
+                }
+                Err(ItemRegistryError::InventoryFull) => {}
+                Err(error) => return Err(error),
+            }
+        }
+        if collected > 0 {
+            self.content_inventory = Some(next_inventory);
+            self.dropped_items = next_dropped_items;
+        }
+        Ok(collected)
+    }
+
     /// Encodes the creature population as a versioned world-owned save payload.
     pub fn encode_entity_state(&self) -> Result<Vec<u8>, EntitySaveError> {
         self.entities.encode_save()
@@ -907,6 +952,7 @@ impl GameSession {
             let entity_report =
                 self.entities
                     .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
+            self.dropped_items.tick(world, SIMULATION_STEP_SECONDS);
             if entity_report.player_damage > 0 {
                 self.survival
                     .apply_damage(entity_report.player_damage.min(u16::from(u8::MAX)) as u8);
@@ -916,8 +962,7 @@ impl GameSession {
         }
     }
 
-    /// Respawns the player at the supplied spawn position. The current
-    /// inventory and world edits are preserved until a world-drop system exists.
+    /// Respawns the player at the supplied spawn position while preserving world items.
     /// Returns false when the player is already alive.
     pub fn respawn(&mut self, spawn: Vec3) -> bool {
         if self.survival.is_alive() {
@@ -961,6 +1006,7 @@ impl GameSession {
             let entity_report =
                 self.entities
                     .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
+            self.dropped_items.tick(world, SIMULATION_STEP_SECONDS);
             if entity_report.player_damage > 0 {
                 self.survival
                     .apply_damage(entity_report.player_damage.min(u16::from(u8::MAX)) as u8);
