@@ -2262,10 +2262,7 @@ mod tests {
         assert_eq!(game.entities().snapshots().next().unwrap().id, id);
         assert_eq!(game.entities().snapshots().next().unwrap().health, 10);
         assert_eq!(game.content_inventory().unwrap(), &full_inventory);
-        assert_eq!(
-            game.dropped_items().encode_save().unwrap(),
-            before_drops
-        );
+        assert_eq!(game.dropped_items().encode_save().unwrap(), before_drops);
     }
 
     #[test]
