@@ -133,7 +133,7 @@ impl GameSession {
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
-        let (player_bytes, entity_bytes, dropped_item_bytes) =
+        let (player_bytes, entity_bytes, dropped_item_bytes, villager_bytes) =
             decode_session_bundle(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
         let restored_dropped_items = dropped_item_bytes
             .as_deref()
@@ -143,6 +143,18 @@ impl GameSession {
         let restored_entities = entity_bytes
             .as_deref()
             .map(EntityManager::decode_save)
+            .transpose()
+            .map_err(CommittedSessionLoadError::Entities)?;
+        let entities = restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed));
+        let restored_villagers = villager_bytes
+            .as_deref()
+            .map(|bytes| {
+                VillagerManager::decode_save(
+                    bytes,
+                    &entities,
+                    &rustoria_content_registry::villages::base_game_village_registry(),
+                )
+            })
             .transpose()
             .map_err(CommittedSessionLoadError::Entities)?;
         let player_version = player_bytes
@@ -184,8 +196,8 @@ impl GameSession {
             tick: saved.tick,
             survival: saved.survival,
             difficulty: metadata.rules().difficulty(),
-            entities: restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed)),
-            villagers: VillagerManager::new(),
+            entities,
+            villagers: restored_villagers.unwrap_or_default(),
             boss_encounters: BossEncounterManager::new(),
             pending_boss_events: VecDeque::new(),
             dropped_items: restored_dropped_items.unwrap_or_default(),
@@ -206,7 +218,7 @@ impl GameSession {
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
-        let (player_bytes, entity_bytes, dropped_item_bytes) =
+        let (player_bytes, entity_bytes, dropped_item_bytes, villager_bytes) =
             decode_session_bundle(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
         let restored_dropped_items = dropped_item_bytes
             .as_deref()
@@ -216,6 +228,18 @@ impl GameSession {
         let restored_entities = entity_bytes
             .as_deref()
             .map(EntityManager::decode_save)
+            .transpose()
+            .map_err(CommittedSessionLoadError::Entities)?;
+        let entities = restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed));
+        let restored_villagers = villager_bytes
+            .as_deref()
+            .map(|bytes| {
+                VillagerManager::decode_save(
+                    bytes,
+                    &entities,
+                    &rustoria_content_registry::villages::base_game_village_registry(),
+                )
+            })
             .transpose()
             .map_err(CommittedSessionLoadError::Entities)?;
         let saved = crate::content_save_migration::decode_content_player_save(
@@ -253,8 +277,8 @@ impl GameSession {
             tick: saved.tick,
             survival: saved.survival,
             difficulty: metadata.rules().difficulty(),
-            entities: restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed)),
-            villagers: VillagerManager::new(),
+            entities,
+            villagers: restored_villagers.unwrap_or_default(),
             boss_encounters: BossEncounterManager::new(),
             pending_boss_events: VecDeque::new(),
             dropped_items: restored_dropped_items.unwrap_or_default(),
@@ -902,7 +926,7 @@ impl GameSession {
             .save_player_state()
             .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(
-            encode_session_bundle(&player, &self.entities, &self.dropped_items)
+            encode_session_bundle(&player, &self.entities, &self.dropped_items, &self.villagers)
                 .map_err(AtomicSaveBuildError::Entities)?,
         );
         Ok(snapshot)
@@ -944,7 +968,7 @@ impl GameSession {
                 .map_err(AtomicSaveBuildError::Player)?
         };
         snapshot.player = Some(
-            encode_session_bundle(&player, &self.entities, &self.dropped_items)
+            encode_session_bundle(&player, &self.entities, &self.dropped_items, &self.villagers)
                 .map_err(AtomicSaveBuildError::Entities)?,
         );
         Ok(snapshot)
@@ -984,7 +1008,7 @@ impl GameSession {
             .encode_stable(registry)
             .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(
-            encode_session_bundle(&player, &self.entities, &self.dropped_items)
+            encode_session_bundle(&player, &self.entities, &self.dropped_items, &self.villagers)
                 .map_err(AtomicSaveBuildError::Entities)?,
         );
         Ok(snapshot)
@@ -2046,10 +2070,11 @@ mod tests {
                 .unwrap();
         let snapshot = game.build_atomic_save_snapshot(&metadata).unwrap();
         assert_eq!(snapshot.chunks.len(), 1);
-        let (player_bytes, entity_bytes, dropped_item_bytes) =
+        let (player_bytes, entity_bytes, dropped_item_bytes, villager_bytes) =
             decode_session_bundle(snapshot.player.as_deref().unwrap()).unwrap();
         assert!(dropped_item_bytes.is_some());
         assert!(entity_bytes.is_some());
+        assert!(villager_bytes.is_some());
         let saved = PlayerSave::decode(&player_bytes).unwrap();
         assert_eq!(saved.player, game.player());
         assert_eq!(
@@ -2262,10 +2287,11 @@ mod tests {
         let snapshot = game
             .build_atomic_save_snapshot_stable(&metadata, &registry)
             .unwrap();
-        let (saved_bytes, entity_bytes, dropped_item_bytes) =
+        let (saved_bytes, entity_bytes, dropped_item_bytes, villager_bytes) =
             decode_session_bundle(snapshot.player.as_deref().unwrap()).unwrap();
         assert!(dropped_item_bytes.is_some());
         assert!(entity_bytes.is_some());
+        assert!(villager_bytes.is_some());
         assert_eq!(u16::from_le_bytes([saved_bytes[4], saved_bytes[5]]), 3);
 
         let mut restored = session();
