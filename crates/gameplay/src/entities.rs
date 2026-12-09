@@ -443,6 +443,7 @@ struct Entity {
     hostile: bool,
     attack_damage: u16,
     attack_cooldown: f32,
+    navigation_target: Option<Vec3>,
     wander_timer: f32,
     wander_angle: f32,
 }
@@ -623,6 +624,7 @@ impl EntityManager {
                 hostile: kind.is_hostile(),
                 attack_damage: 2,
                 attack_cooldown: 0.0,
+                navigation_target: None,
                 wander_timer: 0.0,
                 wander_angle: 0.0,
             };
@@ -838,6 +840,7 @@ impl EntityManager {
             hostile: kind.is_hostile(),
             attack_damage: 2,
             attack_cooldown: 0.0,
+            navigation_target: None,
             wander_timer: 0.0,
             wander_angle: angle,
         };
@@ -904,6 +907,15 @@ impl EntityManager {
             return Ok(None);
         }
         self.spawn(kind, position).map(Some)
+    }
+
+    /// Assigns or clears a transient steering destination for a villager.
+    pub fn set_villager_navigation_target(&mut self, id: EntityId, target: Option<Vec3>) -> bool {
+        if target.is_some_and(|position| !valid_position(position)) { return false; }
+        let Some(entity) = self.entities.iter_mut().find(|entity| entity.id == id) else { return false; };
+        if entity.kind != EntityKind::Villager { return false; }
+        entity.navigation_target = target;
+        true
     }
 
     /// Returns the nearest creature intersected by the player's look ray.
@@ -1074,7 +1086,15 @@ fn tick_entity(
     let distance_squared = dx * dx + dz * dz;
     let desired: [f32; 2];
 
-    if entity.hostile && distance_squared <= HOSTILE_NOTICE_DISTANCE.powi(2) {
+    if entity.kind == EntityKind::Villager {
+        if let Some(target) = entity.navigation_target {
+            let tx = target.x - entity.position.x;
+            let tz = target.z - entity.position.z;
+            let distance = (tx * tx + tz * tz).sqrt();
+            if distance > 0.65 { desired = [tx / distance, tz / distance]; entity.yaw = tx.atan2(tz); }
+            else { desired = [0.0, 0.0]; }
+        } else { desired = [0.0, 0.0]; }
+    } else if entity.hostile && distance_squared <= HOSTILE_NOTICE_DISTANCE.powi(2) {
         let distance = distance_squared.sqrt().max(0.001);
         desired = [dx / distance, dz / distance];
         entity.yaw = dx.atan2(dz);

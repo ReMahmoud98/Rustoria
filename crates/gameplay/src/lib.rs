@@ -8,6 +8,8 @@ pub mod content_save_migration;
 pub mod controls;
 pub mod dropped_items;
 pub mod entities;
+pub mod villagers;
+pub mod encounters;
 pub mod projectiles;
 pub mod inventory;
 pub mod save;
@@ -22,12 +24,22 @@ pub use dropped_items::{
     DroppedItemError, DroppedItemManager, DroppedItemSnapshot, MAX_DROPPED_ITEM_SAVE_BYTES,
     MAX_DROPPED_ITEM_STACKS, MAX_DROPPED_ITEM_STACK_SIZE,
 };
-pub use projectiles::{ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot, ProjectileSpawnError, ProjectileTickReport, MAX_LIVE_PROJECTILES};
+pub use projectiles::{
+    ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot, ProjectileSpawnError,
+    ProjectileTickReport, MAX_LIVE_PROJECTILES,
+};
 pub use entities::{
     EntityId, EntityKind, EntityManager, EntitySaveError, EntitySnapshot, EntitySpawnError,
     EntityTickReport, MAX_LIVE_ENTITIES,
 };
 pub use survival::{SurvivalSnapshot, SurvivalState};
+pub use villagers::{
+    VillagerDirective, VillagerHome, VillagerManager, VillagerRuntimeError, VillagerTickReport,
+    MAX_VILLAGER_AGENTS, VILLAGE_DAY_TICKS,
+};
+pub use encounters::{
+    BossEncounterError, BossEncounterEvent, BossEncounterManager, MAX_ACTIVE_BOSS_ENCOUNTERS,
+};
 pub use world_access::{GameplayWorldAccess, GameplayWorldEditError};
 
 pub use app::{

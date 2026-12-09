@@ -4,6 +4,7 @@
 
 use crate::dropped_items::DroppedItemManager;
 use crate::entities::{EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError};
+use crate::villagers::{VillagerHome, VillagerManager, VillagerRuntimeError, VillagerTickReport};
 use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
 use crate::{
     inventory::{Inventory, InventoryError},
@@ -23,7 +24,8 @@ use rustoria_content_registry::{
         ContentInventory, CraftingStack, ItemRegistry, ItemRegistryError, Recipe,
         CRAFTING_GRID_SLOTS, CRAFTING_INVENTORY_SLOTS,
     },
-    BlockRegistry, ContentKey,
+    BlockRegistry, ContentKey, InteractionKind, Profession, VillageRegistry,
+    VillagerInteractionResult,
 };
 use rustoria_world::{
     load_committed_snapshot_bytes_with_player, Block, BlockEditError, BlockEditOutcome, Chunk,
@@ -97,6 +99,7 @@ pub struct GameSession {
     survival: SurvivalState,
     difficulty: Difficulty,
     entities: EntityManager,
+    villagers: VillagerManager,
     dropped_items: DroppedItemManager,
     simulation_clock: SimulationClock,
 }
@@ -176,6 +179,7 @@ impl GameSession {
             survival: saved.survival,
             difficulty: metadata.rules().difficulty(),
             entities: restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed)),
+            villagers: VillagerManager::new(),
             dropped_items: restored_dropped_items.unwrap_or_default(),
             simulation_clock: SimulationClock::new(),
         };
@@ -242,6 +246,7 @@ impl GameSession {
             survival: saved.survival,
             difficulty: metadata.rules().difficulty(),
             entities: restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed)),
+            villagers: VillagerManager::new(),
             dropped_items: restored_dropped_items.unwrap_or_default(),
             simulation_clock: SimulationClock::new(),
         };
@@ -270,6 +275,7 @@ impl GameSession {
             survival: SurvivalState::new(),
             difficulty: Difficulty::Normal,
             entities: EntityManager::new(0),
+            villagers: VillagerManager::new(),
             dropped_items: DroppedItemManager::new(),
             simulation_clock: SimulationClock::new(),
         }
@@ -310,6 +316,40 @@ impl GameSession {
     /// Mutable entity access is intended for authoritative spawn/despawn systems.
     pub fn entities_mut(&mut self) -> &mut EntityManager {
         &mut self.entities
+    }
+
+    /// Registers a spawned villager with its profession and daily routine destinations.
+    pub fn register_villager(
+        &mut self,
+        registry: &VillageRegistry,
+        id: EntityId,
+        profession: Profession,
+        home: VillagerHome,
+    ) -> Result<(), VillagerRuntimeError> {
+        self.villagers.register(&self.entities, registry, id, profession, home)
+    }
+
+    pub fn interact_villager(
+        &mut self,
+        registry: &VillageRegistry,
+        id: EntityId,
+        action: InteractionKind,
+        trade_available: bool,
+    ) -> Result<VillagerInteractionResult, VillagerRuntimeError> {
+        self.villagers.interact(registry, id, action, trade_available)
+    }
+
+    pub fn offer_villager_quest(&mut self, id: EntityId) -> Result<(), VillagerRuntimeError> {
+        self.villagers.offer_quest(id)
+    }
+
+    pub fn complete_villager_quest(&mut self, id: EntityId) -> Result<(), VillagerRuntimeError> {
+        self.villagers.complete_quest(id)
+    }
+
+    pub fn tick_villagers(&mut self) -> VillagerTickReport {
+        self.villagers
+            .tick(&mut self.entities, self.tick as u32, self.player.position)
     }
 
     pub fn dropped_items(&self) -> &DroppedItemManager {
@@ -976,6 +1016,9 @@ impl GameSession {
                 return;
             };
             tick_player(&mut self.player, step_input, world, SIMULATION_STEP_SECONDS);
+            let _ = self
+                .villagers
+                .tick(&mut self.entities, self.tick as u32, self.player.position);
             let entity_report =
                 self.entities
                     .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
