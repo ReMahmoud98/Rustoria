@@ -2550,6 +2550,22 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateTer
     }
 }
 
+/// Compiles the dedicated dropped-item GLES2 program on the current GL thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateDroppedItemProgram(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jintArray {
+    let Some(program) = rustoria_renderer::gles::create_dropped_item_program() else { return std::ptr::null_mut(); };
+    match env.new_int_array(program.len() as jint) {
+        Ok(array) => if env.set_int_array_region(&array, 0, &program).is_ok() { array.into_raw() } else {
+            let _ = rustoria_renderer::gles::delete_terrain_program(program[0]); std::ptr::null_mut()
+        },
+        Err(_) => { let _ = rustoria_renderer::gles::delete_terrain_program(program[0]); std::ptr::null_mut() }
+    }
+}
+
 /// Deletes a Rust-created terrain GLES2 program on the current GL thread.
 #[cfg(target_os = "android")]
 #[no_mangle]
@@ -2674,6 +2690,37 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawTerra
         Some(draw_calls) => draw_calls as jint,
         None => -1,
     }
+}
+
+/// Draws a bounded packed dropped-item vertex buffer with per-chunk ranges.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawDroppedItems(
+    mut env: JNIEnv, _class: JClass, program: jint, position_location: jint,
+    color_location: jint, matrix_location: jint, chunk_offset_location: jint,
+    matrix_array: JFloatArray, vertex_buffer: jint, vertex_count: jint,
+    range_buffer: JObject, range_count: jint,
+) -> jint {
+    const RANGE_BYTES: usize = 12;
+    if matrix_array.is_null() || range_buffer.is_null() || vertex_count < 0 || range_count < 0
+        || vertex_count as usize > rustoria_renderer::MAX_DROPPED_ITEM_VERTICES
+        || range_count as usize > rustoria_renderer::MAX_DROPPED_ITEM_RECORDS
+        || env.get_array_length(&matrix_array).unwrap_or(0) < 16 { return -1; }
+    let mut matrix = [0.0_f32; 16];
+    if env.get_float_array_region(&matrix_array, 0, &mut matrix).is_err() { return -1; }
+    let required = match (range_count as usize).checked_mul(RANGE_BYTES) { Some(value) => value, None => return -1 };
+    let buffer = JByteBuffer::from(range_buffer);
+    if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < required as jlong { return -1; }
+    let Ok(address) = env.get_direct_buffer_address(&buffer) else { return -1; };
+    if address.is_null() && required > 0 { return -1; }
+    let ranges = if required == 0 { &[][..] } else {
+        // SAFETY: JNI verified the direct-buffer capacity and this call reads only its bounded prefix.
+        unsafe { std::slice::from_raw_parts(address.cast::<u8>(), required) }
+    };
+    match rustoria_renderer::gles::draw_dropped_item_ranges(
+        program, position_location, color_location, matrix_location, chunk_offset_location,
+        &matrix, vertex_buffer, vertex_count as usize, ranges, range_count as usize,
+    ) { Some(calls) => calls as jint, None => -1 }
 }
 
 /// Creates an array buffer and optionally uploads the supplied direct-buffer data.
