@@ -5,7 +5,12 @@
 //! chunk generators can then request the same plan from any chunk without
 //! depending on generation order.
 
+use std::collections::BTreeMap;
+
 use crate::{GameplayWorldAccess, GameplayWorldEditError};
+use rustoria_world::{
+    Block, BlockEditOutcome, ChunkPosition, CHUNK_HEIGHT, CHUNK_WIDTH,
+};
 use rustoria_content_registry::villages::{
     Profession, VillageBiome, VillageRegistry, VillagerAppearance,
 };
@@ -289,6 +294,179 @@ fn village_biome_tag(biome: VillageBiome) -> u64 {
         VillageBiome::Taiga => 0x404,
         VillageBiome::Snowy => 0x505,
     }
+}
+
+pub const MAX_VILLAGE_STAMP_EDITS: usize = 50_000;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VillageStampError {
+    InvalidPlan,
+    TooManyEdits,
+    MissingChunk { position: ChunkPosition },
+    Edit(GameplayWorldEditError),
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct VillageStampReport {
+    pub changed_blocks: usize,
+    pub unchanged_blocks: usize,
+    pub building_count: usize,
+    pub villager_count: usize,
+}
+
+/// Stamps a deterministic low-poly village shell into already-loaded chunks.
+/// All target blocks are preflighted before the first edit; edit failures roll
+/// back prior changes in reverse order.
+pub fn stamp_village_plan(
+    world: &mut impl GameplayWorldAccess,
+    plan: &VillagePlacementPlan,
+) -> Result<VillageStampReport, VillageStampError> {
+    if plan.buildings.is_empty()
+        || plan.villagers.is_empty()
+        || plan.villagers.len() > 64
+        || plan.ground_y as usize + 5 >= CHUNK_HEIGHT
+    {
+        return Err(VillageStampError::InvalidPlan);
+    }
+    let mut edits = BTreeMap::new();
+    let ground = i64::from(plan.ground_y);
+    let gather_x = plan.gathering_point[0].round() as i64;
+    let gather_z = plan.gathering_point[2].round() as i64;
+
+    // Dirt paths connect the central square to each house before building floors
+    // and the landmark are added on top.
+    for building in &plan.buildings {
+        let center_x = building.origin_x + i64::from(building.width) / 2;
+        let center_z = building.origin_z + i64::from(building.depth) / 2;
+        let x_start = gather_x.min(center_x);
+        let x_end = gather_x.max(center_x);
+        for x in x_start..=x_end {
+            push_village_edit(&mut edits, x, ground, gather_z, Block::DIRT)?;
+        }
+        let z_start = gather_z.min(center_z);
+        let z_end = gather_z.max(center_z);
+        for z in z_start..=z_end {
+            push_village_edit(&mut edits, center_x, ground, z, Block::DIRT)?;
+        }
+    }
+
+    for building in &plan.buildings {
+        let x_end = building.origin_x + i64::from(building.width) - 1;
+        let z_end = building.origin_z + i64::from(building.depth) - 1;
+        let center_x = building.origin_x + i64::from(building.width) / 2;
+        for x in building.origin_x..=x_end {
+            for z in building.origin_z..=z_end {
+                push_village_edit(&mut edits, x, ground, z, Block::OAK_LOG)?;
+                push_village_edit(&mut edits, x, ground + 4, z, Block::STONE)?;
+            }
+        }
+        for y in ground + 1..=ground + 3 {
+            for x in building.origin_x..=x_end {
+                let door_opening = x == center_x && y <= ground + 2;
+                let side_window = y == ground + 2
+                    && (x == building.origin_x + 2 || x == x_end - 2);
+                if !door_opening && !side_window {
+                    push_village_edit(&mut edits, x, y, building.origin_z, Block::OAK_LOG)?;
+                    push_village_edit(&mut edits, x, y, z_end, Block::OAK_LOG)?;
+                }
+            }
+            for z in building.origin_z + 1..z_end {
+                push_village_edit(&mut edits, building.origin_x, y, z, Block::OAK_LOG)?;
+                push_village_edit(&mut edits, x_end, y, z, Block::OAK_LOG)?;
+            }
+        }
+        let workstation_x = building.workstation[0].round() as i64;
+        let workstation_z = building.workstation[2].round() as i64;
+        push_village_edit(
+            &mut edits,
+            workstation_x,
+            ground + 1,
+            workstation_z,
+            Block::STONE,
+        )?;
+    }
+
+    // A stone well marks the shared gathering point.
+    for dx in -2_i64..=2 {
+        for dz in -2_i64..=2 {
+            if dx.abs() == 2 || dz.abs() == 2 {
+                push_village_edit(
+                    &mut edits,
+                    gather_x + dx,
+                    ground + 1,
+                    gather_z + dz,
+                    Block::STONE,
+                )?;
+            }
+        }
+    }
+    push_village_edit(&mut edits, gather_x, ground + 1, gather_z, Block::AIR)?;
+
+    if edits.len() > MAX_VILLAGE_STAMP_EDITS {
+        return Err(VillageStampError::TooManyEdits);
+    }
+    let mut prepared = Vec::with_capacity(edits.len());
+    for ((x, y, z), block) in edits {
+        let previous = world
+            .world()
+            .get_block(x, y, z)
+            .ok_or_else(|| VillageStampError::MissingChunk {
+                position: ChunkPosition {
+                    x: x.div_euclid(CHUNK_WIDTH as i32),
+                    z: z.div_euclid(CHUNK_WIDTH as i32),
+                },
+            })?;
+        prepared.push((x, y, z, block, previous));
+    }
+
+    let mut applied = Vec::with_capacity(prepared.len());
+    let mut report = VillageStampReport {
+        building_count: plan.buildings.len(),
+        villager_count: plan.villagers.len(),
+        ..VillageStampReport::default()
+    };
+    for (x, y, z, block, previous) in prepared {
+        match world.edit_block(x, y, z, block) {
+            Ok(BlockEditOutcome::Changed { .. }) => {
+                applied.push((x, y, z, previous));
+                report.changed_blocks += 1;
+            }
+            Ok(BlockEditOutcome::Unchanged { .. }) => report.unchanged_blocks += 1,
+            Err(error) => {
+                for (rollback_x, rollback_y, rollback_z, rollback_block) in applied.into_iter().rev()
+                {
+                    let _ = world.edit_block(
+                        rollback_x,
+                        rollback_y,
+                        rollback_z,
+                        rollback_block,
+                    );
+                }
+                return Err(VillageStampError::Edit(error));
+            }
+        }
+    }
+    Ok(report)
+}
+
+fn push_village_edit(
+    edits: &mut BTreeMap<(i32, usize, i32), Block>,
+    x: i64,
+    y: i64,
+    z: i64,
+    block: Block,
+) -> Result<(), VillageStampError> {
+    let x = i32::try_from(x).map_err(|_| VillageStampError::InvalidPlan)?;
+    let z = i32::try_from(z).map_err(|_| VillageStampError::InvalidPlan)?;
+    let y = usize::try_from(y).map_err(|_| VillageStampError::InvalidPlan)?;
+    if y >= CHUNK_HEIGHT {
+        return Err(VillageStampError::InvalidPlan);
+    }
+    edits.insert((x, y, z), block);
+    if edits.len() > MAX_VILLAGE_STAMP_EDITS {
+        return Err(VillageStampError::TooManyEdits);
+    }
+    Ok(())
 }
 
 /// Result of applying a deterministic built-in structure shell to loaded chunks.
