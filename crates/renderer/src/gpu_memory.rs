@@ -337,8 +337,12 @@ mod tests {
         let mut budget = GpuMemoryBudget::new();
         assert!(budget.reserve_auxiliary(17_280));
         assert_eq!(budget.stats().active_bytes, 17_280);
-        assert!(!budget.reserve_auxiliary(MAX_GPU_MESH_BYTES));
-        assert!(!budget.can_reserve_upload(position(1), MAX_GPU_MESH_BYTES - 1));
+        let remaining = MAX_GPU_MESH_BYTES - 17_280;
+        assert!(!budget.reserve_auxiliary(remaining + 1));
+        assert!(budget.reserve_auxiliary(remaining));
+        assert_eq!(budget.stats().active_bytes, MAX_GPU_MESH_BYTES);
+        assert!(!budget.can_reserve_upload(position(1), 1));
+        assert!(budget.release_auxiliary(remaining));
         assert!(budget.release_auxiliary(17_280));
         assert_eq!(budget.stats(), GpuMemoryStats::default());
     }
