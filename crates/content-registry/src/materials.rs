@@ -297,7 +297,6 @@ impl MaterialRegistry {
     }
 }
 
-
 fn texture_seed(key: &str) -> u32 {
     key.bytes().fold(2_166_136_261_u32, |hash, byte| {
         (hash ^ u32::from(byte)).wrapping_mul(16_777_619)
