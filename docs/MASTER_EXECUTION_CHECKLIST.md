@@ -751,3 +751,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Android JVM storage transaction tests and instrumentation-source compilation passed.
 - [x] Android ARMv7 and x86_64 native builds plus JNI export verification passed.
 - [ ] APK packaging and physical-device acceptance remain untested in this run.
+
+
+## Dropped-item subsystem foundation (2026-12-09)
+
+- [x] Added a bounded Rust-owned `DroppedItemManager` with stable monotonic IDs, namespaced content keys, validated stack quantities, and a hard cap of 48 live stacks.
+- [x] Added atomic stack insertion: nearby matching stacks merge first; remaining quantity is split into legal stack sizes; capacity failure leaves the manager unchanged.
+- [x] Added a versioned little-endian save codec with strict length, key, ID-space, finite-coordinate/velocity, stack-bound, and checksum validation. Decoder constructs a fresh manager and rejects partial/corrupt payloads.
+- [x] Added unit coverage for merge behavior, bounded-capacity atomicity, byte-for-byte save round-trip, and corruption/trailing-byte rejection.
+- [ ] Not yet connected to creature death drops, physics/world collision, pickup/inventory overflow, renderer snapshots, or the session bundle. The existing combat path still awards drops directly to inventory and rejects lethal hits if inventory cannot fit them. Do not mark world drops complete until these integration paths and save compatibility are implemented.
+- Next exact work: integrate dropped-item state into `GameSession` and the backward-compatible session bundle, then route creature drops into world stacks; follow with bounded physics/pickup and renderer-facing snapshots. Re-evaluate the 8 KiB manifest player-payload ceiling before increasing the bundle maximum.
+- Implementation commits: `d8af32de6c4313fdb4c52d9e0e4a166ce039a911` (manager and codec), `301b94c09fd304eabc49fc5ad68b3480308abae5` (public exports). CI has not yet been run for this increment.
