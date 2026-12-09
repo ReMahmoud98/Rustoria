@@ -559,6 +559,7 @@ pub struct VillagerInteractionState {
     relationship_points: u8,
     interaction_count: u16,
     cooldown_ticks: u8,
+    activity_ticks_remaining: u16,
     quest_available: bool,
     quest_accepted: bool,
 }
@@ -576,6 +577,7 @@ impl VillagerInteractionState {
             relationship_points: 0,
             interaction_count: 0,
             cooldown_ticks: 0,
+            activity_ticks_remaining: 0,
             quest_available: false,
             quest_accepted: false,
         }
@@ -601,6 +603,7 @@ impl VillagerInteractionState {
         if !self.quest_accepted {
             self.quest_available = true;
             self.activity = VillagerActivity::QuestAvailable;
+            self.activity_ticks_remaining = 0;
         }
     }
 
@@ -633,12 +636,12 @@ impl VillagerInteractionState {
             InteractionKind::ShareRumor => self.adjust_relationship(2),
             InteractionKind::Celebrate => self.adjust_relationship(2),
             InteractionKind::Trade => {
-                self.activity = VillagerActivity::Trading;
+                self.set_timed_activity(VillagerActivity::Trading, 40);
                 self.adjust_relationship(1);
             }
-            InteractionKind::Follow => self.activity = VillagerActivity::FollowingPlayer,
-            InteractionKind::Stay => self.activity = VillagerActivity::WaitingAtHome,
-            InteractionKind::Work => self.activity = VillagerActivity::Working,
+            InteractionKind::Follow => self.set_timed_activity(VillagerActivity::FollowingPlayer, 600),
+            InteractionKind::Stay => self.set_timed_activity(VillagerActivity::WaitingAtHome, 1_200),
+            InteractionKind::Work => self.set_timed_activity(VillagerActivity::Working, 600),
             InteractionKind::AskForHelp
             | InteractionKind::Emote
             | InteractionKind::Socialize
@@ -647,27 +650,28 @@ impl VillagerInteractionState {
             | InteractionKind::Apologize
             | InteractionKind::Warn => self.adjust_relationship(1),
             InteractionKind::InviteToGathering => {
-                self.activity = VillagerActivity::Gathering;
+                self.set_timed_activity(VillagerActivity::Gathering, 600);
                 self.adjust_relationship(1);
             }
             InteractionKind::RequestAid => {
-                self.activity = VillagerActivity::FollowingPlayer;
+                self.set_timed_activity(VillagerActivity::FollowingPlayer, 600);
                 self.adjust_relationship(1);
             }
             InteractionKind::JoinDefense => {
-                self.activity = VillagerActivity::DefendingVillage;
+                self.set_timed_activity(VillagerActivity::DefendingVillage, 400);
                 self.adjust_relationship(2);
             }
             InteractionKind::GiveQuestReward => self.adjust_relationship(5),
             InteractionKind::Hire => {
-                self.activity = VillagerActivity::FollowingPlayer;
+                self.set_timed_activity(VillagerActivity::FollowingPlayer, 600);
                 self.adjust_relationship(2);
             }
-            InteractionKind::Dismiss => self.activity = VillagerActivity::WaitingAtHome,
+            InteractionKind::Dismiss => self.set_timed_activity(VillagerActivity::WaitingAtHome, 1_200),
             InteractionKind::AcceptQuest => {
                 self.quest_available = false;
                 self.quest_accepted = true;
                 self.activity = VillagerActivity::QuestAccepted;
+                self.activity_ticks_remaining = 0;
                 self.adjust_relationship(2);
             }
         }
@@ -685,15 +689,28 @@ impl VillagerInteractionState {
         }
         self.quest_accepted = false;
         self.activity = VillagerActivity::Idle;
+        self.activity_ticks_remaining = 0;
         self.adjust_relationship(10);
         Ok(())
     }
 
+    /// Advances interaction cooldowns and expires temporary player directives.
+    /// Expiry returns the villager to its registry-driven daily schedule.
     pub fn tick(&mut self) {
         self.cooldown_ticks = self.cooldown_ticks.saturating_sub(1);
-        if self.activity == VillagerActivity::Trading {
-            self.activity = VillagerActivity::Idle;
+        if self.activity_ticks_remaining > 0 {
+            self.activity_ticks_remaining -= 1;
+            if self.activity_ticks_remaining == 0
+                && !matches!(self.activity, VillagerActivity::QuestAvailable | VillagerActivity::QuestAccepted)
+            {
+                self.activity = VillagerActivity::Idle;
+            }
         }
+    }
+
+    fn set_timed_activity(&mut self, activity: VillagerActivity, duration_ticks: u16) {
+        self.activity = activity;
+        self.activity_ticks_remaining = duration_ticks;
     }
 
     fn adjust_relationship(&mut self, amount: u8) {
@@ -772,6 +789,21 @@ mod interaction_tests {
         );
         state.complete_quest().unwrap();
         assert_eq!(state.relationship_points(), 12);
+    }
+
+    #[test]
+    fn player_directives_expire_and_daily_schedule_can_resume() {
+        let registry = base_game_village_registry();
+        let farmer = registry.profession(Profession::Farmer).unwrap();
+        let mut state = VillagerInteractionState::new();
+        state.interact(farmer, InteractionKind::Follow, false).unwrap();
+        for _ in 0..599 { state.tick(); }
+        assert_eq!(state.activity(), VillagerActivity::FollowingPlayer);
+        state.tick();
+        assert_eq!(state.activity(), VillagerActivity::Idle);
+        state.interact(farmer, InteractionKind::JoinDefense, false).unwrap();
+        for _ in 0..400 { state.tick(); }
+        assert_eq!(state.activity(), VillagerActivity::Idle);
     }
 
     #[test]

@@ -1142,3 +1142,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Preserved the existing full-search and recipe-navigation APIs for compatibility; this is a frontend-ready data API, not a completed Android catalogue screen.
 - [ ] Android category tabs, search input, item detail/recipe panels, and touch paging UI remain pending.
 - **Validation:** regression tests were added but tests/CI remain intentionally deferred until the current large batch is complete.
+
+
+## Timed villager directives and schedule resumption — 2026-12-09
+
+- [x] Player-issued Follow, Stay/Dismiss, Work, Trade, Gathering, Aid, Hire, and Defense directives now have bounded simulation-tick durations rather than remaining active indefinitely.
+- [x] When a temporary directive expires, the villager returns to Idle so the existing daily schedule chooses the next home/work/gathering destination.
+- [x] Quest-available and quest-accepted states remain persistent until accepted/completed; interaction cooldown and relationship caps remain intact.
+- [x] Added regression coverage for Follow and Defense directive expiry.
+- [ ] Villager agents still need save/restore, generated-village population assignment, workstation discovery, collision-aware pathfinding, and actual job/trade inventory execution.
+- **Validation:** tests/CI are deferred until the current larger batch is complete; no passing result is claimed.
