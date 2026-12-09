@@ -28,7 +28,7 @@ pub use entities::{
 };
 pub use villages::{
     base_game_village_registry, InteractionKind, Profession, VillageBiome, VillageDefinition,
-    VillageRegistry, VillagerActionError, VillagerActivity, VillagerAppearance,
+    VillageRegistry, VillageRegistryError, VillagerActionError, VillagerActivity, VillagerAppearance,
     VillagerInteractionResult, VillagerInteractionState, VillagerStyle,
 };
 

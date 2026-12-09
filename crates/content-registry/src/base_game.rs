@@ -12,6 +12,7 @@ use crate::items::{
     RecipeIngredient, ToolDefinition, ToolKind,
 };
 use crate::materials::{register_base_materials, AtlasRegion, BlockFace, MaterialRegistry};
+use crate::villages::{base_game_village_registry, VillageRegistry};
 use crate::BlockRegistry;
 use crate::ContentKey;
 use rustoria_world::Block;
@@ -339,6 +340,7 @@ pub struct BaseGameContent {
     pub items: ItemRegistry,
     pub entities: EntityRegistry,
     pub dimensions: DimensionRegistry,
+    pub villages: VillageRegistry,
 }
 
 impl BaseGameContent {
@@ -365,6 +367,7 @@ impl BaseGameContent {
         let mut dimensions = DimensionRegistry::new();
         register_base_game_dimensions(&mut dimensions)
             .expect("compiled-in base-game dimensions must be valid");
+        let villages = base_game_village_registry();
 
         let blocks = BlockRegistry::new();
         for (_, item) in items.items() {
@@ -381,6 +384,7 @@ impl BaseGameContent {
             items,
             entities,
             dimensions,
+            villages,
         }
     }
 
@@ -545,6 +549,9 @@ mod catalogue_tests {
     #[test]
     fn complete_base_catalogue_has_resolved_textures_and_stable_content() {
         let content = BaseGameContent::new();
+        assert_eq!(content.villages.village_count(), 5);
+        assert_eq!(content.villages.profession_count(), 13);
+        assert_eq!(content.villages.appearances().len(), 14);
         assert_eq!(content.blocks.len(), 10);
         assert_eq!(content.materials.texture_count(), 21);
         assert_eq!(content.materials.material_count(), 9);
@@ -557,7 +564,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 8;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 9;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -630,6 +637,39 @@ impl BaseGameContent {
             hash.write_u16(definition.gravity_milli);
             hash.write_u16(definition.lifetime_ticks);
         }
+        for profession in self.villages.professions() {
+            hash.write_u8(12);
+            hash.write_u8(profession.profession as u8);
+            hash.write_key(&profession.job_site);
+            hash.write_bytes(profession.workstation_label.as_bytes());
+            hash.write_u8(profession.trade_tier_count);
+            hash.write_u64(profession.available_interactions.len() as u64);
+            for interaction in &profession.available_interactions {
+                hash.write_u8(*interaction as u8);
+            }
+        }
+        for village in self.villages.villages() {
+            hash.write_u8(13);
+            hash.write_u8(village.biome as u8);
+            hash.write_key(&village.building_set);
+            hash.write_key(&village.road_set);
+            hash.write_key(&village.landmark);
+            hash.write_u8(village.min_buildings);
+            hash.write_u8(village.max_buildings);
+            hash.write_u8(village.min_villagers);
+            hash.write_u8(village.max_villagers);
+            hash.write_u8(u8::from(village.has_farms));
+            hash.write_u8(u8::from(village.has_well_or_gathering_point));
+        }
+        for appearance in self.villages.appearances() {
+            hash.write_u8(14);
+            hash.write_u8(appearance.style as u8);
+            hash.write_u8(appearance.face_variant);
+            hash.write_u8(appearance.outfit_variant);
+            hash.write_u8(appearance.accent_palette);
+            hash.write_u8(appearance.accessory_variant);
+        }
+
         for (key, definition) in self.dimensions.entries() {
             hash.write_u8(11);
             hash.write_key(key);
