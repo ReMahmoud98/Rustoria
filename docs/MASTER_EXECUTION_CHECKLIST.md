@@ -907,4 +907,4 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added `BaseGameContent::item_atlas_region`, resolving the frozen one-based HUD presentation index through the registered item definition and stable texture key to its atlas region.
 - [x] Added coverage for all 18 frozen presentation identities, including 16×16 tile dimensions, atlas bounds, and invalid index rejection.
 - [ ] Consume these resolved regions in the dropped-item vertex stream, then upload/bind the atlas through the Rust-owned GLES2 path. The current dropped-item renderer still uses its placeholder color attribute; this bridge does not claim textured rendering.
-- Validation pending for implementation commit `8e7aceb88d7b0841d36274f419d9302b18b24e13`; no APK or device visual test was run.
+- Implementation commit `8e7aceb88d7b0841d36274f419d9302b18b24e13` required a formatting-only follow-up (`723707740c9adbbe479221456979ea820d695f07`); validation for the corrected head is pending. No APK or device visual test was run.
