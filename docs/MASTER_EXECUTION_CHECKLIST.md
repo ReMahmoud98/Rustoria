@@ -828,3 +828,15 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Replace presentation-index placeholder colors with atlas-backed item materials and add rotation/bobbing policy.
 - [ ] Run the consolidated Rust, Android ABI, and JVM validation after this implementation batch; no pass result is claimed before that run completes.
 - Implementation commits: renderer geometry 3f500a9, GLES draw path ce31260, JNI build/draw 7c4d25d / 1aba8dc, Android integration 264941f / c591d21, shared budget db35a60 / cd9a553 / 12cc35d.
+
+
+## Dropped-item renderer integration — 2026-12-09
+
+- [x] Build bounded fixed-point cube geometry from the immutable Rust gameplay snapshot using the shared packed vertex contract.
+- [x] Cull against the current camera frustum and group visible vertices into chunk-local draw ranges.
+- [x] Add the dedicated Rust-owned dropped-item shader/program and GLES range submission.
+- [x] Reuse bounded staging/VBO storage and charge the 17,280-byte auxiliary VBO against the shared Rust GPU budget.
+- [x] Preserve failed VBO deletion charges until GLES confirms successful deletion.
+- [ ] Replace presentation-index placeholder colors with atlas-backed item materials; add rotation/bobbing only with a bounded, deterministic policy.
+- [ ] Run the consolidated Rust formatting/workspace/Clippy/tests after the formatting correction. CI 48279676515 failed only at rustfmt; Android JVM and ARMv7/x86_64 ABI/JNI jobs passed. Corrected files were pushed as dc4aa49 and e7a9fbf; follow-up CI 48280127215 was running at this checkpoint.
+- [ ] APK packaging, emulator GLES validation, and physical-device acceptance remain separate release gates.
