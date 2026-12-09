@@ -5,6 +5,7 @@
 
 pub mod camera;
 pub mod draw;
+pub mod dropped_items;
 pub mod frustum;
 #[cfg(target_os = "android")]
 pub mod gles;
@@ -15,6 +16,12 @@ pub mod shaders;
 pub mod target_outline;
 pub use camera::view_projection_matrix;
 pub use draw::{build_gles_draw_commands, DrawListStats, GLES_DRAW_RECORD_BYTES};
+pub use dropped_items::{
+    build_dropped_item_render_batch, decode_dropped_item_records, DroppedItemBuildStats,
+    DroppedItemDrawRange, DroppedItemRenderBatch, DroppedItemRenderInstance,
+    DROPPED_ITEM_RECORD_BYTES, DROPPED_ITEM_VERTICES_PER_STACK, MAX_DROPPED_ITEM_RECORDS,
+    MAX_DROPPED_ITEM_VERTEX_BYTES,
+};
 pub use frustum::Frustum;
 pub use gpu_memory::{
     GpuMemoryBudget, GpuMemoryStats, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS,
