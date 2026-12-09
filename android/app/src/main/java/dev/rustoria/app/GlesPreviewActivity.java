@@ -37,7 +37,6 @@ public final class GlesPreviewActivity extends Activity {
     private TextView telemetry;
     private TextView[] hotbarViews;
     private TextView[] inventoryViews;
-    private int selectedInventorySlot = -1;
     private TextView[] craftingViews;
     private TextView craftingOutput;
     private LinearLayout hotbarContainer;
@@ -484,9 +483,9 @@ public final class GlesPreviewActivity extends Activity {
                                 || sourceSlot == slot) {
                             return false;
                         }
-                        selectedInventorySlot = -1;
                         surface.queueEvent(() -> {
                             if (renderer == null) return;
+                            renderer.clearInventorySelection();
                             boolean moved = fromCrafting
                                     ? renderer.moveCraftingToInventory(sourceSlot, slot)
                                     : renderer.moveInventoryStack(sourceSlot, slot) > 0;
@@ -505,32 +504,15 @@ public final class GlesPreviewActivity extends Activity {
                     }
                     return true;
                 });
-                cell.setOnClickListener(view -> {
-                    if (selectedInventorySlot < 0) {
-                        selectedInventorySlot = slot;
-                        cell.setBackground(inventorySelectionBackground());
-                        return;
-                    }
-                    int sourceSlot = selectedInventorySlot;
-                    selectedInventorySlot = -1;
-                    inventoryViews[sourceSlot].setBackground(sourceSlot < NativeTerrainBridge.HOTBAR_SLOTS
-                            ? selectedControlBackground() : controlBackground());
-                    surface.queueEvent(() -> {
-                        if (renderer == null) return;
-                        if (sourceSlot != slot) renderer.swapInventorySlots(sourceSlot, slot);
-                        else renderer.splitInventoryStackToFirstEmptySlot(slot);
-                    });
-                });
+                cell.setOnClickListener(view -> surface.queueEvent(() -> {
+                    if (renderer != null) renderer.tapInventorySlot(slot);
+                }));
                 cell.setOnLongClickListener(view -> {
-                    if (selectedInventorySlot >= 0) {
-                        int previousSelection = selectedInventorySlot;
-                        inventoryViews[previousSelection].setBackground(
-                                previousSelection < NativeTerrainBridge.HOTBAR_SLOTS
-                                        ? selectedControlBackground() : controlBackground());
-                    }
-                    selectedInventorySlot = -1;
                     surface.queueEvent(() -> {
-                        if (renderer != null) renderer.moveInventoryIntoCrafting(slot);
+                        if (renderer != null) {
+                            renderer.clearInventorySelection();
+                            renderer.moveInventoryIntoCrafting(slot);
+                        }
                     });
                     return true;
                 });
@@ -591,7 +573,7 @@ public final class GlesPreviewActivity extends Activity {
         boolean crosshairVisible = metadata[3] != 0;
         boolean hotbarVisible = metadata[4] != 0;
         runOnUiThread(() -> {
-            if (!inventoryOpen) selectedInventorySlot = -1;
+            int selectedInventorySlot = renderer == null ? -1 : renderer.inventorySelectionSlot();
             for (int slot = 0; slot < NativeTerrainBridge.HOTBAR_SLOTS; slot++) {
                 hotbarViews[slot].setText(labels[slot]);
                 hotbarViews[slot].setBackground(slot == selected
@@ -867,6 +849,18 @@ public final class GlesPreviewActivity extends Activity {
 
         void selectHotbar(int slot) {
             if (slot >= 0 && slot < NativeTerrainBridge.HOTBAR_SLOTS) pendingHotbarSlot.set(slot);
+        }
+
+        int tapInventorySlot(int slot) {
+            return terrain == null ? -1 : terrain.tapInventorySlot(slot);
+        }
+
+        int inventorySelectionSlot() {
+            return terrain == null ? -1 : terrain.inventorySelectionSlot();
+        }
+
+        void clearInventorySelection() {
+            if (terrain != null) terrain.clearInventorySelection();
         }
 
         void moveInventoryIntoCrafting(int inventorySlot) {
