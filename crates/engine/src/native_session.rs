@@ -635,13 +635,15 @@ impl NativeTerrainSession {
         state
     }
 
-
     /// Applies the Rust-owned two-tap inventory interaction.
     /// Returns the selected slot, or -1 after an activation/invalid tap.
     pub fn tap_inventory_slot(&mut self, slot: usize) -> i32 {
         match self.inventory_selection.tap(slot, INVENTORY_SLOTS) {
             InventoryTap::Selected(selected) => selected as i32,
-            InventoryTap::Activate { source, destination } => {
+            InventoryTap::Activate {
+                source,
+                destination,
+            } => {
                 if source == destination {
                     self.split_inventory_stack_to_first_empty_slot(source);
                 } else {
@@ -658,7 +660,9 @@ impl NativeTerrainSession {
     }
 
     pub fn inventory_selection_slot(&self) -> i32 {
-        self.inventory_selection.selected().map_or(-1, |slot| slot as i32)
+        self.inventory_selection
+            .selected()
+            .map_or(-1, |slot| slot as i32)
     }
 
     /// Moves the entire selected inventory stack into the first available crafting cell.
