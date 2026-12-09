@@ -137,7 +137,10 @@ impl DroppedItemManager {
             }
             let stack_count = remaining.min(max_stack);
             let id = next.next_id;
-            next.next_id = next.next_id.checked_add(1).ok_or(DroppedItemError::InvalidIdSpace)?;
+            next.next_id = next
+                .next_id
+                .checked_add(1)
+                .ok_or(DroppedItemError::InvalidIdSpace)?;
             next.stacks.push(DroppedItem {
                 id,
                 item: item.clone(),
@@ -172,9 +175,15 @@ impl DroppedItemManager {
         bytes.extend_from_slice(&self.next_id.to_le_bytes());
         for stack in &self.stacks {
             let key = stack.item.as_str().as_bytes();
-            if key.is_empty() || key.len() > 96 || stack.count == 0 || stack.count > 64
-                || !valid_vector(stack.position) || stack.position[1] < 0.0 || stack.position[1] >= 256.0
-                || !valid_vector(stack.velocity) || stack.velocity.iter().any(|value| value.abs() > 64.0)
+            if key.is_empty()
+                || key.len() > 96
+                || stack.count == 0
+                || stack.count > 64
+                || !valid_vector(stack.position)
+                || stack.position[1] < 0.0
+                || stack.position[1] >= 256.0
+                || !valid_vector(stack.velocity)
+                || stack.velocity.iter().any(|value| value.abs() > 64.0)
             {
                 return Err(DroppedItemError::InvalidStack);
             }
@@ -217,7 +226,10 @@ impl DroppedItemManager {
         let mut stacks = Vec::with_capacity(MAX_DROPPED_ITEM_STACKS);
         let mut maximum_id = 0_u64;
         for _ in 0..count {
-            if offset.checked_add(ENTRY_FIXED).is_none_or(|end| end > checksum_at) {
+            if offset
+                .checked_add(ENTRY_FIXED)
+                .is_none_or(|end| end > checksum_at)
+            {
                 return Err(DroppedItemError::InvalidLength);
             }
             let id = read_u64(bytes, offset);
@@ -229,11 +241,14 @@ impl DroppedItemManager {
             let mut values = [0.0_f32; 6];
             for (index, value) in values.iter_mut().enumerate() {
                 let start = offset + 12 + index * 4;
-                *value = f32::from_le_bytes(bytes[start..start + 4].try_into().expect("bounded entry"));
+                *value =
+                    f32::from_le_bytes(bytes[start..start + 4].try_into().expect("bounded entry"));
             }
             let age_ticks = read_u32(bytes, offset + 36);
             let key_start = offset + ENTRY_FIXED;
-            let key_end = key_start.checked_add(key_len).ok_or(DroppedItemError::InvalidLength)?;
+            let key_end = key_start
+                .checked_add(key_len)
+                .ok_or(DroppedItemError::InvalidLength)?;
             if key_end > checksum_at || id == 0 || stack_count == 0 || stack_count > 64 {
                 return Err(DroppedItemError::InvalidStack);
             }
@@ -242,8 +257,11 @@ impl DroppedItemManager {
             let item = ContentKey::new(key).map_err(|_| DroppedItemError::InvalidItem)?;
             let position = [values[0], values[1], values[2]];
             let velocity = [values[3], values[4], values[5]];
-            if !valid_vector(position) || position[1] < 0.0 || position[1] >= 256.0
-                || !valid_vector(velocity) || velocity.iter().any(|value| value.abs() > 64.0)
+            if !valid_vector(position)
+                || position[1] < 0.0
+                || position[1] >= 256.0
+                || !valid_vector(velocity)
+                || velocity.iter().any(|value| value.abs() > 64.0)
             {
                 return Err(DroppedItemError::InvalidPosition);
             }
@@ -251,7 +269,14 @@ impl DroppedItemManager {
                 return Err(DroppedItemError::DuplicateId);
             }
             maximum_id = maximum_id.max(id);
-            stacks.push(DroppedItem { id, item, count: stack_count, position, velocity, age_ticks });
+            stacks.push(DroppedItem {
+                id,
+                item,
+                count: stack_count,
+                position,
+                velocity,
+                age_ticks,
+            });
             offset = key_end;
         }
         if offset != checksum_at {
@@ -265,7 +290,9 @@ impl DroppedItemManager {
 }
 
 fn valid_vector(values: [f32; 3]) -> bool {
-    values.iter().all(|value| value.is_finite() && value.abs() <= i32::MAX as f32 / 2.0)
+    values
+        .iter()
+        .all(|value| value.is_finite() && value.abs() <= i32::MAX as f32 / 2.0)
 }
 fn distance_squared(a: [f32; 3], b: [f32; 3]) -> f32 {
     (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)
@@ -282,10 +309,18 @@ fn read_u16(bytes: &[u8], offset: usize) -> u16 {
     u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
 }
 fn read_u32(bytes: &[u8], offset: usize) -> u32 {
-    u32::from_le_bytes(bytes[offset..offset + 4].try_into().expect("bounded header"))
+    u32::from_le_bytes(
+        bytes[offset..offset + 4]
+            .try_into()
+            .expect("bounded header"),
+    )
 }
 fn read_u64(bytes: &[u8], offset: usize) -> u64 {
-    u64::from_le_bytes(bytes[offset..offset + 8].try_into().expect("bounded header"))
+    u64::from_le_bytes(
+        bytes[offset..offset + 8]
+            .try_into()
+            .expect("bounded header"),
+    )
 }
 
 #[cfg(test)]
@@ -299,8 +334,12 @@ mod tests {
     #[test]
     fn nearby_matching_stacks_merge_before_allocating() {
         let mut manager = DroppedItemManager::new();
-        manager.spawn_stack(key(), 40, 64, [2.0, 3.0, 4.0], [0.0; 3]).unwrap();
-        manager.spawn_stack(key(), 30, 64, [2.5, 3.0, 4.0], [0.0; 3]).unwrap();
+        manager
+            .spawn_stack(key(), 40, 64, [2.0, 3.0, 4.0], [0.0; 3])
+            .unwrap();
+        manager
+            .spawn_stack(key(), 30, 64, [2.5, 3.0, 4.0], [0.0; 3])
+            .unwrap();
         let stacks: Vec<_> = manager.snapshots().collect();
         assert_eq!(stacks.len(), 2);
         assert_eq!(stacks[0].count, 64);
@@ -312,36 +351,54 @@ mod tests {
         let mut manager = DroppedItemManager::new();
         for index in 0..MAX_DROPPED_ITEM_STACKS {
             let item = ContentKey::new(format!("rustoria:item_{index}")).unwrap();
-            manager.spawn_stack(item, 1, 1, [index as f32 * 3.0, 2.0, 0.0], [0.0; 3]).unwrap();
+            manager
+                .spawn_stack(item, 1, 1, [index as f32 * 3.0, 2.0, 0.0], [0.0; 3])
+                .unwrap();
         }
         let before = manager.encode_save().unwrap();
-        assert_eq!(manager.spawn_stack(key(), 1, 1, [500.0, 2.0, 0.0], [0.0; 3]), Err(DroppedItemError::CapacityReached));
+        assert_eq!(
+            manager.spawn_stack(key(), 1, 1, [500.0, 2.0, 0.0], [0.0; 3]),
+            Err(DroppedItemError::CapacityReached)
+        );
         assert_eq!(manager.encode_save().unwrap(), before);
     }
 
     #[test]
     fn save_round_trip_preserves_stack_identity_and_motion() {
         let mut manager = DroppedItemManager::new();
-        manager.spawn_stack(key(), 7, 64, [8.0, 4.0, 9.0], [1.0, 2.0, -1.0]).unwrap();
+        manager
+            .spawn_stack(key(), 7, 64, [8.0, 4.0, 9.0], [1.0, 2.0, -1.0])
+            .unwrap();
         let bytes = manager.encode_save().unwrap();
         let restored = DroppedItemManager::decode_save(&bytes).unwrap();
         assert_eq!(restored.snapshots().next().unwrap().count, 7);
-        assert_eq!(restored.snapshots().next().unwrap().position, [8.0, 4.0, 9.0]);
+        assert_eq!(
+            restored.snapshots().next().unwrap().position,
+            [8.0, 4.0, 9.0]
+        );
         assert_eq!(restored.encode_save().unwrap(), bytes);
     }
 
     #[test]
     fn decoder_rejects_corruption_and_invalid_trailing_data() {
         let mut manager = DroppedItemManager::new();
-        manager.spawn_stack(key(), 1, 64, [1.0, 1.0, 1.0], [0.0; 3]).unwrap();
+        manager
+            .spawn_stack(key(), 1, 64, [1.0, 1.0, 1.0], [0.0; 3])
+            .unwrap();
         let mut bytes = manager.encode_save().unwrap();
         bytes[HEADER] ^= 1;
-        assert_eq!(DroppedItemManager::decode_save(&bytes), Err(DroppedItemError::ChecksumMismatch));
+        assert_eq!(
+            DroppedItemManager::decode_save(&bytes),
+            Err(DroppedItemError::ChecksumMismatch)
+        );
         let mut bytes = manager.encode_save().unwrap();
         bytes.insert(bytes.len() - TRAILER, 0);
         let digest = digest64(&bytes[..bytes.len() - TRAILER]);
         let end = bytes.len();
         bytes[end - 8..].copy_from_slice(&digest.to_le_bytes());
-        assert_eq!(DroppedItemManager::decode_save(&bytes), Err(DroppedItemError::InvalidLength));
+        assert_eq!(
+            DroppedItemManager::decode_save(&bytes),
+            Err(DroppedItemError::InvalidLength)
+        );
     }
 }
