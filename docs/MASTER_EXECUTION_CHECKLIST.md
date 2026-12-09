@@ -1204,3 +1204,15 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - **Validation:** Rust checks workflow run [48372267678](https://github.com/ReMahmoud98/Rustoria/actions/runs/48372267678) was in progress when this note was written. Results are not yet claimed.
 - JNI implementation commit: `76b51bee4a3c0aa5f1bd7a8069abd906c602681b`.
 - Java bridge commit: `2a1f22b32363ece118b49cfcef740ffb6d98dcae`.
+
+
+## Gameplay crafting tap UI integration — 2026-12-09
+
+- [x] Crafting-cell taps in `GlesPreviewActivity` now call the Rust-backed `tapCraftingSlot` bridge instead of directly returning the stack.
+- [x] Inventory taps refresh the crafting presentation after Rust resolves a cross-panel transfer; crafting taps also refresh it after selection or transfer.
+- [x] Crafting cells render the selected-source highlight from the Rust-owned `craftingSelectionSlot` query. Java holds only presentation state.
+- [x] Android CI's JNI export allowlist now explicitly requires both crafting tap and crafting selection symbols.
+- [ ] Run the full CI against this complete UI + JNI + export-check increment; verify Android app Java compilation and ARMv7/x86_64 native exports.
+- [ ] Emulator/physical-device interaction acceptance remains outstanding.
+- UI integration commit: `0d7b05008c2a1f8534819c9ba111d54c08c79b01`.
+- CI export-check commit: `d996ad17b45bcfefe51ebd861fc83ccaef0d227b`.
