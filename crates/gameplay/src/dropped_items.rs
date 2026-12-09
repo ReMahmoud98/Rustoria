@@ -52,7 +52,7 @@ struct DroppedItem {
     age_ticks: u32,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct DroppedItemManager {
     stacks: Vec<DroppedItem>,
     next_id: u64,
@@ -198,7 +198,7 @@ impl DroppedItemManager {
 
     /// Decodes into a fresh manager and publishes no partial state on failure.
     pub fn decode_save(bytes: &[u8]) -> Result<Self, DroppedItemError> {
-        if bytes.len() < HEADER + TRAILER || bytes.get(..4) != Some(&MAGIC) {
+        if bytes.len() < HEADER + TRAILER || bytes.get(..4) != Some(&MAGIC[..]) {
             return Err(DroppedItemError::InvalidHeader);
         }
         if read_u16(bytes, 4) != VERSION {
