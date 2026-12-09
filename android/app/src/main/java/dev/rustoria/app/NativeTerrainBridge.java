@@ -26,6 +26,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int DROPPED_ITEM_VERTEX_BYTES = DROPPED_ITEM_MAX_VERTICES * requireDroppedItemLimit(3);
     static final int DROPPED_ITEM_RANGE_BYTES = DROPPED_ITEM_MAX_RECORDS * requireDroppedItemLimit(4);
     static final int DROPPED_ITEM_MAX_RANGES = DROPPED_ITEM_MAX_RECORDS;
+    static final int ITEM_ATLAS_BYTES = 256 * 256 * 4;
 
     static final int MAX_GPU_MESH_BYTES = requireGpuLimit(0);
     static final int MAX_GPU_RESIDENT_CHUNKS = requireGpuLimit(1);
@@ -208,18 +209,34 @@ public final class NativeTerrainBridge implements AutoCloseable {
     /** Creates the fixed-point dropped-item GLES2 program on the current GL thread. */
     static int[] createDroppedItemProgram() {
         int[] program = nativeCreateDroppedItemProgram();
-        if (program == null || program.length != 5 || program[0] <= 0
-                || program[1] < 0 || program[2] < 0 || program[3] < 0 || program[4] < 0) {
+        if (program == null || program.length != 6 || program[0] <= 0
+                || program[1] < 0 || program[2] < 0 || program[3] < 0
+                || program[4] < 0 || program[5] < 0) {
             throw new IllegalStateException("Could not create dropped-item GLES program");
         }
         return program;
     }
 
-    static int drawDroppedItems(int program, int position, int color, int matrixLocation,
-            int chunkOffset, float[] matrix, int vertexBuffer, int vertexCount,
-            java.nio.ByteBuffer ranges, int rangeCount) {
-        return nativeDrawDroppedItems(program, position, color, matrixLocation, chunkOffset,
-                matrix, vertexBuffer, vertexCount, ranges, rangeCount);
+    static boolean buildItemAtlas(java.nio.ByteBuffer pixels) {
+        if (pixels == null || !pixels.isDirect() || pixels.isReadOnly()
+                || pixels.capacity() < ITEM_ATLAS_BYTES) return false;
+        return nativeBuildItemAtlas(pixels);
+    }
+
+    static int createItemAtlasTexture(java.nio.ByteBuffer pixels) {
+        if (pixels == null || !pixels.isDirect() || pixels.capacity() < ITEM_ATLAS_BYTES) return 0;
+        return nativeCreateItemAtlasTexture(pixels);
+    }
+
+    static boolean deleteItemAtlasTexture(int texture) {
+        return texture > 0 && nativeDeleteItemAtlasTexture(texture);
+    }
+
+    static int drawDroppedItems(int program, int position, int uv, int matrixLocation,
+            int chunkOffset, int samplerLocation, int atlasTexture, float[] matrix,
+            int vertexBuffer, int vertexCount, java.nio.ByteBuffer ranges, int rangeCount) {
+        return nativeDrawDroppedItems(program, position, uv, matrixLocation, chunkOffset,
+                samplerLocation, atlasTexture, matrix, vertexBuffer, vertexCount, ranges, rangeCount);
     }
 
     static int[] createTerrainProgram() {
@@ -782,11 +799,15 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native String[] nativeFormatCraftingLabels(int[] state);
     private static native int[] nativeCreateTerrainProgram();
     private static native int[] nativeCreateDroppedItemProgram();
+    private static native boolean nativeBuildItemAtlas(java.nio.ByteBuffer pixels);
+    private static native int nativeCreateItemAtlasTexture(java.nio.ByteBuffer pixels);
+    private static native boolean nativeDeleteItemAtlasTexture(int texture);
     private static native int[] nativeBuildDroppedItemRenderBatch(long handle, float[] matrix,
             java.nio.ByteBuffer vertices, java.nio.ByteBuffer ranges);
     private static native int nativeDrawDroppedItems(int program, int positionLocation,
-            int colorLocation, int matrixLocation, int chunkOffsetLocation, float[] matrix,
-            int vertexBuffer, int vertexCount, java.nio.ByteBuffer ranges, int rangeCount);
+            int uvLocation, int matrixLocation, int chunkOffsetLocation, int samplerLocation,
+            int atlasTexture, float[] matrix, int vertexBuffer, int vertexCount,
+            java.nio.ByteBuffer ranges, int rangeCount);
     private static native void nativeDeleteTerrainProgram(int program);
     private static native void nativeInitializeGlesContext();
     private static native boolean nativeResizeGlesViewport(int width, int height);
