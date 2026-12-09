@@ -385,6 +385,48 @@ impl GameSession {
         self.villagers.complete_quest(id)
     }
 
+    pub fn villager_appearance(
+        &self,
+        id: EntityId,
+    ) -> Option<rustoria_content_registry::villages::VillagerAppearance> {
+        self.villagers.appearance(id)
+    }
+
+    pub fn villager_marriage_status(
+        &self,
+        id: EntityId,
+    ) -> Option<crate::villagers::VillagerMarriageStatus> {
+        self.villagers.marriage_status(id)
+    }
+
+    pub fn propose_villager_marriage(
+        &mut self,
+        id: EntityId,
+    ) -> Result<crate::villagers::VillagerMarriageStatus, VillagerRuntimeError> {
+        self.villagers.propose_marriage(id)
+    }
+
+    pub fn accept_villager_marriage(
+        &mut self,
+        id: EntityId,
+    ) -> Result<crate::villagers::VillagerMarriageStatus, VillagerRuntimeError> {
+        self.villagers.accept_marriage_proposal(id)
+    }
+
+    pub fn cancel_villager_marriage(
+        &mut self,
+        id: EntityId,
+    ) -> Result<crate::villagers::VillagerMarriageStatus, VillagerRuntimeError> {
+        self.villagers.cancel_marriage_proposal(id)
+    }
+
+    pub fn divorce_villager_from_player(
+        &mut self,
+        id: EntityId,
+    ) -> Result<crate::villagers::VillagerMarriageStatus, VillagerRuntimeError> {
+        self.villagers.divorce_from_player(id)
+    }
+
     pub fn tick_villagers(&mut self) -> VillagerTickReport {
         self.villagers
             .tick(&mut self.entities, self.tick as u32, self.player.position)
