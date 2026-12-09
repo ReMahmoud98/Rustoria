@@ -12,6 +12,7 @@ pub mod items;
 pub mod materials;
 pub mod stable_chunk;
 pub mod stable_inventory;
+pub mod villages;
 
 pub use base_game::{
     register_base_game_items, BaseGameContent, BlockFaceAtlasMaterial, ContentFingerprint,
@@ -24,6 +25,10 @@ pub use dimensions::{
 pub use entities::{
     register_base_game_entities, EntityClass, EntityDefinition, EntityRegistry,
     EntityRegistryError, ProjectileDefinition, ProjectileKind, SpawnGroup,
+};
+pub use villages::{
+    base_game_village_registry, InteractionKind, Profession, VillageBiome, VillageDefinition,
+    VillageRegistry, VillagerAppearance, VillagerStyle,
 };
 
 /// IDs at and above this boundary are reserved for decoding legacy external-content saves only.

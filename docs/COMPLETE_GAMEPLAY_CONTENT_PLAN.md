@@ -186,3 +186,11 @@ This section records the initial registry milestone, not the current implementat
 - This is a Rust gameplay-state foundation; Android touch-look input, camera matrix wiring, and the session/JNI input bridge remain pending.
 
 - Player state exposes a normalized world-space view direction derived from persisted yaw/pitch, with a documented yaw/pitch convention for camera aiming and block targeting.
+
+
+## Village and villager catalogue milestone
+
+- Added a deterministic village content catalogue for Plains, Desert, Savanna, Taiga, and Snowy settlements, including building-set, road-set, landmark, population bounds, and farm/gathering-point metadata.
+- Added 13 villager professions with workstation identity, five trade-tier capacity, and declared social/gameplay interaction affordances (talk, trade, gift, follow/stay, work, help, quests, rumors, celebrations, and emotes).
+- Added 14 original appearance presets with independently bounded face, outfit, accent-palette, and accessory variant selectors to support varied villager presentation.
+- This is registry data and validation only. Procedural village placement, actual trade inventory/emerald economy, persistent villager schedules/relationships, interaction UI, and final 3D models/animations remain follow-up integration work; no claim of finished live village gameplay is made.
