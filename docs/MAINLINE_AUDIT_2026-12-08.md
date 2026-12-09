@@ -456,3 +456,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Existing tap-to-swap and repeat-tap split-half operations remain Rust-owned. A failed drag move now produces basic user-visible feedback.
 - Dragging into crafting cells and crafting-to-inventory targeting remain open.
 - CI run [48271986465](https://github.com/ReMahmoud98/Rustoria/actions/runs/48271986465) passed on source commit `2ec37d382671e8600d990895921bfffd537dd83c`: rustfmt, workspace check, Clippy, all workspace tests, Android JVM storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export verification. APK packaging and physical-device UI acceptance were skipped.
+
+
+## Inventory-to-crafting drag completion — 2026-12-09
+
+- Added `NativeTerrainSession::move_inventory_to_crafting_all`, which resolves the full stack count from Rust-owned inventory state before invoking the existing transactional transfer to the requested crafting cell.
+- Added `nativeMoveInventoryToCraftingAll` and a synchronized `NativeTerrainBridge` method. Android sends only source and destination indices; it does not calculate counts or mutate inventory.
+- Added drag-and-drop targets to the nine crafting cells. Existing tap-to-return and long-press first-free-cell behavior remain available. Crafting cells are destinations only in this increment.
+- This completes inventory-to-inventory and inventory-to-crafting drag placement. Crafting-to-inventory targeting and partial-stack drag remain open.
