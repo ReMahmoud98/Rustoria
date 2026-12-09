@@ -1306,3 +1306,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Plans are not yet stamped into terrain or invoked automatically by chunk generation/streaming. Building blocks, roads, landmarks, chunk-ready scheduling, generated-village persistence/duplicate suppression, and in-world visual acceptance remain pending.
 - **Validation:** CI run [48381949541](https://github.com/ReMahmoud98/Rustoria/actions/runs/48381949541) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF exports. APK smoke was skipped.
 - Validated code head: `15d155e131669911534179af937f9f3cc308b877`.
+
+
+## Transactional village terrain stamping — 2026-12-09
+
+- [x] Added `stamp_village_plan` to stamp house floors/walls/roofs, door/window openings, profession workstation markers, dirt paths, and a central stone gathering well.
+- [x] Preflights every target block and loaded chunk before edits; rejects obstructed building sites and oversized/invalid plans.
+- [x] Applies edits through `GameplayWorldAccess` so runtime dirty tracking and mesh invalidation remain authoritative; if an edit fails, prior edits are rolled back in reverse order.
+- [x] Added tests for loaded-world stamping, building/roof/well placement, missing-chunk preflight, and obstruction rejection without partial edits.
+- [ ] Stamping is not yet invoked automatically by terrain chunk generation/streaming, and generated-village plans are not yet persisted or deduplicated across reloads. Biome-specific materials, farms, decorative blocks, and actual on-device world acceptance remain pending.
+- **Validation:** CI run [48383076600](https://github.com/ReMahmoud98/Rustoria/actions/runs/48383076600) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK smoke was skipped.
+- Validated head: `52c37d89c4304843a074bda6ae25fe7b0c3234f1`.
