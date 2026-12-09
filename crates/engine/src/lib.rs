@@ -1731,6 +1731,149 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingS
     session.crafting_selection_slot()
 }
 
+/// Executes one bounded Rust-owned villager interaction.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeInteractVillager(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    entity_id: jni::sys::jlong,
+    action: jint,
+    trade_available: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if entity_id <= 0 || !(0..=23).contains(&action) {
+        return 0;
+    }
+    session.interact_villager(entity_id as u64, action as u8, trade_available != 0) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerAppearance(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    entity_id: jni::sys::jlong,
+) -> jni::sys::jlong {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return -1;
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return -1;
+    };
+    if entity_id <= 0 {
+        return -1;
+    }
+    session.villager_appearance_code(entity_id as u64)
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerMarriageStatus(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    entity_id: jni::sys::jlong,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return -1;
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return -1;
+    };
+    if entity_id <= 0 {
+        return -1;
+    }
+    session.villager_marriage_status(entity_id as u64)
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeProposeVillagerMarriage(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    entity_id: jni::sys::jlong,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if entity_id <= 0 {
+        return 0;
+    }
+    session.propose_villager_marriage(entity_id as u64) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeAcceptVillagerMarriage(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    entity_id: jni::sys::jlong,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if entity_id <= 0 {
+        return 0;
+    }
+    session.accept_villager_marriage(entity_id as u64) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCancelVillagerMarriage(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    entity_id: jni::sys::jlong,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if entity_id <= 0 {
+        return 0;
+    }
+    session.cancel_villager_marriage(entity_id as u64) as jint
+}
+
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDivorceVillagerFromPlayer(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    entity_id: jni::sys::jlong,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if entity_id <= 0 {
+        return 0;
+    }
+    session.divorce_villager_from_player(entity_id as u64) as jint
+}
+
 /// Moves an inventory stack into the first available crafting cell using Rust slot/count policy.
 /// Moves an entire inventory stack into a chosen crafting cell using Rust-owned counts.
 #[cfg(target_os = "android")]
