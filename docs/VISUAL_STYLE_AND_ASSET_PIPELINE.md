@@ -49,17 +49,17 @@ A visual milestone is accepted only when a playable world shows at least grass, 
 - The Rust content registry now emits a deterministic 256×256 RGBA8 bootstrap atlas from the stable texture manifest. Tiles are 16×16 with nearest-neighbor intent; transparent pixels are generated for foliage and sprite-like items.
 - These procedural patterns are original Rustoria source and allow the renderer pipeline to be developed without borrowing third-party artwork. They are not yet the final approved art set.
 - The final asset pipeline must still retain editable/source pixel assets and provenance metadata. Once reviewed art replaces a procedural tile, preserve the stable texture key and manifest slot so save/content identity is not coupled to file names.
-- GLES2 upload, UV attributes, atlas sampling, and device visual acceptance are still pending.
+- The dropped-item GLES2 path now uploads and samples this atlas using face-oriented UVs. Terrain chunk UV/material integration and device visual acceptance remain pending.
 
 
 ## Atlas UV sampling coordinates — 2026-12-09
 
-`AtlasRegion::uv_corners` exposes normalized texel-center coordinates in consistent quad order, inset by half a texel from the region edges. This is a sampling contract for future GLES atlas consumers; it does not itself upload a texture or change the current placeholder-color renderer.
+`AtlasRegion::uv_corners` exposes normalized texel-center coordinates in consistent quad order, inset by half a texel from region edges. The dropped-item path now consumes these UVs in its packed vertex stream and samples the GLES2 atlas texture; terrain chunk mesh consumption remains pending.
 
 
 ### Dropped-item cube readability — 2026-12-09
 
-Dropped-item cubes now use fixed per-face brightness factors over the existing presentation palette. This gives the six cube faces a consistent low-poly depth cue while preserving the 10-byte vertex layout and bounded geometry allocation. It is not dynamic lighting and does not replace atlas-backed item textures.
+The initial fixed face-brightness palette pass was an interim measure and has been superseded by atlas-backed item textures. Each cube face now maps its own in-face axes to the correct tile UV orientation while preserving the 10-byte vertex stride.
 
 
 ## Refined original pixel-art material pass — 2026-12-09
@@ -69,3 +69,12 @@ Dropped-item cubes now use fixed per-face brightness factors over the existing p
 - Item sprites now use clearer silhouettes and small highlight/shadow groups for tools, food, leather, wool, and creature resources.
 - All patterns are deterministic from stable texture keys and remain original Rustoria artwork. This is a bootstrap art-quality pass, not copied Minecraft textures and not a claim of final artist-reviewed assets.
 - Added palette, contrast, cutout-alpha, and sprite-silhouette regression coverage. Nearest-neighbor sampling remains the intended first GLES2 baseline.
+
+
+## Dropped-item atlas integration — 2026-12-09
+
+- The Android JNI bridge fills a 256×256 RGBA8 direct buffer from the Rust BaseGameContent registry; the Rust GLES layer uploads it with nearest-neighbor filtering and clamp-to-edge wrapping.
+- The dropped-item program now uses a UV attribute and sampler2D fragment shader with alpha cutout. Item presentation indices resolve through the same stable registry mapping used by the CPU content catalogue.
+- Position remains three native-endian u16 values and UV occupies two normalized u16 values, preserving the 10-byte vertex stride and existing bounded VBO allocation.
+- Atlas texture memory (262,144 bytes) and the item VBO remain charged to the shared GPU budget. The texture is recreated on EGL context creation and deleted during orderly release.
+- This milestone covers dropped items only. Terrain chunk atlas sampling and Android visual/device validation remain separate acceptance gates.
