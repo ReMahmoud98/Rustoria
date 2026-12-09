@@ -639,8 +639,12 @@ impl VillagerInteractionState {
                 self.set_timed_activity(VillagerActivity::Trading, 40);
                 self.adjust_relationship(1);
             }
-            InteractionKind::Follow => self.set_timed_activity(VillagerActivity::FollowingPlayer, 600),
-            InteractionKind::Stay => self.set_timed_activity(VillagerActivity::WaitingAtHome, 1_200),
+            InteractionKind::Follow => {
+                self.set_timed_activity(VillagerActivity::FollowingPlayer, 600)
+            }
+            InteractionKind::Stay => {
+                self.set_timed_activity(VillagerActivity::WaitingAtHome, 1_200)
+            }
             InteractionKind::Work => self.set_timed_activity(VillagerActivity::Working, 600),
             InteractionKind::AskForHelp
             | InteractionKind::Emote
@@ -666,7 +670,9 @@ impl VillagerInteractionState {
                 self.set_timed_activity(VillagerActivity::FollowingPlayer, 600);
                 self.adjust_relationship(2);
             }
-            InteractionKind::Dismiss => self.set_timed_activity(VillagerActivity::WaitingAtHome, 1_200),
+            InteractionKind::Dismiss => {
+                self.set_timed_activity(VillagerActivity::WaitingAtHome, 1_200)
+            }
             InteractionKind::AcceptQuest => {
                 self.quest_available = false;
                 self.quest_accepted = true;
@@ -701,7 +707,10 @@ impl VillagerInteractionState {
         if self.activity_ticks_remaining > 0 {
             self.activity_ticks_remaining -= 1;
             if self.activity_ticks_remaining == 0
-                && !matches!(self.activity, VillagerActivity::QuestAvailable | VillagerActivity::QuestAccepted)
+                && !matches!(
+                    self.activity,
+                    VillagerActivity::QuestAvailable | VillagerActivity::QuestAccepted
+                )
             {
                 self.activity = VillagerActivity::Idle;
             }
@@ -796,13 +805,21 @@ mod interaction_tests {
         let registry = base_game_village_registry();
         let farmer = registry.profession(Profession::Farmer).unwrap();
         let mut state = VillagerInteractionState::new();
-        state.interact(farmer, InteractionKind::Follow, false).unwrap();
-        for _ in 0..599 { state.tick(); }
+        state
+            .interact(farmer, InteractionKind::Follow, false)
+            .unwrap();
+        for _ in 0..599 {
+            state.tick();
+        }
         assert_eq!(state.activity(), VillagerActivity::FollowingPlayer);
         state.tick();
         assert_eq!(state.activity(), VillagerActivity::Idle);
-        state.interact(farmer, InteractionKind::JoinDefense, false).unwrap();
-        for _ in 0..400 { state.tick(); }
+        state
+            .interact(farmer, InteractionKind::JoinDefense, false)
+            .unwrap();
+        for _ in 0..400 {
+            state.tick();
+        }
         assert_eq!(state.activity(), VillagerActivity::Idle);
     }
 
