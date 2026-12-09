@@ -1053,11 +1053,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Expanded villager appearance metadata to represent masculine, feminine, and neutral presentation plus youth/adult/elder age groups; increased the built-in appearance combinations from 14 to 21 while preserving the existing face/outfit/palette/accessory ranges.
 - [x] Expanded the villager interaction catalogue with directions, shared meals, gatherings, apologies, warnings, aid requests, quest rewards, hiring/dismissal, and village defense actions. These are registered interaction capabilities, not yet complete live behavior.
 - [x] Integrated the adventure registry and derived item-browser index into BaseGameContent; bumped the base-game content fingerprint schema to version 11 and included structure, monster/boss encounter properties, and new villager appearance dimensions in the fingerprint.
+- [x] Added a reverse stable-key mapping for all 41 existing EntityKind variants and an EntityManager::spawn_registered entry point that validates registry membership before spawning; legacy save tags and entity save format version 1 remain unchanged.
+- [ ] Move runtime health, dimensions, movement, hostility, attack tuning, and archetype-specific AI decisions fully onto registry-owned definitions without breaking version-1 entity saves.
 - [ ] Build the actual in-game item-browser screens: category tabs, search field, item detail panel, recipe input/output navigation, and touch-friendly paging. The current increment supplies the Rust data/index only.
 - [ ] Connect item-browser recipe details to all crafting stations, furnace/smelting, future cooking, brewing, repair, and trading recipes; the current registry only indexes recipes already registered in ItemRegistry.
 - [ ] Implement deterministic structure placement and safe terrain adaptation for the new catalogue, including spacing, biome/dimension eligibility, chunk-boundary generation, structure-piece persistence, and duplicate-placement prevention.
 - [ ] Implement encounter runtime integration: boss phase transitions, telegraphed abilities, arena boundaries, rewards, respawn/defeat rules, and save/load state.
-- [ ] Add the missing encounter-specific entity AI and verify that every boss entity key resolves to an actual registered entity before encounter activation.
+- [x] Validate that every built-in boss/monster encounter entity key resolves to the existing EntityRegistry and that boss arena references agree with their encounter keys during BaseGameContent construction.
+- [ ] Implement encounter-specific entity AI, phase transitions, telegraphed abilities, arena boundaries, rewards, respawn/defeat rules, and save/load state.
 - [ ] Connect villager gender/age/appearance metadata to original character meshes, skin/cloth assets, animation rigs, dialogue variation, and actual spawn assignment.
 - [ ] Implement the expanded villager actions as stateful behaviors with permissions, schedules, pathfinding, cooldowns, relationship/reputation rules, and persistence.
 
@@ -1065,11 +1068,11 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 
 ### Validation evidence
 
-- Implementation commits: `079cf017` (item-browser index), `f8d82afb` (tiered structures and boss registry), `575b4df5` (module exports), `597a8d59` (BaseGameContent integration), `1411a10c` and `7aae4fd6` (villager identity/interactions), `38f63778` (public exports), and `430dc9f4` (fingerprint integration).
+- Implementation commits: `079cf017` (item-browser index), `f8d82afb` (tiered structures and boss registry), `575b4df5` (module exports), `597a8d59` (BaseGameContent integration), `1411a10c` and `7aae4fd6` (villager identity/interactions), `34409e3d` (tiered hostile-monster encounters), `13235d8c` (encounter cross-reference validation), and `28fc8f1e` (registry-backed EntityManager spawn bridge).
 - CI run [48354249357](https://github.com/ReMahmoud98/Rustoria/actions/runs/48354249357) passed formatting, workspace check, Clippy, and Rust tests for the villager interaction-state transition fix; follow-up run [48354274466](https://github.com/ReMahmoud98/Rustoria/actions/runs/48354274466) passed Android JVM tests and ARMv7/x86_64 native ABI/JNI checks. The final integrated batch at commit \`13235d8c\` passed CI run [48354634447](https://github.com/ReMahmoud98/Rustoria/actions/runs/48354634447): Rust formatting, workspace check, Clippy, all Rust tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7 and x86_64 native builds, and JNI/ELF export verification. Android ARMv7 smoke APK packaging was skipped; no APK or device-side visuals are claimed.
 - APK packaging, Android UI integration, generated structure placement, live boss behavior, and physical-device gameplay remain unverified.
-- Next implementation sequence: extend the existing live EntityManager with registry-driven archetype behavior while preserving entity save version 1 and stable legacy tags; follow with projectile simulation and structure placement integration.
+- Next implementation sequence: make EntityManager runtime stats and AI registry-authoritative while preserving entity save version 1 and stable legacy tags; then implement projectile simulation, deterministic structure placement, and live encounter runtime.
 
 
-- Final integrated implementation head for this batch: `13235d8c1267d45ffb6ba7467794fcfc4b818a41` on `main`.
-- Final CI evidence: [48354634447 — success](https://github.com/ReMahmoud98/Rustoria/actions/runs/48354634447). APK packaging was skipped by workflow policy; emulator/physical-device validation is still outstanding.
+- Tiered content batch head: `13235d8c1267d45ffb6ba7467794fcfc4b818a41`; EntityManager registry-spawn bridge head: `28fc8f1e541866233e43e2f0f99b175769b708ca` on `main`.
+- Final CI evidence for the latest code: [48355173626 — success](https://github.com/ReMahmoud98/Rustoria/actions/runs/48355173626). APK packaging was skipped by workflow policy; emulator/physical-device validation is still outstanding.
