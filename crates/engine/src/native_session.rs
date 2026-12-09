@@ -1042,6 +1042,27 @@ impl NativeTerrainSession {
         pack_villager_appearance(appearance)
     }
 
+    /// Builds the bounded world-space vertex batch consumed by the GLES model pass.
+    pub fn villager_model_render_batch(
+        &self,
+    ) -> Option<rustoria_renderer::VillagerModelRenderBatch> {
+        let snapshots = self.gameplay.session().villager_presentation_snapshots();
+        let instances: Vec<_> = snapshots
+            .into_iter()
+            .filter_map(|snapshot| {
+                Some(rustoria_renderer::VillagerModelInstance {
+                    position: [
+                        snapshot.position.x,
+                        snapshot.position.y,
+                        snapshot.position.z,
+                    ],
+                    appearance: snapshot.appearance?,
+                })
+            })
+            .collect();
+        rustoria_renderer::build_villager_model_render_batch(&instances)
+    }
+
     /// Stable, checksummed presentation records for registered villagers.
     pub fn villager_render_snapshot(&self) -> Vec<u8> {
         let snapshots = self.gameplay.session().villager_presentation_snapshots();
@@ -1510,6 +1531,12 @@ mod tests {
 
         assert!(native.villager_appearance_code(id.0) >= 0);
         assert_eq!(native.villager_marriage_status(id.0), 0);
+        let model_batch = native.villager_model_render_batch().unwrap();
+        assert!(model_batch.vertex_count > 0);
+        assert_eq!(
+            model_batch.vertices.len(),
+            model_batch.vertex_count * rustoria_renderer::VILLAGER_MODEL_VERTEX_STRIDE
+        );
         let render_snapshot = native.villager_render_snapshot();
         assert_eq!(
             render_snapshot.len(),
