@@ -2312,6 +2312,35 @@ mod tests {
     }
 
     #[test]
+    fn nearby_world_items_are_collected_transactionally() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = session();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        let beef = ContentKey::new("rustoria:raw_beef").unwrap();
+        game.dropped_items_mut()
+            .spawn_stack(beef.clone(), 3, 64, [1.5, 1.0, 2.5], [0.0; 3])
+            .unwrap();
+        game.dropped_items_mut()
+            .spawn_stack(beef, 5, 64, [10.0, 1.0, 10.0], [0.0; 3])
+            .unwrap();
+
+        assert_eq!(
+            game.collect_nearby_dropped_items(&content.items, 1.5),
+            Ok(3)
+        );
+        assert_eq!(game.dropped_items().len(), 1);
+        let inventory = game.content_inventory().unwrap();
+        let beef_stack = inventory
+            .snapshot_slots()
+            .into_iter()
+            .flatten()
+            .find(|stack| stack.item.as_str() == "rustoria:raw_beef")
+            .unwrap();
+        assert_eq!(beef_stack.count, 3);
+    }
+
+    #[test]
     fn session_entity_state_round_trip_restores_population_and_rejects_partial_state() {
         let mut source = session();
         let id = source
