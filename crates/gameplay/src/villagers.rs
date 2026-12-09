@@ -80,7 +80,7 @@ impl From<VillagerActionError> for VillagerRuntimeError {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct VillagerAgent {
     profession: Profession,
     home: VillagerHome,
