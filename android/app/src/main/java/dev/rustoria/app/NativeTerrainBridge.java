@@ -18,6 +18,15 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static final int[] GPU_LIMITS = nativeGpuLimits();
+    private static final int[] DROPPED_ITEM_LIMITS = nativeDroppedItemRenderLimits();
+    static final int DROPPED_ITEM_MAX_RECORDS = requireDroppedItemLimit(0);
+    static final int DROPPED_ITEM_RECORD_BYTES = requireDroppedItemLimit(1);
+    static final int DROPPED_ITEM_VERTICES_PER_STACK = requireDroppedItemLimit(2);
+    static final int DROPPED_ITEM_MAX_VERTICES = DROPPED_ITEM_MAX_RECORDS * DROPPED_ITEM_VERTICES_PER_STACK;
+    static final int DROPPED_ITEM_VERTEX_BYTES = DROPPED_ITEM_MAX_VERTICES * requireDroppedItemLimit(3);
+    static final int DROPPED_ITEM_RANGE_BYTES = DROPPED_ITEM_MAX_RECORDS * requireDroppedItemLimit(4);
+    static final int DROPPED_ITEM_MAX_RANGES = DROPPED_ITEM_MAX_RECORDS;
+
     static final int MAX_GPU_MESH_BYTES = requireGpuLimit(0);
     static final int MAX_GPU_RESIDENT_CHUNKS = requireGpuLimit(1);
     static final int MAX_RETIRED_GPU_BUFFERS = requireGpuLimit(2);
@@ -122,6 +131,14 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return GAMEPLAY_UI_LIMITS[index];
     }
 
+    private static int requireDroppedItemLimit(int index) {
+        if (DROPPED_ITEM_LIMITS == null || DROPPED_ITEM_LIMITS.length != 5
+                || DROPPED_ITEM_LIMITS[index] <= 0) {
+            throw new IllegalStateException("Rust dropped-item render limits are unavailable");
+        }
+        return DROPPED_ITEM_LIMITS[index];
+    }
+
     private static int requireGpuLimit(int index) {
         if (GPU_LIMITS == null || GPU_LIMITS.length != 11 || GPU_LIMITS[index] < 0) {
             throw new IllegalStateException("Rust GPU residency limits are unavailable");
@@ -194,10 +211,11 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return labels;
     }
 
-    /** Creates the built-in terrain GLES2 program on the current GL thread. */
+    /** Creates the fixed-point dropped-item GLES2 program on the current GL thread. */
     static int[] createDroppedItemProgram() {
         int[] program = nativeCreateDroppedItemProgram();
-        if (program == null || program.length != 5 || program[0] <= 0) {
+        if (program == null || program.length != 5 || program[0] <= 0
+                || program[1] < 0 || program[2] < 0 || program[3] < 0 || program[4] < 0) {
             throw new IllegalStateException("Could not create dropped-item GLES program");
         }
         return program;
@@ -478,7 +496,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     public synchronized byte[] droppedItemRenderSnapshot() {
         requireOwnerThread();
         byte[] snapshot = nativeDroppedItemRenderSnapshot(requireHandle());
-        if (snapshot == null || snapshot.length % 24 != 0 || snapshot.length > 48 * 24) {
+        if (snapshot == null || snapshot.length % DROPPED_ITEM_RECORD_BYTES != 0
+                || snapshot.length > DROPPED_ITEM_MAX_RECORDS * DROPPED_ITEM_RECORD_BYTES) {
             throw new IllegalStateException("Rust dropped-item render snapshot is invalid");
         }
         return snapshot;
@@ -721,6 +740,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static native int[] nativeGpuLimits();
+    private static native int[] nativeDroppedItemRenderLimits();
     private static native int[] nativeGameplayUiLimits();
     private static native int[] nativeHudLayoutMetrics();
     private static native int[] nativeHudActionDescriptors();
