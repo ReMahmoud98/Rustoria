@@ -192,9 +192,7 @@ pub fn plan_village_region(
     }
     let region_origin_x = region_x.checked_mul(STRUCTURE_REGION_BLOCKS)?;
     let region_origin_z = region_z.checked_mul(STRUCTURE_REGION_BLOCKS)?;
-    if region_origin_x.unsigned_abs() > 30_000_000
-        || region_origin_z.unsigned_abs() > 30_000_000
-    {
+    if region_origin_x.unsigned_abs() > 30_000_000 || region_origin_z.unsigned_abs() > 30_000_000 {
         return None;
     }
     let seed = mix64(
@@ -205,13 +203,11 @@ pub fn plan_village_region(
     );
     let building_span = u64::from(definition.max_buildings - definition.min_buildings + 1);
     let building_count = usize::from(
-        definition.min_buildings
-            + (mix64(seed ^ 0xA076_1D64_78BD_642F) % building_span) as u8,
+        definition.min_buildings + (mix64(seed ^ 0xA076_1D64_78BD_642F) % building_span) as u8,
     );
     let villager_span = u64::from(definition.max_villagers - definition.min_villagers + 1);
     let villager_count = usize::from(
-        definition.min_villagers
-            + (mix64(seed ^ 0xE703_7ED1_A0B4_28DB) % villager_span) as u8,
+        definition.min_villagers + (mix64(seed ^ 0xE703_7ED1_A0B4_28DB) % villager_span) as u8,
     );
     let gathering_point = [
         region_origin_x as f32 + 64.0,
@@ -246,11 +242,7 @@ pub fn plan_village_region(
             profession,
             job_site,
             home_spawn: [center_x, y, center_z],
-            workstation: [
-                center_x,
-                y,
-                origin_z as f32 + f32::from(depth) - 2.0,
-            ],
+            workstation: [center_x, y, origin_z as f32 + f32::from(depth) - 2.0],
         });
     }
 
@@ -422,7 +414,6 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
     })
 }
 
-
 #[cfg(test)]
 mod village_plan_tests {
     use super::*;
@@ -435,30 +426,20 @@ mod village_plan_tests {
             ground_y: 64,
             suitable: true,
         };
-        let first = plan_village_region(
-            &registry,
-            0xA11C_E55,
-            3,
-            -2,
-            VillageBiome::Plains,
-            site,
-        )
-        .unwrap();
-        let second = plan_village_region(
-            &registry,
-            0xA11C_E55,
-            3,
-            -2,
-            VillageBiome::Plains,
-            site,
-        )
-        .unwrap();
+        let first =
+            plan_village_region(&registry, 0xA11C_E55, 3, -2, VillageBiome::Plains, site).unwrap();
+        let second =
+            plan_village_region(&registry, 0xA11C_E55, 3, -2, VillageBiome::Plains, site).unwrap();
         assert_eq!(first, second);
         let definition = registry.village(VillageBiome::Plains).unwrap();
-        assert!((usize::from(definition.min_buildings)..=usize::from(definition.max_buildings))
-            .contains(&first.buildings.len()));
-        assert!((usize::from(definition.min_villagers)..=usize::from(definition.max_villagers))
-            .contains(&first.villagers.len()));
+        assert!(
+            (usize::from(definition.min_buildings)..=usize::from(definition.max_buildings))
+                .contains(&first.buildings.len())
+        );
+        assert!(
+            (usize::from(definition.min_villagers)..=usize::from(definition.max_villagers))
+                .contains(&first.villagers.len())
+        );
         assert!(first.buildings.iter().all(|building| {
             (9..=13).contains(&building.width) && (9..=13).contains(&building.depth)
         }));
