@@ -727,6 +727,7 @@ public final class GlesPreviewActivity extends Activity {
                 DROPPED_ITEM_RANGE_BYTES).order(ByteOrder.nativeOrder());
         private int droppedItemProgram;
         private int droppedItemBuffer;
+        private boolean droppedItemBudgetReserved;
         private int droppedItemPositionLocation;
         private int droppedItemColorLocation;
         private int droppedItemMatrixLocation;
@@ -993,6 +994,7 @@ public final class GlesPreviewActivity extends Activity {
             chunks.clear();
             outlineBufferId = 0;
             droppedItemBuffer = 0;
+            droppedItemBudgetReserved = false;
             retiredBufferCount = 0;
             if (terrain != null) terrain.resetGpuContext();
             if (program != 0) {
@@ -1035,6 +1037,7 @@ public final class GlesPreviewActivity extends Activity {
             chunks.clear();
             outlineBufferId = 0;
             droppedItemBuffer = 0;
+            droppedItemBudgetReserved = false;
             droppedItemProgram = 0;
             retiredBufferCount = 0;
             program = 0;
@@ -1059,13 +1062,6 @@ public final class GlesPreviewActivity extends Activity {
             droppedItemColorLocation = itemProgramInfo[2];
             droppedItemMatrixLocation = itemProgramInfo[3];
             droppedItemChunkOffsetLocation = itemProgramInfo[4];
-            int[] itemAllocation = NativeTerrainBridge.createArrayBuffer(
-                    NativeTerrainBridge.DROPPED_ITEM_VERTEX_BYTES, null);
-            droppedItemBuffer = itemAllocation[0];
-            if (droppedItemBuffer != 0 && itemAllocation[1] != 1) {
-                NativeTerrainBridge.deleteArrayBuffer(droppedItemBuffer);
-                droppedItemBuffer = 0;
-            }
         }
 
         @Override
@@ -1222,7 +1218,21 @@ public final class GlesPreviewActivity extends Activity {
                     outlineBufferId, outlineEnabled, blockX, blockY, blockZ);
             if (drawCalls < 0) return;
             drawCallsThisFrame = drawCalls;
-            if (droppedItemProgram != 0 && droppedItemBuffer != 0) {
+            if (droppedItemProgram != 0 && droppedItemBuffer == 0 && !droppedItemBudgetReserved) {
+                if (terrain.reserveGpuAuxiliaryBytes(NativeTerrainBridge.DROPPED_ITEM_VERTEX_BYTES)) {
+                    droppedItemBudgetReserved = true;
+                    int[] itemAllocation = NativeTerrainBridge.createArrayBuffer(
+                            NativeTerrainBridge.DROPPED_ITEM_VERTEX_BYTES, null);
+                    droppedItemBuffer = itemAllocation[0];
+                    if (droppedItemBuffer == 0 || itemAllocation[1] != 1) {
+                        if (droppedItemBuffer != 0) NativeTerrainBridge.deleteArrayBuffer(droppedItemBuffer);
+                        droppedItemBuffer = 0;
+                        terrain.releaseGpuAuxiliaryBytes(NativeTerrainBridge.DROPPED_ITEM_VERTEX_BYTES);
+                        droppedItemBudgetReserved = false;
+                    }
+                }
+            }
+            if (droppedItemProgram != 0 && droppedItemBuffer != 0 && droppedItemBudgetReserved) {
                 droppedItemVertices.clear();
                 droppedItemRanges.clear();
                 int[] itemStats = terrain.buildDroppedItemRenderBatch(
