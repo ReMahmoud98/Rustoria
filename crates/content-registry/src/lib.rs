@@ -32,7 +32,9 @@ pub use entities::{
     register_base_game_entities, EntityClass, EntityDefinition, EntityRegistry,
     EntityRegistryError, ProjectileDefinition, ProjectileKind, SpawnGroup,
 };
-pub use item_browser::{ItemBrowser, ItemBrowserCategory, ItemBrowserEntry, ItemBrowserPage, ITEM_BROWSER_MAX_PAGE_SIZE};
+pub use item_browser::{
+    ItemBrowser, ItemBrowserCategory, ItemBrowserEntry, ItemBrowserPage, ITEM_BROWSER_MAX_PAGE_SIZE,
+};
 pub use villages::{
     base_game_village_registry, InteractionKind, Profession, VillageBiome, VillageDefinition,
     VillageRegistry, VillageRegistryError, VillagerActionError, VillagerActivity, VillagerAgeGroup,
