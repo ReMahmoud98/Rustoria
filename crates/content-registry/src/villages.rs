@@ -65,6 +65,8 @@ pub enum InteractionKind {
     Talk,
     Trade,
     Gift,
+    Compliment,
+    Flirt,
     Follow,
     Stay,
     Work,
@@ -237,6 +239,8 @@ pub fn base_game_village_registry() -> VillageRegistry {
     let social = vec![
         Talk,
         Gift,
+        Compliment,
+        Flirt,
         Follow,
         Stay,
         Socialize,
@@ -470,6 +474,8 @@ mod tests {
             InteractionKind::Talk,
             InteractionKind::Trade,
             InteractionKind::Gift,
+            InteractionKind::Compliment,
+            InteractionKind::Flirt,
             InteractionKind::Follow,
             InteractionKind::Stay,
             InteractionKind::Work,
@@ -670,7 +676,10 @@ impl VillagerInteractionState {
             return Err(VillagerActionError::QuestNotAvailable);
         }
         if self.cooldown_ticks > 0
-            && matches!(action, InteractionKind::Gift | InteractionKind::ShareRumor)
+            && matches!(
+                action,
+                InteractionKind::Gift | InteractionKind::ShareRumor | InteractionKind::Flirt
+            )
         {
             return Err(VillagerActionError::InteractionUnavailable);
         }
@@ -680,6 +689,8 @@ impl VillagerInteractionState {
         match action {
             InteractionKind::Talk => self.adjust_relationship(1),
             InteractionKind::Gift => self.adjust_relationship(5),
+            InteractionKind::Compliment => self.adjust_relationship(3),
+            InteractionKind::Flirt => self.adjust_relationship(4),
             InteractionKind::ShareRumor => self.adjust_relationship(2),
             InteractionKind::Celebrate => self.adjust_relationship(2),
             InteractionKind::Trade => {
