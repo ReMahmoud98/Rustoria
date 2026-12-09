@@ -18,11 +18,10 @@ pub use camera::view_projection_matrix;
 pub use draw::{build_gles_draw_commands, DrawListStats, GLES_DRAW_RECORD_BYTES};
 pub use dropped_items::{
     build_dropped_item_render_batch, build_dropped_item_render_batch_with_uvs,
-    decode_dropped_item_records, DroppedItemBuildStats,
-    DroppedItemDrawRange, DroppedItemRenderBatch, DroppedItemRenderInstance,
-    DROPPED_ITEM_RECORD_BYTES, DROPPED_ITEM_VERTICES_PER_STACK, MAX_DROPPED_ITEM_RECORDS,
-    MAX_DROPPED_ITEM_VERTEX_BYTES, MAX_DROPPED_ITEM_VERTICES,
-    DROPPED_ITEM_UV_COMPONENTS, DROPPED_ITEM_UV_OFFSET,
+    decode_dropped_item_records, DroppedItemBuildStats, DroppedItemDrawRange,
+    DroppedItemRenderBatch, DroppedItemRenderInstance, DROPPED_ITEM_RECORD_BYTES,
+    DROPPED_ITEM_UV_COMPONENTS, DROPPED_ITEM_UV_OFFSET, DROPPED_ITEM_VERTICES_PER_STACK,
+    MAX_DROPPED_ITEM_RECORDS, MAX_DROPPED_ITEM_VERTEX_BYTES, MAX_DROPPED_ITEM_VERTICES,
 };
 pub use frustum::Frustum;
 pub use gpu_memory::{
