@@ -664,8 +664,8 @@ impl EntityManager {
         if registry.entity(key).is_none() {
             return Err(EntitySpawnError::UnknownArchetype);
         }
-        let kind = EntityKind::from_content_key(key.as_str())
-            .ok_or(EntitySpawnError::UnknownArchetype)?;
+        let kind =
+            EntityKind::from_content_key(key.as_str()).ok_or(EntitySpawnError::UnknownArchetype)?;
         self.spawn(kind, position)
     }
 
@@ -1249,10 +1249,7 @@ mod tests {
             manager.spawn_registered(&content.entities, &zombie, Vec3::new(4.0, 1.0, 4.0)),
             Ok(EntityId(1))
         );
-        assert_eq!(
-            manager.snapshots().next().unwrap().kind,
-            EntityKind::Zombie
-        );
+        assert_eq!(manager.snapshots().next().unwrap().kind, EntityKind::Zombie);
     }
 
     #[test]
