@@ -416,6 +416,56 @@ impl ContentInventory {
         Ok(())
     }
 
+    /// Inserts a registered stack into one exact inventory slot.
+    /// The destination must be empty or contain the same item; all validation
+    /// happens before the slot or its tool durability is changed.
+    pub fn insert_registered_at(
+        &mut self,
+        slot: usize,
+        item: ContentKey,
+        count: u16,
+        registry: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        if slot >= CRAFTING_INVENTORY_SLOTS {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        let definition = registry.item(&item).ok_or(ItemRegistryError::UnknownItem)?;
+        if count == 0 {
+            return Ok(());
+        }
+        if count > definition.max_stack {
+            return Err(ItemRegistryError::InvalidStack);
+        }
+        let next_count = match self.slots[slot].as_ref() {
+            Some(existing) if existing.item != item => {
+                return Err(ItemRegistryError::InvalidStack);
+            }
+            Some(existing) => {
+                if existing.count == 0 || existing.count > definition.max_stack {
+                    return Err(ItemRegistryError::InvalidStack);
+                }
+                existing
+                    .count
+                    .checked_add(count)
+                    .filter(|total| *total <= definition.max_stack)
+                    .ok_or(ItemRegistryError::InvalidStack)?
+            }
+            None => count,
+        };
+        self.slots[slot] = Some(CraftingStack {
+            item: item.clone(),
+            count: next_count,
+        });
+        if let Some(tool) = registry.tool(&item) {
+            if self.tool_durability[slot] == 0 {
+                self.tool_durability[slot] = tool.max_durability;
+            }
+        } else {
+            self.tool_durability[slot] = 0;
+        }
+        Ok(())
+    }
+
     /// Swaps two inventory slots after validating both indices.
     pub fn swap_slots(&mut self, first: usize, second: usize) -> Result<(), ItemRegistryError> {
         if first >= CRAFTING_INVENTORY_SLOTS || second >= CRAFTING_INVENTORY_SLOTS {
