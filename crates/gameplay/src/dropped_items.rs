@@ -1,11 +1,9 @@
 //! Bounded world-space item stacks with stable IDs and validated persistence.
 //!
-//! This first slice owns stack creation, nearby stack merging, removal, and a
-//! versioned codec. Physics, pickup routing, and session-bundle integration are
-//! deliberately separate follow-up work; callers must not treat this manager
-//! as a completed dropped-item gameplay loop yet.
+//! Owns stack creation, merging, bounded motion, removal, and versioned persistence.
 
 use rustoria_content_registry::ContentKey;
+use rustoria_world::World;
 
 pub const MAX_DROPPED_ITEM_STACKS: usize = 48;
 pub const MAX_DROPPED_ITEM_STACK_SIZE: u16 = 64;
@@ -155,6 +153,56 @@ impl DroppedItemManager {
         Ok(())
     }
 
+    /// Advances bounded item motion against the authoritative loaded world.
+    /// Missing chunks act as solid streaming boundaries so items cannot fall
+    /// into unloaded space. The caller supplies fixed-step simulation time.
+    pub fn tick(&mut self, world: &World, delta_seconds: f32) {
+        if !delta_seconds.is_finite() || delta_seconds <= 0.0 {
+            return;
+        }
+        let dt = delta_seconds.min(0.05);
+        for stack in &mut self.stacks {
+            stack.age_ticks = stack.age_ticks.saturating_add(1);
+            stack.velocity[1] = (stack.velocity[1] - 18.0 * dt).max(-24.0);
+
+            let next_y = stack.position[1] + stack.velocity[1] * dt;
+            if next_y <= 0.15 {
+                stack.position[1] = 0.15;
+                stack.velocity[1] = 0.0;
+            } else if item_cell_blocked(world, stack.position[0], next_y, stack.position[2]) {
+                stack.position[1] = next_y.floor() + 1.15;
+                stack.velocity[1] = 0.0;
+            } else {
+                stack.position[1] = next_y;
+            }
+
+            let next_x = stack.position[0] + stack.velocity[0] * dt;
+            if item_cell_blocked(world, next_x, stack.position[1], stack.position[2]) {
+                stack.velocity[0] = 0.0;
+            } else {
+                stack.position[0] = next_x;
+            }
+
+            let next_z = stack.position[2] + stack.velocity[2] * dt;
+            if item_cell_blocked(world, stack.position[0], stack.position[1], next_z) {
+                stack.velocity[2] = 0.0;
+            } else {
+                stack.position[2] = next_z;
+            }
+
+            stack.velocity[0] *= 0.82;
+            stack.velocity[2] *= 0.82;
+            if stack.velocity[0].abs() < 0.01 { stack.velocity[0] = 0.0; }
+            if stack.velocity[2].abs() < 0.01 { stack.velocity[2] = 0.0; }
+        }
+        self.stacks.retain(|stack| {
+            stack.age_ticks < 18_000
+                && valid_vector(stack.position)
+                && stack.position[1] >= 0.0
+                && stack.position[1] < 256.0
+        });
+    }
+
     pub fn remove(&mut self, id: u64) -> bool {
         let Some(index) = self.stacks.iter().position(|stack| stack.id == id) else {
             return false;
@@ -289,6 +337,15 @@ impl DroppedItemManager {
     }
 }
 
+fn item_cell_blocked(world: &World, x: f32, y: f32, z: f32) -> bool {
+    if !x.is_finite() || !y.is_finite() || !z.is_finite() || y < 0.0 || y >= 256.0 {
+        return true;
+    }
+    world
+        .get_block(x.floor() as i32, y.floor() as usize, z.floor() as i32)
+        .map_or(true, |block| !block.is_air())
+}
+
 fn valid_vector(values: [f32; 3]) -> bool {
     values
         .iter()
@@ -377,6 +434,31 @@ mod tests {
             [8.0, 4.0, 9.0]
         );
         assert_eq!(restored.encode_save().unwrap(), bytes);
+    }
+
+    #[test]
+    fn physics_settles_items_on_loaded_floor() {
+        use rustoria_world::{Chunk, ChunkPosition, World};
+
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, rustoria_world::Block::STONE);
+            }
+        }
+        world.insert_chunk(chunk);
+
+        let mut manager = DroppedItemManager::new();
+        manager
+            .spawn_stack(key(), 2, 64, [2.5, 3.0, 2.5], [0.0, 0.0, 0.0])
+            .unwrap();
+        for _ in 0..120 {
+            manager.tick(&world, 1.0 / 60.0);
+        }
+        let settled = manager.snapshots().next().unwrap();
+        assert!((1.14..=1.16).contains(&settled.position[1]));
+        assert_eq!(settled.velocity[1], 0.0);
     }
 
     #[test]
