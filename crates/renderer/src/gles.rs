@@ -164,33 +164,65 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
 /// Compiles the dedicated fixed-point dropped-item program on the active GLES thread.
 pub fn create_dropped_item_program() -> Option<[i32; 5]> {
     unsafe {
-        let vertex = compile_shader(GL_VERTEX_SHADER, super::shaders::DROPPED_ITEM_VERTEX_SHADER)?;
-        let fragment = match compile_shader(GL_FRAGMENT_SHADER, super::shaders::TERRAIN_FRAGMENT_SHADER) {
-            Some(shader) => shader,
-            None => { glDeleteShader(vertex); return None; }
-        };
+        let vertex = compile_shader(
+            GL_VERTEX_SHADER,
+            super::shaders::DROPPED_ITEM_VERTEX_SHADER,
+        )?;
+        let fragment =
+            match compile_shader(GL_FRAGMENT_SHADER, super::shaders::TERRAIN_FRAGMENT_SHADER) {
+                Some(shader) => shader,
+                None => {
+                    glDeleteShader(vertex);
+                    return None;
+                }
+            };
         let position_name = CString::new(super::shaders::TERRAIN_POSITION_ATTRIBUTE).ok()?;
         let color_name = CString::new(super::shaders::TERRAIN_COLOR_ATTRIBUTE).ok()?;
         let matrix_name = CString::new(super::shaders::TERRAIN_MVP_UNIFORM).ok()?;
         let offset_name = CString::new(super::shaders::TERRAIN_CHUNK_OFFSET_UNIFORM).ok()?;
         let program = glCreateProgram();
-        if program == 0 { glDeleteShader(vertex); glDeleteShader(fragment); return None; }
+        if program == 0 {
+            glDeleteShader(vertex);
+            glDeleteShader(fragment);
+            return None;
+        }
         glAttachShader(program, vertex);
         glAttachShader(program, fragment);
-        glBindAttribLocation(program, super::shaders::TERRAIN_POSITION_ATTRIBUTE_LOCATION, position_name.as_ptr().cast::<i8>());
-        glBindAttribLocation(program, super::shaders::TERRAIN_COLOR_ATTRIBUTE_LOCATION, color_name.as_ptr().cast::<i8>());
+        glBindAttribLocation(
+            program,
+            super::shaders::TERRAIN_POSITION_ATTRIBUTE_LOCATION,
+            position_name.as_ptr().cast::<i8>(),
+        );
+        glBindAttribLocation(
+            program,
+            super::shaders::TERRAIN_COLOR_ATTRIBUTE_LOCATION,
+            color_name.as_ptr().cast::<i8>(),
+        );
         glLinkProgram(program);
         glDeleteShader(vertex);
         glDeleteShader(fragment);
+
         let mut linked = 0;
         glGetProgramiv(program, GL_LINK_STATUS, &mut linked);
-        if linked != 1 { glDeleteProgram(program); return None; }
+        if linked != 1 {
+            glDeleteProgram(program);
+            return None;
+        }
         let position = glGetAttribLocation(program, position_name.as_ptr().cast::<i8>());
         let color = glGetAttribLocation(program, color_name.as_ptr().cast::<i8>());
         let matrix = glGetUniformLocation(program, matrix_name.as_ptr().cast::<i8>());
         let offset = glGetUniformLocation(program, offset_name.as_ptr().cast::<i8>());
-        if position < 0 || color < 0 || matrix < 0 || offset < 0 { glDeleteProgram(program); return None; }
-        Some([i32::try_from(program).ok()?, position, color, matrix, offset])
+        if position < 0 || color < 0 || matrix < 0 || offset < 0 {
+            glDeleteProgram(program);
+            return None;
+        }
+        Some([
+            i32::try_from(program).ok()?,
+            position,
+            color,
+            matrix,
+            offset,
+        ])
     }
 }
 
@@ -426,39 +458,68 @@ pub fn draw_terrain_commands(
 /// Draws the renderer-owned item vertex buffer using bounded per-chunk ranges.
 /// Each native-endian 12-byte range is [chunk_x, chunk_z, first_vertex, vertex_count].
 pub fn draw_dropped_item_ranges(
-    program: i32, position_location: i32, color_location: i32,
-    matrix_location: i32, chunk_offset_location: i32, matrix: &[f32; 16],
-    vertex_buffer: i32, vertex_count: usize, ranges: &[u8], range_count: usize,
+    program: i32,
+    position_location: i32,
+    color_location: i32,
+    matrix_location: i32,
+    chunk_offset_location: i32,
+    matrix: &[f32; 16],
+    vertex_buffer: i32,
+    vertex_count: usize,
+    ranges: &[u8],
+    range_count: usize,
 ) -> Option<usize> {
     const RANGE_BYTES: usize = 12;
-    if program <= 0 || position_location < 0 || color_location < 0
-        || matrix_location < 0 || chunk_offset_location < 0 || vertex_buffer <= 0
+    if program <= 0
+        || position_location < 0
+        || color_location < 0
+        || matrix_location < 0
+        || chunk_offset_location < 0
+        || vertex_buffer <= 0
         || vertex_count > crate::MAX_DROPPED_ITEM_VERTICES
         || range_count > crate::MAX_DROPPED_ITEM_RECORDS
         || ranges.len() < range_count.checked_mul(RANGE_BYTES)?
-        || matrix.iter().any(|v| !v.is_finite())
-    { return None; }
+        || matrix.iter().any(|value| !value.is_finite())
+    {
+        return None;
+    }
+
     let mut previous_end = 0usize;
     for record in ranges[..range_count * RANGE_BYTES].chunks_exact(RANGE_BYTES) {
         let first = usize::from(u16::from_ne_bytes(record[8..10].try_into().ok()?));
         let count = usize::from(u16::from_ne_bytes(record[10..12].try_into().ok()?));
-        if count == 0 || count % crate::DROPPED_ITEM_VERTICES_PER_STACK != 0
-            || first < previous_end || first.checked_add(count)? > vertex_count
-        { return None; }
+        if count == 0
+            || count % crate::DROPPED_ITEM_VERTICES_PER_STACK != 0
+            || first < previous_end
+            || first.checked_add(count)? > vertex_count
+        {
+            return None;
+        }
         previous_end = first + count;
     }
+
     unsafe {
         glUseProgram(program as u32);
         glUniformMatrix4fv(matrix_location, 1, 0, matrix.as_ptr());
         glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer as u32);
         glEnableVertexAttribArray(position_location as u32);
         glEnableVertexAttribArray(color_location as u32);
-        glVertexAttribPointer(position_location as u32, crate::PACKED_POSITION_COMPONENTS as i32,
-            GL_UNSIGNED_SHORT, 0, crate::PACKED_VERTEX_STRIDE as i32,
-            crate::PACKED_POSITION_OFFSET as *const c_void);
-        glVertexAttribPointer(color_location as u32, crate::PACKED_COLOR_COMPONENTS as i32,
-            GL_UNSIGNED_BYTE, 1, crate::PACKED_VERTEX_STRIDE as i32,
-            crate::PACKED_COLOR_OFFSET as *const c_void);
+        glVertexAttribPointer(
+            position_location as u32,
+            crate::PACKED_POSITION_COMPONENTS as i32,
+            GL_UNSIGNED_SHORT,
+            0,
+            crate::PACKED_VERTEX_STRIDE as i32,
+            crate::PACKED_POSITION_OFFSET as *const c_void,
+        );
+        glVertexAttribPointer(
+            color_location as u32,
+            crate::PACKED_COLOR_COMPONENTS as i32,
+            GL_UNSIGNED_BYTE,
+            1,
+            crate::PACKED_VERTEX_STRIDE as i32,
+            crate::PACKED_COLOR_OFFSET as *const c_void,
+        );
         for record in ranges[..range_count * RANGE_BYTES].chunks_exact(RANGE_BYTES) {
             let chunk_x = i32::from_ne_bytes(record[0..4].try_into().ok()?);
             let chunk_z = i32::from_ne_bytes(record[4..8].try_into().ok()?);
