@@ -1041,3 +1041,30 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - CI run: 48319411339 — passed Rust formatting, workspace checks, Clippy, Rust tests, Android JVM storage tests, Android DocumentsProvider instrumentation source compilation, ARMv7 and x86_64 native builds, and JNI/ELF export checks.
 - Android ARMv7 smoke APK packaging was skipped by workflow policy. No APK or device-side entity/dimension gameplay validation is claimed.
 - Current implementation branch at this documentation update: main. The next exact task is to make the existing live EntityManager registry-driven while preserving the version-1 entity save decoder and stable legacy tags; then add bounded projectile simulation and impact handling.
+
+
+## Tiered exploration, in-game item browser, and villager identity expansion — 2026-12-09
+
+- [x] Added a Rust-owned, read-only item-browser index over the existing compiled ItemRegistry. It lists every registered item, separates placeable blocks/tools/other items, supports case-insensitive stable-key search, and links recipes that produce or consume each item.
+- [x] Kept the item browser inside the built-in game content; it does not load external packages, expose a ModLoader, or change persistent inventory/save identities.
+- [x] Added a tiered adventure catalogue with eight structure definitions across four progression tiers and multiple environments (surface, forest, desert, mountain, underground, Nether, End).
+- [x] Added four boss encounter presets linked to the existing elder guardian, wither, and ender dragon entity keys, with bounded phase counts, health/damage multipliers, arena references, ability keys, and reward tiers.
+- [x] Expanded villager appearance metadata to represent masculine, feminine, and neutral presentation plus youth/adult/elder age groups; increased the built-in appearance combinations from 14 to 21 while preserving the existing face/outfit/palette/accessory ranges.
+- [x] Expanded the villager interaction catalogue with directions, shared meals, gatherings, apologies, warnings, aid requests, quest rewards, hiring/dismissal, and village defense actions. These are registered interaction capabilities, not yet complete live behavior.
+- [x] Integrated the adventure registry and derived item-browser index into BaseGameContent; bumped the base-game content fingerprint schema to version 10 and included structure/boss properties and new villager appearance dimensions in the fingerprint.
+- [ ] Build the actual in-game item-browser screens: category tabs, search field, item detail panel, recipe input/output navigation, and touch-friendly paging. The current increment supplies the Rust data/index only.
+- [ ] Connect item-browser recipe details to all crafting stations, furnace/smelting, future cooking, brewing, repair, and trading recipes; the current registry only indexes recipes already registered in ItemRegistry.
+- [ ] Implement deterministic structure placement and safe terrain adaptation for the new catalogue, including spacing, biome/dimension eligibility, chunk-boundary generation, structure-piece persistence, and duplicate-placement prevention.
+- [ ] Implement encounter runtime integration: boss phase transitions, telegraphed abilities, arena boundaries, rewards, respawn/defeat rules, and save/load state.
+- [ ] Add the missing encounter-specific entity AI and verify that every boss entity key resolves to an actual registered entity before encounter activation.
+- [ ] Connect villager gender/age/appearance metadata to original character meshes, skin/cloth assets, animation rigs, dialogue variation, and actual spawn assignment.
+- [ ] Implement the expanded villager actions as stateful behaviors with permissions, schedules, pathfinding, cooldowns, relationship/reputation rules, and persistence.
+
+**Scope note:** this increment adds deterministic Rust content/index foundations only. It does not yet place the eight structures in generated worlds, spawn boss encounters, provide finished character models, or render a JEI-style UI. The item browser is not yet wired into the Android HUD. Existing saves remain based on stable content keys; the fingerprint schema version is bumped because the canonical built-in content catalogue now includes additional adventure and villager metadata.
+
+### Validation evidence
+
+- Implementation commits: `079cf017` (item-browser index), `f8d82afb` (tiered structures and boss registry), `575b4df5` (module exports), `597a8d59` (BaseGameContent integration), `1411a10c` and `7aae4fd6` (villager identity/interactions), `38f63778` (public exports), and `430dc9f4` (fingerprint integration).
+- CI run [48353757328](https://github.com/ReMahmoud98/Rustoria/actions/runs/48353757328) was in progress when this checklist update was prepared. No pass is claimed until its final result is inspected.
+- APK packaging, Android UI integration, generated structure placement, live boss behavior, and physical-device gameplay remain unverified.
+- Next implementation sequence: validate this registry increment in CI; then extend the existing live EntityManager with registry-driven archetype behavior while preserving entity save version 1 and stable legacy tags; follow with projectile simulation and structure placement integration.
