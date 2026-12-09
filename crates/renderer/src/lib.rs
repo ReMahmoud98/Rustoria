@@ -29,9 +29,8 @@ pub use gpu_memory::{
     MAX_PACKED_MESH_BYTES_PER_CHUNK, MAX_RETIRED_GPU_BUFFERS,
 };
 pub use mesh_format::{
-    PACKED_ATLAS_TILE_OFFSET, PACKED_COLOR_COMPONENTS, PACKED_COLOR_OFFSET,
-    PACKED_PADDING_OFFSET, PACKED_POSITION_COMPONENTS, PACKED_POSITION_OFFSET,
-    PACKED_VERTEX_STRIDE,
+    PACKED_ATLAS_TILE_OFFSET, PACKED_COLOR_COMPONENTS, PACKED_COLOR_OFFSET, PACKED_PADDING_OFFSET,
+    PACKED_POSITION_COMPONENTS, PACKED_POSITION_OFFSET, PACKED_VERTEX_STRIDE,
 };
 pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
 pub use target_outline::{build_target_outline, TargetOutline, TARGET_OUTLINE_BYTES};
@@ -198,8 +197,8 @@ impl MeshBuildQueue {
     }
 }
 
-/// Compact vertex: three 16-bit local coordinates and three normalized color bytes.
-/// The JNI/GLES transfer format packs this as 9 bytes, without the CPU struct's alignment padding.
+/// CPU terrain vertex with local position, fallback color, and atlas tile metadata.
+/// JNI/GLES packs it into the stable 10-byte record defined in mesh_format.rs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(C)]
 pub struct PackedMeshVertex {
@@ -307,7 +306,14 @@ pub fn build_chunk_mesh(chunk: &Chunk) -> ChunkMesh {
 
 /// Direction of a block face in the canonical material registry.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum MeshFaceDirection { Top, Bottom, North, South, East, West }
+pub enum MeshFaceDirection {
+    Top,
+    Bottom,
+    North,
+    South,
+    East,
+    West,
+}
 
 /// Sentinel for mesh vertices whose block has no registered atlas tile.
 pub const NO_ATLAS_TILE: u8 = u8::MAX;
@@ -404,7 +410,6 @@ pub fn build_chunk_mesh_greedy_with_neighbors_cancellable(
 ) -> Option<ChunkMesh> {
     build_chunk_mesh_greedy_inner(chunk, neighbors, Some(cancellation), None)
 }
-
 
 /// Builds a greedy mesh with face-specific atlas tile metadata.
 pub fn build_chunk_mesh_greedy_with_materials(
@@ -535,7 +540,9 @@ fn build_chunk_mesh_greedy_inner(
                     ];
                     let color = block_color(block);
                     let atlas_tile_index = material_resolver
-                        .and_then(|resolve| resolve(block, mesh_face_direction(face.normal_axis, face.sign)))
+                        .and_then(|resolve| {
+                            resolve(block, mesh_face_direction(face.normal_axis, face.sign))
+                        })
                         .unwrap_or(NO_ATLAS_TILE);
                     let base = mesh.vertices.len() as u32;
                     for position in corners {

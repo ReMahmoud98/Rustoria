@@ -9,12 +9,11 @@ use std::sync::atomic::AtomicBool;
 use rustoria_content_registry::materials::BlockFace;
 use rustoria_content_registry::BaseGameContent;
 use rustoria_renderer::{
-    build_chunk_mesh_greedy_with_materials,
-    build_chunk_mesh_greedy_with_materials_cancellable, ChunkMesh, ChunkNeighbors,
-    MeshFaceDirection,
+    build_chunk_mesh_greedy_with_materials, build_chunk_mesh_greedy_with_materials_cancellable,
+    ChunkMesh, ChunkNeighbors, MeshFaceDirection,
 };
-use std::sync::OnceLock;
 use rustoria_world::{Chunk, ChunkPosition, World};
+use std::sync::OnceLock;
 
 /// One immutable catalogue is reused by all mesh workers.
 fn resolve_base_face_tile(block: rustoria_world::Block, face: MeshFaceDirection) -> Option<u8> {
@@ -28,7 +27,9 @@ fn resolve_base_face_tile(block: rustoria_world::Block, face: MeshFaceDirection)
         MeshFaceDirection::East => BlockFace::East,
         MeshFaceDirection::West => BlockFace::West,
     };
-    content.block_face_atlas_material(block, face).map(|material| material.texture_tile_index)
+    content
+        .block_face_atlas_material(block, face)
+        .map(|material| material.texture_tile_index)
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -187,7 +188,10 @@ mod tests {
         let mut chunk = Chunk::new(ChunkPosition::default());
         assert!(chunk.set(4, 5, 6, Block::GRASS));
         world.insert_chunk(chunk);
-        let mesh = MeshBuildInput::capture(&world, ChunkPosition::default()).unwrap().build().into_mesh();
+        let mesh = MeshBuildInput::capture(&world, ChunkPosition::default())
+            .unwrap()
+            .build()
+            .into_mesh();
         assert_eq!(mesh.face_count(), 6);
         let content = BaseGameContent::new();
         let expected = [
@@ -199,11 +203,18 @@ mod tests {
             (BlockFace::North, "rustoria:block_grass_side"),
         ];
         for (face_index, (face, key)) in expected.into_iter().enumerate() {
-            let region = content.materials.atlas_region(
-                &rustoria_content_registry::ContentKey::new(key).unwrap(),
-            ).unwrap();
+            let region = content
+                .materials
+                .atlas_region(&rustoria_content_registry::ContentKey::new(key).unwrap())
+                .unwrap();
             let tile = ((region.y / 16) * 16 + (region.x / 16)) as u8;
-            assert_eq!(content.block_face_atlas_material(Block::GRASS, face).unwrap().texture_tile_index, tile);
+            assert_eq!(
+                content
+                    .block_face_atlas_material(Block::GRASS, face)
+                    .unwrap()
+                    .texture_tile_index,
+                tile
+            );
             for vertex in &mesh.vertices[face_index * 4..face_index * 4 + 4] {
                 assert_eq!(vertex.atlas_tile_index, tile);
             }
@@ -216,8 +227,14 @@ mod tests {
         let mut chunk = Chunk::new(ChunkPosition::default());
         assert!(chunk.set(1, 1, 1, Block(777)));
         world.insert_chunk(chunk);
-        let mesh = MeshBuildInput::capture(&world, ChunkPosition::default()).unwrap().build().into_mesh();
-        assert!(mesh.vertices.iter().all(|vertex| vertex.atlas_tile_index == u8::MAX));
+        let mesh = MeshBuildInput::capture(&world, ChunkPosition::default())
+            .unwrap()
+            .build()
+            .into_mesh();
+        assert!(mesh
+            .vertices
+            .iter()
+            .all(|vertex| vertex.atlas_tile_index == u8::MAX));
     }
 
     #[test]

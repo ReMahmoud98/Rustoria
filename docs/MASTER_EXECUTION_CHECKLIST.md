@@ -984,3 +984,6 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added directional grass tile and unknown-block sentinel regression tests.
 - [ ] Terrain GLES must consume the tile byte and sample the shared atlas; current terrain shader still renders the legacy color attribute.
 - [ ] Cutout foliage remains pending a dedicated alpha-aware terrain pass.
+
+
+- [x] First CI attempt 48312969366 reported rustfmt-only differences; formatting was corrected in the follow-up commit. Rust compilation/tests and Android ABI jobs from that attempt are not counted as passed until the corrected run completes.

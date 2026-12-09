@@ -1,6 +1,6 @@
 //! Canonical packed terrain/outline vertex layout shared with the GLES adapter.
 
-/// Packed terrain vertex size: three native-endian u16 coordinates, RGB bytes, and padding.
+/// Packed terrain vertex size: XYZ u16, RGB u8, and one atlas tile index byte.
 pub const PACKED_VERTEX_STRIDE: usize = 10;
 pub const PACKED_POSITION_COMPONENTS: usize = 3;
 pub const PACKED_POSITION_OFFSET: usize = 0;
@@ -27,6 +27,7 @@ mod tests {
         assert_eq!(PACKED_POSITION_COMPONENTS, 3);
         assert_eq!(PACKED_COLOR_OFFSET, 6);
         assert_eq!(PACKED_COLOR_COMPONENTS, 3);
-        assert_eq!(PACKED_PADDING_OFFSET, 9);
+        assert_eq!(PACKED_ATLAS_TILE_OFFSET, 9);
+        assert_eq!(PACKED_PADDING_OFFSET, PACKED_ATLAS_TILE_OFFSET);
     }
 }

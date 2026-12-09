@@ -552,3 +552,6 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Engine mesh workers use one lazily initialized immutable base-game registry to resolve directional atlas tile indices. Grass top/bottom/side textures are covered by regression tests.
 - Atlas tile metadata is packed into the existing byte-9 slot, preserving the 10-byte JNI/GLES record and existing VBO/GPU budget. Unknown blocks use sentinel 255.
 - This does not yet render terrain textures: GLES terrain shader sampling and alpha-cutout foliage pass remain the next renderer integration milestone.
+
+
+- First CI attempt for terrain atlas metadata (48312969366) stopped at rustfmt-only differences. Formatting has been corrected in a follow-up commit; no compile/test pass is claimed from the failed attempt.
