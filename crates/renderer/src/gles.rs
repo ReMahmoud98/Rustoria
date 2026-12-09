@@ -245,11 +245,14 @@ pub fn create_dropped_item_program() -> Option<[i32; 6]> {
 /// Uploads the fixed 256x256 RGBA8 atlas with nearest-neighbor sampling.
 pub fn create_item_atlas_texture(pixels: *const c_void, byte_len: usize) -> Option<i32> {
     const EXPECTED_BYTES: usize = 256 * 256 * 4;
-    if pixels.is_null() || byte_len != EXPECTED_BYTES { return None; }
+    if pixels.is_null() || byte_len != EXPECTED_BYTES || !clear_gl_errors() { return None; }
     unsafe {
         let mut texture = 0_u32;
         glGenTextures(1, &mut texture);
-        if texture == 0 || glGetError() != GL_NO_ERROR { return None; }
+        if texture == 0 || glGetError() != GL_NO_ERROR {
+            if texture != 0 { glDeleteTextures(1, &texture); }
+            return None;
+        }
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, texture);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
