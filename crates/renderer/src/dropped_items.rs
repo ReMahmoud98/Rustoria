@@ -99,8 +99,7 @@ pub fn build_dropped_item_render_batch(
     instances: &[DroppedItemRenderInstance],
     matrix: &[f32; 16],
 ) -> Option<DroppedItemRenderBatch> {
-    if instances.len() > MAX_DROPPED_ITEM_RECORDS || matrix.iter().any(|value| !value.is_finite())
-    {
+    if instances.len() > MAX_DROPPED_ITEM_RECORDS || matrix.iter().any(|value| !value.is_finite()) {
         return None;
     }
 
@@ -323,12 +322,10 @@ mod tests {
         let batch = build_dropped_item_render_batch(&items, &identity()).unwrap();
         assert_eq!(batch.stats.culled, 1);
         assert!(batch.vertices.is_empty());
-        assert!(
-            build_dropped_item_render_batch(
-                &vec![items[0]; MAX_DROPPED_ITEM_RECORDS + 1],
-                &identity()
-            )
-            .is_none()
-        );
+        assert!(build_dropped_item_render_batch(
+            &vec![items[0]; MAX_DROPPED_ITEM_RECORDS + 1],
+            &identity()
+        )
+        .is_none());
     }
 }
