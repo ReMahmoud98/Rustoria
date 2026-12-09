@@ -28,8 +28,14 @@ pub enum ProjectileSpawnError {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProjectileImpact {
-    Block { position: [i32; 3] },
-    Entity { projectile: ProjectileId, target: EntityId, damage: u16 },
+    Block {
+        position: [i32; 3],
+    },
+    Entity {
+        projectile: ProjectileId,
+        target: EntityId,
+        damage: u16,
+    },
     Expired,
 }
 
@@ -91,21 +97,33 @@ pub struct ProjectileManager {
 }
 
 impl Default for ProjectileManager {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl ProjectileManager {
     pub fn new() -> Self {
-        Self { projectiles: Vec::with_capacity(MAX_LIVE_PROJECTILES), next_id: 1 }
+        Self {
+            projectiles: Vec::with_capacity(MAX_LIVE_PROJECTILES),
+            next_id: 1,
+        }
     }
 
-    pub fn len(&self) -> usize { self.projectiles.len() }
-    pub fn is_empty(&self) -> bool { self.projectiles.is_empty() }
+    pub fn len(&self) -> usize {
+        self.projectiles.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.projectiles.is_empty()
+    }
 
     pub fn snapshots(&self) -> impl ExactSizeIterator<Item = ProjectileSnapshot> + '_ {
         self.projectiles.iter().map(|p| ProjectileSnapshot {
-            id: p.id, position: p.position, velocity: p.velocity,
-            kind: p.definition.kind, owner: p.owner,
+            id: p.id,
+            position: p.position,
+            velocity: p.velocity,
+            kind: p.definition.kind,
+            owner: p.owner,
         })
     }
 
@@ -126,20 +144,30 @@ impl ProjectileManager {
         if !valid_vec(velocity) || velocity.length_squared() > 10_000.0 {
             return Err(ProjectileSpawnError::InvalidVelocity);
         }
-        let definition = registry.projectile(key).ok_or(ProjectileSpawnError::InvalidArchetype)?;
+        let definition = registry
+            .projectile(key)
+            .ok_or(ProjectileSpawnError::InvalidArchetype)?;
         let id = self.next_id;
-        self.next_id = self.next_id.checked_add(1).ok_or(ProjectileSpawnError::InvalidIdSpace)?;
+        self.next_id = self
+            .next_id
+            .checked_add(1)
+            .ok_or(ProjectileSpawnError::InvalidIdSpace)?;
         let projectile = Projectile {
-            id: ProjectileId(id), position, velocity,
+            id: ProjectileId(id),
+            position,
+            velocity,
             definition: ProjectileDefinitionRuntime::from(definition),
-            owner, age_ticks: 0,
+            owner,
+            age_ticks: 0,
         };
         self.projectiles.push(projectile);
         Ok(ProjectileId(id))
     }
 
     pub fn remove(&mut self, id: ProjectileId) -> bool {
-        let Some(index) = self.projectiles.iter().position(|p| p.id == id) else { return false; };
+        let Some(index) = self.projectiles.iter().position(|p| p.id == id) else {
+            return false;
+        };
         self.projectiles.swap_remove(index);
         true
     }
@@ -154,7 +182,9 @@ impl ProjectileManager {
     ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
         let mut report = ProjectileTickReport::default();
         let mut impacts = Vec::new();
-        if !delta_seconds.is_finite() || delta_seconds <= 0.0 { return (report, impacts); }
+        if !delta_seconds.is_finite() || delta_seconds <= 0.0 {
+            return (report, impacts);
+        }
         let mut remaining = delta_seconds.min(MAX_PROJECTILE_CATCH_UP_SECONDS);
         while remaining > 0.0 {
             let dt = remaining.min(PROJECTILE_STEP_SECONDS);
@@ -166,12 +196,24 @@ impl ProjectileManager {
                 p.velocity.y -= 20.0 * p.definition.gravity * dt;
                 let movement = Vec3::new(p.velocity.x * dt, p.velocity.y * dt, p.velocity.z * dt);
                 let distance = movement.length_squared().sqrt();
-                let steps = ((distance / MAX_SWEEP_DISTANCE).ceil() as usize).clamp(1, MAX_SWEEP_STEPS);
-                let step = Vec3::new(movement.x / steps as f32, movement.y / steps as f32, movement.z / steps as f32);
+                let steps =
+                    ((distance / MAX_SWEEP_DISTANCE).ceil() as usize).clamp(1, MAX_SWEEP_STEPS);
+                let step = Vec3::new(
+                    movement.x / steps as f32,
+                    movement.y / steps as f32,
+                    movement.z / steps as f32,
+                );
                 let mut impact = None;
                 for _ in 0..steps {
-                    p.position = Vec3::new(p.position.x + step.x, p.position.y + step.y, p.position.z + step.z);
-                    if !valid_vec(p.position) || p.position.y < 0.0 || p.position.y >= CHUNK_HEIGHT as f32 {
+                    p.position = Vec3::new(
+                        p.position.x + step.x,
+                        p.position.y + step.y,
+                        p.position.z + step.z,
+                    );
+                    if !valid_vec(p.position)
+                        || p.position.y < 0.0
+                        || p.position.y >= CHUNK_HEIGHT as f32
+                    {
                         impact = Some(ProjectileImpact::Expired);
                         break;
                     }
@@ -179,19 +221,32 @@ impl ProjectileManager {
                         impact = Some(ProjectileImpact::Block { position: block });
                         break;
                     }
-                    if let Some(target) = hit_entity(entities, p.position, p.definition.width.max(p.definition.height) * 0.5, p.owner) {
+                    if let Some(target) = hit_entity(
+                        entities,
+                        p.position,
+                        p.definition.width.max(p.definition.height) * 0.5,
+                        p.owner,
+                    ) {
                         let damage = p.definition.damage;
-                        let _ = entities.damage_entity(target, damage.min(u16::from(u8::MAX)) as u8);
-                        impact = Some(ProjectileImpact::Entity { projectile: p.id, target, damage });
+                        let _ =
+                            entities.damage_entity(target, damage.min(u16::from(u8::MAX)) as u8);
+                        impact = Some(ProjectileImpact::Entity {
+                            projectile: p.id,
+                            target,
+                            damage,
+                        });
                         break;
                     }
                 }
                 if let Some(hit) = impact {
                     match hit {
-                        ProjectileImpact::Block { .. } => report.block_hits = report.block_hits.saturating_add(1),
+                        ProjectileImpact::Block { .. } => {
+                            report.block_hits = report.block_hits.saturating_add(1)
+                        }
                         ProjectileImpact::Entity { damage, .. } => {
                             report.entity_hits = report.entity_hits.saturating_add(1);
-                            report.damage_dealt = report.damage_dealt.saturating_add(u32::from(damage));
+                            report.damage_dealt =
+                                report.damage_dealt.saturating_add(u32::from(damage));
                         }
                         ProjectileImpact::Expired => {}
                     }
@@ -215,26 +270,45 @@ impl ProjectileManager {
 }
 
 fn valid_vec(v: Vec3) -> bool {
-    v.x.is_finite() && v.y.is_finite() && v.z.is_finite()
-        && v.x.abs() <= i32::MAX as f32 / 2.0 && v.z.abs() <= i32::MAX as f32 / 2.0
+    v.x.is_finite()
+        && v.y.is_finite()
+        && v.z.is_finite()
+        && v.x.abs() <= i32::MAX as f32 / 2.0
+        && v.z.abs() <= i32::MAX as f32 / 2.0
 }
 
 fn block_at(world: &World, position: Vec3) -> Option<[i32; 3]> {
     let x = position.x.floor() as i32;
     let y = position.y.floor() as i32;
     let z = position.z.floor() as i32;
-    if y < 0 || y >= CHUNK_HEIGHT as i32 { return Some([x, y, z]); }
-    world.get_block(x, y as usize, z).filter(|b| !b.is_air()).map(|_| [x, y, z])
+    if y < 0 || y >= CHUNK_HEIGHT as i32 {
+        return Some([x, y, z]);
+    }
+    world
+        .get_block(x, y as usize, z)
+        .filter(|b| !b.is_air())
+        .map(|_| [x, y, z])
 }
 
-fn hit_entity(entities: &EntityManager, position: Vec3, radius: f32, owner: Option<EntityId>) -> Option<EntityId> {
+fn hit_entity(
+    entities: &EntityManager,
+    position: Vec3,
+    radius: f32,
+    owner: Option<EntityId>,
+) -> Option<EntityId> {
     let r2 = radius.max(0.15).powi(2);
-    entities.snapshots().filter(|e| Some(e.id) != owner).find(|e| {
-        let (w, h) = e.kind.dimensions();
-        let dx = (position.x - e.position.x).abs();
-        let dy = position.y - (e.position.y + h * 0.5);
-        let dz = (position.z - e.position.z).abs();
-        dx <= w * 0.5 + radius && dy.abs() <= h * 0.5 + radius && dz <= w * 0.5 + radius
-            && dx * dx + dy * dy + dz * dz <= (w.max(h) * 0.5 + radius).powi(2).max(r2)
-    }).map(|e| e.id)
+    entities
+        .snapshots()
+        .filter(|e| Some(e.id) != owner)
+        .find(|e| {
+            let (w, h) = e.kind.dimensions();
+            let dx = (position.x - e.position.x).abs();
+            let dy = position.y - (e.position.y + h * 0.5);
+            let dz = (position.z - e.position.z).abs();
+            dx <= w * 0.5 + radius
+                && dy.abs() <= h * 0.5 + radius
+                && dz <= w * 0.5 + radius
+                && dx * dx + dy * dy + dz * dz <= (w.max(h) * 0.5 + radius).powi(2).max(r2)
+        })
+        .map(|e| e.id)
 }
