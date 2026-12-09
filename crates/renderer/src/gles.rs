@@ -22,6 +22,15 @@ const GL_LESS: u32 = 0x0201;
 const GL_DEPTH_TEST: u32 = 0x0B71;
 const GL_COLOR_BUFFER_BIT: u32 = 0x4000;
 const GL_DEPTH_BUFFER_BIT: u32 = 0x0100;
+const GL_TEXTURE_2D: u32 = 0x0DE1;
+const GL_TEXTURE0: u32 = 0x84C0;
+const GL_RGBA: u32 = 0x1908;
+const GL_TEXTURE_MIN_FILTER: u32 = 0x2801;
+const GL_TEXTURE_MAG_FILTER: u32 = 0x2800;
+const GL_TEXTURE_WRAP_S: u32 = 0x2802;
+const GL_TEXTURE_WRAP_T: u32 = 0x2803;
+const GL_NEAREST: i32 = 0x2600;
+const GL_CLAMP_TO_EDGE: i32 = 0x812F;
 
 #[link(name = "GLESv2")]
 extern "C" {
@@ -43,6 +52,12 @@ extern "C" {
     fn glBufferData(target: u32, size: isize, data: *const c_void, usage: u32);
     fn glBufferSubData(target: u32, offset: isize, size: isize, data: *const c_void);
     fn glDeleteBuffers(count: i32, buffers: *const u32);
+    fn glGenTextures(count: i32, textures: *mut u32);
+    fn glBindTexture(target: u32, texture: u32);
+    fn glTexParameteri(target: u32, pname: u32, param: i32);
+    fn glTexImage2D(target: u32, level: i32, internal_format: i32, width: i32, height: i32, border: i32, format: u32, value_type: u32, pixels: *const c_void);
+    fn glDeleteTextures(count: i32, textures: *const u32);
+    fn glActiveTexture(texture: u32);
     fn glGetError() -> u32;
     fn glUseProgram(program: u32);
     fn glUniformMatrix4fv(location: i32, count: i32, transpose: u8, value: *const f32);
@@ -57,6 +72,7 @@ extern "C" {
         pointer: *const c_void,
     );
     fn glUniform2f(location: i32, x: f32, y: f32);
+    fn glUniform1i(location: i32, value: i32);
     fn glDrawArrays(mode: u32, first: i32, count: i32);
     fn glLineWidth(width: f32);
     fn glDepthFunc(function: u32);
@@ -162,11 +178,11 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
 }
 
 /// Compiles the dedicated fixed-point dropped-item program on the active GLES thread.
-pub fn create_dropped_item_program() -> Option<[i32; 5]> {
+pub fn create_dropped_item_program() -> Option<[i32; 6]> {
     unsafe {
         let vertex = compile_shader(GL_VERTEX_SHADER, super::shaders::DROPPED_ITEM_VERTEX_SHADER)?;
         let fragment =
-            match compile_shader(GL_FRAGMENT_SHADER, super::shaders::TERRAIN_FRAGMENT_SHADER) {
+            match compile_shader(GL_FRAGMENT_SHADER, super::shaders::DROPPED_ITEM_FRAGMENT_SHADER) {
                 Some(shader) => shader,
                 None => {
                     glDeleteShader(vertex);
@@ -174,9 +190,10 @@ pub fn create_dropped_item_program() -> Option<[i32; 5]> {
                 }
             };
         let position_name = CString::new(super::shaders::TERRAIN_POSITION_ATTRIBUTE).ok()?;
-        let color_name = CString::new(super::shaders::TERRAIN_COLOR_ATTRIBUTE).ok()?;
+        let uv_name = CString::new(super::shaders::DROPPED_ITEM_UV_ATTRIBUTE).ok()?;
         let matrix_name = CString::new(super::shaders::TERRAIN_MVP_UNIFORM).ok()?;
         let offset_name = CString::new(super::shaders::TERRAIN_CHUNK_OFFSET_UNIFORM).ok()?;
+        let atlas_name = CString::new(super::shaders::DROPPED_ITEM_ATLAS_UNIFORM).ok()?;
         let program = glCreateProgram();
         if program == 0 {
             glDeleteShader(vertex);
@@ -192,8 +209,8 @@ pub fn create_dropped_item_program() -> Option<[i32; 5]> {
         );
         glBindAttribLocation(
             program,
-            super::shaders::TERRAIN_COLOR_ATTRIBUTE_LOCATION,
-            color_name.as_ptr().cast::<i8>(),
+            super::shaders::DROPPED_ITEM_UV_ATTRIBUTE_LOCATION,
+            uv_name.as_ptr().cast::<i8>(),
         );
         glLinkProgram(program);
         glDeleteShader(vertex);
@@ -206,21 +223,51 @@ pub fn create_dropped_item_program() -> Option<[i32; 5]> {
             return None;
         }
         let position = glGetAttribLocation(program, position_name.as_ptr().cast::<i8>());
-        let color = glGetAttribLocation(program, color_name.as_ptr().cast::<i8>());
+        let uv = glGetAttribLocation(program, uv_name.as_ptr().cast::<i8>());
         let matrix = glGetUniformLocation(program, matrix_name.as_ptr().cast::<i8>());
         let offset = glGetUniformLocation(program, offset_name.as_ptr().cast::<i8>());
-        if position < 0 || color < 0 || matrix < 0 || offset < 0 {
+        let atlas = glGetUniformLocation(program, atlas_name.as_ptr().cast::<i8>());
+        if position < 0 || uv < 0 || matrix < 0 || offset < 0 || atlas < 0 {
             glDeleteProgram(program);
             return None;
         }
         Some([
             i32::try_from(program).ok()?,
             position,
-            color,
+            uv,
             matrix,
             offset,
+            atlas,
         ])
     }
+}
+
+/// Uploads the fixed 256x256 RGBA8 atlas with nearest-neighbor sampling.
+pub fn create_item_atlas_texture(pixels: *const c_void, byte_len: usize) -> Option<i32> {
+    const EXPECTED_BYTES: usize = 256 * 256 * 4;
+    if pixels.is_null() || byte_len != EXPECTED_BYTES { return None; }
+    unsafe {
+        let mut texture = 0_u32;
+        glGenTextures(1, &mut texture);
+        if texture == 0 || glGetError() != GL_NO_ERROR { return None; }
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA as i32, 256, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        let uploaded = glGetError() == GL_NO_ERROR;
+        glBindTexture(GL_TEXTURE_2D, 0);
+        if !uploaded || glGetError() != GL_NO_ERROR { glDeleteTextures(1, &texture); return None; }
+        i32::try_from(texture).ok()
+    }
+}
+
+/// Deletes an atlas texture on its owning GLES context thread.
+pub fn delete_item_atlas_texture(texture: i32) -> bool {
+    if texture <= 0 { return false; }
+    unsafe { let name = texture as u32; glDeleteTextures(1, &name); glGetError() == GL_NO_ERROR }
 }
 
 /// Deletes a linked terrain program on the current GLES context thread.
@@ -457,9 +504,11 @@ pub fn draw_terrain_commands(
 pub fn draw_dropped_item_ranges(
     program: i32,
     position_location: i32,
-    color_location: i32,
+    uv_location: i32,
     matrix_location: i32,
     chunk_offset_location: i32,
+    sampler_location: i32,
+    atlas_texture: i32,
     matrix: &[f32; 16],
     vertex_buffer: i32,
     vertex_count: usize,
@@ -469,9 +518,11 @@ pub fn draw_dropped_item_ranges(
     const RANGE_BYTES: usize = 12;
     if program <= 0
         || position_location < 0
-        || color_location < 0
+        || uv_location < 0
         || matrix_location < 0
         || chunk_offset_location < 0
+        || sampler_location < 0
+        || atlas_texture <= 0
         || vertex_buffer <= 0
         || vertex_count > crate::MAX_DROPPED_ITEM_VERTICES
         || range_count > crate::MAX_DROPPED_ITEM_RECORDS
@@ -498,9 +549,12 @@ pub fn draw_dropped_item_ranges(
     unsafe {
         glUseProgram(program as u32);
         glUniformMatrix4fv(matrix_location, 1, 0, matrix.as_ptr());
+        glUniform1i(sampler_location, 0);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, atlas_texture as u32);
         glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer as u32);
         glEnableVertexAttribArray(position_location as u32);
-        glEnableVertexAttribArray(color_location as u32);
+        glEnableVertexAttribArray(uv_location as u32);
         glVertexAttribPointer(
             position_location as u32,
             crate::PACKED_POSITION_COMPONENTS as i32,
@@ -510,12 +564,12 @@ pub fn draw_dropped_item_ranges(
             crate::PACKED_POSITION_OFFSET as *const c_void,
         );
         glVertexAttribPointer(
-            color_location as u32,
-            crate::PACKED_COLOR_COMPONENTS as i32,
-            GL_UNSIGNED_BYTE,
+            uv_location as u32,
+            crate::DROPPED_ITEM_UV_COMPONENTS as i32,
+            GL_UNSIGNED_SHORT,
             1,
             crate::PACKED_VERTEX_STRIDE as i32,
-            crate::PACKED_COLOR_OFFSET as *const c_void,
+            crate::DROPPED_ITEM_UV_OFFSET as *const c_void,
         );
         for record in ranges[..range_count * RANGE_BYTES].chunks_exact(RANGE_BYTES) {
             let chunk_x = i32::from_ne_bytes(record[0..4].try_into().ok()?);
@@ -526,8 +580,9 @@ pub fn draw_dropped_item_ranges(
             glDrawArrays(GL_TRIANGLES, first, count);
         }
         glDisableVertexAttribArray(position_location as u32);
-        glDisableVertexAttribArray(color_location as u32);
+        glDisableVertexAttribArray(uv_location as u32);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindTexture(GL_TEXTURE_2D, 0);
     }
     Some(range_count)
 }
