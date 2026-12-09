@@ -499,3 +499,13 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - CI run 48282082530 completed successfully for UI commit 8a9999736a8a1141f7adc15b97ee52c6b8b3b511: Rust tests passed, Android JVM unit tests passed, and ARMv7/x86_64 native ABI checks passed.
 - The Android ARMv7 smoke APK job was skipped by the workflow configuration; this run does not prove APK packaging, emulator rendering, or physical-device behavior.
 - The earlier rustfmt-only failure on run 48281637577 was corrected; the corrected code path subsequently passed run 48281844544, and the final UI wiring passed run 48282082530.
+
+## Rust-owned inventory tap selection — 2026-12-09
+
+- Moved the inventory panel's two-tap selection state machine into `crates/engine/src/ui_presentation.rs`.
+- Rust now decides whether a tap selects a source slot, activates a swap, or requests the existing same-slot half-stack split operation.
+- `NativeTerrainSession` owns the pending selection and exposes bounded tap/clear/read operations through JNI.
+- Android forwards slot taps and reads the selected slot for highlighting; it no longer stores the authoritative selection or decides swap-versus-split behavior.
+- Long-press-to-crafting and drag/drop continue to use their existing Rust mutation APIs.
+- Regression tests cover selection, different-slot activation, same-slot activation, invalid slot handling, and explicit clearing.
+- Validation of the complete change set is pending; no CI or device result is claimed here.
