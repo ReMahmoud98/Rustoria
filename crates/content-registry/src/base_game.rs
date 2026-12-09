@@ -11,6 +11,8 @@ use crate::items::{
 };
 use crate::materials::{register_base_materials, AtlasRegion, BlockFace, MaterialRegistry};
 use crate::BlockRegistry;
+use crate::dimensions::{register_base_game_dimensions, DimensionRegistry};
+use crate::entities::{register_base_game_entities, EntityRegistry};
 use crate::ContentKey;
 use rustoria_world::Block;
 
@@ -335,6 +337,8 @@ pub struct BaseGameContent {
     pub blocks: BlockRegistry,
     pub materials: MaterialRegistry,
     pub items: ItemRegistry,
+    pub entities: EntityRegistry,
+    pub dimensions: DimensionRegistry,
 }
 
 impl BaseGameContent {
@@ -355,6 +359,13 @@ impl BaseGameContent {
             );
         }
 
+        let mut entities = EntityRegistry::new();
+        register_base_game_entities(&mut entities)
+            .expect("compiled-in base-game entity definitions must be valid");
+        let mut dimensions = DimensionRegistry::new();
+        register_base_game_dimensions(&mut dimensions)
+            .expect("compiled-in base-game dimensions must be valid");
+
         let blocks = BlockRegistry::new();
         for (_, item) in items.items() {
             if let Some(block_key) = item.block_key.as_ref() {
@@ -368,6 +379,8 @@ impl BaseGameContent {
             blocks,
             materials,
             items,
+            entities,
+            dimensions,
         }
     }
 
@@ -544,7 +557,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 7;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 8;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -569,6 +582,68 @@ impl BaseGameContent {
             hash.write_u8(u8::from(definition.solid));
             hash.write_u8(u8::from(definition.opaque));
             hash.write_u8(definition.luminance);
+        }
+
+        for (key, definition) in self.entities.entities() {
+            hash.write_u8(9);
+            hash.write_key(key);
+            hash.write_u8(match definition.class {
+                crate::entities::EntityClass::Passive => 1,
+                crate::entities::EntityClass::Neutral => 2,
+                crate::entities::EntityClass::Hostile => 3,
+                crate::entities::EntityClass::Boss => 4,
+                crate::entities::EntityClass::Villager => 5,
+                crate::entities::EntityClass::Utility => 6,
+            });
+            hash.write_u8(match definition.spawn_group {
+                crate::entities::SpawnGroup::Animal => 1,
+                crate::entities::SpawnGroup::Monster => 2,
+                crate::entities::SpawnGroup::Ambient => 3,
+                crate::entities::SpawnGroup::Water => 4,
+                crate::entities::SpawnGroup::Structure => 5,
+                crate::entities::SpawnGroup::None => 6,
+            });
+            hash.write_u32(definition.width.to_bits());
+            hash.write_u32(definition.height.to_bits());
+            hash.write_u16(definition.max_health);
+            hash.write_u32(definition.movement_speed.to_bits());
+            hash.write_u16(definition.attack_damage);
+        }
+        for (key, definition) in self.entities.projectiles() {
+            hash.write_u8(10);
+            hash.write_key(key);
+            hash.write_u8(match definition.kind {
+                crate::entities::ProjectileKind::Arrow => 1,
+                crate::entities::ProjectileKind::Snowball => 2,
+                crate::entities::ProjectileKind::Egg => 3,
+                crate::entities::ProjectileKind::Fireball => 4,
+                crate::entities::ProjectileKind::SmallFireball => 5,
+                crate::entities::ProjectileKind::SplashPotion => 6,
+                crate::entities::ProjectileKind::ExperienceBottle => 7,
+                crate::entities::ProjectileKind::EnderPearl => 8,
+                crate::entities::ProjectileKind::FishingBobber => 9,
+                crate::entities::ProjectileKind::WitherSkull => 10,
+            });
+            hash.write_u32(definition.width.to_bits());
+            hash.write_u32(definition.height.to_bits());
+            hash.write_u16(definition.base_damage);
+            hash.write_u16(definition.gravity_milli);
+            hash.write_u16(definition.lifetime_ticks);
+        }
+        for (key, definition) in self.dimensions.entries() {
+            hash.write_u8(11);
+            hash.write_key(key);
+            hash.write_u8(match definition.id {
+                crate::dimensions::DimensionId::Overworld => 0,
+                crate::dimensions::DimensionId::Nether => 1,
+                crate::dimensions::DimensionId::End => 2,
+            });
+            hash.write_u32(definition.coordinate_scale_milli);
+            hash.write_u16(definition.ambient_light_milli);
+            hash.write_u8(u8::from(definition.has_skylight));
+            hash.write_u8(u8::from(definition.beds_work));
+            hash.write_u8(u8::from(definition.natural_respawn));
+            hash.write_u8(u8::from(definition.ceiling));
         }
 
         for (key, region) in self.materials.textures() {

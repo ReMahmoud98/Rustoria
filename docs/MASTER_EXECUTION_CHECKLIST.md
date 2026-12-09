@@ -1018,3 +1018,18 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 
 - [x] CI run [48316367042](https://github.com/ReMahmoud98/Rustoria/actions/runs/48316367042) passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks for the terrain atlas shader/JNI integration.
 - [ ] Android ARMv7 smoke APK packaging was skipped by the workflow; GLES shader execution, emulator visuals, and physical-device visuals remain unverified.
+
+
+## Built-in creature, projectile, and dimension catalogue (2026-12-09)
+
+- [x] Added stable-key entity definitions for the initial 1.10.2-era catalogue: passive/neutral/hostile creatures, bosses, villagers, utility golems, and ambient/water/structure spawn groups.
+- [x] Added bounded projectile definitions for arrows, snowballs, eggs, fireballs, splash potions, experience bottles, ender pearls, fishing bobbers, and wither skulls.
+- [x] Added explicit Overworld, Nether, and End dimension rules (coordinate scale, ambient light, skylight, beds, natural respawn, ceiling).
+- [x] Integrated entity/projectile/dimension registries into BaseGameContent; bumped the content fingerprint schema to version 8 and hash all newly registered gameplay properties.
+- [ ] Extend the live EntityManager from cow/sheep/zombie to registry-driven per-archetype AI, spawning, combat, drops, and save tags. Existing entity save version 1 must be migrated compatibly; never reuse tags.
+- [ ] Add projectile simulation/collision/impact and wire item/weapon actions to it.
+- [ ] Connect dimension definitions to per-dimension terrain generation, persisted dimension identity, portal travel, and separate Nether/End terrain/structures.
+- [ ] Expand blocks/ores/resources, item recipes/tools/armor/food, village structures/trades, and mob-specific loot with save-compatible stable keys.
+- [ ] Add original/licensed entity models, textures, animations, and sounds; do not copy Minecraft assets.
+
+**Scope note:** this increment registers content data only. The new entries are not yet fully simulated or rendered; the current live entity simulation remains limited to cow, sheep, and zombie. Nether/End metadata exists, but separate playable dimensions and portals are not complete.

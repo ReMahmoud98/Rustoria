@@ -6,6 +6,8 @@ use rustoria_world::Block;
 use std::collections::BTreeMap;
 
 pub mod base_game;
+pub mod dimensions;
+pub mod entities;
 pub mod items;
 pub mod materials;
 pub mod stable_chunk;
@@ -14,6 +16,14 @@ pub mod stable_inventory;
 pub use base_game::{
     register_base_game_items, BaseGameContent, BlockFaceAtlasMaterial, ContentFingerprint,
     BASE_GAME_CONTENT_VERSION,
+};
+pub use dimensions::{
+    register_base_game_dimensions, DimensionDefinition, DimensionId, DimensionRegistry,
+    DimensionRegistryError,
+};
+pub use entities::{
+    register_base_game_entities, EntityClass, EntityDefinition, EntityRegistry,
+    EntityRegistryError, ProjectileDefinition, ProjectileKind, SpawnGroup,
 };
 
 /// IDs at and above this boundary are reserved for decoding legacy external-content saves only.
