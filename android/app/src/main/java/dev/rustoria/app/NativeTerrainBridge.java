@@ -437,6 +437,20 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     /** Returns [x, y, z, yawDegrees, pitchDegrees] from the authoritative Rust session. */
+    /**
+     * Returns Rust-owned dropped-item render records. Each little-endian
+     * 24-byte record contains id(u64), presentation index(u16), count(u16),
+     * and world position (x/y/z f32). The returned array is bounded to 48 items.
+     */
+    public synchronized byte[] droppedItemRenderSnapshot() {
+        requireOwnerThread();
+        byte[] snapshot = nativeDroppedItemRenderSnapshot(requireHandle());
+        if (snapshot == null || snapshot.length % 24 != 0 || snapshot.length > 48 * 24) {
+            throw new IllegalStateException("Rust dropped-item render snapshot is invalid");
+        }
+        return snapshot;
+    }
+
     public synchronized float[] playerPose() {
         requireOwnerThread();
         float[] pose = nativePlayerPose(requireHandle());
@@ -732,6 +746,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native void nativeDestroy(long handle);
     private static native boolean nativeSetPlayerViewRotation(long handle, float yawDegrees, float pitchDegrees);
     private static native float[] nativePlayerPose(long handle);
+    private static native byte[] nativeDroppedItemRenderSnapshot(long handle);
     private static native float[] nativePlayerViewDirection(long handle);
     private static native boolean nativeStepPlayerMovement(long handle, float strafe, float forward,
             boolean jump, float deltaSeconds);
