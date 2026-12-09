@@ -749,8 +749,8 @@ impl EntityManager {
         {
             return Ok(None);
         }
-        let kind = EntityKind::from_content_key(key.as_str())
-            .ok_or(EntitySpawnError::UnknownArchetype)?;
+        let kind =
+            EntityKind::from_content_key(key.as_str()).ok_or(EntitySpawnError::UnknownArchetype)?;
         if self.entities.iter().any(|entity| {
             entity.kind == kind
                 && (entity.position.x - position.x).powi(2)
@@ -911,9 +911,15 @@ impl EntityManager {
 
     /// Assigns or clears a transient steering destination for a villager.
     pub fn set_villager_navigation_target(&mut self, id: EntityId, target: Option<Vec3>) -> bool {
-        if target.is_some_and(|position| !valid_position(position)) { return false; }
-        let Some(entity) = self.entities.iter_mut().find(|entity| entity.id == id) else { return false; };
-        if entity.kind != EntityKind::Villager { return false; }
+        if target.is_some_and(|position| !valid_position(position)) {
+            return false;
+        }
+        let Some(entity) = self.entities.iter_mut().find(|entity| entity.id == id) else {
+            return false;
+        };
+        if entity.kind != EntityKind::Villager {
+            return false;
+        }
         entity.navigation_target = target;
         true
     }
@@ -1091,9 +1097,15 @@ fn tick_entity(
             let tx = target.x - entity.position.x;
             let tz = target.z - entity.position.z;
             let distance = (tx * tx + tz * tz).sqrt();
-            if distance > 0.65 { desired = [tx / distance, tz / distance]; entity.yaw = tx.atan2(tz); }
-            else { desired = [0.0, 0.0]; }
-        } else { desired = [0.0, 0.0]; }
+            if distance > 0.65 {
+                desired = [tx / distance, tz / distance];
+                entity.yaw = tx.atan2(tz);
+            } else {
+                desired = [0.0, 0.0];
+            }
+        } else {
+            desired = [0.0, 0.0];
+        }
     } else if entity.hostile && distance_squared <= HOSTILE_NOTICE_DISTANCE.powi(2) {
         let distance = distance_squared.sqrt().max(0.001);
         desired = [dx / distance, dz / distance];
