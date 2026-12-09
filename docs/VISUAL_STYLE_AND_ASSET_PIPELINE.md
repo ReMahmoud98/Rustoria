@@ -43,3 +43,10 @@ Rustoria aims for the readable, low-resolution visual language of classic voxel 
 ## Acceptance
 
 A visual milestone is accepted only when a playable world shows at least grass, dirt, stone, sky, first-person camera, block selection outline, hotbar, and working block placement/mining, with original assets and stable rendering on ARMv7.
+
+## Procedural bootstrap atlas (2026-12-09)
+
+- The Rust content registry now emits a deterministic 256×256 RGBA8 bootstrap atlas from the stable texture manifest. Tiles are 16×16 with nearest-neighbor intent; transparent pixels are generated for foliage and sprite-like items.
+- These procedural patterns are original Rustoria source and allow the renderer pipeline to be developed without borrowing third-party artwork. They are not yet the final approved art set.
+- The final asset pipeline must still retain editable/source pixel assets and provenance metadata. Once reviewed art replaces a procedural tile, preserve the stable texture key and manifest slot so save/content identity is not coupled to file names.
+- GLES2 upload, UV attributes, atlas sampling, and device visual acceptance are still pending.
