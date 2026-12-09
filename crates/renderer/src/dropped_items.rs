@@ -381,7 +381,26 @@ mod tests {
         assert_eq!(batch.vertices.len(), DROPPED_ITEM_VERTICES_PER_STACK * PACKED_VERTEX_STRIDE);
         let first_uv = &batch.vertices[DROPPED_ITEM_UV_OFFSET..DROPPED_ITEM_UV_OFFSET + 4];
         assert_eq!(u16::from_ne_bytes(first_uv[0..2].try_into().unwrap()), (0.125_f32 * 65535.0).round() as u16);
-        assert_eq!(u16::from_ne_bytes(first_uv[2..4].try_into().unwrap()), (0.25_f32 * 65535.0).round() as u16);
+        assert_eq!(u16::from_ne_bytes(first_uv[2..4].try_into().unwrap()), (0.5_f32 * 65535.0).round() as u16);
+    }
+
+    #[test]
+    fn each_cube_face_maps_its_own_two_axes_to_the_complete_tile() {
+        let corners = [
+            [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],
+            [1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0],
+            [0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0],
+            [1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1],
+            [0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0],
+            [0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1],
+        ];
+        for face in 0..6 {
+            let mapped: Vec<_> = corners[face * 4..face * 4 + 4]
+                .iter()
+                .map(|corner| face_uv_corner(face, *corner))
+                .collect();
+            assert_eq!(mapped, vec![3, 2, 1, 0], "face {face} UV orientation");
+        }
     }
 
     #[test]
