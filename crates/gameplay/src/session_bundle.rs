@@ -182,6 +182,33 @@ mod tests {
         );
     }
     #[test]
+    fn legacy_v1_session_bundle_restores_player_and_entity_payloads() {
+        let player = b"legacy-player";
+        let entities = EntityManager::new(7).encode_save().unwrap();
+        let mut bytes = Vec::new();
+        bytes.extend_from_slice(&MAGIC);
+        bytes.extend_from_slice(&VERSION_V1.to_le_bytes());
+        bytes.extend_from_slice(&0_u16.to_le_bytes());
+        bytes.extend_from_slice(&(player.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(&(entities.len() as u32).to_le_bytes());
+        bytes.extend_from_slice(player);
+        bytes.extend_from_slice(&entities);
+        let digest = digest64(&bytes);
+        bytes.extend_from_slice(&digest.to_le_bytes());
+
+        let (restored_player, restored_entities, restored_drops) =
+            decode_session_bundle(&bytes).unwrap();
+        assert_eq!(restored_player, player);
+        assert_eq!(
+            EntityManager::decode_save(&restored_entities.unwrap())
+                .unwrap()
+                .len(),
+            0
+        );
+        assert!(restored_drops.is_none());
+    }
+
+    #[test]
     fn legacy_player_only_payload_remains_readable() {
         assert_eq!(
             decode_session_bundle(b"legacy-player").unwrap(),
