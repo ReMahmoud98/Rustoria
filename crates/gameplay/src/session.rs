@@ -197,7 +197,11 @@ impl GameSession {
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
         let (player_bytes, entity_bytes, dropped_item_bytes) =
             decode_session_bundle(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
-        let restored_dropped_items = dropped_item_bytes.as_deref().map(DroppedItemManager::decode_save).transpose().map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?;
+        let restored_dropped_items = dropped_item_bytes
+            .as_deref()
+            .map(DroppedItemManager::decode_save)
+            .transpose()
+            .map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?;
         let restored_entities = entity_bytes
             .as_deref()
             .map(EntityManager::decode_save)
@@ -412,8 +416,8 @@ impl GameSession {
                     continue;
                 }
                 let range = u64::from(drop.max_count - drop.min_count + 1);
-                let count = drop.min_count
-                    + (entity_drop_roll(id.0, drop.item.as_str(), 1) % range) as u16;
+                let count =
+                    drop.min_count + (entity_drop_roll(id.0, drop.item.as_str(), 1) % range) as u16;
                 let max_stack = items
                     .item(&drop.item)
                     .ok_or(ItemRegistryError::InvalidEntityDrop)?
