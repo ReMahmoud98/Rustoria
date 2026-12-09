@@ -484,7 +484,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     /** Returns [x, y, z, yawDegrees, pitchDegrees] from the authoritative Rust session. */
     /**
      * Returns Rust-owned dropped-item render records. Each little-endian
-     * 24-byte record contains id(u64), presentation index(u16), count(u16),
+     * 28-byte little-endian record contains id(u64), presentation index(u16), count(u16),
      * world position (x/y/z f32), and age ticks (u32). The returned array is bounded to 48 items.
      */
     public synchronized byte[] droppedItemRenderSnapshot() {
