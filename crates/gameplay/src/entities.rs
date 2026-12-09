@@ -92,7 +92,7 @@ impl EntityKind {
         match self {
             Self::Bat => 0.7, Self::Blaze => 0.23, Self::CaveSpider => 0.3,
             Self::Chicken => 0.25, Self::Cow => 1.05, Self::Creeper => 0.25,
-            Self::Donkey | Self::Horse | Self::Mule => 0.225,
+            Self::Donkey | Self::Horse | Self::Mule | Self::ZombieHorse => 0.225,
             Self::ElderGuardian | Self::EnderDragon | Self::Wither => 0.4,
             Self::Enderman => 0.3, Self::Endermite | Self::Silverfish => 0.25,
             Self::Ghast => 0.1, Self::Giant => 0.5, Self::Guardian => 0.5,
@@ -121,7 +121,7 @@ impl EntityKind {
             Self::Shulker => (1.0,1.0), Self::SnowGolem => (0.7,1.9),
             Self::Skeleton | Self::Stray => (0.6,1.99), Self::Spider => (1.4,0.9),
             Self::Squid => (0.8,0.8), Self::Villager => (0.6,1.8),
-            Self::Witch => (0.6,1.95), Self::Wolf => (0.6,0.85),
+            Self::Witch => (0.6,1.95), Self::Wolf => (0.6,0.85), Self::Wither => (0.9,3.5),
         }
     }
 
