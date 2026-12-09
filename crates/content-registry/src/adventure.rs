@@ -54,19 +54,36 @@ pub struct BossEncounterDefinition {
     pub ability_keys: Vec<ContentKey>,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MonsterEncounterDefinition {
+    pub key: ContentKey,
+    pub entity_key: ContentKey,
+    pub structure_key: ContentKey,
+    pub tier: AdventureTier,
+    pub min_group_size: u8,
+    pub max_group_size: u8,
+    pub health_multiplier_permille: u16,
+    pub damage_multiplier_permille: u16,
+    pub spawn_weight_permille: u16,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AdventureRegistryError {
     DuplicateStructure,
     DuplicateBoss,
+    DuplicateMonsterEncounter,
     InvalidStructure,
     InvalidBoss,
+    InvalidMonsterEncounter,
     UnknownArena,
+    UnknownStructure,
 }
 
 #[derive(Default)]
 pub struct AdventureRegistry {
     structures: BTreeMap<ContentKey, StructureDefinition>,
     bosses: BTreeMap<ContentKey, BossEncounterDefinition>,
+    monster_encounters: BTreeMap<ContentKey, MonsterEncounterDefinition>,
 }
 
 impl AdventureRegistry {
@@ -121,6 +138,30 @@ impl AdventureRegistry {
         Ok(())
     }
 
+    pub fn register_monster_encounter(
+        &mut self,
+        definition: MonsterEncounterDefinition,
+    ) -> Result<(), AdventureRegistryError> {
+        if !self.structures.contains_key(&definition.structure_key) {
+            return Err(AdventureRegistryError::UnknownStructure);
+        }
+        if definition.min_group_size == 0
+            || definition.max_group_size < definition.min_group_size
+            || definition.max_group_size > 32
+            || !(250..=10_000).contains(&definition.health_multiplier_permille)
+            || !(250..=10_000).contains(&definition.damage_multiplier_permille)
+            || definition.spawn_weight_permille > 1_000
+        {
+            return Err(AdventureRegistryError::InvalidMonsterEncounter);
+        }
+        if self.monster_encounters.contains_key(&definition.key) {
+            return Err(AdventureRegistryError::DuplicateMonsterEncounter);
+        }
+        self.monster_encounters
+            .insert(definition.key.clone(), definition);
+        Ok(())
+    }
+
     pub fn structure(&self, key: &ContentKey) -> Option<&StructureDefinition> {
         self.structures.get(key)
     }
@@ -137,6 +178,10 @@ impl AdventureRegistry {
         self.bosses.values()
     }
 
+    pub fn monster_encounters(&self) -> impl Iterator<Item = &MonsterEncounterDefinition> {
+        self.monster_encounters.values()
+    }
+
     pub fn structures_at_tier(
         &self,
         tier: AdventureTier,
@@ -151,6 +196,19 @@ impl AdventureRegistry {
         tier: AdventureTier,
     ) -> impl Iterator<Item = &BossEncounterDefinition> {
         self.bosses.values().filter(move |entry| entry.tier == tier)
+    }
+
+    pub fn monster_encounters_at_tier(
+        &self,
+        tier: AdventureTier,
+    ) -> impl Iterator<Item = &MonsterEncounterDefinition> {
+        self.monster_encounters
+            .values()
+            .filter(move |entry| entry.tier == tier)
+    }
+
+    pub fn monster_encounter_count(&self) -> usize {
+        self.monster_encounters.len()
     }
 
     pub fn structure_count(&self) -> usize {
@@ -339,6 +397,34 @@ pub fn base_game_adventure_registry() -> AdventureRegistry {
             })
             .expect("built-in boss encounters must be valid");
     }
+    let monster_encounters = [
+        ("camp_zombies", "zombie", "abandoned_camp", I, 1, 3, 1_000, 1_000, 220),
+        ("mine_spiders", "cave_spider", "shallow_mine", I, 2, 4, 900, 900, 180),
+        ("tower_skeletons", "skeleton", "ruined_tower", II, 2, 4, 1_100, 1_000, 140),
+        ("temple_guardians", "guardian", "desert_temple", II, 2, 3, 1_500, 1_250, 90),
+        ("crypt_husks", "husk", "ancient_crypt", II, 3, 5, 1_200, 1_100, 110),
+        ("fortress_blazes", "blaze", "mountain_fortress", III, 2, 4, 1_600, 1_400, 65),
+        ("keep_wither_skeletons", "skeleton", "obsidian_keep", III, 3, 5, 1_800, 1_600, 55),
+        ("end_sentinels", "enderman", "end_sanctum", IV, 2, 3, 2_200, 1_800, 35),
+    ];
+    for (name, entity, structure, tier, min_group, max_group, health, damage, weight) in
+        monster_encounters
+    {
+        registry
+            .register_monster_encounter(MonsterEncounterDefinition {
+                key: key(name),
+                entity_key: key(entity),
+                structure_key: key(structure),
+                tier,
+                min_group_size: min_group,
+                max_group_size: max_group,
+                health_multiplier_permille: health,
+                damage_multiplier_permille: damage,
+                spawn_weight_permille: weight,
+            })
+            .expect("built-in monster encounter definitions must be valid");
+    }
+
     registry
 }
 
@@ -374,7 +460,18 @@ mod tests {
     fn boss_encounters_have_progressive_phases_stats_and_rewards() {
         let registry = base_game_adventure_registry();
         assert_eq!(registry.boss_count(), 4);
+        assert_eq!(registry.monster_encounter_count(), 8);
         assert!(registry.bosses_at_tier(AdventureTier::IV).count() >= 1);
+        for tier in [AdventureTier::I, AdventureTier::II, AdventureTier::III, AdventureTier::IV] {
+            assert!(registry.monster_encounters_at_tier(tier).next().is_some());
+        }
+        assert!(registry.monster_encounters().all(|encounter| {
+            encounter.min_group_size > 0
+                && encounter.max_group_size >= encounter.min_group_size
+                && encounter.max_group_size <= 32
+                && encounter.health_multiplier_permille >= 900
+                && registry.structure(&encounter.structure_key).is_some()
+        }));
         assert!(registry.bosses().all(|boss| {
             boss.phase_count >= 2
                 && boss.health_multiplier_permille >= 1_000
