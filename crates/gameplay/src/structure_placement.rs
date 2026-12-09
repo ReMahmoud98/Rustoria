@@ -8,14 +8,12 @@
 use std::collections::BTreeMap;
 
 use crate::{GameplayWorldAccess, GameplayWorldEditError};
-use rustoria_world::{
-    Block, BlockEditOutcome, ChunkPosition, CHUNK_HEIGHT, CHUNK_WIDTH,
-};
+use rustoria_world::{Block, BlockEditOutcome, ChunkPosition, CHUNK_HEIGHT, CHUNK_WIDTH};
 use rustoria_content_registry::villages::{
     Profession, VillageBiome, VillageRegistry, VillagerAppearance,
 };
 use rustoria_content_registry::{AdventureRegistry, ContentKey, StructureEnvironment};
-use rustoria_world::{Block, CHUNK_HEIGHT};
+
 use std::collections::BTreeMap;
 
 pub const STRUCTURE_REGION_BLOCKS: i64 = 128;
@@ -372,8 +370,7 @@ pub fn stamp_village_plan(
         for y in ground + 1..=ground + 3 {
             for x in building.origin_x..=x_end {
                 let door_opening = x == center_x && y <= ground + 2;
-                let side_window = y == ground + 2
-                    && (x == building.origin_x + 2 || x == x_end - 2);
+                let side_window = y == ground + 2 && (x == building.origin_x + 2 || x == x_end - 2);
                 if !door_opening && !side_window {
                     push_village_edit(&mut edits, x, y, building.origin_z, Block::OAK_LOG)?;
                     push_village_edit(&mut edits, x, y, z_end, Block::OAK_LOG)?;
@@ -416,15 +413,16 @@ pub fn stamp_village_plan(
     }
     let mut prepared = Vec::with_capacity(edits.len());
     for ((x, y, z), block) in edits {
-        let previous = world
-            .world()
-            .get_block(x, y, z)
-            .ok_or_else(|| VillageStampError::MissingChunk {
-                position: ChunkPosition {
-                    x: x.div_euclid(CHUNK_WIDTH as i32),
-                    z: z.div_euclid(CHUNK_WIDTH as i32),
-                },
-            })?;
+        let previous =
+            world
+                .world()
+                .get_block(x, y, z)
+                .ok_or_else(|| VillageStampError::MissingChunk {
+                    position: ChunkPosition {
+                        x: x.div_euclid(CHUNK_WIDTH as i32),
+                        z: z.div_euclid(CHUNK_WIDTH as i32),
+                    },
+                })?;
         if y > plan.ground_y as usize && !previous.is_air() {
             return Err(VillageStampError::SiteObstructed);
         }
@@ -445,14 +443,10 @@ pub fn stamp_village_plan(
             }
             Ok(BlockEditOutcome::Unchanged { .. }) => report.unchanged_blocks += 1,
             Err(error) => {
-                for (rollback_x, rollback_y, rollback_z, rollback_block) in applied.into_iter().rev()
+                for (rollback_x, rollback_y, rollback_z, rollback_block) in
+                    applied.into_iter().rev()
                 {
-                    let _ = world.edit_block(
-                        rollback_x,
-                        rollback_y,
-                        rollback_z,
-                        rollback_block,
-                    );
+                    let _ = world.edit_block(rollback_x, rollback_y, rollback_z, rollback_block);
                 }
                 return Err(VillageStampError::Edit(error));
             }
@@ -688,10 +682,7 @@ mod village_plan_tests {
             world.get_block(first.origin_x as i32, 68, first.origin_z as i32),
             Some(Block::STONE)
         );
-        assert_eq!(
-            world.get_block(66, 65, 64),
-            Some(Block::STONE)
-        );
+        assert_eq!(world.get_block(66, 65, 64), Some(Block::STONE));
     }
 
     #[test]
