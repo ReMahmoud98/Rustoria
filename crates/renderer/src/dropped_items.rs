@@ -136,11 +136,18 @@ pub fn build_dropped_item_render_batch_with_uvs(
             continue;
         }
 
-        let Some(item_uvs) = atlas_uvs.get(usize::from(item.presentation_index)).and_then(|uvs| *uvs) else {
+        let Some(item_uvs) = atlas_uvs
+            .get(usize::from(item.presentation_index))
+            .and_then(|uvs| *uvs)
+        else {
             stats.invalid += 1;
             continue;
         };
-        if item_uvs.iter().flatten().any(|value| !value.is_finite() || !(0.0..=1.0).contains(value)) {
+        if item_uvs
+            .iter()
+            .flatten()
+            .any(|value| !value.is_finite() || !(0.0..=1.0).contains(value))
+        {
             stats.invalid += 1;
             continue;
         }
@@ -232,12 +239,12 @@ pub fn build_dropped_item_render_batch_with_uvs(
 /// Maps each cube vertex to the correct 2D orientation for its face.
 fn face_uv_corner(face_index: usize, corner: [u8; 3]) -> usize {
     let (horizontal, vertical) = match face_index {
-        0 => (corner[0], corner[1]),       // front: X/Y
-        1 => (1 - corner[0], corner[1]),   // back: mirrored X/Y
-        2 => (corner[2], corner[1]),       // left: Z/Y
-        3 => (1 - corner[2], corner[1]),   // right: mirrored Z/Y
-        4 => (corner[0], 1 - corner[2]),   // top: X/Z
-        5 => (corner[0], corner[2]),       // bottom: X/Z
+        0 => (corner[0], corner[1]),     // front: X/Y
+        1 => (1 - corner[0], corner[1]), // back: mirrored X/Y
+        2 => (corner[2], corner[1]),     // left: Z/Y
+        3 => (1 - corner[2], corner[1]), // right: mirrored Z/Y
+        4 => (corner[0], 1 - corner[2]), // top: X/Z
+        5 => (corner[0], corner[2]),     // bottom: X/Z
         _ => return 0,
     };
     match (horizontal, vertical) {
@@ -376,23 +383,57 @@ mod tests {
     fn atlas_uvs_are_packed_into_the_existing_ten_byte_vertex_stride() {
         const UVS: [[f32; 2]; 4] = [[0.125, 0.25], [0.25, 0.25], [0.25, 0.5], [0.125, 0.5]];
         let regions = [None, Some(UVS)];
-        let item = DroppedItemRenderInstance { id: 1, presentation_index: 1, count: 1, position: [2.5, 8.0, 1.25], age_ticks: 0 };
-        let batch = build_dropped_item_render_batch_with_uvs(&[item], &identity(), &regions).unwrap();
-        assert_eq!(batch.vertices.len(), DROPPED_ITEM_VERTICES_PER_STACK * PACKED_VERTEX_STRIDE);
+        let item = DroppedItemRenderInstance {
+            id: 1,
+            presentation_index: 1,
+            count: 1,
+            position: [2.5, 8.0, 1.25],
+            age_ticks: 0,
+        };
+        let batch =
+            build_dropped_item_render_batch_with_uvs(&[item], &identity(), &regions).unwrap();
+        assert_eq!(
+            batch.vertices.len(),
+            DROPPED_ITEM_VERTICES_PER_STACK * PACKED_VERTEX_STRIDE
+        );
         let first_uv = &batch.vertices[DROPPED_ITEM_UV_OFFSET..DROPPED_ITEM_UV_OFFSET + 4];
-        assert_eq!(u16::from_ne_bytes(first_uv[0..2].try_into().unwrap()), (0.125_f32 * 65535.0).round() as u16);
-        assert_eq!(u16::from_ne_bytes(first_uv[2..4].try_into().unwrap()), (0.5_f32 * 65535.0).round() as u16);
+        assert_eq!(
+            u16::from_ne_bytes(first_uv[0..2].try_into().unwrap()),
+            (0.125_f32 * 65535.0).round() as u16
+        );
+        assert_eq!(
+            u16::from_ne_bytes(first_uv[2..4].try_into().unwrap()),
+            (0.5_f32 * 65535.0).round() as u16
+        );
     }
 
     #[test]
     fn each_cube_face_maps_its_own_two_axes_to_the_complete_tile() {
         let corners = [
-            [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],
-            [1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0],
-            [0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0],
-            [1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1],
-            [0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0],
-            [0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1],
+            [0, 0, 1],
+            [1, 0, 1],
+            [1, 1, 1],
+            [0, 1, 1],
+            [1, 0, 0],
+            [0, 0, 0],
+            [0, 1, 0],
+            [1, 1, 0],
+            [0, 0, 0],
+            [0, 0, 1],
+            [0, 1, 1],
+            [0, 1, 0],
+            [1, 0, 1],
+            [1, 0, 0],
+            [1, 1, 0],
+            [1, 1, 1],
+            [0, 1, 1],
+            [1, 1, 1],
+            [1, 1, 0],
+            [0, 1, 0],
+            [0, 0, 0],
+            [1, 0, 0],
+            [1, 0, 1],
+            [0, 0, 1],
         ];
         for face in 0..6 {
             let mapped: Vec<_> = corners[face * 4..face * 4 + 4]
@@ -405,7 +446,13 @@ mod tests {
 
     #[test]
     fn builder_skips_items_without_registered_atlas_regions() {
-        let item = DroppedItemRenderInstance { id: 1, presentation_index: 24, count: 1, position: [2.5, 8.0, 1.25], age_ticks: 0 };
+        let item = DroppedItemRenderInstance {
+            id: 1,
+            presentation_index: 24,
+            count: 1,
+            position: [2.5, 8.0, 1.25],
+            age_ticks: 0,
+        };
         let batch = build_dropped_item_render_batch_with_uvs(&[item], &identity(), &[]).unwrap();
         assert_eq!(batch.stats.invalid, 1);
         assert!(batch.vertices.is_empty());
