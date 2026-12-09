@@ -9,7 +9,7 @@ use crate::items::{
     EntityDropDefinition, ItemDefinition, ItemRegistry, ItemRegistryError, Recipe,
     RecipeIngredient, ToolDefinition, ToolKind,
 };
-use crate::materials::{register_base_materials, MaterialRegistry};
+use crate::materials::{register_base_materials, AtlasRegion, MaterialRegistry};
 use crate::BlockRegistry;
 use crate::ContentKey;
 
@@ -360,6 +360,15 @@ impl BaseGameContent {
             items,
         }
     }
+
+    /// Resolves a frozen HUD presentation index to its registered item atlas tile.
+    ///
+    /// Presentation indices are a renderer-facing compatibility seam only;
+    /// persistent inventory continues to store stable content keys.
+    pub fn item_atlas_region(&self, presentation_index: u16) -> Option<AtlasRegion> {
+        let (_, item) = self.items.item_at_presentation_index(presentation_index)?;
+        self.materials.atlas_region(&item.texture_key)
+    }
 }
 
 impl Default for BaseGameContent {
@@ -371,6 +380,44 @@ impl Default for BaseGameContent {
 #[cfg(test)]
 mod catalogue_tests {
     use super::*;
+
+    #[test]
+    fn presentation_indices_resolve_to_their_registered_atlas_tiles() {
+        let content = BaseGameContent::new();
+        for (offset, stable_key) in crate::items::BASE_PRESENTATION_ITEM_KEYS.iter().enumerate() {
+            let index = u16::try_from(offset + 1).unwrap();
+            let (_, item) = content.items.item_at_presentation_index(index).unwrap();
+            assert_eq!(item.texture_key.as_str(), stable_key_texture_key(stable_key));
+            let region = content.item_atlas_region(index).unwrap();
+            assert_eq!(region.width, 16);
+            assert_eq!(region.height, 16);
+            assert!(region.x + region.width <= crate::materials::ATLAS_PIXEL_WIDTH);
+            assert!(region.y + region.height <= crate::materials::ATLAS_PIXEL_HEIGHT);
+        }
+        assert_eq!(content.item_atlas_region(0), None);
+        assert_eq!(content.item_atlas_region(19), None);
+    }
+
+    fn stable_key_texture_key(item_key: &str) -> &'static str {
+        match item_key {
+            "rustoria:bedrock" => "rustoria:block_bedrock",
+            "rustoria:coal_ore" | "rustoria:raw_coal" => "rustoria:block_coal_ore",
+            "rustoria:dirt" => "rustoria:block_dirt",
+            "rustoria:grass" => "rustoria:block_grass_top",
+            "rustoria:iron_ore" | "rustoria:raw_iron" => "rustoria:block_iron_ore",
+            "rustoria:leaves" => "rustoria:block_leaves",
+            "rustoria:log" => "rustoria:block_wood_side",
+            "rustoria:planks" | "rustoria:stick" => "rustoria:block_wood_side",
+            "rustoria:sand" => "rustoria:block_sand",
+            "rustoria:stone" => "rustoria:block_stone",
+            "rustoria:iron_pickaxe" => "rustoria:item_iron_pickaxe",
+            "rustoria:stone_pickaxe" => "rustoria:item_stone_pickaxe",
+            "rustoria:wooden_pickaxe" => "rustoria:item_wooden_pickaxe",
+            "rustoria:apple" => "rustoria:item_apple",
+            "rustoria:bread" => "rustoria:item_bread",
+            _ => panic!("unexpected frozen presentation key: {item_key}"),
+        }
+    }
 
     #[test]
     fn complete_base_catalogue_has_resolved_textures_and_stable_content() {
