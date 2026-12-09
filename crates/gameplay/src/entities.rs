@@ -437,6 +437,11 @@ struct Entity {
     velocity: Vec3,
     yaw: f32,
     health: u8,
+    width: f32,
+    height: f32,
+    move_speed: f32,
+    hostile: bool,
+    attack_damage: u16,
     attack_cooldown: f32,
     wander_timer: f32,
     wander_angle: f32,
@@ -612,6 +617,11 @@ impl EntityManager {
                 velocity: Vec3::new(values[3], values[4], values[5]),
                 yaw: values[6],
                 health,
+                width: kind.dimensions().0,
+                height: kind.dimensions().1,
+                move_speed: kind.move_speed(),
+                hostile: kind.is_hostile(),
+                attack_damage: 2,
                 attack_cooldown: 0.0,
                 wander_timer: 0.0,
                 wander_angle: 0.0,
@@ -666,7 +676,22 @@ impl EntityManager {
         }
         let kind =
             EntityKind::from_content_key(key.as_str()).ok_or(EntitySpawnError::UnknownArchetype)?;
-        self.spawn(kind, position)
+        let id = self.spawn(kind, position)?;
+        let definition = registry.entity(key).ok_or(EntitySpawnError::UnknownArchetype)?;
+        let entity = self.entities.last_mut().ok_or(EntitySpawnError::UnknownArchetype)?;
+        if entity.id != id {
+            return Err(EntitySpawnError::UnknownArchetype);
+        }
+        entity.width = definition.width;
+        entity.height = definition.height;
+        entity.move_speed = definition.movement_speed;
+        entity.hostile = matches!(
+            definition.class,
+            rustoria_content_registry::EntityClass::Hostile
+                | rustoria_content_registry::EntityClass::Boss
+        );
+        entity.attack_damage = definition.attack_damage;
+        Ok(id)
     }
 
     pub fn spawn(
@@ -693,6 +718,11 @@ impl EntityManager {
             velocity: Vec3::default(),
             yaw: angle,
             health: kind.max_health(),
+            width: kind.dimensions().0,
+            height: kind.dimensions().1,
+            move_speed: kind.move_speed(),
+            hostile: kind.is_hostile(),
+            attack_damage: 2,
             attack_cooldown: 0.0,
             wander_timer: 0.0,
             wander_angle: angle,
@@ -771,7 +801,7 @@ impl EntityManager {
         let direction = player.look_direction();
         let mut nearest: Option<(f32, EntityId)> = None;
         for entity in &self.entities {
-            let (_, height) = entity.kind.dimensions();
+            let height = entity.height;
             let center = Vec3::new(
                 entity.position.x,
                 entity.position.y + height * 0.5,
@@ -887,7 +917,7 @@ impl EntityManager {
                 let entity = &mut self.entities[index];
                 let distance_x = entity.position.x - player.position.x;
                 let distance_z = entity.position.z - player.position.z;
-                if (entity.kind.is_hostile() && !difficulty.capabilities().hostile_mobs_spawn)
+                if (entity.hostile && !difficulty.capabilities().hostile_mobs_spawn)
                     || distance_x * distance_x + distance_z * distance_z
                         > MAX_ENTITY_DESPAWN_DISTANCE * MAX_ENTITY_DESPAWN_DISTANCE
                 {
@@ -930,11 +960,11 @@ fn tick_entity(
     let distance_squared = dx * dx + dz * dz;
     let desired: [f32; 2];
 
-    if entity.kind.is_hostile() && distance_squared <= HOSTILE_NOTICE_DISTANCE.powi(2) {
+    if entity.hostile && distance_squared <= HOSTILE_NOTICE_DISTANCE.powi(2) {
         let distance = distance_squared.sqrt().max(0.001);
         desired = [dx / distance, dz / distance];
         entity.yaw = dx.atan2(dz);
-    } else if !entity.kind.is_hostile() && distance_squared <= PASSIVE_FLEE_DISTANCE.powi(2) {
+    } else if !entity.hostile && distance_squared <= PASSIVE_FLEE_DISTANCE.powi(2) {
         let distance = distance_squared.sqrt().max(0.001);
         desired = [-dx / distance, -dz / distance];
         entity.yaw = desired[0].atan2(desired[1]);
@@ -955,7 +985,7 @@ fn tick_entity(
         entity.yaw = entity.wander_angle;
     }
 
-    let speed = entity.kind.move_speed();
+    let speed = entity.move_speed;
     entity.velocity.x = desired[0] * speed;
     entity.velocity.z = desired[1] * speed;
     entity.velocity.y -= ENTITY_GRAVITY * dt;
@@ -963,7 +993,8 @@ fn tick_entity(
     let next_x = entity.position.x + entity.velocity.x * dt;
     if !entity_collides(
         world,
-        entity.kind,
+        entity.width,
+        entity.height,
         next_x,
         entity.position.y,
         entity.position.z,
@@ -977,7 +1008,8 @@ fn tick_entity(
     let next_z = entity.position.z + entity.velocity.z * dt;
     if !entity_collides(
         world,
-        entity.kind,
+        entity.width,
+        entity.height,
         entity.position.x,
         entity.position.y,
         next_z,
@@ -991,7 +1023,8 @@ fn tick_entity(
     let next_y = entity.position.y + entity.velocity.y * dt;
     if !entity_collides(
         world,
-        entity.kind,
+        entity.width,
+        entity.height,
         entity.position.x,
         next_y,
         entity.position.z,
@@ -1004,21 +1037,28 @@ fn tick_entity(
         entity.velocity.y = 0.0;
     }
 
-    if entity.kind.is_hostile() {
+    if entity.hostile && entity.attack_damage > 0 {
         entity.attack_cooldown = (entity.attack_cooldown - dt).max(0.0);
         if distance_squared <= HOSTILE_ATTACK_DISTANCE.powi(2) && entity.attack_cooldown <= 0.0 {
             entity.attack_cooldown = HOSTILE_ATTACK_COOLDOWN;
-            return ((2_u32 * u32::from(hostile_damage_permille) + 500) / 1000) as u16;
+            return ((u32::from(entity.attack_damage) * u32::from(hostile_damage_permille) + 500)
+                / 1000) as u16;
         }
     }
     0
 }
 
-fn entity_collides(world: &World, kind: EntityKind, x: f32, feet_y: f32, z: f32) -> bool {
+fn entity_collides(
+    world: &World,
+    width: f32,
+    height: f32,
+    x: f32,
+    feet_y: f32,
+    z: f32,
+) -> bool {
     if !x.is_finite() || !feet_y.is_finite() || !z.is_finite() {
         return true;
     }
-    let (width, height) = kind.dimensions();
     let radius = (width * 0.5).clamp(0.2, 4.0);
     let min_x = (x - radius).floor() as i32;
     let max_x = (x + radius - 0.001).floor() as i32;
