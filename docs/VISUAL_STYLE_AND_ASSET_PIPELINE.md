@@ -55,3 +55,8 @@ A visual milestone is accepted only when a playable world shows at least grass, 
 ## Atlas UV sampling coordinates — 2026-12-09
 
 `AtlasRegion::uv_corners` exposes normalized texel-center coordinates in consistent quad order, inset by half a texel from the region edges. This is a sampling contract for future GLES atlas consumers; it does not itself upload a texture or change the current placeholder-color renderer.
+
+
+### Dropped-item cube readability — 2026-12-09
+
+Dropped-item cubes now use fixed per-face brightness factors over the existing presentation palette. This gives the six cube faces a consistent low-poly depth cue while preserving the 10-byte vertex layout and bounded geometry allocation. It is not dynamic lighting and does not replace atlas-backed item textures.
