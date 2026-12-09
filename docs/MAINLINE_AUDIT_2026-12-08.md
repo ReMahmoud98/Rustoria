@@ -588,3 +588,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 
 - Reserved atlas tile byte 255 for the untextured sentinel by capping registry capacity at 255 tiles; the GLES shader's sentinel test can no longer collide with a valid registered base-game tile.
 - Follow-up after CI run 48315664464 fixes rustfmt differences in GLES attribute calls and greedy UV tests; the Android JVM and ARMv7/x86_64 ABI checks from that run passed, but its Rust job stopped at formatting.
+
+
+## Terrain atlas shader + JNI integration CI validation — 2026-12-09
+
+- Code commit b41bd8778a0825c2e7d1796406a7364a92a2ee2c adds terrain shader atlas sampling, per-face block-local UVs, shared atlas binding, alpha cutout, and JNI/Java draw wiring.
+- Atlas tile 255 is reserved for untextured fallback; the content registry now caps valid entries at 255 (IDs 0–254).
+- CI run [48316367042](https://github.com/ReMahmoud98/Rustoria/actions/runs/48316367042) passed formatting, workspace check, Clippy, Rust tests, Android JVM storage tests, DocumentsProvider source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks.
+- The Android ARMv7 smoke APK job was skipped. CI did not compile/link an APK or execute the GLES shaders on an emulator or physical device. Visual correctness is not claimed.

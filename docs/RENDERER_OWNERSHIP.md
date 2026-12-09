@@ -310,3 +310,13 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Atlas creation is attempted before terrain draw submission. If it cannot be allocated, terrain drawing is skipped for that frame instead of sampling an unbound texture.
 
 - Atlas registry capacity is capped at 255 entries so valid tile IDs remain 0–254 and packed tile byte 255 remains an unambiguous untextured sentinel.
+
+
+## Terrain atlas shader path — CI validated, visuals pending — 2026-12-09
+
+- Rust greedy meshing writes face-specific atlas tile IDs into byte 9 and block-local U/V coordinates into bytes 6–7 for textured faces. Byte 8 carries full brightness. Untextured vertices keep fallback RGB and tile sentinel 255.
+- Greedy rectangles are limited to 255 blocks per axis so u8 UV values cannot overflow; 256-block chunk walls split into multiple quads.
+- Rust owns the terrain shader source, shader/program interface, attribute locations, atlas sampling policy, and alpha discard. Java only passes context-bound GL handles and direct buffers.
+- Terrain and dropped items share the same generated 256×256 atlas texture and one existing 256 KiB GPU auxiliary reservation. Atlas upload happens before terrain drawing and is recreated after EGL context loss.
+- The target outline disables the atlas-tile array and sets tile 255 so it continues to render using its existing RGB color.
+- CI run 48316367042 passed Rust and Android JVM tests plus ARMv7/x86_64 native builds and JNI export verification. APK packaging and device-side shader execution were skipped; no visual/device acceptance is claimed.

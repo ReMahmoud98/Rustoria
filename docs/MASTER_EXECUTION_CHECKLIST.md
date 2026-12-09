@@ -1015,3 +1015,6 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 
 - [x] Reserved atlas tile ID 255 for the packed mesh untextured sentinel; the material registry now admits at most 255 tiles (IDs 0–254), preventing a future content expansion from colliding with the sentinel.
 - [x] Corrected the rustfmt-only differences from CI run 48315664464; the follow-up run will validate the complete JNI/Java shader wiring.
+
+- [x] CI run [48316367042](https://github.com/ReMahmoud98/Rustoria/actions/runs/48316367042) passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks for the terrain atlas shader/JNI integration.
+- [ ] Android ARMv7 smoke APK packaging was skipped by the workflow; GLES shader execution, emulator visuals, and physical-device visuals remain unverified.
