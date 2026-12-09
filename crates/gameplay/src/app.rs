@@ -28,6 +28,7 @@ pub enum InteractionOutcome {
     Mined(Block),
     Placed([i32; 3]),
     Attacked(EntityId, u8),
+    Collected(u16),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -35,6 +36,7 @@ pub enum InteractionFailure {
     Mine(InteractionError),
     Place(InteractionError),
     Combat(rustoria_content_registry::items::ItemRegistryError),
+    Pickup(rustoria_content_registry::items::ItemRegistryError),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -316,6 +318,19 @@ impl GameplayController {
             self.session
                 .tick_in_world(mapped.player, delta_seconds, world.world());
             if content_ready {
+                match self.session.collect_nearby_dropped_items(items, 1.5) {
+                    Ok(count) if count > 0 => {
+                        interaction = Some(InteractionResult::Success(
+                            InteractionOutcome::Collected(count),
+                        ));
+                    }
+                    Ok(_) => {}
+                    Err(error) => {
+                        interaction = Some(InteractionResult::Failed(
+                            InteractionFailure::Pickup(error),
+                        ));
+                    }
+                }
                 if input.touch.mine {
                     let entity_target = self
                         .session
