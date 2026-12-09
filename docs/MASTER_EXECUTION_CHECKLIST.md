@@ -779,4 +779,5 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] RSGS v2 stores player, creature, and dropped-item state together; RSGS v1 and player-only saves remain readable.
 - [x] Manifest player snapshot maximum is now 16 KiB; manifest wire layout/version is unchanged.
 - [ ] Build renderer snapshots and GPU draw integration for world items.
-- [ ] Record final validation result for run 48270519248; no APK or physical-device validation is included in the configured workflow.
+- [x] Validation run [48270519248](https://github.com/ReMahmoud98/Rustoria/actions/runs/48270519248) passed rustfmt, workspace check, Clippy, all 563 workspace tests, Android JVM/storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF verification.
+- [ ] APK packaging and physical-device acceptance remain untested.
