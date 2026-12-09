@@ -350,3 +350,212 @@ mod tests {
         }), Err(VillageRegistryError::InvalidAppearance));
     }
 }
+
+
+/// Runtime-facing state for one villager's player relationship and current task.
+/// The owning gameplay/session system can persist this compact record later.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VillagerActivity {
+    Idle,
+    FollowingPlayer,
+    WaitingAtHome,
+    Working,
+    Trading,
+    QuestAvailable,
+    QuestAccepted,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VillagerActionError {
+    InteractionUnavailable,
+    TradeUnavailable,
+    QuestNotAvailable,
+    QuestNotAccepted,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct VillagerInteractionResult {
+    pub activity: VillagerActivity,
+    pub relationship_points: u8,
+    pub interaction_count: u16,
+    pub quest_accepted: bool,
+}
+
+/// Bounded, deterministic interaction state. It intentionally contains no
+/// renderer/UI references, so Android and other frontends use the same rules.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct VillagerInteractionState {
+    activity: VillagerActivity,
+    relationship_points: u8,
+    interaction_count: u16,
+    cooldown_ticks: u8,
+    quest_available: bool,
+    quest_accepted: bool,
+}
+
+impl Default for VillagerInteractionState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl VillagerInteractionState {
+    pub const fn new() -> Self {
+        Self {
+            activity: VillagerActivity::Idle,
+            relationship_points: 0,
+            interaction_count: 0,
+            cooldown_ticks: 0,
+            quest_available: false,
+            quest_accepted: false,
+        }
+    }
+
+    pub const fn activity(&self) -> VillagerActivity {
+        self.activity
+    }
+
+    pub const fn relationship_points(&self) -> u8 {
+        self.relationship_points
+    }
+
+    pub const fn interaction_count(&self) -> u16 {
+        self.interaction_count
+    }
+
+    pub const fn quest_accepted(&self) -> bool {
+        self.quest_accepted
+    }
+
+    pub fn offer_quest(&mut self) {
+        if !self.quest_accepted {
+            self.quest_available = true;
+            self.activity = VillagerActivity::QuestAvailable;
+        }
+    }
+
+    pub fn interact(
+        &mut self,
+        profession: &ProfessionDefinition,
+        action: InteractionKind,
+        trade_available: bool,
+    ) -> Result<VillagerInteractionResult, VillagerActionError> {
+        if !profession.available_interactions.contains(&action) {
+            return Err(VillagerActionError::InteractionUnavailable);
+        }
+        if action == InteractionKind::Trade && !trade_available {
+            return Err(VillagerActionError::TradeUnavailable);
+        }
+        if action == InteractionKind::AcceptQuest && !self.quest_available {
+            return Err(VillagerActionError::QuestNotAvailable);
+        }
+        if self.cooldown_ticks > 0
+            && matches!(action, InteractionKind::Gift | InteractionKind::ShareRumor)
+        {
+            return Err(VillagerActionError::InteractionUnavailable);
+        }
+
+        self.interaction_count = self.interaction_count.saturating_add(1);
+        self.cooldown_ticks = 2;
+        match action {
+            InteractionKind::Talk => self.adjust_relationship(1),
+            InteractionKind::Gift => self.adjust_relationship(5),
+            InteractionKind::ShareRumor => self.adjust_relationship(2),
+            InteractionKind::Celebrate => self.adjust_relationship(2),
+            InteractionKind::Trade => {
+                self.activity = VillagerActivity::Trading;
+                self.adjust_relationship(1);
+            }
+            InteractionKind::Follow => self.activity = VillagerActivity::FollowingPlayer,
+            InteractionKind::Stay => self.activity = VillagerActivity::WaitingAtHome,
+            InteractionKind::Work => self.activity = VillagerActivity::Working,
+            InteractionKind::AskForHelp | InteractionKind::Emote | InteractionKind::Socialize => {
+                self.adjust_relationship(1)
+            }
+            InteractionKind::AcceptQuest => {
+                self.quest_available = false;
+                self.quest_accepted = true;
+                self.activity = VillagerActivity::QuestAccepted;
+                self.adjust_relationship(2);
+            }
+        }
+        Ok(VillagerInteractionResult {
+            activity: self.activity,
+            relationship_points: self.relationship_points,
+            interaction_count: self.interaction_count,
+            quest_accepted: self.quest_accepted,
+        })
+    }
+
+    pub fn complete_quest(&mut self) -> Result<(), VillagerActionError> {
+        if !self.quest_accepted {
+            return Err(VillagerActionError::QuestNotAccepted);
+        }
+        self.quest_accepted = false;
+        self.activity = VillagerActivity::Idle;
+        self.adjust_relationship(10);
+        Ok(())
+    }
+
+    pub fn tick(&mut self) {
+        self.cooldown_ticks = self.cooldown_ticks.saturating_sub(1);
+        if self.activity == VillagerActivity::Trading {
+            self.activity = VillagerActivity::Idle;
+        }
+    }
+
+    fn adjust_relationship(&mut self, amount: u8) {
+        self.relationship_points = self.relationship_points.saturating_add(amount).min(100);
+    }
+}
+
+#[cfg(test)]
+mod interaction_tests {
+    use super::*;
+
+    #[test]
+    fn villager_interactions_change_activity_and_relationship_state() {
+        let registry = base_game_village_registry();
+        let farmer = registry.profession(Profession::Farmer).unwrap();
+        let mut state = VillagerInteractionState::new();
+        let talk = state.interact(farmer, InteractionKind::Talk, false).unwrap();
+        assert_eq!(talk.relationship_points, 1);
+        let follow = state.interact(farmer, InteractionKind::Follow, false).unwrap();
+        assert_eq!(follow.activity, VillagerActivity::FollowingPlayer);
+        let gift = state.interact(farmer, InteractionKind::Gift, false).unwrap();
+        assert_eq!(gift.relationship_points, 6);
+        assert_eq!(gift.interaction_count, 3);
+    }
+
+    #[test]
+    fn trading_and_quests_require_valid_state() {
+        let registry = base_game_village_registry();
+        let farmer = registry.profession(Profession::Farmer).unwrap();
+        let mut state = VillagerInteractionState::new();
+        assert_eq!(
+            state.interact(farmer, InteractionKind::Trade, false),
+            Err(VillagerActionError::TradeUnavailable)
+        );
+        assert_eq!(
+            state.interact(farmer, InteractionKind::AcceptQuest, false),
+            Err(VillagerActionError::QuestNotAvailable)
+        );
+        state.offer_quest();
+        assert!(state.interact(farmer, InteractionKind::AcceptQuest, false).unwrap().quest_accepted);
+        state.complete_quest().unwrap();
+        assert_eq!(state.relationship_points(), 12);
+    }
+
+    #[test]
+    fn relationship_and_interaction_counters_are_bounded() {
+        let registry = base_game_village_registry();
+        let farmer = registry.profession(Profession::Farmer).unwrap();
+        let mut state = VillagerInteractionState::new();
+        for _ in 0..120 {
+            state.tick();
+            let _ = state.interact(farmer, InteractionKind::Talk, false);
+        }
+        assert_eq!(state.relationship_points(), 100);
+        assert_eq!(state.interaction_count(), 120);
+    }
+}

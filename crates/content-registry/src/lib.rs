@@ -28,7 +28,8 @@ pub use entities::{
 };
 pub use villages::{
     base_game_village_registry, InteractionKind, Profession, VillageBiome, VillageDefinition,
-    VillageRegistry, VillagerAppearance, VillagerStyle,
+    VillageRegistry, VillagerAppearance, VillagerStyle, VillagerActivity,
+    VillagerActionError, VillagerInteractionResult, VillagerInteractionState,
 };
 
 /// IDs at and above this boundary are reserved for decoding legacy external-content saves only.
