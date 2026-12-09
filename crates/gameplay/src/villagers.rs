@@ -21,12 +21,14 @@ pub enum VillagerMarriageStatus {
 }
 
 const VILLAGER_SAVE_MAGIC: [u8; 4] = *b"RVIL";
-const VILLAGER_SAVE_VERSION: u16 = 1;
+const VILLAGER_SAVE_VERSION_V1: u16 = 1;
+const VILLAGER_SAVE_VERSION: u16 = 2;
 const VILLAGER_SAVE_HEADER: usize = 8;
-const VILLAGER_SAVE_ENTRY: usize = 53;
+const VILLAGER_SAVE_ENTRY_V1: usize = 53;
+const VILLAGER_SAVE_ENTRY_V2: usize = 62;
 const VILLAGER_SAVE_TRAILER: usize = 8;
 pub const MAX_VILLAGER_SAVE_BYTES: usize =
-    VILLAGER_SAVE_HEADER + MAX_VILLAGER_AGENTS * VILLAGER_SAVE_ENTRY + VILLAGER_SAVE_TRAILER;
+    VILLAGER_SAVE_HEADER + MAX_VILLAGER_AGENTS * VILLAGER_SAVE_ENTRY_V2 + VILLAGER_SAVE_TRAILER;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VillagerHome {
@@ -66,7 +68,9 @@ pub enum VillagerRuntimeError {
     MarriageNotEligible,
     InsufficientRelationship,
     AlreadyMarried,
+    NotMarried,
     ProposalNotPending,
+    InvalidAppearance,
     Interaction(VillagerActionError),
 }
 
@@ -148,6 +152,19 @@ impl VillagerManager {
             bytes.push(state.cooldown_ticks);
             bytes.extend_from_slice(&state.activity_ticks_remaining.to_le_bytes());
             bytes.push(u8::from(state.quest_available) | (u8::from(state.quest_accepted) << 1));
+            if let Some(appearance) = agent.appearance {
+                bytes.push(1);
+                bytes.push(style_to_id(appearance.style));
+                bytes.push(gender_to_id(appearance.gender));
+                bytes.push(age_group_to_id(appearance.age_group));
+                bytes.push(appearance.face_variant);
+                bytes.push(appearance.outfit_variant);
+                bytes.push(appearance.accent_palette);
+                bytes.push(appearance.accessory_variant);
+            } else {
+                bytes.extend_from_slice(&[0; 8]);
+            }
+            bytes.push(marriage_status_to_id(agent.marriage_status));
         }
         let checksum = villager_digest64(&bytes);
         bytes.extend_from_slice(&checksum.to_le_bytes());
@@ -168,9 +185,12 @@ impl VillagerManager {
         {
             return Err(EntitySaveError::InvalidHeader);
         }
-        if read_villager_u16(bytes, 4) != VILLAGER_SAVE_VERSION {
-            return Err(EntitySaveError::UnsupportedVersion);
-        }
+        let version = read_villager_u16(bytes, 4);
+        let entry_size = match version {
+            VILLAGER_SAVE_VERSION_V1 => VILLAGER_SAVE_ENTRY_V1,
+            VILLAGER_SAVE_VERSION => VILLAGER_SAVE_ENTRY_V2,
+            _ => return Err(EntitySaveError::UnsupportedVersion),
+        };
         let count = usize::from(read_villager_u16(bytes, 6));
         if count > MAX_VILLAGER_AGENTS {
             return Err(EntitySaveError::CapacityExceeded);
@@ -178,7 +198,7 @@ impl VillagerManager {
         let expected = VILLAGER_SAVE_HEADER
             .checked_add(
                 count
-                    .checked_mul(VILLAGER_SAVE_ENTRY)
+                    .checked_mul(entry_size)
                     .ok_or(EntitySaveError::InvalidLength)?,
             )
             .and_then(|length| length.checked_add(VILLAGER_SAVE_TRAILER))
@@ -249,6 +269,64 @@ impl VillagerManager {
                     quest_accepted: flags & 2 != 0,
                 })
                 .ok_or(EntitySaveError::InvalidEntity)?;
+            let (appearance, marriage_status) = if version == VILLAGER_SAVE_VERSION {
+                let present = bytes[offset];
+                offset += 1;
+                let style = bytes[offset];
+                let gender = bytes[offset + 1];
+                let age_group = bytes[offset + 2];
+                let face_variant = bytes[offset + 3];
+                let outfit_variant = bytes[offset + 4];
+                let accent_palette = bytes[offset + 5];
+                let accessory_variant = bytes[offset + 6];
+                offset += 7;
+                let appearance = match present {
+                    0 => {
+                        if [style, gender, age_group, face_variant, outfit_variant, accent_palette, accessory_variant]
+                            .iter()
+                            .any(|value| *value != 0)
+                        {
+                            return Err(EntitySaveError::InvalidEntity);
+                        }
+                        None
+                    }
+                    1 => {
+                        let appearance = VillagerAppearance {
+                            style: style_from_id(style).ok_or(EntitySaveError::InvalidEntity)?,
+                            gender: gender_from_id(gender).ok_or(EntitySaveError::InvalidEntity)?,
+                            age_group: age_group_from_id(age_group)
+                                .ok_or(EntitySaveError::InvalidEntity)?,
+                            face_variant,
+                            outfit_variant,
+                            accent_palette,
+                            accessory_variant,
+                        };
+                        if !registry.appearances().contains(&appearance) {
+                            return Err(EntitySaveError::InvalidEntity);
+                        }
+                        Some(appearance)
+                    }
+                    _ => return Err(EntitySaveError::InvalidEntity),
+                };
+                let marriage_status = marriage_status_from_id(bytes[offset])
+                    .ok_or(EntitySaveError::InvalidEntity)?;
+                offset += 1;
+                if marriage_status != VillagerMarriageStatus::Single
+                    && !matches!(
+                        appearance,
+                        Some(VillagerAppearance {
+                            gender: VillagerGender::Feminine,
+                            age_group: VillagerAgeGroup::Adult,
+                            ..
+                        })
+                    )
+                {
+                    return Err(EntitySaveError::InvalidEntity);
+                }
+                (appearance, marriage_status)
+            } else {
+                (None, VillagerMarriageStatus::Single)
+            };
             let entity = entities
                 .snapshots()
                 .find(|snapshot| snapshot.id == id)
@@ -262,6 +340,8 @@ impl VillagerManager {
                     VillagerAgent {
                         profession,
                         home,
+                        appearance,
+                        marriage_status,
                         interaction,
                     },
                 )
@@ -535,7 +615,7 @@ impl VillagerManager {
             .get_mut(&id)
             .ok_or(VillagerRuntimeError::UnknownVillager)?;
         if agent.marriage_status != VillagerMarriageStatus::MarriedToPlayer {
-            return Err(VillagerRuntimeError::AlreadyMarried);
+            return Err(VillagerRuntimeError::NotMarried);
         }
         agent.marriage_status = VillagerMarriageStatus::Single;
         Ok(agent.marriage_status)
@@ -549,6 +629,84 @@ fn scheduled_activity(time: u32) -> VillagerActivity {
         12_000..=12_999 => VillagerActivity::Idle,
         _ => VillagerActivity::WaitingAtHome,
     }
+}
+
+fn style_to_id(style: rustoria_content_registry::villages::VillagerStyle) -> u8 {
+    use rustoria_content_registry::villages::VillagerStyle::*;
+    match style {
+        Classic => 0,
+        Traveler => 1,
+        Artisan => 2,
+        Scholar => 3,
+        Merchant => 4,
+        Elder => 5,
+        Youthful => 6,
+    }
+}
+
+fn style_from_id(value: u8) -> Option<rustoria_content_registry::villages::VillagerStyle> {
+    use rustoria_content_registry::villages::VillagerStyle::*;
+    Some(match value {
+        0 => Classic,
+        1 => Traveler,
+        2 => Artisan,
+        3 => Scholar,
+        4 => Merchant,
+        5 => Elder,
+        6 => Youthful,
+        _ => return None,
+    })
+}
+
+fn gender_to_id(gender: VillagerGender) -> u8 {
+    match gender {
+        VillagerGender::Masculine => 0,
+        VillagerGender::Feminine => 1,
+        VillagerGender::Neutral => 2,
+    }
+}
+
+fn gender_from_id(value: u8) -> Option<VillagerGender> {
+    Some(match value {
+        0 => VillagerGender::Masculine,
+        1 => VillagerGender::Feminine,
+        2 => VillagerGender::Neutral,
+        _ => return None,
+    })
+}
+
+fn age_group_to_id(age_group: VillagerAgeGroup) -> u8 {
+    match age_group {
+        VillagerAgeGroup::Youth => 0,
+        VillagerAgeGroup::Adult => 1,
+        VillagerAgeGroup::Elder => 2,
+    }
+}
+
+fn age_group_from_id(value: u8) -> Option<VillagerAgeGroup> {
+    Some(match value {
+        0 => VillagerAgeGroup::Youth,
+        1 => VillagerAgeGroup::Adult,
+        2 => VillagerAgeGroup::Elder,
+        _ => return None,
+    })
+}
+
+fn marriage_status_to_id(status: VillagerMarriageStatus) -> u8 {
+    match status {
+        VillagerMarriageStatus::Single => 0,
+        VillagerMarriageStatus::ProposalPending => 1,
+        VillagerMarriageStatus::MarriedToPlayer => 2,
+    }
+}
+
+fn marriage_status_from_id(value: u8) -> Option<VillagerMarriageStatus> {
+    Some(match value {
+        0 => VillagerMarriageStatus::Single,
+        1 => VillagerMarriageStatus::ProposalPending,
+        2 => VillagerMarriageStatus::MarriedToPlayer,
+        _ => return None,
+    })
 }
 
 fn profession_to_id(profession: Profession) -> u8 {
