@@ -1150,7 +1150,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] When a temporary directive expires, the villager returns to Idle so the existing daily schedule chooses the next home/work/gathering destination.
 - [x] Quest-available and quest-accepted states remain persistent until accepted/completed; interaction cooldown and relationship caps remain intact.
 - [x] Added regression coverage for Follow and Defense directive expiry.
-- [ ] Villager agents still need save/restore, generated-village population assignment, workstation discovery, collision-aware pathfinding, and actual job/trade inventory execution.
+- [ ] Generated-village population assignment, workstation discovery, collision-aware pathfinding, and actual job/trade inventory execution remain pending. Villager agent save/restore is now implemented and covered below.
 - **Validation:** tests/CI are deferred until the current larger batch is complete; no passing result is claimed.
 
 
@@ -1223,3 +1223,16 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - **CI run [48372520451](https://github.com/ReMahmoud98/Rustoria/actions/runs/48372520451): completed / success.** Rust formatting, workspace check, Clippy, all Rust tests, Android JVM unit tests, ARMv7 and x86_64 native builds, and required JNI/ELF export checks passed.
 - The workflow's Android ARMv7 smoke APK job was skipped. APK packaging, emulator execution, and physical-device interaction acceptance remain unverified.
 - Validated code/workflow head: `d996ad17b45bcfefe51ebd861fc83ccaef0d227b`. Documentation-only follow-up commits are later on `main`.
+
+
+## Villager agent persistence and session bundle v3 — 2026-12-09
+
+- [x] Added a versioned, checksummed, fixed-size villager-agent payload containing stable entity IDs, profession IDs, home/work/gathering destinations, activity, relationship points, interaction count/cooldown, temporary directive duration, and quest flags.
+- [x] Restore validates the full payload before replacing manager state; it rejects malformed records, invalid professions/positions/interaction state, duplicate IDs, and references to non-villager or missing entities.
+- [x] Added a validated interaction snapshot API in the content registry so private social/task state can be restored without exposing mutable internals.
+- [x] Added GameSession encode/restore APIs; replacing entity state clears stale villager registrations until the matching villager payload is restored.
+- [x] Extended the player/entity/dropped-item session envelope to RSGS v3 with villager state while preserving legacy player-only and RSGS v1/v2 decoding.
+- [x] Committed stable and content-aware session loaders now restore villager agents against the decoded entity population.
+- [x] Added tests for villager codec round-trip, corruption, wrong entity references, session restore atomicity, and session bundle compatibility.
+- **Validation:** CI run [48373702160](https://github.com/ReMahmoud98/Rustoria/actions/runs/48373702160) completed successfully: Rust fmt/check/Clippy/tests, Android JVM unit tests, ARMv7/x86_64 native builds, and JNI/ELF exports passed. APK smoke job was skipped; no emulator or physical-device test is claimed.
+- Implementation head: `40f494e8990c12c3e519cf70dc620d3bdb8fe20f`.
