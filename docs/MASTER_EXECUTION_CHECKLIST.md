@@ -1181,3 +1181,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - CI run [48370262101](https://github.com/ReMahmoud98/Rustoria/actions/runs/48370262101) passed formatting, workspace check, Clippy, Rust tests, Android JVM tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 builds, and JNI/ELF export checks.
 - APK packaging, emulator gameplay/GLES execution, and physical-device acceptance remain unverified.
 - Current implementation head at validation: `259385a7329ee85c3b4398bbae7d780747bedf97`.
+
+
+## Bidirectional inventory and crafting tap transfers — 2026-12-09
+
+- [x] Added a Rust-owned crafting-source selection state with bounded slot validation and explicit clearing.
+- [x] NativeTerrainSession now supports inventory-to-crafting taps (move the complete source stack) and crafting-to-inventory taps (move the selected crafting stack to the tapped inventory slot).
+- [x] Selection is cleared only after a successful transfer; invalid/empty cells are rejected, and failed moves preserve the source selection for retry.
+- [x] Added engine tests covering both transfer directions, selection state, empty cells, and out-of-range indices.
+- [ ] Android/JNI callback wiring for the new tap-crafting operation, visual selected-cell feedback, drag/drop, recipe-book catalogue screens, and category/search UI remain pending. This increment adds native-session policy, not a completed Android screen.
+- **Validation:** CI run [48371416632](https://github.com/ReMahmoud98/Rustoria/actions/runs/48371416632) passed formatting, workspace check, Clippy, all Rust tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK packaging and device execution were skipped.
+- Implementation head at validation: `865254b68dcf389a3a0f9a5630287b3242425e9a`.
