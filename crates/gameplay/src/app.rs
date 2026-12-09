@@ -8,9 +8,12 @@
 
 use crate::{
     controls::{map_touch_frame, HudState, InteractionIntent, TouchFrame, TouchSettings},
-    projectiles::{ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot, ProjectileSpawnError, ProjectileTickReport},
     entities::EntityId,
     inventory::{ItemStack, INVENTORY_SLOTS},
+    projectiles::{
+        ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot,
+        ProjectileSpawnError, ProjectileTickReport,
+    },
     session::{GameSession, InteractionError},
     Block, BlockHit, GameplayWorldAccess, PlayerState, Vec3, MAX_INTERACTION_DISTANCE,
 };
@@ -135,7 +138,8 @@ impl GameplayController {
             direction.y * speed,
             direction.z * speed,
         );
-        self.projectiles.spawn(registry, key, position, velocity, None)
+        self.projectiles
+            .spawn(registry, key, position, velocity, None)
     }
 
     /// Advances transient projectiles against the same world and entity manager
