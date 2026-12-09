@@ -7,6 +7,7 @@ pub mod app;
 pub mod content_save_migration;
 pub mod controls;
 pub mod entities;
+pub mod dropped_items;
 pub mod inventory;
 pub mod save;
 pub mod session;
@@ -14,6 +15,10 @@ pub mod session_bundle;
 pub mod survival;
 pub mod world_access;
 
+pub use dropped_items::{
+    DroppedItemError, DroppedItemManager, DroppedItemSnapshot, MAX_DROPPED_ITEM_SAVE_BYTES,
+    MAX_DROPPED_ITEM_STACKS, MAX_DROPPED_ITEM_STACK_SIZE,
+};
 pub use entities::{
     EntityId, EntityKind, EntityManager, EntitySaveError, EntitySnapshot, EntitySpawnError,
     EntityTickReport, MAX_LIVE_ENTITIES,
