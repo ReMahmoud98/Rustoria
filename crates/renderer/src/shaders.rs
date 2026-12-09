@@ -29,7 +29,6 @@ void main() {
 }
 "#;
 
-
 /// Vertex shader for fixed-point dropped-item cubes. Item vertices use 1/256
 /// block precision; X/Z are chunk-local and Y is world-local.
 pub const DROPPED_ITEM_VERTEX_SHADER: &str = r#"
