@@ -660,6 +660,38 @@ impl GameSession {
         Ok(())
     }
 
+    /// Moves one crafting cell into a specific inventory cell as one transaction.
+    /// The target must be empty or hold the same item with sufficient capacity.
+    pub fn move_crafting_to_inventory(
+        &mut self,
+        grid_slot: usize,
+        inventory_slot: usize,
+        items: &ItemRegistry,
+    ) -> Result<(), ItemRegistryError> {
+        if grid_slot >= CRAFTING_GRID_SLOTS || inventory_slot >= CRAFTING_INVENTORY_SLOTS {
+            return Err(ItemRegistryError::InvalidSlot);
+        }
+        let stack = self.crafting_grid[grid_slot]
+            .as_ref()
+            .ok_or(ItemRegistryError::EmptySlot)?
+            .clone();
+        let mut inventory = self
+            .content_inventory
+            .clone()
+            .ok_or(ItemRegistryError::EmptySlot)?;
+        inventory.insert_registered_at(
+            inventory_slot,
+            stack.item,
+            stack.count,
+            items,
+        )?;
+        let mut grid = self.crafting_grid.clone();
+        grid[grid_slot] = None;
+        self.content_inventory = Some(inventory);
+        self.crafting_grid = grid;
+        Ok(())
+    }
+
     /// Crafts one exact shapeless recipe. Recipe consumption and output insertion
     /// are committed together; failed output capacity leaves all state unchanged.
     pub fn craft_one(&mut self, items: &ItemRegistry) -> Result<Recipe, ItemRegistryError> {
@@ -1450,6 +1482,56 @@ mod tests {
         let output = game.content_inventory().unwrap().slot(0).unwrap();
         assert_eq!(output.item.as_str(), "rustoria:planks");
         assert_eq!(output.count, 4);
+    }
+
+    #[test]
+    fn crafting_stack_can_be_dropped_into_a_specific_inventory_slot() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(ContentKey::new("rustoria:log").unwrap(), 3, &content.items)
+            .unwrap();
+        game.move_inventory_to_crafting(0, 4, 2, &content.items)
+            .unwrap();
+
+        game.move_crafting_to_inventory(4, 7, &content.items)
+            .unwrap();
+
+        assert_eq!(game.content_inventory().unwrap().slot(0).unwrap().count, 1);
+        let dropped = game.content_inventory().unwrap().slot(7).unwrap();
+        assert_eq!(dropped.item.as_str(), "rustoria:log");
+        assert_eq!(dropped.count, 2);
+        assert!(game.crafting_grid()[4].is_none());
+    }
+
+    #[test]
+    fn failed_crafting_drop_preserves_both_inventory_and_grid() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(ContentKey::new("rustoria:log").unwrap(), 1, &content.items)
+            .unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(ContentKey::new("rustoria:stick").unwrap(), 1, &content.items)
+            .unwrap();
+        game.move_inventory_to_crafting(0, 2, 1, &content.items)
+            .unwrap();
+        let inventory_before = game.content_inventory().unwrap().snapshot_slots();
+        let grid_before = game.crafting_grid().clone();
+
+        assert_eq!(
+            game.move_crafting_to_inventory(2, 1, &content.items),
+            Err(ItemRegistryError::InvalidStack)
+        );
+        assert_eq!(game.content_inventory().unwrap().snapshot_slots(), inventory_before);
+        assert_eq!(game.crafting_grid(), &grid_before);
     }
 
     #[test]
