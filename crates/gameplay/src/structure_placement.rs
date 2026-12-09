@@ -8,13 +8,11 @@
 use std::collections::BTreeMap;
 
 use crate::{GameplayWorldAccess, GameplayWorldEditError};
-use rustoria_world::{Block, BlockEditOutcome, ChunkPosition, CHUNK_HEIGHT, CHUNK_WIDTH};
 use rustoria_content_registry::villages::{
     Profession, VillageBiome, VillageRegistry, VillagerAppearance,
 };
 use rustoria_content_registry::{AdventureRegistry, ContentKey, StructureEnvironment};
-
-use std::collections::BTreeMap;
+use rustoria_world::{Block, BlockEditOutcome, ChunkPosition, CHUNK_HEIGHT, CHUNK_WIDTH};
 
 pub const STRUCTURE_REGION_BLOCKS: i64 = 128;
 pub const MAX_PLANNED_STRUCTURE_FOOTPRINT: u16 = 63;
