@@ -14,6 +14,7 @@ const GL_DYNAMIC_DRAW: u32 = 0x88E8;
 const GL_NO_ERROR: u32 = 0;
 const MAX_GL_ERROR_DRAINS: usize = 8;
 const GL_UNSIGNED_BYTE: u32 = 0x1401;
+const GL_FLOAT: u32 = 0x1406;
 const GL_UNSIGNED_SHORT: u32 = 0x1403;
 const GL_TRIANGLES: u32 = 0x0004;
 const GL_LINES: u32 = 0x0001;
@@ -276,6 +277,120 @@ pub fn create_dropped_item_program() -> Option<[i32; 6]> {
             offset,
             atlas,
         ])
+    }
+}
+
+/// Compiles the solid-color villager model program on the active GLES thread.
+pub fn create_villager_model_program() -> Option<[i32; 4]> {
+    unsafe {
+        let vertex = compile_shader(
+            GL_VERTEX_SHADER,
+            super::shaders::VILLAGER_MODEL_VERTEX_SHADER,
+        )?;
+        let fragment = match compile_shader(
+            GL_FRAGMENT_SHADER,
+            super::shaders::VILLAGER_MODEL_FRAGMENT_SHADER,
+        ) {
+            Some(shader) => shader,
+            None => {
+                glDeleteShader(vertex);
+                return None;
+            }
+        };
+        let position_name = CString::new(super::shaders::TERRAIN_POSITION_ATTRIBUTE).ok()?;
+        let color_name = CString::new(super::shaders::TERRAIN_COLOR_ATTRIBUTE).ok()?;
+        let matrix_name = CString::new(super::shaders::TERRAIN_MVP_UNIFORM).ok()?;
+        let program = glCreateProgram();
+        if program == 0 {
+            glDeleteShader(vertex);
+            glDeleteShader(fragment);
+            return None;
+        }
+        glAttachShader(program, vertex);
+        glAttachShader(program, fragment);
+        glBindAttribLocation(
+            program,
+            super::shaders::TERRAIN_POSITION_ATTRIBUTE_LOCATION,
+            position_name.as_ptr().cast::<i8>(),
+        );
+        glBindAttribLocation(
+            program,
+            super::shaders::TERRAIN_COLOR_ATTRIBUTE_LOCATION,
+            color_name.as_ptr().cast::<i8>(),
+        );
+        glLinkProgram(program);
+        glDeleteShader(vertex);
+        glDeleteShader(fragment);
+        let mut linked = 0;
+        glGetProgramiv(program, GL_LINK_STATUS, &mut linked);
+        if linked != 1 {
+            glDeleteProgram(program);
+            return None;
+        }
+        let position = glGetAttribLocation(program, position_name.as_ptr().cast::<i8>());
+        let color = glGetAttribLocation(program, color_name.as_ptr().cast::<i8>());
+        let matrix = glGetUniformLocation(program, matrix_name.as_ptr().cast::<i8>());
+        if position < 0 || color < 0 || matrix < 0 {
+            glDeleteProgram(program);
+            return None;
+        }
+        Some([i32::try_from(program).ok()?, position, color, matrix])
+    }
+}
+
+/// Draws world-space villager model vertices from an interleaved XYZ/RGBA8 buffer.
+pub fn draw_villager_models(
+    program: i32,
+    position_location: i32,
+    color_location: i32,
+    matrix_location: i32,
+    matrix: &[f32; 16],
+    vertex_buffer: i32,
+    vertex_count: usize,
+) -> Option<usize> {
+    if program <= 0
+        || position_location < 0
+        || color_location < 0
+        || matrix_location < 0
+        || vertex_buffer <= 0
+        || vertex_count == 0
+        || vertex_count > crate::MAX_VILLAGER_MODEL_BATCH_VERTICES
+        || vertex_count % 3 != 0
+        || matrix.iter().any(|value| !value.is_finite())
+        || !clear_gl_errors()
+    {
+        return None;
+    }
+    unsafe {
+        glUseProgram(program as u32);
+        glUniformMatrix4fv(matrix_location, 1, 0, matrix.as_ptr());
+        glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer as u32);
+        glEnableVertexAttribArray(position_location as u32);
+        glEnableVertexAttribArray(color_location as u32);
+        glVertexAttribPointer(
+            position_location as u32,
+            3,
+            GL_FLOAT,
+            0,
+            crate::VILLAGER_MODEL_VERTEX_STRIDE as i32,
+            std::ptr::null(),
+        );
+        glVertexAttribPointer(
+            color_location as u32,
+            4,
+            GL_UNSIGNED_BYTE,
+            1,
+            crate::VILLAGER_MODEL_VERTEX_STRIDE as i32,
+            (3 * std::mem::size_of::<f32>()) as *const c_void,
+        );
+        glDrawArrays(GL_TRIANGLES, 0, vertex_count as i32);
+        let draw_ok = glGetError() == GL_NO_ERROR;
+        glDisableVertexAttribArray(position_location as u32);
+        glDisableVertexAttribArray(color_location as u32);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glUseProgram(0);
+        let cleanup_ok = glGetError() == GL_NO_ERROR;
+        (draw_ok && cleanup_ok).then_some(1)
     }
 }
 
