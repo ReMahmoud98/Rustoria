@@ -41,6 +41,7 @@ pub struct GpuMemoryBudget {
     reserved_bytes: usize,
     retired_bytes: usize,
     retired_buffers: usize,
+    auxiliary_bytes: usize,
 }
 
 impl Default for GpuMemoryBudget {
@@ -58,6 +59,7 @@ impl GpuMemoryBudget {
             reserved_bytes: 0,
             retired_bytes: 0,
             retired_buffers: 0,
+            auxiliary_bytes: 0,
         }
     }
 
@@ -80,6 +82,7 @@ impl GpuMemoryBudget {
         self.active_bytes
             .saturating_add(self.reserved_bytes)
             .saturating_add(self.retired_bytes)
+            .saturating_add(self.auxiliary_bytes)
             .saturating_add(bytes)
             <= MAX_GPU_MESH_BYTES
     }
@@ -90,6 +93,22 @@ impl GpuMemoryBudget {
         }
         self.pending.insert(position, bytes);
         self.reserved_bytes = self.reserved_bytes.saturating_add(bytes);
+        true
+    }
+
+    /// Charges a small fixed renderer allocation against the same global GPU budget.
+    pub fn reserve_auxiliary(&mut self, bytes: usize) -> bool {
+        if bytes == 0 || self.active_bytes.saturating_add(self.reserved_bytes)
+            .saturating_add(self.retired_bytes).saturating_add(self.auxiliary_bytes)
+            .saturating_add(bytes) > MAX_GPU_MESH_BYTES { return false; }
+        self.auxiliary_bytes = self.auxiliary_bytes.saturating_add(bytes);
+        true
+    }
+
+    /// Releases a fixed renderer allocation after its GLES buffer is deleted.
+    pub fn release_auxiliary(&mut self, bytes: usize) -> bool {
+        if bytes == 0 || bytes > self.auxiliary_bytes { return false; }
+        self.auxiliary_bytes -= bytes;
         true
     }
 
@@ -197,7 +216,7 @@ impl GpuMemoryBudget {
 
     pub fn stats(&self) -> GpuMemoryStats {
         GpuMemoryStats {
-            active_bytes: self.active_bytes,
+            active_bytes: self.active_bytes.saturating_add(self.auxiliary_bytes),
             reserved_bytes: self.reserved_bytes,
             retired_bytes: self.retired_bytes,
             resident_buffers: self.active.len(),
@@ -215,6 +234,7 @@ impl GpuMemoryBudget {
         self.reserved_bytes = 0;
         self.retired_bytes = 0;
         self.retired_buffers = 0;
+        self.auxiliary_bytes = 0;
     }
 }
 
@@ -300,6 +320,17 @@ mod tests {
         assert!(budget.mark_used(position(3), 50));
         assert_eq!(budget.oldest_evictable(position(2)), Some(position(1)));
         assert!(budget.oldest_evictable(position(1)).is_some());
+    }
+
+    #[test]
+    fn fixed_renderer_allocations_share_the_global_gpu_budget() {
+        let mut budget = GpuMemoryBudget::new();
+        assert!(budget.reserve_auxiliary(17_280));
+        assert_eq!(budget.stats().active_bytes, 17_280);
+        assert!(!budget.reserve_auxiliary(MAX_GPU_MESH_BYTES));
+        assert!(!budget.can_reserve_upload(position(1), MAX_GPU_MESH_BYTES - 1));
+        assert!(budget.release_auxiliary(17_280));
+        assert_eq!(budget.stats(), GpuMemoryStats::default());
     }
 
     #[test]
