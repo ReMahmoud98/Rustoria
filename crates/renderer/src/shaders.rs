@@ -3,12 +3,17 @@
 /// Stable built-in terrain shader interface shared by source and GLES program setup.
 pub const TERRAIN_POSITION_ATTRIBUTE: &str = "aPosition";
 pub const TERRAIN_COLOR_ATTRIBUTE: &str = "aColor";
+pub const TERRAIN_UV_ATTRIBUTE: &str = "aUv";
+pub const TERRAIN_ATLAS_TILE_ATTRIBUTE: &str = "aAtlasTile";
+pub const TERRAIN_ATLAS_UNIFORM: &str = "uAtlas";
 pub const TERRAIN_MVP_UNIFORM: &str = "uMvp";
 pub const TERRAIN_CHUNK_OFFSET_UNIFORM: &str = "uChunkOffset";
 pub const DROPPED_ITEM_UV_ATTRIBUTE: &str = "aUv";
 pub const DROPPED_ITEM_ATLAS_UNIFORM: &str = "uAtlas";
 pub const TERRAIN_POSITION_ATTRIBUTE_LOCATION: u32 = 0;
 pub const TERRAIN_COLOR_ATTRIBUTE_LOCATION: u32 = 1;
+pub const TERRAIN_UV_ATTRIBUTE_LOCATION: u32 = 2;
+pub const TERRAIN_ATLAS_TILE_ATTRIBUTE_LOCATION: u32 = 3;
 pub const DROPPED_ITEM_UV_ATTRIBUTE_LOCATION: u32 = 1;
 
 /// Built-in target outline raster policy; GLES state is restored after drawing.
@@ -18,9 +23,13 @@ pub const TARGET_OUTLINE_LINE_WIDTH: f32 = 2.0;
 pub const TERRAIN_VERTEX_SHADER: &str = r#"
 attribute vec3 aPosition;
 attribute vec3 aColor;
+attribute vec2 aUv;
+attribute float aAtlasTile;
 uniform mat4 uMvp;
 uniform vec2 uChunkOffset;
 varying vec3 vColor;
+varying vec2 vBlockUv;
+varying float vAtlasTile;
 void main() {
     vec3 p = vec3(
         (aPosition.x / 16.0 + uChunkOffset.x) * 0.28,
@@ -29,6 +38,8 @@ void main() {
     );
     gl_Position = uMvp * vec4(p, 1.0);
     vColor = aColor;
+    vBlockUv = aUv;
+    vAtlasTile = aAtlasTile;
 }
 "#;
 
@@ -62,12 +73,25 @@ void main() {
 }
 "#;
 
-/// Fragment shader for the initial opaque-color terrain material path.
+/// Atlas-backed terrain fragment shader. UVs repeat in block units and
+/// transparent atlas texels are discarded before depth is written.
 pub const TERRAIN_FRAGMENT_SHADER: &str = r#"
 precision mediump float;
+uniform sampler2D uAtlas;
 varying vec3 vColor;
+varying vec2 vBlockUv;
+varying float vAtlasTile;
 void main() {
-    gl_FragColor = vec4(vColor, 1.0);
+    if (vAtlasTile > 254.5) {
+        gl_FragColor = vec4(vColor, 1.0);
+    } else {
+        float tile = floor(vAtlasTile + 0.5);
+        vec2 tileOrigin = vec2(mod(tile, 16.0), floor(tile / 16.0)) * 16.0;
+        vec2 texel = tileOrigin + fract(vBlockUv) * 16.0 + vec2(0.5);
+        vec4 sampleColor = texture2D(uAtlas, texel / 256.0);
+        if (sampleColor.a < 0.5) discard;
+        gl_FragColor = vec4(sampleColor.rgb, 1.0);
+    }
 }
 "#;
 
@@ -117,6 +141,10 @@ mod tests {
         assert!(fragment.contains("precision mediump float"));
         assert!(fragment.contains("gl_FragColor"));
         assert!(fragment.contains("varying vec3 vColor"));
+        assert!(vertex.contains("attribute vec2 aUv"));
+        assert!(vertex.contains("attribute float aAtlasTile"));
+        assert!(fragment.contains("fract(vBlockUv)"));
+        assert!(fragment.contains("sampleColor.a < 0.5"));
         assert!(terrain_shader_source(2).is_none());
         assert!(DROPPED_ITEM_VERTEX_SHADER.contains("aPosition.x / 4096.0"));
         assert!(DROPPED_ITEM_VERTEX_SHADER.contains("attribute vec2 aUv"));

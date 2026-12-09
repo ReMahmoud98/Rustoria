@@ -567,3 +567,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - The preceding attempts caught and corrected formatting differences, missing test-fixture fields, and an incorrect test expectation about the packed vertex's C-layout size. Those failures were not counted as passing; the corrected run passed.
 - Android ARMv7 smoke APK packaging was skipped. No emulator or physical-device GLES visual result is claimed.
 - Terrain workers now propagate face-specific atlas tile IDs through byte 9 of the existing 10-byte record. The GLES terrain program still does not sample the atlas; UV generation, atlas binding, and cutout rendering remain outstanding.
+
+
+## Terrain shader implementation in progress — 2026-12-09
+
+- Added block-local repeating UV data without growing the packed 10-byte vertex record. UVs share existing color bytes for textured vertices; unregistered vertices retain RGB fallback.
+- Greedy face extents are capped at 255 to avoid u8 UV overflow for 256-high chunk walls.
+- Added Rust-owned terrain shader sources and GLES draw support for atlas tile attributes, shared atlas sampling, alpha discard, and target-outline fallback.
+- JNI/Java signature updates and atlas creation before terrain submission remain outstanding; this is not yet a complete Android rendering path.

@@ -198,7 +198,8 @@ impl MeshBuildQueue {
 }
 
 /// CPU terrain vertex with local position, fallback color, and atlas tile metadata.
-/// JNI/GLES packs it into the stable 10-byte record defined in mesh_format.rs.
+/// For atlas-backed faces, color bytes carry block-local U/V and brightness; for
+/// untextured faces they retain fallback RGB. JNI/GLES packs a stable 10-byte record.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[repr(C)]
 pub struct PackedMeshVertex {
@@ -505,12 +506,15 @@ fn build_chunk_mesh_greedy_inner(
                     }
 
                     let mut width = 1;
-                    while u + width < u_len && mask[v * u_len + u + width] == block {
+                    while width < 255
+                        && u + width < u_len
+                        && mask[v * u_len + u + width] == block
+                    {
                         width += 1;
                     }
 
                     let mut height = 1;
-                    'height: while v + height < v_len {
+                    'height: while height < 255 && v + height < v_len {
                         for offset in 0..width {
                             if mask[(v + height) * u_len + u + offset] != block {
                                 break 'height;
@@ -538,7 +542,7 @@ fn build_chunk_mesh_greedy_inner(
                         ],
                         [origin[0] + dv[0], origin[1] + dv[1], origin[2] + dv[2]],
                     ];
-                    let color = block_color(block);
+                    let fallback_color = block_color(block);
                     let atlas_tile_index = material_resolver
                         .and_then(|resolve| {
                             resolve(block, mesh_face_direction(face.normal_axis, face.sign))
@@ -546,6 +550,17 @@ fn build_chunk_mesh_greedy_inner(
                         .unwrap_or(NO_ATLAS_TILE);
                     let base = mesh.vertices.len() as u32;
                     for position in corners {
+                        // Atlas UVs repeat once per block. Capped greedy extents
+                        // keep both block-local coordinates representable in u8.
+                        let color = if atlas_tile_index == NO_ATLAS_TILE {
+                            fallback_color
+                        } else {
+                            [
+                                (position[face.u_axis] - origin[face.u_axis]) as u8,
+                                (position[face.v_axis] - origin[face.v_axis]) as u8,
+                                u8::MAX,
+                            ]
+                        };
                         mesh.vertices.push(PackedMeshVertex {
                             position,
                             color,
@@ -911,6 +926,26 @@ mod tests {
         assert!(chunk.set(4, CHUNK_HEIGHT - 1, 5, Block::STONE));
         let mesh = build_chunk_mesh_greedy(&chunk);
         assert!(mesh.vertices.iter().any(|vertex| vertex.position[1] == 256));
+    }
+
+    #[test]
+    fn material_aware_greedy_mesh_encodes_repeating_block_uvs_without_growing_stride() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert!(chunk.set(2, 3, 4, Block::STONE));
+        let mesh = build_chunk_mesh_greedy_with_materials(
+            &chunk,
+            ChunkNeighbors::default(),
+            |_block, _face| Some(7),
+        );
+        assert_eq!(mesh.face_count(), 6);
+        assert!(mesh.vertices.iter().all(|vertex| vertex.atlas_tile_index == 7));
+        for face in mesh.vertices.chunks_exact(4) {
+            assert_eq!(face[0].color, [0, 0, 255]);
+            assert_eq!(face[1].color[2], 255);
+            assert_eq!(face[2].color[2], 255);
+            assert_eq!(face[3].color[2], 255);
+        }
+        assert_eq!(PACKED_VERTEX_STRIDE, 10);
     }
 
     #[test]

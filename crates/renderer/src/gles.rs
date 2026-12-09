@@ -73,6 +73,7 @@ extern "C" {
     fn glUniformMatrix4fv(location: i32, count: i32, transpose: u8, value: *const f32);
     fn glEnableVertexAttribArray(index: u32);
     fn glDisableVertexAttribArray(index: u32);
+    fn glVertexAttrib1f(index: u32, value: f32);
     fn glVertexAttribPointer(
         index: u32,
         size: i32,
@@ -117,10 +118,8 @@ unsafe fn compile_shader(shader_type: u32, source: &str) -> Option<u32> {
 }
 
 /// Compiles and links the built-in terrain program and returns
-/// [program, position attribute, color attribute, MVP uniform, chunk-offset uniform].
-///
-/// Returns None for any allocation, compilation, link, or interface failure.
-pub fn create_terrain_program() -> Option<[i32; 5]> {
+/// [program, position, color, UV, atlas tile, MVP, chunk offset, atlas sampler].
+pub fn create_terrain_program() -> Option<[i32; 8]> {
     // SAFETY: this API is called by JNI only from the active Android GLES thread.
     unsafe {
         let vertex = compile_shader(GL_VERTEX_SHADER, super::shaders::TERRAIN_VERTEX_SHADER)?;
@@ -135,7 +134,10 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
 
         let position_name = CString::new(super::shaders::TERRAIN_POSITION_ATTRIBUTE).ok()?;
         let color_name = CString::new(super::shaders::TERRAIN_COLOR_ATTRIBUTE).ok()?;
+        let uv_name = CString::new(super::shaders::TERRAIN_UV_ATTRIBUTE).ok()?;
+        let tile_name = CString::new(super::shaders::TERRAIN_ATLAS_TILE_ATTRIBUTE).ok()?;
         let matrix_name = CString::new(super::shaders::TERRAIN_MVP_UNIFORM).ok()?;
+        let atlas_name = CString::new(super::shaders::TERRAIN_ATLAS_UNIFORM).ok()?;
         let chunk_offset_name = CString::new(super::shaders::TERRAIN_CHUNK_OFFSET_UNIFORM).ok()?;
 
         let program = glCreateProgram();
@@ -157,6 +159,8 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
             super::shaders::TERRAIN_COLOR_ATTRIBUTE_LOCATION,
             color_name.as_ptr().cast::<i8>(),
         );
+        glBindAttribLocation(program, super::shaders::TERRAIN_UV_ATTRIBUTE_LOCATION, uv_name.as_ptr().cast::<i8>());
+        glBindAttribLocation(program, super::shaders::TERRAIN_ATLAS_TILE_ATTRIBUTE_LOCATION, tile_name.as_ptr().cast::<i8>());
         glLinkProgram(program);
         glDeleteShader(vertex);
         glDeleteShader(fragment);
@@ -170,9 +174,12 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
 
         let position = glGetAttribLocation(program, position_name.as_ptr().cast::<i8>());
         let color = glGetAttribLocation(program, color_name.as_ptr().cast::<i8>());
+        let uv = glGetAttribLocation(program, uv_name.as_ptr().cast::<i8>());
+        let tile = glGetAttribLocation(program, tile_name.as_ptr().cast::<i8>());
         let matrix = glGetUniformLocation(program, matrix_name.as_ptr().cast::<i8>());
         let chunk_offset = glGetUniformLocation(program, chunk_offset_name.as_ptr().cast::<i8>());
-        if position < 0 || color < 0 || matrix < 0 || chunk_offset < 0 {
+        let atlas = glGetUniformLocation(program, atlas_name.as_ptr().cast::<i8>());
+        if position < 0 || color < 0 || uv < 0 || tile < 0 || matrix < 0 || chunk_offset < 0 || atlas < 0 {
             glDeleteProgram(program);
             return None;
         }
@@ -181,8 +188,11 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
             i32::try_from(program).ok()?,
             position,
             color,
+            uv,
+            tile,
             matrix,
             chunk_offset,
+            atlas,
         ])
     }
 }
@@ -418,8 +428,12 @@ pub fn draw_terrain_commands(
     program: i32,
     position_location: i32,
     color_location: i32,
+    uv_location: i32,
+    atlas_tile_location: i32,
     matrix_location: i32,
     chunk_offset_location: i32,
+    sampler_location: i32,
+    atlas_texture: i32,
     matrix: &[f32; 16],
     commands: &[u8],
     count: usize,
@@ -434,8 +448,12 @@ pub fn draw_terrain_commands(
     if program <= 0
         || position_location < 0
         || color_location < 0
+        || uv_location < 0
+        || atlas_tile_location < 0
         || matrix_location < 0
         || chunk_offset_location < 0
+        || sampler_location < 0
+        || atlas_texture <= 0
         || count > crate::MAX_GPU_RESIDENT_CHUNKS
         || commands.len() < count.checked_mul(GLES_DRAW_RECORD_BYTES)?
         || matrix.iter().any(|value| !value.is_finite())
@@ -448,9 +466,14 @@ pub fn draw_terrain_commands(
     unsafe {
         glUseProgram(program as u32);
         glUniformMatrix4fv(matrix_location, 1, 0, matrix.as_ptr());
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, atlas_texture as u32);
+        glUniform1i(sampler_location, 0);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         glEnableVertexAttribArray(position_location as u32);
         glEnableVertexAttribArray(color_location as u32);
+        glEnableVertexAttribArray(uv_location as u32);
+        glEnableVertexAttribArray(atlas_tile_location as u32);
 
         for record in
             commands[..count * GLES_DRAW_RECORD_BYTES].chunks_exact(GLES_DRAW_RECORD_BYTES)
@@ -462,6 +485,8 @@ pub fn draw_terrain_commands(
             if buffer <= 0 || vertex_count <= 0 {
                 glDisableVertexAttribArray(position_location as u32);
                 glDisableVertexAttribArray(color_location as u32);
+                glDisableVertexAttribArray(uv_location as u32);
+                glDisableVertexAttribArray(atlas_tile_location as u32);
                 glBindBuffer(GL_ARRAY_BUFFER, 0);
                 return None;
             }
@@ -483,6 +508,10 @@ pub fn draw_terrain_commands(
                 PACKED_VERTEX_STRIDE as i32,
                 PACKED_COLOR_OFFSET as *const c_void,
             );
+            glVertexAttribPointer(uv_location as u32, 2, GL_UNSIGNED_BYTE, 0,
+                PACKED_VERTEX_STRIDE as i32, PACKED_COLOR_OFFSET as *const c_void);
+            glVertexAttribPointer(atlas_tile_location as u32, 1, GL_UNSIGNED_BYTE, 0,
+                PACKED_VERTEX_STRIDE as i32, crate::PACKED_ATLAS_TILE_OFFSET as *const c_void);
             glUniform2f(chunk_offset_location, chunk_x as f32, chunk_z as f32);
             glDrawArrays(GL_TRIANGLES, 0, vertex_count);
         }
@@ -512,6 +541,8 @@ pub fn draw_terrain_commands(
                         PACKED_VERTEX_STRIDE as i32,
                         PACKED_COLOR_OFFSET as *const c_void,
                     );
+                    glDisableVertexAttribArray(atlas_tile_location as u32);
+                    glVertexAttrib1f(atlas_tile_location as u32, 255.0);
                     glUniform2f(
                         chunk_offset_location,
                         outline.chunk_x as f32,
@@ -532,6 +563,8 @@ pub fn draw_terrain_commands(
 
         glDisableVertexAttribArray(position_location as u32);
         glDisableVertexAttribArray(color_location as u32);
+        glDisableVertexAttribArray(uv_location as u32);
+        glDisableVertexAttribArray(atlas_tile_location as u32);
         glBindBuffer(GL_ARRAY_BUFFER, 0);
         Some(draw_calls)
     }

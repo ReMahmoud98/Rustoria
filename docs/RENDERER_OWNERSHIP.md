@@ -292,3 +292,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - The CPU vertex remains 10 bytes in C layout, and the GLES transfer/VBO stride remains 10 bytes. The byte-9 alias previously called padding is now the atlas tile index; outline callers that use the legacy zero value remain compatible.
 - CI run 48313637984 passed Rust formatting, workspace check, Clippy, Rust tests, Android JVM tests, DocumentsProvider source compilation, Android ARMv7/x86_64 native builds, and JNI/ELF checks.
 - This is metadata propagation only. Terrain shader atlas sampling, face UV coordinates, alpha-cutout foliage rendering, APK packaging, and device visuals are not yet validated.
+
+
+## Terrain atlas shader and vertex payload contract — 2026-12-09
+
+- For atlas-backed terrain vertices, bytes 6–7 are block-local U/V coordinates, byte 8 is full brightness, and byte 9 is the atlas tile index. For untextured vertices, bytes 6–8 remain fallback RGB and byte 9 is 255.
+- Greedy face extents are capped at 255 so both UV coordinates fit in u8; a 256-block side is emitted as multiple quads.
+- Terrain GLES samples a repeating 16×16 atlas tile and discards transparent texels. Target outline forces atlas tile 255 to preserve its RGB line color.
+- JNI/Java draw wiring and atlas creation before terrain submission are still pending.

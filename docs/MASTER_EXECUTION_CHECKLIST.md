@@ -994,3 +994,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 
 - [x] Corrected terrain vertex size regression in commit deb53463e3fe0d3c1e1d77742edba4c93a22a32e. CI run [48313637984](https://github.com/ReMahmoud98/Rustoria/actions/runs/48313637984) passed formatting, workspace check, Clippy, Rust tests, Android JVM storage tests, DocumentsProvider source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks.
 - [ ] APK packaging and device-side GLES visual validation remain unverified; APK job was skipped.
+
+
+## Terrain atlas GLES shader integration — 2026-12-09
+
+- [x] Added block-local UV coordinates to the existing three-byte vertex payload for atlas-backed faces; untextured vertices retain RGB fallback.
+- [x] Capped greedy face extents at 255 blocks so UV coordinates fit in u8; 256-high faces split safely.
+- [x] Added a Rust-owned terrain shader interface for UVs, atlas tile IDs, shared atlas sampling, and alpha discard.
+- [x] Added GLES attribute setup for the existing 10-byte packed record and shared atlas binding; target outline explicitly selects the fallback-color branch.
+- [ ] JNI/Java adapter wiring and atlas lifecycle ordering remain pending.
+- [ ] Android shader compilation and visual validation remain pending.
