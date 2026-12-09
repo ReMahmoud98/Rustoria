@@ -926,8 +926,13 @@ impl GameSession {
             .save_player_state()
             .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(
-            encode_session_bundle(&player, &self.entities, &self.dropped_items, &self.villagers)
-                .map_err(AtomicSaveBuildError::Entities)?,
+            encode_session_bundle(
+                &player,
+                &self.entities,
+                &self.dropped_items,
+                &self.villagers,
+            )
+            .map_err(AtomicSaveBuildError::Entities)?,
         );
         Ok(snapshot)
     }
@@ -968,8 +973,13 @@ impl GameSession {
                 .map_err(AtomicSaveBuildError::Player)?
         };
         snapshot.player = Some(
-            encode_session_bundle(&player, &self.entities, &self.dropped_items, &self.villagers)
-                .map_err(AtomicSaveBuildError::Entities)?,
+            encode_session_bundle(
+                &player,
+                &self.entities,
+                &self.dropped_items,
+                &self.villagers,
+            )
+            .map_err(AtomicSaveBuildError::Entities)?,
         );
         Ok(snapshot)
     }
@@ -1008,8 +1018,13 @@ impl GameSession {
             .encode_stable(registry)
             .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(
-            encode_session_bundle(&player, &self.entities, &self.dropped_items, &self.villagers)
-                .map_err(AtomicSaveBuildError::Entities)?,
+            encode_session_bundle(
+                &player,
+                &self.entities,
+                &self.dropped_items,
+                &self.villagers,
+            )
+            .map_err(AtomicSaveBuildError::Entities)?,
         );
         Ok(snapshot)
     }
@@ -2644,10 +2659,17 @@ mod tests {
 
         let mut restored = session();
         restored.restore_entity_state(&entities).unwrap();
-        restored.restore_villager_state(&villagers, &registry).unwrap();
+        restored
+            .restore_villager_state(&villagers, &registry)
+            .unwrap();
         assert_eq!(
             restored.villagers.interaction_state(id),
-            Some((rustoria_content_registry::villages::VillagerActivity::Idle, 5, 1, false))
+            Some((
+                rustoria_content_registry::villages::VillagerActivity::Idle,
+                5,
+                1,
+                false
+            ))
         );
         assert_eq!(restored.villagers.len(), 1);
     }
