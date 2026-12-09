@@ -371,11 +371,8 @@ impl GameSession {
         registry: &VillageRegistry,
         plan: &crate::structure_placement::VillagePlacementPlan,
     ) -> Result<Vec<EntityId>, VillagerRuntimeError> {
-        self.villagers.spawn_village_population(
-            &mut self.entities,
-            registry,
-            &plan.villagers,
-        )
+        self.villagers
+            .spawn_village_population(&mut self.entities, registry, &plan.villagers)
     }
 
     pub fn register_villager_with_appearance(
