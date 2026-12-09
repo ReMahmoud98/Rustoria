@@ -1384,7 +1384,10 @@ mod tests {
         let id = native
             .gameplay
             .session_mut()
-            .spawn_entity(rustoria_gameplay::EntityKind::Villager, Vec3::new(4.0, 1.0, 4.0))
+            .spawn_entity(
+                rustoria_gameplay::EntityKind::Villager,
+                Vec3::new(4.0, 1.0, 4.0),
+            )
             .unwrap();
         let appearance = native
             .content
