@@ -2539,8 +2539,8 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDrop
         || env.get_array_length(&matrix_array).unwrap_or(0) < 16 { return std::ptr::null_mut(); }
     let vertex_buffer = JByteBuffer::from(vertex_output);
     let range_buffer = JByteBuffer::from(range_output);
-    if env.get_direct_buffer_capacity(&vertex_buffer).unwrap_or(0) < MAX_DROPPED_ITEM_VERTEX_BYTES as jlong
-        || env.get_direct_buffer_capacity(&range_buffer).unwrap_or(0) < (MAX_DROPPED_ITEM_RECORDS * RANGE_BYTES) as jlong
+    if env.get_direct_buffer_capacity(&vertex_buffer).unwrap_or(0) < MAX_DROPPED_ITEM_VERTEX_BYTES
+        || env.get_direct_buffer_capacity(&range_buffer).unwrap_or(0) < MAX_DROPPED_ITEM_RECORDS * RANGE_BYTES
     { return std::ptr::null_mut(); }
     let Ok(vertex_address) = env.get_direct_buffer_address(&vertex_buffer) else { return std::ptr::null_mut(); };
     let Ok(range_address) = env.get_direct_buffer_address(&range_buffer) else { return std::ptr::null_mut(); };
@@ -2757,7 +2757,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawDropp
     if env.get_float_array_region(&matrix_array, 0, &mut matrix).is_err() { return -1; }
     let required = match (range_count as usize).checked_mul(RANGE_BYTES) { Some(value) => value, None => return -1 };
     let buffer = JByteBuffer::from(range_buffer);
-    if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < required as jlong { return -1; }
+    if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < required { return -1; }
     let Ok(address) = env.get_direct_buffer_address(&buffer) else { return -1; };
     if address.is_null() && required > 0 { return -1; }
     let ranges = if required == 0 { &[][..] } else {
