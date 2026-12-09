@@ -142,7 +142,7 @@ pub fn build_dropped_item_render_batch(
         let local_z = (z - chunk_z as f32 * 16.0) * 256.0;
         let y_fixed = y * 256.0;
         let half = (DROPPED_ITEM_HALF_EXTENT + f32::from(item.count.min(64)) * 0.0005) * 256.0;
-        let phase = item.age_ticks as f32 * 0.075;
+        let phase = (item.age_ticks as f32 * 0.075).rem_euclid(std::f32::consts::TAU);
         let (sin_phase, cos_phase) = phase.sin_cos();
         let bob = (phase * 0.5).sin() * 18.0;
         let min_y = (y_fixed - half + bob).clamp(0.0, 65535.0) as u16;
