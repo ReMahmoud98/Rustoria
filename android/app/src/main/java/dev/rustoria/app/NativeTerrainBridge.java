@@ -556,6 +556,11 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeMoveInventoryToCrafting(requireHandle(), inventorySlot, gridSlot, amount) == 1;
     }
 
+    public synchronized boolean moveInventoryToCraftingAll(int inventorySlot, int gridSlot) {
+        requireOwnerThread();
+        return nativeMoveInventoryToCraftingAll(requireHandle(), inventorySlot, gridSlot) == 1;
+    }
+
     public synchronized boolean moveInventoryToFirstCraftingSlot(int inventorySlot) {
         requireOwnerThread();
         return nativeMoveInventoryToFirstCraftingSlot(requireHandle(), inventorySlot) == 1;
@@ -710,6 +715,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
             float deltaSeconds, java.nio.ByteBuffer stateOutput);
     private static native int[] nativeCraftingState(long handle);
     private static native int nativeMoveInventoryToCrafting(long handle, int inventorySlot, int gridSlot, int amount);
+    private static native int nativeMoveInventoryToCraftingAll(long handle, int inventorySlot, int gridSlot);
     private static native int nativeMoveInventoryToFirstCraftingSlot(long handle, int inventorySlot);
     private static native int nativeSplitInventoryStackToFirstEmptySlot(long handle, int sourceSlot);
     private static native int nativeReturnCraftingSlot(long handle, int gridSlot);
