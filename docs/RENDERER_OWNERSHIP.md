@@ -234,3 +234,4 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - The JNI/Java boundary exposes a bounded little-endian stream of 24-byte records: stable stack ID (u64), registry presentation index (u16), stack count (u16), and world position (three f32 values). The maximum is 48 records / 1,152 bytes.
 - Presentation indices are resolved through the existing deterministic `ItemRegistry::presentation_index`; unknown keys are omitted instead of receiving an unstable fallback identity.
 - This is a CPU-side ownership/data contract only. It does not claim dropped-item geometry, GPU upload, frustum culling, or GLES draw submission is complete. Those remain the next renderer integration steps.
+- Implementation commits: `ffe6850` adds the owner-thread snapshot; `bba1580` adds JNI serialization; `194c1ed` adds the Java bridge; `8d55937` adds byte-layout regression coverage.
