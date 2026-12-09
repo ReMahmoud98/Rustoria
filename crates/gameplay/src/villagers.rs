@@ -495,15 +495,13 @@ impl VillagerManager {
             } else {
                 self.register(entities, registry, id, plan.profession, home)
             };
-            if registered.is_err() {
+            if let Err(error) = registered {
                 entities.remove(id);
                 for spawned_id in spawned.drain(..) {
                     self.remove(entities, spawned_id);
                     entities.remove(spawned_id);
                 }
-                return Err(registered
-                    .err()
-                    .unwrap_or(VillagerRuntimeError::SpawnFailed));
+                return Err(error);
             }
             spawned.push(id);
         }
