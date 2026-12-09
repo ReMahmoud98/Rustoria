@@ -662,6 +662,33 @@ impl EntityManager {
         })
     }
 
+    /// Restores a saved population and rehydrates its runtime archetype
+    /// properties from the current built-in registry. The v1 byte layout and
+    /// legacy kind tags remain unchanged; registry properties are derived data.
+    pub fn decode_save_with_registry(
+        bytes: &[u8],
+        registry: &EntityRegistry,
+    ) -> Result<Self, EntitySaveError> {
+        let mut manager = Self::decode_save(bytes)?;
+        for entity in &mut manager.entities {
+            let key = ContentKey::new(entity.kind.content_key())
+                .map_err(|_| EntitySaveError::InvalidEntity)?;
+            let definition = registry
+                .entity(&key)
+                .ok_or(EntitySaveError::InvalidEntity)?;
+            entity.width = definition.width;
+            entity.height = definition.height;
+            entity.move_speed = definition.movement_speed * 5.0;
+            entity.hostile = matches!(
+                definition.class,
+                rustoria_content_registry::EntityClass::Hostile
+                    | rustoria_content_registry::EntityClass::Boss
+            );
+            entity.attack_damage = definition.attack_damage;
+        }
+        Ok(manager)
+    }
+
     /// Spawns a creature by its stable built-in registry key. Unknown or
     /// non-runtime keys fail before consuming an entity ID. The existing
     /// save-tag mapping remains the authoritative persisted identity.
@@ -684,7 +711,7 @@ impl EntityManager {
         }
         entity.width = definition.width;
         entity.height = definition.height;
-        entity.move_speed = definition.movement_speed;
+        entity.move_speed = definition.movement_speed * 5.0;
         entity.hostile = matches!(
             definition.class,
             rustoria_content_registry::EntityClass::Hostile
@@ -1290,6 +1317,33 @@ mod tests {
             Ok(EntityId(1))
         );
         assert_eq!(manager.snapshots().next().unwrap().kind, EntityKind::Zombie);
+    }
+
+    #[test]
+    fn registry_spawn_uses_catalogue_physics_and_save_reload_rehydrates_them() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let key = ContentKey::new("rustoria:zombie").unwrap();
+        let mut manager = EntityManager::new(31);
+        manager
+            .spawn_registered(&content.entities, &key, Vec3::new(5.0, 1.0, 5.0))
+            .unwrap();
+
+        let live = manager.entities[0];
+        let definition = content.entities.entity(&key).unwrap();
+        assert_eq!(live.width, definition.width);
+        assert_eq!(live.height, definition.height);
+        assert!((live.move_speed - definition.movement_speed * 5.0).abs() < 0.0001);
+        assert_eq!(live.attack_damage, definition.attack_damage);
+        assert!(live.hostile);
+
+        let bytes = manager.encode_save().unwrap();
+        let restored = EntityManager::decode_save_with_registry(&bytes, &content.entities).unwrap();
+        let loaded = restored.entities[0];
+        assert_eq!(loaded.width, live.width);
+        assert_eq!(loaded.height, live.height);
+        assert_eq!(loaded.move_speed, live.move_speed);
+        assert_eq!(loaded.attack_damage, live.attack_damage);
+        assert_eq!(loaded.hostile, live.hostile);
     }
 
     #[test]
