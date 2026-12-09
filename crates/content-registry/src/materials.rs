@@ -337,9 +337,7 @@ fn palette(seed: u32, x: u16, y: u16, colors: &[[u8; 3]]) -> [u8; 3] {
 }
 
 fn is_pickaxe_head(x: u16, y: u16) -> bool {
-    (2..=13).contains(&x)
-        && (2..=5).contains(&y)
-        && (x <= 5 || y <= 3 || x >= 10)
+    (2..=13).contains(&x) && (2..=5).contains(&y) && (x <= 5 || y <= 3 || x >= 10)
 }
 
 /// Generates deliberately clustered 16x16 pixel art. Variation is grouped into
@@ -351,17 +349,36 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
     let (rgb, alpha) = if key.ends_with("block_stone") {
         let colors = [[91, 96, 99], [105, 110, 112], [119, 123, 124], [83, 88, 91]];
         let crack = (x % 7 == 0 && y % 5 <= 2) || (y % 8 == 0 && x % 6 == 2);
-        (if crack { [68, 74, 77] } else { palette(seed, x / 2, y / 2, &colors) }, 255)
-    } else if key.ends_with("block_dirt")
-        || (key.ends_with("block_grass_side") && y >= 5)
-    {
+        (
+            if crack {
+                [68, 74, 77]
+            } else {
+                palette(seed, x / 2, y / 2, &colors)
+            },
+            255,
+        )
+    } else if key.ends_with("block_dirt") || (key.ends_with("block_grass_side") && y >= 5) {
         let colors = [[112, 73, 46], [128, 84, 53], [143, 96, 61], [119, 79, 51]];
         let pebble = coarse % 13 == 0 && (x + y) % 3 != 0;
-        (if pebble { [91, 59, 39] } else { palette(seed, x / 2, y / 2, &colors) }, 255)
+        (
+            if pebble {
+                [91, 59, 39]
+            } else {
+                palette(seed, x / 2, y / 2, &colors)
+            },
+            255,
+        )
     } else if key.ends_with("block_grass_top") {
         let colors = [[47, 119, 48], [57, 137, 52], [69, 151, 57], [79, 160, 63]];
         let blade = (x % 5 == 1 && y % 7 <= 2) || (x % 9 == 6 && y % 5 == 0);
-        (if blade { [91, 174, 69] } else { palette(seed, x / 2, y / 2, &colors) }, 255)
+        (
+            if blade {
+                [91, 174, 69]
+            } else {
+                palette(seed, x / 2, y / 2, &colors)
+            },
+            255,
+        )
     } else if key.ends_with("block_grass_side") {
         let fringe = 3 + (pixel_noise(seed, x / 2, 0) % 3) as u16;
         if y <= fringe {
@@ -373,8 +390,20 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
         }
     } else if key.ends_with("block_sand") {
         let ripple = (y + (x / 4) % 3) % 6 == 0;
-        let colors = [[210, 185, 124], [224, 200, 139], [235, 213, 153], [199, 175, 116]];
-        (if ripple { [190, 166, 111] } else { palette(seed, x / 2, y / 2, &colors) }, 255)
+        let colors = [
+            [210, 185, 124],
+            [224, 200, 139],
+            [235, 213, 153],
+            [199, 175, 116],
+        ];
+        (
+            if ripple {
+                [190, 166, 111]
+            } else {
+                palette(seed, x / 2, y / 2, &colors)
+            },
+            255,
+        )
     } else if key.ends_with("block_wood_side") {
         let band = x % 6;
         if band == 0 || (band == 1 && fine % 3 == 0) {
@@ -382,7 +411,15 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
         } else if band == 2 {
             ([174, 126, 76], 255)
         } else {
-            (palette(seed, x / 2, y / 2, &[[128, 83, 48], [148, 99, 57], [160, 110, 64]]), 255)
+            (
+                palette(
+                    seed,
+                    x / 2,
+                    y / 2,
+                    &[[128, 83, 48], [148, 99, 57], [160, 110, 64]],
+                ),
+                255,
+            )
         }
     } else if key.ends_with("block_wood_top") {
         let dx = i32::from(x) - 7;
@@ -394,7 +431,14 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
             2 => [145, 96, 55],
             _ => [160, 111, 67],
         };
-        (if x == 7 && y == 7 { [104, 66, 40] } else { color }, 255)
+        (
+            if x == 7 && y == 7 {
+                [104, 66, 40]
+            } else {
+                color
+            },
+            255,
+        )
     } else if key.ends_with("block_leaves") {
         let cluster = pixel_noise(seed, x / 3, y / 3) % 11;
         if cluster == 0 && (x + y) % 2 == 0 {
@@ -406,20 +450,64 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
     } else if key.ends_with("block_coal_ore") {
         let vein = (coarse % 7 == 0) || (fine % 29 == 0 && (x + y) % 3 == 0);
         if vein {
-            (palette(seed, x / 2, y / 2, &[[31, 33, 35], [43, 45, 47], [57, 59, 60]]), 255)
+            (
+                palette(
+                    seed,
+                    x / 2,
+                    y / 2,
+                    &[[31, 33, 35], [43, 45, 47], [57, 59, 60]],
+                ),
+                255,
+            )
         } else {
-            (palette(seed, x / 2, y / 2, &[[88, 94, 98], [104, 109, 111], [121, 124, 124]]), 255)
+            (
+                palette(
+                    seed,
+                    x / 2,
+                    y / 2,
+                    &[[88, 94, 98], [104, 109, 111], [121, 124, 124]],
+                ),
+                255,
+            )
         }
     } else if key.ends_with("block_iron_ore") {
         let vein = coarse % 8 == 0 || (fine % 31 == 0 && x % 3 == 1);
         if vein {
-            (palette(seed, x / 2, y / 2, &[[170, 104, 76], [194, 132, 98], [215, 157, 116]]), 255)
+            (
+                palette(
+                    seed,
+                    x / 2,
+                    y / 2,
+                    &[[170, 104, 76], [194, 132, 98], [215, 157, 116]],
+                ),
+                255,
+            )
         } else {
-            (palette(seed, x / 2, y / 2, &[[91, 96, 99], [108, 112, 114], [125, 127, 127]]), 255)
+            (
+                palette(
+                    seed,
+                    x / 2,
+                    y / 2,
+                    &[[91, 96, 99], [108, 112, 114], [125, 127, 127]],
+                ),
+                255,
+            )
         }
     } else if key.ends_with("block_bedrock") {
         let seam = (x + y * 3) % 7 <= 1;
-        (if seam { [42, 44, 48] } else { palette(seed, x / 2, y / 2, &[[58, 60, 64], [73, 75, 79], [86, 87, 90]]) }, 255)
+        (
+            if seam {
+                [42, 44, 48]
+            } else {
+                palette(
+                    seed,
+                    x / 2,
+                    y / 2,
+                    &[[58, 60, 64], [73, 75, 79], [86, 87, 90]],
+                )
+            },
+            255,
+        )
     } else if key.ends_with("item_wooden_pickaxe")
         || key.ends_with("item_stone_pickaxe")
         || key.ends_with("item_iron_pickaxe")
@@ -429,9 +517,17 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
             && (i32::from(x) + i32::from(y) - 17).abs() <= 1;
         if is_pickaxe_head(x, y) {
             let metal = if key.ends_with("wooden_pickaxe") {
-                if y == 2 { [176, 128, 76] } else { [139, 91, 48] }
+                if y == 2 {
+                    [176, 128, 76]
+                } else {
+                    [139, 91, 48]
+                }
             } else if key.ends_with("stone_pickaxe") {
-                if y == 2 { [190, 197, 199] } else { [125, 136, 143] }
+                if y == 2 {
+                    [190, 197, 199]
+                } else {
+                    [125, 136, 143]
+                }
             } else if y == 2 {
                 [246, 218, 143]
             } else {
@@ -439,7 +535,14 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
             };
             (metal, 255)
         } else if handle {
-            (if x == 7 { [158, 108, 63] } else { [103, 68, 39] }, 255)
+            (
+                if x == 7 {
+                    [158, 108, 63]
+                } else {
+                    [103, 68, 39]
+                },
+                255,
+            )
         } else {
             ([0, 0, 0], 0)
         }
@@ -447,7 +550,16 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
         let dx = i32::from(x) - 8;
         let dy = i32::from(y) - 10;
         if (dx * dx) / 2 + dy * dy <= 27 {
-            (if x <= 6 && y >= 8 { [218, 62, 51] } else if fine % 9 == 0 { [239, 104, 78] } else { [183, 39, 39] }, 255)
+            (
+                if x <= 6 && y >= 8 {
+                    [218, 62, 51]
+                } else if fine % 9 == 0 {
+                    [239, 104, 78]
+                } else {
+                    [183, 39, 39]
+                },
+                255,
+            )
         } else if (5..=10).contains(&x) && (2..=4).contains(&y) {
             ([70, 146, 58], 255)
         } else if x == 8 && (5..=7).contains(&y) {
@@ -459,7 +571,14 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
         let dx = i32::from(x) - 8;
         let dy = i32::from(y) - 9;
         if dx * dx + dy * dy * 2 <= 43 {
-            (if y <= 6 || fine % 13 == 0 { [232, 190, 118] } else { [174, 111, 55] }, 255)
+            (
+                if y <= 6 || fine % 13 == 0 {
+                    [232, 190, 118]
+                } else {
+                    [174, 111, 55]
+                },
+                255,
+            )
         } else {
             ([0, 0, 0], 0)
         }
@@ -467,31 +586,67 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
         let meat = (x > 3 && x < 13 && y > 4 && y < 12)
             || ((x + y) % 5 == 0 && (4..=11).contains(&x) && (4..=11).contains(&y));
         if meat {
-            (if fine % 7 == 0 { [236, 194, 172] } else { [159, 65, 62] }, 255)
+            (
+                if fine % 7 == 0 {
+                    [236, 194, 172]
+                } else {
+                    [159, 65, 62]
+                },
+                255,
+            )
         } else {
             ([0, 0, 0], 0)
         }
     } else if key.ends_with("item_leather") {
         if (3..=12).contains(&x) && (3..=12).contains(&y) {
-            (palette(seed, x / 3, y / 3, &[[112, 68, 41], [137, 86, 51], [161, 108, 67]]), 255)
+            (
+                palette(
+                    seed,
+                    x / 3,
+                    y / 3,
+                    &[[112, 68, 41], [137, 86, 51], [161, 108, 67]],
+                ),
+                255,
+            )
         } else {
             ([0, 0, 0], 0)
         }
     } else if key.ends_with("item_wool") {
         if (2..=13).contains(&x) && (2..=13).contains(&y) {
-            (if coarse % 4 == 0 { [205, 199, 182] } else { [239, 234, 216] }, 255)
+            (
+                if coarse % 4 == 0 {
+                    [205, 199, 182]
+                } else {
+                    [239, 234, 216]
+                },
+                255,
+            )
         } else {
             ([0, 0, 0], 0)
         }
     } else if key.ends_with("item_rotten_flesh") {
         if (3..=12).contains(&x) && (3..=12).contains(&y) {
-            (if coarse % 5 == 0 { [91, 105, 56] } else { [139, 76, 66] }, 255)
+            (
+                if coarse % 5 == 0 {
+                    [91, 105, 56]
+                } else {
+                    [139, 76, 66]
+                },
+                255,
+            )
         } else {
             ([0, 0, 0], 0)
         }
     } else {
         let seed_color = texture_seed(key);
-        ([72 + (seed_color & 0x7F) as u8, 72 + ((seed_color >> 8) & 0x7F) as u8, 72 + ((seed_color >> 16) & 0x7F) as u8], 255)
+        (
+            [
+                72 + (seed_color & 0x7F) as u8,
+                72 + ((seed_color >> 8) & 0x7F) as u8,
+                72 + ((seed_color >> 16) & 0x7F) as u8,
+            ],
+            255,
+        )
     };
     [rgb[0], rgb[1], rgb[2], alpha]
 }
@@ -600,7 +755,9 @@ mod tests {
         assert!(grass[1] > grass[0]);
         assert!(stone[0].abs_diff(stone[1]) < 35);
         assert!(sand[0] > grass[0]);
-        let leaves = registry.atlas_region(&key("rustoria:block_leaves")).unwrap();
+        let leaves = registry
+            .atlas_region(&key("rustoria:block_leaves"))
+            .unwrap();
         let leaves_alpha: Vec<u8> = (0..usize::from(leaves.height))
             .flat_map(|y| (0..usize::from(leaves.width)).map(move |x| (x, y)))
             .map(|(x, y)| pixel("rustoria:block_leaves", x, y)[3])
