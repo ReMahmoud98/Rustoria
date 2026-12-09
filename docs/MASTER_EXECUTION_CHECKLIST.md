@@ -949,6 +949,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Recreate the atlas after EGL context loss and delete the texture during orderly renderer release.
 - [x] Add CPU regression tests for UV packing, all six face orientations, and rejection of unregistered item atlas regions.
 - [x] Rust formatting, workspace, Clippy, and Rust tests passed in CI run 48305020282.
-- [ ] Android JVM and ARMv7/x86_64 ABI checks are still running; APK packaging was skipped.
+- [x] CI run 48305020282: Android JVM unit tests and ARMv7/x86_64 native ABI checks passed.
+- [ ] Android ARMv7 smoke APK packaging was skipped; emulator GLES and physical-device visual validation remain outstanding.
 - [ ] Verify the textured item appearance on an Android GLES device; this is not yet a visual/device acceptance claim.
 - [ ] Terrain chunk material UVs and opaque/cutout terrain passes remain a separate integration milestone.
