@@ -220,7 +220,9 @@ pub fn register_base_game_entities(
         ("zombie_villager", Hostile, Monster, 0.6, 1.95, 20, 0.23, 3),
     ];
 
-    for &(name, class, spawn_group, width, height, max_health, movement_speed, attack_damage) in creatures {
+    for &(name, class, spawn_group, width, height, max_health, movement_speed, attack_damage) in
+        creatures
+    {
         registry.register_entity(
             key(name),
             EntityDefinition {
@@ -237,17 +239,74 @@ pub fn register_base_game_entities(
 
     let projectile_defs = [
         ("arrow", ProjectileKind::Arrow, 0.25, 0.25, 4, 50, 1_200),
-        ("snowball", ProjectileKind::Snowball, 0.25, 0.25, 0, 0, 1_200),
+        (
+            "snowball",
+            ProjectileKind::Snowball,
+            0.25,
+            0.25,
+            0,
+            0,
+            1_200,
+        ),
         ("egg", ProjectileKind::Egg, 0.25, 0.25, 0, 0, 1_200),
         ("fireball", ProjectileKind::Fireball, 1.0, 1.0, 17, 0, 1_200),
-        ("small_fireball", ProjectileKind::SmallFireball, 0.3125, 0.3125, 5, 0, 1_200),
-        ("splash_potion", ProjectileKind::SplashPotion, 0.25, 0.25, 0, 0, 1_200),
-        ("experience_bottle", ProjectileKind::ExperienceBottle, 0.25, 0.25, 0, 0, 1_200),
-        ("ender_pearl", ProjectileKind::EnderPearl, 0.25, 0.25, 0, 0, 1_200),
-        ("fishing_bobber", ProjectileKind::FishingBobber, 0.25, 0.25, 0, 0, 1_200),
-        ("wither_skull", ProjectileKind::WitherSkull, 0.3125, 0.3125, 8, 0, 1_200),
+        (
+            "small_fireball",
+            ProjectileKind::SmallFireball,
+            0.3125,
+            0.3125,
+            5,
+            0,
+            1_200,
+        ),
+        (
+            "splash_potion",
+            ProjectileKind::SplashPotion,
+            0.25,
+            0.25,
+            0,
+            0,
+            1_200,
+        ),
+        (
+            "experience_bottle",
+            ProjectileKind::ExperienceBottle,
+            0.25,
+            0.25,
+            0,
+            0,
+            1_200,
+        ),
+        (
+            "ender_pearl",
+            ProjectileKind::EnderPearl,
+            0.25,
+            0.25,
+            0,
+            0,
+            1_200,
+        ),
+        (
+            "fishing_bobber",
+            ProjectileKind::FishingBobber,
+            0.25,
+            0.25,
+            0,
+            0,
+            1_200,
+        ),
+        (
+            "wither_skull",
+            ProjectileKind::WitherSkull,
+            0.3125,
+            0.3125,
+            8,
+            0,
+            1_200,
+        ),
     ];
-    for &(name, kind, width, height, base_damage, gravity_milli, lifetime_ticks) in &projectile_defs {
+    for &(name, kind, width, height, base_damage, gravity_milli, lifetime_ticks) in &projectile_defs
+    {
         registry.register_projectile(
             key(name),
             ProjectileDefinition {
@@ -276,10 +335,18 @@ mod tests {
         let mut registry = EntityRegistry::new();
         register_base_game_entities(&mut registry).unwrap();
         assert!(registry.entity_count() >= 40);
-        assert!(registry.entities().any(|(_, value)| value.class == EntityClass::Villager));
-        assert!(registry.entities().any(|(_, value)| value.class == EntityClass::Boss));
-        assert!(registry.entities().any(|(_, value)| value.class == EntityClass::Hostile));
-        assert!(registry.entities().any(|(_, value)| value.class == EntityClass::Passive));
+        assert!(registry
+            .entities()
+            .any(|(_, value)| value.class == EntityClass::Villager));
+        assert!(registry
+            .entities()
+            .any(|(_, value)| value.class == EntityClass::Boss));
+        assert!(registry
+            .entities()
+            .any(|(_, value)| value.class == EntityClass::Hostile));
+        assert!(registry
+            .entities()
+            .any(|(_, value)| value.class == EntityClass::Passive));
         assert!(registry.entities().all(|(_, value)| {
             value.width.is_finite()
                 && value.height.is_finite()
@@ -312,7 +379,9 @@ mod tests {
             movement_speed: 0.2,
             attack_damage: 0,
         };
-        registry.register_entity(key("cow"), definition.clone()).unwrap();
+        registry
+            .register_entity(key("cow"), definition.clone())
+            .unwrap();
         assert_eq!(
             registry.register_entity(key("cow"), definition),
             Err(EntityRegistryError::DuplicateEntity)

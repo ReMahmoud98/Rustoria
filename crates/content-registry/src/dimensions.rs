@@ -45,9 +45,7 @@ impl DimensionRegistry {
         key: ContentKey,
         definition: DimensionDefinition,
     ) -> Result<(), DimensionRegistryError> {
-        if definition.coordinate_scale_milli == 0
-            || definition.coordinate_scale_milli > 1_000_000
-        {
+        if definition.coordinate_scale_milli == 0 || definition.coordinate_scale_milli > 1_000_000 {
             return Err(DimensionRegistryError::InvalidCoordinateScale);
         }
         if definition.ambient_light_milli > 1_000 {
@@ -112,7 +110,17 @@ pub fn register_base_game_dimensions(
             false,
         ),
     ];
-    for &(name, id, coordinate_scale_milli, ambient_light_milli, has_skylight, beds_work, natural_respawn, ceiling) in &definitions {
+    for &(
+        name,
+        id,
+        coordinate_scale_milli,
+        ambient_light_milli,
+        has_skylight,
+        beds_work,
+        natural_respawn,
+        ceiling,
+    ) in &definitions
+    {
         registry.register(
             key(name),
             DimensionDefinition {
