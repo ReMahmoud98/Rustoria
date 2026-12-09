@@ -1161,3 +1161,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] The simulation owner must call tick_boss_encounters once per simulation tick and consume emitted phase/defeat events. Boss spawning, ability execution, arena enforcement, reward granting, and encounter save/restore remain pending.
 - **Validation:** tests and CI remain intentionally deferred; this increment has not been compiled or tested.
 - Implementation commit: `d6798c79dab3fb674cd53317ae753e818e05b02a`.
+
+
+## Automatic boss encounter simulation updates — 2026-12-09
+
+- [x] Both GameSession simulation paths now advance active boss encounter tracking once per fixed simulation step, after entity updates.
+- [x] Phase-change and defeat events are retained in a bounded 32-event queue exposed through drain_boss_encounter_events, so engine/gameplay consumers can process them instead of losing automatic tick results.
+- [x] Oldest queued events are discarded at capacity to keep memory bounded if a consumer falls behind.
+- [ ] Boss ability execution, spawning/scaling, reward granting, arena logic, and encounter persistence remain separate implementation tasks.
+- **Validation:** tests and CI intentionally deferred; this increment has not been compiled or tested.
+- Implementation commit: pending.

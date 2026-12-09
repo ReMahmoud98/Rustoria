@@ -3,6 +3,9 @@
 #![forbid(unsafe_code)]
 
 use crate::dropped_items::DroppedItemManager;
+use std::collections::VecDeque;
+
+const MAX_PENDING_BOSS_EVENTS: usize = 32;
 use crate::encounters::{BossEncounterError, BossEncounterEvent, BossEncounterManager};
 use crate::entities::{EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError};
 use crate::villagers::{VillagerHome, VillagerManager, VillagerRuntimeError, VillagerTickReport};
@@ -102,6 +105,7 @@ pub struct GameSession {
     entities: EntityManager,
     villagers: VillagerManager,
     boss_encounters: BossEncounterManager,
+    pending_boss_events: VecDeque<BossEncounterEvent>,
     dropped_items: DroppedItemManager,
     simulation_clock: SimulationClock,
 }
@@ -183,6 +187,7 @@ impl GameSession {
             entities: restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed)),
             villagers: VillagerManager::new(),
             boss_encounters: BossEncounterManager::new(),
+            pending_boss_events: VecDeque::new(),
             dropped_items: restored_dropped_items.unwrap_or_default(),
             simulation_clock: SimulationClock::new(),
         };
@@ -251,6 +256,7 @@ impl GameSession {
             entities: restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed)),
             villagers: VillagerManager::new(),
             boss_encounters: BossEncounterManager::new(),
+            pending_boss_events: VecDeque::new(),
             dropped_items: restored_dropped_items.unwrap_or_default(),
             simulation_clock: SimulationClock::new(),
         };
@@ -281,6 +287,7 @@ impl GameSession {
             entities: EntityManager::new(0),
             villagers: VillagerManager::new(),
             boss_encounters: BossEncounterManager::new(),
+            pending_boss_events: VecDeque::new(),
             dropped_items: DroppedItemManager::new(),
             simulation_clock: SimulationClock::new(),
         }
@@ -381,6 +388,21 @@ impl GameSession {
 
     pub fn active_boss_encounters(&self) -> usize {
         self.boss_encounters.active_count()
+    }
+
+    /// Returns queued encounter phase/defeat events and clears the queue.
+    /// The queue is bounded; oldest events are discarded if the consumer falls behind.
+    pub fn drain_boss_encounter_events(&mut self) -> Vec<BossEncounterEvent> {
+        self.pending_boss_events.drain(..).collect()
+    }
+
+    fn collect_boss_encounter_events(&mut self) {
+        for event in self.boss_encounters.tick(&self.entities) {
+            if self.pending_boss_events.len() == MAX_PENDING_BOSS_EVENTS {
+                self.pending_boss_events.pop_front();
+            }
+            self.pending_boss_events.push_back(event);
+        }
     }
 
     pub fn dropped_items(&self) -> &DroppedItemManager {
@@ -1054,6 +1076,7 @@ impl GameSession {
                 self.entities
                     .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
             self.dropped_items.tick(world, SIMULATION_STEP_SECONDS);
+            self.collect_boss_encounter_events();
             if entity_report.player_damage > 0 {
                 self.survival
                     .apply_damage(entity_report.player_damage.min(u16::from(u8::MAX)) as u8);
@@ -1108,6 +1131,7 @@ impl GameSession {
                 self.entities
                     .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
             self.dropped_items.tick(world, SIMULATION_STEP_SECONDS);
+            self.collect_boss_encounter_events();
             if entity_report.player_damage > 0 {
                 self.survival
                     .apply_damage(entity_report.player_damage.min(u16::from(u8::MAX)) as u8);
