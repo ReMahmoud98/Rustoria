@@ -1379,6 +1379,57 @@ mod tests {
     use super::*;
 
     #[test]
+    fn native_villager_bridge_exposes_appearance_and_marriage_transitions() {
+        let mut native = NativeTerrainSession::new(72);
+        let id = native
+            .gameplay
+            .session_mut()
+            .spawn_entity(rustoria_gameplay::EntityKind::Villager, Vec3::new(4.0, 1.0, 4.0))
+            .unwrap();
+        let appearance = native
+            .content
+            .villages
+            .appearances()
+            .iter()
+            .find(|appearance| {
+                appearance.gender == VillagerGender::Feminine
+                    && appearance.age_group == VillagerAgeGroup::Adult
+            })
+            .unwrap()
+            .clone();
+        native
+            .gameplay
+            .session_mut()
+            .register_villager_with_appearance(
+                &native.content.villages,
+                id,
+                rustoria_content_registry::villages::Profession::Farmer,
+                rustoria_gameplay::VillagerHome {
+                    home: Vec3::new(2.0, 1.0, 2.0),
+                    workstation: Vec3::new(8.0, 1.0, 8.0),
+                    gathering_point: Vec3::new(6.0, 1.0, 6.0),
+                },
+                appearance,
+            )
+            .unwrap();
+
+        assert!(native.villager_appearance_code(id.0) >= 0);
+        assert_eq!(native.villager_marriage_status(id.0), 0);
+        assert!(!native.interact_villager(id.0, 255, false));
+        for _ in 0..16 {
+            assert!(native.interact_villager(id.0, 1, false));
+            native.gameplay.session_mut().tick_villagers();
+            native.gameplay.session_mut().tick_villagers();
+        }
+        assert!(native.propose_villager_marriage(id.0));
+        assert_eq!(native.villager_marriage_status(id.0), 1);
+        assert!(native.accept_villager_marriage(id.0));
+        assert_eq!(native.villager_marriage_status(id.0), 2);
+        assert!(native.divorce_villager_from_player(id.0));
+        assert_eq!(native.villager_marriage_status(id.0), 0);
+    }
+
+    #[test]
     fn dropped_item_render_snapshot_is_bounded_stable_and_little_endian() {
         let mut native = NativeTerrainSession::new(41);
         let item = ContentKey::new("rustoria:stick").unwrap();
