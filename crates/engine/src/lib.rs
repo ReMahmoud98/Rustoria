@@ -2679,7 +2679,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDrop
     range_output: JObject,
 ) -> jintArray {
     use rustoria_renderer::{
-        build_dropped_item_render_batch, decode_dropped_item_records, MAX_DROPPED_ITEM_RECORDS,
+        build_dropped_item_render_batch_with_uvs, decode_dropped_item_records, MAX_DROPPED_ITEM_RECORDS,
         MAX_DROPPED_ITEM_VERTEX_BYTES,
     };
     const RANGE_BYTES: usize = 12;
@@ -2726,7 +2726,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildDrop
     let Some(instances) = decode_dropped_item_records(&snapshot) else {
         return std::ptr::null_mut();
     };
-    let Some(batch) = build_dropped_item_render_batch(&instances, &matrix) else {
+    let atlas_uvs: Vec<Option<[[f32; 2]; 4]>> = (0..24)
+        .map(|index| session.content().item_atlas_region(index).map(|region| region.uv_corners()))
+        .collect();
+    let Some(batch) = build_dropped_item_render_batch_with_uvs(&instances, &matrix, &atlas_uvs) else {
         return std::ptr::null_mut();
     };
 
@@ -2793,6 +2796,56 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateTer
             std::ptr::null_mut()
         }
     }
+}
+
+/// Fills a caller-owned direct buffer with the canonical 256x256 RGBA8 base-game atlas.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildItemAtlas(
+    mut env: JNIEnv,
+    _class: JClass,
+    output: JObject,
+) -> jboolean {
+    const ATLAS_BYTES: usize = 256 * 256 * 4;
+    if output.is_null() { return 0; }
+    let buffer = JByteBuffer::from(output);
+    if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < ATLAS_BYTES { return 0; }
+    let Ok(address) = env.get_direct_buffer_address(&buffer) else { return 0; };
+    if address.is_null() { return 0; }
+    let atlas = rustoria_content_registry::BaseGameContent::new().materials.build_rgba_atlas();
+    if atlas.len() != ATLAS_BYTES { return 0; }
+    unsafe { std::ptr::copy_nonoverlapping(atlas.as_ptr(), address.cast::<u8>(), ATLAS_BYTES); }
+    1
+}
+
+/// Uploads the generated atlas to a GLES2 texture on the active context thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCreateItemAtlasTexture(
+    mut env: JNIEnv,
+    _class: JClass,
+    pixels: JObject,
+) -> jint {
+    const ATLAS_BYTES: usize = 256 * 256 * 4;
+    if pixels.is_null() { return 0; }
+    let buffer = JByteBuffer::from(pixels);
+    if env.get_direct_buffer_capacity(&buffer).unwrap_or(0) < ATLAS_BYTES { return 0; }
+    let Ok(address) = env.get_direct_buffer_address(&buffer) else { return 0; };
+    if address.is_null() { return 0; }
+    rustoria_renderer::gles::create_item_atlas_texture(
+        address.cast_const().cast::<std::ffi::c_void>(), ATLAS_BYTES
+    ).unwrap_or(0)
+}
+
+/// Deletes the atlas texture on its owning GLES context thread.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDeleteItemAtlasTexture(
+    _env: JNIEnv,
+    _class: JClass,
+    texture: jint,
+) -> jboolean {
+    rustoria_renderer::gles::delete_item_atlas_texture(texture) as jboolean
 }
 
 /// Compiles the dedicated dropped-item GLES2 program on the current GL thread.
@@ -2955,9 +3008,11 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawDropp
     _class: JClass,
     program: jint,
     position_location: jint,
-    color_location: jint,
+    uv_location: jint,
     matrix_location: jint,
     chunk_offset_location: jint,
+    sampler_location: jint,
+    atlas_texture: jint,
     matrix_array: JFloatArray,
     vertex_buffer: jint,
     vertex_count: jint,
@@ -3007,9 +3062,11 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawDropp
     match rustoria_renderer::gles::draw_dropped_item_ranges(
         program,
         position_location,
-        color_location,
+        uv_location,
         matrix_location,
         chunk_offset_location,
+        sampler_location,
+        atlas_texture,
         &matrix,
         vertex_buffer,
         vertex_count as usize,
