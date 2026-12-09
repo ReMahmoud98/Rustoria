@@ -389,6 +389,18 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeCanReserveGpuUpload(requireHandle(), x, z, bytes);
     }
 
+    /** Charges a fixed renderer-owned buffer against Rust's shared GPU byte budget. */
+    public synchronized boolean reserveGpuAuxiliaryBytes(int bytes) {
+        requireOwnerThread();
+        return nativeReserveGpuAuxiliaryBytes(requireHandle(), bytes);
+    }
+
+    /** Releases a fixed renderer allocation after its GLES buffer is deleted. */
+    public synchronized boolean releaseGpuAuxiliaryBytes(int bytes) {
+        requireOwnerThread();
+        return nativeReleaseGpuAuxiliaryBytes(requireHandle(), bytes);
+    }
+
     public synchronized boolean reserveGpuUpload(int x, int z, int bytes) {
         requireOwnerThread();
         return nativeReserveGpuUpload(requireHandle(), x, z, bytes);
@@ -718,6 +730,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
             int viewWidthPx, float density, java.nio.ByteBuffer pointerBuffer, int pointerCount);
     private static native void nativeCancelTouchGesture(long handle);
     private static native boolean nativeCanReserveGpuUpload(long handle, int x, int z, int bytes);
+    private static native boolean nativeReserveGpuAuxiliaryBytes(long handle, int bytes);
+    private static native boolean nativeReleaseGpuAuxiliaryBytes(long handle, int bytes);
     private static native boolean nativeReserveGpuUpload(long handle, int x, int z, int bytes);
     private static native boolean nativeCancelGpuUpload(long handle, int x, int z, boolean stagedBufferDeleted);
     private static native boolean nativeReleaseGpuBuffer(long handle, int x, int z, boolean bufferDeleted);
