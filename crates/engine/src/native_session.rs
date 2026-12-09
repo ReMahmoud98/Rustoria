@@ -632,6 +632,27 @@ impl NativeTerrainSession {
         self.split_inventory_stack(source_slot, target_slot, amount)
     }
 
+    /// Moves the complete registered stack into a specific crafting cell.
+    /// The stack count is read from Rust-owned inventory state; callers never
+    /// choose or mirror the amount.
+    pub fn move_inventory_to_crafting_all(
+        &mut self,
+        inventory_slot: usize,
+        grid_slot: usize,
+    ) -> bool {
+        let Some(amount) = self
+            .gameplay
+            .session()
+            .content_inventory()
+            .and_then(|inventory| inventory.slot(inventory_slot))
+            .map(|stack| stack.count)
+            .filter(|count| *count > 0)
+        else {
+            return false;
+        };
+        self.move_inventory_to_crafting(inventory_slot, grid_slot, amount)
+    }
+
     pub fn move_inventory_to_first_crafting_slot(&mut self, inventory_slot: usize) -> bool {
         let Some(amount) = self
             .gameplay
