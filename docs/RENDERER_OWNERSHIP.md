@@ -231,7 +231,7 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 ## Dropped-item render feed — 2026-12-09
 
 - `NativeTerrainSession::dropped_item_render_snapshot` captures only immutable stack data from the authoritative gameplay session; the renderer receives no mutable gameplay manager or world reference.
-- The JNI/Java boundary exposes a bounded little-endian stream of 24-byte records: stable stack ID (u64), registry presentation index (u16), stack count (u16), and world position (three f32 values). The maximum is 48 records / 1,152 bytes.
+- The JNI/Java boundary exposes a bounded little-endian stream of 28-byte records: stable stack ID (u64), registry presentation index (u16), stack count (u16), and world position (three f32 values). The maximum is 48 records / 1,152 bytes.
 - Presentation indices are resolved through the existing deterministic `ItemRegistry::presentation_index`; unknown keys are omitted instead of receiving an unstable fallback identity.
 - This is a CPU-side ownership/data contract only. It does not claim dropped-item geometry, GPU upload, frustum culling, or GLES draw submission is complete. Those remain the next renderer integration steps.
 - Implementation commits: `ffe6850` adds the owner-thread snapshot; `bba1580` adds JNI serialization; `194c1ed` adds the Java bridge; `8d55937` adds byte-layout regression coverage.
@@ -239,7 +239,7 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 
 ## Dropped-item GLES submission — 2026-12-09
 
-- Rust converts the bounded 24-byte gameplay feed into fixed-point item cube geometry (1/256 block precision) using the existing 10-byte packed vertex contract. Instances are grouped into chunk-local draw ranges and culled against the active MVP frustum before upload.
+- Rust converts the bounded 28-byte gameplay feed into fixed-point item cube geometry (1/256 block precision) using the existing 10-byte packed vertex contract. Instances are grouped into chunk-local draw ranges and culled against the active MVP frustum before upload.
 - The Android adapter reuses one direct CPU staging buffer and one bounded dynamic VBO (17,280 bytes maximum); Rust supplies range records and the dedicated GLES2 item shader/draw routine. The draw path shares the terrain camera matrix and chunk-offset transform without changing terrain geometry or shader semantics.
 - The dedicated VBO is reserved and charged through GpuMemoryBudget as an auxiliary allocation. Its bytes appear in the existing active GPU byte statistic and are included when later terrain uploads preflight budget.
 - The renderer still uses a deterministic placeholder color palette derived from the stable presentation index. Atlas-backed item textures, item animation/rotation, and a richer item material path remain future work; this increment establishes visible geometry submission, not final item art.
@@ -255,3 +255,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Failed VBO deletion keeps the auxiliary allocation charged until a successful release acknowledgement. The renderer must not release budget merely because deletion was requested.
 - CI run 48279676515 failed at rustfmt only; Android JVM and ARMv7/x86_64 native ABI/JNI checks passed. Rust check/Clippy/tests were skipped. Formatting corrections were pushed as dc4aa49 and e7a9fbf; follow-up CI 48280127215 was pending at this checkpoint.
 - APK packaging, emulator GLES execution, and physical-device visual acceptance remain unverified.
+
+## Dropped-item age-driven presentation — 2026-12-09
+
+- The bounded dropped-item render record now includes the authoritative simulation age (u32 ticks), increasing the record stride from 24 to 28 bytes. The native snapshot and renderer decoder share the same Rust constant.
+- The renderer uses that age to rotate each item cube around its vertical axis and apply a subtle sinusoidal bob. The animation is deterministic, pause-safe, and synchronized to fixed-step gameplay age rather than wall-clock time.
+- Animation is applied while building the existing packed 10-byte vertex stream. It does not add vertices, GPU buffers, texture resources, per-frame Java state, or additional GPU memory.
+- Physics, age advancement, collision, pickup, and persistence remain gameplay-owned. Rendering consumes only immutable snapshot data.
+- Atlas-backed textures remain a separate milestone; the placeholder palette is unchanged.
