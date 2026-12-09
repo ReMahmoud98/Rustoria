@@ -428,7 +428,6 @@ mod tests {
     }
 }
 
-
 /// Runtime-facing state for one villager's player relationship and current task.
 /// The owning gameplay/session system can persist this compact record later.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -595,7 +594,9 @@ mod interaction_tests {
         let registry = base_game_village_registry();
         let farmer = registry.profession(Profession::Farmer).unwrap();
         let mut state = VillagerInteractionState::new();
-        let talk = state.interact(farmer, InteractionKind::Talk, false).unwrap();
+        let talk = state
+            .interact(farmer, InteractionKind::Talk, false)
+            .unwrap();
         assert_eq!(talk.relationship_points, 1);
         let follow = state
             .interact(farmer, InteractionKind::Follow, false)
