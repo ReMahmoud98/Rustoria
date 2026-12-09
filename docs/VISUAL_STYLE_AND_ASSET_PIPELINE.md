@@ -50,3 +50,8 @@ A visual milestone is accepted only when a playable world shows at least grass, 
 - These procedural patterns are original Rustoria source and allow the renderer pipeline to be developed without borrowing third-party artwork. They are not yet the final approved art set.
 - The final asset pipeline must still retain editable/source pixel assets and provenance metadata. Once reviewed art replaces a procedural tile, preserve the stable texture key and manifest slot so save/content identity is not coupled to file names.
 - GLES2 upload, UV attributes, atlas sampling, and device visual acceptance are still pending.
+
+
+## Atlas UV sampling coordinates — 2026-12-09
+
+`AtlasRegion::uv_corners` exposes normalized texel-center coordinates in consistent quad order, inset by half a texel from the region edges. This is a sampling contract for future GLES atlas consumers; it does not itself upload a texture or change the current placeholder-color renderer.
