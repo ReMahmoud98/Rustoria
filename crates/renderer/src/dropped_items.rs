@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use crate::{Frustum, PACKED_VERTEX_STRIDE};
 
-pub const DROPPED_ITEM_RECORD_BYTES: usize = 24;
+pub const DROPPED_ITEM_RECORD_BYTES: usize = 28;
 pub const MAX_DROPPED_ITEM_RECORDS: usize = 48;
 pub const DROPPED_ITEM_VERTICES_PER_STACK: usize = 36;
 pub const MAX_DROPPED_ITEM_VERTICES: usize =
@@ -21,6 +21,7 @@ pub struct DroppedItemRenderInstance {
     pub presentation_index: u16,
     pub count: u16,
     pub position: [f32; 3],
+    pub age_ticks: u32,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -74,6 +75,7 @@ pub fn decode_dropped_item_records(bytes: &[u8]) -> Option<Vec<DroppedItemRender
             let offset = 12 + axis * 4;
             *value = f32::from_le_bytes(record[offset..offset + 4].try_into().ok()?);
         }
+        let age_ticks = u32::from_le_bytes(record[24..28].try_into().ok()?);
         if id == 0
             || count == 0
             || count > 64
@@ -88,6 +90,7 @@ pub fn decode_dropped_item_records(bytes: &[u8]) -> Option<Vec<DroppedItemRender
             presentation_index,
             count,
             position,
+            age_ticks,
         });
     }
     Some(instances)
@@ -139,22 +142,25 @@ pub fn build_dropped_item_render_batch(
         let local_z = (z - chunk_z as f32 * 16.0) * 256.0;
         let y_fixed = y * 256.0;
         let half = (DROPPED_ITEM_HALF_EXTENT + f32::from(item.count.min(64)) * 0.0005) * 256.0;
-        let min_x = (local_x - half).clamp(0.0, 4095.0) as u16;
-        let max_x = (local_x + half).clamp(0.0, 4095.0) as u16;
-        let min_y = (y_fixed - half).clamp(0.0, 65535.0) as u16;
-        let max_y = (y_fixed + half).clamp(0.0, 65535.0) as u16;
-        let min_z = (local_z - half).clamp(0.0, 4095.0) as u16;
-        let max_z = (local_z + half).clamp(0.0, 4095.0) as u16;
+        let phase = item.age_ticks as f32 * 0.075;
+        let (sin_phase, cos_phase) = phase.sin_cos();
+        let bob = (phase * 0.5).sin() * 18.0;
+        let min_y = (y_fixed - half + bob).clamp(0.0, 65535.0) as u16;
+        let max_y = (y_fixed + half + bob).clamp(0.0, 65535.0) as u16;
         let color = presentation_color(item.presentation_index);
         let vertices = grouped.entry(key).or_default();
         let item_colors = colors.entry(key).or_default();
 
         for face in CUBE_FACES {
             for corner in face {
+                let offset_x = if corner[0] == 0 { -half } else { half };
+                let offset_z = if corner[2] == 0 { -half } else { half };
+                let rotated_x = offset_x * cos_phase - offset_z * sin_phase;
+                let rotated_z = offset_x * sin_phase + offset_z * cos_phase;
                 vertices.push([
-                    if corner[0] == 0 { min_x } else { max_x },
+                    (local_x + rotated_x).clamp(0.0, 4095.0) as u16,
                     if corner[1] == 0 { min_y } else { max_y },
-                    if corner[2] == 0 { min_z } else { max_z },
+                    (local_z + rotated_z).clamp(0.0, 4095.0) as u16,
                 ]);
                 item_colors.push(color);
             }
@@ -271,7 +277,7 @@ mod tests {
         ]
     }
 
-    fn record(id: u64, index: u16, count: u16, position: [f32; 3]) -> Vec<u8> {
+    fn record(id: u64, index: u16, count: u16, position: [f32; 3], age_ticks: u32) -> Vec<u8> {
         let mut bytes = Vec::new();
         bytes.extend_from_slice(&id.to_le_bytes());
         bytes.extend_from_slice(&index.to_le_bytes());
@@ -279,26 +285,28 @@ mod tests {
         for value in position {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
+        bytes.extend_from_slice(&age_ticks.to_le_bytes());
         bytes
     }
 
     #[test]
     fn decoder_validates_record_size_identity_stack_and_height() {
-        let bytes = record(7, 3, 4, [2.5, 8.0, 1.25]);
+        let bytes = record(7, 3, 4, [2.5, 8.0, 1.25], 120);
         let decoded = decode_dropped_item_records(&bytes).unwrap();
         assert_eq!(decoded[0].id, 7);
         assert_eq!(decoded[0].presentation_index, 3);
         assert_eq!(decoded[0].count, 4);
         assert_eq!(decoded[0].position, [2.5, 8.0, 1.25]);
+        assert_eq!(decoded[0].age_ticks, 120);
         assert!(decode_dropped_item_records(&bytes[..23]).is_none());
-        assert!(decode_dropped_item_records(&record(0, 0, 1, [0.0; 3])).is_none());
-        assert!(decode_dropped_item_records(&record(1, 0, 65, [0.0; 3])).is_none());
+        assert!(decode_dropped_item_records(&record(0, 0, 1, [0.0; 3], 0)).is_none());
+        assert!(decode_dropped_item_records(&record(1, 0, 65, [0.0; 3], 0)).is_none());
     }
 
     #[test]
     fn builder_emits_packed_cubes_grouped_by_chunk() {
-        let mut bytes = record(1, 2, 1, [2.5, 8.0, 1.25]);
-        bytes.extend_from_slice(&record(2, 3, 8, [18.0, 10.0, 1.0]));
+        let mut bytes = record(1, 2, 1, [2.5, 8.0, 1.25], 0);
+        bytes.extend_from_slice(&record(2, 3, 8, [18.0, 10.0, 1.0], 0));
         let decoded = decode_dropped_item_records(&bytes).unwrap();
         let batch = build_dropped_item_render_batch(&decoded, &identity()).unwrap();
         assert_eq!(batch.stats.accepted, 2);
@@ -311,6 +319,27 @@ mod tests {
         assert_eq!(batch.ranges[0].vertex_count, 36);
     }
 
+
+    #[test]
+    fn dropped_item_geometry_animates_from_authoritative_age_without_extra_vertices() {
+        let base = DroppedItemRenderInstance {
+            id: 1,
+            presentation_index: 2,
+            count: 1,
+            position: [2.5, 8.0, 1.25],
+            age_ticks: 0,
+        };
+        let later = DroppedItemRenderInstance {
+            age_ticks: 45,
+            ..base
+        };
+        let first = build_dropped_item_render_batch(&[base], &identity()).unwrap();
+        let second = build_dropped_item_render_batch(&[later], &identity()).unwrap();
+        assert_eq!(first.vertex_count(), second.vertex_count());
+        assert_eq!(first.vertices.len(), second.vertices.len());
+        assert_ne!(first.vertices, second.vertices);
+    }
+
     #[test]
     fn builder_culls_outside_items_and_rejects_oversized_input() {
         let items = [DroppedItemRenderInstance {
@@ -318,6 +347,7 @@ mod tests {
             presentation_index: 0,
             count: 1,
             position: [200.0, 20.0, 200.0],
+            age_ticks: 0,
         }];
         let batch = build_dropped_item_render_batch(&items, &identity()).unwrap();
         assert_eq!(batch.stats.culled, 1);
