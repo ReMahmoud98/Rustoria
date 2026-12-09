@@ -670,6 +670,23 @@ impl NativeTerrainSession {
         self.crafting_selection.clear();
     }
 
+    /// Applies a two-sided inventory/crafting tap.
+    /// An inventory source is moved wholly into the tapped crafting cell;
+    /// otherwise a non-empty crafting cell becomes the source for an inventory tap.
+    pub fn tap_crafting_slot(&mut self, slot: usize) -> bool {
+        if slot >= CRAFTING_GRID_SLOTS {
+            return false;
+        }
+        if let Some(source) = self.inventory_selection.selected() {
+            if self.move_inventory_to_crafting_all(source, slot) {
+                self.inventory_selection.clear();
+                return true;
+            }
+            return false;
+        }
+        self.select_crafting_slot(slot)
+    }
+
     /// Selects a non-empty crafting cell as the source for the next inventory tap.
     /// Android supplies only the tapped cell; stack validation and transfer stay in Rust.
     pub fn select_crafting_slot(&mut self, slot: usize) -> bool {
@@ -1371,8 +1388,10 @@ mod tests {
             .session_mut()
             .restore_content_inventory(inventory);
 
-        assert!(native.move_inventory_to_crafting(0, 0, 4));
+        assert_eq!(native.tap_inventory_slot(0), 0);
+        assert!(native.tap_crafting_slot(0));
         assert_eq!(native.crafting_state()[1], 4);
+        assert_eq!(native.crafting_selection_slot(), -1);
         assert!(native.select_crafting_slot(0));
         assert_eq!(native.crafting_selection_slot(), 0);
         assert_eq!(native.tap_inventory_slot(1), -1);
