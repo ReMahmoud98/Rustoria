@@ -678,6 +678,9 @@ impl EntityManager {
                 .ok_or(EntitySaveError::InvalidEntity)?;
             entity.width = definition.width;
             entity.height = definition.height;
+            entity.health = entity
+                .health
+                .min(definition.max_health.min(u16::from(entity.kind.max_health())) as u8);
             entity.move_speed = definition.movement_speed * 5.0;
             entity.hostile = matches!(
                 definition.class,
@@ -711,6 +714,7 @@ impl EntityManager {
         }
         entity.width = definition.width;
         entity.height = definition.height;
+        entity.health = entity.health.min(definition.max_health.min(u16::from(kind.max_health())) as u8);
         entity.move_speed = definition.movement_speed * 5.0;
         entity.hostile = matches!(
             definition.class,
