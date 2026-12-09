@@ -151,7 +151,7 @@ pub fn build_dropped_item_render_batch(
         let vertices = grouped.entry(key).or_default();
         let item_colors = colors.entry(key).or_default();
 
-        for face in CUBE_FACES {
+        for (face_index, face) in CUBE_FACES.iter().enumerate() {
             for corner in face {
                 let offset_x = if corner[0] == 0 { -half } else { half };
                 let offset_z = if corner[2] == 0 { -half } else { half };
@@ -162,7 +162,7 @@ pub fn build_dropped_item_render_batch(
                     if corner[1] == 0 { min_y } else { max_y },
                     (local_z + rotated_z).clamp(0.0, 4095.0) as u16,
                 ]);
-                item_colors.push(color);
+                item_colors.push(shade_face_color(color, face_shade(face_index)));
             }
         }
         stats.accepted += 1;
@@ -253,6 +253,18 @@ const CUBE_FACES: [[[u8; 3]; 6]; 6] = [
     ],
 ];
 
+/// Directional face factors keep the low-poly item cubes readable without
+/// requiring a lighting pass or increasing their packed vertex footprint.
+const FACE_SHADES: [u16; 6] = [255, 148, 184, 184, 224, 132];
+
+fn face_shade(face_index: usize) -> u16 {
+    FACE_SHADES.get(face_index).copied().unwrap_or(255)
+}
+
+fn shade_face_color(color: [u8; 3], shade: u16) -> [u8; 3] {
+    color.map(|channel| ((u16::from(channel) * shade) / 255) as u8)
+}
+
 fn presentation_color(index: u16) -> [u8; 3] {
     const PALETTE: [[u8; 3]; 8] = [
         [196, 156, 92],
@@ -337,6 +349,17 @@ mod tests {
         assert_eq!(first.vertex_count(), second.vertex_count());
         assert_eq!(first.vertices.len(), second.vertices.len());
         assert_ne!(first.vertices, second.vertices);
+    }
+
+    #[test]
+    fn face_shading_is_bounded_deterministic_and_preserves_base_color() {
+        let base = [200, 100, 50];
+        assert_eq!(shade_face_color(base, 255), base);
+        assert_eq!(shade_face_color(base, 0), [0, 0, 0]);
+        assert_eq!(shade_face_color(base, 128), [100, 50, 25]);
+        assert!(FACE_SHADES.iter().all(|shade| *shade <= 255));
+        assert_eq!(face_shade(0), 255);
+        assert_eq!(face_shade(5), 132);
     }
 
     #[test]
