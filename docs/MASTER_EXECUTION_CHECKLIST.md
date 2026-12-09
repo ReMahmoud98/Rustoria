@@ -866,3 +866,13 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] CI run 48282082530: Android JVM unit tests passed.
 - [x] CI run 48282082530: Android ARMv7 and x86_64 native ABI checks passed.
 - [ ] APK smoke packaging was skipped; emulator GLES interaction and physical-device testing remain outstanding.
+
+## Rust-owned inventory tap selection — 2026-12-09
+
+- [x] Add a platform-neutral Rust two-tap inventory selection state machine.
+- [x] Store the pending inventory selection in `NativeTerrainSession` and route activation to existing Rust swap/split operations.
+- [x] Expose tap, clear, and selected-slot read operations through JNI and `NativeTerrainBridge`.
+- [x] Remove Java's authoritative selected-slot state and forward tap/long-press/drag cancellation events to Rust.
+- [x] Add regression tests for selection, swap intent, same-slot split intent, invalid indices, and clearing.
+- [ ] Run formatting, workspace check, Clippy, Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI export verification.
+- [ ] APK packaging, emulator UI interaction, and physical-device acceptance remain separate release gates.
