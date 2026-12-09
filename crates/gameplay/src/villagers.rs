@@ -4,12 +4,22 @@
 use crate::{EntityId, EntityKind, EntityManager, EntitySaveError, Vec3};
 use rustoria_content_registry::villages::{
     InteractionKind, Profession, VillageRegistry, VillagerActionError, VillagerActivity,
-    VillagerInteractionResult, VillagerInteractionSnapshot, VillagerInteractionState,
+    VillagerAgeGroup, VillagerAppearance, VillagerGender, VillagerInteractionResult,
+    VillagerInteractionSnapshot, VillagerInteractionState,
 };
 use std::collections::BTreeMap;
 
 pub const MAX_VILLAGER_AGENTS: usize = 64;
 pub const VILLAGE_DAY_TICKS: u32 = 24_000;
+pub const MARRIAGE_RELATIONSHIP_THRESHOLD: u8 = 80;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VillagerMarriageStatus {
+    Single,
+    ProposalPending,
+    MarriedToPlayer,
+}
+
 const VILLAGER_SAVE_MAGIC: [u8; 4] = *b"RVIL";
 const VILLAGER_SAVE_VERSION: u16 = 1;
 const VILLAGER_SAVE_HEADER: usize = 8;
@@ -53,6 +63,10 @@ pub enum VillagerRuntimeError {
     AlreadyRegistered,
     UnknownVillager,
     UnknownProfession,
+    MarriageNotEligible,
+    InsufficientRelationship,
+    AlreadyMarried,
+    ProposalNotPending,
     Interaction(VillagerActionError),
 }
 
@@ -66,6 +80,8 @@ impl From<VillagerActionError> for VillagerRuntimeError {
 struct VillagerAgent {
     profession: Profession,
     home: VillagerHome,
+    appearance: Option<VillagerAppearance>,
+    marriage_status: VillagerMarriageStatus,
     interaction: VillagerInteractionState,
 }
 
@@ -287,11 +303,19 @@ impl VillagerManager {
         if entity.kind != EntityKind::Villager {
             return Err(VillagerRuntimeError::NotVillager);
         }
+        let appearance = if registry.appearances().is_empty() {
+            None
+        } else {
+            let index = (id.0 % registry.appearances().len() as u64) as usize;
+            registry.appearances().get(index).cloned()
+        };
         self.agents.insert(
             id,
             VillagerAgent {
                 profession,
                 home,
+                appearance,
+                marriage_status: VillagerMarriageStatus::Single,
                 interaction: VillagerInteractionState::new(),
             },
         );
@@ -318,6 +342,17 @@ impl VillagerManager {
         let profession = registry
             .profession(agent.profession)
             .ok_or(VillagerRuntimeError::UnknownProfession)?;
+        if action == InteractionKind::Flirt
+            && !matches!(
+                agent.appearance,
+                Some(VillagerAppearance {
+                    age_group: VillagerAgeGroup::Adult,
+                    ..
+                })
+            )
+        {
+            return Err(VillagerActionError::InteractionUnavailable.into());
+        }
         Ok(agent
             .interaction
             .interact(profession, action, trade_available)?)
@@ -422,6 +457,88 @@ impl VillagerManager {
             state.interaction_count(),
             state.quest_accepted(),
         ))
+    }
+
+    pub fn appearance(&self, id: EntityId) -> Option<VillagerAppearance> {
+        self.agents.get(&id)?.appearance
+    }
+
+    pub fn marriage_status(&self, id: EntityId) -> Option<VillagerMarriageStatus> {
+        Some(self.agents.get(&id)?.marriage_status)
+    }
+
+    /// Starts a non-explicit relationship progression only for adult feminine villagers.
+    pub fn propose_marriage(
+        &mut self,
+        id: EntityId,
+    ) -> Result<VillagerMarriageStatus, VillagerRuntimeError> {
+        let agent = self
+            .agents
+            .get_mut(&id)
+            .ok_or(VillagerRuntimeError::UnknownVillager)?;
+        if !matches!(
+            agent.appearance,
+            Some(VillagerAppearance {
+                gender: VillagerGender::Feminine,
+                age_group: VillagerAgeGroup::Adult,
+                ..
+            })
+        ) {
+            return Err(VillagerRuntimeError::MarriageNotEligible);
+        }
+        if agent.marriage_status != VillagerMarriageStatus::Single {
+            return Err(VillagerRuntimeError::AlreadyMarried);
+        }
+        if agent.interaction.relationship_points() < MARRIAGE_RELATIONSHIP_THRESHOLD {
+            return Err(VillagerRuntimeError::InsufficientRelationship);
+        }
+        agent.marriage_status = VillagerMarriageStatus::ProposalPending;
+        Ok(agent.marriage_status)
+    }
+
+    pub fn accept_marriage_proposal(
+        &mut self,
+        id: EntityId,
+    ) -> Result<VillagerMarriageStatus, VillagerRuntimeError> {
+        let agent = self
+            .agents
+            .get_mut(&id)
+            .ok_or(VillagerRuntimeError::UnknownVillager)?;
+        if agent.marriage_status != VillagerMarriageStatus::ProposalPending {
+            return Err(VillagerRuntimeError::ProposalNotPending);
+        }
+        agent.marriage_status = VillagerMarriageStatus::MarriedToPlayer;
+        Ok(agent.marriage_status)
+    }
+
+    pub fn cancel_marriage_proposal(
+        &mut self,
+        id: EntityId,
+    ) -> Result<VillagerMarriageStatus, VillagerRuntimeError> {
+        let agent = self
+            .agents
+            .get_mut(&id)
+            .ok_or(VillagerRuntimeError::UnknownVillager)?;
+        if agent.marriage_status != VillagerMarriageStatus::ProposalPending {
+            return Err(VillagerRuntimeError::ProposalNotPending);
+        }
+        agent.marriage_status = VillagerMarriageStatus::Single;
+        Ok(agent.marriage_status)
+    }
+
+    pub fn divorce_from_player(
+        &mut self,
+        id: EntityId,
+    ) -> Result<VillagerMarriageStatus, VillagerRuntimeError> {
+        let agent = self
+            .agents
+            .get_mut(&id)
+            .ok_or(VillagerRuntimeError::UnknownVillager)?;
+        if agent.marriage_status != VillagerMarriageStatus::MarriedToPlayer {
+            return Err(VillagerRuntimeError::AlreadyMarried);
+        }
+        agent.marriage_status = VillagerMarriageStatus::Single;
+        Ok(agent.marriage_status)
     }
 }
 
