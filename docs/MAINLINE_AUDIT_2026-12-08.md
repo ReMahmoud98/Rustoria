@@ -464,3 +464,14 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Added `nativeMoveInventoryToCraftingAll` and a synchronized `NativeTerrainBridge` method. Android sends only source and destination indices; it does not calculate counts or mutate inventory.
 - Added drag-and-drop targets to the nine crafting cells. Existing tap-to-return and long-press first-free-cell behavior remain available. Crafting cells are destinations only in this increment.
 - This completes inventory-to-inventory and inventory-to-crafting drag placement. Crafting-to-inventory targeting and partial-stack drag remain open.
+
+
+## Dropped-item GLES renderer integration — 2026-12-09
+
+- Continued from the live main head, which had advanced beyond the handoff SHA 55fd98d; no existing renderer, world-item, inventory, or JNI implementation was recreated or removed.
+- The existing dropped-item manager remains authoritative in gameplay. The engine exposes a bounded immutable 24-byte/item snapshot (48 items maximum); the renderer decodes it, builds fixed-point cube geometry using the shared 10-byte packed vertex contract, culls against the active camera frustum, and groups draw ranges by chunk.
+- The Android renderer reuses a bounded 17,280-byte dynamic VBO and direct staging buffers. Rust owns the item shader/program and GLES submission; the auxiliary allocation is charged to the shared GPU budget, and failed deletion remains charged until release is confirmed.
+- Current item appearance still uses a deterministic placeholder color palette derived from presentation indices. Atlas-backed item textures and item animation/rotation are not complete.
+- CI run 48279676515 failed only at the Rust formatting gate. Its Android ARMv7/x86_64 native ABI/JNI export and Android JVM jobs passed; the Rust workspace check, Clippy, and tests were skipped because formatting failed.
+- Applied the exact rustfmt changes reported by that run in crates/renderer/src/dropped_items.rs and crates/renderer/src/gles.rs, committed directly to main as dc4aa49 and e7a9fbf. Follow-up CI run 48280127215 was in progress when this note was written; no success is claimed yet.
+- APK packaging, emulator GLES execution, and physical-device acceptance remain unverified.
