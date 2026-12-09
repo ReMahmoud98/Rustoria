@@ -815,4 +815,5 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Expose a bounded JNI/Java little-endian record stream (24 bytes per item; 48-item maximum) without giving Java mutable gameplay ownership.
 - [ ] Build compact item-instance geometry and camera-relative transforms using the existing terrain coordinate contract.
 - [ ] Integrate bounded GPU allocation/upload, frustum culling, and GLES draw submission; acknowledge that stage only after it is visible in the live frame path.
+- Implementation commits: `ffe6850`, `bba1580`, `194c1ed`, and `8d55937`. Current `main` head after this increment: `8d55937af262f1b8aaf21976b3aa1cceff2353e8`.
 - Validation is intentionally deferred until the renderer integration batch is complete; no test or CI result is claimed by this increment.
