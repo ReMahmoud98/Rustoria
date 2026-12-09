@@ -28,6 +28,7 @@ use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
     TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
 };
+use crate::ui_presentation::{InventorySelection, InventoryTap};
 
 /// Native mobile world-residency cap.
 pub const MAX_MOBILE_LOADED_CHUNKS: usize = 96;
@@ -82,6 +83,7 @@ pub struct NativeTerrainSession {
     gpu_memory: GpuMemoryBudget,
     touch_gesture: TouchGestureTracker,
     hud_actions: HudActionState,
+    inventory_selection: InventorySelection,
 }
 
 /// Immutable gameplay snapshot captured on the native owner thread and committed by a worker.
@@ -260,6 +262,7 @@ impl NativeTerrainSession {
             gpu_memory: GpuMemoryBudget::new(),
             touch_gesture: TouchGestureTracker::default(),
             hud_actions: HudActionState::default(),
+            inventory_selection: InventorySelection::default(),
         }
     }
 
@@ -630,6 +633,32 @@ impl NativeTerrainSession {
             }
         }
         state
+    }
+
+
+    /// Applies the Rust-owned two-tap inventory interaction.
+    /// Returns the selected slot, or -1 after an activation/invalid tap.
+    pub fn tap_inventory_slot(&mut self, slot: usize) -> i32 {
+        match self.inventory_selection.tap(slot, INVENTORY_SLOTS) {
+            InventoryTap::Selected(selected) => selected as i32,
+            InventoryTap::Activate { source, destination } => {
+                if source == destination {
+                    self.split_inventory_stack_to_first_empty_slot(source);
+                } else {
+                    self.swap_inventory_slots(source, destination);
+                }
+                -1
+            }
+            InventoryTap::Invalid => -1,
+        }
+    }
+
+    pub fn clear_inventory_selection(&mut self) {
+        self.inventory_selection.clear();
+    }
+
+    pub fn inventory_selection_slot(&self) -> i32 {
+        self.inventory_selection.selected().map_or(-1, |slot| slot as i32)
     }
 
     /// Moves the entire selected inventory stack into the first available crafting cell.
