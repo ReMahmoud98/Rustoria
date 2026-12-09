@@ -475,3 +475,12 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - CI run 48279676515 failed only at the Rust formatting gate. Its Android ARMv7/x86_64 native ABI/JNI export and Android JVM jobs passed; the Rust workspace check, Clippy, and tests were skipped because formatting failed.
 - Applied the exact rustfmt changes reported by that run in crates/renderer/src/dropped_items.rs and crates/renderer/src/gles.rs, committed directly to main as dc4aa49 and e7a9fbf. Follow-up CI run 48280127215 was in progress when this note was written; no success is claimed yet.
 - APK packaging, emulator GLES execution, and physical-device acceptance remain unverified.
+
+
+## Targeted crafting drag/drop — 2026-12-09
+
+- Added `ContentInventory::insert_registered_at` for validated insertion into a caller-selected slot. It rejects incompatible destinations, invalid counts, and overflow before mutating; tool durability is initialized only for registered tools.
+- Added `GameSession::move_crafting_to_inventory`, which preflights the destination on a cloned inventory and commits inventory plus crafting-grid changes together. A failed drop preserves both sides.
+- Exposed the action through `NativeTerrainSession`, JNI (`nativeMoveCraftingToInventory`), and the thin Android `NativeTerrainBridge` wrapper. Android supplies only slot indices; Rust owns stack validation, capacity policy, mutation, and gameplay revision tracking.
+- Added gameplay tests for successful targeted transfer and rejected occupied-destination rollback. These tests have been added but CI for this change has not yet completed; do not claim them passed until the workflow reports success.
+- This is a bridge/API capability; existing Android inventory UI wiring to call it on a drag/drop gesture remains a separate integration task.
