@@ -609,3 +609,8 @@ The 2026-12-09 gameplay batch also added bounded projectile simulation, determin
 ## Inventory and crafting interaction follow-up — 2026-12-09
 
 The engine native-session facade now owns two-way tap transfers between the built-in inventory and crafting grid. The source stack and transfer amount are resolved in Rust; Android does not select amounts or mutate inventory state. Selection is bounded, invalid slots are rejected, and failed transfers preserve selection. Android/JNI event wiring and selected-cell visuals remain pending. CI run [48371416632](https://github.com/ReMahmoud98/Rustoria/actions/runs/48371416632) passed Rust formatting, workspace check, Clippy, Rust tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 builds, and JNI/ELF export checks. APK packaging and physical-device execution were skipped.
+
+
+## Android JNI crafting-cell tap bridge — 2026-12-09
+
+The native crafting interaction is now reachable through two additional JNI methods: one forwards a tapped crafting slot into the existing Rust-owned two-way transfer policy, and one reads the selected crafting source slot for presentation. `NativeTerrainBridge.java` exposes synchronized owner-thread-guarded wrappers. The Android gameplay panel still needs to invoke these wrappers from its crafting-cell touch listeners and draw selected-cell feedback; this is bridge availability, not end-to-end UI completion. CI run 48372267678 was still in progress at documentation time, so no result is claimed.
