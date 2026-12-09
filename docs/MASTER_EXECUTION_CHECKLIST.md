@@ -1278,6 +1278,19 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Generated head, nose, robe, arms, legs, hair silhouettes, style-specific clothing details, and accessory geometry; skin/outfit/accent palettes vary by appearance metadata.
 - [x] Youth/adult/elder scale and masculine/feminine/neutral hair silhouettes are distinct without hard-coded gender color assumptions.
 - [x] Mesh vertex/index counts are bounded; tests cover deterministic output, valid triangle indices, finite coordinates, and style/age variation.
-- [ ] The CPU mesh is not yet uploaded or drawn by the GLES renderer. World transforms, GPU buffer ownership/budgeting, animation, texture/skin assets, and on-device rendering remain pending.
+- [x] CPU meshes are now batched in world space, uploaded to a bounded GLES vertex buffer, and drawn through a solid-color GLES2 program in the Android frame loop with GPU-budget reservation.
+- [ ] Generated-village population assignment, animation, texture/skin assets, and physical-device rendering acceptance remain pending.
 - **Validation:** CI run [48378013582](https://github.com/ReMahmoud98/Rustoria/actions/runs/48378013582) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK smoke was skipped.
 - Validated code head: `22c65f0079411123cde548ebf4fd46c430de81fd`.
+
+
+## Villager GLES model draw integration — 2026-12-09
+
+- [x] Added a 16-byte interleaved world-space XYZ/RGBA8 vertex batch with a strict 64-instance/36,864-vertex/589,824-byte ceiling.
+- [x] Added a dedicated solid-color GLES2 shader/program and draw function; the vertex transform matches the terrain world's block scale and vertical offset.
+- [x] Added JNI direct-buffer batch construction, model program creation, renderer limit query, and bounded draw calls.
+- [x] Added Java wrappers and integrated GPU buffer allocation, budget reservation, upload, draw, and context cleanup into `GlesPreviewActivity`.
+- [x] Added renderer tests for batch translation, stride, instance limits, geometry bounds, and valid indices.
+- [ ] Models are static and use procedural colors/shapes; textures, animation, generated-village population assignment, and device visual acceptance remain pending. Until village population is spawned, no naturally generated villagers will appear in-world.
+- **Validation:** CI run [48380345408](https://github.com/ReMahmoud98/Rustoria/actions/runs/48380345408) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF exports. APK smoke job was skipped.
+- Validated code head: `a30940e5ebb0b5e2d325d4a415eb958b9a412737`.
