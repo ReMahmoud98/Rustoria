@@ -678,9 +678,11 @@ impl EntityManager {
                 .ok_or(EntitySaveError::InvalidEntity)?;
             entity.width = definition.width;
             entity.height = definition.height;
-            entity.health = entity
-                .health
-                .min(definition.max_health.min(u16::from(entity.kind.max_health())) as u8);
+            entity.health = entity.health.min(
+                definition
+                    .max_health
+                    .min(u16::from(entity.kind.max_health())) as u8,
+            );
             entity.move_speed = definition.movement_speed * 5.0;
             entity.hostile = matches!(
                 definition.class,
@@ -707,14 +709,21 @@ impl EntityManager {
         let kind =
             EntityKind::from_content_key(key.as_str()).ok_or(EntitySpawnError::UnknownArchetype)?;
         let id = self.spawn(kind, position)?;
-        let definition = registry.entity(key).ok_or(EntitySpawnError::UnknownArchetype)?;
-        let entity = self.entities.last_mut().ok_or(EntitySpawnError::UnknownArchetype)?;
+        let definition = registry
+            .entity(key)
+            .ok_or(EntitySpawnError::UnknownArchetype)?;
+        let entity = self
+            .entities
+            .last_mut()
+            .ok_or(EntitySpawnError::UnknownArchetype)?;
         if entity.id != id {
             return Err(EntitySpawnError::UnknownArchetype);
         }
         entity.width = definition.width;
         entity.height = definition.height;
-        entity.health = entity.health.min(definition.max_health.min(u16::from(kind.max_health())) as u8);
+        entity.health = entity
+            .health
+            .min(definition.max_health.min(u16::from(kind.max_health())) as u8);
         entity.move_speed = definition.movement_speed * 5.0;
         entity.hostile = matches!(
             definition.class,
@@ -1079,14 +1088,7 @@ fn tick_entity(
     0
 }
 
-fn entity_collides(
-    world: &World,
-    width: f32,
-    height: f32,
-    x: f32,
-    feet_y: f32,
-    z: f32,
-) -> bool {
+fn entity_collides(world: &World, width: f32, height: f32, x: f32, feet_y: f32, z: f32) -> bool {
     if !x.is_finite() || !feet_y.is_finite() || !z.is_finite() {
         return true;
     }
