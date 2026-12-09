@@ -1502,6 +1502,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
         Some(rustoria_gameplay::InteractionResult::Failed(
             rustoria_gameplay::InteractionFailure::Combat(_),
         )) => -3.0,
+        Some(rustoria_gameplay::InteractionResult::Success(
+            rustoria_gameplay::InteractionOutcome::Collected(_),
+        )) => 4.0,
+        Some(rustoria_gameplay::InteractionResult::Failed(
+            rustoria_gameplay::InteractionFailure::Pickup(_),
+        )) => -4.0,
     };
     let hud_flags = report.hud.presentation_flags();
     let player = report.player;
