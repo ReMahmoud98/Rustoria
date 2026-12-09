@@ -924,3 +924,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - Front/top/side/bottom faces remain distinguishable without adding vertex attributes, increasing the 10-byte packed vertex stride, or introducing a per-frame lighting pass.
 - This is an interim readability improvement only: dropped items are still palette-colored and are not yet sampling the material atlas. The atlas UV helper remains a CPU-side coordinate contract until the GLES texture upload, UV-bearing vertex data, and sampler binding are integrated and device-validated.
 - Added unit coverage for full-bright, zero, midpoint, and bounded face factors.
+
+
+## Original voxel texture quality pass — 2026-12-09
+
+- [x] Replace high-frequency per-pixel random variation with deterministic clustered pixel groups and material-specific patterns across the current built-in atlas.
+- [x] Improve stone, dirt, grass top/side, sand, wood side/end, leaves, bedrock, coal/iron ore, and the existing item sprite families with coherent palettes and readable silhouettes.
+- [x] Preserve the 16×16 tile dimensions, 256×256 RGBA8 atlas, stable texture keys, sorted atlas layout, and transparent cutout behavior.
+- [x] Add regression checks for palette relationships, alpha cutouts, and visible item sprite pixels.
+- [ ] Validate formatting, workspace, Clippy, and all Rust tests on CI.
+- [ ] Review rendered atlas and in-world materials on Android GLES; no visual/device acceptance is claimed until that is performed.
+- [ ] Replace bootstrap code-generated tiles with source-controlled, reviewed pixel assets and provenance metadata before final art lock.
