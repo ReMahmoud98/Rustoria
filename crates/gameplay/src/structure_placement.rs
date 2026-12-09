@@ -5,9 +5,9 @@
 //! chunk generators can then request the same plan from any chunk without
 //! depending on generation order.
 
+use crate::{GameplayWorldAccess, GameplayWorldEditError};
 use rustoria_content_registry::{AdventureRegistry, ContentKey, StructureEnvironment};
 use rustoria_world::{Block, CHUNK_HEIGHT};
-use crate::{GameplayWorldAccess, GameplayWorldEditError};
 use std::collections::BTreeMap;
 
 pub const STRUCTURE_REGION_BLOCKS: i64 = 128;
@@ -55,15 +55,19 @@ pub fn plan_structure_region(
         .structures()
         .filter(|entry| entry.environment == environment)
         .filter(|entry| entry.placement_weight_permille > 0)
-        .filter(|entry| entry.max_footprint[0] <= MAX_PLANNED_STRUCTURE_FOOTPRINT
-            && entry.max_footprint[1] <= MAX_PLANNED_STRUCTURE_FOOTPRINT)
+        .filter(|entry| {
+            entry.max_footprint[0] <= MAX_PLANNED_STRUCTURE_FOOTPRINT
+                && entry.max_footprint[1] <= MAX_PLANNED_STRUCTURE_FOOTPRINT
+        })
         .collect();
     candidates.sort_by(|a, b| a.key.cmp(&b.key));
     let total_weight: u64 = candidates
         .iter()
         .map(|entry| u64::from(entry.placement_weight_permille))
         .sum();
-    if total_weight == 0 { return None; }
+    if total_weight == 0 {
+        return None;
+    }
 
     let seed = mix64(
         world_seed
@@ -74,7 +78,12 @@ pub fn plan_structure_region(
     let mut roll = seed % total_weight;
     let chosen = candidates.into_iter().find(|entry| {
         let weight = u64::from(entry.placement_weight_permille);
-        if roll < weight { true } else { roll -= weight; false }
+        if roll < weight {
+            true
+        } else {
+            roll -= weight;
+            false
+        }
     })?;
 
     let width_span = u64::from(chosen.max_footprint[0] - chosen.min_footprint[0] + 1);
@@ -145,10 +154,10 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
     world: &mut W,
     placement: &StructurePlacement,
 ) -> Result<StructureStampReport, StructureStampError> {
-    let origin_x = i32::try_from(placement.origin_x)
-        .map_err(|_| StructureStampError::CoordinateOutOfRange)?;
-    let origin_z = i32::try_from(placement.origin_z)
-        .map_err(|_| StructureStampError::CoordinateOutOfRange)?;
+    let origin_x =
+        i32::try_from(placement.origin_x).map_err(|_| StructureStampError::CoordinateOutOfRange)?;
+    let origin_z =
+        i32::try_from(placement.origin_z).map_err(|_| StructureStampError::CoordinateOutOfRange)?;
     let width = placement.width.max(7);
     let depth = placement.depth.max(7);
     if width > MAX_PLANNED_STRUCTURE_FOOTPRINT || depth > MAX_PLANNED_STRUCTURE_FOOTPRINT {
@@ -156,25 +165,40 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
     }
     let base_y = placement.ground_y;
     let height = (width.min(depth) / 5 + 4).clamp(5, 9);
-    let roof_y = base_y.checked_add(height).ok_or(StructureStampError::VerticalOutOfRange)?;
+    let roof_y = base_y
+        .checked_add(height)
+        .ok_or(StructureStampError::VerticalOutOfRange)?;
     if roof_y as usize >= CHUNK_HEIGHT {
         return Err(StructureStampError::VerticalOutOfRange);
     }
-    let wall = if placement.structure_key.as_str().contains("desert") { Block::SAND } else { Block::STONE };
+    let wall = if placement.structure_key.as_str().contains("desert") {
+        Block::SAND
+    } else {
+        Block::STONE
+    };
     let trim = Block::LOG;
     let mut edits = BTreeMap::<(i32, u16, i32), Block>::new();
     for dx in 0..width {
         for dz in 0..depth {
-            let x = origin_x.checked_add(i32::from(dx)).ok_or(StructureStampError::CoordinateOutOfRange)?;
-            let z = origin_z.checked_add(i32::from(dz)).ok_or(StructureStampError::CoordinateOutOfRange)?;
+            let x = origin_x
+                .checked_add(i32::from(dx))
+                .ok_or(StructureStampError::CoordinateOutOfRange)?;
+            let z = origin_z
+                .checked_add(i32::from(dz))
+                .ok_or(StructureStampError::CoordinateOutOfRange)?;
             edits.insert((x, base_y, z), wall);
             let edge = dx == 0 || dz == 0 || dx + 1 == width || dz + 1 == depth;
             if edge {
                 for dy in 1..height {
-                    let y = base_y.checked_add(dy).ok_or(StructureStampError::VerticalOutOfRange)?;
+                    let y = base_y
+                        .checked_add(dy)
+                        .ok_or(StructureStampError::VerticalOutOfRange)?;
                     let is_corner = (dx == 0 || dx + 1 == width) && (dz == 0 || dz + 1 == depth);
                     let is_door = dz == 0 && dx == width / 2 && (dy == 1 || dy == 2);
-                    let is_window = dy >= 2 && dy <= 3 && ((dx == 0 || dx + 1 == width) && dz % 4 == 2 || (dz == 0 || dz + 1 == depth) && dx % 4 == 2);
+                    let is_window = dy >= 2
+                        && dy <= 3
+                        && ((dx == 0 || dx + 1 == width) && dz % 4 == 2
+                            || (dz == 0 || dz + 1 == depth) && dx % 4 == 2);
                     if is_door || is_window {
                         edits.insert((x, y, z), Block::AIR);
                     } else {
@@ -192,8 +216,19 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
         .checked_add(i32::from(width / 2))
         .ok_or(StructureStampError::CoordinateOutOfRange)?;
     for dz in 1..depth - 1 {
-        let z = origin_z.checked_add(i32::from(dz)).ok_or(StructureStampError::CoordinateOutOfRange)?;
-        edits.insert((ridge_x, roof_y.checked_add(1).ok_or(StructureStampError::VerticalOutOfRange)?, z), trim);
+        let z = origin_z
+            .checked_add(i32::from(dz))
+            .ok_or(StructureStampError::CoordinateOutOfRange)?;
+        edits.insert(
+            (
+                ridge_x,
+                roof_y
+                    .checked_add(1)
+                    .ok_or(StructureStampError::VerticalOutOfRange)?,
+                z,
+            ),
+            trim,
+        );
     }
     let top_y = roof_y + 1;
     if top_y as usize >= CHUNK_HEIGHT {
@@ -206,8 +241,14 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
     }
     let mut blocks_written = 0u32;
     for ((x, y, z), block) in edits {
-        world.edit_block(x, usize::from(y), z, block).map_err(StructureStampError::WorldEdit)?;
+        world
+            .edit_block(x, usize::from(y), z, block)
+            .map_err(StructureStampError::WorldEdit)?;
         blocks_written = blocks_written.saturating_add(1);
     }
-    Ok(StructureStampReport { blocks_written, footprint: [width, depth], height: height + 1 })
+    Ok(StructureStampReport {
+        blocks_written,
+        footprint: [width, depth],
+        height: height + 1,
+    })
 }
