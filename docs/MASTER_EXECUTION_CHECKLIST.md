@@ -1032,7 +1032,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Expand blocks/ores/resources, item recipes/tools/armor/food, village structures/trades, and mob-specific loot with save-compatible stable keys.
 - [ ] Add original/licensed entity models, textures, animations, and sounds; do not copy Minecraft assets.
 
-**Scope note:** this increment adds deterministic Rust content/index foundations and a registry-validated entity spawn bridge. It does not yet place the eight structures in generated worlds, spawn boss encounters, provide finished character models, or render a JEI-style UI. The item browser is not yet wired into the Android HUD. Runtime entity stats and AI are still partly hard-coded and remain on the next execution path. Existing entity save version 1 and stable legacy save tags remain unchanged.
+**Scope note:** this increment adds deterministic Rust content/index foundations and a registry-validated entity spawn bridge. It does not yet place the eight structures in generated worlds, spawn boss encounters, provide finished character models, or render a JEI-style UI. The item browser is not yet wired into the Android HUD. Runtime dimensions, movement speed, hostility classification, and attack damage now come from the content registry for registry-spawned entities. Maximum health, natural-spawn policy, AI behavior/cooldowns, and older direct `spawn(EntityKind, ...)` compatibility defaults remain partly hard-coded. Existing entity save version 1 and stable legacy save tags remain unchanged.
 
 
 ### Validation evidence for the catalogue increment
@@ -1054,7 +1054,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Expanded the villager interaction catalogue with directions, shared meals, gatherings, apologies, warnings, aid requests, quest rewards, hiring/dismissal, and village defense actions. These are registered interaction capabilities, not yet complete live behavior.
 - [x] Integrated the adventure registry and derived item-browser index into BaseGameContent; bumped the base-game content fingerprint schema to version 11 and included structure, monster/boss encounter properties, and new villager appearance dimensions in the fingerprint.
 - [x] Added a reverse stable-key mapping for all 41 existing EntityKind variants and an EntityManager::spawn_registered entry point that validates registry membership before spawning; legacy save tags and entity save format version 1 remain unchanged.
-- [ ] Move runtime health, dimensions, movement, hostility, attack tuning, and archetype-specific AI decisions fully onto registry-owned definitions without breaking version-1 entity saves.
+- [x] Move live entity dimensions, movement speed, hostility classification, and attack damage onto registry-owned definitions for registry-spawned entities; add registry-aware save rehydration while preserving entity save version 1 and stable legacy tags. [ ] Move maximum-health semantics, natural-spawn policy, and archetype-specific AI behavior fully onto registry definitions.
 - [ ] Build the actual in-game item-browser screens: category tabs, search field, item detail panel, recipe input/output navigation, and touch-friendly paging. The current increment supplies the Rust data/index only.
 - [ ] Connect item-browser recipe details to all crafting stations, furnace/smelting, future cooking, brewing, repair, and trading recipes; the current registry only indexes recipes already registered in ItemRegistry.
 - [ ] Implement deterministic structure placement and safe terrain adaptation for the new catalogue, including spacing, biome/dimension eligibility, chunk-boundary generation, structure-piece persistence, and duplicate-placement prevention.
@@ -1071,8 +1071,21 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - Implementation commits: `079cf017` (item-browser index), `f8d82afb` (tiered structures and boss registry), `575b4df5` (module exports), `597a8d59` (BaseGameContent integration), `1411a10c` and `7aae4fd6` (villager identity/interactions), `34409e3d` (tiered hostile-monster encounters), `13235d8c` (encounter cross-reference validation), and `28fc8f1e` (registry-backed EntityManager spawn bridge).
 - CI run [48354634447](https://github.com/ReMahmoud98/Rustoria/actions/runs/48354634447) passed the integrated tiered-content batch. Follow-up commit `28fc8f1e` passed CI run [48355173626](https://github.com/ReMahmoud98/Rustoria/actions/runs/48355173626): formatting, workspace check, Clippy, all Rust tests (including registry-key/spawn tests), Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7 and x86_64 native builds, and JNI/ELF export verification. Android ARMv7 smoke APK packaging was skipped; no APK or device-side visuals are claimed.
 - APK packaging, Android UI integration, generated structure placement, live boss behavior, and physical-device gameplay remain unverified.
-- Next implementation sequence: make EntityManager runtime stats and AI registry-authoritative while preserving entity save version 1 and stable legacy tags; then implement projectile simulation, deterministic structure placement, and live encounter runtime.
+- Next implementation sequence: finish registry-owned maximum-health/natural-spawn/AI policy, then implement bounded projectile simulation and impact handling, deterministic structure placement, and live encounter runtime.
 
 
 - Tiered content batch head: `13235d8c1267d45ffb6ba7467794fcfc4b818a41`; EntityManager registry-spawn bridge head: `28fc8f1e541866233e43e2f0f99b175769b708ca` on `main`.
 - Final CI evidence for the latest code: [48355173626 — success](https://github.com/ReMahmoud98/Rustoria/actions/runs/48355173626). APK packaging was skipped by workflow policy; emulator/physical-device validation is still outstanding.
+
+
+## Registry-driven live entity properties — 2026-12-09
+
+- [x] Registry-spawned entities now take collision width/height, movement speed, hostile/boss classification, and attack damage from their registered EntityDefinition rather than the legacy EntityKind constants.
+- [x] Converted catalogue movement speed into the runtime's per-second movement units using the fixed 20 Hz simulation scale.
+- [x] Added EntityManager::decode_save_with_registry to rehydrate derived archetype properties after loading without changing the entity save v1 byte layout, entity IDs, or stable legacy kind tags.
+- [x] Kept compatibility behavior for direct spawn(EntityKind, ...); this path still uses the established legacy defaults until its callers migrate to registry spawn requests.
+- [x] Added regression coverage for registry-derived live properties and save/reload rehydration. Registry health is clamped to the legacy runtime kind bound so existing v1 decoder validation remains safe.
+- [ ] Remaining registry migration: make maximum-health bounds, natural-spawn eligibility, and AI behavior/cooldowns data-driven; migrate remaining direct spawn call sites.
+- **Scope note:** this is a partial runtime integration, not a claim that every creature has complete registry-driven AI. The existing EntityKind compatibility path and save format remain supported.
+- Implementation commits: `b18b5887cec35fa2a937ca0e7476016caef7a084`, `67261066f1c63e842876d33b9244659ae49f7180`, and `88461b3839237edae606dabb6f6dbd5cee405d62`.
+- CI for the implementation commits was still running when this note was authored; the final workflow result must be checked before marking this batch validated. APK packaging/device gameplay remain unclaimed.
