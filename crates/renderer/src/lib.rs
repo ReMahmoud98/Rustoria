@@ -14,6 +14,7 @@ pub mod mesh_format;
 pub mod particles;
 pub mod shaders;
 pub mod target_outline;
+pub mod villager_models;
 pub use camera::view_projection_matrix;
 pub use draw::{build_gles_draw_commands, DrawListStats, GLES_DRAW_RECORD_BYTES};
 pub use dropped_items::{
@@ -34,6 +35,10 @@ pub use mesh_format::{
 };
 pub use particles::{Particle, ParticleSettings, ParticleSystem, ParticleTickReport};
 pub use target_outline::{build_target_outline, TargetOutline, TARGET_OUTLINE_BYTES};
+pub use villager_models::{
+    build_villager_model, VillagerModelMesh, VillagerModelVertex, MAX_VILLAGER_MODEL_INDICES,
+    MAX_VILLAGER_MODEL_VERTICES,
+};
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
