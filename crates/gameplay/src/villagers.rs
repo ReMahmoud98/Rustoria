@@ -501,7 +501,9 @@ impl VillagerManager {
                     self.remove(entities, spawned_id);
                     entities.remove(spawned_id);
                 }
-                return Err(registered.err().unwrap_or(VillagerRuntimeError::SpawnFailed));
+                return Err(registered
+                    .err()
+                    .unwrap_or(VillagerRuntimeError::SpawnFailed));
             }
             spawned.push(id);
         }
