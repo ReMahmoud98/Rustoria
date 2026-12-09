@@ -300,39 +300,6 @@ public final class GlesPreviewActivity extends Activity {
                 cellParams.setMargins(dp(NativeTerrainBridge.HUD_CRAFTING_CELL_GAP_DP), 0, dp(NativeTerrainBridge.HUD_CRAFTING_CELL_GAP_DP), 0);
                 row.addView(cell, cellParams);
                 craftingViews[gridSlot] = cell;
-                final float[] craftDragOrigin = new float[2];
-                final boolean[] craftDragStarted = new boolean[1];
-                final int craftDragSlop = ViewConfiguration.get(this).getScaledTouchSlop();
-                cell.setOnTouchListener((view, event) -> {
-                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                        craftDragOrigin[0] = event.getX();
-                        craftDragOrigin[1] = event.getY();
-                        craftDragStarted[0] = false;
-                        return false;
-                    }
-                    if (event.getActionMasked() == MotionEvent.ACTION_MOVE && !craftDragStarted[0]) {
-                        float dx = event.getX() - craftDragOrigin[0];
-                        float dy = event.getY() - craftDragOrigin[1];
-                        if (dx * dx + dy * dy > craftDragSlop * craftDragSlop) {
-                            ClipData data = ClipData.newPlainText(
-                                    "rustoria-inventory-slot", Integer.toString(gridSlot));
-                            craftDragStarted[0] = view.startDragAndDrop(
-                                    data, new View.DragShadowBuilder(view), null, 0);
-                            if (craftDragStarted[0]) {
-                                view.setAlpha(0.65f);
-                                return true;
-                            }
-                        }
-                    }
-                    if (event.getActionMasked() == MotionEvent.ACTION_UP
-                            || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
-                        boolean consumed = craftDragStarted[0];
-                        craftDragStarted[0] = false;
-                        view.setAlpha(1f);
-                        return consumed;
-                    }
-                    return craftDragStarted[0];
-                });
                 cell.setOnDragListener((view, event) -> {
                     if (event.getAction() == DragEvent.ACTION_DRAG_STARTED) {
                         return event.getClipDescription() != null
