@@ -883,5 +883,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Apply deterministic Y-axis rotation and subtle bobbing from simulation age while building the existing packed vertices.
 - [x] Preserve the existing vertex count, packed stride, VBO allocation, and GPU memory budget.
 - [x] Add renderer tests for age decoding and age-dependent geometry output.
-- [ ] Run formatting, workspace check, Clippy, Rust tests, Android JVM tests, ARMv7/x86_64 native ABI checks, and JNI export verification.
+- [x] Android JVM tests, ARMv7/x86_64 native builds, and JNI export verification passed in CI run 48287243387.
+- [x] Correct the rustfmt-only diff reported by that run.
+- [ ] Re-run the Rust formatting gate, workspace check, Clippy, and Rust tests against the formatting-corrected commit (the first run skipped these after formatting failed).
 - [ ] Atlas texture upload, APK packaging, emulator GLES validation, and physical-device acceptance remain separate gates.
