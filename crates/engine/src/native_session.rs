@@ -12,6 +12,7 @@ use rustoria_gameplay::controls::{
     HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
 };
 use rustoria_gameplay::inventory::INVENTORY_SLOTS;
+use rustoria_content_registry::items::CRAFTING_GRID_SLOTS;
 use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::{
     GameFrameInput, GameFrameReport, GameplayController, SurvivalSnapshot, SurvivalState, Vec3,
@@ -24,7 +25,7 @@ use rustoria_world::{
     WorldSaveSnapshot, WorldSession, WorldSessionError, WorldSnapshot,
 };
 
-use crate::ui_presentation::{InventorySelection, InventoryTap};
+use crate::ui_presentation::{CraftingSelection, InventorySelection, InventoryTap};
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
     TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
@@ -84,6 +85,7 @@ pub struct NativeTerrainSession {
     touch_gesture: TouchGestureTracker,
     hud_actions: HudActionState,
     inventory_selection: InventorySelection,
+    crafting_selection: CraftingSelection,
 }
 
 /// Immutable gameplay snapshot captured on the native owner thread and committed by a worker.
@@ -263,6 +265,7 @@ impl NativeTerrainSession {
             touch_gesture: TouchGestureTracker::default(),
             hud_actions: HudActionState::default(),
             inventory_selection: InventorySelection::default(),
+            crafting_selection: CraftingSelection::default(),
         }
     }
 
@@ -639,6 +642,12 @@ impl NativeTerrainSession {
     /// Applies the Rust-owned two-tap inventory interaction.
     /// Returns the selected slot, or -1 after an activation/invalid tap.
     pub fn tap_inventory_slot(&mut self, slot: usize) -> i32 {
+        if let Some(source) = self.crafting_selection.selected() {
+            if self.move_crafting_to_inventory(source, slot) {
+                self.crafting_selection.clear();
+            }
+            return -1;
+        }
         match self.inventory_selection.tap(slot, INVENTORY_SLOTS) {
             InventoryTap::Selected(selected) => selected as i32,
             InventoryTap::Activate {
@@ -658,6 +667,25 @@ impl NativeTerrainSession {
 
     pub fn clear_inventory_selection(&mut self) {
         self.inventory_selection.clear();
+        self.crafting_selection.clear();
+    }
+
+    /// Selects a non-empty crafting cell as the source for the next inventory tap.
+    /// Android supplies only the tapped cell; stack validation and transfer stay in Rust.
+    pub fn select_crafting_slot(&mut self, slot: usize) -> bool {
+        if slot >= CRAFTING_GRID_SLOTS
+            || self.gameplay.session().crafting_grid()[slot].is_none()
+        {
+            return false;
+        }
+        self.inventory_selection.clear();
+        self.crafting_selection.select(slot, CRAFTING_GRID_SLOTS)
+    }
+
+    pub fn crafting_selection_slot(&self) -> i32 {
+        self.crafting_selection
+            .selected()
+            .map_or(-1, |slot| slot as i32)
     }
 
     pub fn inventory_selection_slot(&self) -> i32 {
