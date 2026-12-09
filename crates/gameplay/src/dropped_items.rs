@@ -171,7 +171,7 @@ impl DroppedItemManager {
                 stack.velocity[1] = 0.0;
             } else if item_cell_blocked(world, stack.position[0], next_y - 0.15, stack.position[2])
             {
-                stack.position[1] = next_y.floor() + 1.15;
+                stack.position[1] = (next_y - 0.15).floor() + 1.15;
                 stack.velocity[1] = 0.0;
             } else {
                 stack.position[1] = next_y;
