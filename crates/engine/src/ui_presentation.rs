@@ -55,7 +55,6 @@ pub const HUD_STATIC_LABELS: [&str; 6] = [
     "RUSTORIA · RUST PLAYER SESSION · GLES2\nLeft finger: move · second finger: look · JUMP button",
 ];
 
-
 /// Rust-owned two-tap inventory selection policy. Android only forwards slot taps.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct InventorySelection {
@@ -79,7 +78,10 @@ impl InventorySelection {
                 self.selected = Some(slot);
                 InventoryTap::Selected(slot)
             }
-            Some(source) => InventoryTap::Activate { source, destination: slot },
+            Some(source) => InventoryTap::Activate {
+                source,
+                destination: slot,
+            },
         }
     }
 
@@ -243,7 +245,6 @@ mod tests {
         assert_eq!(labels[CRAFTING_GRID_SLOTS], "OUTPUT");
     }
 
-
     #[test]
     fn inventory_selection_owns_two_tap_swap_and_same_slot_split_intent() {
         let mut selection = InventorySelection::default();
@@ -251,15 +252,24 @@ mod tests {
         assert_eq!(selection.selected(), Some(2));
         assert_eq!(
             selection.tap(5, INVENTORY_SLOTS),
-            InventoryTap::Activate { source: 2, destination: 5 }
+            InventoryTap::Activate {
+                source: 2,
+                destination: 5
+            }
         );
         assert_eq!(selection.selected(), None);
         assert_eq!(selection.tap(4, INVENTORY_SLOTS), InventoryTap::Selected(4));
         assert_eq!(
             selection.tap(4, INVENTORY_SLOTS),
-            InventoryTap::Activate { source: 4, destination: 4 }
+            InventoryTap::Activate {
+                source: 4,
+                destination: 4
+            }
         );
-        assert_eq!(selection.tap(INVENTORY_SLOTS, INVENTORY_SLOTS), InventoryTap::Invalid);
+        assert_eq!(
+            selection.tap(INVENTORY_SLOTS, INVENTORY_SLOTS),
+            InventoryTap::Invalid
+        );
         assert_eq!(selection.selected(), None);
     }
 
