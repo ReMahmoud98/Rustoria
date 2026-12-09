@@ -1,15 +1,22 @@
 //! Bounded runtime village agents: schedules, player interactions, and steering.
 #![forbid(unsafe_code)]
 
-use crate::{EntityId, EntityKind, EntityManager, Vec3};
+use crate::{EntityId, EntityKind, EntityManager, EntitySaveError, Vec3};
 use rustoria_content_registry::villages::{
     InteractionKind, Profession, VillageRegistry, VillagerActionError, VillagerActivity,
-    VillagerInteractionResult, VillagerInteractionState,
+    VillagerInteractionResult, VillagerInteractionSnapshot, VillagerInteractionState,
 };
 use std::collections::BTreeMap;
 
 pub const MAX_VILLAGER_AGENTS: usize = 64;
 pub const VILLAGE_DAY_TICKS: u32 = 24_000;
+const VILLAGER_SAVE_MAGIC: [u8; 4] = *b"RVIL";
+const VILLAGER_SAVE_VERSION: u16 = 1;
+const VILLAGER_SAVE_HEADER: usize = 8;
+const VILLAGER_SAVE_ENTRY: usize = 53;
+const VILLAGER_SAVE_TRAILER: usize = 8;
+pub const MAX_VILLAGER_SAVE_BYTES: usize =
+    VILLAGER_SAVE_HEADER + MAX_VILLAGER_AGENTS * VILLAGER_SAVE_ENTRY + VILLAGER_SAVE_TRAILER;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VillagerHome {
@@ -78,6 +85,158 @@ impl VillagerManager {
 
     pub fn is_empty(&self) -> bool {
         self.agents.is_empty()
+    }
+
+    /// Encodes bounded villager identity, profession, routine destinations, and interaction state.
+    pub fn encode_save(&self) -> Result<Vec<u8>, EntitySaveError> {
+        if self.agents.len() > MAX_VILLAGER_AGENTS {
+            return Err(EntitySaveError::CapacityExceeded);
+        }
+        let mut bytes = Vec::with_capacity(
+            VILLAGER_SAVE_HEADER + self.agents.len() * VILLAGER_SAVE_ENTRY + VILLAGER_SAVE_TRAILER,
+        );
+        bytes.extend_from_slice(&VILLAGER_SAVE_MAGIC);
+        bytes.extend_from_slice(&VILLAGER_SAVE_VERSION.to_le_bytes());
+        bytes.extend_from_slice(&(self.agents.len() as u16).to_le_bytes());
+        for (id, agent) in &self.agents {
+            if ![agent.home.home, agent.home.workstation, agent.home.gathering_point]
+                .iter()
+                .all(|position| valid_position(*position))
+            {
+                return Err(EntitySaveError::InvalidEntity);
+            }
+            let profession = profession_to_id(agent.profession);
+            let state = agent.interaction.snapshot();
+            bytes.extend_from_slice(&id.0.to_le_bytes());
+            bytes.push(profession);
+            for value in [
+                agent.home.home.x,
+                agent.home.home.y,
+                agent.home.home.z,
+                agent.home.workstation.x,
+                agent.home.workstation.y,
+                agent.home.workstation.z,
+                agent.home.gathering_point.x,
+                agent.home.gathering_point.y,
+                agent.home.gathering_point.z,
+            ] {
+                bytes.extend_from_slice(&value.to_le_bytes());
+            }
+            bytes.push(activity_to_id(state.activity));
+            bytes.push(state.relationship_points);
+            bytes.extend_from_slice(&state.interaction_count.to_le_bytes());
+            bytes.push(state.cooldown_ticks);
+            bytes.extend_from_slice(&state.activity_ticks_remaining.to_le_bytes());
+            bytes.push(u8::from(state.quest_available) | (u8::from(state.quest_accepted) << 1));
+        }
+        let checksum = villager_digest64(&bytes);
+        bytes.extend_from_slice(&checksum.to_le_bytes());
+        if bytes.len() > MAX_VILLAGER_SAVE_BYTES {
+            return Err(EntitySaveError::InvalidLength);
+        }
+        Ok(bytes)
+    }
+
+    /// Decodes and validates the complete villager payload against the restored entity set.
+    pub fn decode_save(
+        bytes: &[u8],
+        entities: &EntityManager,
+        registry: &VillageRegistry,
+    ) -> Result<Self, EntitySaveError> {
+        if bytes.len() < VILLAGER_SAVE_HEADER + VILLAGER_SAVE_TRAILER
+            || bytes.get(..4) != Some(&VILLAGER_SAVE_MAGIC[..])
+        {
+            return Err(EntitySaveError::InvalidHeader);
+        }
+        if read_villager_u16(bytes, 4) != VILLAGER_SAVE_VERSION {
+            return Err(EntitySaveError::UnsupportedVersion);
+        }
+        let count = usize::from(read_villager_u16(bytes, 6));
+        if count > MAX_VILLAGER_AGENTS {
+            return Err(EntitySaveError::CapacityExceeded);
+        }
+        let expected = VILLAGER_SAVE_HEADER
+            .checked_add(count.checked_mul(VILLAGER_SAVE_ENTRY).ok_or(EntitySaveError::InvalidLength)?)
+            .and_then(|length| length.checked_add(VILLAGER_SAVE_TRAILER))
+            .ok_or(EntitySaveError::InvalidLength)?;
+        if bytes.len() != expected || bytes.len() > MAX_VILLAGER_SAVE_BYTES {
+            return Err(EntitySaveError::InvalidLength);
+        }
+        let checksum_offset = bytes.len() - VILLAGER_SAVE_TRAILER;
+        if read_villager_u64(bytes, checksum_offset) != villager_digest64(&bytes[..checksum_offset]) {
+            return Err(EntitySaveError::ChecksumMismatch);
+        }
+
+        let mut agents = BTreeMap::new();
+        let mut offset = VILLAGER_SAVE_HEADER;
+        for _ in 0..count {
+            let id = EntityId(read_villager_u64(bytes, offset));
+            offset += 8;
+            let profession = profession_from_id(bytes[offset]).ok_or(EntitySaveError::InvalidEntity)?;
+            offset += 1;
+            if registry.profession(profession).is_none() {
+                return Err(EntitySaveError::InvalidEntity);
+            }
+            let mut values = [0.0_f32; 9];
+            for value in &mut values {
+                *value = f32::from_le_bytes(
+                    bytes[offset..offset + 4]
+                        .try_into()
+                        .map_err(|_| EntitySaveError::InvalidLength)?,
+                );
+                offset += 4;
+            }
+            let home = VillagerHome {
+                home: Vec3::new(values[0], values[1], values[2]),
+                workstation: Vec3::new(values[3], values[4], values[5]),
+                gathering_point: Vec3::new(values[6], values[7], values[8]),
+            };
+            if ![home.home, home.workstation, home.gathering_point]
+                .iter()
+                .all(|position| valid_position(*position))
+            {
+                return Err(EntitySaveError::InvalidEntity);
+            }
+            let activity = activity_from_id(bytes[offset]).ok_or(EntitySaveError::InvalidEntity)?;
+            offset += 1;
+            let relationship_points = bytes[offset];
+            offset += 1;
+            let interaction_count = read_villager_u16(bytes, offset);
+            offset += 2;
+            let cooldown_ticks = bytes[offset];
+            offset += 1;
+            let activity_ticks_remaining = read_villager_u16(bytes, offset);
+            offset += 2;
+            let flags = bytes[offset];
+            offset += 1;
+            if flags & !0b11 != 0 {
+                return Err(EntitySaveError::InvalidEntity);
+            }
+            let interaction = VillagerInteractionState::from_snapshot(VillagerInteractionSnapshot {
+                activity,
+                relationship_points,
+                interaction_count,
+                cooldown_ticks,
+                activity_ticks_remaining,
+                quest_available: flags & 1 != 0,
+                quest_accepted: flags & 2 != 0,
+            })
+            .ok_or(EntitySaveError::InvalidEntity)?;
+            let entity = entities
+                .snapshots()
+                .find(|snapshot| snapshot.id == id)
+                .ok_or(EntitySaveError::InvalidEntity)?;
+            if entity.kind != EntityKind::Villager {
+                return Err(EntitySaveError::InvalidEntity);
+            }
+            if agents
+                .insert(id, VillagerAgent { profession, home, interaction })
+                .is_some()
+            {
+                return Err(EntitySaveError::DuplicateEntityId);
+            }
+        }
+        Ok(Self { agents })
     }
 
     pub fn register(
@@ -255,6 +414,95 @@ fn scheduled_activity(time: u32) -> VillagerActivity {
         12_000..=12_999 => VillagerActivity::Idle,
         _ => VillagerActivity::WaitingAtHome,
     }
+}
+
+fn profession_to_id(profession: Profession) -> u8 {
+    match profession {
+        Profession::None => 0,
+        Profession::Farmer => 1,
+        Profession::Fisher => 2,
+        Profession::Shepherd => 3,
+        Profession::Fletcher => 4,
+        Profession::Librarian => 5,
+        Profession::Cartographer => 6,
+        Profession::Cleric => 7,
+        Profession::Armorer => 8,
+        Profession::Weaponsmith => 9,
+        Profession::Toolsmith => 10,
+        Profession::Butcher => 11,
+        Profession::Leatherworker => 12,
+        Profession::Mason => 13,
+    }
+}
+
+fn profession_from_id(value: u8) -> Option<Profession> {
+    Some(match value {
+        0 => Profession::None,
+        1 => Profession::Farmer,
+        2 => Profession::Fisher,
+        3 => Profession::Shepherd,
+        4 => Profession::Fletcher,
+        5 => Profession::Librarian,
+        6 => Profession::Cartographer,
+        7 => Profession::Cleric,
+        8 => Profession::Armorer,
+        9 => Profession::Weaponsmith,
+        10 => Profession::Toolsmith,
+        11 => Profession::Butcher,
+        12 => Profession::Leatherworker,
+        13 => Profession::Mason,
+        _ => return None,
+    })
+}
+
+fn activity_to_id(activity: VillagerActivity) -> u8 {
+    match activity {
+        VillagerActivity::Idle => 0,
+        VillagerActivity::FollowingPlayer => 1,
+        VillagerActivity::WaitingAtHome => 2,
+        VillagerActivity::Working => 3,
+        VillagerActivity::Trading => 4,
+        VillagerActivity::QuestAvailable => 5,
+        VillagerActivity::QuestAccepted => 6,
+        VillagerActivity::Gathering => 7,
+        VillagerActivity::DefendingVillage => 8,
+    }
+}
+
+fn activity_from_id(value: u8) -> Option<VillagerActivity> {
+    Some(match value {
+        0 => VillagerActivity::Idle,
+        1 => VillagerActivity::FollowingPlayer,
+        2 => VillagerActivity::WaitingAtHome,
+        3 => VillagerActivity::Working,
+        4 => VillagerActivity::Trading,
+        5 => VillagerActivity::QuestAvailable,
+        6 => VillagerActivity::QuestAccepted,
+        7 => VillagerActivity::Gathering,
+        8 => VillagerActivity::DefendingVillage,
+        _ => return None,
+    })
+}
+
+fn read_villager_u16(bytes: &[u8], offset: usize) -> u16 {
+    u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
+}
+
+fn read_villager_u64(bytes: &[u8], offset: usize) -> u64 {
+    u64::from_le_bytes(
+        bytes[offset..offset + 8]
+            .try_into()
+            .expect("bounded villager payload"),
+    )
+}
+
+fn villager_digest64(bytes: &[u8]) -> u64 {
+    let mut hash = 0xcbf29ce484222325_u64;
+    for byte in bytes {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
 }
 
 fn valid_position(position: Vec3) -> bool {
