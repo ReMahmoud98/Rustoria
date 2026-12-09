@@ -639,3 +639,8 @@ Villager agents now receive a deterministic registry appearance by default, with
 ## Android JNI villager interaction bridge — 2026-12-09
 
 The native terrain session now exposes bounded villager interaction dispatch, packed appearance lookup, marriage-state lookup, and proposal/accept/cancel/divorce operations. JNI exports and synchronized Java wrappers forward those operations while retaining the owner-thread rule; invalid action IDs and invalid entity IDs are rejected. Native-session tests exercise the relationship progression and marriage state transitions. CI run [48376030863](https://github.com/ReMahmoud98/Rustoria/actions/runs/48376030863) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 builds, and JNI/ELF export validation. There is still no villager interaction UI, entity-targeting/list panel, or appearance-driven 3D model rendering; APK smoke was skipped.
+
+
+## Villager presentation snapshot bridge — 2026-12-09
+
+Added a bounded, checksummed RVSP v1 presentation contract for registered villagers. The 32-byte records carry entity identity and position, packed appearance variants, profession, marriage status, activity, and relationship points. GameSession snapshots source data from the authoritative entity and villager managers; NativeTerrainSession exposes it through JNI as a byte array and NativeTerrainBridge has a synchronized wrapper. CI run [48376864502](https://github.com/ReMahmoud98/Rustoria/actions/runs/48376864502) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF exports. Android has not yet decoded the records into a list or rendered villager meshes; APK smoke was skipped.
