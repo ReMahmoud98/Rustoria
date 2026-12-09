@@ -614,3 +614,8 @@ The engine native-session facade now owns two-way tap transfers between the buil
 ## Android JNI crafting-cell tap bridge — 2026-12-09
 
 The native crafting interaction is now reachable through two additional JNI methods: one forwards a tapped crafting slot into the existing Rust-owned two-way transfer policy, and one reads the selected crafting source slot for presentation. `NativeTerrainBridge.java` exposes synchronized owner-thread-guarded wrappers. The Android gameplay panel still needs to invoke these wrappers from its crafting-cell touch listeners and draw selected-cell feedback; this is bridge availability, not end-to-end UI completion. CI run 48372267678 was still in progress at documentation time, so no result is claimed.
+
+
+## Gameplay crafting tap UI integration — 2026-12-09
+
+The crafting grid's existing Android click handler now forwards taps to the Rust-owned two-way interaction instead of always returning the selected stack. The inventory and crafting panels refresh their contents after taps, and the crafting source-cell highlight is read back from Rust. The JNI export allowlist now requires both new symbols on ARMv7 and x86_64. This closes the UI/JNI source wiring gap; emulator and physical-device acceptance remain unverified. The complete UI + JNI + CI workflow change is awaiting a fresh validation run.
