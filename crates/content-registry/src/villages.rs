@@ -507,6 +507,8 @@ pub enum VillagerActivity {
     Trading,
     QuestAvailable,
     QuestAccepted,
+    Gathering,
+    DefendingVillage,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -613,9 +615,31 @@ impl VillagerInteractionState {
             InteractionKind::Follow => self.activity = VillagerActivity::FollowingPlayer,
             InteractionKind::Stay => self.activity = VillagerActivity::WaitingAtHome,
             InteractionKind::Work => self.activity = VillagerActivity::Working,
-            InteractionKind::AskForHelp | InteractionKind::Emote | InteractionKind::Socialize => {
-                self.adjust_relationship(1)
+            InteractionKind::AskForHelp
+            | InteractionKind::Emote
+            | InteractionKind::Socialize
+            | InteractionKind::AskDirections
+            | InteractionKind::ShareMeal
+            | InteractionKind::Apologize
+            | InteractionKind::Warn => self.adjust_relationship(1),
+            InteractionKind::InviteToGathering => {
+                self.activity = VillagerActivity::Gathering;
+                self.adjust_relationship(1);
             }
+            InteractionKind::RequestAid => {
+                self.activity = VillagerActivity::FollowingPlayer;
+                self.adjust_relationship(1);
+            }
+            InteractionKind::JoinDefense => {
+                self.activity = VillagerActivity::DefendingVillage;
+                self.adjust_relationship(2);
+            }
+            InteractionKind::GiveQuestReward => self.adjust_relationship(5),
+            InteractionKind::Hire => {
+                self.activity = VillagerActivity::FollowingPlayer;
+                self.adjust_relationship(2);
+            }
+            InteractionKind::Dismiss => self.activity = VillagerActivity::WaitingAtHome,
             InteractionKind::AcceptQuest => {
                 self.quest_available = false;
                 self.quest_accepted = true;
