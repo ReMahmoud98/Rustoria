@@ -850,3 +850,11 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Add gameplay regression tests for successful transfer and failed-drop state preservation.
 - [ ] Wire the existing inventory/crafting panel drag/drop gesture to `NativeTerrainBridge.moveCraftingToInventory`; keep Java limited to forwarding the selected indices.
 - [ ] Await CI for commits f17a919, 5f3b415, 01911dd, 45c7a45, and 33c7cd7 before marking the implementation verified.
+
+
+## Inventory/crafting drag-drop — 2026-12-09 update
+
+- [x] Wire crafting cells as drag sources and inventory cells as valid drop targets for crafting stacks.
+- [x] Preserve inventory-to-crafting and inventory-to-inventory drag paths with explicit drag-source labels.
+- [x] Route all mutations through Rust session policy and refresh the crafting presentation after successful drops.
+- [ ] Await CI run 48282082530 for the final Android UI-wiring commit; the preceding corrected Rust/JNI/bridge run 48281844544 passed.
