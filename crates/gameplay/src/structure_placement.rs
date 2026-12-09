@@ -195,8 +195,7 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                         .ok_or(StructureStampError::VerticalOutOfRange)?;
                     let is_corner = (dx == 0 || dx + 1 == width) && (dz == 0 || dz + 1 == depth);
                     let is_door = dz == 0 && dx == width / 2 && (dy == 1 || dy == 2);
-                    let is_window = dy >= 2
-                        && dy <= 3
+                    let is_window = (2..=3).contains(&dy)
                         && ((dx == 0 || dx + 1 == width) && dz % 4 == 2
                             || (dz == 0 || dz + 1 == depth) && dx % 4 == 2);
                     if is_door || is_window {
