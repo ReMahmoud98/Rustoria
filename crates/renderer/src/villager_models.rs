@@ -41,54 +41,54 @@ pub fn build_villager_model(appearance: &VillagerAppearance) -> VillagerModelMes
 
     // Legs, robe, arms, head, and nose form the common silhouette.
     append_box(
-                &mut mesh,
-                [-0.27, 0.00, -0.17],
-                [-0.06, 0.66, 0.17],
-                accent,
-                scale,
-            );
+        &mut mesh,
+        [-0.27, 0.00, -0.17],
+        [-0.06, 0.66, 0.17],
+        accent,
+        scale,
+    );
     append_box(
-                &mut mesh,
-                [0.06, 0.00, -0.17],
-                [0.27, 0.66, 0.17],
-                accent,
-                scale,
-            );
+        &mut mesh,
+        [0.06, 0.00, -0.17],
+        [0.27, 0.66, 0.17],
+        accent,
+        scale,
+    );
     append_box(
-                &mut mesh,
-                [-0.31, 0.62, -0.20],
-                [0.31, 1.38, 0.20],
-                robe,
-                scale,
-            );
+        &mut mesh,
+        [-0.31, 0.62, -0.20],
+        [0.31, 1.38, 0.20],
+        robe,
+        scale,
+    );
     append_box(
-                &mut mesh,
-                [-0.45, 0.76, -0.16],
-                [-0.29, 1.30, 0.16],
-                robe,
-                scale,
-            );
+        &mut mesh,
+        [-0.45, 0.76, -0.16],
+        [-0.29, 1.30, 0.16],
+        robe,
+        scale,
+    );
     append_box(
-                &mut mesh,
-                [0.29, 0.76, -0.16],
-                [0.45, 1.30, 0.16],
-                robe,
-                scale,
-            );
+        &mut mesh,
+        [0.29, 0.76, -0.16],
+        [0.45, 1.30, 0.16],
+        robe,
+        scale,
+    );
     append_box(
-                &mut mesh,
-                [-0.23, 1.34, -0.19],
-                [0.23, 1.80, 0.19],
-                skin,
-                scale,
-            );
+        &mut mesh,
+        [-0.23, 1.34, -0.19],
+        [0.23, 1.80, 0.19],
+        skin,
+        scale,
+    );
     append_box(
-                &mut mesh,
-                [-0.045, 1.52, -0.29],
-                [0.045, 1.63, -0.18],
-                skin,
-                scale,
-            );
+        &mut mesh,
+        [-0.045, 1.52, -0.29],
+        [0.045, 1.63, -0.18],
+        skin,
+        scale,
+    );
 
     // Hair silhouette varies by presentation, without tying colors to gender.
     match appearance.gender {
