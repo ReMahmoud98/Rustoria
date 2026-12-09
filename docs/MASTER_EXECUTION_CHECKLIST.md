@@ -1099,3 +1099,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Projectile save/restore, item/weapon action wiring, splash effects, pearl teleport, fishing behavior, explosive terrain effects, and client rendering remain follow-up integration tasks. This implementation intentionally does not mutate terrain or apply area effects.
 - [ ] Registry AI policies, archetype-specific attack patterns, and maximum-health migration remain outstanding. Existing save v1 and legacy entity tags remain unchanged.
 - **Validation status:** tests and CI are intentionally deferred until this larger implementation batch is complete, per the current work cadence.
+
+
+## Deterministic structure region planning — 2026-12-09
+
+- [x] Added a pure Rust structure planner keyed by world seed, 128-block region coordinates, and environment; candidate selection uses stable sorted content keys and weighted catalogue values.
+- [x] Structure footprints are selected within catalogue min/max bounds, capped to the planner's supported footprint, and fully contained within their region to prevent adjacent-region overlap.
+- [x] Placement plans include world-space origin, ground height, footprint, orientation, source region, and stable structure key; chunk generation can request the same result independent of load order.
+- [x] Terrain suitability is an explicit input from the terrain generator, preventing placement on unsuitable foundations without coupling the registry to world internals.
+- [ ] This is deterministic placement planning only. Structure templates/pieces, block stamping, chunk-boundary persistence, loot containers, and generated-world integration remain pending.
+- [ ] Boss/monster encounter runtime and save state remain pending. Projectile manager is a bounded simulation subsystem but is not yet wired to player item actions, persistence, or visual rendering.
+- **Validation status:** this implementation batch is intentionally accumulating before CI/tests, per the user's requested workflow.

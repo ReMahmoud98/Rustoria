@@ -14,6 +14,7 @@ pub mod save;
 pub mod session;
 pub mod session_bundle;
 pub mod survival;
+pub mod structure_placement;
 pub mod world_access;
 
 pub use dropped_items::{
