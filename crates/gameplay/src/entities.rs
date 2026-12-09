@@ -702,6 +702,7 @@ impl EntityManager {
     /// Attempts a deterministic natural spawn using the registered spawn
     /// group and class. Structure-only, utility, and explicitly disabled
     /// archetypes cannot leak into ambient world spawning.
+    #[allow(clippy::too_many_arguments)]
     pub fn try_spawn_registered_natural(
         &mut self,
         registry: &EntityRegistry,
