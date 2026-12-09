@@ -858,3 +858,11 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Preserve inventory-to-crafting and inventory-to-inventory drag paths with explicit drag-source labels.
 - [x] Route all mutations through Rust session policy and refresh the crafting presentation after successful drops.
 - [ ] Await CI run 48282082530 for the final Android UI-wiring commit; the preceding corrected Rust/JNI/bridge run 48281844544 passed.
+
+
+## Drag/drop verification update — 2026-12-09
+
+- [x] CI run 48282082530: Rust tests passed.
+- [x] CI run 48282082530: Android JVM unit tests passed.
+- [x] CI run 48282082530: Android ARMv7 and x86_64 native ABI checks passed.
+- [ ] APK smoke packaging was skipped; emulator GLES interaction and physical-device testing remain outstanding.
