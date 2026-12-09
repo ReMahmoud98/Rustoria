@@ -1,6 +1,7 @@
 //! Bounded runtime village agents: schedules, player interactions, and steering.
 #![forbid(unsafe_code)]
 
+use crate::structure_placement::VillageVillagerSpawn;
 use crate::{EntityId, EntityKind, EntityManager, EntitySaveError, Vec3};
 use rustoria_content_registry::villages::{
     InteractionKind, Profession, VillageRegistry, VillagerActionError, VillagerActivity,
@@ -71,6 +72,7 @@ pub struct VillagerTickReport {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VillagerRuntimeError {
     CapacityReached,
+    SpawnFailed,
     NotVillager,
     InvalidPosition,
     AlreadyRegistered,
@@ -441,6 +443,69 @@ impl VillagerManager {
             agent.appearance = Some(appearance);
         }
         Ok(())
+    }
+
+    /// Spawns a whole planned village population atomically; partial populations are rolled back.
+    pub fn spawn_village_population(
+        &mut self,
+        entities: &mut EntityManager,
+        registry: &VillageRegistry,
+        population: &[VillageVillagerSpawn],
+    ) -> Result<Vec<EntityId>, VillagerRuntimeError> {
+        if self.agents.len() + population.len() > MAX_VILLAGER_AGENTS {
+            return Err(VillagerRuntimeError::CapacityReached);
+        }
+        let mut spawned = Vec::with_capacity(population.len());
+        for plan in population {
+            let id = match entities.spawn(
+                EntityKind::Villager,
+                Vec3::new(plan.home[0], plan.home[1], plan.home[2]),
+            ) {
+                Ok(id) => id,
+                Err(_) => {
+                    for spawned_id in spawned.drain(..) {
+                        self.remove(entities, spawned_id);
+                        entities.remove(spawned_id);
+                    }
+                    return Err(VillagerRuntimeError::SpawnFailed);
+                }
+            };
+            let home = VillagerHome {
+                home: Vec3::new(plan.home[0], plan.home[1], plan.home[2]),
+                workstation: Vec3::new(
+                    plan.workstation[0],
+                    plan.workstation[1],
+                    plan.workstation[2],
+                ),
+                gathering_point: Vec3::new(
+                    plan.gathering_point[0],
+                    plan.gathering_point[1],
+                    plan.gathering_point[2],
+                ),
+            };
+            let registered = if let Some(appearance) = &plan.appearance {
+                self.register_with_appearance(
+                    entities,
+                    registry,
+                    id,
+                    plan.profession,
+                    home,
+                    appearance.clone(),
+                )
+            } else {
+                self.register(entities, registry, id, plan.profession, home)
+            };
+            if registered.is_err() {
+                entities.remove(id);
+                for spawned_id in spawned.drain(..) {
+                    self.remove(entities, spawned_id);
+                    entities.remove(spawned_id);
+                }
+                return Err(registered.err().unwrap_or(VillagerRuntimeError::SpawnFailed));
+            }
+            spawned.push(id);
+        }
+        Ok(spawned)
     }
 
     pub fn remove(&mut self, entities: &mut EntityManager, id: EntityId) -> bool {
