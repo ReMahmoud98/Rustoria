@@ -9,8 +9,8 @@ pub mod adventure;
 pub mod base_game;
 pub mod dimensions;
 pub mod entities;
-pub mod items;
 pub mod item_browser;
+pub mod items;
 pub mod materials;
 pub mod stable_chunk;
 pub mod stable_inventory;
@@ -20,7 +20,6 @@ pub use adventure::{
     base_game_adventure_registry, AdventureRegistry, AdventureRegistryError, AdventureTier,
     BossEncounterDefinition, StructureDefinition, StructureEnvironment,
 };
-pub use item_browser::{ItemBrowser, ItemBrowserCategory, ItemBrowserEntry};
 pub use base_game::{
     register_base_game_items, BaseGameContent, BlockFaceAtlasMaterial, ContentFingerprint,
     BASE_GAME_CONTENT_VERSION,
@@ -33,11 +32,12 @@ pub use entities::{
     register_base_game_entities, EntityClass, EntityDefinition, EntityRegistry,
     EntityRegistryError, ProjectileDefinition, ProjectileKind, SpawnGroup,
 };
+pub use item_browser::{ItemBrowser, ItemBrowserCategory, ItemBrowserEntry};
 pub use villages::{
     base_game_village_registry, InteractionKind, Profession, VillageBiome, VillageDefinition,
-    VillageRegistry, VillageRegistryError, VillagerActionError, VillagerActivity,
-    VillagerAgeGroup, VillagerAppearance, VillagerGender, VillagerInteractionResult,
-    VillagerInteractionState, VillagerStyle,
+    VillageRegistry, VillageRegistryError, VillagerActionError, VillagerActivity, VillagerAgeGroup,
+    VillagerAppearance, VillagerGender, VillagerInteractionResult, VillagerInteractionState,
+    VillagerStyle,
 };
 
 /// IDs at and above this boundary are reserved for decoding legacy external-content saves only.
