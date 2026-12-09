@@ -1160,4 +1160,4 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added session APIs to start a registry-validated encounter against an existing live boss entity, advance phase/defeat tracking from authoritative entity health, cancel an encounter, and inspect the active count.
 - [ ] The simulation owner must call tick_boss_encounters once per simulation tick and consume emitted phase/defeat events. Boss spawning, ability execution, arena enforcement, reward granting, and encounter save/restore remain pending.
 - **Validation:** tests and CI remain intentionally deferred; this increment has not been compiled or tested.
-- Implementation commit: pending.
+- Implementation commit: `d6798c79dab3fb674cd53317ae753e818e05b02a`.
