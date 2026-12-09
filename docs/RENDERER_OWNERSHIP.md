@@ -243,3 +243,15 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - The Android adapter reuses one direct CPU staging buffer and one bounded dynamic VBO (17,280 bytes maximum); Rust supplies range records and the dedicated GLES2 item shader/draw routine. The draw path shares the terrain camera matrix and chunk-offset transform without changing terrain geometry or shader semantics.
 - The dedicated VBO is reserved and charged through GpuMemoryBudget as an auxiliary allocation. Its bytes appear in the existing active GPU byte statistic and are included when later terrain uploads preflight budget.
 - The renderer still uses a deterministic placeholder color palette derived from the stable presentation index. Atlas-backed item textures, item animation/rotation, and a richer item material path remain future work; this increment establishes visible geometry submission, not final item art.
+
+
+## Dropped-item GLES renderer contract — 2026-12-09
+
+- The gameplay snapshot is immutable and bounded to 48 records of 24 bytes each. The renderer validates records and builds fixed-point cube vertices without taking mutable gameplay ownership.
+- Each item contributes 36 vertices in the existing 10-byte packed vertex format. Geometry is culled against the active MVP frustum and grouped into chunk-local ranges.
+- The Android adapter reuses a bounded 17,280-byte dynamic VBO and direct staging buffers. The allocation is charged through GpuMemoryBudget::reserve_auxiliary; it participates in total GPU residency accounting.
+- Rust owns the dedicated dropped-item shader source, program link contract, buffer upload, range submission, and draw calls. Android supplies context-bound opaque GLES names and forwards bounded data.
+- The current shader uses a placeholder vertex-color palette keyed by stable presentation index. The content registry already defines item texture keys, but atlas pixel upload, UV-bearing item geometry, and textured item materials are not yet integrated. Do not claim atlas-backed rendering until the full texture upload and draw path is connected.
+- Failed VBO deletion keeps the auxiliary allocation charged until a successful release acknowledgement. The renderer must not release budget merely because deletion was requested.
+- CI run 48279676515 failed at rustfmt only; Android JVM and ARMv7/x86_64 native ABI/JNI checks passed. Rust check/Clippy/tests were skipped. Formatting corrections were pushed as dc4aa49 and e7a9fbf; follow-up CI 48280127215 was pending at this checkpoint.
+- APK packaging, emulator GLES execution, and physical-device visual acceptance remain unverified.
