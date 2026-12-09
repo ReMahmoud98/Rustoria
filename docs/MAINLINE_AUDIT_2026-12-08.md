@@ -624,3 +624,8 @@ The crafting grid's existing Android click handler now forwards taps to the Rust
 ## Crafting tap bridge and gameplay UI CI result — 2026-12-09
 
 CI run [48372520451](https://github.com/ReMahmoud98/Rustoria/actions/runs/48372520451) completed successfully: Rust fmt/check/Clippy/tests, Android JVM unit tests, ARMv7 and x86_64 native builds, and the expanded JNI/ELF export checks passed. The ARMv7 smoke APK job was skipped, so APK packaging and emulator/physical-device interaction remain unverified. The validated code/workflow head was `d996ad17b45bcfefe51ebd861fc83ccaef0d227b`; later commits in this sequence only update documentation.
+
+
+## Villager agent persistence and session bundle v3 — 2026-12-09
+
+Villager agents now have a bounded, checksummed save payload that preserves entity linkage, profession, routine destinations, relationship progression, interaction cooldown/count, active directive timer, and quest state. Restore validates the entire payload against the already-restored entity population before replacing the manager. The session envelope is now RSGS v3 and includes this payload; legacy player-only and v1/v2 bundles remain readable. Both committed session loading paths restore villager agents using the built-in village registry. CI run [48373702160](https://github.com/ReMahmoud98/Rustoria/actions/runs/48373702160) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK packaging and device acceptance remain unverified.
