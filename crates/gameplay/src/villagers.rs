@@ -99,9 +99,13 @@ impl VillagerManager {
         bytes.extend_from_slice(&VILLAGER_SAVE_VERSION.to_le_bytes());
         bytes.extend_from_slice(&(self.agents.len() as u16).to_le_bytes());
         for (id, agent) in &self.agents {
-            if ![agent.home.home, agent.home.workstation, agent.home.gathering_point]
-                .iter()
-                .all(|position| valid_position(*position))
+            if ![
+                agent.home.home,
+                agent.home.workstation,
+                agent.home.gathering_point,
+            ]
+            .iter()
+            .all(|position| valid_position(*position))
             {
                 return Err(EntitySaveError::InvalidEntity);
             }
@@ -156,14 +160,19 @@ impl VillagerManager {
             return Err(EntitySaveError::CapacityExceeded);
         }
         let expected = VILLAGER_SAVE_HEADER
-            .checked_add(count.checked_mul(VILLAGER_SAVE_ENTRY).ok_or(EntitySaveError::InvalidLength)?)
+            .checked_add(
+                count
+                    .checked_mul(VILLAGER_SAVE_ENTRY)
+                    .ok_or(EntitySaveError::InvalidLength)?,
+            )
             .and_then(|length| length.checked_add(VILLAGER_SAVE_TRAILER))
             .ok_or(EntitySaveError::InvalidLength)?;
         if bytes.len() != expected || bytes.len() > MAX_VILLAGER_SAVE_BYTES {
             return Err(EntitySaveError::InvalidLength);
         }
         let checksum_offset = bytes.len() - VILLAGER_SAVE_TRAILER;
-        if read_villager_u64(bytes, checksum_offset) != villager_digest64(&bytes[..checksum_offset]) {
+        if read_villager_u64(bytes, checksum_offset) != villager_digest64(&bytes[..checksum_offset])
+        {
             return Err(EntitySaveError::ChecksumMismatch);
         }
 
@@ -172,7 +181,8 @@ impl VillagerManager {
         for _ in 0..count {
             let id = EntityId(read_villager_u64(bytes, offset));
             offset += 8;
-            let profession = profession_from_id(bytes[offset]).ok_or(EntitySaveError::InvalidEntity)?;
+            let profession =
+                profession_from_id(bytes[offset]).ok_or(EntitySaveError::InvalidEntity)?;
             offset += 1;
             if registry.profession(profession).is_none() {
                 return Err(EntitySaveError::InvalidEntity);
@@ -212,16 +222,17 @@ impl VillagerManager {
             if flags & !0b11 != 0 {
                 return Err(EntitySaveError::InvalidEntity);
             }
-            let interaction = VillagerInteractionState::from_snapshot(VillagerInteractionSnapshot {
-                activity,
-                relationship_points,
-                interaction_count,
-                cooldown_ticks,
-                activity_ticks_remaining,
-                quest_available: flags & 1 != 0,
-                quest_accepted: flags & 2 != 0,
-            })
-            .ok_or(EntitySaveError::InvalidEntity)?;
+            let interaction =
+                VillagerInteractionState::from_snapshot(VillagerInteractionSnapshot {
+                    activity,
+                    relationship_points,
+                    interaction_count,
+                    cooldown_ticks,
+                    activity_ticks_remaining,
+                    quest_available: flags & 1 != 0,
+                    quest_accepted: flags & 2 != 0,
+                })
+                .ok_or(EntitySaveError::InvalidEntity)?;
             let entity = entities
                 .snapshots()
                 .find(|snapshot| snapshot.id == id)
@@ -230,7 +241,14 @@ impl VillagerManager {
                 return Err(EntitySaveError::InvalidEntity);
             }
             if agents
-                .insert(id, VillagerAgent { profession, home, interaction })
+                .insert(
+                    id,
+                    VillagerAgent {
+                        profession,
+                        home,
+                        interaction,
+                    },
+                )
                 .is_some()
             {
                 return Err(EntitySaveError::DuplicateEntityId);
@@ -552,7 +570,6 @@ mod tests {
         );
         assert!(entities.snapshots().next().unwrap().position.x.is_finite());
     }
-
 
     #[test]
     fn villager_save_round_trip_restores_profession_home_and_social_state() {
