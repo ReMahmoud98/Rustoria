@@ -548,7 +548,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Keep the inventory/grid transfer transactional through the existing Rust session method.
 - [x] Simplify Android interaction to forward only the source inventory slot.
 - [x] Add the JNI export to the shared ARMv7/x86_64 symbol guard.
-- [ ] Implement explicit drag/drop and split-stack UI interactions through Rust-owned operations.
+- [x] Implement inventory drag-to-move and inventory-to-specific-crafting-cell drag/drop through Rust-owned transactions; retain tap-to-swap and repeat-tap split-half.
 - [ ] Run deferred CI and device interaction validation after the implementation batch.
 
 
@@ -557,7 +557,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Add tap-to-select and tap-to-swap using the existing Rust inventory transaction.
 - [x] Add long-press to move a full inventory stack into the first available crafting cell.
 - [x] Show and clear the transient selected-slot highlight as the inventory overlay changes.
-- [ ] Add explicit drag/drop and split-stack gestures for inventory/crafting cells.
+- [x] Add inventory-to-inventory and inventory-to-crafting-cell drag gestures; stack counts and destination mutations remain Rust-owned.
 - [ ] Run deferred CI and device acceptance for inventory and crafting interactions.
 
 
@@ -567,7 +567,8 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Keep source/destination mutation inside the existing Rust inventory transaction.
 - [x] Bind the selected-slot repeat tap to the split operation.
 - [x] Guard the new JNI export in ARMv7/x86_64 symbol checks.
-- [ ] Add visual feedback for split failure/full inventory and drag/drop gestures.
+- [x] Add basic feedback for rejected inventory drag transfers.
+- [ ] Add partial-stack drag gestures and richer split/full-inventory feedback.
 - [ ] Run deferred CI and device inventory acceptance.
 
 
@@ -579,7 +580,8 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] CI run [48103243773](https://github.com/ReMahmoud98/Rustoria/actions/runs/48103243773) passed Rust formatting/check/Clippy/tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 builds, and JNI/ELF export checks.
 - [x] Add Android inventory-to-inventory drag/drop dispatch; all stack movement remains a Rust `move_inventory_stack` transaction.
 - [x] Add basic failure feedback when Rust rejects a drag move; repeat-tap split-half remains routed through Rust.
-- [ ] Extend drag/drop to crafting cells and improve detailed feedback for partial/blocked transfers.
+- [x] Extend drag/drop to target individual crafting cells and move the complete source stack using a Rust-owned count.
+- [ ] Add crafting-to-inventory destination drag, partial-stack drag, and richer rejection feedback.
 - [ ] Validate HUD, crafting, inventory, and multi-touch behavior on an emulator and physical Android device.
 
 ## Terrain generation v5 — 2026-12-08
@@ -719,11 +721,11 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Include creature drop definitions in the deterministic base-content fingerprint and advance its schema version to 6.
 - [x] Preserve the defeated creature snapshot during authoritative damage so its registered drops can be resolved after removal.
 - [x] Roll drops deterministically from entity ID and stable item key; commit creature damage and inventory changes atomically.
-- [x] If inventory capacity cannot accept the rolled drops, reject the lethal hit without removing the creature or mutating inventory. This is a temporary no-loss policy until world item entities are implemented.
+- [x] Route rolled drops into bounded persistent world item stacks; full world-item capacity rejects the lethal hit without losing the creature or drops. Player inventory capacity is not a prerequisite.
 - [x] Route the existing touch mine action to a one-hit creature attack when a creature intersects the look ray; retain hold-to-mine behavior for blocks and require release before another creature hit.
 - [x] Add regression tests for registry validation, base-game tables, touch combat, resource collection, and full-inventory atomicity.
 - [ ] Run rustfmt, workspace check, Clippy, Rust tests, and Android ARMv7/x86_64 builds on the completed batch; results pending.
-- [ ] Add persistent world item entities and pickup interaction so drops can exist in the world when inventory is full.
+- [x] Add persistent world item entities, physics, pickup, and session-bundle compatibility so drops remain in the world when inventory is full.
 
 
 ## Formatting correction and validation rerun — 2026-12-08
@@ -791,6 +793,17 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Route destination moves through the existing Rust `ContentInventory::move_stack` transaction via `NativeTerrainBridge`.
 - [x] Keep tap-to-swap and repeat-tap split-half operations on their existing Rust session APIs.
 - [x] Add visible feedback when a drag move cannot transfer a stack.
-- [ ] Add crafting-grid drag targets, crafting-to-inventory drag, and explicit partial-stack drag gestures.
+- [x] Add inventory-to-crafting-grid drag targets; Rust resolves the source count and performs the transactional transfer.
+- [ ] Add crafting-to-inventory destination drag and explicit partial-stack drag gestures.
 - [x] Validation run [48271986465](https://github.com/ReMahmoud98/Rustoria/actions/runs/48271986465) passed Rust formatting/workspace/Clippy/tests, Android JVM storage tests and instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks.
 - [ ] APK packaging, emulator UI instrumentation, and physical-device drag/multi-touch acceptance remain untested.
+
+
+## Inventory-to-crafting drag completion — 2026-12-09
+
+- [x] Add a Rust native-session operation that reads the complete source stack count and moves it into a specifically selected crafting cell.
+- [x] Expose the operation through JNI and `NativeTerrainBridge`; Java sends only source and destination slot indices.
+- [x] Add crafting-cell drag targets while preserving tap-to-return behavior.
+- [x] Keep crafting cells as destinations only; do not interpret a crafting-cell drag as an inventory source.
+- [ ] Add crafting-to-inventory destination targeting and partial-stack drag gestures.
+- [ ] Run one consolidated validation pass after the current interaction/rendering batch; APK and device UI acceptance remain separate.
