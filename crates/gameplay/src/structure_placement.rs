@@ -6,6 +6,9 @@
 //! depending on generation order.
 
 use crate::{GameplayWorldAccess, GameplayWorldEditError};
+use rustoria_content_registry::villages::{
+    Profession, VillageBiome, VillageRegistry, VillagerAppearance,
+};
 use rustoria_content_registry::{AdventureRegistry, ContentKey, StructureEnvironment};
 use rustoria_world::{Block, CHUNK_HEIGHT};
 use std::collections::BTreeMap;
@@ -127,6 +130,168 @@ fn mix64(mut value: u64) -> u64 {
     value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
     value ^ (value >> 31)
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VillageBuildingPlan {
+    pub origin_x: i64,
+    pub origin_z: i64,
+    pub width: u8,
+    pub depth: u8,
+    pub profession: Profession,
+    pub job_site: ContentKey,
+    pub home_spawn: [f32; 3],
+    pub workstation: [f32; 3],
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VillageVillagerSpawn {
+    pub profession: Profession,
+    pub appearance: Option<VillagerAppearance>,
+    pub home: [f32; 3],
+    pub workstation: [f32; 3],
+    pub gathering_point: [f32; 3],
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VillagePlacementPlan {
+    pub biome: VillageBiome,
+    pub region_x: i64,
+    pub region_z: i64,
+    pub origin_x: i64,
+    pub origin_z: i64,
+    pub ground_y: u16,
+    pub building_set: ContentKey,
+    pub road_set: ContentKey,
+    pub landmark: ContentKey,
+    pub gathering_point: [f32; 3],
+    pub buildings: Vec<VillageBuildingPlan>,
+    pub villagers: Vec<VillageVillagerSpawn>,
+}
+
+/// Plans a bounded village layout and population from the registry. The same
+/// seed/region/biome inputs always produce identical building and villager sites.
+pub fn plan_village_region(
+    registry: &VillageRegistry,
+    world_seed: u64,
+    region_x: i64,
+    region_z: i64,
+    biome: VillageBiome,
+    site: StructureTerrainSite,
+) -> Option<VillagePlacementPlan> {
+    if !site.suitable || site.ground_y == 0 || site.ground_y >= CHUNK_HEIGHT as u16 - 32 {
+        return None;
+    }
+    let definition = registry.village(biome)?;
+    let professions: Vec<_> = registry
+        .professions()
+        .filter(|entry| entry.profession != Profession::None)
+        .collect();
+    if professions.is_empty() {
+        return None;
+    }
+    let region_origin_x = region_x.checked_mul(STRUCTURE_REGION_BLOCKS)?;
+    let region_origin_z = region_z.checked_mul(STRUCTURE_REGION_BLOCKS)?;
+    let seed = mix64(
+        world_seed
+            ^ (region_x as u64).rotate_left(13)
+            ^ (region_z as u64).rotate_left(37)
+            ^ village_biome_tag(biome),
+    );
+    let building_span = u64::from(definition.max_buildings - definition.min_buildings + 1);
+    let building_count = usize::from(
+        definition.min_buildings
+            + (mix64(seed ^ 0xA076_1D64_78BD_642F) % building_span) as u8,
+    );
+    let villager_span = u64::from(definition.max_villagers - definition.min_villagers + 1);
+    let villager_count = usize::from(
+        definition.min_villagers
+            + (mix64(seed ^ 0xE703_7ED1_A0B4_28DB) % villager_span) as u8,
+    );
+    let gathering_point = [
+        region_origin_x as f32 + 64.0,
+        f32::from(site.ground_y) + 1.0,
+        region_origin_z as f32 + 64.0,
+    ];
+    let mut buildings = Vec::with_capacity(building_count);
+    for index in 0..building_count {
+        let index_seed = mix64(seed ^ (index as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15));
+        let column = index % 5;
+        let row = index / 5;
+        let jitter_x = (index_seed & 3) as i64;
+        let jitter_z = ((index_seed >> 8) & 3) as i64;
+        let origin_x = region_origin_x + 8 + column as i64 * 22 + jitter_x;
+        let origin_z = region_origin_z + 8 + row as i64 * 27 + jitter_z;
+        let width = 9 + (index_seed >> 16) as u8 % 5;
+        let depth = 9 + (index_seed >> 24) as u8 % 5;
+        let profession = if definition.has_farms && index == 0 {
+            Profession::Farmer
+        } else {
+            professions[(index_seed as usize) % professions.len()].profession
+        };
+        let job_site = registry.profession(profession)?.job_site.clone();
+        let center_x = origin_x as f32 + f32::from(width) * 0.5;
+        let center_z = origin_z as f32 + f32::from(depth) * 0.5;
+        let y = f32::from(site.ground_y) + 1.0;
+        buildings.push(VillageBuildingPlan {
+            origin_x,
+            origin_z,
+            width,
+            depth,
+            profession,
+            job_site,
+            home_spawn: [center_x, y, center_z],
+            workstation: [
+                center_x,
+                y,
+                origin_z as f32 + f32::from(depth) - 2.0,
+            ],
+        });
+    }
+
+    let appearances = registry.appearances();
+    let mut villagers = Vec::with_capacity(villager_count);
+    for index in 0..villager_count {
+        let index_seed = mix64(seed ^ 0x5899_65CC_7537_4CC3 ^ index as u64);
+        let building = &buildings[index % buildings.len()];
+        let appearance = if appearances.is_empty() {
+            None
+        } else {
+            Some(appearances[(index_seed as usize) % appearances.len()].clone())
+        };
+        villagers.push(VillageVillagerSpawn {
+            profession: building.profession,
+            appearance,
+            home: building.home_spawn,
+            workstation: building.workstation,
+            gathering_point,
+        });
+    }
+
+    Some(VillagePlacementPlan {
+        biome,
+        region_x,
+        region_z,
+        origin_x: region_origin_x,
+        origin_z: region_origin_z,
+        ground_y: site.ground_y,
+        building_set: definition.building_set.clone(),
+        road_set: definition.road_set.clone(),
+        landmark: definition.landmark.clone(),
+        gathering_point,
+        buildings,
+        villagers,
+    })
+}
+
+fn village_biome_tag(biome: VillageBiome) -> u64 {
+    match biome {
+        VillageBiome::Plains => 0x101,
+        VillageBiome::Desert => 0x202,
+        VillageBiome::Savanna => 0x303,
+        VillageBiome::Taiga => 0x404,
+        VillageBiome::Snowy => 0x505,
+    }
 }
 
 /// Result of applying a deterministic built-in structure shell to loaded chunks.
