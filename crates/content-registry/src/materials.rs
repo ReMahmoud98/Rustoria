@@ -343,7 +343,12 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
     } else if key.ends_with("block_wood_top") {
         let dx = i32::from(x) - 7;
         let dy = i32::from(y) - 7;
-        let ring = (dx * dx + dy * dy).isqrt() % 5;
+        let distance_squared = dx * dx + dy * dy;
+        let mut radius = 0;
+        while (radius + 1) * (radius + 1) <= distance_squared {
+            radius += 1;
+        }
+        let ring = radius % 5;
         if ring == 0 {
             [91, 57, 34]
         } else {
