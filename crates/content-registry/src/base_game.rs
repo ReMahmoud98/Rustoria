@@ -387,7 +387,10 @@ mod catalogue_tests {
         for (offset, stable_key) in crate::items::BASE_PRESENTATION_ITEM_KEYS.iter().enumerate() {
             let index = u16::try_from(offset + 1).unwrap();
             let (_, item) = content.items.item_at_presentation_index(index).unwrap();
-            assert_eq!(item.texture_key.as_str(), stable_key_texture_key(stable_key));
+            assert_eq!(
+                item.texture_key.as_str(),
+                stable_key_texture_key(stable_key)
+            );
             let region = content.item_atlas_region(index).unwrap();
             assert_eq!(region.width, 16);
             assert_eq!(region.height, 16);
