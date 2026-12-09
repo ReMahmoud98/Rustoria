@@ -583,3 +583,5 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - The existing generated base-game atlas is created before terrain draw and shared with dropped-item rendering; its existing GPU auxiliary budget reservation is reused rather than duplicated.
 - No new Java-side material table or renderer policy was added. Java only forwards GL handles and the current context lifecycle.
 - Android shader compilation and visual/device acceptance are still pending; this commit is awaiting CI.
+
+- CI run 48315664464 stopped at rustfmt-only differences in GLES attribute setup and the greedy UV regression test. These formatting changes are corrected in the follow-up commit; Android JVM checks passed, and native ABI verification was still running at the last inspection.

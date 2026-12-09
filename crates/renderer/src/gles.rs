@@ -159,8 +159,16 @@ pub fn create_terrain_program() -> Option<[i32; 8]> {
             super::shaders::TERRAIN_COLOR_ATTRIBUTE_LOCATION,
             color_name.as_ptr().cast::<i8>(),
         );
-        glBindAttribLocation(program, super::shaders::TERRAIN_UV_ATTRIBUTE_LOCATION, uv_name.as_ptr().cast::<i8>());
-        glBindAttribLocation(program, super::shaders::TERRAIN_ATLAS_TILE_ATTRIBUTE_LOCATION, tile_name.as_ptr().cast::<i8>());
+        glBindAttribLocation(
+            program,
+            super::shaders::TERRAIN_UV_ATTRIBUTE_LOCATION,
+            uv_name.as_ptr().cast::<i8>(),
+        );
+        glBindAttribLocation(
+            program,
+            super::shaders::TERRAIN_ATLAS_TILE_ATTRIBUTE_LOCATION,
+            tile_name.as_ptr().cast::<i8>(),
+        );
         glLinkProgram(program);
         glDeleteShader(vertex);
         glDeleteShader(fragment);
@@ -179,7 +187,14 @@ pub fn create_terrain_program() -> Option<[i32; 8]> {
         let matrix = glGetUniformLocation(program, matrix_name.as_ptr().cast::<i8>());
         let chunk_offset = glGetUniformLocation(program, chunk_offset_name.as_ptr().cast::<i8>());
         let atlas = glGetUniformLocation(program, atlas_name.as_ptr().cast::<i8>());
-        if position < 0 || color < 0 || uv < 0 || tile < 0 || matrix < 0 || chunk_offset < 0 || atlas < 0 {
+        if position < 0
+            || color < 0
+            || uv < 0
+            || tile < 0
+            || matrix < 0
+            || chunk_offset < 0
+            || atlas < 0
+        {
             glDeleteProgram(program);
             return None;
         }
@@ -508,10 +523,22 @@ pub fn draw_terrain_commands(
                 PACKED_VERTEX_STRIDE as i32,
                 PACKED_COLOR_OFFSET as *const c_void,
             );
-            glVertexAttribPointer(uv_location as u32, 2, GL_UNSIGNED_BYTE, 0,
-                PACKED_VERTEX_STRIDE as i32, PACKED_COLOR_OFFSET as *const c_void);
-            glVertexAttribPointer(atlas_tile_location as u32, 1, GL_UNSIGNED_BYTE, 0,
-                PACKED_VERTEX_STRIDE as i32, crate::PACKED_ATLAS_TILE_OFFSET as *const c_void);
+            glVertexAttribPointer(
+                uv_location as u32,
+                2,
+                GL_UNSIGNED_BYTE,
+                0,
+                PACKED_VERTEX_STRIDE as i32,
+                PACKED_COLOR_OFFSET as *const c_void,
+            );
+            glVertexAttribPointer(
+                atlas_tile_location as u32,
+                1,
+                GL_UNSIGNED_BYTE,
+                0,
+                PACKED_VERTEX_STRIDE as i32,
+                crate::PACKED_ATLAS_TILE_OFFSET as *const c_void,
+            );
             glUniform2f(chunk_offset_location, chunk_x as f32, chunk_z as f32);
             glDrawArrays(GL_TRIANGLES, 0, vertex_count);
         }

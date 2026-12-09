@@ -506,10 +506,7 @@ fn build_chunk_mesh_greedy_inner(
                     }
 
                     let mut width = 1;
-                    while width < 255
-                        && u + width < u_len
-                        && mask[v * u_len + u + width] == block
-                    {
+                    while width < 255 && u + width < u_len && mask[v * u_len + u + width] == block {
                         width += 1;
                     }
 
@@ -938,7 +935,10 @@ mod tests {
             |_block, _face| Some(7),
         );
         assert_eq!(mesh.face_count(), 6);
-        assert!(mesh.vertices.iter().all(|vertex| vertex.atlas_tile_index == 7));
+        assert!(mesh
+            .vertices
+            .iter()
+            .all(|vertex| vertex.atlas_tile_index == 7));
         for face in mesh.vertices.chunks_exact(4) {
             assert_eq!(face[0].color, [0, 0, 255]);
             assert_eq!(face[1].color[2], 255);

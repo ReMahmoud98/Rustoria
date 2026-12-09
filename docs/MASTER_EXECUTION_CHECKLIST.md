@@ -1010,3 +1010,5 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Reused the existing Rust-generated 256×256 atlas texture for terrain and dropped items; atlas creation now occurs before terrain draw submission and is charged once to the shared GPU auxiliary budget.
 - [x] Terrain draw is skipped safely while the atlas texture is unavailable; no invalid sampler/texture call is issued.
 - [ ] Android shader compile, APK packaging, emulator, and physical-device visual checks remain pending.
+
+- [x] Initial CI for the shader source commit found rustfmt-only differences in GLES attribute setup and the greedy UV test; formatting is corrected in this follow-up. The failed formatting run is not counted as a code/test pass.
