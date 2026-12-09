@@ -17,7 +17,10 @@ pub mod session_bundle;
 pub mod structure_placement;
 pub mod survival;
 pub mod villagers;
-pub use structure_placement::{stamp_structure, StructureStampError, StructureStampReport};
+pub use structure_placement::{
+    plan_village_region, stamp_structure, StructureStampError, StructureStampReport,
+    VillageBuildingPlan, VillagePlacementPlan, VillageVillagerSpawn,
+};
 pub mod world_access;
 
 pub use dropped_items::{
@@ -38,7 +41,8 @@ pub use projectiles::{
 pub use survival::{SurvivalSnapshot, SurvivalState};
 pub use villagers::{
     VillagerDirective, VillagerHome, VillagerManager, VillagerMarriageStatus, VillagerRuntimeError,
-    VillagerTickReport, MARRIAGE_RELATIONSHIP_THRESHOLD, MAX_VILLAGER_AGENTS,
+    VillagerPresentationSnapshot, VillagerTickReport, MARRIAGE_RELATIONSHIP_THRESHOLD,
+    MAX_VILLAGER_AGENTS,
     MAX_VILLAGER_SAVE_BYTES, VILLAGE_DAY_TICKS,
 };
 pub use world_access::{GameplayWorldAccess, GameplayWorldEditError};
