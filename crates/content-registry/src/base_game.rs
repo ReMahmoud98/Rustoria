@@ -375,6 +375,34 @@ impl BaseGameContent {
             .expect("compiled-in base-game dimensions must be valid");
         let villages = base_game_village_registry();
         let adventure = base_game_adventure_registry();
+        for boss in adventure.bosses() {
+            assert!(
+                entities.entity(&boss.entity_key).is_some(),
+                "every built-in boss encounter must reference a registered entity"
+            );
+            let arena = adventure
+                .structure(&boss.arena_structure)
+                .expect("every built-in boss arena must be registered");
+            assert_eq!(
+                arena.boss_encounter.as_ref(),
+                Some(&boss.key),
+                "boss encounter and arena structure references must agree"
+            );
+        }
+        for encounter in adventure.monster_encounters() {
+            assert!(
+                entities.entity(&encounter.entity_key).is_some(),
+                "every built-in monster encounter must reference a registered entity"
+            );
+        }
+        for structure in adventure.structures() {
+            if let Some(boss_key) = structure.boss_encounter.as_ref() {
+                assert!(
+                    adventure.boss(boss_key).is_some(),
+                    "every structure boss reference must resolve to a registered encounter"
+                );
+            }
+        }
         let item_browser = ItemBrowser::build(&items);
 
         let blocks = BlockRegistry::new();
