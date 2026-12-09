@@ -235,3 +235,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Presentation indices are resolved through the existing deterministic `ItemRegistry::presentation_index`; unknown keys are omitted instead of receiving an unstable fallback identity.
 - This is a CPU-side ownership/data contract only. It does not claim dropped-item geometry, GPU upload, frustum culling, or GLES draw submission is complete. Those remain the next renderer integration steps.
 - Implementation commits: `ffe6850` adds the owner-thread snapshot; `bba1580` adds JNI serialization; `194c1ed` adds the Java bridge; `8d55937` adds byte-layout regression coverage.
+
+
+## Dropped-item GLES submission — 2026-12-09
+
+- Rust converts the bounded 24-byte gameplay feed into fixed-point item cube geometry (1/256 block precision) using the existing 10-byte packed vertex contract. Instances are grouped into chunk-local draw ranges and culled against the active MVP frustum before upload.
+- The Android adapter reuses one direct CPU staging buffer and one bounded dynamic VBO (17,280 bytes maximum); Rust supplies range records and the dedicated GLES2 item shader/draw routine. The draw path shares the terrain camera matrix and chunk-offset transform without changing terrain geometry or shader semantics.
+- The dedicated VBO is reserved and charged through GpuMemoryBudget as an auxiliary allocation. Its bytes appear in the existing active GPU byte statistic and are included when later terrain uploads preflight budget.
+- The renderer still uses a deterministic placeholder color palette derived from the stable presentation index. Atlas-backed item textures, item animation/rotation, and a richer item material path remain future work; this increment establishes visible geometry submission, not final item art.
