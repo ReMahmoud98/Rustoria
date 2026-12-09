@@ -113,7 +113,7 @@ impl VillagerManager {
             return Err(EntitySaveError::CapacityExceeded);
         }
         let mut bytes = Vec::with_capacity(
-            VILLAGER_SAVE_HEADER + self.agents.len() * VILLAGER_SAVE_ENTRY + VILLAGER_SAVE_TRAILER,
+            VILLAGER_SAVE_HEADER + self.agents.len() * VILLAGER_SAVE_ENTRY_V2 + VILLAGER_SAVE_TRAILER,
         );
         bytes.extend_from_slice(&VILLAGER_SAVE_MAGIC);
         bytes.extend_from_slice(&VILLAGER_SAVE_VERSION.to_le_bytes());
