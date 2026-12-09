@@ -577,7 +577,9 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Removed Java item-label lookup and bitfield interpretation; Android applies Rust-produced labels and metadata to native views.
 - [x] Rust owns HUD action latches and inventory slot mutations, including tap-select/swap, repeat-tap split-half, and long-press crafting placement.
 - [x] CI run [48103243773](https://github.com/ReMahmoud98/Rustoria/actions/runs/48103243773) passed Rust formatting/check/Clippy/tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 builds, and JNI/ELF export checks.
-- [ ] Add explicit drag/drop gestures and feedback for rejected/full-inventory operations.
+- [x] Add Android inventory-to-inventory drag/drop dispatch; all stack movement remains a Rust `move_inventory_stack` transaction.
+- [x] Add basic failure feedback when Rust rejects a drag move; repeat-tap split-half remains routed through Rust.
+- [ ] Extend drag/drop to crafting cells and improve detailed feedback for partial/blocked transfers.
 - [ ] Validate HUD, crafting, inventory, and multi-touch behavior on an emulator and physical Android device.
 
 ## Terrain generation v5 — 2026-12-08
@@ -781,3 +783,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Build renderer snapshots and GPU draw integration for world items.
 - [x] Validation run [48270519248](https://github.com/ReMahmoud98/Rustoria/actions/runs/48270519248) passed rustfmt, workspace check, Clippy, all 563 workspace tests, Android JVM/storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF verification.
 - [ ] APK packaging and physical-device acceptance remain untested.
+
+
+## Inventory drag-to-move adapter — 2026-12-09
+
+- [x] Add bounded Android pointer capture and native drag dispatch for inventory cells.
+- [x] Route destination moves through the existing Rust `ContentInventory::move_stack` transaction via `NativeTerrainBridge`.
+- [x] Keep tap-to-swap and repeat-tap split-half operations on their existing Rust session APIs.
+- [x] Add visible feedback when a drag move cannot transfer a stack.
+- [ ] Add crafting-grid drag targets, crafting-to-inventory drag, and explicit partial-stack drag gestures.
+- [x] Validation run [48271986465](https://github.com/ReMahmoud98/Rustoria/actions/runs/48271986465) passed Rust formatting/workspace/Clippy/tests, Android JVM storage tests and instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks.
+- [ ] APK packaging, emulator UI instrumentation, and physical-device drag/multi-touch acceptance remain untested.
