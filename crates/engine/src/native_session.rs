@@ -500,6 +500,30 @@ impl NativeTerrainSession {
         ]
     }
 
+    /// Captures a bounded, immutable render feed for world item stacks.
+    ///
+    /// Each 24-byte little-endian record is: stable stack ID (u64), registry
+    /// presentation index (u16), count (u16), and world position (3 x f32).
+    /// Unknown/unregistered item keys are omitted rather than assigned a
+    /// renderer identity that could silently refer to a different item.
+    pub fn dropped_item_render_snapshot(&self) -> Vec<u8> {
+        const RECORD_BYTES: usize = 24;
+        const MAX_RECORDS: usize = rustoria_gameplay::dropped_items::MAX_DROPPED_ITEM_STACKS;
+        let mut bytes = Vec::with_capacity(MAX_RECORDS * RECORD_BYTES);
+        for stack in self.gameplay.session().dropped_items().snapshots() {
+            let Some(presentation) = self.content.items.presentation_index(stack.item) else {
+                continue;
+            };
+            bytes.extend_from_slice(&stack.id.to_le_bytes());
+            bytes.extend_from_slice(&presentation.to_le_bytes());
+            bytes.extend_from_slice(&stack.count.to_le_bytes());
+            for coordinate in stack.position {
+                bytes.extend_from_slice(&coordinate.to_le_bytes());
+            }
+        }
+        bytes
+    }
+
     /// Returns the normalized look direction used by block targeting.
     pub fn player_view_direction(&self) -> [f32; 3] {
         self.runtime.session().player_state().view_direction()
