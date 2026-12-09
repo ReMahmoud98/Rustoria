@@ -229,8 +229,10 @@ pub fn base_game_village_registry() -> VillageRegistry {
     use Profession::*;
     use VillageBiome::*;
     use VillagerStyle::*;
-    use VillagerGender::*;
-    use VillagerAgeGroup::*;
+    use VillagerGender::{
+        Feminine as FeminineGender, Masculine as MasculineGender, Neutral as NeutralGender,
+    };
+    use VillagerAgeGroup::{Adult as AdultAge, Elder as ElderAge, Youth as YouthAge};
 
     let social = vec![
         Talk, Gift, Follow, Stay, Socialize, AskForHelp, ShareRumor, Emote, AskDirections,
@@ -345,27 +347,27 @@ pub fn base_game_village_registry() -> VillageRegistry {
     }
 
     for (style, gender, age_group, face, outfit, palette, accessory) in [
-        (Classic, Masculine, Adult, 0, 0, 0, 0),
-        (Traveler, Feminine, Adult, 1, 2, 1, 1),
-        (Artisan, Neutral, Adult, 2, 4, 2, 2),
-        (Scholar, Masculine, Elder, 3, 6, 3, 3),
-        (Merchant, Feminine, Adult, 4, 8, 4, 4),
-        (Elder, Neutral, Elder, 5, 10, 5, 5),
-        (Youthful, Masculine, Youth, 6, 12, 6, 6),
-        (Classic, Feminine, Adult, 7, 14, 7, 7),
-        (Traveler, Neutral, Youth, 8, 16, 8, 8),
-        (Artisan, Masculine, Adult, 9, 18, 9, 9),
-        (Scholar, Feminine, Elder, 10, 20, 10, 10),
-        (Merchant, Neutral, Adult, 11, 22, 11, 11),
-        (Elder, Masculine, Elder, 12, 24, 12, 12),
-        (Youthful, Feminine, Youth, 13, 26, 13, 13),
-        (Classic, Neutral, Youth, 14, 28, 14, 14),
-        (Traveler, Masculine, Elder, 15, 30, 15, 15),
-        (Artisan, Feminine, Youth, 0, 1, 2, 3),
-        (Scholar, Neutral, Adult, 1, 3, 4, 5),
-        (Merchant, Masculine, Youth, 2, 5, 6, 7),
-        (Elder, Feminine, Elder, 3, 7, 8, 9),
-        (Youthful, Neutral, Youth, 4, 9, 10, 11),
+        (Classic, MasculineGender, AdultAge, 0, 0, 0, 0),
+        (Traveler, FeminineGender, AdultAge, 1, 2, 1, 1),
+        (Artisan, NeutralGender, AdultAge, 2, 4, 2, 2),
+        (Scholar, MasculineGender, ElderAge, 3, 6, 3, 3),
+        (Merchant, FeminineGender, AdultAge, 4, 8, 4, 4),
+        (Elder, NeutralGender, ElderAge, 5, 10, 5, 5),
+        (Youthful, MasculineGender, YouthAge, 6, 12, 6, 6),
+        (Classic, FeminineGender, AdultAge, 7, 14, 7, 7),
+        (Traveler, NeutralGender, YouthAge, 8, 16, 8, 8),
+        (Artisan, MasculineGender, AdultAge, 9, 18, 9, 9),
+        (Scholar, FeminineGender, ElderAge, 10, 20, 10, 10),
+        (Merchant, NeutralGender, AdultAge, 11, 22, 11, 11),
+        (Elder, MasculineGender, ElderAge, 12, 24, 12, 12),
+        (Youthful, FeminineGender, YouthAge, 13, 26, 13, 13),
+        (Classic, NeutralGender, YouthAge, 14, 28, 14, 14),
+        (Traveler, MasculineGender, ElderAge, 15, 30, 15, 15),
+        (Artisan, FeminineGender, YouthAge, 0, 1, 2, 3),
+        (Scholar, NeutralGender, AdultAge, 1, 3, 4, 5),
+        (Merchant, MasculineGender, YouthAge, 2, 5, 6, 7),
+        (Elder, FeminineGender, ElderAge, 3, 7, 8, 9),
+        (Youthful, NeutralGender, YouthAge, 4, 9, 10, 11),
     ] {
         registry
             .register_appearance(VillagerAppearance {
