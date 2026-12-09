@@ -466,8 +466,27 @@ impl GameSession {
     }
 
     /// Replaces the live population only after the complete payload validates.
+    /// Villager registrations are cleared until their matching payload is restored.
     pub fn restore_entity_state(&mut self, bytes: &[u8]) -> Result<(), EntitySaveError> {
-        self.entities = EntityManager::decode_save(bytes)?;
+        let entities = EntityManager::decode_save(bytes)?;
+        self.entities = entities;
+        self.villagers = VillagerManager::new();
+        Ok(())
+    }
+
+    /// Encodes the villager profession, home/work destinations, and social state.
+    pub fn encode_villager_state(&self) -> Result<Vec<u8>, EntitySaveError> {
+        self.villagers.encode_save()
+    }
+
+    /// Restores villager registrations only when every referenced entity is a live villager.
+    pub fn restore_villager_state(
+        &mut self,
+        bytes: &[u8],
+        registry: &VillageRegistry,
+    ) -> Result<(), EntitySaveError> {
+        let villagers = VillagerManager::decode_save(bytes, &self.entities, registry)?;
+        self.villagers = villagers;
         Ok(())
     }
 
@@ -2570,6 +2589,67 @@ mod tests {
         );
         assert_eq!(game.dropped_items().len(), 1);
         assert_eq!(game.content_inventory().unwrap(), &full_inventory);
+    }
+
+    #[test]
+    fn session_villager_state_round_trip_restores_agent_and_relationship() {
+        let registry = rustoria_content_registry::villages::base_game_village_registry();
+        let mut source = session();
+        let id = source
+            .spawn_entity(EntityKind::Villager, Vec3::new(4.0, 1.0, 4.0))
+            .unwrap();
+        source
+            .register_villager(
+                &registry,
+                id,
+                Profession::Farmer,
+                VillagerHome {
+                    home: Vec3::new(2.0, 1.0, 2.0),
+                    workstation: Vec3::new(8.0, 1.0, 8.0),
+                    gathering_point: Vec3::new(6.0, 1.0, 6.0),
+                },
+            )
+            .unwrap();
+        source
+            .interact_villager(&registry, id, InteractionKind::Gift, false)
+            .unwrap();
+        let entities = source.encode_entity_state().unwrap();
+        let villagers = source.encode_villager_state().unwrap();
+
+        let mut restored = session();
+        restored.restore_entity_state(&entities).unwrap();
+        restored.restore_villager_state(&villagers, &registry).unwrap();
+        assert_eq!(
+            restored.villagers.interaction_state(id),
+            Some((rustoria_content_registry::villages::VillagerActivity::Idle, 5, 1, false))
+        );
+        assert_eq!(restored.villagers.len(), 1);
+    }
+
+    #[test]
+    fn invalid_villager_restore_keeps_existing_manager_unchanged() {
+        let registry = rustoria_content_registry::villages::base_game_village_registry();
+        let mut game = session();
+        let id = game
+            .spawn_entity(EntityKind::Villager, Vec3::new(1.0, 1.0, 1.0))
+            .unwrap();
+        game.register_villager(
+            &registry,
+            id,
+            Profession::Farmer,
+            VillagerHome {
+                home: Vec3::new(1.0, 1.0, 1.0),
+                workstation: Vec3::new(2.0, 1.0, 2.0),
+                gathering_point: Vec3::new(3.0, 1.0, 3.0),
+            },
+        )
+        .unwrap();
+        let before = game.villagers.len();
+        assert!(matches!(
+            game.restore_villager_state(b"bad", &registry),
+            Err(EntitySaveError::InvalidHeader)
+        ));
+        assert_eq!(game.villagers.len(), before);
     }
 
     #[test]
