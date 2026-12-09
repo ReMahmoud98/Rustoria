@@ -484,3 +484,11 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Exposed the action through `NativeTerrainSession`, JNI (`nativeMoveCraftingToInventory`), and the thin Android `NativeTerrainBridge` wrapper. Android supplies only slot indices; Rust owns stack validation, capacity policy, mutation, and gameplay revision tracking.
 - Added gameplay tests for successful targeted transfer and rejected occupied-destination rollback. These tests have been added but CI for this change has not yet completed; do not claim them passed until the workflow reports success.
 - This is a bridge/API capability; existing Android inventory UI wiring to call it on a drag/drop gesture remains a separate integration task.
+
+
+## Crafting-to-inventory UI wiring — 2026-12-09
+
+- Connected the existing crafting-cell drag source to the new Rust-owned target-slot transfer. Drag payload labels distinguish inventory sources from crafting sources; the activity only forwards the source and destination indices.
+- Inventory cells now accept either inventory-stack drags (existing behavior) or crafting-cell drags (new behavior). Crafting cells accept only inventory-origin drags, preserving the existing inventory-to-crafting flow.
+- The GL owner thread invokes the renderer facade, which calls the JNI bridge and refreshes the Rust crafting snapshot after a successful transfer. Failed transfers leave the authoritative state unchanged and surface a short UI message.
+- The first CI run for the feature found rustfmt-only differences; those were corrected. The follow-up run 48281844544 completed successfully. The UI-wiring run 48282082530 was still running at the time of this update; Android JVM and ARMv7/x86_64 ABI checks are not yet claimed passed for this last UI commit.
