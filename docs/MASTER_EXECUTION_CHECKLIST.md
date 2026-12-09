@@ -1169,5 +1169,15 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Phase-change and defeat events are retained in a bounded 32-event queue exposed through drain_boss_encounter_events, so engine/gameplay consumers can process them instead of losing automatic tick results.
 - [x] Oldest queued events are discarded at capacity to keep memory bounded if a consumer falls behind.
 - [ ] Boss ability execution, spawning/scaling, reward granting, arena logic, and encounter persistence remain separate implementation tasks.
-- **Validation:** tests and CI intentionally deferred; this increment has not been compiled or tested.
+- **Validation:** CI run [48370262101](https://github.com/ReMahmoud98/Rustoria/actions/runs/48370262101) passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK packaging and device execution were skipped.
 - Implementation commit: `e5b8705f617497e5e116fb0f695e3ec997fe9bc2`.
+
+
+## Mainline validation and compile-fix follow-up — 2026-12-09
+
+- Added `Ord`/`PartialOrd` to the existing stable `EntityId` newtype because the session-owned villager and boss managers use it as a `BTreeMap` key; the numeric identity and save mapping are unchanged.
+- Applied the exact `rustfmt` output across the accumulated content-registry, gameplay, and structure-stamping changes. No behavior was intentionally changed by the formatting pass.
+- Resolved Clippy's explicit-API argument-count warning on registry-driven natural spawning and replaced the manual inclusive window-height check with `RangeInclusive::contains`.
+- CI run [48370262101](https://github.com/ReMahmoud98/Rustoria/actions/runs/48370262101) passed formatting, workspace check, Clippy, Rust tests, Android JVM tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 builds, and JNI/ELF export checks.
+- APK packaging, emulator gameplay/GLES execution, and physical-device acceptance remain unverified.
+- Current implementation head at validation: `259385a7329ee85c3b4398bbae7d780747bedf97`.
