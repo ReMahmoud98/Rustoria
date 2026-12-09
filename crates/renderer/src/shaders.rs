@@ -16,6 +16,26 @@ pub const TERRAIN_UV_ATTRIBUTE_LOCATION: u32 = 2;
 pub const TERRAIN_ATLAS_TILE_ATTRIBUTE_LOCATION: u32 = 3;
 pub const DROPPED_ITEM_UV_ATTRIBUTE_LOCATION: u32 = 1;
 
+/// Built-in solid-color villager model shader with interleaved float position and RGBA8 color.
+pub const VILLAGER_MODEL_VERTEX_SHADER: &str = r#"
+attribute vec3 aPosition;
+attribute vec4 aColor;
+uniform mat4 uMvp;
+varying vec4 vColor;
+void main() {
+    gl_Position = uMvp * vec4(aPosition, 1.0);
+    vColor = aColor;
+}
+"#;
+
+pub const VILLAGER_MODEL_FRAGMENT_SHADER: &str = r#"
+precision mediump float;
+varying vec4 vColor;
+void main() {
+    gl_FragColor = vColor;
+}
+"#;
+
 /// Built-in target outline raster policy; GLES state is restored after drawing.
 pub const TARGET_OUTLINE_LINE_WIDTH: f32 = 2.0;
 
@@ -151,5 +171,8 @@ mod tests {
         assert!(DROPPED_ITEM_FRAGMENT_SHADER.contains("texture2D(uAtlas, vUv)"));
         assert!(DROPPED_ITEM_FRAGMENT_SHADER.contains("texel.a < 0.5"));
         assert!(DROPPED_ITEM_VERTEX_SHADER.contains("aPosition.y / 256.0"));
+        assert!(VILLAGER_MODEL_VERTEX_SHADER.contains("attribute vec4 aColor"));
+        assert!(VILLAGER_MODEL_VERTEX_SHADER.contains("uMvp"));
+        assert!(VILLAGER_MODEL_FRAGMENT_SHADER.contains("gl_FragColor = vColor"));
     }
 }
