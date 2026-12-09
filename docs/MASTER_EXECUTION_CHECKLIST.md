@@ -876,3 +876,12 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Add regression tests for selection, swap intent, same-slot split intent, invalid indices, and clearing.
 - [ ] Run formatting, workspace check, Clippy, Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI export verification.
 - [ ] APK packaging, emulator UI interaction, and physical-device acceptance remain separate release gates.
+
+## Age-driven dropped-item presentation — 2026-12-09
+
+- [x] Extend the bounded item render record with authoritative age ticks and share its stride constant across the engine and renderer.
+- [x] Apply deterministic Y-axis rotation and subtle bobbing from simulation age while building the existing packed vertices.
+- [x] Preserve the existing vertex count, packed stride, VBO allocation, and GPU memory budget.
+- [x] Add renderer tests for age decoding and age-dependent geometry output.
+- [ ] Run formatting, workspace check, Clippy, Rust tests, Android JVM tests, ARMv7/x86_64 native ABI checks, and JNI export verification.
+- [ ] Atlas texture upload, APK packaging, emulator GLES validation, and physical-device acceptance remain separate gates.
