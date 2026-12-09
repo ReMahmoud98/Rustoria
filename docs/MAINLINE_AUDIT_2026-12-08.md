@@ -619,3 +619,8 @@ The native crafting interaction is now reachable through two additional JNI meth
 ## Gameplay crafting tap UI integration — 2026-12-09
 
 The crafting grid's existing Android click handler now forwards taps to the Rust-owned two-way interaction instead of always returning the selected stack. The inventory and crafting panels refresh their contents after taps, and the crafting source-cell highlight is read back from Rust. The JNI export allowlist now requires both new symbols on ARMv7 and x86_64. This closes the UI/JNI source wiring gap; emulator and physical-device acceptance remain unverified. The complete UI + JNI + CI workflow change is awaiting a fresh validation run.
+
+
+## Crafting tap bridge and gameplay UI CI result — 2026-12-09
+
+CI run [48372520451](https://github.com/ReMahmoud98/Rustoria/actions/runs/48372520451) completed successfully: Rust fmt/check/Clippy/tests, Android JVM unit tests, ARMv7 and x86_64 native builds, and the expanded JNI/ELF export checks passed. The ARMv7 smoke APK job was skipped, so APK packaging and emulator/physical-device interaction remain unverified. The validated code/workflow head was `d996ad17b45bcfefe51ebd861fc83ccaef0d227b`; later commits in this sequence only update documentation.
