@@ -12,7 +12,8 @@ pub mod stable_chunk;
 pub mod stable_inventory;
 
 pub use base_game::{
-    register_base_game_items, BaseGameContent, ContentFingerprint, BASE_GAME_CONTENT_VERSION,
+    register_base_game_items, BaseGameContent, BlockFaceAtlasMaterial, ContentFingerprint,
+    BASE_GAME_CONTENT_VERSION,
 };
 
 /// IDs at and above this boundary are reserved for decoding legacy external-content saves only.

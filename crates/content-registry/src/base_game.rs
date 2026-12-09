@@ -10,9 +10,9 @@ use crate::items::{
     RecipeIngredient, ToolDefinition, ToolKind,
 };
 use crate::materials::{register_base_materials, AtlasRegion, BlockFace, MaterialRegistry};
-use rustoria_world::Block;
 use crate::BlockRegistry;
 use crate::ContentKey;
+use rustoria_world::Block;
 
 /// Registers the original base-game item catalogue and its starter recipes.
 pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemRegistryError> {
@@ -402,7 +402,9 @@ impl BaseGameContent {
         }
         let column = region.x / crate::materials::TEXTURE_TILE_SIZE;
         let row = region.y / crate::materials::TEXTURE_TILE_SIZE;
-        let tile = row.checked_mul(crate::materials::ATLAS_COLUMNS)?.checked_add(column)?;
+        let tile = row
+            .checked_mul(crate::materials::ATLAS_COLUMNS)?
+            .checked_add(column)?;
         Some(BlockFaceAtlasMaterial {
             texture_tile_index: u8::try_from(tile).ok()?,
             cutout: material.transparent,
@@ -468,29 +470,43 @@ mod catalogue_tests {
         let tile = |texture: &str| {
             let key = ContentKey::new(texture).unwrap();
             let region = content.materials.atlas_region(&key).unwrap();
-            (region.y / crate::materials::TEXTURE_TILE_SIZE)
-                * crate::materials::ATLAS_COLUMNS
+            (region.y / crate::materials::TEXTURE_TILE_SIZE) * crate::materials::ATLAS_COLUMNS
                 + (region.x / crate::materials::TEXTURE_TILE_SIZE)
         };
 
         assert_eq!(
-            content.block_face_atlas_material(Block::GRASS, BlockFace::Top).unwrap().texture_tile_index,
+            content
+                .block_face_atlas_material(Block::GRASS, BlockFace::Top)
+                .unwrap()
+                .texture_tile_index,
             tile("rustoria:block_grass_top") as u8
         );
         assert_eq!(
-            content.block_face_atlas_material(Block::GRASS, BlockFace::Bottom).unwrap().texture_tile_index,
+            content
+                .block_face_atlas_material(Block::GRASS, BlockFace::Bottom)
+                .unwrap()
+                .texture_tile_index,
             tile("rustoria:block_dirt") as u8
         );
         assert_eq!(
-            content.block_face_atlas_material(Block::GRASS, BlockFace::North).unwrap().texture_tile_index,
+            content
+                .block_face_atlas_material(Block::GRASS, BlockFace::North)
+                .unwrap()
+                .texture_tile_index,
             tile("rustoria:block_grass_side") as u8
         );
         assert_eq!(
-            content.block_face_atlas_material(Block::OAK_LOG, BlockFace::Top).unwrap().texture_tile_index,
+            content
+                .block_face_atlas_material(Block::OAK_LOG, BlockFace::Top)
+                .unwrap()
+                .texture_tile_index,
             tile("rustoria:block_wood_top") as u8
         );
         assert_eq!(
-            content.block_face_atlas_material(Block::OAK_LOG, BlockFace::East).unwrap().texture_tile_index,
+            content
+                .block_face_atlas_material(Block::OAK_LOG, BlockFace::East)
+                .unwrap()
+                .texture_tile_index,
             tile("rustoria:block_wood_side") as u8
         );
     }
@@ -503,8 +519,14 @@ mod catalogue_tests {
             .unwrap();
         assert!(leaves.cutout);
         assert!(!leaves.emissive);
-        assert_eq!(content.block_face_atlas_material(Block::AIR, BlockFace::Top), None);
-        assert_eq!(content.block_face_atlas_material(Block(777), BlockFace::Top), None);
+        assert_eq!(
+            content.block_face_atlas_material(Block::AIR, BlockFace::Top),
+            None
+        );
+        assert_eq!(
+            content.block_face_atlas_material(Block(777), BlockFace::Top),
+            None
+        );
     }
 
     #[test]
