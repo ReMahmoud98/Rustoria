@@ -1693,6 +1693,44 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeInventory
     session.inventory_selection_slot()
 }
 
+/// Forwards a crafting-cell tap to the Rust-owned two-way inventory interaction.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTapCraftingSlot(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    slot: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if slot < 0 {
+        return 0;
+    }
+    session.tap_crafting_slot(slot as usize) as jint
+}
+
+/// Returns the selected crafting source cell, or -1 when no cell is selected.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingSelectionSlot(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return -1;
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return -1;
+    };
+    session.crafting_selection_slot()
+}
+
 /// Moves an inventory stack into the first available crafting cell using Rust slot/count policy.
 /// Moves an entire inventory stack into a chosen crafting cell using Rust-owned counts.
 #[cfg(target_os = "android")]
