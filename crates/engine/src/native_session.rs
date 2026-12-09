@@ -505,12 +505,12 @@ impl NativeTerrainSession {
 
     /// Captures a bounded, immutable render feed for world item stacks.
     ///
-    /// Each 24-byte little-endian record is: stable stack ID (u64), registry
-    /// presentation index (u16), count (u16), and world position (3 x f32).
+    /// Each 28-byte little-endian record is: stable stack ID (u64), registry
+    /// presentation index (u16), count (u16), world position (3 x f32), and age ticks (u32).
     /// Unknown/unregistered item keys are omitted rather than assigned a
     /// renderer identity that could silently refer to a different item.
     pub fn dropped_item_render_snapshot(&self) -> Vec<u8> {
-        const RECORD_BYTES: usize = 24;
+        const RECORD_BYTES: usize = 28;
         const MAX_RECORDS: usize = rustoria_gameplay::dropped_items::MAX_DROPPED_ITEM_STACKS;
         let mut bytes = Vec::with_capacity(MAX_RECORDS * RECORD_BYTES);
         for stack in self.gameplay.session().dropped_items().snapshots() {
@@ -523,6 +523,7 @@ impl NativeTerrainSession {
             for coordinate in stack.position {
                 bytes.extend_from_slice(&coordinate.to_le_bytes());
             }
+            bytes.extend_from_slice(&stack.age_ticks.to_le_bytes());
         }
         bytes
     }
@@ -1217,7 +1218,7 @@ mod tests {
             .unwrap();
 
         let snapshot = native.dropped_item_render_snapshot();
-        assert_eq!(snapshot.len(), 24);
+        assert_eq!(snapshot.len(), 28);
         assert_eq!(u64::from_le_bytes(snapshot[0..8].try_into().unwrap()), 1);
         assert_eq!(u16::from_le_bytes(snapshot[8..10].try_into().unwrap()), 10);
         assert_eq!(u16::from_le_bytes(snapshot[10..12].try_into().unwrap()), 7);
@@ -1226,6 +1227,7 @@ mod tests {
             f32::from_le_bytes(snapshot[offset..offset + 4].try_into().unwrap())
         });
         assert_eq!(position, [1.25, 2.5, -3.75]);
+        assert_eq!(u32::from_le_bytes(snapshot[24..28].try_into().unwrap()), 0);
     }
 
     #[test]
