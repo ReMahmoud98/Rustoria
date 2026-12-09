@@ -55,7 +55,17 @@ extern "C" {
     fn glGenTextures(count: i32, textures: *mut u32);
     fn glBindTexture(target: u32, texture: u32);
     fn glTexParameteri(target: u32, pname: u32, param: i32);
-    fn glTexImage2D(target: u32, level: i32, internal_format: i32, width: i32, height: i32, border: i32, format: u32, value_type: u32, pixels: *const c_void);
+    fn glTexImage2D(
+        target: u32,
+        level: i32,
+        internal_format: i32,
+        width: i32,
+        height: i32,
+        border: i32,
+        format: u32,
+        value_type: u32,
+        pixels: *const c_void,
+    );
     fn glDeleteTextures(count: i32, textures: *const u32);
     fn glActiveTexture(texture: u32);
     fn glGetError() -> u32;
@@ -181,14 +191,16 @@ pub fn create_terrain_program() -> Option<[i32; 5]> {
 pub fn create_dropped_item_program() -> Option<[i32; 6]> {
     unsafe {
         let vertex = compile_shader(GL_VERTEX_SHADER, super::shaders::DROPPED_ITEM_VERTEX_SHADER)?;
-        let fragment =
-            match compile_shader(GL_FRAGMENT_SHADER, super::shaders::DROPPED_ITEM_FRAGMENT_SHADER) {
-                Some(shader) => shader,
-                None => {
-                    glDeleteShader(vertex);
-                    return None;
-                }
-            };
+        let fragment = match compile_shader(
+            GL_FRAGMENT_SHADER,
+            super::shaders::DROPPED_ITEM_FRAGMENT_SHADER,
+        ) {
+            Some(shader) => shader,
+            None => {
+                glDeleteShader(vertex);
+                return None;
+            }
+        };
         let position_name = CString::new(super::shaders::TERRAIN_POSITION_ATTRIBUTE).ok()?;
         let uv_name = CString::new(super::shaders::DROPPED_ITEM_UV_ATTRIBUTE).ok()?;
         let matrix_name = CString::new(super::shaders::TERRAIN_MVP_UNIFORM).ok()?;
@@ -245,12 +257,16 @@ pub fn create_dropped_item_program() -> Option<[i32; 6]> {
 /// Uploads the fixed 256x256 RGBA8 atlas with nearest-neighbor sampling.
 pub fn create_item_atlas_texture(pixels: *const c_void, byte_len: usize) -> Option<i32> {
     const EXPECTED_BYTES: usize = 256 * 256 * 4;
-    if pixels.is_null() || byte_len != EXPECTED_BYTES || !clear_gl_errors() { return None; }
+    if pixels.is_null() || byte_len != EXPECTED_BYTES || !clear_gl_errors() {
+        return None;
+    }
     unsafe {
         let mut texture = 0_u32;
         glGenTextures(1, &mut texture);
         if texture == 0 || glGetError() != GL_NO_ERROR {
-            if texture != 0 { glDeleteTextures(1, &texture); }
+            if texture != 0 {
+                glDeleteTextures(1, &texture);
+            }
             return None;
         }
         glActiveTexture(GL_TEXTURE0);
@@ -259,18 +275,37 @@ pub fn create_item_atlas_texture(pixels: *const c_void, byte_len: usize) -> Opti
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA as i32, 256, 256, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        glTexImage2D(
+            GL_TEXTURE_2D,
+            0,
+            GL_RGBA as i32,
+            256,
+            256,
+            0,
+            GL_RGBA,
+            GL_UNSIGNED_BYTE,
+            pixels,
+        );
         let uploaded = glGetError() == GL_NO_ERROR;
         glBindTexture(GL_TEXTURE_2D, 0);
-        if !uploaded || glGetError() != GL_NO_ERROR { glDeleteTextures(1, &texture); return None; }
+        if !uploaded || glGetError() != GL_NO_ERROR {
+            glDeleteTextures(1, &texture);
+            return None;
+        }
         i32::try_from(texture).ok()
     }
 }
 
 /// Deletes an atlas texture on its owning GLES context thread.
 pub fn delete_item_atlas_texture(texture: i32) -> bool {
-    if texture <= 0 { return false; }
-    unsafe { let name = texture as u32; glDeleteTextures(1, &name); glGetError() == GL_NO_ERROR }
+    if texture <= 0 {
+        return false;
+    }
+    unsafe {
+        let name = texture as u32;
+        glDeleteTextures(1, &name);
+        glGetError() == GL_NO_ERROR
+    }
 }
 
 /// Deletes a linked terrain program on the current GLES context thread.
