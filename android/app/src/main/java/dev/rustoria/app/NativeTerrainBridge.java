@@ -30,6 +30,11 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int PACKED_COLOR_OFFSET = requireGpuLimit(9);
     static final int TARGET_OUTLINE_BYTES = requireGpuLimit(10);
 
+    static final int DROPPED_ITEM_MAX_RECORDS = 48;
+    static final int DROPPED_ITEM_MAX_VERTICES = DROPPED_ITEM_MAX_RECORDS * 36;
+    static final int DROPPED_ITEM_VERTEX_BYTES = DROPPED_ITEM_MAX_VERTICES * PACKED_VERTEX_STRIDE;
+    static final int DROPPED_ITEM_RANGE_BYTES = DROPPED_ITEM_MAX_RECORDS * 12;
+
     private static final int[] GAMEPLAY_UI_LIMITS = nativeGameplayUiLimits();
     static final int HOTBAR_SLOTS = requireGameplayUiLimit(0);
     static final int INVENTORY_SLOTS = requireGameplayUiLimit(1);
@@ -189,6 +194,21 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     /** Creates the built-in terrain GLES2 program on the current GL thread. */
+    static int[] createDroppedItemProgram() {
+        int[] program = nativeCreateDroppedItemProgram();
+        if (program == null || program.length != 5 || program[0] <= 0) {
+            throw new IllegalStateException("Could not create dropped-item GLES program");
+        }
+        return program;
+    }
+
+    static int drawDroppedItems(int program, int position, int color, int matrixLocation,
+            int chunkOffset, float[] matrix, int vertexBuffer, int vertexCount,
+            java.nio.ByteBuffer ranges, int rangeCount) {
+        return nativeDrawDroppedItems(program, position, color, matrixLocation, chunkOffset,
+                matrix, vertexBuffer, vertexCount, ranges, rangeCount);
+    }
+
     static int[] createTerrainProgram() {
         int[] program = nativeCreateTerrainProgram();
         if (program == null || program.length != 5
@@ -451,6 +471,25 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return snapshot;
     }
 
+    /** Builds bounded item geometry and chunk ranges into reusable direct buffers. */
+    public synchronized int[] buildDroppedItemRenderBatch(float[] matrix,
+            java.nio.ByteBuffer vertices, java.nio.ByteBuffer ranges) {
+        requireOwnerThread();
+        if (matrix == null || matrix.length < 16 || vertices == null || ranges == null
+                || !vertices.isDirect() || vertices.isReadOnly() || vertices.position() != 0
+                || vertices.capacity() < DROPPED_ITEM_VERTEX_BYTES
+                || !ranges.isDirect() || ranges.isReadOnly() || ranges.position() != 0
+                || ranges.capacity() < DROPPED_ITEM_RANGE_BYTES) {
+            throw new IllegalArgumentException("invalid dropped-item render buffers");
+        }
+        int[] result = nativeBuildDroppedItemRenderBatch(requireHandle(), matrix, vertices, ranges);
+        if (result == null || result.length != 5 || result[0] < 0 || result[1] < 0
+                || result[0] > DROPPED_ITEM_MAX_VERTICES || result[1] > DROPPED_ITEM_MAX_RANGES) {
+            throw new IllegalStateException("Rust dropped-item mesh build failed");
+        }
+        return result;
+    }
+
     public synchronized float[] playerPose() {
         requireOwnerThread();
         float[] pose = nativePlayerPose(requireHandle());
@@ -692,6 +731,12 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native String[] nativeFormatHudLabels(int[] state);
     private static native String[] nativeFormatCraftingLabels(int[] state);
     private static native int[] nativeCreateTerrainProgram();
+    private static native int[] nativeCreateDroppedItemProgram();
+    private static native int[] nativeBuildDroppedItemRenderBatch(long handle, float[] matrix,
+            java.nio.ByteBuffer vertices, java.nio.ByteBuffer ranges);
+    private static native int nativeDrawDroppedItems(int program, int positionLocation,
+            int colorLocation, int matrixLocation, int chunkOffsetLocation, float[] matrix,
+            int vertexBuffer, int vertexCount, java.nio.ByteBuffer ranges, int rangeCount);
     private static native void nativeDeleteTerrainProgram(int program);
     private static native void nativeInitializeGlesContext();
     private static native boolean nativeResizeGlesViewport(int width, int height);
