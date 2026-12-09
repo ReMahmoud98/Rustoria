@@ -510,7 +510,7 @@ impl NativeTerrainSession {
     /// Unknown/unregistered item keys are omitted rather than assigned a
     /// renderer identity that could silently refer to a different item.
     pub fn dropped_item_render_snapshot(&self) -> Vec<u8> {
-        const RECORD_BYTES: usize = 28;
+        const RECORD_BYTES: usize = rustoria_renderer::DROPPED_ITEM_RECORD_BYTES;
         const MAX_RECORDS: usize = rustoria_gameplay::dropped_items::MAX_DROPPED_ITEM_STACKS;
         let mut bytes = Vec::with_capacity(MAX_RECORDS * RECORD_BYTES);
         for stack in self.gameplay.session().dropped_items().snapshots() {
