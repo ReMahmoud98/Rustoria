@@ -517,4 +517,4 @@ The preceding Android ABI run exposed an `E0308` type mismatch in `nativeDrawTer
 - Vertex count, packed vertex stride, VBO capacity, and GPU budget are unchanged. No Java animation clock or extra GPU resource was introduced.
 - Renderer unit coverage verifies age decoding and that different ages produce changed geometry without changing the vertex budget.
 - Atlas-backed item textures remain unfinished; the current placeholder palette is still used.
-- CI validation for this increment is pending; no build or device result is claimed yet.
+- CI run 48287243387 validated Android JVM tests, ARMv7 and x86_64 native builds, and JNI exports successfully. Its Rust job stopped at a rustfmt-only failure before workspace check, Clippy, or Rust tests. The formatting diff was corrected in subsequent commits; that corrected Rust job has not yet been observed passing. The workflow skipped APK packaging.
