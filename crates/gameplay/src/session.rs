@@ -366,6 +366,24 @@ impl GameSession {
             .register(&self.entities, registry, id, profession, home)
     }
 
+    pub fn register_villager_with_appearance(
+        &mut self,
+        registry: &VillageRegistry,
+        id: EntityId,
+        profession: Profession,
+        home: VillagerHome,
+        appearance: rustoria_content_registry::villages::VillagerAppearance,
+    ) -> Result<(), VillagerRuntimeError> {
+        self.villagers.register_with_appearance(
+            &self.entities,
+            registry,
+            id,
+            profession,
+            home,
+            appearance,
+        )
+    }
+
     pub fn interact_villager(
         &mut self,
         registry: &VillageRegistry,
