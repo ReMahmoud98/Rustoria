@@ -827,6 +827,9 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int nativeMoveInventoryToCraftingAll(long handle, int inventorySlot, int gridSlot);
     private static native int nativeMoveInventoryToFirstCraftingSlot(long handle, int inventorySlot);
     private static native int nativeSplitInventoryStackToFirstEmptySlot(long handle, int sourceSlot);
+    private static native int nativeTapInventorySlot(long handle, int slot);
+    private static native void nativeClearInventorySelection(long handle);
+    private static native int nativeInventorySelectionSlot(long handle);
     private static native int nativeReturnCraftingSlot(long handle, int gridSlot);
     private static native int nativeMoveCraftingToInventory(long handle, int gridSlot, int inventorySlot);
     private static native int nativeReturnAllCrafting(long handle);
