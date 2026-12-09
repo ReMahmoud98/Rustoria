@@ -300,6 +300,69 @@ public final class GlesPreviewActivity extends Activity {
                 cellParams.setMargins(dp(NativeTerrainBridge.HUD_CRAFTING_CELL_GAP_DP), 0, dp(NativeTerrainBridge.HUD_CRAFTING_CELL_GAP_DP), 0);
                 row.addView(cell, cellParams);
                 craftingViews[gridSlot] = cell;
+                final float[] craftDragOrigin = new float[2];
+                final boolean[] craftDragStarted = new boolean[1];
+                final int craftDragSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+                cell.setOnTouchListener((view, event) -> {
+                    if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                        craftDragOrigin[0] = event.getX();
+                        craftDragOrigin[1] = event.getY();
+                        craftDragStarted[0] = false;
+                        return false;
+                    }
+                    if (event.getActionMasked() == MotionEvent.ACTION_MOVE && !craftDragStarted[0]) {
+                        float dx = event.getX() - craftDragOrigin[0];
+                        float dy = event.getY() - craftDragOrigin[1];
+                        if (dx * dx + dy * dy > craftDragSlop * craftDragSlop) {
+                            ClipData data = ClipData.newPlainText(
+                                    "rustoria-inventory-slot", Integer.toString(gridSlot));
+                            craftDragStarted[0] = view.startDragAndDrop(
+                                    data, new View.DragShadowBuilder(view), null, 0);
+                            if (craftDragStarted[0]) {
+                                view.setAlpha(0.65f);
+                                return true;
+                            }
+                        }
+                    }
+                    if (event.getActionMasked() == MotionEvent.ACTION_UP
+                            || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                        boolean consumed = craftDragStarted[0];
+                        craftDragStarted[0] = false;
+                        view.setAlpha(1f);
+                        return consumed;
+                    }
+                    return craftDragStarted[0];
+                });
+                cell.setOnDragListener((view, event) -> {
+                    if (event.getAction() == DragEvent.ACTION_DRAG_STARTED) {
+                        return event.getClipDescription() != null
+                                && event.getClipDescription().hasMimeType(
+                                        ClipDescription.MIMETYPE_TEXT_PLAIN);
+                    }
+                    if (event.getAction() == DragEvent.ACTION_DROP) {
+                        int sourceSlot;
+                        try {
+                            sourceSlot = Integer.parseInt(
+                                    event.getClipData().getItemAt(0).getText().toString());
+                        } catch (RuntimeException invalidPayload) {
+                            return false;
+                        }
+                        surface.queueEvent(() -> {
+                            if (renderer != null && !renderer.moveInventoryToCrafting(sourceSlot, gridSlot)) {
+                                runOnUiThread(() -> Toast.makeText(
+                                        GlesPreviewActivity.this,
+                                        "Stack could not be moved into crafting",
+                                        Toast.LENGTH_SHORT).show());
+                            }
+                        });
+                        return true;
+                    }
+                    if (event.getAction() == DragEvent.ACTION_DRAG_ENDED) {
+                        view.setAlpha(1f);
+                        return true;
+                    }
+                    return true;
+                });
                 cell.setOnClickListener(view -> surface.queueEvent(() -> {
                     if (renderer != null) renderer.returnCraftingSlot(gridSlot);
                 }));
@@ -784,6 +847,17 @@ public final class GlesPreviewActivity extends Activity {
             if (terrain.moveInventoryToFirstCraftingSlot(inventorySlot)) {
                 craftingSink.accept(terrain.craftingState());
             }
+        }
+
+        boolean moveInventoryToCrafting(int inventorySlot, int gridSlot) {
+            if (terrain == null || inventorySlot < 0
+                    || inventorySlot >= NativeTerrainBridge.INVENTORY_SLOTS
+                    || gridSlot < 0 || gridSlot >= NativeTerrainBridge.CRAFTING_GRID_SLOTS) {
+                return false;
+            }
+            if (!terrain.moveInventoryToCraftingAll(inventorySlot, gridSlot)) return false;
+            craftingSink.accept(terrain.craftingState());
+            return true;
         }
 
         int moveInventoryStack(int first, int second) {
