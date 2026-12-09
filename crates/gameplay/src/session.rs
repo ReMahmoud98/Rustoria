@@ -1931,7 +1931,10 @@ mod tests {
         );
         assert_eq!(restored.survival(), original.survival());
         assert_eq!(restored.dropped_items().len(), 1);
-        assert_eq!(restored.dropped_items().snapshots().next().unwrap().count, 3);
+        assert_eq!(
+            restored.dropped_items().snapshots().next().unwrap().count,
+            3
+        );
     }
 
     #[test]
