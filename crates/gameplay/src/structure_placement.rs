@@ -6,7 +6,9 @@
 //! depending on generation order.
 
 use rustoria_content_registry::{AdventureRegistry, ContentKey, StructureEnvironment};
-use rustoria_world::CHUNK_HEIGHT;
+use rustoria_world::{Block, CHUNK_HEIGHT};
+use crate::{GameplayWorldAccess, GameplayWorldEditError};
+use std::collections::BTreeMap;
 
 pub const STRUCTURE_REGION_BLOCKS: i64 = 128;
 pub const MAX_PLANNED_STRUCTURE_FOOTPRINT: u16 = 63;
@@ -116,4 +118,94 @@ fn mix64(mut value: u64) -> u64 {
     value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
     value ^ (value >> 31)
+}
+
+/// Result of applying a deterministic built-in structure shell to loaded chunks.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct StructureStampReport {
+    pub blocks_written: u32,
+    pub footprint: [u16; 2],
+    pub height: u16,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StructureStampError {
+    CoordinateOutOfRange,
+    VerticalOutOfRange,
+    MissingChunk { x: i32, z: i32 },
+    WorldEdit(GameplayWorldEditError),
+}
+
+/// Builds a compact original shell template for a planned structure. This is
+/// intentionally a deterministic first-pass block stamp, not a claim that
+/// every catalogue entry already has a hand-authored interior or loot table.
+/// All target chunks are preflighted before the first edit to avoid partial
+/// writes caused by ordinary missing-chunk boundaries.
+pub fn stamp_structure<W: GameplayWorldAccess>(
+    world: &mut W,
+    placement: &StructurePlacement,
+) -> Result<StructureStampReport, StructureStampError> {
+    let origin_x = i32::try_from(placement.origin_x)
+        .map_err(|_| StructureStampError::CoordinateOutOfRange)?;
+    let origin_z = i32::try_from(placement.origin_z)
+        .map_err(|_| StructureStampError::CoordinateOutOfRange)?;
+    let width = placement.width.max(7);
+    let depth = placement.depth.max(7);
+    if width > MAX_PLANNED_STRUCTURE_FOOTPRINT || depth > MAX_PLANNED_STRUCTURE_FOOTPRINT {
+        return Err(StructureStampError::CoordinateOutOfRange);
+    }
+    let base_y = placement.ground_y;
+    let height = (width.min(depth) / 5 + 4).clamp(5, 9);
+    let roof_y = base_y.checked_add(height).ok_or(StructureStampError::VerticalOutOfRange)?;
+    if roof_y as usize >= CHUNK_HEIGHT {
+        return Err(StructureStampError::VerticalOutOfRange);
+    }
+    let wall = if placement.structure_key.as_str().contains("desert") { Block::SAND } else { Block::STONE };
+    let trim = Block::LOG;
+    let mut edits = BTreeMap::<(i32, u16, i32), Block>::new();
+    for dx in 0..width {
+        for dz in 0..depth {
+            let x = origin_x.checked_add(i32::from(dx)).ok_or(StructureStampError::CoordinateOutOfRange)?;
+            let z = origin_z.checked_add(i32::from(dz)).ok_or(StructureStampError::CoordinateOutOfRange)?;
+            edits.insert((x, base_y, z), wall);
+            let edge = dx == 0 || dz == 0 || dx + 1 == width || dz + 1 == depth;
+            if edge {
+                for dy in 1..height {
+                    let y = base_y.checked_add(dy).ok_or(StructureStampError::VerticalOutOfRange)?;
+                    let is_corner = (dx == 0 || dx + 1 == width) && (dz == 0 || dz + 1 == depth);
+                    let is_door = dz == 0 && dx == width / 2 && (dy == 1 || dy == 2);
+                    let is_window = dy >= 2 && dy <= 3 && ((dx == 0 || dx + 1 == width) && dz % 4 == 2 || (dz == 0 || dz + 1 == depth) && dx % 4 == 2);
+                    if is_door || is_window {
+                        edits.insert((x, y, z), Block::AIR);
+                    } else {
+                        edits.insert((x, y, z), if is_corner { trim } else { wall });
+                    }
+                }
+            }
+            if dx == 0 || dz == 0 || dx + 1 == width || dz + 1 == depth {
+                edits.insert((x, roof_y, z), trim);
+            }
+        }
+    }
+    // A small raised central roof ridge distinguishes the silhouette.
+    let ridge_x = origin_x + i32::from(width / 2);
+    for dz in 1..depth - 1 {
+        let z = origin_z.checked_add(i32::from(dz)).ok_or(StructureStampError::CoordinateOutOfRange)?;
+        edits.insert((ridge_x, roof_y.checked_add(1).ok_or(StructureStampError::VerticalOutOfRange)?, z), trim);
+    }
+    let top_y = roof_y + 1;
+    if top_y as usize >= CHUNK_HEIGHT {
+        return Err(StructureStampError::VerticalOutOfRange);
+    }
+    for &(x, y, z) in edits.keys() {
+        if world.world().get_block(x, usize::from(y), z).is_none() {
+            return Err(StructureStampError::MissingChunk { x, z });
+        }
+    }
+    let mut blocks_written = 0u32;
+    for ((x, y, z), block) in edits {
+        world.edit_block(x, usize::from(y), z, block).map_err(StructureStampError::WorldEdit)?;
+        blocks_written = blocks_written.saturating_add(1);
+    }
+    Ok(StructureStampReport { blocks_written, footprint: [width, depth], height: height + 1 })
 }

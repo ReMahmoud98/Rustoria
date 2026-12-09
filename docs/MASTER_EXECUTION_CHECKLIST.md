@@ -1122,3 +1122,12 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Add save/reopen policy for in-flight projectiles only if gameplay design requires persistence.
 - Validation: tests and CI intentionally deferred until the end of the current large implementation batch; no passing result is claimed for this increment.
 - Implementation commit: pending in this working increment.
+
+## Structure stamping increment (2026-12-09)
+
+- [x] Added a bounded deterministic first-pass structure shell stamper for planned placements, using only existing built-in block IDs.
+- [x] Structure stamping writes through `GameplayWorldAccess`, preserving engine edit/dirty/mesh invalidation hooks rather than mutating chunks behind the runtime.
+- [x] Preflights all target coordinates against loaded chunks before editing, rejects out-of-range coordinates/heights, and reports the number of writes.
+- [ ] Replace the generic shell with authored per-structure templates, detailed interiors, loot containers, decorations, and encounter triggers.
+- [ ] Call the planner and stamper from terrain generation with biome/site suitability, stable generation ownership, and chunk-edge coordination.
+- Validation remains deferred to the end of the requested implementation batch; no test/CI success is claimed.
