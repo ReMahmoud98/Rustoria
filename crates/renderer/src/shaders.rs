@@ -23,7 +23,12 @@ attribute vec4 aColor;
 uniform mat4 uMvp;
 varying vec4 vColor;
 void main() {
-    gl_Position = uMvp * vec4(aPosition, 1.0);
+    vec3 world = vec3(
+        aPosition.x * 0.0175,
+        aPosition.y * 0.0175 - 1.12,
+        aPosition.z * 0.0175
+    );
+    gl_Position = uMvp * vec4(world, 1.0);
     vColor = aColor;
 }
 "#;
