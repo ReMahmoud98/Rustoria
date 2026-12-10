@@ -129,3 +129,20 @@ Start Batch A. The current mainline has deterministic structure planning and 12 
 - [x] Added obstruction preflight for foundation, walls, roof, windows, doorways, and interior clearance. Player-built blocks are preserved; a blocked region is rejected and recorded.
 - [x] Consolidated CI passed on main commit `7b2c6493b6484491cd5fd7ef4ce3a0d9a6e37ad5`: formatting, workspace check, Clippy, 685 Rust tests, Android JVM tests, ARMv7/x86_64 native ABI builds, and JNI/ELF checks all passed.
 - [ ] APK packaging was skipped by workflow policy. Emulator GLES execution and physical-device acceptance remain separate gates.
+
+
+## Batch B audit — current terrain generator
+
+The current generator is already terrain algorithm v5; do not rebuild these systems:
+- Integer deterministic heightmap noise and saved algorithm-version selection.
+- Three current biome families: Plains, Forest, Desert.
+- V4 bedrock, caves, coal/iron ore clusters, and biome-aware surface layers.
+- V5 jittered biome centers, larger cave networks, broader ore veins, and variable oak-tree height/density.
+- Chunk cancellation and absolute-coordinate generation that is independent of chunk load order.
+
+Verified next gaps to address in Batch B:
+- Expand the biome catalogue and climate/site parameters without changing v1–v5 generation results.
+- Add biome-specific vegetation variants and non-oak tree families through stable built-in block definitions.
+- Expand ore/material progression beyond the current coal/iron terrain deposits.
+- Add water bodies, shore transitions, and deterministic feature ownership across chunk boundaries.
+- Add generation tests for new features at negative coordinates, chunk boundaries, cancellation, and old-version save compatibility.
