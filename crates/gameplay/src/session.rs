@@ -114,6 +114,15 @@ pub enum VillagerQuestError {
     QuestState(VillagerRuntimeError),
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProjectileFireRequest {
+    pub ammunition: ContentKey,
+    pub projectile: ContentKey,
+    pub position: Vec3,
+    pub velocity: Vec3,
+    pub owner: Option<EntityId>,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProjectileFireError {
     InventoryUnavailable,
@@ -1172,36 +1181,37 @@ impl GameSession {
         &mut self,
         items: &ItemRegistry,
         entities: &rustoria_content_registry::EntityRegistry,
-        ammunition: &ContentKey,
-        projectile: &ContentKey,
-        position: Vec3,
-        velocity: Vec3,
-        owner: Option<EntityId>,
+        request: ProjectileFireRequest,
     ) -> Result<ProjectileId, ProjectileFireError> {
         let mut next_inventory = self
-            .content_inventory
+            . content_inventory
             .as_ref()
             .ok_or(ProjectileFireError::InventoryUnavailable)?
             .clone();
         if next_inventory
             .selected_stack()
-            .is_none_or(|stack| &stack.item != ammunition)
+            .map_or(true, |stack| stack.item != request.ammunition)
         {
             return Err(ProjectileFireError::SelectedItemMismatch);
         }
-        let mut next_projectiles = self.projectiles.clone();
-        let id = next_projectiles
-            .spawn(entities, projectile, position, velocity, owner)
-            .map_err(ProjectileFireError::Spawn)?;
-        next_inventory
-            .consume_selected()
-            .map_err(ProjectileFireError::Inventory)?;
-        // Validate that the consumed stack was a registered item before commit.
-        if items.item(ammunition).is_none() {
+        if items.item(&request.ammunition).is_none() {
             return Err(ProjectileFireError::Inventory(
                 ItemRegistryError::UnknownItem,
             ));
         }
+        let mut next_projectiles = self.projectiles.clone();
+        let id = next_projectiles
+            .spawn(
+                entities,
+                &request.projectile,
+                request.position,
+                request.velocity,
+                request.owner,
+            )
+            .map_err(ProjectileFireError::Spawn)?;
+        next_inventory
+            .consume_selected()
+            .map_err(ProjectileFireError::Inventory)?;
         self.content_inventory = Some(next_inventory);
         self.projectiles = next_projectiles;
         Ok(id)
@@ -2683,11 +2693,13 @@ mod tests {
             game.fire_selected_projectile(
                 &content.items,
                 &content.entities,
-                &wrong_item,
-                &ContentKey::new("rustoria:arrow").unwrap(),
-                Vec3::new(1.5, 2.0, 2.5),
-                Vec3::new(0.0, 0.0, 8.0),
-                None,
+                ProjectileFireRequest {
+                    ammunition: wrong_item.clone(),
+                    projectile: ContentKey::new("rustoria:arrow").unwrap(),
+                    position: Vec3::new(1.5, 2.0, 2.5),
+                    velocity: Vec3::new(0.0, 0.0, 8.0),
+                    owner: None,
+                },
             ),
             Err(ProjectileFireError::SelectedItemMismatch)
         );
@@ -2698,11 +2710,13 @@ mod tests {
             .fire_selected_projectile(
                 &content.items,
                 &content.entities,
-                &ammunition,
-                &ContentKey::new("rustoria:arrow").unwrap(),
-                Vec3::new(1.5, 2.0, 2.5),
-                Vec3::new(0.0, 0.0, 8.0),
-                None,
+                ProjectileFireRequest {
+                    ammunition: ammunition.clone(),
+                    projectile: ContentKey::new("rustoria:arrow").unwrap(),
+                    position: Vec3::new(1.5, 2.0, 2.5),
+                    velocity: Vec3::new(0.0, 0.0, 8.0),
+                    owner: None,
+                },
             )
             .is_ok());
         assert_eq!(game.content_inventory().unwrap().item_count(&ammunition), 1);
@@ -2714,11 +2728,13 @@ mod tests {
             game.fire_selected_projectile(
                 &content.items,
                 &content.entities,
-                &ammunition,
-                &ContentKey::new("rustoria:missing_projectile").unwrap(),
-                Vec3::new(1.5, 2.0, 2.5),
-                Vec3::new(0.0, 0.0, 8.0),
-                None,
+                ProjectileFireRequest {
+                    ammunition: ammunition.clone(),
+                    projectile: ContentKey::new("rustoria:missing_projectile").unwrap(),
+                    position: Vec3::new(1.5, 2.0, 2.5),
+                    velocity: Vec3::new(0.0, 0.0, 8.0),
+                    owner: None,
+                },
             ),
             Err(ProjectileFireError::Spawn(
                 ProjectileSpawnError::InvalidArchetype
