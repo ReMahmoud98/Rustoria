@@ -448,6 +448,17 @@ impl ProjectileManager {
                         p.definition.width.max(p.definition.height) * 0.5,
                         p.owner,
                     ) {
+                        if p.owner.is_none() {
+                            if let Some(target_snapshot) =
+                                entities.snapshots().find(|entity| entity.id == target)
+                            {
+                                entities.anger_neutral_group_at(
+                                    target,
+                                    target_snapshot.kind,
+                                    target_snapshot.position,
+                                );
+                            }
+                        }
                         let damage = p.definition.damage;
                         let remaining_health =
                             entities.damage_entity(target, damage.min(u16::from(u8::MAX)) as u8);

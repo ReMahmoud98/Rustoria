@@ -258,6 +258,10 @@ impl EntityKind {
         })
     }
 
+    pub const fn is_neutral(self) -> bool {
+        matches!(self, Self::Enderman | Self::IronGolem | Self::Wolf | Self::ZombiePigman)
+    }
+
     pub const fn is_hostile(self) -> bool {
         matches!(
             self,
@@ -455,6 +459,7 @@ struct Entity {
     attack_damage: u16,
     attack_cooldown: f32,
     ranged_attack_cooldown: f32,
+    anger_timer: f32,
     ai: EntityAiDefinition,
     navigation_target: Option<Vec3>,
     wander_timer: f32,
@@ -638,6 +643,7 @@ impl EntityManager {
                 attack_damage: 2,
                 attack_cooldown: 0.0,
                 ranged_attack_cooldown: 0.0,
+                anger_timer: 0.0,
                 ai: EntityAiDefinition::default(),
                 navigation_target: None,
                 wander_timer: 0.0,
@@ -858,6 +864,7 @@ impl EntityManager {
             attack_damage: 2,
             attack_cooldown: 0.0,
             ranged_attack_cooldown: 0.0,
+            anger_timer: 0.0,
             ai: EntityAiDefinition::default(),
             navigation_target: None,
             wander_timer: 0.0,
@@ -1081,6 +1088,42 @@ impl EntityManager {
         requests
     }
 
+    /// Marks a neutral creature as provoked. Wolves and zombie pigmen share
+    /// the response with nearby members of the same archetype; Endermen and
+    /// iron golems react individually. Anger is a transient AI timer.
+    pub fn anger_neutral_group_at(
+        &mut self,
+        target: EntityId,
+        kind: EntityKind,
+        position: Vec3,
+    ) -> usize {
+        if !kind.is_neutral() || !valid_position(position) {
+            return 0;
+        }
+        let pack_behavior = matches!(kind, EntityKind::Wolf | EntityKind::ZombiePigman);
+        let mut angered = 0;
+        for entity in &mut self.entities {
+            if entity.kind != kind {
+                continue;
+            }
+            let dx = entity.position.x - position.x;
+            let dz = entity.position.z - position.z;
+            if entity.id == target || (pack_behavior && dx * dx + dz * dz <= 256.0) {
+                entity.anger_timer = 20.0;
+                entity.attack_cooldown = 0.0;
+                angered += 1;
+            }
+        }
+        angered
+    }
+
+    /// Reports whether a neutral creature currently has a retaliation target.
+    pub fn is_entity_angry(&self, id: EntityId) -> bool {
+        self.entities
+            .iter()
+            .any(|entity| entity.id == id && entity.anger_timer > 0.0)
+    }
+
     /// Assigns or clears a transient steering destination for a villager.
     pub fn set_villager_navigation_target(&mut self, id: EntityId, target: Option<Vec3>) -> bool {
         if target.is_some_and(|position| !valid_position(position)) {
@@ -1259,6 +1302,7 @@ fn tick_entity(
     hostile_damage_permille: u16,
     simulation_tick: u64,
 ) -> u16 {
+    entity.anger_timer = (entity.anger_timer - dt).max(0.0);
     let dx = player.position.x - entity.position.x;
     let dz = player.position.z - entity.position.z;
     let distance_squared = dx * dx + dz * dz;
@@ -1287,6 +1331,12 @@ fn tick_entity(
         } else {
             desired = [0.0, 0.0];
         }
+    } else if entity.anger_timer > 0.0
+        && distance_squared <= entity.ai.despawn_distance.powi(2)
+    {
+        let distance = distance_squared.sqrt().max(0.001);
+        desired = [dx / distance, dz / distance];
+        entity.yaw = dx.atan2(dz);
     } else if entity.hostile
         && entity.ai.ranged_projectile.is_some()
         && distance_squared <= entity.ai.ranged_attack_max_distance.powi(2)
@@ -1425,7 +1475,10 @@ fn tick_entity(
         entity.velocity.y = 0.0;
     }
 
-    if entity.hostile && entity.attack_damage > 0 && entity.ai.attack_distance > 0.0 {
+    if (entity.hostile || entity.anger_timer > 0.0)
+        && entity.attack_damage > 0
+        && entity.ai.attack_distance > 0.0
+    {
         entity.attack_cooldown = (entity.attack_cooldown - dt).max(0.0);
         if distance_squared <= entity.ai.attack_distance.powi(2) && entity.attack_cooldown <= 0.0 {
             entity.attack_cooldown = entity.ai.attack_cooldown_seconds;
@@ -1526,6 +1579,54 @@ mod tests {
 
     fn player() -> PlayerState {
         PlayerState::spawn(Vec3::new(8.0, 1.0, 8.0))
+    }
+
+    #[test]
+    fn neutral_wolves_retaliate_as_a_pack_but_endermen_react_individually() {
+        let mut registry = EntityRegistry::new();
+        rustoria_content_registry::register_base_game_entities(&mut registry).unwrap();
+        let mut manager = EntityManager::new(41);
+        let wolf_key = ContentKey::new("rustoria:wolf").unwrap();
+        let first_wolf = manager
+            .spawn_registered(&registry, &wolf_key, Vec3::new(9.0, 1.0, 8.0))
+            .unwrap();
+        let second_wolf = manager
+            .spawn_registered(&registry, &wolf_key, Vec3::new(12.0, 1.0, 8.0))
+            .unwrap();
+        assert_eq!(
+            manager.anger_neutral_group_at(first_wolf, EntityKind::Wolf, Vec3::new(9.0, 1.0, 8.0)),
+            2
+        );
+        assert!(manager.is_entity_angry(first_wolf));
+        assert!(manager.is_entity_angry(second_wolf));
+        let report = manager.tick(&flat_world(), player(), Difficulty::Normal, 0.25);
+        assert!(report.player_damage > 0);
+
+        let mut endermen = EntityManager::new(42);
+        let first = endermen
+            .spawn_registered(
+                &registry,
+                &ContentKey::new("rustoria:enderman").unwrap(),
+                Vec3::new(10.0, 1.0, 8.0),
+            )
+            .unwrap();
+        let second = endermen
+            .spawn_registered(
+                &registry,
+                &ContentKey::new("rustoria:enderman").unwrap(),
+                Vec3::new(12.0, 1.0, 8.0),
+            )
+            .unwrap();
+        assert_eq!(
+            endermen.anger_neutral_group_at(first, EntityKind::Enderman, Vec3::new(10.0, 1.0, 8.0)),
+            1
+        );
+        assert!(endermen.is_entity_angry(first));
+        assert!(!endermen.is_entity_angry(second));
+
+        let saved = endermen.encode_save().unwrap();
+        let restored = EntityManager::decode_save_with_registry(&saved, &registry).unwrap();
+        assert!(!restored.is_entity_angry(first));
     }
 
     #[test]

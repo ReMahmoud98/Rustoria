@@ -102,7 +102,7 @@ impl EntityAiDefinition {
         {
             EntityClass::Hostile => (14.0, 0.0, 1.25, 1.0),
             EntityClass::Boss => (18.0, 0.0, 2.5, 1.5),
-            EntityClass::Neutral => (10.0, 5.0, 1.25, 1.25),
+            EntityClass::Neutral => (10.0, 0.0, 1.25, 1.25),
             EntityClass::Passive => (0.0, 5.0, 0.0, 1.0),
             EntityClass::Villager | EntityClass::Utility => (0.0, 0.0, 0.0, 1.0),
         };

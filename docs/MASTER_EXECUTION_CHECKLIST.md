@@ -1863,3 +1863,14 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added regression coverage for ranged profile registration, range/cooldown scheduling, hostile projectile player damage, and player projectile self-immunity.
 - [ ] Full archetype-by-archetype AI audit remains open: melee variants, neutral anger/retaliation, special movement, boss abilities, and real-device projectile visuals still need separate batches.
 - [ ] Full CI validation for this increment is pending; no runtime/device success is claimed.
+
+
+## Batch C increment — neutral creature retaliation
+
+- [x] Added an explicit neutral archetype classification for Endermen, wolves, zombie pigmen, and iron golems.
+- [x] Added bounded 20-second retaliation state for provoked neutral creatures; wolf and zombie-pigman groups within 16 blocks join the response, while Endermen and iron golems react individually.
+- [x] Connected player melee and player-fired projectile hits to the same Rust-owned retaliation policy.
+- [x] Neutral creatures remain non-hostile until provoked; once angry they pursue and use their registered melee damage/cooldown values.
+- [x] Added regression coverage for wolf pack retaliation, individual Enderman anger, actual retaliation damage, and safe reset of transient anger after save/restore.
+- [ ] Neutral target selection for hostile-vs-hostile combat, Enderman stare detection, wolf taming/owner defense, and boss-specific ability loops remain open.
+- [ ] Full CI validation for this increment is pending; no APK or device success is claimed.
