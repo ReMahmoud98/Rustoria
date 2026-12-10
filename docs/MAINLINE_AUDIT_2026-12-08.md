@@ -739,3 +739,10 @@ Added a bounded, checksummed RVSP v1 presentation contract for registered villag
 - CI run [48547868233](https://github.com/ReMahmoud98/Rustoria/actions/runs/48547868233) passed Rust formatting, workspace checks, Clippy, all Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks.
 - Android smoke APK packaging was skipped; no emulator GLES or physical-device acceptance is claimed.
 - The native spawn bridge still awaits automatic chunk/biome/time scheduling and authoritative block-light sampling.
+
+
+## Projectile impact knockback increment — 2026-12-10
+
+- Gameplay projectile collision now applies registered damage and, when the target survives, a bounded horizontal knockback and vertical lift based on the incoming projectile direction. Arrow, snowball, and egg use distinct impulse strengths; vertical-only trajectories do not synthesize a horizontal impulse.
+- Added regression coverage for arrow damage, knockback direction, lift, and impact reporting.
+- CI validation is pending. This does not yet implement projectile velocity-oriented geometry, distinct projectile meshes, impact particles/audio, or ranged creature attack scheduling.
