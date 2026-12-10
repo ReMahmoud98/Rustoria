@@ -2757,8 +2757,12 @@ mod tests {
             row.starts_with("RECIPE|rustoria:recipe_planks_from_log|rustoria:planks|4|")
                 && row.contains("rustoria:log=1")
         }));
-        assert!(producing.iter().any(|row| row.contains("rustoria:recipe_spruce_planks_from_log")));
-        assert!(producing.iter().any(|row| row.contains("rustoria:recipe_acacia_planks_from_log")));
+        assert!(producing
+            .iter()
+            .any(|row| row.contains("rustoria:recipe_spruce_planks_from_log")));
+        assert!(producing
+            .iter()
+            .any(|row| row.contains("rustoria:recipe_acacia_planks_from_log")));
 
         let consuming = session.item_browser_recipe_rows("rustoria:log", 1);
         assert_eq!(consuming[0], "META|1");
