@@ -381,7 +381,7 @@ mod tests {
         StructurePlacement {
             structure_key: ContentKey::new("rustoria:forest_shrine".to_owned()).unwrap(),
             origin_x: -19,
-            origin_z: -7,
+            origin_z: -19,
             ground_y: 64,
             width: 16,
             depth: 18,
