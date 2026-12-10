@@ -113,6 +113,12 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
         "rustoria:block_leaves",
         "rustoria:block_coal_ore",
         "rustoria:block_iron_ore",
+        "rustoria:block_spruce_log_side",
+        "rustoria:block_spruce_log_top",
+        "rustoria:block_spruce_leaves",
+        "rustoria:block_acacia_log_side",
+        "rustoria:block_acacia_log_top",
+        "rustoria:block_acacia_leaves",
         "rustoria:item_wooden_pickaxe",
         "rustoria:item_stone_pickaxe",
         "rustoria:item_iron_pickaxe",
@@ -151,6 +157,18 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
         ContentKey::new("rustoria:block_coal_ore").map_err(|_| MaterialError::UnknownTexture)?;
     let iron_ore =
         ContentKey::new("rustoria:block_iron_ore").map_err(|_| MaterialError::UnknownTexture)?;
+    let spruce_side = ContentKey::new("rustoria:block_spruce_log_side")
+        .map_err(|_| MaterialError::UnknownTexture)?;
+    let spruce_top = ContentKey::new("rustoria:block_spruce_log_top")
+        .map_err(|_| MaterialError::UnknownTexture)?;
+    let spruce_leaves = ContentKey::new("rustoria:block_spruce_leaves")
+        .map_err(|_| MaterialError::UnknownTexture)?;
+    let acacia_side = ContentKey::new("rustoria:block_acacia_log_side")
+        .map_err(|_| MaterialError::UnknownTexture)?;
+    let acacia_top = ContentKey::new("rustoria:block_acacia_log_top")
+        .map_err(|_| MaterialError::UnknownTexture)?;
+    let acacia_leaves = ContentKey::new("rustoria:block_acacia_leaves")
+        .map_err(|_| MaterialError::UnknownTexture)?;
 
     registry.register_block_material(
         ContentKey::new("rustoria:stone").map_err(|_| MaterialError::UnknownTexture)?,
@@ -202,6 +220,52 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
         ContentKey::new("rustoria:leaves").map_err(|_| MaterialError::UnknownTexture)?,
         BlockMaterial {
             faces: std::array::from_fn(|_| leaves.clone()),
+            transparent: true,
+            emissive: false,
+        },
+    )?;
+    registry.register_block_material(
+        ContentKey::new("rustoria:spruce_log").map_err(|_| MaterialError::UnknownTexture)?,
+        BlockMaterial {
+            faces: [
+                spruce_top.clone(),
+                spruce_top,
+                spruce_side.clone(),
+                spruce_side.clone(),
+                spruce_side.clone(),
+                spruce_side,
+            ],
+            transparent: false,
+            emissive: false,
+        },
+    )?;
+    registry.register_block_material(
+        ContentKey::new("rustoria:spruce_leaves").map_err(|_| MaterialError::UnknownTexture)?,
+        BlockMaterial {
+            faces: std::array::from_fn(|_| spruce_leaves.clone()),
+            transparent: true,
+            emissive: false,
+        },
+    )?;
+    registry.register_block_material(
+        ContentKey::new("rustoria:acacia_log").map_err(|_| MaterialError::UnknownTexture)?,
+        BlockMaterial {
+            faces: [
+                acacia_top.clone(),
+                acacia_top,
+                acacia_side.clone(),
+                acacia_side.clone(),
+                acacia_side.clone(),
+                acacia_side,
+            ],
+            transparent: false,
+            emissive: false,
+        },
+    )?;
+    registry.register_block_material(
+        ContentKey::new("rustoria:acacia_leaves").map_err(|_| MaterialError::UnknownTexture)?,
+        BlockMaterial {
+            faces: std::array::from_fn(|_| acacia_leaves.clone()),
             transparent: true,
             emissive: false,
         },
