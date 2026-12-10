@@ -1180,6 +1180,54 @@ mod tests {
     }
 
     #[test]
+    fn terrain_v7_generates_copper_and_gold_veins_inside_their_depth_bands() {
+        let generator = TerrainGenerator::new(0x5255_5354_4F52_4941);
+        let mut found = [None, None];
+
+        'search: for z in (-256..=256).step_by(3) {
+            for x in (-256..=256).step_by(3) {
+                for y in 6..=34 {
+                    let Some(ore) = generator.ore_at_v7(x, y, z) else {
+                        continue;
+                    };
+                    let target_index = match ore {
+                        Block::GOLD_ORE => 0,
+                        Block::COPPER_ORE => 1,
+                        _ => continue,
+                    };
+                    if found[target_index].is_some() {
+                        continue;
+                    }
+                    let surface = usize::from(generator.height_at(x, z));
+                    if y.saturating_add(4) >= surface
+                        || generator.is_cave_network(x, y, z, surface)
+                    {
+                        continue;
+                    }
+                    found[target_index] = Some((x, y, z));
+                    if found.iter().all(Option::is_some) {
+                        break 'search;
+                    }
+                }
+            }
+        }
+
+        for (position, expected) in [
+            (found[0].expect("gold vein should be present"), Block::GOLD_ORE),
+            (
+                found[1].expect("copper vein should be present"),
+                Block::COPPER_ORE,
+            ),
+        ] {
+            let (x, y, z) = position;
+            let chunk = generator
+                .generate_chunk(ChunkPosition::from_block(x, z))
+                .unwrap();
+            assert_eq!(chunk.get_world(x, y, z), Some(expected));
+        }
+    }
+
+    #[test]
     fn terrain_v5_and_v6_keep_the_same_cave_and_ore_policies() {
         let v5 = TerrainGenerator::with_config_and_version(
             0x5255_5354_4F52_4941,
