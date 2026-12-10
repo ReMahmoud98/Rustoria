@@ -1052,6 +1052,49 @@ mod tests {
     }
 
     #[test]
+    fn terrain_v6_places_spruce_and_acacia_trunks_in_their_biomes() {
+        let find_tree = |target: TerrainBiome| {
+            for seed in 0..2_000_u64 {
+                let generator = TerrainGenerator::new(seed);
+                for grid_z in -2_i32..=2 {
+                    for grid_x in -2_i32..=2 {
+                        let hash = splitmix64(
+                            seed
+                                ^ (grid_x as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93)
+                                ^ (grid_z as u64).wrapping_mul(0xA5A3_564E_27F8_862B),
+                        );
+                        let tree_x = grid_x * 8 + 1 + ((hash >> 8) % 6) as i32;
+                        let tree_z = grid_z * 8 + 1 + ((hash >> 16) % 6) as i32;
+                        let biome = generator.biome_at(tree_x, tree_z);
+                        let chance = match biome {
+                            TerrainBiome::Desert => continue,
+                            TerrainBiome::Taiga => 5,
+                            TerrainBiome::Forest => 3,
+                            TerrainBiome::Plains => 11,
+                            TerrainBiome::Savanna => 23,
+                        };
+                        if biome == target && hash % chance == 0 {
+                            return (generator, tree_x, tree_z);
+                        }
+                    }
+                }
+            }
+            panic!("expected deterministic {target:?} tree candidate");
+        };
+
+        for (biome, expected_log) in [
+            (TerrainBiome::Taiga, Block::SPRUCE_LOG),
+            (TerrainBiome::Savanna, Block::ACACIA_LOG),
+        ] {
+            let (generator, x, z) = find_tree(biome);
+            let chunk_position = ChunkPosition::from_block(x, z);
+            let chunk = generator.generate_chunk(chunk_position).unwrap();
+            let surface = usize::from(generator.height_at(x, z));
+            assert_eq!(chunk.get_world(x, surface + 1, z), Some(expected_log));
+        }
+    }
+
+    #[test]
     fn terrain_v6_adds_savanna_and_taiga_without_changing_v5_biomes() {
         let v5 = TerrainGenerator::with_config_and_version(
             0x5255_5354_4F52_4941,
