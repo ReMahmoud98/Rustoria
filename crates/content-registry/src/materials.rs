@@ -159,10 +159,10 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
         ContentKey::new("rustoria:block_coal_ore").map_err(|_| MaterialError::UnknownTexture)?;
     let iron_ore =
         ContentKey::new("rustoria:block_iron_ore").map_err(|_| MaterialError::UnknownTexture)?;
-    let copper_ore = ContentKey::new("rustoria:block_copper_ore")
-        .map_err(|_| MaterialError::UnknownTexture)?;
-    let gold_ore = ContentKey::new("rustoria:block_gold_ore")
-        .map_err(|_| MaterialError::UnknownTexture)?;
+    let copper_ore =
+        ContentKey::new("rustoria:block_copper_ore").map_err(|_| MaterialError::UnknownTexture)?;
+    let gold_ore =
+        ContentKey::new("rustoria:block_gold_ore").map_err(|_| MaterialError::UnknownTexture)?;
     let spruce_side = ContentKey::new("rustoria:block_spruce_log_side")
         .map_err(|_| MaterialError::UnknownTexture)?;
     let spruce_top = ContentKey::new("rustoria:block_spruce_log_top")
