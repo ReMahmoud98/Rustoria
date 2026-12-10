@@ -673,11 +673,11 @@ public final class GlesPreviewActivity extends Activity {
             itemBrowserStatus.setText("World session is not ready yet.");
             return;
         }
-        String[] metadata = rows[0].split("\\\\|", -1);
+        String[] metadata = rows[0].split("\\|", -1);
         if (metadata.length == 4) itemBrowserTotal = Integer.parseInt(metadata[1]);
         itemBrowserStatus.setText("" + itemBrowserTotal + " matches · page from " + itemBrowserOffset);
         for (int index = 1; index < rows.length; index++) {
-            String[] fields = rows[index].split("\\\\|", -1);
+            String[] fields = rows[index].split("\\|", -1);
             if (fields.length != 7 || !"ITEM".equals(fields[0])) continue;
             int outputRecipes = fields[5].isEmpty() ? 0 : fields[5].split(",").length;
             int inputRecipes = fields[6].isEmpty() ? 0 : fields[6].split(",").length;
