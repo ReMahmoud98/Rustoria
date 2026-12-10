@@ -1222,7 +1222,14 @@ pub fn stamp_structure_plan_chunk(
             .world()
             .get_block(x, usize::from(y), z)
             .ok_or(StructureStampError::MissingChunk { x, z })?;
-        if y > placement.ground_y && !previous.is_air() && previous != block {
+        let natural_surface = matches!(
+            previous,
+            Block::STONE | Block::DIRT | Block::GRASS | Block::SAND
+        );
+        if previous != block
+            && !previous.is_air()
+            && ((y > placement.ground_y) || !natural_surface)
+        {
             return Err(StructureStampError::SiteObstructed);
         }
         prepared.push((x, usize::from(y), z, block, previous));
