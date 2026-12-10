@@ -1065,7 +1065,7 @@ fn build_structure_edit_plan(
     }
     Ok((edits, [width, depth], stamped_height))
 }
- 
+
 pub fn stamp_structure<W: GameplayWorldAccess>(
     world: &mut W,
     placement: &StructurePlacement,
