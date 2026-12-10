@@ -526,6 +526,52 @@ mod tests {
     }
 
     #[test]
+    fn v5_bundle_round_trip_preserves_structure_generation_ledger() {
+        let entities = EntityManager::new(17);
+        let dropped = DroppedItemManager::new();
+        let villagers = VillagerManager::new();
+        let projectiles = crate::ProjectileManager::new();
+        let mut structures = crate::StructureGenerationLedger::new();
+        let plan = crate::structure_placement::StructurePlacement {
+            structure_key: rustoria_content_registry::ContentKey::new(
+                "rustoria:forest_shrine".to_owned(),
+            )
+            .unwrap(),
+            origin_x: -19,
+            origin_z: -19,
+            ground_y: 64,
+            width: 16,
+            depth: 18,
+            rotation_quarters: 3,
+            region_x: -1,
+            region_z: -1,
+        };
+        let first_chunk = crate::structure_placement::structure_plan_chunk_positions(&plan)
+            .unwrap()[0];
+        structures.mark_chunk_stamped(&plan, first_chunk).unwrap();
+        let encoded = encode_session_bundle_with_structures(
+            b"player-v5",
+            &entities,
+            &dropped,
+            &villagers,
+            &projectiles,
+            &structures,
+        )
+        .unwrap();
+        assert_eq!(read_u16(&encoded, 4), VERSION_V5);
+        let (player, _, _, _, projectile_bytes, structure_bytes) =
+            decode_session_bundle_with_structures(&encoded).unwrap();
+        assert_eq!(player, b"player-v5");
+        assert!(projectile_bytes.is_some());
+        let restored = crate::StructureGenerationLedger::decode_save(
+            &structure_bytes.unwrap(),
+        )
+        .unwrap();
+        assert_eq!(restored, structures);
+        assert_eq!(decode_session_bundle(&encoded).unwrap().0, b"player-v5");
+    }
+
+    #[test]
     fn legacy_v1_session_bundle_restores_player_and_entity_payloads() {
         let player = b"legacy-player";
         let entities = EntityManager::new(7).encode_save().unwrap();
