@@ -423,8 +423,31 @@ impl ProjectileManager {
                         p.owner,
                     ) {
                         let damage = p.definition.damage;
-                        let _ =
+                        let remaining_health =
                             entities.damage_entity(target, damage.min(u16::from(u8::MAX)) as u8);
+                        if remaining_health.is_some_and(|health| health > 0) {
+                            let horizontal_speed =
+                                (p.velocity.x * p.velocity.x + p.velocity.z * p.velocity.z).sqrt();
+                            if horizontal_speed > f32::EPSILON {
+                                let attacker = Vec3::new(
+                                    p.position.x - p.velocity.x / horizontal_speed * 0.5,
+                                    p.position.y,
+                                    p.position.z - p.velocity.z / horizontal_speed * 0.5,
+                                );
+                                let (horizontal, vertical) = match p.definition.kind {
+                                    rustoria_content_registry::ProjectileKind::Arrow => (2.4, 0.45),
+                                    rustoria_content_registry::ProjectileKind::Snowball => (1.4, 0.3),
+                                    rustoria_content_registry::ProjectileKind::Egg => (0.8, 0.2),
+                                    _ => (1.0, 0.25),
+                                };
+                                let _ = entities.knockback_entity(
+                                    target,
+                                    attacker,
+                                    horizontal,
+                                    vertical,
+                                );
+                            }
+                        }
                         impact = Some(ProjectileImpact::Entity {
                             projectile: p.id,
                             target,
@@ -547,6 +570,49 @@ mod save_tests {
         let after: Vec<_> = restored.snapshots().collect();
         assert_eq!(before, after);
         assert_eq!(restored.next_id, manager.next_id);
+    }
+
+    #[test]
+    fn arrow_hit_applies_damage_and_directional_knockback() {
+        let registry = registry();
+        let mut manager = ProjectileManager::new();
+        let mut entities = EntityManager::new(7);
+        let target = entities
+            .spawn_registered(
+                &registry,
+                &ContentKey::new("rustoria:cow").unwrap(),
+                Vec3::new(2.0, 1.0, 2.0),
+            )
+            .unwrap();
+        let initial_health = entities
+            .snapshots()
+            .find(|entity| entity.id == target)
+            .unwrap()
+            .health;
+        manager
+            .spawn(
+                &registry,
+                &ContentKey::new("rustoria:arrow").unwrap(),
+                Vec3::new(0.5, 1.5, 2.0),
+                Vec3::new(8.0, 0.0, 0.0),
+                None,
+            )
+            .unwrap();
+
+        let (report, impacts) = manager.tick(&World::new(), &mut entities, 0.25);
+        let after = entities
+            .snapshots()
+            .find(|entity| entity.id == target)
+            .unwrap();
+        assert_eq!(report.entity_hits, 1);
+        assert_eq!(report.damage_dealt, 4);
+        assert_eq!(after.health, initial_health.saturating_sub(4));
+        assert!(after.velocity.x > 0.0);
+        assert!(after.velocity.y > 0.0);
+        assert!(matches!(
+            impacts.as_slice(),
+            [ProjectileImpact::Entity { target: hit, damage: 4, .. }] if *hit == target
+        ));
     }
 
     #[test]
