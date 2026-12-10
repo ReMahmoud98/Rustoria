@@ -1894,3 +1894,25 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added regression coverage for fuse timing/damage/removal and spider wall climbing.
 - [ ] Explosion block damage, blast damage to nearby entities, fuse presentation/audio, ceiling-aware climbing, and device gameplay validation remain open.
 - [ ] Full CI validation for this increment is pending.
+
+
+## 2026-12-10 continuation checkpoint — structure templates and simulation coverage
+
+- [x] Extended Rust-owned entity behavior coverage with regression-tested neutral response, gaze line-of-sight, timed proximity behavior, and wall-navigation cases. This is a partial archetype audit, not completion of every creature behavior.
+- [x] Added eight deterministic built-in structure templates: abandoned camp, shallow mine, ruined tower, desert temple, ancient crypt, mountain fortress, obsidian keep, and end sanctum.
+- [x] Applied planned quarter-turn orientation to structure entry placement and ridge direction.
+- [x] Added bounded structure edit writing with coordinate/height checks, edit-count limit, and full-chunk preflight before the first world mutation.
+- [x] Added regression tests for all built-in templates and all four entry orientations.
+- [ ] Runtime integration remains open: call the structure planner/stamper from NativeTerrainSession's chunk pipeline, prevent overlap with villages/other structures, and stamp in bounded per-frame batches.
+- [ ] Persistent structure-region completion ledger and backward-compatible save/restore integration remain open; current structure templates are not yet automatically generated during normal play.
+- [ ] Structure loot containers, encounter activation, biome-specific site scoring, and the additional block/material catalogue remain open.
+- [ ] Full creature archetype audit remains open; advanced boss phases, aquatic behavior, hostile-vs-hostile targeting, and special movement/interaction rules need separate increments.
+- [ ] Rendering, Android launcher, world persistence, and device-performance phases remain in their existing order and are not marked complete by this checkpoint.
+
+### CI checkpoint for this continuation
+
+- Rust formatting, workspace check, Clippy, and Rust tests passed on the current structure-writer validation run.
+- Android JVM storage tests and DocumentsProvider source compilation passed.
+- Android ARMv7 native build passed.
+- Android x86_64 native build and JNI export verification were still running at the time this checkpoint was written.
+- APK packaging remains intentionally skipped by this workflow; no APK or physical-device test is claimed.

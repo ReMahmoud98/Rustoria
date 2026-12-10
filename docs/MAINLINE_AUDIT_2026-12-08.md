@@ -756,3 +756,12 @@ Added a bounded, checksummed RVSP v1 presentation contract for registered villag
 - [x] Added renderer regression coverage proving yaw/pitch change geometry without adding vertices, and native bridge coverage verifying velocity-to-angle encoding.
 - [ ] Distinct arrow shaft/head geometry, dedicated fireball/splash visuals, impact particles/audio, ranged creature attack scheduling, and emulator/device GLES acceptance remain open.
 - [ ] CI validation for this increment is pending.
+
+
+## Follow-up audit — 2026-12-10
+
+The mainline continuation preserved the existing renderer/JNI ownership boundaries and added several gameplay/structure increments without introducing a mod loader. Entity simulation now has additional regression coverage, while the structure placement module has moved beyond a single generic shell: it contains eight keyed original templates, rotation-aware entry/ridge orientation, bounded edit writing, and preflight validation across all affected chunks.
+
+Important limitation: the new structure templates are currently callable through the existing stamp_structure API, but they are not yet wired into the normal NativeTerrainSession generation pipeline. Automatic region scheduling, overlap arbitration with village plans, persistent structure-stamp ledgers, loot/encounter activation, and save migration remain open. Do not describe structures as automatically generated in-game until those integration steps and their tests pass.
+
+The latest validation checkpoint passed Rust formatting, workspace checking, Clippy, and Rust tests, plus Android JVM storage tests and DocumentsProvider source compilation. ARMv7 native compilation passed; x86_64 compilation and JNI export verification were still in progress when recorded. APK packaging and physical-device validation have not been performed.
