@@ -379,3 +379,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Rust owns target-outline RGB, atlas sentinel, line width, depth comparison policy, and post-draw depth restoration policy in `crates/renderer/src/target_outline.rs`.
 - Outline vertices write atlas sentinel 255 into the shared packed 10-byte vertex record; this agrees with the terrain fragment shader's untextured branch and does not depend solely on a disabled vertex attribute's constant value.
 - GLES remains a context-bound execution adapter. It maps the Rust depth-policy enum to GLES constants and executes the planned line draw; it does not select visual or depth policy.
+
+
+## Built-in shader program contract ownership — 2026-12-10
+- Rust shader module defines one immutable interface contract per terrain, dropped-item, and villager program: vertex/fragment source, required attributes, fixed attribute locations, and required uniforms.
+- A Rust validator rejects missing shader symbols, duplicate attribute names/locations, and duplicate/missing uniforms before GLES compilation.
+- The context-bound GLES adapter consumes these descriptors for shader source selection and attribute binding. It does not maintain separate per-program attribute-location policy.
+- This is a program-interface and link-policy milestone; it does not claim shader variants, hot reload, compiler diagnostics UI, or device visual validation.

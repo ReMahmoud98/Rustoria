@@ -16,6 +16,89 @@ pub const TERRAIN_UV_ATTRIBUTE_LOCATION: u32 = 2;
 pub const TERRAIN_ATLAS_TILE_ATTRIBUTE_LOCATION: u32 = 3;
 pub const DROPPED_ITEM_UV_ATTRIBUTE_LOCATION: u32 = 1;
 
+
+/// One required GLES vertex attribute and its fixed link-time location.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ShaderAttributeBinding {
+    pub name: &'static str,
+    pub location: u32,
+}
+
+/// Complete built-in program interface. Rust owns source, attribute bindings,
+/// and required uniforms; GLES only performs context-bound compilation/linking.
+#[derive(Clone, Copy, Debug)]
+pub struct ShaderProgramContract {
+    pub vertex_source: &'static str,
+    pub fragment_source: &'static str,
+    pub attributes: &'static [ShaderAttributeBinding],
+    pub uniforms: &'static [&'static str],
+}
+
+pub const TERRAIN_ATTRIBUTE_BINDINGS: [ShaderAttributeBinding; 4] = [
+    ShaderAttributeBinding { name: TERRAIN_POSITION_ATTRIBUTE, location: TERRAIN_POSITION_ATTRIBUTE_LOCATION },
+    ShaderAttributeBinding { name: TERRAIN_COLOR_ATTRIBUTE, location: TERRAIN_COLOR_ATTRIBUTE_LOCATION },
+    ShaderAttributeBinding { name: TERRAIN_UV_ATTRIBUTE, location: TERRAIN_UV_ATTRIBUTE_LOCATION },
+    ShaderAttributeBinding { name: TERRAIN_ATLAS_TILE_ATTRIBUTE, location: TERRAIN_ATLAS_TILE_ATTRIBUTE_LOCATION },
+];
+
+pub const DROPPED_ITEM_ATTRIBUTE_BINDINGS: [ShaderAttributeBinding; 2] = [
+    ShaderAttributeBinding { name: TERRAIN_POSITION_ATTRIBUTE, location: TERRAIN_POSITION_ATTRIBUTE_LOCATION },
+    ShaderAttributeBinding { name: DROPPED_ITEM_UV_ATTRIBUTE, location: DROPPED_ITEM_UV_ATTRIBUTE_LOCATION },
+];
+
+pub const VILLAGER_ATTRIBUTE_BINDINGS: [ShaderAttributeBinding; 2] = [
+    ShaderAttributeBinding { name: TERRAIN_POSITION_ATTRIBUTE, location: TERRAIN_POSITION_ATTRIBUTE_LOCATION },
+    ShaderAttributeBinding { name: TERRAIN_COLOR_ATTRIBUTE, location: TERRAIN_COLOR_ATTRIBUTE_LOCATION },
+];
+
+pub const TERRAIN_PROGRAM_CONTRACT: ShaderProgramContract = ShaderProgramContract {
+    vertex_source: TERRAIN_VERTEX_SHADER,
+    fragment_source: TERRAIN_FRAGMENT_SHADER,
+    attributes: &TERRAIN_ATTRIBUTE_BINDINGS,
+    uniforms: &[TERRAIN_MVP_UNIFORM, TERRAIN_CHUNK_OFFSET_UNIFORM, TERRAIN_ATLAS_UNIFORM],
+};
+
+pub const DROPPED_ITEM_PROGRAM_CONTRACT: ShaderProgramContract = ShaderProgramContract {
+    vertex_source: DROPPED_ITEM_VERTEX_SHADER,
+    fragment_source: DROPPED_ITEM_FRAGMENT_SHADER,
+    attributes: &DROPPED_ITEM_ATTRIBUTE_BINDINGS,
+    uniforms: &[TERRAIN_MVP_UNIFORM, TERRAIN_CHUNK_OFFSET_UNIFORM, DROPPED_ITEM_ATLAS_UNIFORM],
+};
+
+pub const VILLAGER_PROGRAM_CONTRACT: ShaderProgramContract = ShaderProgramContract {
+    vertex_source: VILLAGER_MODEL_VERTEX_SHADER,
+    fragment_source: VILLAGER_MODEL_FRAGMENT_SHADER,
+    attributes: &VILLAGER_ATTRIBUTE_BINDINGS,
+    uniforms: &[TERRAIN_MVP_UNIFORM],
+};
+
+/// Validates the immutable built-in shader interface before asking GLES to link it.
+pub fn validate_shader_program_contract(contract: &ShaderProgramContract) -> bool {
+    if contract.vertex_source.is_empty()
+        || contract.fragment_source.is_empty()
+        || contract.attributes.is_empty()
+        || contract.uniforms.is_empty()
+    {
+        return false;
+    }
+    for (index, binding) in contract.attributes.iter().enumerate() {
+        if binding.name.is_empty()
+            || !contract.vertex_source.contains(binding.name)
+            || contract.attributes[index + 1..]
+                .iter()
+                .any(|other| other.name == binding.name || other.location == binding.location)
+        {
+            return false;
+        }
+    }
+    contract.uniforms.iter().enumerate().all(|(index, uniform)| {
+        !uniform.is_empty()
+            && (contract.vertex_source.contains(uniform)
+                || contract.fragment_source.contains(uniform))
+            && !contract.uniforms[index + 1..].contains(uniform)
+    })
+}
+
 /// Built-in solid-color villager model shader with interleaved float position and RGBA8 color.
 pub const VILLAGER_MODEL_VERTEX_SHADER: &str = r#"
 attribute vec3 aPosition;
@@ -136,6 +219,35 @@ mod tests {
 
     fn assert_valid_outline_width(width: f32) {
         assert!(width.is_finite() && width > 0.0);
+    }
+
+    #[test]
+    fn built_in_shader_program_contracts_have_unique_valid_bindings() {
+        for contract in [
+            &TERRAIN_PROGRAM_CONTRACT,
+            &DROPPED_ITEM_PROGRAM_CONTRACT,
+            &VILLAGER_PROGRAM_CONTRACT,
+        ] {
+            assert!(validate_shader_program_contract(contract));
+            assert!(contract.attributes.iter().all(|binding| binding.location < 8));
+        }
+        assert_eq!(TERRAIN_PROGRAM_CONTRACT.attributes.len(), 4);
+        assert_eq!(DROPPED_ITEM_PROGRAM_CONTRACT.attributes.len(), 2);
+        assert_eq!(VILLAGER_PROGRAM_CONTRACT.uniforms, &[TERRAIN_MVP_UNIFORM]);
+    }
+
+    #[test]
+    fn shader_contract_rejects_duplicate_attribute_locations_and_missing_uniforms() {
+        let duplicate = ShaderProgramContract {
+            vertex_source: "attribute vec3 a; attribute vec3 b;",
+            fragment_source: "void main() {}",
+            attributes: &[
+                ShaderAttributeBinding { name: "a", location: 0 },
+                ShaderAttributeBinding { name: "b", location: 0 },
+            ],
+            uniforms: &["uMissing"],
+        };
+        assert!(!validate_shader_program_contract(&duplicate));
     }
 
     #[test]

@@ -94,6 +94,21 @@ extern "C" {
     fn glClear(mask: u32);
 }
 
+
+unsafe fn bind_shader_attributes(
+    program: u32,
+    bindings: &[super::shaders::ShaderAttributeBinding],
+) -> bool {
+    for binding in bindings {
+        let Ok(name) = CString::new(binding.name) else {
+            return false;
+        };
+        // SAFETY: program is a live GLES program and name remains valid for this call.
+        unsafe { glBindAttribLocation(program, binding.location, name.as_ptr().cast::<i8>()) };
+    }
+    true
+}
+
 unsafe fn compile_shader(shader_type: u32, source: &str) -> Option<u32> {
     let source = CString::new(source).ok()?;
     // SAFETY: GLES calls are made only while the caller owns a current context.
@@ -121,11 +136,15 @@ unsafe fn compile_shader(shader_type: u32, source: &str) -> Option<u32> {
 /// Compiles and links the built-in terrain program and returns
 /// [program, position, color, UV, atlas tile, MVP, chunk offset, atlas sampler].
 pub fn create_terrain_program() -> Option<[i32; 8]> {
+    let contract = &super::shaders::TERRAIN_PROGRAM_CONTRACT;
+    if !super::shaders::validate_shader_program_contract(contract) {
+        return None;
+    }
     // SAFETY: this API is called by JNI only from the active Android GLES thread.
     unsafe {
-        let vertex = compile_shader(GL_VERTEX_SHADER, super::shaders::TERRAIN_VERTEX_SHADER)?;
+        let vertex = compile_shader(GL_VERTEX_SHADER, contract.vertex_source)?;
         let fragment =
-            match compile_shader(GL_FRAGMENT_SHADER, super::shaders::TERRAIN_FRAGMENT_SHADER) {
+            match compile_shader(GL_FRAGMENT_SHADER, contract.fragment_source) {
                 Some(shader) => shader,
                 None => {
                     glDeleteShader(vertex);
@@ -150,26 +169,12 @@ pub fn create_terrain_program() -> Option<[i32; 8]> {
 
         glAttachShader(program, vertex);
         glAttachShader(program, fragment);
-        glBindAttribLocation(
-            program,
-            super::shaders::TERRAIN_POSITION_ATTRIBUTE_LOCATION,
-            position_name.as_ptr().cast::<i8>(),
-        );
-        glBindAttribLocation(
-            program,
-            super::shaders::TERRAIN_COLOR_ATTRIBUTE_LOCATION,
-            color_name.as_ptr().cast::<i8>(),
-        );
-        glBindAttribLocation(
-            program,
-            super::shaders::TERRAIN_UV_ATTRIBUTE_LOCATION,
-            uv_name.as_ptr().cast::<i8>(),
-        );
-        glBindAttribLocation(
-            program,
-            super::shaders::TERRAIN_ATLAS_TILE_ATTRIBUTE_LOCATION,
-            tile_name.as_ptr().cast::<i8>(),
-        );
+        if !bind_shader_attributes(program, contract.attributes) {
+            glDeleteProgram(program);
+            glDeleteShader(vertex);
+            glDeleteShader(fragment);
+            return None;
+        }
         glLinkProgram(program);
         glDeleteShader(vertex);
         glDeleteShader(fragment);
@@ -215,11 +220,15 @@ pub fn create_terrain_program() -> Option<[i32; 8]> {
 
 /// Compiles the dedicated fixed-point dropped-item program on the active GLES thread.
 pub fn create_dropped_item_program() -> Option<[i32; 6]> {
+    let contract = &super::shaders::DROPPED_ITEM_PROGRAM_CONTRACT;
+    if !super::shaders::validate_shader_program_contract(contract) {
+        return None;
+    }
     unsafe {
-        let vertex = compile_shader(GL_VERTEX_SHADER, super::shaders::DROPPED_ITEM_VERTEX_SHADER)?;
+        let vertex = compile_shader(GL_VERTEX_SHADER, contract.vertex_source)?;
         let fragment = match compile_shader(
             GL_FRAGMENT_SHADER,
-            super::shaders::DROPPED_ITEM_FRAGMENT_SHADER,
+            contract.fragment_source,
         ) {
             Some(shader) => shader,
             None => {
@@ -240,16 +249,12 @@ pub fn create_dropped_item_program() -> Option<[i32; 6]> {
         }
         glAttachShader(program, vertex);
         glAttachShader(program, fragment);
-        glBindAttribLocation(
-            program,
-            super::shaders::TERRAIN_POSITION_ATTRIBUTE_LOCATION,
-            position_name.as_ptr().cast::<i8>(),
-        );
-        glBindAttribLocation(
-            program,
-            super::shaders::DROPPED_ITEM_UV_ATTRIBUTE_LOCATION,
-            uv_name.as_ptr().cast::<i8>(),
-        );
+        if !bind_shader_attributes(program, contract.attributes) {
+            glDeleteProgram(program);
+            glDeleteShader(vertex);
+            glDeleteShader(fragment);
+            return None;
+        }
         glLinkProgram(program);
         glDeleteShader(vertex);
         glDeleteShader(fragment);
@@ -282,14 +287,15 @@ pub fn create_dropped_item_program() -> Option<[i32; 6]> {
 
 /// Compiles the solid-color villager model program on the active GLES thread.
 pub fn create_villager_model_program() -> Option<[i32; 4]> {
+    let contract = &super::shaders::VILLAGER_PROGRAM_CONTRACT;
+    if !super::shaders::validate_shader_program_contract(contract) {
+        return None;
+    }
     unsafe {
-        let vertex = compile_shader(
-            GL_VERTEX_SHADER,
-            super::shaders::VILLAGER_MODEL_VERTEX_SHADER,
-        )?;
+        let vertex = compile_shader(GL_VERTEX_SHADER, contract.vertex_source)?;
         let fragment = match compile_shader(
             GL_FRAGMENT_SHADER,
-            super::shaders::VILLAGER_MODEL_FRAGMENT_SHADER,
+            contract.fragment_source,
         ) {
             Some(shader) => shader,
             None => {
@@ -308,16 +314,12 @@ pub fn create_villager_model_program() -> Option<[i32; 4]> {
         }
         glAttachShader(program, vertex);
         glAttachShader(program, fragment);
-        glBindAttribLocation(
-            program,
-            super::shaders::TERRAIN_POSITION_ATTRIBUTE_LOCATION,
-            position_name.as_ptr().cast::<i8>(),
-        );
-        glBindAttribLocation(
-            program,
-            super::shaders::TERRAIN_COLOR_ATTRIBUTE_LOCATION,
-            color_name.as_ptr().cast::<i8>(),
-        );
+        if !bind_shader_attributes(program, contract.attributes) {
+            glDeleteProgram(program);
+            glDeleteShader(vertex);
+            glDeleteShader(fragment);
+            return None;
+        }
         glLinkProgram(program);
         glDeleteShader(vertex);
         glDeleteShader(fragment);

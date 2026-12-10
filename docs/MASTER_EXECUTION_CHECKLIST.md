@@ -1475,3 +1475,11 @@ Execution cadence: implement the whole renderer/UI policy batch before running t
 - [x] Updated the Rust GLES execution path to map the Rust policy to context-bound GLES state changes.
 - [x] Added regression coverage for outline render policy and packed sentinel.
 - [ ] Validate with the next consolidated Rust and Android ABI run; visual GLES acceptance remains device-side.
+
+
+## Shader program contract increment — 2026-12-10
+- [x] Added immutable Rust contracts for terrain, dropped-item, and villager shader programs.
+- [x] Centralized fixed attribute bindings and required uniform contracts.
+- [x] Added pre-link validation for required source symbols and duplicate names/locations.
+- [x] Updated all three GLES program creation paths to consume the Rust contracts and shared attribute-binding helper.
+- [ ] Validate with the next consolidated Rust and Android ABI run.
