@@ -968,7 +968,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn terrain_v6_adds_savanna_and_taiga_without_changing_v5_biomes() {
         let v5 = TerrainGenerator::with_config_and_version(
