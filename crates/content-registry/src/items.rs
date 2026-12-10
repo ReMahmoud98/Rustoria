@@ -1004,7 +1004,8 @@ impl ItemRegistry {
         let (required_kind, required_level) = match block_key.as_str() {
             "rustoria:bedrock" => return false,
             "rustoria:stone" | "rustoria:coal_ore" => (ToolKind::Pickaxe, 0),
-            "rustoria:iron_ore" => (ToolKind::Pickaxe, 1),
+            "rustoria:iron_ore" | "rustoria:copper_ore" => (ToolKind::Pickaxe, 1),
+            "rustoria:gold_ore" => (ToolKind::Pickaxe, 2),
             _ => return true,
         };
         selected_item
