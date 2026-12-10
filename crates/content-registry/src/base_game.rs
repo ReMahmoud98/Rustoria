@@ -43,6 +43,10 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         ("leaves", "block_leaves"),
         ("coal_ore", "block_coal_ore"),
         ("iron_ore", "block_iron_ore"),
+        ("spruce_log", "block_spruce_log_side"),
+        ("spruce_leaves", "block_spruce_leaves"),
+        ("acacia_log", "block_acacia_log_side"),
+        ("acacia_leaves", "block_acacia_leaves"),
         ("planks", "block_wood_side"),
         ("stick", "block_wood_side"),
         ("raw_coal", "block_coal_ore"),
@@ -629,10 +633,10 @@ mod catalogue_tests {
         assert_eq!(content.adventure.boss_count(), 4);
         assert_eq!(content.adventure.monster_encounter_count(), 8);
         assert_eq!(content.item_browser.len(), content.items.item_count());
-        assert_eq!(content.blocks.len(), 10);
-        assert_eq!(content.materials.texture_count(), 24);
-        assert_eq!(content.materials.material_count(), 9);
-        assert_eq!(content.items.item_count(), 26);
+        assert_eq!(content.blocks.len(), 14);
+        assert_eq!(content.materials.texture_count(), 30);
+        assert_eq!(content.materials.material_count(), 13);
+        assert_eq!(content.items.item_count(), 30);
         assert_eq!(content.items.recipe_count(), 5);
         for (_, item) in content.items.items() {
             assert!(content.materials.atlas_region(&item.texture_key).is_some());
@@ -641,7 +645,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 13;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 14;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
