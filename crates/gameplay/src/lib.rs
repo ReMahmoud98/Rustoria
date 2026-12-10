@@ -19,13 +19,14 @@ pub mod survival;
 pub mod villagers;
 pub use structure_placement::{
     plan_village_region, plan_village_region_from_terrain, stamp_structure, stamp_village_plan,
-    stamp_village_plan_chunk,
-    village_plan_chunk_edits, village_plan_chunk_positions, StructureStampError,
+    stamp_village_plan_chunk, village_plan_chunk_edits, village_plan_chunk_positions,
+    StructureStampError,
     StructureStampReport, VillageBuildingPlan, VillageChunkStampReport, VillagePlacementPlan,
     VillageStampError, VillageStampReport, VillageVillagerSpawn, MAX_VILLAGE_PLAN_CHUNKS,
     MAX_VILLAGE_STAMP_EDITS,
 };
 pub mod world_access;
+pub use session::VillageChunkGenerationError;
 
 pub use dropped_items::{
     DroppedItemError, DroppedItemManager, DroppedItemSnapshot, MAX_DROPPED_ITEM_SAVE_BYTES,
@@ -47,8 +48,7 @@ pub use villagers::{
     VillagerDirective, VillagerHome, VillagerManager, VillagerMarriageStatus,
     VillagerPresentationSnapshot, VillagerRuntimeError, VillagerTickReport,
     MARRIAGE_RELATIONSHIP_THRESHOLD, MAX_PERSISTED_VILLAGE_REGIONS, MAX_VILLAGER_AGENTS,
-    MAX_VILLAGER_SAVE_BYTES,
-    VILLAGE_DAY_TICKS,
+    MAX_VILLAGER_SAVE_BYTES, VILLAGE_DAY_TICKS,
 };
 pub use world_access::{GameplayWorldAccess, GameplayWorldEditError};
 
