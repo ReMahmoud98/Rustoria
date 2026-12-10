@@ -1624,11 +1624,7 @@ mod tests {
             .nearest_villager(&entities, Vec3::default(), 0.5)
             .is_none());
         assert!(manager
-            .nearest_villager(
-                &entities,
-                Vec3::new(f32::NAN, 0.0, 0.0),
-                2.0
-            )
+            .nearest_villager(&entities, Vec3::new(f32::NAN, 0.0, 0.0), 2.0)
             .is_none());
         assert!(manager
             .nearest_villager(&entities, Vec3::default(), -1.0)
