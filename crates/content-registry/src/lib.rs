@@ -136,6 +136,13 @@ impl BlockRegistry {
             .insert_builtin("rustoria:iron_ore", Block::IRON_ORE, true, true, 0)
             .expect("builtin IDs are unique");
         registry
+            .insert_builtin("rustoria:copper_ore", Block::COPPER_ORE, true, true, 0)
+            .expect("builtin IDs are unique");
+        registry
+            .insert_builtin("rustoria:gold_ore", Block::GOLD_ORE, true, true, 0)
+            .expect("builtin IDs are unique");
+
+        registry
             .insert_builtin("rustoria:spruce_log", Block::SPRUCE_LOG, true, true, 0)
             .expect("builtin IDs are unique");
         registry
@@ -258,9 +265,11 @@ mod tests {
     }
 
     #[test]
-    fn spruce_and_acacia_blocks_keep_their_reserved_runtime_ids() {
+    fn built_in_ores_and_tree_blocks_keep_their_reserved_runtime_ids() {
         let registry = BlockRegistry::new();
         for (key, block) in [
+            ("rustoria:copper_ore", Block::COPPER_ORE),
+            ("rustoria:gold_ore", Block::GOLD_ORE),
             ("rustoria:spruce_log", Block::SPRUCE_LOG),
             ("rustoria:spruce_leaves", Block::SPRUCE_LEAVES),
             ("rustoria:acacia_log", Block::ACACIA_LOG),
@@ -275,9 +284,9 @@ mod tests {
     #[test]
     fn built_in_content_uses_explicit_stable_ids() {
         let mut registry = BlockRegistry::new();
-        let key = ContentKey::new("rustoria:copper_ore").unwrap();
+        let key = ContentKey::new("rustoria:ruby_ore").unwrap();
         registry
-            .register_builtin_block(key.clone(), Block(10), true, true, 0)
+            .register_builtin_block(key.clone(), Block(12), true, true, 0)
             .unwrap();
         assert_eq!(registry.get(&key).unwrap().runtime_id, Block(10));
         assert_eq!(registry.key_for(Block(10)), Some(&key));
@@ -311,9 +320,9 @@ mod tests {
     #[test]
     fn rejects_duplicate_keys_and_invalid_luminance() {
         let mut registry = BlockRegistry::new();
-        let key = ContentKey::new("rustoria:copper_ore").unwrap();
+        let key = ContentKey::new("rustoria:ruby_ore").unwrap();
         registry
-            .register_builtin_block(key.clone(), Block(10), true, true, 15)
+            .register_builtin_block(key.clone(), Block(12), true, true, 15)
             .unwrap();
         assert_eq!(
             registry.register_builtin_block(key, Block(11), true, true, 0),
@@ -322,7 +331,7 @@ mod tests {
         assert_eq!(
             registry.register_builtin_block(
                 ContentKey::new("rustoria:bad").unwrap(),
-                Block(12),
+                Block(13),
                 true,
                 true,
                 16
