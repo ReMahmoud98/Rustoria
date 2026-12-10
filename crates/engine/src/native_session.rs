@@ -32,7 +32,7 @@ use rustoria_world::{
 
 use crate::ui_presentation::{
     villager_activity_label, villager_profession_label, CraftingSelection, InventorySelection,
-    InventoryTap, VILLAGER_QUEST_OBJECTIVE_LABEL,
+    InventoryTap,
 };
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
@@ -1318,7 +1318,7 @@ impl NativeTerrainSession {
             rustoria_gameplay::VillagerMarriageStatus::MarriedToPlayer => "Married",
         };
         Some(format!(
-            "VILLAGER|{}|{}|{}|{}|{}|{}|{}|{}|{}",
+            "VILLAGER|{}|{}|{}|{}|{}|{}|{}|{}",
             entity_id,
             villager_profession_label(snapshot.profession),
             villager_activity_label(activity),
@@ -1329,8 +1329,7 @@ impl NativeTerrainSession {
             snapshot
                 .appearance
                 .map(pack_villager_appearance)
-                .unwrap_or(-1),
-            VILLAGER_QUEST_OBJECTIVE_LABEL
+                .unwrap_or(-1)
         ))
     }
 
