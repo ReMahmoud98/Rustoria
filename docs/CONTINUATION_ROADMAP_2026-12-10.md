@@ -45,7 +45,8 @@ This is the active execution list for the existing `main` line. It supplements t
 - [x] Terrain v8 water basins and sandy shore transitions (CI pending).
 - [ ] Add transparent/blended water and a dedicated water render pass.
 - [ ] Add bounded fluid flow/update scheduling; never simulate the whole loaded world each frame.
-- [ ] Add swimming, buoyancy, drag, underwater view/audio, and water interaction items.
+- [x] Add the first integrated swimming movement foundation: pass-through collision, reduced horizontal speed, buoyancy/gravity balance, vertical drag, and swim-up impulse in the frame-driven player controller.
+- [ ] Complete flowing-fluid simulation, underwater view/audio, water interaction items, and device visual validation.
 - [ ] Add biome-specific snow/ice, river corridors, ocean-scale basin masks, and ground materials.
 - [ ] Complete cross-chunk ownership for terrain features, structures, and village placement.
 - [ ] Add authored cave variants, underground lakes, and mineral/structure interactions.
@@ -94,3 +95,11 @@ This is the active execution list for the existing `main` line. It supplements t
 4. Never introduce a mod loader or external runtime content loader.
 5. Run one consolidated CI pass after each batch and inspect every job result.
 6. Update this roadmap and the master checklist only with verified outcomes.
+
+
+## 2026-12-10 — Water movement integration increment
+
+- [x] The primary gameplay frame controller now treats water as pass-through using `Block::is_solid`, closing a mismatch where the standalone world-player collision was correct but the live gameplay controller still treated all non-air blocks as solid.
+- [x] Added bounded AABB water occupancy detection and swim movement response (slower horizontal movement, buoyancy, vertical drag, and upward swim impulse).
+- [x] Added regression tests for water pass-through/swim impulse and vertical drag.
+- [ ] Flow simulation and transparent water rendering are not implemented by this increment.

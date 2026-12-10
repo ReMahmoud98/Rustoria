@@ -216,17 +216,31 @@ pub fn tick_player(
         right.z * strafe + forward.z * input.forward.clamp(-1.0, 1.0),
     )
     .normalized();
-    let speed = 4.3;
+    let in_water = intersects_water(world, player.position.x, player.position.y, player.position.z);
+    let speed = if in_water { 2.2 } else { 4.3 };
     player.velocity.x = movement.x * speed;
     player.velocity.z = movement.z * speed;
 
     let mut report = PlayerTick::default();
-    if input.jump_pressed && player.on_ground {
-        player.velocity.y = JUMP_SPEED;
+    if in_water {
         player.on_ground = false;
-        report.jumped = true;
+        if input.jump_pressed {
+            player.velocity.y = 3.2;
+            report.jumped = true;
+        } else {
+            // Water buoyancy offsets most gravity; drag damps vertical momentum.
+            player.velocity.y = (player.velocity.y - GRAVITY * dt * 0.22 + 2.2 * dt)
+                .clamp(-3.5, 2.5);
+            player.velocity.y *= 0.94;
+        }
+    } else {
+        if input.jump_pressed && player.on_ground {
+            player.velocity.y = JUMP_SPEED;
+            player.on_ground = false;
+            report.jumped = true;
+        }
+        player.velocity.y -= GRAVITY * dt;
     }
-    player.velocity.y -= GRAVITY * dt;
 
     // Substep each axis so a slow frame or unusually high velocity cannot
     // tunnel through a one-block wall. Missing chunks are treated as solid
@@ -277,6 +291,25 @@ pub fn tick_player(
     report
 }
 
+fn intersects_water(world: &World, x: f32, feet_y: f32, z: f32) -> bool {
+    let min_x = (x - PLAYER_WIDTH * 0.5).floor() as i32;
+    let max_x = (x + PLAYER_WIDTH * 0.5 - 0.001).floor() as i32;
+    let min_y = feet_y.floor() as i32;
+    let max_y = (feet_y + PLAYER_HEIGHT - 0.001).floor() as i32;
+    let min_z = (z - PLAYER_WIDTH * 0.5).floor() as i32;
+    let max_z = (z + PLAYER_WIDTH * 0.5 - 0.001).floor() as i32;
+    for bx in min_x..=max_x {
+        for by in min_y..=max_y {
+            for bz in min_z..=max_z {
+                if by >= 0 && world.get_block(bx, by as usize, bz) == Some(Block::WATER) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
 fn collides(world: &World, x: f32, feet_y: f32, z: f32) -> bool {
     let min_x = (x - PLAYER_WIDTH * 0.5).floor() as i32;
     // A player face exactly touching a voxel face is not an overlap.
@@ -292,7 +325,7 @@ fn collides(world: &World, x: f32, feet_y: f32, z: f32) -> bool {
                     || by >= CHUNK_HEIGHT as i32
                     || world
                         .get_block(bx, by as usize, bz)
-                        .map_or(true, |block| !block.is_air())
+                        .map_or(true, Block::is_solid)
                 {
                     return true;
                 }
@@ -612,4 +645,45 @@ mod tests {
             .jumped
         );
     }
+    #[test]
+    fn water_is_passable_and_jump_applies_a_swim_impulse() {
+        let mut world = flat_world();
+        let chunk = world.get_chunk_mut(ChunkPosition::default()).unwrap();
+        for y in 1..=3 {
+            chunk.set(2, y, 2, Block::WATER);
+        }
+        let mut player = PlayerState::spawn(Vec3::new(2.5, 1.0, 2.5));
+        let result = tick_player(
+            &mut player,
+            PlayerInput {
+                jump_pressed: true,
+                ..PlayerInput::default()
+            },
+            &world,
+            1.0 / 60.0,
+        );
+        assert!(result.jumped);
+        assert!(player.position.y > 1.0);
+        assert!(player.velocity.y > 0.0);
+    }
+
+    #[test]
+    fn water_drag_reduces_downward_velocity_without_solid_collision() {
+        let mut world = flat_world();
+        let chunk = world.get_chunk_mut(ChunkPosition::default()).unwrap();
+        for y in 2..=3 {
+            chunk.set(2, y, 2, Block::WATER);
+        }
+        let mut player = PlayerState::spawn(Vec3::new(2.5, 2.0, 2.5));
+        player.velocity.y = -4.0;
+        tick_player(
+            &mut player,
+            PlayerInput::default(),
+            &world,
+            1.0 / 60.0,
+        );
+        assert!(player.velocity.y > -4.0);
+        assert!(player.position.y > 1.9);
+    }
+
 }

@@ -2014,3 +2014,12 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [ ] Transparent blended water, flowing-fluid simulation, swimming/buoyancy, buckets, underwater fog/audio, and physical-device visual validation remain future increments.
 
 - [x] Water-aware structure and village site selection rejects terrain v8 waterline/shore samples while preserving v7 world placement.
+
+
+## 2026-12-10 — Water movement integration increment
+
+- [x] Corrected the primary gameplay controller's voxel collision predicate to use the world's solid-block contract, so generated water is passable in the actual frame-driven player path.
+- [x] Added bounded water-volume detection against the player's current AABB; the scan is limited to the player's occupied voxels.
+- [x] Added reduced horizontal movement speed, buoyancy/gravity balance, vertical drag, and a swim-up impulse while the player occupies water.
+- [x] Added regression tests for water pass-through, swim impulse, and downward-velocity damping.
+- [ ] Flowing-fluid simulation, alpha-blended water rendering, underwater effects/audio, water items, and physical-device validation remain open.

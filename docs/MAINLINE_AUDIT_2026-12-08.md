@@ -789,3 +789,11 @@ The latest validation checkpoint passed Rust formatting, workspace checking, Cli
 
 - CI run `48594645241` on final formatting/catalogue-corrected commit `b4a553ca7d78d836cb2350f21b84f18bc46684a8` completed successfully: Rust formatting, workspace, Clippy, Rust tests, Android JVM/storage tests, DocumentsProvider compilation, ARMv7/x86_64 native builds, and JNI/ELF verification all passed. The Android smoke APK job was skipped by workflow configuration.
 - Follow-up integration: terrain v8 structure and village site planners now reject sampled waterline/shore regions; v7 sites retain legacy suitability.
+
+
+## Water movement follow-up — 2026-12-10
+
+- The frame-driven `gameplay::tick_player` path now uses `Block::is_solid` for collision, ensuring water is non-solid in the actual player controller (not only in the lower-level world/player implementation).
+- Added bounded player-AABB water occupancy detection, swimming speed, buoyancy/gravity balance, vertical drag, and swim-up input response.
+- Regression tests cover water pass-through, swim impulse, and downward velocity damping.
+- This is a movement foundation only. Flow simulation, transparent/blended rendering, underwater view/audio, water items, and on-device visual acceptance remain open.
