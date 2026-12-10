@@ -1357,11 +1357,15 @@ mod village_plan_tests {
                 },
             )
             .unwrap();
-            let edits = village_plan_chunk_edits(&plan, ChunkPosition { x: 0, z: 0 }).unwrap();
+            let all_edits: Vec<_> = village_plan_chunk_positions(&plan)
+                .unwrap()
+                .into_iter()
+                .flat_map(|position| village_plan_chunk_edits(&plan, position).unwrap())
+                .collect();
             let first = &plan.buildings[0];
-            assert!(edits.contains(&(first.origin_x as i32, 64, first.origin_z as i32, wall)));
-            assert!(edits.contains(&(first.origin_x as i32, 68, first.origin_z as i32, roof)));
-            assert!(edits
+            assert!(all_edits.contains(&(first.origin_x as i32, 64, first.origin_z as i32, wall)));
+            assert!(all_edits.contains(&(first.origin_x as i32, 68, first.origin_z as i32, roof)));
+            assert!(all_edits
                 .iter()
                 .any(|(_, y, _, block)| *y == 64 && *block == path));
         }
