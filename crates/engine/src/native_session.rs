@@ -15,6 +15,9 @@ use rustoria_gameplay::controls::{
     HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
 };
 use rustoria_gameplay::inventory::INVENTORY_SLOTS;
+use rustoria_gameplay::structure_placement::{
+    plan_village_region_from_terrain, VillagePlacementPlan, VillageStampError,
+};
 use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::{
     GameFrameInput, GameFrameReport, GameplayController, SurvivalSnapshot, SurvivalState, Vec3,
@@ -23,7 +26,7 @@ use rustoria_world::{
     commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
     GenerationWorldStorage, PlayerMovementInput, PlayerMovementOutcome, SaveFinishOutcome, SaveJob,
     SaveQueueError, SaveReason, SaveRequestOutcome, SnapshotCommitError, StreamingConfig,
-    TerrainConfigError, WorldManifest, WorldMetadata, WorldSaveKey, WorldSaveQueue,
+    TerrainConfigError, TerrainGenerator, WorldManifest, WorldMetadata, WorldSaveKey, WorldSaveQueue,
     WorldSaveSnapshot, WorldSession, WorldSessionError, WorldSnapshot,
 };
 
@@ -96,6 +99,8 @@ pub struct NativeTerrainSession {
     hud_actions: HudActionState,
     inventory_selection: InventorySelection,
     crafting_selection: CraftingSelection,
+    active_village_region: Option<(i64, i64)>,
+    active_village_plan: Option<VillagePlacementPlan>,
 }
 
 /// Immutable gameplay snapshot captured on the native owner thread and committed by a worker.
@@ -276,6 +281,8 @@ impl NativeTerrainSession {
             hud_actions: HudActionState::default(),
             inventory_selection: InventorySelection::default(),
             crafting_selection: CraftingSelection::default(),
+            active_village_region: None,
+            active_village_plan: None,
         }
     }
 
@@ -657,6 +664,111 @@ impl NativeTerrainSession {
             .step_player_movement(input, delta_seconds)
     }
 
+    /// Processes a tiny bounded batch of the current 128x128 village region.
+    /// Only already-resident, editable chunks are stamped; missing chunks are
+    /// picked up on later frames without forcing extra residency or allocations.
+    fn tick_village_generation(&mut self) -> bool {
+        let player = self.gameplay.session().player().position;
+        if !player.x.is_finite()
+            || !player.z.is_finite()
+            || player.x.abs() > 30_000_000.0
+            || player.z.abs() > 30_000_000.0
+        {
+            return false;
+        }
+        let region = (
+            (player.x.floor() as i64).div_euclid(128),
+            (player.z.floor() as i64).div_euclid(128),
+        );
+        if self.active_village_region != Some(region) {
+            self.active_village_region = Some(region);
+            self.active_village_plan = TerrainGenerator::with_config_and_version(
+                self.metadata.seed,
+                self.metadata.terrain_config,
+                self.metadata.terrain_algorithm_version,
+            )
+            .ok()
+            .and_then(|terrain| {
+                plan_village_region_from_terrain(
+                    &self.content.villages,
+                    &terrain,
+                    region.0,
+                    region.1,
+                )
+            });
+        }
+        let Some(plan) = self.active_village_plan.clone() else {
+            return false;
+        };
+        if self
+            .gameplay
+            .session()
+            .village_region_population_spawned(region.0, region.1)
+        {
+            return false;
+        }
+
+        let pending = match self
+            .gameplay
+            .session()
+            .pending_village_chunk_stamps(&plan, 64)
+        {
+            Ok(pending) => pending,
+            Err(_) => {
+                self.active_village_plan = None;
+                return false;
+            }
+        };
+        let mut progress_changed = false;
+        let mut stamped_this_frame = 0_u8;
+        for position in pending {
+            if stamped_this_frame >= 2 {
+                break;
+            }
+            if self.runtime.world().get_chunk(position).is_none() {
+                continue;
+            }
+            match self.gameplay.session_mut().stamp_village_chunk_in_world(
+                &mut self.runtime,
+                &plan,
+                position,
+            ) {
+                Ok(_) => {
+                    progress_changed = true;
+                    stamped_this_frame += 1;
+                }
+                Err(rustoria_gameplay::VillageChunkGenerationError::Stamp(
+                    VillageStampError::SiteObstructed
+                    | VillageStampError::InvalidPlan
+                    | VillageStampError::TooManyEdits,
+                ))
+                | Err(rustoria_gameplay::VillageChunkGenerationError::Progress(_)) => {
+                    self.active_village_plan = None;
+                    return progress_changed;
+                }
+                Err(_) => {}
+            }
+        }
+
+        if self
+            .gameplay
+            .session()
+            .village_region_stamp_complete(region.0, region.1)
+            && !self
+                .gameplay
+                .session()
+                .village_region_population_spawned(region.0, region.1)
+            && self
+                .gameplay
+                .session_mut()
+                .spawn_village_population(&self.content.villages, &plan)
+                .is_ok()
+        {
+            progress_changed = true;
+        }
+        progress_changed
+    }
+
     /// Advances Rust-owned player simulation and interactions against the same
     /// streamed world used by terrain rendering.
     pub fn gameplay_frame(
@@ -678,6 +790,9 @@ impl NativeTerrainSession {
             &self.content.blocks,
             &self.content.items,
         );
+        if self.tick_village_generation() {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
         // Fixed-step ticks capture pose/survival changes; interaction and hotbar
         // comparisons capture persistent UI actions while simulation is paused.
         if report.tick_number != self.last_gameplay_tick
