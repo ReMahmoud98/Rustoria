@@ -62,7 +62,7 @@ pub const HUD_STYLE_METRICS: [i32; 24] = [
     0xFFF3F7FC_u32 as i32,   // primary text
     0xFFEFF5FA_u32 as i32,   // heading text
     0xFFE0E8F0_u32 as i32,   // telemetry text
-    0xFFAA182435_u32 as i32, // control fill
+    0xAA182435_u32 as i32, // control fill
     0xFF71859A_u32 as i32,   // panel/control border
     0xFF8A5A24_u32 as i32,   // inventory selection fill
     0xFFFFE0A3_u32 as i32,   // inventory selection border
