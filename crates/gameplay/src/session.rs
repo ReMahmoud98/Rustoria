@@ -500,6 +500,16 @@ impl GameSession {
         self.villagers.presentation_snapshots(&self.entities)
     }
 
+    /// Resolves the closest registered villager from an authoritative world-space origin.
+    pub fn nearest_villager(
+        &self,
+        origin: Vec3,
+        max_distance: f32,
+    ) -> Option<crate::villagers::VillagerPresentationSnapshot> {
+        self.villagers
+            .nearest_villager(&self.entities, origin, max_distance)
+    }
+
     pub fn villager_appearance(
         &self,
         id: EntityId,
