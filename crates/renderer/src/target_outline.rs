@@ -70,8 +70,7 @@ pub fn build_target_outline(block_x: i32, block_y: i32, block_z: i32) -> Option<
             ..offset + crate::PACKED_COLOR_OFFSET + TARGET_OUTLINE_COLOR.len()]
             .copy_from_slice(&TARGET_OUTLINE_COLOR);
         // 255 is the terrain shader's explicit untextured sentinel.
-        vertices[offset + crate::PACKED_ATLAS_TILE_OFFSET] =
-            TARGET_OUTLINE_ATLAS_TILE_SENTINEL;
+        vertices[offset + crate::PACKED_ATLAS_TILE_OFFSET] = TARGET_OUTLINE_ATLAS_TILE_SENTINEL;
     }
 
     Some(TargetOutline {
@@ -134,7 +133,10 @@ mod tests {
         assert!(TARGET_OUTLINE_LINE_WIDTH.is_finite());
         assert!((0.5..=8.0).contains(&TARGET_OUTLINE_LINE_WIDTH));
         assert_eq!(TARGET_OUTLINE_ATLAS_TILE_SENTINEL, u8::MAX);
-        assert_eq!(TARGET_OUTLINE_DEPTH_POLICY, TargetOutlineDepthPolicy::LessOrEqual);
+        assert_eq!(
+            TARGET_OUTLINE_DEPTH_POLICY,
+            TargetOutlineDepthPolicy::LessOrEqual
+        );
         assert!(TARGET_OUTLINE_RESTORE_DEPTH_LESS);
     }
 

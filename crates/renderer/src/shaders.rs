@@ -91,12 +91,16 @@ pub fn validate_shader_program_contract(contract: &ShaderProgramContract) -> boo
             return false;
         }
     }
-    contract.uniforms.iter().enumerate().all(|(index, uniform)| {
-        !uniform.is_empty()
-            && (contract.vertex_source.contains(uniform)
-                || contract.fragment_source.contains(uniform))
-            && !contract.uniforms[index + 1..].contains(uniform)
-    })
+    contract
+        .uniforms
+        .iter()
+        .enumerate()
+        .all(|(index, uniform)| {
+            !uniform.is_empty()
+                && (contract.vertex_source.contains(uniform)
+                    || contract.fragment_source.contains(uniform))
+                && !contract.uniforms[index + 1..].contains(uniform)
+        })
 }
 
 /// Built-in solid-color villager model shader with interleaved float position and RGBA8 color.
@@ -229,7 +233,10 @@ mod tests {
             &VILLAGER_PROGRAM_CONTRACT,
         ] {
             assert!(validate_shader_program_contract(contract));
-            assert!(contract.attributes.iter().all(|binding| binding.location < 8));
+            assert!(contract
+                .attributes
+                .iter()
+                .all(|binding| binding.location < 8));
         }
         assert_eq!(TERRAIN_PROGRAM_CONTRACT.attributes.len(), 4);
         assert_eq!(DROPPED_ITEM_PROGRAM_CONTRACT.attributes.len(), 2);
@@ -242,8 +249,14 @@ mod tests {
             vertex_source: "attribute vec3 a; attribute vec3 b;",
             fragment_source: "void main() {}",
             attributes: &[
-                ShaderAttributeBinding { name: "a", location: 0 },
-                ShaderAttributeBinding { name: "b", location: 0 },
+                ShaderAttributeBinding {
+                    name: "a",
+                    location: 0,
+                },
+                ShaderAttributeBinding {
+                    name: "b",
+                    location: 0,
+                },
             ],
             uniforms: &["uMissing"],
         };

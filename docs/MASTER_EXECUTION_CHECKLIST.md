@@ -1498,3 +1498,10 @@ Execution cadence: implement the whole renderer/UI policy batch before running t
 - [x] Android now consumes Rust-owned category and paging labels rather than embedding those strings in the view adapter.
 - [x] Expanded JNI label-array validation to the exact 17-entry Rust contract.
 - [ ] Validate the full batch; no test result is claimed until CI completes.
+
+
+### Consolidated renderer/HUD batch — follow-up fixes
+- [x] Resolved the Rust HUD static-label count mismatch found by Android ABI compilation; the item-browser adapter now receives all 17 declared labels.
+- [x] Corrected the formatting changes reported by rustfmt in the shader-contract and target-outline modules.
+- [x] Restored the intended newline escapes in static HUD text.
+- [ ] Re-run CI on the latest main commit and verify all Rust, JVM, Android ABI, and JNI/ELF jobs.
