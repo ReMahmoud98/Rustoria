@@ -795,7 +795,7 @@ mod village_plan_tests {
     fn terrain_aware_village_planning_uses_saved_biome_and_stable_surface_height() {
         let registry = base_game_village_registry();
         let terrain = TerrainGenerator::with_config(
-            0xC0FF_EE,
+            0x00C0_FFEE,
             rustoria_world::TerrainConfig {
                 base_height: 64,
                 amplitude: 0,
@@ -1009,7 +1009,7 @@ mod village_plan_tests {
         let registry = base_game_village_registry();
         let plan = plan_village_region(
             &registry,
-            0xA11_CE55,
+            0x0A11_CE55,
             0,
             0,
             VillageBiome::Plains,
