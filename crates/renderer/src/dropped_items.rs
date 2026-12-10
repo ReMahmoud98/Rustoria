@@ -506,6 +506,8 @@ mod tests {
             count: 1,
             position: [2.5, 8.0, 1.25],
             age_ticks: 0,
+            yaw: 0.0,
+            pitch: 0.0,
         };
         let batch = build_dropped_item_render_batch_with_uvs(&[item], &identity(), &[]).unwrap();
         assert_eq!(batch.stats.invalid, 1);
@@ -520,6 +522,8 @@ mod tests {
             count: 1,
             position: [200.0, 20.0, 200.0],
             age_ticks: 0,
+            yaw: 0.0,
+            pitch: 0.0,
         }];
         let batch = build_dropped_item_render_batch(&items, &identity()).unwrap();
         assert_eq!(batch.stats.culled, 1);
