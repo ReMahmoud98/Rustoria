@@ -67,7 +67,7 @@ pub struct ProjectileSnapshot {
     pub owner: Option<EntityId>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 struct Projectile {
     id: ProjectileId,
     position: Vec3,
