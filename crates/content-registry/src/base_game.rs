@@ -293,6 +293,30 @@ mod tests {
                 .map(ContentKey::as_str),
             Some("rustoria:raw_iron")
         );
+        assert_eq!(
+            registry
+                .drop_for_block(&key("copper_ore"))
+                .map(ContentKey::as_str),
+            Some("rustoria:raw_copper")
+        );
+        assert_eq!(
+            registry
+                .drop_for_block(&key("gold_ore"))
+                .map(ContentKey::as_str),
+            Some("rustoria:raw_gold")
+        );
+        assert!(registry.can_harvest_block(
+            &key("copper_ore"),
+            Some(&key("stone_pickaxe"))
+        ));
+        assert!(!registry.can_harvest_block(
+            &key("gold_ore"),
+            Some(&key("stone_pickaxe"))
+        ));
+        assert!(registry.can_harvest_block(
+            &key("gold_ore"),
+            Some(&key("iron_pickaxe"))
+        ));
         assert!(registry.item(&key("raw_coal")).unwrap().block_key.is_none());
         assert!(registry.item(&key("raw_iron")).unwrap().block_key.is_none());
         assert_eq!(
@@ -567,7 +591,7 @@ mod catalogue_tests {
         }
         assert_eq!(content.item_atlas_region(0), None);
         assert!(content.item_atlas_region(27).is_some());
-        assert_eq!(content.item_atlas_region(31), None);
+        assert_eq!(content.item_atlas_region(35), None);
     }
 
     fn stable_key_texture_key(item_key: &str) -> &'static str {
