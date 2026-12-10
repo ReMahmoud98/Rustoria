@@ -373,3 +373,9 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Android creates native views, translates dp to pixels, receives MotionEvent/DragEvent callbacks, and forwards bounded values through JNI. It must not introduce parallel gameplay layout, theme, typography, or gesture-policy constants.
 - The HUD theme contract is `crates/engine/src/ui_presentation.rs::HUD_STYLE_METRICS`; Android consumes it through `nativeHudStyleMetrics`.
 - This boundary does not claim that Android view construction has moved into Rust; platform-native view creation remains Android-owned.
+
+
+## Target-outline policy ownership — 2026-12-10
+- Rust owns target-outline RGB, atlas sentinel, line width, depth comparison policy, and post-draw depth restoration policy in `crates/renderer/src/target_outline.rs`.
+- Outline vertices write atlas sentinel 255 into the shared packed 10-byte vertex record; this agrees with the terrain fragment shader's untextured branch and does not depend solely on a disabled vertex attribute's constant value.
+- GLES remains a context-bound execution adapter. It maps the Rust depth-policy enum to GLES constants and executes the planned line draw; it does not select visual or depth policy.

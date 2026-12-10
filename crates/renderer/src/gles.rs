@@ -690,14 +690,20 @@ pub fn draw_terrain_commands(
                         outline.chunk_x as f32,
                         outline.chunk_z as f32,
                     );
-                    glLineWidth(super::shaders::TARGET_OUTLINE_LINE_WIDTH);
-                    glDepthFunc(GL_LEQUAL);
+                    glLineWidth(crate::target_outline::TARGET_OUTLINE_LINE_WIDTH);
+                    match crate::target_outline::TARGET_OUTLINE_DEPTH_POLICY {
+                        crate::target_outline::TargetOutlineDepthPolicy::LessOrEqual => {
+                            glDepthFunc(GL_LEQUAL);
+                        }
+                    }
                     glDrawArrays(
                         GL_LINES,
                         0,
                         crate::target_outline::TARGET_OUTLINE_VERTEX_COUNT as i32,
                     );
-                    glDepthFunc(GL_LESS);
+                    if crate::target_outline::TARGET_OUTLINE_RESTORE_DEPTH_LESS {
+                        glDepthFunc(GL_LESS);
+                    }
                     draw_calls += 1;
                 }
             }

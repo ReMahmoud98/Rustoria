@@ -7,6 +7,18 @@ pub const TARGET_OUTLINE_VERTEX_COUNT: usize = 24;
 pub const TARGET_OUTLINE_VERTEX_STRIDE: usize = crate::PACKED_VERTEX_STRIDE;
 pub const TARGET_OUTLINE_BYTES: usize = TARGET_OUTLINE_VERTEX_COUNT * TARGET_OUTLINE_VERTEX_STRIDE;
 pub const WORLD_HEIGHT: i32 = 256;
+pub const TARGET_OUTLINE_COLOR: [u8; 3] = [255, 240, 32];
+pub const TARGET_OUTLINE_ATLAS_TILE_SENTINEL: u8 = 255;
+pub const TARGET_OUTLINE_LINE_WIDTH: f32 = 2.0;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TargetOutlineDepthPolicy {
+    LessOrEqual,
+}
+
+pub const TARGET_OUTLINE_DEPTH_POLICY: TargetOutlineDepthPolicy =
+    TargetOutlineDepthPolicy::LessOrEqual;
+pub const TARGET_OUTLINE_RESTORE_DEPTH_LESS: bool = true;
 
 const CORNERS: [[u16; 3]; 8] = [
     [0, 0, 0],
@@ -54,11 +66,12 @@ pub fn build_target_outline(block_x: i32, block_y: i32, block_z: i32) -> Option<
             let start = offset + crate::PACKED_POSITION_OFFSET + axis * 2;
             vertices[start..start + 2].copy_from_slice(&value.to_ne_bytes());
         }
-        vertices[offset + crate::PACKED_COLOR_OFFSET] = 255;
-        vertices[offset + crate::PACKED_COLOR_OFFSET + 1] = 240;
-        vertices[offset + crate::PACKED_COLOR_OFFSET + 2] = 32;
-        // The final byte is explicit padding in the shared packed vertex stride.
-        vertices[offset + crate::PACKED_PADDING_OFFSET] = 0;
+        vertices[offset + crate::PACKED_COLOR_OFFSET
+            ..offset + crate::PACKED_COLOR_OFFSET + TARGET_OUTLINE_COLOR.len()]
+            .copy_from_slice(&TARGET_OUTLINE_COLOR);
+        // 255 is the terrain shader's explicit untextured sentinel.
+        vertices[offset + crate::PACKED_ATLAS_TILE_OFFSET] =
+            TARGET_OUTLINE_ATLAS_TILE_SENTINEL;
     }
 
     Some(TargetOutline {
@@ -89,8 +102,11 @@ mod tests {
             ],
             [3, 42, 7]
         );
-        assert_eq!(&outline.vertices[6..9], &[255, 240, 32]);
-        assert_eq!(outline.vertices[9], 0);
+        assert_eq!(&outline.vertices[6..9], &TARGET_OUTLINE_COLOR);
+        assert_eq!(
+            outline.vertices[crate::PACKED_ATLAS_TILE_OFFSET],
+            TARGET_OUTLINE_ATLAS_TILE_SENTINEL
+        );
     }
 
     #[test]
@@ -111,6 +127,15 @@ mod tests {
         let outline = build_target_outline(15, 255, 15).unwrap();
         assert_eq!(read_u16(&outline.vertices, 2), 255);
         assert_eq!(read_u16(&outline.vertices, 32), 256);
+    }
+
+    #[test]
+    fn outline_render_policy_is_bounded_and_uses_the_untextured_sentinel() {
+        assert!(TARGET_OUTLINE_LINE_WIDTH.is_finite());
+        assert!((0.5..=8.0).contains(&TARGET_OUTLINE_LINE_WIDTH));
+        assert_eq!(TARGET_OUTLINE_ATLAS_TILE_SENTINEL, u8::MAX);
+        assert_eq!(TARGET_OUTLINE_DEPTH_POLICY, TargetOutlineDepthPolicy::LessOrEqual);
+        assert!(TARGET_OUTLINE_RESTORE_DEPTH_LESS);
     }
 
     #[test]

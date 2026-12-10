@@ -41,9 +41,6 @@ void main() {
 }
 "#;
 
-/// Built-in target outline raster policy; GLES state is restored after drawing.
-pub const TARGET_OUTLINE_LINE_WIDTH: f32 = 2.0;
-
 /// Vertex shader for packed voxel chunk vertices.
 pub const TERRAIN_VERTEX_SHADER: &str = r#"
 attribute vec3 aPosition;
@@ -162,7 +159,6 @@ mod tests {
             TERRAIN_POSITION_ATTRIBUTE_LOCATION,
             TERRAIN_COLOR_ATTRIBUTE_LOCATION,
         );
-        assert_valid_outline_width(TARGET_OUTLINE_LINE_WIDTH);
         assert!(fragment.contains("precision mediump float"));
         assert!(fragment.contains("gl_FragColor"));
         assert!(fragment.contains("varying vec3 vColor"));

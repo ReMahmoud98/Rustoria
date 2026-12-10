@@ -1467,3 +1467,11 @@ Execution cadence: implement the whole renderer/UI policy batch before running t
 ### Validation follow-up — 2026-12-10
 - [x] Corrected the HUD ARGB literal width/type and aligned the Rust style table with rustfmt after CI identified the exact issues.
 - [ ] Await the consolidated CI run on the corrected mainline head; earlier failed runs are not evidence of success.
+
+
+## Target outline policy increment — 2026-12-10
+- [x] Centralized outline color, atlas sentinel, line width, depth comparison, and depth restoration policy in the existing Rust target-outline module.
+- [x] Packed the explicit untextured sentinel into each outline vertex, matching the terrain shader contract.
+- [x] Updated the Rust GLES execution path to map the Rust policy to context-bound GLES state changes.
+- [x] Added regression coverage for outline render policy and packed sentinel.
+- [ ] Validate with the next consolidated Rust and Android ABI run; visual GLES acceptance remains device-side.
