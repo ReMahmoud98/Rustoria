@@ -1782,7 +1782,8 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Successful firing advances the gameplay save revision. Overlay state blocks the action, invalid selections and unsupported items fail closed, and projectile capacity/velocity checks remain in the existing gameplay manager.
 - [x] Arrow, snowball, and egg snapshots are merged into the existing bounded atlas-backed dropped-item render feed. Projectile simulation remains gameplay-owned; the current visual representation reuses the small item-cube batch and does not yet orient arrows along velocity.
 - [ ] Full archetype-specific projectile geometry, fire/impact audio, cooldowns, and physical-device visual acceptance remain follow-up work.
-- [ ] Run the complete batch CI matrix after the accumulated gameplay/renderer changes; no validation result is claimed before that run.
+- [x] CI run [48545508555](https://github.com/ReMahmoud98/Rustoria/actions/runs/48545508555) passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks on code commit dc3689164941e6c5ad532e75ffaaae247f3e5a6e.
+- [ ] Android smoke APK packaging was skipped. Emulator GLES execution, projectile visual orientation, and physical-device acceptance remain unverified.
 
 ## Registry-driven creature AI and natural spawn policy — 2026-12-10
 
@@ -1791,7 +1792,8 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] EntityManager now consumes registry AI parameters for registered spawns and fixed-step chase/flee/attack/despawn behavior. Save restoration reapplies the current built-in registry definition after decoding stable entity state.
 - [x] Added a registry-weighted natural-spawn entry point and a GameSession adapter. The existing legacy spawn API remains available for compatibility; call-site migration to the registry-aware path is still required.
 - [ ] Per-species behavior trees, ranged attacks, target selection between player/villager/creatures, biome/time spawn tables, and physical-device acceptance remain follow-up work.
-- [ ] Validate the accumulated projectile and AI batches together; no CI result is claimed before the new head completes all jobs.
+- [x] CI run [48545508555](https://github.com/ReMahmoud98/Rustoria/actions/runs/48545508555) passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks on code commit dc3689164941e6c5ad532e75ffaaae247f3e5a6e.
+- [ ] Android smoke APK packaging was skipped. Emulator GLES execution, projectile visual orientation, and physical-device acceptance remain unverified.
 
 ## Registry-driven creature AI and natural spawn policy — 2026-12-10
 
@@ -1801,5 +1803,12 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added a registry-weighted natural-spawn entry point and GameSession adapter. The previous EntityKind-based spawn method remains for compatibility; generation call-site migration is still outstanding.
 - [x] Bumped the base content fingerprint schema to 13 and included AI policy fields so saved-world content identity tracks gameplay policy changes.
 - [ ] Per-species behavior trees, ranged attacks, target selection among players/villagers/creatures, biome/time spawn tables, and device acceptance remain follow-up work.
-- [ ] Validate the accumulated projectile and AI batches together; no CI result is claimed before the new head completes all jobs.
+- [x] CI run [48545508555](https://github.com/ReMahmoud98/Rustoria/actions/runs/48545508555) passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks on code commit dc3689164941e6c5ad532e75ffaaae247f3e5a6e.
+- [ ] Android smoke APK packaging was skipped. Emulator GLES execution, projectile visual orientation, and physical-device acceptance remain unverified.
 
+
+
+## Combined projectile + creature AI validation checkpoint — 2026-12-10
+
+- [x] CI run [48545508555](https://github.com/ReMahmoud98/Rustoria/actions/runs/48545508555) passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks on code commit dc3689164941e6c5ad532e75ffaaae247f3e5a6e.
+- [ ] Android smoke APK packaging was skipped. Emulator GLES execution, projectile visual orientation, and physical-device acceptance remain unverified.
