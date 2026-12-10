@@ -444,6 +444,60 @@ pub fn village_plan_chunk_edits(
     Ok(edits.into_iter().map(|((x, y, z), block)| (x, y, z, block)).collect())
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct VillageChunkStampReport {
+    pub chunk: ChunkPosition,
+    pub changed_blocks: usize,
+    pub unchanged_blocks: usize,
+}
+
+/// Atomically stamps only one resident chunk from a deterministic village plan.
+/// This is the streaming entry point: neighboring chunks need not be loaded.
+pub fn stamp_village_plan_chunk(
+    world: &mut impl GameplayWorldAccess,
+    plan: &VillagePlacementPlan,
+    position: ChunkPosition,
+) -> Result<VillageChunkStampReport, VillageStampError> {
+    let positions = village_plan_chunk_positions(plan).ok_or(VillageStampError::InvalidPlan)?;
+    if !positions.contains(&position) {
+        return Err(VillageStampError::InvalidPlan);
+    }
+    let edits = village_plan_chunk_edits(plan, position)?;
+    let mut prepared = Vec::with_capacity(edits.len());
+    for (x, y, z, block) in edits {
+        let previous = world.world().get_block(x, y, z).ok_or(
+            VillageStampError::MissingChunk { position },
+        )?;
+        if y > plan.ground_y as usize && !previous.is_air() && previous != block {
+            return Err(VillageStampError::SiteObstructed);
+        }
+        prepared.push((x, y, z, block, previous));
+    }
+    let mut applied = Vec::with_capacity(prepared.len());
+    let mut report = VillageChunkStampReport {
+        chunk: position,
+        ..VillageChunkStampReport::default()
+    };
+    for (x, y, z, block, previous) in prepared {
+        match world.edit_block(x, y, z, block) {
+            Ok(BlockEditOutcome::Changed { .. }) => {
+                applied.push((x, y, z, previous));
+                report.changed_blocks += 1;
+            }
+            Ok(BlockEditOutcome::Unchanged { .. }) => report.unchanged_blocks += 1,
+            Err(error) => {
+                for (rollback_x, rollback_y, rollback_z, rollback_block) in
+                    applied.into_iter().rev()
+                {
+                    let _ = world.edit_block(rollback_x, rollback_y, rollback_z, rollback_block);
+                }
+                return Err(VillageStampError::Edit(error));
+            }
+        }
+    }
+    Ok(report)
+}
+
 /// Stamps a deterministic low-poly village shell into already-loaded chunks.
 /// All target blocks are preflighted before the first edit; edit failures roll
 /// back prior changes in reverse order.
