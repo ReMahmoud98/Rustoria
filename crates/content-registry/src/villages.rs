@@ -273,14 +273,7 @@ pub fn base_game_village_registry() -> VillageRegistry {
         (Mason, "stonecutter", "Mason", 5),
     ] {
         let mut interactions = social.clone();
-        interactions.extend([
-            Trade,
-            Work,
-            AcceptQuest,
-            Celebrate,
-            Hire,
-            Dismiss,
-        ]);
+        interactions.extend([Trade, Work, AcceptQuest, Celebrate, Hire, Dismiss]);
         registry
             .register_profession(ProfessionDefinition {
                 profession,
