@@ -414,6 +414,7 @@ pub fn village_plan_chunk_edits(
     {
         return Err(VillageStampError::InvalidPlan);
     }
+    let (wall_block, roof_block, path_block) = village_material_palette(plan.biome);
     let mut edits = BTreeMap::new();
     let ground = i64::from(plan.ground_y);
     let gather_x = plan.origin_x + 64;
@@ -427,12 +428,12 @@ pub fn village_plan_chunk_edits(
         let x_start = gather_x.min(center_x);
         let x_end = gather_x.max(center_x);
         for x in x_start..=x_end {
-            push_village_chunk_edit(&mut edits, position, x, ground, gather_z, Block::DIRT)?;
+            push_village_chunk_edit(&mut edits, position, x, ground, gather_z, path_block)?;
         }
         let z_start = gather_z.min(center_z);
         let z_end = gather_z.max(center_z);
         for z in z_start..=z_end {
-            push_village_chunk_edit(&mut edits, position, center_x, ground, z, Block::DIRT)?;
+            push_village_chunk_edit(&mut edits, position, center_x, ground, z, path_block)?;
         }
     }
 
@@ -442,8 +443,8 @@ pub fn village_plan_chunk_edits(
         let center_x = building.origin_x + i64::from(building.width) / 2;
         for x in building.origin_x..=x_end {
             for z in building.origin_z..=z_end {
-                push_village_chunk_edit(&mut edits, position, x, ground, z, Block::OAK_LOG)?;
-                push_village_chunk_edit(&mut edits, position, x, ground + 4, z, Block::STONE)?;
+                push_village_chunk_edit(&mut edits, position, x, ground, z, wall_block)?;
+                push_village_chunk_edit(&mut edits, position, x, ground + 4, z, roof_block)?;
             }
         }
         for y in ground + 1..=ground + 3 {
@@ -457,9 +458,9 @@ pub fn village_plan_chunk_edits(
                         x,
                         y,
                         building.origin_z,
-                        Block::OAK_LOG,
+                        wall_block,
                     )?;
-                    push_village_chunk_edit(&mut edits, position, x, y, z_end, Block::OAK_LOG)?;
+                    push_village_chunk_edit(&mut edits, position, x, y, z_end, wall_block)?;
                 }
             }
             for z in building.origin_z + 1..z_end {
@@ -469,9 +470,9 @@ pub fn village_plan_chunk_edits(
                     building.origin_x,
                     y,
                     z,
-                    Block::OAK_LOG,
+                    wall_block,
                 )?;
-                push_village_chunk_edit(&mut edits, position, x_end, y, z, Block::OAK_LOG)?;
+                push_village_chunk_edit(&mut edits, position, x_end, y, z, wall_block)?;
             }
         }
         let workstation_x = building.origin_x + i64::from(building.width) / 2;
@@ -482,11 +483,11 @@ pub fn village_plan_chunk_edits(
             workstation_x,
             ground + 1,
             workstation_z,
-            Block::STONE,
+            roof_block,
         )?;
     }
 
-    // A stone well marks the shared gathering point.
+    // A biome-specific landmark marks the shared gathering point.
     for dx in -2_i64..=2 {
         for dz in -2_i64..=2 {
             if dx.abs() == 2 || dz.abs() == 2 {
@@ -496,7 +497,7 @@ pub fn village_plan_chunk_edits(
                     gather_x + dx,
                     ground + 1,
                     gather_z + dz,
-                    Block::STONE,
+                    roof_block,
                 )?;
             }
         }
@@ -625,6 +626,16 @@ pub fn stamp_village_plan(
         }
     }
     Ok(report)
+}
+
+fn village_material_palette(biome: VillageBiome) -> (Block, Block, Block) {
+    match biome {
+        VillageBiome::Plains => (Block::OAK_LOG, Block::STONE, Block::DIRT),
+        VillageBiome::Desert => (Block::SAND, Block::STONE, Block::SAND),
+        VillageBiome::Savanna => (Block::OAK_LOG, Block::SAND, Block::SAND),
+        VillageBiome::Taiga => (Block::STONE, Block::OAK_LOG, Block::DIRT),
+        VillageBiome::Snowy => (Block::STONE, Block::OAK_LOG, Block::STONE),
+    }
 }
 
 fn push_village_chunk_edit(
@@ -1308,6 +1319,33 @@ mod village_plan_tests {
             Some(Block::STONE)
         );
         assert_eq!(world.get_block(66, 65, 64), Some(Block::STONE));
+    }
+
+    #[test]
+    fn village_stamps_use_distinct_biome_material_palettes() {
+        let registry = base_game_village_registry();
+        let cases = [
+            (VillageBiome::Plains, Block::OAK_LOG, Block::STONE, Block::DIRT),
+            (VillageBiome::Desert, Block::SAND, Block::STONE, Block::SAND),
+            (VillageBiome::Savanna, Block::OAK_LOG, Block::SAND, Block::SAND),
+            (VillageBiome::Taiga, Block::STONE, Block::OAK_LOG, Block::DIRT),
+            (VillageBiome::Snowy, Block::STONE, Block::OAK_LOG, Block::STONE),
+        ];
+        for (biome, wall, roof, path) in cases {
+            let plan = plan_village_region(
+                &registry,
+                0xB10E,
+                0,
+                0,
+                biome,
+                StructureTerrainSite { ground_y: 64, suitable: true },
+            ).unwrap();
+            let edits = village_plan_chunk_edits(&plan, ChunkPosition { x: 0, z: 0 }).unwrap();
+            let first = &plan.buildings[0];
+            assert!(edits.contains(&(first.origin_x as i32, 64, first.origin_z as i32, wall)));
+            assert!(edits.contains(&(first.origin_x as i32, 68, first.origin_z as i32, roof)));
+            assert!(edits.iter().any(|(_, y, _, block)| *y == 64 && *block == path));
+        }
     }
 
     #[test]
