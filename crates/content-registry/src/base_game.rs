@@ -704,6 +704,23 @@ impl BaseGameContent {
                 hash.write_u8(ai.natural_spawn_min_light);
                 hash.write_u8(ai.natural_spawn_max_light);
                 hash.write_u16(ai.natural_spawn_weight_permille);
+                hash.write_u8(match ai.ranged_projectile {
+                    None => 0,
+                    Some(crate::entities::ProjectileKind::Arrow) => 1,
+                    Some(crate::entities::ProjectileKind::Snowball) => 2,
+                    Some(crate::entities::ProjectileKind::Egg) => 3,
+                    Some(crate::entities::ProjectileKind::Fireball) => 4,
+                    Some(crate::entities::ProjectileKind::SmallFireball) => 5,
+                    Some(crate::entities::ProjectileKind::SplashPotion) => 6,
+                    Some(crate::entities::ProjectileKind::ExperienceBottle) => 7,
+                    Some(crate::entities::ProjectileKind::EnderPearl) => 8,
+                    Some(crate::entities::ProjectileKind::FishingBobber) => 9,
+                    Some(crate::entities::ProjectileKind::WitherSkull) => 10,
+                });
+                hash.write_u32(ai.ranged_attack_min_distance.to_bits());
+                hash.write_u32(ai.ranged_attack_max_distance.to_bits());
+                hash.write_u32(ai.ranged_projectile_speed.to_bits());
+                hash.write_u32(ai.ranged_attack_cooldown_seconds.to_bits());
             }
         }
         for (key, definition) in self.entities.projectiles() {

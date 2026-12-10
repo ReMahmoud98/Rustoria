@@ -380,6 +380,14 @@ impl EntityKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct RangedAttackRequest {
+    pub owner: EntityId,
+    pub projectile: ContentKey,
+    pub position: Vec3,
+    pub velocity: Vec3,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EntitySnapshot {
     pub id: EntityId,
     pub kind: EntityKind,
@@ -446,6 +454,7 @@ struct Entity {
     hostile: bool,
     attack_damage: u16,
     attack_cooldown: f32,
+    ranged_attack_cooldown: f32,
     ai: EntityAiDefinition,
     navigation_target: Option<Vec3>,
     wander_timer: f32,
@@ -628,6 +637,7 @@ impl EntityManager {
                 hostile: kind.is_hostile(),
                 attack_damage: 2,
                 attack_cooldown: 0.0,
+                ranged_attack_cooldown: 0.0,
                 ai: EntityAiDefinition::default(),
                 navigation_target: None,
                 wander_timer: 0.0,
@@ -847,6 +857,7 @@ impl EntityManager {
             hostile: kind.is_hostile(),
             attack_damage: 2,
             attack_cooldown: 0.0,
+            ranged_attack_cooldown: 0.0,
             ai: EntityAiDefinition::default(),
             navigation_target: None,
             wander_timer: 0.0,
@@ -1004,6 +1015,62 @@ impl EntityManager {
             return Ok(None);
         }
         self.spawn_registered(registry, key, position).map(Some)
+    }
+
+    /// Produces bounded ranged-attack requests for registered hostile archetypes.
+    /// Cooldowns are transient simulation state and reset safely on restore.
+    pub(crate) fn ranged_attack_requests(
+        &mut self,
+        registry: &EntityRegistry,
+        player: PlayerState,
+        delta_seconds: f32,
+    ) -> Vec<RangedAttackRequest> {
+        if !delta_seconds.is_finite() || delta_seconds <= 0.0 || !valid_position(player.position) {
+            return Vec::new();
+        }
+        let mut remaining = delta_seconds.min(ENTITY_MAX_CATCH_UP_SECONDS);
+        let mut requests = Vec::with_capacity(self.entities.len().min(MAX_LIVE_ENTITIES));
+        while remaining > 0.0 {
+            let dt = remaining.min(ENTITY_STEP_SECONDS);
+            remaining -= dt;
+            for entity in &mut self.entities {
+                let Some(kind) = entity.ai.ranged_projectile else { continue; };
+                if !entity.hostile { continue; }
+                entity.ranged_attack_cooldown = (entity.ranged_attack_cooldown - dt).max(0.0);
+                let origin = Vec3::new(
+                    entity.position.x,
+                    entity.position.y + entity.height * 0.78,
+                    entity.position.z,
+                );
+                let target = player.eye_position();
+                let direction = Vec3::new(target.x - origin.x, target.y - origin.y, target.z - origin.z);
+                let distance_squared = direction.length_squared();
+                if !distance_squared.is_finite()
+                    || distance_squared < entity.ai.ranged_attack_min_distance.powi(2)
+                    || distance_squared > entity.ai.ranged_attack_max_distance.powi(2)
+                    || entity.ranged_attack_cooldown > 0.0
+                {
+                    continue;
+                }
+                let distance = distance_squared.sqrt().max(0.001);
+                let Some(projectile) = registry.projectile_key_for_kind(kind).cloned() else {
+                    continue;
+                };
+                let speed = entity.ai.ranged_projectile_speed;
+                requests.push(RangedAttackRequest {
+                    owner: entity.id,
+                    projectile,
+                    position: origin,
+                    velocity: Vec3::new(
+                        direction.x / distance * speed,
+                        direction.y / distance * speed,
+                        direction.z / distance * speed,
+                    ),
+                });
+                entity.ranged_attack_cooldown = entity.ai.ranged_attack_cooldown_seconds;
+            }
+        }
+        requests
     }
 
     /// Assigns or clears a transient steering destination for a villager.
@@ -1212,6 +1279,17 @@ fn tick_entity(
         } else {
             desired = [0.0, 0.0];
         }
+    } else if entity.hostile
+        && entity.ai.ranged_projectile.is_some()
+        && distance_squared <= entity.ai.ranged_attack_max_distance.powi(2)
+    {
+        let distance = distance_squared.sqrt().max(0.001);
+        if distance < entity.ai.ranged_attack_min_distance {
+            desired = [-dx / distance, -dz / distance];
+        } else {
+            desired = [0.0, 0.0];
+        }
+        entity.yaw = dx.atan2(dz);
     } else if flying && entity.hostile && distance_squared <= entity.ai.notice_distance.powi(2) {
         let distance = distance_squared.sqrt().max(0.001);
         desired = [dx / distance, dz / distance];
@@ -1443,6 +1521,35 @@ mod tests {
     }
 
     #[test]
+    fn registered_ranged_archetypes_emit_cooldown_limited_shots_in_range() {
+        let mut registry = EntityRegistry::new();
+        rustoria_content_registry::register_base_game_entities(&mut registry).unwrap();
+        let mut manager = EntityManager::new(19);
+        let skeleton = manager.spawn_registered(
+            &registry,
+            &ContentKey::new("rustoria:skeleton").unwrap(),
+            Vec3::new(8.0, 1.0, 8.0),
+        ).unwrap();
+        let target = PlayerState::spawn(Vec3::new(20.0, 1.0, 8.0));
+        let requests = manager.ranged_attack_requests(&registry, target, ENTITY_STEP_SECONDS);
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].owner, skeleton);
+        assert_eq!(requests[0].projectile.as_str(), "rustoria:arrow");
+        assert!(requests[0].velocity.x > 0.0);
+        assert!(requests[0].velocity.length_squared() > 0.0);
+        assert!(manager.ranged_attack_requests(&registry, target, ENTITY_STEP_SECONDS).is_empty());
+
+        let mut distant = EntityManager::new(20);
+        distant.spawn_registered(
+            &registry,
+            &ContentKey::new("rustoria:ghast").unwrap(),
+            Vec3::new(8.0, 1.0, 8.0),
+        ).unwrap();
+        let far_player = PlayerState::spawn(Vec3::new(100.0, 1.0, 8.0));
+        assert!(distant.ranged_attack_requests(&registry, far_player, ENTITY_STEP_SECONDS).is_empty());
+    }
+
+    #[test]
     fn flying_and_hopping_archetypes_use_distinct_vertical_movement() {
         let world = flat_world();
         let mut flying = EntityManager::new(7);
@@ -1501,6 +1608,11 @@ mod tests {
             natural_spawn_min_light: 0,
             natural_spawn_max_light: 7,
             natural_spawn_weight_permille: 1_000,
+            ranged_projectile: None,
+            ranged_attack_min_distance: 0.0,
+            ranged_attack_max_distance: 0.0,
+            ranged_projectile_speed: 0.0,
+            ranged_attack_cooldown_seconds: 0.0,
         };
         registry.register_ai_definition(zombie.clone(), ai).unwrap();
 

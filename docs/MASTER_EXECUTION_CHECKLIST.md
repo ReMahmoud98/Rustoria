@@ -1851,3 +1851,15 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added renderer regression coverage proving yaw/pitch change geometry without adding vertices, and native bridge coverage verifying velocity-to-angle encoding.
 - [ ] Distinct arrow shaft/head geometry, dedicated fireball/splash visuals, impact particles/audio, ranged creature attack scheduling, and emulator/device GLES acceptance remain open.
 - [ ] CI validation for this increment is pending.
+
+
+## Batch C increment — registry-driven ranged creature combat
+
+- [x] Added validated Rust content-registry ranged attack profiles for Skeleton, Stray, Blaze, Ghast, and Wither, including projectile kind, minimum/maximum range, launch speed, and cooldown.
+- [x] Included ranged combat policy in the deterministic base-game content fingerprint.
+- [x] Added bounded entity-owned ranged attack scheduling with per-entity cooldowns and distance-aware standoff movement; projectile ownership remains the firing creature's stable entity ID.
+- [x] Routed hostile shots through the existing projectile manager and renderer snapshot path; no parallel projectile system was introduced.
+- [x] Added player collision for entity-owned projectiles while preserving player-fired projectile self-immunity; projectile damage is applied through the authoritative survival state.
+- [x] Added regression coverage for ranged profile registration, range/cooldown scheduling, hostile projectile player damage, and player projectile self-immunity.
+- [ ] Full archetype-by-archetype AI audit remains open: melee variants, neutral anger/retaliation, special movement, boss abilities, and real-device projectile visuals still need separate batches.
+- [ ] Full CI validation for this increment is pending; no runtime/device success is claimed.

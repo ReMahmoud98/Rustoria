@@ -938,6 +938,12 @@ impl NativeTerrainSession {
             &self.content.blocks,
             &self.content.items,
         );
+        if report.world_input_enabled && report.simulation_advanced {
+            let _ = self.gameplay.session_mut().advance_ranged_attacks(
+                &self.content.entities,
+                delta_seconds,
+            );
+        }
         if actions.use_pressed && report.world_input_enabled {
             let _ = self.fire_selected_projectile(18.0);
         }

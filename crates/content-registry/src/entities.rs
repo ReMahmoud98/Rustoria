@@ -52,6 +52,12 @@ pub struct EntityAiDefinition {
     pub natural_spawn_min_light: u8,
     pub natural_spawn_max_light: u8,
     pub natural_spawn_weight_permille: u16,
+    /// Optional built-in projectile used by ranged hostile archetypes.
+    pub ranged_projectile: Option<ProjectileKind>,
+    pub ranged_attack_min_distance: f32,
+    pub ranged_attack_max_distance: f32,
+    pub ranged_projectile_speed: f32,
+    pub ranged_attack_cooldown_seconds: f32,
 }
 
 impl Default for EntityAiDefinition {
@@ -67,6 +73,11 @@ impl Default for EntityAiDefinition {
             natural_spawn_min_light: 0,
             natural_spawn_max_light: 15,
             natural_spawn_weight_permille: 0,
+            ranged_projectile: None,
+            ranged_attack_min_distance: 0.0,
+            ranged_attack_max_distance: 0.0,
+            ranged_projectile_speed: 0.0,
+            ranged_attack_cooldown_seconds: 0.0,
         }
     }
 }
@@ -106,6 +117,11 @@ impl EntityAiDefinition {
             natural_spawn_min_light: min_light,
             natural_spawn_max_light: max_light,
             natural_spawn_weight_permille: weight,
+            ranged_projectile: None,
+            ranged_attack_min_distance: 0.0,
+            ranged_attack_max_distance: 0.0,
+            ranged_projectile_speed: 0.0,
+            ranged_attack_cooldown_seconds: 0.0,
         }
     }
 }
@@ -219,6 +235,25 @@ impl EntityRegistry {
             || definition.natural_spawn_min_light > definition.natural_spawn_max_light
             || definition.natural_spawn_max_light > 15
             || definition.natural_spawn_weight_permille > 1_000
+            || !definition.ranged_attack_min_distance.is_finite()
+            || !definition.ranged_attack_max_distance.is_finite()
+            || !definition.ranged_projectile_speed.is_finite()
+            || !definition.ranged_attack_cooldown_seconds.is_finite()
+            || match definition.ranged_projectile {
+                Some(_) => {
+                    definition.ranged_attack_min_distance < 1.0
+                        || definition.ranged_attack_max_distance <= definition.ranged_attack_min_distance
+                        || definition.ranged_attack_max_distance > 128.0
+                        || !(0.1..=100.0).contains(&definition.ranged_projectile_speed)
+                        || !(0.1..=60.0).contains(&definition.ranged_attack_cooldown_seconds)
+                }
+                None => {
+                    definition.ranged_attack_min_distance != 0.0
+                        || definition.ranged_attack_max_distance != 0.0
+                        || definition.ranged_projectile_speed != 0.0
+                        || definition.ranged_attack_cooldown_seconds != 0.0
+                }
+            }
         {
             return Err(EntityRegistryError::InvalidAiDefinition);
         }
@@ -262,6 +297,13 @@ impl EntityRegistry {
 
     pub fn projectile(&self, key: &ContentKey) -> Option<&ProjectileDefinition> {
         self.projectiles.get(key)
+    }
+
+    /// Resolves a projectile kind to its stable registered content key.
+    pub fn projectile_key_for_kind(&self, kind: ProjectileKind) -> Option<&ContentKey> {
+        self.projectiles
+            .iter()
+            .find_map(|(key, definition)| (definition.kind == kind).then_some(key))
     }
 
     pub fn entities(&self) -> impl Iterator<Item = (&ContentKey, &EntityDefinition)> {
@@ -360,10 +402,23 @@ pub fn register_base_game_entities(
                 attack_damage,
             },
         )?;
-        registry.register_ai_definition(
-            key(name),
-            EntityAiDefinition::for_archetype(class, spawn_group),
-        )?;
+        let mut ai = EntityAiDefinition::for_archetype(class, spawn_group);
+        let ranged = match name {
+            "skeleton" | "stray" => Some((ProjectileKind::Arrow, 4.0, 20.0, 18.0, 2.0)),
+            "blaze" => Some((ProjectileKind::SmallFireball, 3.0, 16.0, 9.0, 3.0)),
+            "ghast" => Some((ProjectileKind::Fireball, 8.0, 32.0, 7.0, 4.0)),
+            "wither" => Some((ProjectileKind::WitherSkull, 4.0, 24.0, 10.0, 2.5)),
+            _ => None,
+        };
+        if let Some((projectile, min_distance, max_distance, speed, cooldown)) = ranged {
+            ai.attack_distance = 0.0;
+            ai.ranged_projectile = Some(projectile);
+            ai.ranged_attack_min_distance = min_distance;
+            ai.ranged_attack_max_distance = max_distance;
+            ai.ranged_projectile_speed = speed;
+            ai.ranged_attack_cooldown_seconds = cooldown;
+        }
+        registry.register_ai_definition(key(name), ai)?;
     }
 
     let projectile_defs = [
@@ -495,6 +550,19 @@ mod tests {
         }));
         assert!(registry.projectile(&key("arrow")).is_some());
         assert!(registry.projectile(&key("ender_pearl")).is_some());
+        for (name, kind) in [
+            ("skeleton", ProjectileKind::Arrow),
+            ("stray", ProjectileKind::Arrow),
+            ("blaze", ProjectileKind::SmallFireball),
+            ("ghast", ProjectileKind::Fireball),
+            ("wither", ProjectileKind::WitherSkull),
+        ] {
+            let ai = registry.ai_definition(&key(name)).unwrap();
+            assert_eq!(ai.ranged_projectile, Some(kind));
+            assert!(ai.ranged_attack_min_distance < ai.ranged_attack_max_distance);
+            assert!(ai.ranged_projectile_speed > 0.0);
+            assert!(ai.ranged_attack_cooldown_seconds > 0.0);
+        }
     }
 
     #[test]

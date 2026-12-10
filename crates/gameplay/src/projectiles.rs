@@ -4,7 +4,7 @@
 //! sweep through voxel space to avoid tunnelling, and apply damage through
 //! EntityManager. Rendering and input only consume snapshots / request spawns.
 
-use crate::{EntityId, EntityManager, Vec3};
+use crate::{EntityId, EntityManager, PlayerState, Vec3};
 use rustoria_content_registry::{ContentKey, EntityRegistry, ProjectileDefinition};
 use rustoria_world::{World, CHUNK_HEIGHT};
 
@@ -50,6 +50,10 @@ pub enum ProjectileImpact {
         target: EntityId,
         damage: u16,
     },
+    Player {
+        projectile: ProjectileId,
+        damage: u16,
+    },
     Expired,
 }
 
@@ -60,6 +64,7 @@ pub struct ProjectileTickReport {
     pub entity_hits: u16,
     pub block_hits: u16,
     pub damage_dealt: u32,
+    pub player_damage: u16,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -375,6 +380,27 @@ impl ProjectileManager {
         entities: &mut EntityManager,
         delta_seconds: f32,
     ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
+        self.tick_internal(world, entities, None, delta_seconds)
+    }
+
+    /// Advances projectiles with player collision enabled for hostile-owned shots.
+    pub fn tick_with_player(
+        &mut self,
+        world: &World,
+        entities: &mut EntityManager,
+        player: PlayerState,
+        delta_seconds: f32,
+    ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
+        self.tick_internal(world, entities, Some(player), delta_seconds)
+    }
+
+    fn tick_internal(
+        &mut self,
+        world: &World,
+        entities: &mut EntityManager,
+        player: Option<PlayerState>,
+        delta_seconds: f32,
+    ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
         let mut report = ProjectileTickReport::default();
         let mut impacts = Vec::new();
         if !delta_seconds.is_finite() || delta_seconds <= 0.0 {
@@ -453,6 +479,19 @@ impl ProjectileManager {
                         });
                         break;
                     }
+                    if p.owner.is_some()
+                        && player.is_some_and(|target| hit_player(
+                            p.position,
+                            p.definition.width.max(p.definition.height) * 0.5,
+                            target,
+                        ))
+                    {
+                        impact = Some(ProjectileImpact::Player {
+                            projectile: p.id,
+                            damage: p.definition.damage,
+                        });
+                        break;
+                    }
                 }
                 if let Some(hit) = impact {
                     match hit {
@@ -463,6 +502,9 @@ impl ProjectileManager {
                             report.entity_hits = report.entity_hits.saturating_add(1);
                             report.damage_dealt =
                                 report.damage_dealt.saturating_add(u32::from(damage));
+                        }
+                        ProjectileImpact::Player { damage, .. } => {
+                            report.player_damage = report.player_damage.saturating_add(damage);
                         }
                         ProjectileImpact::Expired => {}
                     }
@@ -527,6 +569,13 @@ fn hit_entity(
                 && dx * dx + dy * dy + dz * dz <= (w.max(h) * 0.5 + radius).powi(2).max(r2)
         })
         .map(|e| e.id)
+}
+
+fn hit_player(position: Vec3, radius: f32, player: PlayerState) -> bool {
+    let dx = (position.x - player.position.x).abs();
+    let dy = (position.y - (player.position.y + 0.9)).abs();
+    let dz = (position.z - player.position.z).abs();
+    dx <= 0.3 + radius && dy <= 0.9 + radius && dz <= 0.3 + radius
 }
 
 fn projectile_checksum(bytes: &[u8]) -> u32 {
@@ -611,6 +660,37 @@ mod save_tests {
             impacts.as_slice(),
             [ProjectileImpact::Entity { target: hit, damage: 4, .. }] if *hit == target
         ));
+    }
+
+    #[test]
+    fn hostile_projectiles_damage_player_but_player_projectiles_ignore_player() {
+        let registry = registry();
+        let player = PlayerState::spawn(Vec3::new(2.0, 1.0, 2.0));
+        let mut entities = EntityManager::new(7);
+        let mut hostile = ProjectileManager::new();
+        hostile.spawn(
+            &registry,
+            &ContentKey::new("rustoria:arrow").unwrap(),
+            Vec3::new(0.5, 2.0, 2.0),
+            Vec3::new(8.0, 0.0, 0.0),
+            Some(EntityId(99)),
+        ).unwrap();
+        let (report, impacts) = hostile.tick_with_player(&World::new(), &mut entities, player, 0.25);
+        assert_eq!(report.player_damage, 4);
+        assert!(matches!(impacts.as_slice(), [ProjectileImpact::Player { damage: 4, .. }]));
+
+        let mut friendly = ProjectileManager::new();
+        friendly.spawn(
+            &registry,
+            &ContentKey::new("rustoria:arrow").unwrap(),
+            Vec3::new(0.5, 2.0, 2.0),
+            Vec3::new(8.0, 0.0, 0.0),
+            None,
+        ).unwrap();
+        let (friendly_report, friendly_impacts) =
+            friendly.tick_with_player(&World::new(), &mut entities, player, 0.25);
+        assert_eq!(friendly_report.player_damage, 0);
+        assert!(friendly_impacts.is_empty());
     }
 
     #[test]

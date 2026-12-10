@@ -1186,8 +1186,35 @@ impl GameSession {
         world: &World,
         delta_seconds: f32,
     ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
-        self.projectiles
-            .tick(world, &mut self.entities, delta_seconds)
+        let player = self.player;
+        let result = self.projectiles.tick_with_player(world, &mut self.entities, player, delta_seconds);
+        if result.0.player_damage > 0 {
+            self.survival.apply_damage(result.0.player_damage.min(u16::from(u8::MAX)) as u8);
+        }
+        result
+    }
+
+    /// Advances registry-driven hostile ranged attacks and spawns their shots
+    /// into the authoritative projectile manager used by player weapons.
+    pub fn advance_ranged_attacks(
+        &mut self,
+        registry: &rustoria_content_registry::EntityRegistry,
+        delta_seconds: f32,
+    ) -> usize {
+        let requests = self.entities.ranged_attack_requests(registry, self.player, delta_seconds);
+        let mut spawned = 0;
+        for request in requests {
+            if self.projectiles.spawn(
+                registry,
+                &request.projectile,
+                request.position,
+                request.velocity,
+                Some(request.owner),
+            ).is_ok() {
+                spawned += 1;
+            }
+        }
+        spawned
     }
 
     /// Spawns a registered built-in projectile from the authoritative session.
@@ -1508,13 +1535,18 @@ impl GameSession {
                 self.entities
                     .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
             self.dropped_items.tick(world, SIMULATION_STEP_SECONDS);
-            let _ = self
-                .projectiles
-                .tick(world, &mut self.entities, SIMULATION_STEP_SECONDS);
+            let player = self.player;
+            let (projectile_report, _) = self.projectiles.tick_with_player(
+                world,
+                &mut self.entities,
+                player,
+                SIMULATION_STEP_SECONDS,
+            );
             self.collect_boss_encounter_events();
-            if entity_report.player_damage > 0 {
+            let total_player_damage = entity_report.player_damage.saturating_add(projectile_report.player_damage);
+            if total_player_damage > 0 {
                 self.survival
-                    .apply_damage(entity_report.player_damage.min(u16::from(u8::MAX)) as u8);
+                    .apply_damage(total_player_damage.min(u16::from(u8::MAX)) as u8);
             }
             self.survival.tick(SIMULATION_STEP_SECONDS);
             self.tick = self.tick.wrapping_add(1);
@@ -1566,13 +1598,18 @@ impl GameSession {
                 self.entities
                     .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
             self.dropped_items.tick(world, SIMULATION_STEP_SECONDS);
-            let _ = self
-                .projectiles
-                .tick(world, &mut self.entities, SIMULATION_STEP_SECONDS);
+            let player = self.player;
+            let (projectile_report, _) = self.projectiles.tick_with_player(
+                world,
+                &mut self.entities,
+                player,
+                SIMULATION_STEP_SECONDS,
+            );
             self.collect_boss_encounter_events();
-            if entity_report.player_damage > 0 {
+            let total_player_damage = entity_report.player_damage.saturating_add(projectile_report.player_damage);
+            if total_player_damage > 0 {
                 self.survival
-                    .apply_damage(entity_report.player_damage.min(u16::from(u8::MAX)) as u8);
+                    .apply_damage(total_player_damage.min(u16::from(u8::MAX)) as u8);
             }
             self.survival.tick(SIMULATION_STEP_SECONDS);
             self.tick = self.tick.wrapping_add(1);
