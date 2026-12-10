@@ -95,11 +95,18 @@ pub fn encode_session_bundle_with_projectiles(
     let projectile_len =
         u32::try_from(projectile_bytes.len()).map_err(|_| EntitySaveError::InvalidLength)?;
     let payload = &legacy[HEADER_V3..legacy.len() - TRAILER];
-    let mut bytes = Vec::with_capacity(HEADER_V4 + payload.len() + projectile_bytes.len() + TRAILER);
+    let mut bytes =
+        Vec::with_capacity(HEADER_V4 + payload.len() + projectile_bytes.len() + TRAILER);
     bytes.extend_from_slice(&MAGIC);
     bytes.extend_from_slice(&VERSION_V4.to_le_bytes());
     bytes.extend_from_slice(&0_u16.to_le_bytes());
-    for len in [player_len, entity_len, dropped_len, villager_len, projectile_len] {
+    for len in [
+        player_len,
+        entity_len,
+        dropped_len,
+        villager_len,
+        projectile_len,
+    ] {
         bytes.extend_from_slice(&len.to_le_bytes());
     }
     bytes.extend_from_slice(payload);
@@ -114,7 +121,16 @@ pub fn encode_session_bundle_with_projectiles(
 /// Reads v1-v4 envelopes and returns the optional projectile payload separately.
 pub fn decode_session_bundle_with_projectiles(
     bytes: &[u8],
-) -> Result<(Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>, Option<Vec<u8>>, Option<Vec<u8>>), EntitySaveError> {
+) -> Result<
+    (
+        Vec<u8>,
+        Option<Vec<u8>>,
+        Option<Vec<u8>>,
+        Option<Vec<u8>>,
+        Option<Vec<u8>>,
+    ),
+    EntitySaveError,
+> {
     if bytes.get(..4) != Some(&MAGIC[..]) || bytes.len() < 6 || read_u16(bytes, 4) != VERSION_V4 {
         let (player, entities, dropped, villagers) = decode_session_bundle(bytes)?;
         return Ok((player, entities, dropped, villagers, None));
@@ -130,15 +146,22 @@ pub fn decode_session_bundle_with_projectiles(
         read_u32(bytes, 24) as usize,
     ];
     let [player_len, entity_len, dropped_len, villager_len, projectile_len] = lengths;
-    if player_len == 0 || player_len > MAX_PLAYER_BYTES
-        || entity_len == 0 || entity_len > MAX_ENTITY_BYTES
-        || dropped_len == 0 || dropped_len > MAX_DROPPED_ITEM_BYTES
-        || villager_len == 0 || villager_len > MAX_VILLAGER_SAVE_BYTES
-        || projectile_len == 0 || projectile_len > MAX_PROJECTILE_BYTES
+    if player_len == 0
+        || player_len > MAX_PLAYER_BYTES
+        || entity_len == 0
+        || entity_len > MAX_ENTITY_BYTES
+        || dropped_len == 0
+        || dropped_len > MAX_DROPPED_ITEM_BYTES
+        || villager_len == 0
+        || villager_len > MAX_VILLAGER_SAVE_BYTES
+        || projectile_len == 0
+        || projectile_len > MAX_PROJECTILE_BYTES
     {
         return Err(EntitySaveError::InvalidLength);
     }
-    let expected = lengths.iter().try_fold(HEADER_V4 + TRAILER, |total, len| total.checked_add(*len))
+    let expected = lengths
+        .iter()
+        .try_fold(HEADER_V4 + TRAILER, |total, len| total.checked_add(*len))
         .ok_or(EntitySaveError::InvalidLength)?;
     if bytes.len() != expected || bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE {
         return Err(EntitySaveError::InvalidLength);
@@ -164,7 +187,8 @@ pub fn decode_session_bundle_with_projectiles(
 /// Reads legacy player-only payloads and RSGS v1/v2/v3 envelopes.
 pub fn decode_session_bundle(bytes: &[u8]) -> Result<DecodedSessionBundle, EntitySaveError> {
     if bytes.get(..4) == Some(&MAGIC[..]) && bytes.len() >= 6 && read_u16(bytes, 4) == VERSION_V4 {
-        let (player, entities, dropped, villagers, _) = decode_session_bundle_with_projectiles(bytes)?;
+        let (player, entities, dropped, villagers, _) =
+            decode_session_bundle_with_projectiles(bytes)?;
         return Ok((player, entities, dropped, villagers));
     }
     if bytes.get(..4) != Some(&MAGIC[..]) {
@@ -357,16 +381,13 @@ mod tests {
         assert!(entity_bytes.is_some());
         assert!(dropped_bytes.is_some());
         assert!(villager_bytes.is_some());
-        let restored = crate::ProjectileManager::decode_save(&projectile_bytes.unwrap(), &registry)
-            .unwrap();
+        let restored =
+            crate::ProjectileManager::decode_save(&projectile_bytes.unwrap(), &registry).unwrap();
         assert_eq!(
             projectiles.snapshots().collect::<Vec<_>>(),
             restored.snapshots().collect::<Vec<_>>()
         );
-        assert_eq!(
-            decode_session_bundle(&encoded).unwrap().0,
-            b"player-v4"
-        );
+        assert_eq!(decode_session_bundle(&encoded).unwrap().0, b"player-v4");
     }
 
     #[test]
