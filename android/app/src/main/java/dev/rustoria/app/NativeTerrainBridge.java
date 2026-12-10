@@ -123,15 +123,15 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int HUD_TEXT_CROSSHAIR_SP = requireHudStyleMetric(23);
 
     static final int[] HUD_ACTION_DESCRIPTORS = requireHudActionDescriptors();
-    static final String[] HUD_ACTION_LABELS = requireHudLabels(nativeHudActionLabels(), 6);
+    static final String[] HUD_ACTION_LABELS = requireHudLabels(nativeHudActionLabels(), 7);
     static final String[] HUD_STATIC_LABELS = requireHudLabels(nativeHudStaticLabels(), 37);
 
     private static int[] requireHudActionDescriptors() {
         int[] descriptors = nativeHudActionDescriptors();
-        if (descriptors == null || descriptors.length != 30) {
+        if (descriptors == null || descriptors.length != 35) {
             throw new IllegalStateException("Rust HUD action descriptors are unavailable");
         }
-        for (int index = 0; index < 6; index++) {
+        for (int index = 0; index < 7; index++) {
             int offset = index * 5;
             if (descriptors[offset] != index || (descriptors[offset + 1] != 0
                     && descriptors[offset + 1] != 1)) {
