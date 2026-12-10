@@ -1125,6 +1125,14 @@ impl GameSession {
         self.simulation_clock = SimulationClock::new();
         Ok(())
     }
+    pub fn advance_projectiles(
+        &mut self,
+        world: &World,
+        delta_seconds: f32,
+    ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
+        self.projectiles.tick(world, &mut self.entities, delta_seconds)
+    }
+
     /// Spawns a registered built-in projectile from the authoritative session.
     pub fn spawn_projectile(
         &mut self,
