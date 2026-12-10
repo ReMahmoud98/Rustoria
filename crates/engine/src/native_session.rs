@@ -15,7 +15,9 @@ use rustoria_gameplay::controls::{
     HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
 };
 use rustoria_gameplay::inventory::INVENTORY_SLOTS;
-use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
+use rustoria_gameplay::session::{
+    AtomicSaveBuildError, CommittedSessionLoadError, GameSession, ProjectileFireRequest,
+};
 use rustoria_gameplay::structure_placement::{
     plan_village_region_from_terrain, VillagePlacementPlan, VillageStampError,
 };
@@ -628,6 +630,58 @@ impl NativeTerrainSession {
         ]
     }
 
+    /// Fires one registered throwable from the authoritative player's eye direction.
+    /// Inventory consumption and projectile creation are committed atomically by GameSession.
+    pub fn fire_selected_projectile(&mut self, speed: f32) -> bool {
+        if !speed.is_finite() || speed <= 0.0 || speed > 100.0 {
+            return false;
+        }
+        let request = {
+            let session = self.gameplay.session();
+            let Some(stack) = session
+                .content_inventory()
+                .and_then(ContentInventory::selected_stack)
+            else {
+                return false;
+            };
+            let ammunition = stack.item.clone();
+            let Some(projectile) =
+                rustoria_content_registry::base_game_projectile_for_item(&ammunition)
+            else {
+                return false;
+            };
+            let player = session.player();
+            let direction = player.look_direction();
+            let origin = player.eye_position();
+            let position = Vec3::new(
+                origin.x + direction.x * 0.7,
+                origin.y + direction.y * 0.7,
+                origin.z + direction.z * 0.7,
+            );
+            let velocity = Vec3::new(
+                direction.x * speed,
+                direction.y * speed,
+                direction.z * speed,
+            );
+            ProjectileFireRequest {
+                ammunition,
+                projectile,
+                position,
+                velocity,
+                owner: None,
+            }
+        };
+        let fired = self
+            .gameplay
+            .session_mut()
+            .fire_selected_projectile(&self.content.items, &self.content.entities, request)
+            .is_ok();
+        if fired {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        fired
+    }
+
     /// Returns immutable projectile presentation snapshots from the authoritative session.
     /// Rendering consumes these values; projectile simulation remains session-owned.
     pub fn projectile_render_snapshots(
@@ -644,9 +698,48 @@ impl NativeTerrainSession {
     /// renderer identity that could silently refer to a different item.
     pub fn dropped_item_render_snapshot(&self) -> Vec<u8> {
         const RECORD_BYTES: usize = rustoria_renderer::DROPPED_ITEM_RECORD_BYTES;
-        const MAX_RECORDS: usize = rustoria_gameplay::dropped_items::MAX_DROPPED_ITEM_STACKS;
+        const MAX_RECORDS: usize = rustoria_renderer::MAX_DROPPED_ITEM_RECORDS;
         let mut bytes = Vec::with_capacity(MAX_RECORDS * RECORD_BYTES);
+
+        // Projectiles share the existing bounded atlas-backed item draw path.
+        // Their simulation remains authoritative in gameplay; this is a render-only snapshot.
+        for projectile in self.gameplay.session().projectile_snapshots() {
+            if bytes.len() / RECORD_BYTES >= MAX_RECORDS {
+                break;
+            }
+            let item_key = match projectile.kind {
+                rustoria_content_registry::ProjectileKind::Arrow => "rustoria:arrow",
+                rustoria_content_registry::ProjectileKind::Snowball => "rustoria:snowball",
+                rustoria_content_registry::ProjectileKind::Egg => "rustoria:egg",
+                _ => continue,
+            };
+            let Ok(item) = ContentKey::new(item_key) else {
+                continue;
+            };
+            let Some(presentation) = self.content.items.presentation_index(&item) else {
+                continue;
+            };
+            let render_id = (1_u64 << 63) | (projectile.id.0 & !(1_u64 << 63));
+            if render_id == 0 {
+                continue;
+            }
+            bytes.extend_from_slice(&render_id.to_le_bytes());
+            bytes.extend_from_slice(&presentation.to_le_bytes());
+            bytes.extend_from_slice(&1_u16.to_le_bytes());
+            for coordinate in [
+                projectile.position.x,
+                projectile.position.y,
+                projectile.position.z,
+            ] {
+                bytes.extend_from_slice(&coordinate.to_le_bytes());
+            }
+            bytes.extend_from_slice(&0_u32.to_le_bytes());
+        }
+
         for stack in self.gameplay.session().dropped_items().snapshots() {
+            if bytes.len() / RECORD_BYTES >= MAX_RECORDS {
+                break;
+            }
             let Some(presentation) = self.content.items.presentation_index(stack.item) else {
                 continue;
             };
@@ -803,6 +896,9 @@ impl NativeTerrainSession {
             &self.content.blocks,
             &self.content.items,
         );
+        if actions.use_pressed && report.world_input_enabled {
+            let _ = self.fire_selected_projectile(18.0);
+        }
         if self.tick_village_generation() {
             self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
         }
@@ -1915,6 +2011,49 @@ mod tests {
         assert_eq!(native.villager_marriage_status(id.0), 2);
         assert!(native.divorce_villager_from_player(id.0));
         assert_eq!(native.villager_marriage_status(id.0), 0);
+    }
+
+    #[test]
+    fn hud_use_action_fires_selected_throwable_and_renders_projectile() {
+        let mut native = NativeTerrainSession::new(44);
+        let ammunition = ContentKey::new("rustoria:arrow").unwrap();
+        let NativeTerrainSession {
+            gameplay, content, ..
+        } = &mut native;
+        gameplay
+            .session_mut()
+            .content_inventory_mut()
+            .unwrap()
+            .insert_registered(ammunition, 2, &content.items)
+            .unwrap();
+
+        assert!(native.set_hud_action_state(6, true));
+        let report = native.gameplay_frame(GameFrameInput::default(), 0.0);
+        assert!(report.world_input_enabled);
+        let selected = native
+            .gameplay
+            .session()
+            .content_inventory()
+            .unwrap()
+            .selected_stack()
+            .unwrap();
+        assert_eq!(selected.count, 1);
+        assert_eq!(native.projectile_render_snapshots().len(), 1);
+
+        let render = native.dropped_item_render_snapshot();
+        assert_eq!(render.len(), rustoria_renderer::DROPPED_ITEM_RECORD_BYTES);
+        assert_eq!(u16::from_le_bytes(render[10..12].try_into().unwrap()), 1);
+
+        assert!(native.set_hud_action_state(6, true));
+        let _ = native.gameplay_frame(GameFrameInput::default(), 0.0);
+        assert!(native
+            .gameplay
+            .session()
+            .content_inventory()
+            .unwrap()
+            .selected_stack()
+            .is_none());
+        assert!(!native.fire_selected_projectile(18.0));
     }
 
     #[test]
