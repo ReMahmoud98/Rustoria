@@ -1659,3 +1659,8 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Expanded target-selection tests for equal-distance stable-ID tie-breaks, inclusive radius boundary, non-finite origin, and negative radius (commit `dbc81c1fbd00fbc5bd5f2dfca02fef31c87deb99`).
 - [ ] Re-run full CI on the current head `dbc81c1fbd00fbc5bd5f2dfca02fef31c87deb99`; the run observed so far was still executing against its parent commit and is not evidence for the current head.
 - [ ] Do not mark villager target selection validated until the current-head run passes Rust formatting, workspace check, Clippy, tests, Android ABI/JNI checks, and JVM tests.
+
+
+- [x] Follow-up compile log from run `48516696605` exposed the remaining API mismatch: player position is already a `Vec3`, and tests must mutate it through `GameSession::player_mut()`.
+- [x] Corrected native target origin to use the `Vec3` field directly and corrected the native-session test setup via `player_mut().position` (commit `f59cacf405a04f1b9db10a5c1d2d380a49a475ad`).
+- [ ] Await and inspect CI for the current main head; the failed run above targets the prior commit and does not validate this correction.
