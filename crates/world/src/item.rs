@@ -110,7 +110,6 @@ pub const ITEM_DEFINITIONS: [ItemDefinition; 14] = [
         max_stack: 64,
         block: Some(Block::OAK_LEAVES),
     },
-
     ItemDefinition {
         id: ItemId::SPRUCE_LOG,
         key: "spruce_log",
