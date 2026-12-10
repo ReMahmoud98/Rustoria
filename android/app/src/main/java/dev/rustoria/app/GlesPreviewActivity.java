@@ -687,7 +687,35 @@ public final class GlesPreviewActivity extends Activity {
             entry.setTextColor(0xFFEAF0F7);
             entry.setTextSize(11);
             entry.setPadding(dp(8), dp(8), dp(8), dp(8));
+            entry.setOnClickListener(view -> {
+                String[] producing = renderer.itemBrowserRecipes(fields[1], 0);
+                String[] consuming = renderer.itemBrowserRecipes(fields[1], 1);
+                StringBuilder detail = new StringBuilder(fields[1]).append("\\n");
+                appendRecipeDetails(detail, "Made by", producing);
+                appendRecipeDetails(detail, "Used in", consuming);
+                entry.setText(detail.toString());
+            });
             itemBrowserResults.addView(entry);
+        }
+    }
+
+    private void appendRecipeDetails(StringBuilder target, String heading, String[] rows) {
+        target.append(heading).append(":\\n");
+        if (rows == null || rows.length <= 1) {
+            target.append("  No recipes\\n");
+            return;
+        }
+        for (int index = 1; index < rows.length; index++) {
+            String[] recipe = rows[index].split("\\\\|", -1);
+            if (recipe.length != 5 || !"RECIPE".equals(recipe[0])) continue;
+            target.append("  ").append(recipe[1]).append(" → ")
+                    .append(recipe[2]).append(" ×").append(recipe[3]).append("\\n");
+            if (!recipe[4].isEmpty()) {
+                String[] ingredients = recipe[4].split(",");
+                for (String ingredient : ingredients) {
+                    target.append("    ").append(ingredient.replace('=', ' ')).append("\\n");
+                }
+            }
         }
     }
 
@@ -1058,6 +1086,12 @@ public final class GlesPreviewActivity extends Activity {
             NativeTerrainBridge active = terrain;
             return active == null ? new String[0]
                     : active.itemBrowserPage(query, category, offset, pageSize);
+        }
+
+        String[] itemBrowserRecipes(String itemKey, int direction) {
+            NativeTerrainBridge active = terrain;
+            return active == null ? new String[0]
+                    : active.itemBrowserRecipes(itemKey, direction);
         }
 
         void clearInventorySelection() {
