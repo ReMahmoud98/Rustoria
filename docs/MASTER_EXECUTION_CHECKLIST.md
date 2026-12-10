@@ -1929,3 +1929,31 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 
 - Validation for structure/village code commit 4af7a287b91539e2bb84325055d6715d21335439: CI run [48565085725](https://github.com/ReMahmoud98/Rustoria/actions/runs/48565085725) passed Rust formatting, workspace check, Clippy, all Rust tests, Android storage JVM tests, DocumentsProvider instrumentation-source compilation, ARMv7 and x86_64 native builds, and JNI/ELF verification. APK packaging was skipped; no device smoke test is claimed.
 - Current code head before this documentation refresh: 4af7a287b91539e2bb84325055d6715d21335439.
+
+
+## 2026-12-10 — Persistent structure generation integration
+
+### Completed
+- [x] Derive deterministic structure sites from the saved terrain generator and reject unsuitable slopes.
+- [x] Give village plans deterministic precedence over structure plans in the same 128-block region.
+- [x] Share one authored edit-plan builder between full stamps and resident-chunk stamps.
+- [x] Enumerate bounded structure chunk footprints with negative-coordinate-safe arithmetic.
+- [x] Preflight foundation, walls, roof, doors, windows, and interior clearance; preserve player-built obstructions.
+- [x] Apply structure edits transactionally per resident chunk with rollback on failure.
+- [x] Persist per-region plan fingerprints, rejection state, and chunk completion masks in the bounded 512-region structure ledger.
+- [x] Add Session Bundle V5 structure payload while retaining V1–V4 decode compatibility.
+- [x] Restore and save the ledger through GameSession and schedule up to two resident chunk stamps per gameplay frame.
+- [x] Add deterministic, negative-coordinate, obstruction, retry, ledger-capacity, checksum, and V5 migration tests.
+
+### Validation checkpoint
+- Commit: `7b2c6493b6484491cd5fd7ef4ce3a0d9a6e37ad5`
+- CI: [run 48574994270](https://github.com/ReMahmoud98/Rustoria/actions/runs/48574994270) — **success**.
+- Rust workspace: 685 tests passed across crates; formatting, check, and Clippy passed.
+- Android JVM tests passed.
+- ARMv7 and x86_64 native ABI builds and JNI/ELF export checks passed.
+- APK packaging was skipped; emulator GLES execution and physical-device acceptance were not performed.
+
+### Remaining structure work
+- [ ] Add biome-specific site scoring and expand authored interiors, farms, landmarks, loot containers, and encounter hooks.
+- [ ] Add long-range region-ledger compaction or paged persistence before the 512-region cap becomes a real exploration limit.
+- [ ] Add end-to-end Android create/play/save/reopen tests proving structure progress survives process interruption and chunk unload/reload.
