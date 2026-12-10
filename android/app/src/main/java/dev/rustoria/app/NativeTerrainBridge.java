@@ -787,12 +787,6 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeCraftingSelectionSlot(requireHandle());
     }
 
-    /** Returns VILLAGER|id|profession|activity|relationship|interactions|quest|marriage|appearance. */
-    public synchronized String villagerInteractionRow(long entityId) {
-        requireOwnerThread();
-        return nativeVillagerInteractionRow(requireHandle(), entityId);
-    }
-
     public synchronized boolean interactVillager(long entityId, int actionId, boolean tradeAvailable) {
         requireOwnerThread();
         return nativeInteractVillager(requireHandle(), entityId, actionId, tradeAvailable ? 1 : 0) == 1;
