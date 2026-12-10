@@ -1339,3 +1339,11 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added Rust regression coverage for real planks/log recipe input/output details and invalid item/direction handling.
 - **Validation:** CI run [48498245474](https://github.com/ReMahmoud98/Rustoria/actions/runs/48498245474) passed formatting, workspace checks, Clippy, all Rust tests (106 engine tests including the new recipe test), Android JVM tests, ARMv7 and x86_64 native builds, and JNI/ELF export verification. APK packaging and physical-device UI acceptance were skipped and remain unverified.
 - [ ] Localized item/recipe display names, icons, visual recipe diagrams, and physical-device touch/keyboard acceptance remain future work.
+
+## Bounded village chunk-footprint API — 2026-12-10
+
+- [x] Added `village_plan_chunk_positions` to derive the exact 8x8 (64 chunk) chunk-coordinate envelope for a 128x128 village region, in stable X/Z order.
+- [x] Validates the plan's region origin before returning positions and uses checked arithmetic plus Euclidean chunk coordinates, including negative world regions.
+- [x] Exported the API and added regression coverage for the 64-chunk cap, deterministic ordering, negative coordinates, and malformed-plan rejection.
+- [ ] This is a streaming/staging contract only: it does not load chunks, stamp terrain, spawn population, persist generated-region completion, or suppress duplicates. Automatic village generation remains gated on a bounded chunk-by-chunk stamping/persistence design.
+
