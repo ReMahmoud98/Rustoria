@@ -1184,7 +1184,7 @@ impl GameSession {
         request: ProjectileFireRequest,
     ) -> Result<ProjectileId, ProjectileFireError> {
         let mut next_inventory = self
-            . content_inventory
+            .content_inventory
             .as_ref()
             .ok_or(ProjectileFireError::InventoryUnavailable)?
             .clone();
