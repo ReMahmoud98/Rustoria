@@ -574,16 +574,25 @@ impl NativeTerrainSession {
             return vec!["META|0".to_owned()];
         };
         let recipes = if direction == 0 {
-            self.content.item_browser.recipes_producing(&item_key, &self.content.items)
+            self.content
+                .item_browser
+                .recipes_producing(&item_key, &self.content.items)
         } else {
-            self.content.item_browser.recipes_using(&item_key, &self.content.items)
+            self.content
+                .item_browser
+                .recipes_using(&item_key, &self.content.items)
         };
         let mut rows = Vec::with_capacity(recipes.len().min(32) + 1);
         rows.push(format!("META|{}", recipes.len()));
         for recipe in recipes.into_iter().take(32) {
-            let ingredients = recipe.ingredients.iter().map(|ingredient| {
-                format!("{}={}", ingredient.item.as_str(), ingredient.count)
-            }).collect::<Vec<_>>().join(",");
+            let ingredients = recipe
+                .ingredients
+                .iter()
+                .map(|ingredient| {
+                    format!("{}={}", ingredient.item.as_str(), ingredient.count)
+                })
+                .collect::<Vec<_>>()
+                .join(",");
             rows.push(format!(
                 "RECIPE|{}|{}|{}|{}",
                 recipe.key.as_str(),
