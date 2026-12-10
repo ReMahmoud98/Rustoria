@@ -464,14 +464,7 @@ pub fn village_plan_chunk_edits(
                 }
             }
             for z in building.origin_z + 1..z_end {
-                push_village_chunk_edit(
-                    &mut edits,
-                    position,
-                    building.origin_x,
-                    y,
-                    z,
-                    wall_block,
-                )?;
+                push_village_chunk_edit(&mut edits, position, building.origin_x, y, z, wall_block)?;
                 push_village_chunk_edit(&mut edits, position, x_end, y, z, wall_block)?;
             }
         }
@@ -1325,11 +1318,31 @@ mod village_plan_tests {
     fn village_stamps_use_distinct_biome_material_palettes() {
         let registry = base_game_village_registry();
         let cases = [
-            (VillageBiome::Plains, Block::OAK_LOG, Block::STONE, Block::DIRT),
+            (
+                VillageBiome::Plains,
+                Block::OAK_LOG,
+                Block::STONE,
+                Block::DIRT,
+            ),
             (VillageBiome::Desert, Block::SAND, Block::STONE, Block::SAND),
-            (VillageBiome::Savanna, Block::OAK_LOG, Block::SAND, Block::SAND),
-            (VillageBiome::Taiga, Block::STONE, Block::OAK_LOG, Block::DIRT),
-            (VillageBiome::Snowy, Block::STONE, Block::OAK_LOG, Block::STONE),
+            (
+                VillageBiome::Savanna,
+                Block::OAK_LOG,
+                Block::SAND,
+                Block::SAND,
+            ),
+            (
+                VillageBiome::Taiga,
+                Block::STONE,
+                Block::OAK_LOG,
+                Block::DIRT,
+            ),
+            (
+                VillageBiome::Snowy,
+                Block::STONE,
+                Block::OAK_LOG,
+                Block::STONE,
+            ),
         ];
         for (biome, wall, roof, path) in cases {
             let plan = plan_village_region(
@@ -1338,13 +1351,19 @@ mod village_plan_tests {
                 0,
                 0,
                 biome,
-                StructureTerrainSite { ground_y: 64, suitable: true },
-            ).unwrap();
+                StructureTerrainSite {
+                    ground_y: 64,
+                    suitable: true,
+                },
+            )
+            .unwrap();
             let edits = village_plan_chunk_edits(&plan, ChunkPosition { x: 0, z: 0 }).unwrap();
             let first = &plan.buildings[0];
             assert!(edits.contains(&(first.origin_x as i32, 64, first.origin_z as i32, wall)));
             assert!(edits.contains(&(first.origin_x as i32, 68, first.origin_z as i32, roof)));
-            assert!(edits.iter().any(|(_, y, _, block)| *y == 64 && *block == path));
+            assert!(edits
+                .iter()
+                .any(|(_, y, _, block)| *y == 64 && *block == path));
         }
     }
 
