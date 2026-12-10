@@ -29,12 +29,13 @@ const VILLAGER_SAVE_HEADER: usize = 8;
 const VILLAGER_SAVE_ENTRY_V1: usize = 53;
 const VILLAGER_SAVE_ENTRY_V2: usize = 62;
 pub const MAX_PERSISTED_VILLAGE_REGIONS: usize = 64;
+const VILLAGE_REGION_SAVE_ENTRY: usize = 17;
 const MAX_VILLAGE_REGION_COORDINATE: i64 = 234_375;
 const VILLAGER_SAVE_TRAILER: usize = 8;
 pub const MAX_VILLAGER_SAVE_BYTES: usize = VILLAGER_SAVE_HEADER
     + MAX_VILLAGER_AGENTS * VILLAGER_SAVE_ENTRY_V2
     + 2
-    + MAX_PERSISTED_VILLAGE_REGIONS * 8
+    + MAX_PERSISTED_VILLAGE_REGIONS * VILLAGE_REGION_SAVE_ENTRY
     + VILLAGER_SAVE_TRAILER;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -82,6 +83,7 @@ pub enum VillagerRuntimeError {
     NotVillager,
     InvalidPosition,
     AlreadyRegistered,
+    VillageRegionIncomplete,
     UnknownVillager,
     UnknownProfession,
     MarriageNotEligible,
@@ -109,9 +111,15 @@ struct VillagerAgent {
 }
 
 #[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
+struct VillageRegionProgress {
+    stamped_chunks: u64,
+    population_spawned: bool,
+}
+
 pub struct VillagerManager {
     agents: BTreeMap<EntityId, VillagerAgent>,
-    generated_regions: BTreeSet<(i64, i64)>,
+    generated_regions: BTreeMap<(i64, i64), VillageRegionProgress>,
 }
 
 impl VillagerManager {
@@ -128,11 +136,53 @@ impl VillagerManager {
     }
 
     pub fn has_generated_region(&self, region_x: i64, region_z: i64) -> bool {
-        self.generated_regions.contains(&(region_x, region_z))
+        self.generated_regions
+            .get(&(region_x, region_z))
+            .is_some_and(|progress| progress.population_spawned)
     }
 
     pub fn generated_region_count(&self) -> usize {
         self.generated_regions.len()
+    }
+
+    pub fn village_region_stamped_chunk_count(&self, region_x: i64, region_z: i64) -> u32 {
+        self.generated_regions
+            .get(&(region_x, region_z))
+            .map_or(0, |progress| progress.stamped_chunks.count_ones())
+    }
+
+    pub fn village_region_stamp_complete(&self, region_x: i64, region_z: i64) -> bool {
+        self.generated_regions
+            .get(&(region_x, region_z))
+            .is_some_and(|progress| progress.stamped_chunks == u64::MAX)
+    }
+
+    /// Records a successfully stamped chunk. The bit is set only after the
+    /// caller's transactional world edit has completed.
+    pub fn mark_village_chunk_stamped(
+        &mut self,
+        region_x: i64,
+        region_z: i64,
+        chunk: rustoria_world::ChunkPosition,
+    ) -> Result<bool, VillagerRuntimeError> {
+        if !Self::valid_region(region_x, region_z) {
+            return Err(VillagerRuntimeError::InvalidPosition);
+        }
+        let start_x = region_x.checked_mul(8).ok_or(VillagerRuntimeError::InvalidPosition)?;
+        let start_z = region_z.checked_mul(8).ok_or(VillagerRuntimeError::InvalidPosition)?;
+        let local_x = i64::from(chunk.x) - start_x;
+        let local_z = i64::from(chunk.z) - start_z;
+        if !(0..8).contains(&local_x) || !(0..8).contains(&local_z) {
+            return Err(VillagerRuntimeError::InvalidPosition);
+        }
+        let progress = self.generated_regions.entry((region_x, region_z)).or_default();
+        if progress.population_spawned {
+            return Err(VillagerRuntimeError::AlreadyRegistered);
+        }
+        let bit = 1_u64 << (local_x as u32 * 8 + local_z as u32);
+        let changed = progress.stamped_chunks & bit == 0;
+        progress.stamped_chunks |= bit;
+        Ok(changed)
     }
 
     fn valid_region(region_x: i64, region_z: i64) -> bool {
@@ -146,7 +196,10 @@ impl VillagerManager {
             return Err(EntitySaveError::CapacityExceeded);
         }
         if self.generated_regions.len() > MAX_PERSISTED_VILLAGE_REGIONS
-            || self.generated_regions.iter().any(|(x, z)| !Self::valid_region(*x, *z))
+            || self.generated_regions.iter().any(|((x, z), progress)| {
+                !Self::valid_region(*x, *z)
+                    || (progress.population_spawned && progress.stamped_chunks != u64::MAX)
+            })
         {
             return Err(EntitySaveError::CapacityExceeded);
         }
@@ -154,7 +207,7 @@ impl VillagerManager {
             VILLAGER_SAVE_HEADER
                 + self.agents.len() * VILLAGER_SAVE_ENTRY_V2
                 + 2
-                + self.generated_regions.len() * 8
+                + self.generated_regions.len() * VILLAGE_REGION_SAVE_ENTRY
                 + VILLAGER_SAVE_TRAILER,
         );
         bytes.extend_from_slice(&VILLAGER_SAVE_MAGIC);
@@ -209,11 +262,13 @@ impl VillagerManager {
             bytes.push(marriage_status_to_id(agent.marriage_status));
         }
         bytes.extend_from_slice(&(self.generated_regions.len() as u16).to_le_bytes());
-        for (region_x, region_z) in &self.generated_regions {
+        for ((region_x, region_z), progress) in &self.generated_regions {
             let region_x = i32::try_from(*region_x).map_err(|_| EntitySaveError::InvalidEntity)?;
             let region_z = i32::try_from(*region_z).map_err(|_| EntitySaveError::InvalidEntity)?;
             bytes.extend_from_slice(&region_x.to_le_bytes());
             bytes.extend_from_slice(&region_z.to_le_bytes());
+            bytes.extend_from_slice(&progress.stamped_chunks.to_le_bytes());
+            bytes.push(u8::from(progress.population_spawned));
         }
         let checksum = villager_digest64(&bytes);
         bytes.extend_from_slice(&checksum.to_le_bytes());
@@ -264,7 +319,7 @@ impl VillagerManager {
         }
         let expected = entries_end
             .checked_add(if version == VILLAGER_SAVE_VERSION {
-                2 + region_count * 8
+                2 + region_count * VILLAGE_REGION_SAVE_ENTRY
             } else {
                 0
             })
@@ -425,7 +480,7 @@ impl VillagerManager {
                 return Err(EntitySaveError::DuplicateEntityId);
             }
         }
-        let mut generated_regions = BTreeSet::new();
+        let mut generated_regions = BTreeMap::new();
         if version == VILLAGER_SAVE_VERSION {
             let mut region_offset = entries_end + 2;
             for _ in 0..region_count {
@@ -439,9 +494,28 @@ impl VillagerManager {
                         .try_into()
                         .map_err(|_| EntitySaveError::InvalidLength)?,
                 ));
-                region_offset += 8;
+                let stamped_chunks = u64::from_le_bytes(
+                    bytes[region_offset + 8..region_offset + 16]
+                        .try_into()
+                        .map_err(|_| EntitySaveError::InvalidLength)?,
+                );
+                let population_spawned = match bytes[region_offset + 16] {
+                    0 => false,
+                    1 => true,
+                    _ => return Err(EntitySaveError::InvalidEntity),
+                };
+                region_offset += VILLAGE_REGION_SAVE_ENTRY;
                 if !Self::valid_region(region_x, region_z)
-                    || !generated_regions.insert((region_x, region_z))
+                    || (population_spawned && stamped_chunks != u64::MAX)
+                    || generated_regions
+                        .insert(
+                            (region_x, region_z),
+                            VillageRegionProgress {
+                                stamped_chunks,
+                                population_spawned,
+                            },
+                        )
+                        .is_some()
                 {
                     return Err(EntitySaveError::InvalidEntity);
                 }
@@ -535,11 +609,13 @@ impl VillagerManager {
         if self.has_generated_region(region_x, region_z) {
             return Err(VillagerRuntimeError::AlreadyRegistered);
         }
-        if self.generated_regions.len() >= MAX_PERSISTED_VILLAGE_REGIONS {
-            return Err(VillagerRuntimeError::CapacityReached);
+        if !self.village_region_stamp_complete(region_x, region_z) {
+            return Err(VillagerRuntimeError::VillageRegionIncomplete);
         }
         let spawned = self.spawn_village_population(entities, registry, population)?;
-        self.generated_regions.insert((region_x, region_z));
+        if let Some(progress) = self.generated_regions.get_mut(&(region_x, region_z)) {
+            progress.population_spawned = true;
+        }
         Ok(spawned)
     }
 
