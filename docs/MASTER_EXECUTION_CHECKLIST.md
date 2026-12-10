@@ -1793,3 +1793,13 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [ ] Per-species behavior trees, ranged attacks, target selection between player/villager/creatures, biome/time spawn tables, and physical-device acceptance remain follow-up work.
 - [ ] Validate the accumulated projectile and AI batches together; no CI result is claimed before the new head completes all jobs.
 
+## Registry-driven creature AI and natural spawn policy — 2026-12-10
+
+- [x] Added immutable EntityAiDefinition records to EntityRegistry with bounded validation for notice/flee/attack distances, cooldowns, despawn range, spawn distance, light range, and spawn weight.
+- [x] Every base-game creature archetype receives a profile from its existing EntityClass and SpawnGroup; no external content or mod loader was introduced.
+- [x] EntityManager consumes registry profiles for registered spawns and fixed-step chase/flee/attack/despawn behavior. Entity restore reapplies current compiled-in definitions after decoding stable save data.
+- [x] Added a registry-weighted natural-spawn entry point and GameSession adapter. The previous EntityKind-based spawn method remains for compatibility; generation call-site migration is still outstanding.
+- [x] Bumped the base content fingerprint schema to 13 and included AI policy fields so saved-world content identity tracks gameplay policy changes.
+- [ ] Per-species behavior trees, ranged attacks, target selection among players/villagers/creatures, biome/time spawn tables, and device acceptance remain follow-up work.
+- [ ] Validate the accumulated projectile and AI batches together; no CI result is claimed before the new head completes all jobs.
+
