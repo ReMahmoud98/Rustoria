@@ -2752,7 +2752,7 @@ mod tests {
     fn item_browser_recipe_rows_expose_real_inputs_and_outputs_from_registry() {
         let session = NativeTerrainSession::new(37);
         let producing = session.item_browser_recipe_rows("rustoria:planks", 0);
-        assert_eq!(producing[0], "META|1");
+        assert_eq!(producing[0], "META|3");
         assert!(
             producing[1].starts_with("RECIPE|rustoria:recipe_planks_from_log|rustoria:planks|4|")
         );
@@ -2783,7 +2783,7 @@ mod tests {
         assert_eq!(invalid_category, vec!["META|0|0|0"]);
         let capped = session.item_browser_page_rows("", 0, 0, usize::MAX);
         assert!(capped.len() <= rustoria_content_registry::ITEM_BROWSER_MAX_PAGE_SIZE + 1);
-        assert_eq!(capped[0], "META|26|0|128");
+        assert_eq!(capped[0], "META|34|0|128");
     }
     #[test]
     fn native_session_generates_village_in_bounded_loaded_chunk_batches() {
