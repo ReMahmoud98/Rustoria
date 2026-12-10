@@ -191,3 +191,10 @@ The shader/program interface, target-outline policy, HUD policy, and touch polic
 - [x] Added tests for even/odd nibble packing, bounds, coordinate mapping, channel independence, exact memory footprint, and byte reconstruction.
 - [ ] Not yet connected to Chunk revisions, light propagation, block emission/opacity, chunk-edge queues, stable/legacy chunk codecs, or save migration. Do not treat lighting as gameplay-authoritative until those integrations land together.
 - [x] Previous natural-spawn CI run [48603248016](https://github.com/ReMahmoud98/Rustoria/actions/runs/48603248016) completed successfully on `26e596752c94c1f25dc45e53c47bc49a7938fd05`; APK packaging was skipped and no device/emulator acceptance is claimed.
+
+
+## Formatting correction — packed lighting primitives
+
+- [x] The initial lighting-foundation push run [48604937094](https://github.com/ReMahmoud98/Rustoria/actions/runs/48604937094) caught rustfmt-only ordering/layout differences; the workspace check, Clippy, and Rust tests were skipped by the workflow.
+- [x] Applied the exact module ordering and formatting corrections to `crates/world/src/lib.rs` and `crates/world/src/lighting.rs`.
+- [ ] Await a fresh full CI run for the corrected mainline head; no compile/test success is claimed yet.
