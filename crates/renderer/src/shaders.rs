@@ -16,7 +16,6 @@ pub const TERRAIN_UV_ATTRIBUTE_LOCATION: u32 = 2;
 pub const TERRAIN_ATLAS_TILE_ATTRIBUTE_LOCATION: u32 = 3;
 pub const DROPPED_ITEM_UV_ATTRIBUTE_LOCATION: u32 = 1;
 
-
 /// One required GLES vertex attribute and its fixed link-time location.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct ShaderAttributeBinding {
@@ -35,34 +34,66 @@ pub struct ShaderProgramContract {
 }
 
 pub const TERRAIN_ATTRIBUTE_BINDINGS: [ShaderAttributeBinding; 4] = [
-    ShaderAttributeBinding { name: TERRAIN_POSITION_ATTRIBUTE, location: TERRAIN_POSITION_ATTRIBUTE_LOCATION },
-    ShaderAttributeBinding { name: TERRAIN_COLOR_ATTRIBUTE, location: TERRAIN_COLOR_ATTRIBUTE_LOCATION },
-    ShaderAttributeBinding { name: TERRAIN_UV_ATTRIBUTE, location: TERRAIN_UV_ATTRIBUTE_LOCATION },
-    ShaderAttributeBinding { name: TERRAIN_ATLAS_TILE_ATTRIBUTE, location: TERRAIN_ATLAS_TILE_ATTRIBUTE_LOCATION },
+    ShaderAttributeBinding {
+        name: TERRAIN_POSITION_ATTRIBUTE,
+        location: TERRAIN_POSITION_ATTRIBUTE_LOCATION,
+    },
+    ShaderAttributeBinding {
+        name: TERRAIN_COLOR_ATTRIBUTE,
+        location: TERRAIN_COLOR_ATTRIBUTE_LOCATION,
+    },
+    ShaderAttributeBinding {
+        name: TERRAIN_UV_ATTRIBUTE,
+        location: TERRAIN_UV_ATTRIBUTE_LOCATION,
+    },
+    ShaderAttributeBinding {
+        name: TERRAIN_ATLAS_TILE_ATTRIBUTE,
+        location: TERRAIN_ATLAS_TILE_ATTRIBUTE_LOCATION,
+    }
 ];
 
 pub const DROPPED_ITEM_ATTRIBUTE_BINDINGS: [ShaderAttributeBinding; 2] = [
-    ShaderAttributeBinding { name: TERRAIN_POSITION_ATTRIBUTE, location: TERRAIN_POSITION_ATTRIBUTE_LOCATION },
-    ShaderAttributeBinding { name: DROPPED_ITEM_UV_ATTRIBUTE, location: DROPPED_ITEM_UV_ATTRIBUTE_LOCATION },
+    ShaderAttributeBinding {
+        name: TERRAIN_POSITION_ATTRIBUTE,
+        location: TERRAIN_POSITION_ATTRIBUTE_LOCATION,
+    },
+    ShaderAttributeBinding {
+        name: DROPPED_ITEM_UV_ATTRIBUTE,
+        location: DROPPED_ITEM_UV_ATTRIBUTE_LOCATION,
+    }
 ];
 
 pub const VILLAGER_ATTRIBUTE_BINDINGS: [ShaderAttributeBinding; 2] = [
-    ShaderAttributeBinding { name: TERRAIN_POSITION_ATTRIBUTE, location: TERRAIN_POSITION_ATTRIBUTE_LOCATION },
-    ShaderAttributeBinding { name: TERRAIN_COLOR_ATTRIBUTE, location: TERRAIN_COLOR_ATTRIBUTE_LOCATION },
+    ShaderAttributeBinding {
+        name: TERRAIN_POSITION_ATTRIBUTE,
+        location: TERRAIN_POSITION_ATTRIBUTE_LOCATION,
+    },
+    ShaderAttributeBinding {
+        name: TERRAIN_COLOR_ATTRIBUTE,
+        location: TERRAIN_COLOR_ATTRIBUTE_LOCATION,
+    }
 ];
 
 pub const TERRAIN_PROGRAM_CONTRACT: ShaderProgramContract = ShaderProgramContract {
     vertex_source: TERRAIN_VERTEX_SHADER,
     fragment_source: TERRAIN_FRAGMENT_SHADER,
     attributes: &TERRAIN_ATTRIBUTE_BINDINGS,
-    uniforms: &[TERRAIN_MVP_UNIFORM, TERRAIN_CHUNK_OFFSET_UNIFORM, TERRAIN_ATLAS_UNIFORM],
+    uniforms: &[
+        TERRAIN_MVP_UNIFORM,
+        TERRAIN_CHUNK_OFFSET_UNIFORM,
+        TERRAIN_ATLAS_UNIFORM,
+    ],
 };
 
 pub const DROPPED_ITEM_PROGRAM_CONTRACT: ShaderProgramContract = ShaderProgramContract {
     vertex_source: DROPPED_ITEM_VERTEX_SHADER,
     fragment_source: DROPPED_ITEM_FRAGMENT_SHADER,
     attributes: &DROPPED_ITEM_ATTRIBUTE_BINDINGS,
-    uniforms: &[TERRAIN_MVP_UNIFORM, TERRAIN_CHUNK_OFFSET_UNIFORM, DROPPED_ITEM_ATLAS_UNIFORM],
+    uniforms: &[
+        TERRAIN_MVP_UNIFORM,
+        TERRAIN_CHUNK_OFFSET_UNIFORM,
+        DROPPED_ITEM_ATLAS_UNIFORM,
+    ],
 };
 
 pub const VILLAGER_PROGRAM_CONTRACT: ShaderProgramContract = ShaderProgramContract {

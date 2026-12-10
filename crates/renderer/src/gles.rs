@@ -94,7 +94,6 @@ extern "C" {
     fn glClear(mask: u32);
 }
 
-
 unsafe fn bind_shader_attributes(
     program: u32,
     bindings: &[super::shaders::ShaderAttributeBinding],
@@ -143,8 +142,7 @@ pub fn create_terrain_program() -> Option<[i32; 8]> {
     // SAFETY: this API is called by JNI only from the active Android GLES thread.
     unsafe {
         let vertex = compile_shader(GL_VERTEX_SHADER, contract.vertex_source)?;
-        let fragment =
-            match compile_shader(GL_FRAGMENT_SHADER, contract.fragment_source) {
+        let fragment = match compile_shader(GL_FRAGMENT_SHADER, contract.fragment_source) {
                 Some(shader) => shader,
                 None => {
                     glDeleteShader(vertex);
@@ -226,10 +224,7 @@ pub fn create_dropped_item_program() -> Option<[i32; 6]> {
     }
     unsafe {
         let vertex = compile_shader(GL_VERTEX_SHADER, contract.vertex_source)?;
-        let fragment = match compile_shader(
-            GL_FRAGMENT_SHADER,
-            contract.fragment_source,
-        ) {
+        let fragment = match compile_shader(GL_FRAGMENT_SHADER, contract.fragment_source) {
             Some(shader) => shader,
             None => {
                 glDeleteShader(vertex);
