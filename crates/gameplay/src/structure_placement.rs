@@ -14,7 +14,6 @@ use rustoria_content_registry::villages::{
 use rustoria_content_registry::{AdventureRegistry, ContentKey, StructureEnvironment};
 use rustoria_world::{
     Block, BlockEditOutcome, ChunkPosition, TerrainBiome, TerrainGenerator, CHUNK_HEIGHT,
-    CHUNK_WIDTH,
 };
 
 pub const STRUCTURE_REGION_BLOCKS: i64 = 128;
@@ -452,12 +451,26 @@ pub fn village_plan_chunk_edits(
                 let door_opening = x == center_x && y <= ground + 2;
                 let side_window = y == ground + 2 && (x == building.origin_x + 2 || x == x_end - 2);
                 if !door_opening && !side_window {
-                    push_village_chunk_edit(&mut edits, position, x, y, building.origin_z, Block::OAK_LOG)?;
+                    push_village_chunk_edit(
+                        &mut edits,
+                        position,
+                        x,
+                        y,
+                        building.origin_z,
+                        Block::OAK_LOG,
+                    )?;
                     push_village_chunk_edit(&mut edits, position, x, y, z_end, Block::OAK_LOG)?;
                 }
             }
             for z in building.origin_z + 1..z_end {
-                push_village_chunk_edit(&mut edits, position, building.origin_x, y, z, Block::OAK_LOG)?;
+                push_village_chunk_edit(
+                    &mut edits,
+                    position,
+                    building.origin_x,
+                    y,
+                    z,
+                    Block::OAK_LOG,
+                )?;
                 push_village_chunk_edit(&mut edits, position, x_end, y, z, Block::OAK_LOG)?;
             }
         }
@@ -488,9 +501,19 @@ pub fn village_plan_chunk_edits(
             }
         }
     }
-    push_village_chunk_edit(&mut edits, position, gather_x, ground + 1, gather_z, Block::AIR)?;
+    push_village_chunk_edit(
+        &mut edits,
+        position,
+        gather_x,
+        ground + 1,
+        gather_z,
+        Block::AIR,
+    )?;
 
-    Ok(edits.into_iter().map(|((x, y, z), block)| (x, y, z, block)).collect())
+    Ok(edits
+        .into_iter()
+        .map(|((x, y, z), block)| (x, y, z, block))
+        .collect())
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -514,9 +537,10 @@ pub fn stamp_village_plan_chunk(
     let edits = village_plan_chunk_edits(plan, position)?;
     let mut prepared = Vec::with_capacity(edits.len());
     for (x, y, z, block) in edits {
-        let previous = world.world().get_block(x, y, z).ok_or(
-            VillageStampError::MissingChunk { position },
-        )?;
+        let previous = world
+            .world()
+            .get_block(x, y, z)
+            .ok_or(VillageStampError::MissingChunk { position })?;
         if y > plan.ground_y as usize && !previous.is_air() && previous != block {
             return Err(VillageStampError::SiteObstructed);
         }
@@ -565,11 +589,13 @@ pub fn stamp_village_plan(
     }
     let mut prepared = Vec::with_capacity(edits.len());
     for ((x, y, z), block) in edits {
-        let previous = world.world().get_block(x, y, z).ok_or_else(|| {
-            VillageStampError::MissingChunk {
-                position: ChunkPosition::from_block(x, z),
-            }
-        })?;
+        let previous =
+            world
+                .world()
+                .get_block(x, y, z)
+                .ok_or_else(|| VillageStampError::MissingChunk {
+                    position: ChunkPosition::from_block(x, z),
+                })?;
         if y > plan.ground_y as usize && !previous.is_air() && previous != block {
             return Err(VillageStampError::SiteObstructed);
         }
@@ -1025,9 +1051,9 @@ mod village_plan_tests {
             let first = village_plan_chunk_edits(&plan, position).unwrap();
             let second = village_plan_chunk_edits(&plan, position).unwrap();
             assert_eq!(first, second);
-            assert!(first.iter().all(|(x, _, z, _)| {
-                ChunkPosition::from_block(*x, *z) == position
-            }));
+            assert!(first
+                .iter()
+                .all(|(x, _, z, _)| { ChunkPosition::from_block(*x, *z) == position }));
             for (x, y, z, block) in first {
                 assert!(staged.insert((x, y, z), block).is_none());
             }
@@ -1035,5 +1061,4 @@ mod village_plan_tests {
         assert!(!staged.is_empty());
         assert!(staged.len() <= MAX_VILLAGE_STAMP_EDITS);
     }
-
 }
