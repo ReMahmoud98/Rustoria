@@ -557,7 +557,13 @@ impl TerrainGenerator {
                 } else {
                     modern_tree_height(hash, self.algorithm_version)
                 };
-                if surface + tree_height + 1 >= CHUNK_HEIGHT {
+                let exceeds_tree_limit =
+                    if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
+                        surface + tree_height + 1 >= CHUNK_HEIGHT
+                    } else {
+                        surface + 6 >= CHUNK_HEIGHT
+                    };
+                if exceeds_tree_limit {
                     continue;
                 }
 
@@ -565,9 +571,9 @@ impl TerrainGenerator {
                     set_chunk_world_block(chunk, position, tree_x, y, tree_z, log_block);
                 }
 
-                let canopy_layers: Vec<(usize, i32)> = match tree_biome {
+                let canopy_layers: &[(usize, i32)] = match tree_biome {
                     TerrainBiome::Taiga if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION => {
-                        vec![
+                        &[
                             (tree_height - 3, 1),
                             (tree_height - 2, 2),
                             (tree_height - 1, 2),
@@ -576,13 +582,13 @@ impl TerrainGenerator {
                         ]
                     }
                     TerrainBiome::Savanna if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION => {
-                        vec![
+                        &[
                             (tree_height - 1, 2),
                             (tree_height, 3),
                             (tree_height + 1, 2),
                         ]
                     }
-                    _ => vec![
+                    _ => &[
                         (tree_height - 1, 2),
                         (tree_height, 2),
                         (tree_height + 1, 1),
@@ -608,7 +614,7 @@ impl TerrainGenerator {
                     }
                 }
 
-                for (dy, radius) in canopy_layers {
+                for &(dy, radius) in canopy_layers {
                     let y = surface + dy;
                     for dz in -radius..=radius {
                         for dx in -radius..=radius {
