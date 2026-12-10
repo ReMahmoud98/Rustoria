@@ -131,13 +131,11 @@ impl TerrainGenerator {
         if self.algorithm_version < FOURTH_TERRAIN_ALGORITHM_VERSION {
             return TerrainBiome::Plains;
         }
+        if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+            return biome_from_hash_v6(self.biome_hash_at_v5(world_x, world_z));
+        }
         if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
-            let biome = self.biome_at_v5(world_x, world_z);
-            return if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
-                biome_from_hash_v6(biome_cell_hash_for_position(self.seed, world_x, world_z))
-            } else {
-                biome
-            };
+            return self.biome_at_v5(world_x, world_z);
         }
         let cell_x = world_x.div_euclid(96);
         let cell_z = world_z.div_euclid(96);
@@ -148,6 +146,10 @@ impl TerrainGenerator {
     /// Uses jittered biome-cell centers to avoid the square, abrupt boundaries
     /// retained by terrain v4. The nearest center owns each column.
     fn biome_at_v5(&self, world_x: i32, world_z: i32) -> TerrainBiome {
+        biome_from_hash(self.biome_hash_at_v5(world_x, world_z))
+    }
+
+    fn biome_hash_at_v5(&self, world_x: i32, world_z: i32) -> u64 {
         const BIOME_CELL: i64 = 96;
         let base_x = i64::from(world_x).div_euclid(BIOME_CELL);
         let base_z = i64::from(world_z).div_euclid(BIOME_CELL);
@@ -169,7 +171,7 @@ impl TerrainGenerator {
                 }
             }
         }
-        biome_from_hash(nearest.expect("the 3x3 biome neighborhood is non-empty").3)
+        nearest.expect("the 3x3 biome neighborhood is non-empty").3
     }
 
     /// Returns the deterministic surface height for an absolute world column.
@@ -626,14 +628,6 @@ fn biome_from_hash_v6(hash: u64) -> TerrainBiome {
         15..=17 => TerrainBiome::Savanna,
         _ => TerrainBiome::Taiga,
     }
-}
-
-fn biome_cell_hash_for_position(seed: u64, world_x: i32, world_z: i32) -> u64 {
-    biome_cell_hash(
-        seed,
-        i64::from(world_x).div_euclid(96),
-        i64::from(world_z).div_euclid(96),
-    )
 }
 
 fn modern_tree_height(hash: u64, algorithm_version: u16) -> usize {
