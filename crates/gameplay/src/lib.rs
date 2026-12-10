@@ -20,11 +20,11 @@ pub mod villagers;
 pub use structure_placement::{
     plan_structure_region, plan_structure_region_from_terrain, plan_village_region,
     plan_village_region_from_terrain, stamp_structure, stamp_village_plan,
-    structure_plan_chunk_edits, structure_plan_chunk_positions,
-    stamp_village_plan_chunk, village_plan_chunk_edits, village_plan_chunk_positions,
-    StructureStampError, StructureStampReport, VillageBuildingPlan, VillageChunkStampReport,
-    VillagePlacementPlan, VillageStampError, VillageStampReport, VillageVillagerSpawn,
-    MAX_VILLAGE_PLAN_CHUNKS, MAX_VILLAGE_STAMP_EDITS,
+    stamp_village_plan_chunk, structure_plan_chunk_edits, structure_plan_chunk_positions,
+    village_plan_chunk_edits, village_plan_chunk_positions, StructureStampError,
+    StructureStampReport, VillageBuildingPlan, VillageChunkStampReport, VillagePlacementPlan,
+    VillageStampError, VillageStampReport, VillageVillagerSpawn, MAX_VILLAGE_PLAN_CHUNKS,
+    MAX_VILLAGE_STAMP_EDITS,
 };
 pub mod world_access;
 pub use session::VillageChunkGenerationError;
