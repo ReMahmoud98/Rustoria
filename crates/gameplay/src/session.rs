@@ -37,7 +37,8 @@ use rustoria_content_registry::{
         ContentInventory, CraftingStack, ItemRegistry, ItemRegistryError, Recipe,
         CRAFTING_GRID_SLOTS, CRAFTING_INVENTORY_SLOTS,
     },
-    AdventureRegistry, BlockRegistry, ContentKey, InteractionKind, Profession, VillageRegistry,
+    AdventureRegistry, BlockRegistry, ContentKey, EntityRegistry, InteractionKind, Profession,
+    VillageRegistry,
     VillagerInteractionResult,
 };
 use rustoria_world::{
@@ -185,15 +186,16 @@ impl GameSession {
             .map(DroppedItemManager::decode_save)
             .transpose()
             .map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?;
+        let mut projectile_registry = EntityRegistry::new();
+        rustoria_content_registry::entities::register_base_game_entities(&mut projectile_registry)
+            .map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?;
         let restored_entities = entity_bytes
             .as_deref()
             .map(EntityManager::decode_save)
             .transpose()
             .map_err(CommittedSessionLoadError::Entities)?;
-        let entities = restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed));
-        let mut projectile_registry = rustoria_content_registry::EntityRegistry::new();
-        rustoria_content_registry::entities::register_base_game_entities(&mut projectile_registry)
-            .map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?;
+        let mut entities = restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed));
+        entities.apply_registry_definitions(&projectile_registry);
         let projectiles = projectile_bytes
             .as_deref()
             .map(|bytes| ProjectileManager::decode_save(bytes, &projectile_registry))
@@ -746,7 +748,11 @@ impl GameSession {
     /// Replaces the live population only after the complete payload validates.
     /// Villager registrations are cleared until their matching payload is restored.
     pub fn restore_entity_state(&mut self, bytes: &[u8]) -> Result<(), EntitySaveError> {
-        let entities = EntityManager::decode_save(bytes)?;
+        let mut registry = EntityRegistry::new();
+        rustoria_content_registry::entities::register_base_game_entities(&mut registry)
+            .map_err(|_| EntitySaveError::InvalidEntity)?;
+        let mut entities = EntityManager::decode_save(bytes)?;
+        entities.apply_registry_definitions(&registry);
         self.entities = entities;
         self.villagers = VillagerManager::new();
         Ok(())
@@ -774,6 +780,25 @@ impl GameSession {
         position: Vec3,
     ) -> Result<EntityId, EntitySpawnError> {
         self.entities.spawn(kind, position)
+    }
+
+    pub fn try_spawn_registered_natural_entity(
+        &mut self,
+        registry: &EntityRegistry,
+        key: &ContentKey,
+        position: Vec3,
+        light_level: u8,
+        chunk_loaded: bool,
+    ) -> Result<Option<EntityId>, EntitySpawnError> {
+        self.entities.try_spawn_natural_registered(
+            registry,
+            key,
+            position,
+            self.player,
+            self.difficulty,
+            light_level,
+            chunk_loaded,
+        )
     }
 
     pub fn try_spawn_natural_entity(
