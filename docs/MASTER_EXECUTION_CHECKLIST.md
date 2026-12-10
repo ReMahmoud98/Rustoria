@@ -1350,9 +1350,9 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added a terrain-aware planning entry point that samples a 3x3 surface-height grid, rejects excessive height spread, derives the center biome, and maps Plains/Forest/Desert to the existing Plains/Taiga/Desert village registry families.
 - [x] Added chunk-scoped edit generation that filters edits before materializing the bounded per-chunk result, rather than constructing the entire region edit map for every chunk request.
 - [x] Added atomic stamp_village_plan_chunk; it preflights only the requested resident chunk, rolls back edits on failure, accepts already-matching blocks, and does not require neighboring chunks to be loaded.
-- [x] Extended villager persistence to RVIL v3 with a bounded, deterministic 64-region ledger. Region coordinates are range-checked and encoded compactly; RVIL v1/v2 remain readable.
-- [x] GameSession::spawn_village_population now suppresses duplicate population for an already-recorded region and records the region only after the whole population spawns successfully.
-- [ ] Automatic terrain-runtime scheduling, per-chunk stamp-completion persistence, biome-specific structure materials, and population spawning after the full region is committed remain pending. The current region ledger records population creation, not terrain-stamp completion.
+- [x] Extended villager persistence to RVIL v3 with a bounded, deterministic 32-region ledger. Each region stores a 64-bit chunk-completion mask and population activation flag; region coordinates are range-checked, and RVIL v1/v2 remain readable.
+- [x] GameSession now stamps a single chunk transactionally and records its completion only after the edit succeeds. Population activation is rejected until all 64 chunk bits are complete, and duplicate activation remains blocked after save/restore.
+- [ ] Automatic terrain-runtime scheduling, biome-specific structure materials, and in-world acceptance remain pending. The current ledger persists per-chunk stamp completion and population activation, but the streaming runtime does not yet drive it automatically.
 
 
 ## Large-batch execution roadmap — 2026-12-10
