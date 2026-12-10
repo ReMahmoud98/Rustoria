@@ -61,7 +61,7 @@ impl DroppedItemRenderBatch {
     }
 }
 
-/// Decodes the engine's bounded, little-endian 28-byte records.
+/// Decodes the engine's bounded, little-endian 36-byte records.
 pub fn decode_dropped_item_records(bytes: &[u8]) -> Option<Vec<DroppedItemRenderInstance>> {
     if bytes.len() % DROPPED_ITEM_RECORD_BYTES != 0
         || bytes.len() > MAX_DROPPED_ITEM_RECORDS * DROPPED_ITEM_RECORD_BYTES
@@ -441,6 +441,8 @@ mod tests {
             count: 1,
             position: [2.5, 8.0, 1.25],
             age_ticks: 0,
+            yaw: 0.0,
+            pitch: 0.0,
         };
         let batch =
             build_dropped_item_render_batch_with_uvs(&[item], &identity(), &regions).unwrap();
