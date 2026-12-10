@@ -15,6 +15,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
+import android.widget.EditText;
+import android.widget.ScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -43,6 +45,13 @@ public final class GlesPreviewActivity extends Activity {
     private LinearLayout inventoryPanel;
     private TextView pausePanel;
     private TextView crosshair;
+    private LinearLayout itemBrowserPanel;
+    private EditText itemBrowserQuery;
+    private LinearLayout itemBrowserResults;
+    private TextView itemBrowserStatus;
+    private int itemBrowserCategory;
+    private int itemBrowserOffset;
+    private int itemBrowserTotal;
     private boolean framePumpActive;
     private final ByteBuffer touchPointerBuffer =
             ByteBuffer.allocateDirect(10 * 12).order(ByteOrder.nativeOrder());
@@ -143,6 +152,7 @@ public final class GlesPreviewActivity extends Activity {
         hotbarContainer = addHotbarControls(root, renderer);
         addInventoryPanel(root);
         addPausePanel(root);
+        addItemBrowserPanel(root);
         addCrosshair(root);
         setContentView(root);
     }
@@ -534,6 +544,153 @@ public final class GlesPreviewActivity extends Activity {
         pausePanel.setVisibility(View.GONE);
     }
 
+    private void addItemBrowserPanel(FrameLayout root) {
+        TextView open = new TextView(this);
+        open.setText("Items");
+        open.setTextColor(0xFFF3F7FC);
+        open.setTextSize(12);
+        open.setGravity(Gravity.CENTER);
+        open.setPadding(dp(14), dp(8), dp(14), dp(8));
+        open.setBackground(controlBackground());
+        FrameLayout.LayoutParams openParams = new FrameLayout.LayoutParams(
+                -2, -2, Gravity.TOP | Gravity.LEFT);
+        openParams.setMargins(dp(12), dp(58), 0, 0);
+        root.addView(open, openParams);
+
+        itemBrowserPanel = new LinearLayout(this);
+        itemBrowserPanel.setOrientation(LinearLayout.VERTICAL);
+        itemBrowserPanel.setPadding(dp(12), dp(12), dp(12), dp(12));
+        itemBrowserPanel.setBackground(panelBackground());
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                -1, dp(440), Gravity.CENTER);
+        panelParams.setMargins(dp(24), 0, dp(24), 0);
+        root.addView(itemBrowserPanel, panelParams);
+
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.HORIZONTAL);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("Base-game item browser");
+        title.setTextColor(0xFFF3F7FC);
+        title.setTextSize(15);
+        heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView close = new TextView(this);
+        close.setText("Close");
+        close.setTextColor(0xFFFFD9A0);
+        close.setPadding(dp(10), dp(6), dp(10), dp(6));
+        close.setOnClickListener(view -> itemBrowserPanel.setVisibility(View.GONE));
+        heading.addView(close);
+        itemBrowserPanel.addView(heading);
+
+        LinearLayout searchRow = new LinearLayout(this);
+        searchRow.setOrientation(LinearLayout.HORIZONTAL);
+        itemBrowserQuery = new EditText(this);
+        itemBrowserQuery.setSingleLine(true);
+        itemBrowserQuery.setHint("Search item keys");
+        itemBrowserQuery.setTextColor(0xFFF3F7FC);
+        itemBrowserQuery.setHintTextColor(0xFF9BAABD);
+        searchRow.addView(itemBrowserQuery, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        TextView search = new TextView(this);
+        search.setText("Search");
+        search.setTextColor(0xFFF3F7FC);
+        search.setGravity(Gravity.CENTER);
+        search.setPadding(dp(12), 0, dp(12), 0);
+        search.setOnClickListener(view -> {
+            itemBrowserOffset = 0;
+            refreshItemBrowser();
+        });
+        searchRow.addView(search, new LinearLayout.LayoutParams(-2, dp(48)));
+        itemBrowserPanel.addView(searchRow);
+
+        LinearLayout categories = new LinearLayout(this);
+        categories.setOrientation(LinearLayout.HORIZONTAL);
+        String[] names = {"All", "Blocks", "Tools", "Items"};
+        for (int index = 0; index < names.length; index++) {
+            final int category = index;
+            TextView tab = new TextView(this);
+            tab.setText(names[index]);
+            tab.setTextColor(0xFFE6EEF7);
+            tab.setGravity(Gravity.CENTER);
+            tab.setPadding(dp(8), dp(8), dp(8), dp(8));
+            tab.setOnClickListener(view -> {
+                itemBrowserCategory = category;
+                itemBrowserOffset = 0;
+                refreshItemBrowser();
+            });
+            categories.addView(tab, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        }
+        itemBrowserPanel.addView(categories);
+
+        itemBrowserStatus = new TextView(this);
+        itemBrowserStatus.setTextColor(0xFFB9C7D8);
+        itemBrowserStatus.setTextSize(11);
+        itemBrowserPanel.addView(itemBrowserStatus);
+
+        ScrollView scroll = new ScrollView(this);
+        itemBrowserResults = new LinearLayout(this);
+        itemBrowserResults.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(itemBrowserResults);
+        itemBrowserPanel.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        LinearLayout paging = new LinearLayout(this);
+        paging.setOrientation(LinearLayout.HORIZONTAL);
+        TextView previous = new TextView(this);
+        previous.setText("Previous");
+        previous.setTextColor(0xFFF3F7FC);
+        previous.setPadding(dp(12), dp(8), dp(12), dp(8));
+        previous.setOnClickListener(view -> {
+            itemBrowserOffset = Math.max(0, itemBrowserOffset - 32);
+            refreshItemBrowser();
+        });
+        TextView next = new TextView(this);
+        next.setText("Next");
+        next.setTextColor(0xFFF3F7FC);
+        next.setPadding(dp(12), dp(8), dp(12), dp(8));
+        next.setOnClickListener(view -> {
+            if (itemBrowserOffset + 32 < itemBrowserTotal) {
+                itemBrowserOffset += 32;
+                refreshItemBrowser();
+            }
+        });
+        paging.addView(previous, new LinearLayout.LayoutParams(0, -2, 1f));
+        paging.addView(next, new LinearLayout.LayoutParams(0, -2, 1f));
+        itemBrowserPanel.addView(paging);
+        itemBrowserPanel.setVisibility(View.GONE);
+        open.setOnClickListener(view -> {
+            itemBrowserPanel.setVisibility(View.VISIBLE);
+            itemBrowserOffset = 0;
+            refreshItemBrowser();
+        });
+    }
+
+    private void refreshItemBrowser() {
+        if (renderer == null || itemBrowserResults == null) return;
+        String query = itemBrowserQuery == null ? "" : itemBrowserQuery.getText().toString();
+        String[] rows = renderer.itemBrowserPage(query, itemBrowserCategory, itemBrowserOffset, 32);
+        itemBrowserResults.removeAllViews();
+        itemBrowserTotal = 0;
+        if (rows.length == 0 || !rows[0].startsWith("META|")) {
+            itemBrowserStatus.setText("World session is not ready yet.");
+            return;
+        }
+        String[] metadata = rows[0].split("\\\\|", -1);
+        if (metadata.length == 4) itemBrowserTotal = Integer.parseInt(metadata[1]);
+        itemBrowserStatus.setText("" + itemBrowserTotal + " matches · page from " + itemBrowserOffset);
+        for (int index = 1; index < rows.length; index++) {
+            String[] fields = rows[index].split("\\\\|", -1);
+            if (fields.length != 7 || !"ITEM".equals(fields[0])) continue;
+            int outputRecipes = fields[5].isEmpty() ? 0 : fields[5].split(",").length;
+            int inputRecipes = fields[6].isEmpty() ? 0 : fields[6].split(",").length;
+            TextView entry = new TextView(this);
+            entry.setText(fields[1] + "\\n" + fields[2] + " · " + fields[3]
+                    + " · stack " + fields[4] + " · recipes " + outputRecipes + "/" + inputRecipes);
+            entry.setTextColor(0xFFEAF0F7);
+            entry.setTextSize(11);
+            entry.setPadding(dp(8), dp(8), dp(8), dp(8));
+            itemBrowserResults.addView(entry);
+        }
+    }
+
     private void addCrosshair(FrameLayout root) {
         crosshair = new TextView(this);
         crosshair.setText("+");
@@ -895,6 +1052,12 @@ public final class GlesPreviewActivity extends Activity {
 
         int craftingSelectionSlot() {
             return terrain == null ? -1 : terrain.craftingSelectionSlot();
+        }
+
+        String[] itemBrowserPage(String query, int category, int offset, int pageSize) {
+            NativeTerrainBridge active = terrain;
+            return active == null ? new String[0]
+                    : active.itemBrowserPage(query, category, offset, pageSize);
         }
 
         void clearInventorySelection() {
