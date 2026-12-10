@@ -305,18 +305,9 @@ mod tests {
                 .map(ContentKey::as_str),
             Some("rustoria:raw_gold")
         );
-        assert!(registry.can_harvest_block(
-            &key("copper_ore"),
-            Some(&key("stone_pickaxe"))
-        ));
-        assert!(!registry.can_harvest_block(
-            &key("gold_ore"),
-            Some(&key("stone_pickaxe"))
-        ));
-        assert!(registry.can_harvest_block(
-            &key("gold_ore"),
-            Some(&key("iron_pickaxe"))
-        ));
+        assert!(registry.can_harvest_block(&key("copper_ore"), Some(&key("stone_pickaxe"))));
+        assert!(!registry.can_harvest_block(&key("gold_ore"), Some(&key("stone_pickaxe"))));
+        assert!(registry.can_harvest_block(&key("gold_ore"), Some(&key("iron_pickaxe"))));
         assert!(registry.item(&key("raw_coal")).unwrap().block_key.is_none());
         assert!(registry.item(&key("raw_iron")).unwrap().block_key.is_none());
         assert_eq!(
