@@ -1536,3 +1536,91 @@ Execution cadence: implement the whole renderer/UI policy batch before running t
 - [x] Exposed quest offer and quest completion through NativeTerrainSession, JNI, and the Java bridge. Successful mutations advance the gameplay revision so save snapshots can observe the updated state.
 - [x] CI run [48515513057](https://github.com/ReMahmoud98/Rustoria/actions/runs/48515513057) passed formatting, workspace check, Clippy, Rust tests, Android JVM tests, DocumentsProvider source compilation, ARMv7/x86_64 native builds, and JNI/ELF export verification on commit `b18ef9a0c105756faa0326cc23e569d7a3974879`.
 - [ ] Android dialogue panel/view wiring, in-world villager targeting/selection, visual acceptance, and APK packaging remain separate unfinished work.
+
+
+# Mainline continuation plan — 2026-12-10 (live checkpoint)
+
+Verified repository head at plan creation: `b18ef9a0c105756faa0326cc23e569d7a3974879` on `main`.
+The supplied checkpoint `55fd98da46bdfaa9994a4127e55a937d65ac4107` is an ancestor; do not reset or replay it.
+Latest push workflow checked: run `48515513057`, conclusion `success`. This is CI evidence only; it does not imply APK packaging, emulator execution, or physical-device acceptance.
+
+## Execution rules for the next implementation batches
+
+- Work directly on `main`; never create or switch to another branch.
+- Before each batch, read the current head and inspect only the relevant existing implementation and tests.
+- Reuse existing registries, session ownership, save envelopes, renderer contracts, and JNI entry points. Do not introduce parallel managers or duplicate constants.
+- Accumulate a coherent batch of implementation and regression tests. Run the comprehensive validation matrix at the batch boundary, not after every small edit.
+- Keep Android limited to lifecycle, native view creation, touch-event collection, SAF primitives, EGL/GLES context-bound calls, and JNI transport.
+- Do not describe source presence or CI compilation as in-game/device verification.
+
+## Batch A — Finish the built-in villager interaction product loop
+
+- [ ] Add a Rust-owned target-selection query that resolves the nearest eligible villager from the authoritative player pose, with a strict interaction-distance bound and deterministic tie-breaking.
+- [ ] Expose the selected villager's stable ID and bounded presentation state through the existing native-session/JNI ownership path; reject stale IDs and non-villager entities.
+- [ ] Extend the existing Rust HUD presentation contract with villager panel labels, action IDs, dimensions, and layout metrics; keep the existing palette/metrics arrays stable or version their bridge contract deliberately.
+- [ ] Add an Android villager panel using existing Rust-provided descriptors. Android may construct views and forward taps, but must not decide eligibility, relationship progression, quest state, marriage rules, or rewards.
+- [ ] Wire the existing bridge methods for talk/interact, offer/complete quest, proposal/accept/cancel/divorce into visible actions with state refresh from Rust.
+- [ ] Replace the current quest-flag-only completion path with validated built-in quest definitions, objective progress, required-item checks, and registry-owned rewards. Consume/reward inventory atomically through the authoritative GameSession; never grant rewards from a Java callback.
+- [ ] Persist quest progress with a backward-compatible versioned save payload and add migration/corruption/duplicate-completion tests.
+- [ ] Add coverage for distance boundaries, target switching, stale entity IDs, youth/adult eligibility, relationship thresholds, repeated quest completion, insufficient items, and save/restore.
+- [ ] Render the interaction panel only when the Rust target query reports an eligible villager; ensure it closes or refreshes on target loss, pause, and world-session replacement.
+
+## Batch B — Close creature AI, combat, and projectile integration gaps
+
+- [ ] Move remaining maximum-health bounds, natural-spawn policy, and attack cooldown/behavior parameters into the existing EntityRegistry definitions without changing stable content keys or legacy save tags.
+- [ ] Add archetype-specific bounded AI state machines for the registered built-in mobs; keep simulation fixed-step, deterministic, and capped by existing entity budgets.
+- [ ] Integrate player melee/ranged actions with Rust inventory validation, projectile definitions, cooldowns, and authoritative entity damage.
+- [ ] Add projectile save/restore only for projectiles whose gameplay semantics require persistence; preserve transient behavior for short-lived effects.
+- [ ] Add explicit death/drop/knockback events and connect them to the existing dropped-item manager and save revision tracking.
+- [ ] Add encounter phase/defeat/reward integration to the authoritative session and define persistence/recovery behavior for active boss encounters.
+
+## Batch C — Complete deterministic structures and terrain integration
+
+- [ ] Replace the generic structure shell with bounded authored templates/pieces for the existing structure catalogue.
+- [ ] Stamp pieces through GameplayWorldAccess/TerrainRuntime using transactional chunk edits, deterministic region ownership, and cross-chunk continuation records.
+- [ ] Persist structure placement/completion state and prevent duplicate stamping after reload or chunk regeneration.
+- [ ] Connect village and structure planners to generation/streaming without force-loading chunks or bypassing memory budgets.
+- [ ] Expand terrain biomes/climate blending and vegetation variants while preserving saved terrain algorithm versions; any intentional generation change must bump the algorithm version and retain old-version generation behavior.
+- [ ] Add generation tests for negative coordinates, chunk-order independence, cancellation, region boundaries, obstruction, retry, and save/reload.
+
+## Batch D — Finish materials, lighting, and visual systems
+
+- [ ] Complete atlas-backed item geometry and remove placeholder item-color presentation where atlas regions already exist.
+- [ ] Add bounded block light and sky light data/propagation with explicit chunk-edge invalidation and persistence/versioning.
+- [ ] Add water and transparent geometry ordering without regressing opaque terrain or cutout foliage.
+- [ ] Add material variants, animated textures, particles, and day/night presentation under the existing GPU/CPU budgets.
+- [ ] Keep all shader/material/vertex policy in Rust; Android performs only context-bound GLES operations.
+- [ ] Validate shader compilation and render output on GLES2 emulator/device; host tests alone are insufficient for visual acceptance.
+
+## Batch E — Android launcher, world lifecycle, and release gates
+
+- [ ] Replace the diagnostic-first home surface with the Rust-owned launcher flow: create, list, rename/delete, resume last played, open, and recover worlds.
+- [ ] Keep SAF URI/document operations in the Android adapter while Rust owns world IDs, catalogue policy, save protocol, and recovery decisions.
+- [ ] Add explicit loading/error/progress states and cancellation for world open/generation/save operations.
+- [ ] Run opt-in APK packaging and connected Android instrumentation, including DocumentsProvider fault/revocation cases.
+- [ ] Perform physical ARMv7 acceptance for install/launch, JNI load, GLES context loss/resume, touch, villager interaction, save/reopen, memory, thermal behavior, and sustained frame pacing.
+- [ ] Record device model, Android version, ABI, test build SHA, measured frame-time/PSS/GPU budget, and all failures; do not infer device support from cross-compilation.
+
+## Verified starting point and known gaps
+
+- [x] Latest mainline renderer/HUD policy batch is present: Rust shader-program contracts, target-outline policy, HUD theme/typography, item-browser presentation, and touch-pointer limits.
+- [x] Existing villager quest/marriage/session methods and JNI wrappers are present, including `nativeOfferVillagerQuest` and `nativeCompleteVillagerQuest`; the missing piece is a player-facing target/interaction panel and a complete objective/reward loop.
+- [x] Terrain algorithm v5 already includes deterministic biomes, bedrock, caves, ores, tree density, and expanded underground chambers. Do not reimplement these; focus on integration/coverage and future biome expansion.
+- [x] Automatic village chunk stamping/population scheduling is present in the engine session path, with bounded work and persisted region progress.
+- [ ] Generated structures still need authored pieces, stamping, cross-chunk persistence, and duplicate suppression.
+- [ ] Creature AI is not yet complete for all registered archetypes; registry-driven health/spawn/behavior migration remains open.
+- [ ] Projectile item-action wiring, persistence decisions, and complete visual presentation remain open.
+- [ ] APK packaging, emulator execution, and physical-device acceptance remain open.
+
+## Batch validation gate
+
+At the end of each coherent batch, run and record:
+1. `cargo fmt --all -- --check`
+2. `cargo check --workspace`
+3. `cargo clippy --workspace --all-targets -- -D warnings`
+4. `cargo test --workspace`
+5. Android JVM unit tests and instrumentation-source compilation.
+6. ARMv7 and x86_64 native builds plus JNI/ELF export verification.
+7. The opt-in APK/emulator workflow when the batch touches Android UI, SAF, lifecycle, or GLES integration.
+
+A failed or skipped gate must remain explicitly marked as failed or unverified. Update this checklist only after inspecting the actual workflow result.
