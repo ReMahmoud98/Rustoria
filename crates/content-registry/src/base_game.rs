@@ -106,6 +106,25 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         output_count: 4,
     })?;
     registry.register_recipe(Recipe {
+        key: key("recipe_spruce_planks_from_log"),
+        ingredients: vec![RecipeIngredient {
+            item: key("spruce_log"),
+            count: 1,
+        }],
+        output_item: key("planks"),
+        output_count: 4,
+    })?;
+    registry.register_recipe(Recipe {
+        key: key("recipe_acacia_planks_from_log"),
+        ingredients: vec![RecipeIngredient {
+            item: key("acacia_log"),
+            count: 1,
+        }],
+        output_item: key("planks"),
+        output_count: 4,
+    })?;
+
+    registry.register_recipe(Recipe {
         key: key("recipe_sticks_from_planks"),
         ingredients: vec![RecipeIngredient {
             item: key("planks"),
@@ -188,6 +207,11 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
     })?;
     registry.register_block_drop(key("coal_ore"), key("raw_coal"))?;
     registry.register_block_drop(key("iron_ore"), key("raw_iron"))?;
+    registry.register_block_drop(key("spruce_log"), key("spruce_log"))?;
+    registry.register_block_drop(key("acacia_log"), key("acacia_log"))?;
+    registry.register_block_drop(key("spruce_leaves"), key("spruce_leaves"))?;
+    registry.register_block_drop(key("acacia_leaves"), key("acacia_leaves"))?;
+
     registry.register_entity_drop(
         key("cow"),
         EntityDropDefinition {
@@ -672,7 +696,7 @@ mod catalogue_tests {
         assert_eq!(content.materials.texture_count(), 30);
         assert_eq!(content.materials.material_count(), 13);
         assert_eq!(content.items.item_count(), 30);
-        assert_eq!(content.items.recipe_count(), 5);
+        assert_eq!(content.items.recipe_count(), 7);
         for (_, item) in content.items.items() {
             assert!(content.materials.atlas_region(&item.texture_key).is_some());
         }
