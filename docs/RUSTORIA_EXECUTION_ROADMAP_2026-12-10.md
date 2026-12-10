@@ -146,8 +146,8 @@ The shader/program interface, target-outline policy, HUD policy, and touch polic
 
 ## Immediate next implementation batch
 
-1. Complete the automatic natural-spawn scheduler and authoritative lighting foundation (Batch 2), reusing the existing spawn registry, EntityManager batch API, NativeTerrainSession bridge, TerrainRuntime residency, and saved world seed. Do not add a second spawn manager.
-2. In the same batch, finish the missing fixed-tick integration and population caps; do not broaden into every boss behavior until the automatic scheduler is deterministic and stable.
+1. Extend the first automatic natural-spawn pass from exposed-sky surface candidates to authoritative block/sky lighting and underground/water spawn conditions; the initial scheduler is now integrated into fixed simulation ticks.
+2. Continue Batch 2 with biome-specific spawn tables, spawn-group budgets, loaded-region fairness, and complete entity archetype audit. Reuse EntityManager and NativeTerrainSession; do not add a second manager.
 3. Follow with projectile input/impact completion (Batch 3), then flowing fluids and transparent rendering (Batches 1 and 4).
 4. Keep launcher and real-device acceptance as release-critical work, not optional polish.
 
@@ -156,3 +156,15 @@ The shader/program interface, target-outline policy, HUD policy, and touch polic
 - Current main HEAD: `71a3d946d3ef8ab7293a82efe70644110a27c452`.
 - Push CI run [48600886430](https://github.com/ReMahmoud98/Rustoria/actions/runs/48600886430) targets this exact commit. At the time of reconciliation, Rust formatting, workspace check, Clippy, Rust tests, Android JVM tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks had completed successfully in their jobs, but the overall workflow was still reported `in_progress`. Recheck its final conclusion before treating the run as green.
 - APK packaging was skipped. No emulator GLES execution or physical-device acceptance is claimed.
+
+
+## Automatic natural spawning — first integrated pass
+
+- [x] Added deterministic candidate discovery over the existing lexicographically ordered resident chunk set; the scheduler never requests or generates a chunk.
+- [x] Integrated bounded natural-spawn work into active fixed-step gameplay at a 20-tick cadence, using the persisted EntityManager simulation tick and saved world seed.
+- [x] Added biome routing for common surface creatures plus Desert husks, Taiga strays, Forest ocelots, and Plains/Savanna equines.
+- [x] Added conservative exposed-sky surface checks, headroom validation, day/night sky-light sampling, and explicit exclusion of unsupported structure/water/ambient archetypes from this first surface pass.
+- [x] Added per-spawn-group population caps and a maximum of two successful insertions per batch while preserving the existing global 64-entity hard cap and same-species spacing.
+- [x] Added regression tests for biome routing and deterministic candidate hashing.
+- [ ] Full block-light propagation, torch lighting, underground cave spawning, aquatic spawn candidates, and world-time persistence remain open; this pass intentionally does not claim those systems.
+- [ ] CI and runtime validation for this increment are pending.

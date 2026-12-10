@@ -10,6 +10,12 @@ use rustoria_content_registry::{ContentKey, EntityAiDefinition, EntityRegistry};
 use rustoria_world::{Difficulty, World, CHUNK_HEIGHT};
 
 pub const MAX_LIVE_ENTITIES: usize = 64;
+/// At most two ambient creatures may be inserted by one bounded spawn pass.
+pub const MAX_NATURAL_SPAWNS_PER_BATCH: usize = 2;
+const MAX_NATURAL_ANIMAL_POPULATION: usize = 20;
+const MAX_NATURAL_MONSTER_POPULATION: usize = 24;
+const MAX_NATURAL_AMBIENT_POPULATION: usize = 8;
+const MAX_NATURAL_WATER_POPULATION: usize = 8;
 pub const ENTITY_STEP_SECONDS: f32 = 0.05;
 pub const ENTITY_MAX_CATCH_UP_SECONDS: f32 = 0.25;
 const ENTITY_GRAVITY: f32 = 20.0;
@@ -536,6 +542,11 @@ impl EntityManager {
         self.entities.is_empty()
     }
 
+    /// Monotonic fixed-step counter persisted with the entity population.
+    pub const fn simulation_tick(&self) -> u64 {
+        self.simulation_tick
+    }
+
     pub fn snapshots(&self) -> impl ExactSizeIterator<Item = EntitySnapshot> + '_ {
         self.entities.iter().copied().map(Entity::snapshot)
     }
@@ -904,6 +915,9 @@ impl EntityManager {
     ) -> Result<NaturalSpawnBatchReport, EntitySpawnError> {
         let mut report = NaturalSpawnBatchReport::default();
         for candidate in candidates.iter().take(attempt_budget) {
+            if report.spawned >= MAX_NATURAL_SPAWNS_PER_BATCH {
+                break;
+            }
             report.attempted += 1;
             if self
                 .try_spawn_natural_registered(
@@ -1016,6 +1030,25 @@ impl EntityManager {
             || context.light_level > ai.natural_spawn_max_light
         {
             return Ok(None);
+        }
+        let group_cap = match definition.spawn_group {
+            rustoria_content_registry::entities::SpawnGroup::Animal => MAX_NATURAL_ANIMAL_POPULATION,
+            rustoria_content_registry::entities::SpawnGroup::Monster => MAX_NATURAL_MONSTER_POPULATION,
+            rustoria_content_registry::entities::SpawnGroup::Ambient => MAX_NATURAL_AMBIENT_POPULATION,
+            rustoria_content_registry::entities::SpawnGroup::Water => MAX_NATURAL_WATER_POPULATION,
+            rustoria_content_registry::entities::SpawnGroup::Structure
+            | rustoria_content_registry::entities::SpawnGroup::None => 0,
+        };
+        if group_cap > 0 {
+            let group_population = self.entities.iter().filter(|entity| {
+                ContentKey::new(entity.kind.content_key())
+                    .ok()
+                    .and_then(|existing_key| registry.entity(&existing_key))
+                    .is_some_and(|existing| existing.spawn_group == definition.spawn_group)
+            }).count();
+            if group_population >= group_cap {
+                return Ok(None);
+            }
         }
         if self.entities.iter().any(|entity| {
             entity.kind == kind

@@ -2052,3 +2052,13 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [ ] Next implementation batch: integrate deterministic automatic natural spawning into fixed simulation ticks using loaded-chunk candidate sampling, authoritative biome/height/light/distance checks, and population caps. Reuse the existing registry, EntityManager batch API, NativeTerrainSession bridge, and TerrainRuntime; do not create a second manager.
 - [ ] Follow with projectile input/impact completion, then block/sky lighting and flowing fluids/transparent water, then launcher and save/reopen/device acceptance.
 - [ ] CI run [48600886430](https://github.com/ReMahmoud98/Rustoria/actions/runs/48600886430) targeted this base. Individual validation jobs had completed successfully, but the overall run was still `in_progress` at reconciliation. APK packaging was skipped; no emulator or physical-device acceptance is claimed.
+
+
+## Automatic natural spawning — first integrated pass (2026-12-10)
+
+- [x] Added deterministic resident-chunk candidate discovery and fixed-step automatic spawn integration; no chunk is loaded solely for spawning.
+- [x] Added biome-aware surface spawn selection, conservative exposed-sky/day-night sampling, headroom checks, per-group population caps, and a two-success-per-batch limit.
+- [x] Reused the existing EntityManager, registry, NativeTerrainSession, TerrainRuntime, and persisted simulation tick; no parallel entity/spawn manager was introduced.
+- [x] Added biome routing and stable-hash regression tests.
+- [ ] Block-light propagation, torch lighting, underground/water spawning, and persisted world time remain open.
+- [ ] Run and inspect the full CI matrix for this source increment; no validation success is claimed yet.

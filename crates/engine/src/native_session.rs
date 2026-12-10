@@ -11,6 +11,7 @@ use rustoria_content_registry::villages::{
     InteractionKind, VillagerAgeGroup, VillagerAppearance, VillagerGender, VillagerStyle,
 };
 use rustoria_content_registry::{BaseGameContent, BlockRegistry, ContentKey};
+use rustoria_content_registry::entities::SpawnGroup;
 use rustoria_gameplay::controls::{
     HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
 };
@@ -23,14 +24,14 @@ use rustoria_gameplay::structure_placement::{
     StructurePlacement, StructureStampError, VillagePlacementPlan, VillageStampError,
 };
 use rustoria_gameplay::{
-    EntityId, EntitySpawnError, GameFrameInput, GameFrameReport, GameplayController,
+    EntityId, EntityKind, EntitySpawnError, GameFrameInput, GameFrameReport, GameplayController,
     NaturalSpawnBatchReport, NaturalSpawnCandidate, SurvivalSnapshot, SurvivalState, Vec3,
 };
 use rustoria_world::{
     commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
     GenerationWorldStorage, PlayerMovementInput, PlayerMovementOutcome, SaveFinishOutcome, SaveJob,
     SaveQueueError, SaveReason, SaveRequestOutcome, SnapshotCommitError, StreamingConfig,
-    TerrainConfigError, TerrainGenerator, WorldManifest, WorldMetadata, WorldSaveKey,
+    TerrainBiome, TerrainConfigError, TerrainGenerator, WorldManifest, WorldMetadata, WorldSaveKey,
     WorldSaveQueue, WorldSaveSnapshot, WorldSession, WorldSessionError, WorldSnapshot,
 };
 
@@ -47,6 +48,8 @@ use crate::{
 pub const MAX_MOBILE_LOADED_CHUNKS: usize = 96;
 /// Hard upper bound for natural-spawn attempts accepted by one native batch.
 pub const MAX_NATURAL_SPAWN_ATTEMPTS_PER_BATCH: usize = 32;
+const NATURAL_SPAWN_INTERVAL_TICKS: u64 = 20;
+const NATURAL_SPAWN_CHUNKS_PER_PASS: usize = 8;
 const VILLAGER_RENDER_MAGIC: [u8; 4] = *b"RVSP";
 const VILLAGER_RENDER_VERSION: u16 = 1;
 const VILLAGER_RENDER_HEADER_BYTES: usize = 8;
@@ -112,6 +115,7 @@ pub struct NativeTerrainSession {
     active_village_plan: Option<VillagePlacementPlan>,
     active_structure_region: Option<(i64, i64)>,
     active_structure_plan: Option<StructurePlacement>,
+    natural_spawn_chunk_cursor: usize,
 }
 
 /// Immutable gameplay snapshot captured on the native owner thread and committed by a worker.
@@ -298,6 +302,7 @@ impl NativeTerrainSession {
             active_village_plan: None,
             active_structure_region: None,
             active_structure_plan: None,
+            natural_spawn_chunk_cursor: 0,
         }
     }
 
@@ -988,6 +993,118 @@ impl NativeTerrainSession {
         progress_changed
     }
 
+    /// Advances deterministic automatic surface spawning from resident chunks only.
+    ///
+    /// Candidate discovery is stable across HashMap iteration order, uses the saved
+    /// world seed and persisted entity simulation tick, and never requests terrain.
+    /// The current lighting foundation models exposed-sky light only; block light
+    /// from torches and cave propagation remains a separate world-system phase.
+    fn tick_automatic_natural_spawning(&mut self) -> bool {
+        let simulation_tick = self.gameplay.session().entities().simulation_tick();
+        if simulation_tick == 0 || simulation_tick % NATURAL_SPAWN_INTERVAL_TICKS != 0 {
+            return false;
+        }
+
+        let positions = self.runtime.world().chunk_positions();
+        if positions.is_empty() {
+            return false;
+        }
+        let start = self.natural_spawn_chunk_cursor % positions.len();
+        let count = positions.len().min(NATURAL_SPAWN_CHUNKS_PER_PASS);
+        self.natural_spawn_chunk_cursor = (start + count) % positions.len();
+
+        let Ok(generator) = TerrainGenerator::with_config_and_version(
+            self.metadata.seed,
+            self.metadata.terrain_config,
+            self.metadata.terrain_algorithm_version,
+        ) else {
+            return false;
+        };
+        let day_phase = simulation_tick % 24_000;
+        let daylight = if (1_000..=12_000).contains(&day_phase) { 15 } else { 0 };
+        let world = self.runtime.world();
+        let mut candidates = Vec::with_capacity(count);
+
+        for offset in 0..count {
+            let chunk = positions[(start + offset) % positions.len()];
+            let hash = natural_spawn_hash(
+                self.metadata.seed
+                    ^ simulation_tick.rotate_left(17)
+                    ^ (chunk.x as i64 as u64).rotate_left(31)
+                    ^ (chunk.z as i64 as u64).rotate_left(47),
+            );
+            let Some(origin_x) = chunk.x.checked_mul(rustoria_world::CHUNK_WIDTH as i32) else {
+                continue;
+            };
+            let Some(origin_z) = chunk.z.checked_mul(rustoria_world::CHUNK_DEPTH as i32) else {
+                continue;
+            };
+            let Some(world_x) = origin_x.checked_add((hash & 15) as i32) else {
+                continue;
+            };
+            let Some(world_z) = origin_z.checked_add(((hash >> 8) & 15) as i32) else {
+                continue;
+            };
+            let surface_y = usize::from(generator.height_at(world_x, world_z));
+            if surface_y + 3 >= rustoria_world::CHUNK_HEIGHT {
+                continue;
+            }
+            let Some(surface) = world.get_block(world_x, surface_y, world_z) else {
+                continue;
+            };
+            if !surface.is_solid() || surface == Block::BEDROCK || surface == Block::WATER {
+                continue;
+            }
+            let spawn_y = surface_y + 1;
+            if !(0..3).all(|height| {
+                world.get_block(world_x, spawn_y + height, world_z).is_some_and(Block::is_air)
+            }) {
+                continue;
+            }
+            // Only exposed-sky columns are considered in this first automatic pass.
+            // This avoids pretending that torch/block-light propagation exists.
+            let sky_exposed = (spawn_y + 3..rustoria_world::CHUNK_HEIGHT)
+                .all(|y| world.get_block(world_x, y, world_z).is_some_and(Block::is_air));
+            if !sky_exposed {
+                continue;
+            }
+
+            let biome = generator.biome_at(world_x, world_z);
+            let group = if daylight >= 9 { SpawnGroup::Animal } else { SpawnGroup::Monster };
+            let eligible: Vec<_> = self.content.entities.entities()
+                .filter(|(key, definition)| {
+                    definition.spawn_group == group
+                        && EntityKind::from_content_key(key.as_str()).is_some()
+                        && self.content.entities.ai_definition(key).is_some_and(|ai| {
+                            ai.natural_spawn_weight_permille > 0
+                                && ai.natural_spawn_min_light <= daylight
+                                && ai.natural_spawn_max_light >= daylight
+                        })
+                        && natural_spawn_allowed_in_biome(key.as_str(), biome)
+                })
+                .map(|(key, _)| key.clone())
+                .collect();
+            if eligible.is_empty() {
+                continue;
+            }
+            let selected = natural_spawn_hash(hash ^ 0x9E37_79B9) as usize % eligible.len();
+            candidates.push(NaturalSpawnCandidate {
+                key: eligible[selected].clone(),
+                position: Vec3::new(world_x as f32 + 0.5, spawn_y as f32, world_z as f32 + 0.5),
+                light_level: daylight,
+                chunk_loaded: true,
+            });
+        }
+
+        if candidates.is_empty() {
+            return false;
+        }
+        self.try_spawn_registered_natural_batch(
+            &candidates,
+            MAX_NATURAL_SPAWN_ATTEMPTS_PER_BATCH.min(candidates.len()),
+        ).is_ok_and(|report| report.spawned > 0)
+    }
+
     /// Attempts a built-in registry-driven natural spawn at a candidate position.
     ///
     /// The native owner verifies that the candidate chunk is currently resident;
@@ -1094,6 +1211,9 @@ impl NativeTerrainSession {
                 .gameplay
                 .session_mut()
                 .advance_ranged_attacks(&self.content.entities, simulated_seconds);
+            if self.tick_automatic_natural_spawning() {
+                self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+            }
         }
         if actions.use_pressed && report.world_input_enabled {
             let _ = self.fire_selected_projectile(18.0);
@@ -2032,6 +2152,33 @@ fn native_villager_digest64(bytes: &[u8]) -> u64 {
     hash
 }
 
+fn natural_spawn_hash(mut value: u64) -> u64 {
+    value ^= value >> 30;
+    value = value.wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    value ^= value >> 27;
+    value = value.wrapping_mul(0x94d0_49bb_1331_11eb);
+    value ^ (value >> 31)
+}
+
+fn natural_spawn_allowed_in_biome(key: &str, biome: TerrainBiome) -> bool {
+    let name = key.rsplit(':').next().unwrap_or(key);
+    match name {
+        "husk" => biome == TerrainBiome::Desert,
+        "stray" => biome == TerrainBiome::Taiga,
+        "ocelot" => biome == TerrainBiome::Forest,
+        "horse" | "donkey" | "zombie_horse" => {
+            matches!(biome, TerrainBiome::Plains | TerrainBiome::Savanna)
+        }
+        "wolf" => matches!(biome, TerrainBiome::Plains | TerrainBiome::Forest | TerrainBiome::Taiga),
+        "rabbit" => true,
+        "cow" | "sheep" | "pig" | "chicken" => biome != TerrainBiome::Desert,
+        "mooshroom" | "squid" | "guardian" | "elder_guardian" | "ghast"
+        | "ender_dragon" | "wither" | "shulker" | "villager" | "iron_golem"
+        | "snow_golem" | "giant" | "magma_cube" => false,
+        _ => true,
+    }
+}
+
 fn interaction_kind_from_native_id(value: u8) -> Option<InteractionKind> {
     Some(match value {
         0 => InteractionKind::Talk,
@@ -2094,6 +2241,22 @@ fn pack_villager_appearance(appearance: VillagerAppearance) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn automatic_spawn_biome_policy_keeps_specialized_archetypes_in_valid_regions() {
+        assert!(natural_spawn_allowed_in_biome("rustoria:husk", TerrainBiome::Desert));
+        assert!(!natural_spawn_allowed_in_biome("rustoria:husk", TerrainBiome::Plains));
+        assert!(natural_spawn_allowed_in_biome("rustoria:stray", TerrainBiome::Taiga));
+        assert!(!natural_spawn_allowed_in_biome("rustoria:stray", TerrainBiome::Forest));
+        assert!(natural_spawn_allowed_in_biome("rustoria:ocelot", TerrainBiome::Forest));
+        assert!(!natural_spawn_allowed_in_biome("rustoria:ocelot", TerrainBiome::Savanna));
+    }
+
+    #[test]
+    fn automatic_spawn_hash_is_stable_and_coordinate_sensitive() {
+        assert_eq!(natural_spawn_hash(91), natural_spawn_hash(91));
+        assert_ne!(natural_spawn_hash(91), natural_spawn_hash(92));
+    }
 
     #[test]
     fn native_natural_spawn_bridge_requires_a_registered_archetype() {
