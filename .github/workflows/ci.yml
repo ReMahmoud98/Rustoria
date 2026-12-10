@@ -169,6 +169,7 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeDivorceVillagerFromPlayer
             Java_dev_rustoria_app_NativeTerrainBridge_nativeSetHudActionState
             Java_dev_rustoria_app_NativeTerrainBridge_nativeHudLayoutMetrics
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeHudStyleMetrics
             Java_dev_rustoria_app_NativeTerrainBridge_nativeHudActionDescriptors
             Java_dev_rustoria_app_NativeTerrainBridge_nativeHudActionLabels
             Java_dev_rustoria_app_NativeTerrainBridge_nativeHudStaticLabels

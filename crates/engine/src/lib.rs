@@ -1349,6 +1349,23 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeHudLayout
     output.into_raw()
 }
 
+/// Returns the canonical Rust-owned HUD palette and typography values.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeHudStyleMetrics(
+    mut env: JNIEnv,
+    _class: JClass,
+) -> jintArray {
+    let values = ui_presentation::HUD_STYLE_METRICS;
+    let Ok(output) = env.new_int_array(values.len() as jint) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&output, 0, &values).is_err() {
+        return std::ptr::null_mut();
+    }
+    output.into_raw()
+}
+
 /// Returns the flattened Rust-owned action, gravity and placement descriptors.
 #[cfg(target_os = "android")]
 #[no_mangle]

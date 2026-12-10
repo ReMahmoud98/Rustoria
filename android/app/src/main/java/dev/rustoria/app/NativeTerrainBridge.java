@@ -86,6 +86,32 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int HUD_CRAFTING_CELL_GAP_DP = requireHudLayoutMetric(30);
     static final int HUD_INVENTORY_CELL_GAP_DP = requireHudLayoutMetric(31);
 
+    private static final int[] HUD_STYLE = nativeHudStyleMetrics();
+    static final int HUD_COLOR_BACKGROUND = requireHudStyleMetric(0);
+    static final int HUD_COLOR_PRIMARY_TEXT = requireHudStyleMetric(1);
+    static final int HUD_COLOR_HEADING_TEXT = requireHudStyleMetric(2);
+    static final int HUD_COLOR_TELEMETRY_TEXT = requireHudStyleMetric(3);
+    static final int HUD_COLOR_CONTROL_FILL = requireHudStyleMetric(4);
+    static final int HUD_COLOR_BORDER = requireHudStyleMetric(5);
+    static final int HUD_COLOR_INVENTORY_SELECTED_FILL = requireHudStyleMetric(6);
+    static final int HUD_COLOR_INVENTORY_SELECTED_BORDER = requireHudStyleMetric(7);
+    static final int HUD_COLOR_SELECTED_FILL = requireHudStyleMetric(8);
+    static final int HUD_COLOR_SELECTED_BORDER = requireHudStyleMetric(9);
+    static final int HUD_COLOR_PANEL_FILL = requireHudStyleMetric(10);
+    static final int HUD_COLOR_ACTION_ACCENT = requireHudStyleMetric(11);
+    static final int HUD_COLOR_INPUT_HINT = requireHudStyleMetric(12);
+    static final int HUD_COLOR_CATEGORY_TEXT = requireHudStyleMetric(13);
+    static final int HUD_COLOR_STATUS_TEXT = requireHudStyleMetric(14);
+    static final int HUD_COLOR_ITEM_TEXT = requireHudStyleMetric(15);
+    static final int HUD_COLOR_CROSSHAIR = requireHudStyleMetric(16);
+    static final int HUD_TEXT_SMALL_SP = requireHudStyleMetric(17);
+    static final int HUD_TEXT_BODY_SP = requireHudStyleMetric(18);
+    static final int HUD_TEXT_BUTTON_SP = requireHudStyleMetric(19);
+    static final int HUD_TEXT_SECTION_SP = requireHudStyleMetric(20);
+    static final int HUD_TEXT_TITLE_SP = requireHudStyleMetric(21);
+    static final int HUD_TEXT_PAUSE_SP = requireHudStyleMetric(22);
+    static final int HUD_TEXT_CROSSHAIR_SP = requireHudStyleMetric(23);
+
     static final int[] HUD_ACTION_DESCRIPTORS = requireHudActionDescriptors();
     static final String[] HUD_ACTION_LABELS = requireHudLabels(nativeHudActionLabels(), 6);
     static final String[] HUD_STATIC_LABELS = requireHudLabels(nativeHudStaticLabels(), 6);
@@ -122,6 +148,13 @@ public final class NativeTerrainBridge implements AutoCloseable {
             throw new IllegalStateException("Rust HUD layout metrics are unavailable");
         }
         return HUD_LAYOUT[index];
+    }
+
+    private static int requireHudStyleMetric(int index) {
+        if (HUD_STYLE == null || HUD_STYLE.length != 24 || HUD_STYLE[index] == 0) {
+            throw new IllegalStateException("Rust HUD style metrics are unavailable");
+        }
+        return HUD_STYLE[index];
     }
 
     private static int requireGameplayUiLimit(int index) {
@@ -894,6 +927,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int[] nativeDroppedItemRenderLimits();
     private static native int[] nativeGameplayUiLimits();
     private static native int[] nativeHudLayoutMetrics();
+    private static native int[] nativeHudStyleMetrics();
     private static native int[] nativeHudActionDescriptors();
     private static native String[] nativeHudActionLabels();
     private static native String[] nativeHudStaticLabels();

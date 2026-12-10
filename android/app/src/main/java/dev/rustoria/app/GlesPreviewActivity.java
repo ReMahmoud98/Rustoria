@@ -77,7 +77,7 @@ public final class GlesPreviewActivity extends Activity {
         } catch (LinkageError error) {
             TextView unavailable = new TextView(this);
             unavailable.setText("Rust terrain engine unavailable: " + error.getMessage());
-            unavailable.setTextColor(0xFFEFF5FA);
+            unavailable.setTextColor(NativeTerrainBridge.HUD_COLOR_HEADING_TEXT);
             unavailable.setGravity(Gravity.CENTER);
             setContentView(unavailable);
             return;
@@ -88,7 +88,7 @@ public final class GlesPreviewActivity extends Activity {
                 || !NativeTerrainBridge.nativeIsValidWorldId(worldId)) {
             TextView unavailable = new TextView(this);
             unavailable.setText("Open a world from the Rustoria world catalogue.");
-            unavailable.setTextColor(0xFFEFF5FA);
+            unavailable.setTextColor(NativeTerrainBridge.HUD_COLOR_HEADING_TEXT);
             unavailable.setGravity(Gravity.CENTER);
             setContentView(unavailable);
             return;
@@ -125,13 +125,13 @@ public final class GlesPreviewActivity extends Activity {
         });
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF0A0F18);
+        root.setBackgroundColor(NativeTerrainBridge.HUD_COLOR_BACKGROUND);
         root.addView(surface, new FrameLayout.LayoutParams(-1, -1));
 
         TextView label = new TextView(this);
         label.setText(NativeTerrainBridge.HUD_STATIC_LABELS[5]);
-        label.setTextColor(0xFFEFF5FA);
-        label.setTextSize(14);
+        label.setTextColor(NativeTerrainBridge.HUD_COLOR_HEADING_TEXT);
+        label.setTextSize(NativeTerrainBridge.HUD_TEXT_SECTION_SP);
         label.setGravity(Gravity.CENTER);
         label.setPadding(20, 14, 20, 14);
         FrameLayout.LayoutParams labelParams = new FrameLayout.LayoutParams(
@@ -140,8 +140,8 @@ public final class GlesPreviewActivity extends Activity {
 
         telemetry = new TextView(this);
         telemetry.setText("Waiting for Rust gameplay telemetry…");
-        telemetry.setTextColor(0xFFE0E8F0);
-        telemetry.setTextSize(11);
+        telemetry.setTextColor(NativeTerrainBridge.HUD_COLOR_TELEMETRY_TEXT);
+        telemetry.setTextSize(NativeTerrainBridge.HUD_TEXT_BODY_SP);
         telemetry.setPadding(12, 8, 12, 8);
         FrameLayout.LayoutParams telemetryParams = new FrameLayout.LayoutParams(
                 -1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -163,9 +163,9 @@ public final class GlesPreviewActivity extends Activity {
 
     private GradientDrawable controlBackground() {
         GradientDrawable background = new GradientDrawable();
-        background.setColor(0xAA182435);
+        background.setColor(NativeTerrainBridge.HUD_COLOR_CONTROL_FILL);
         background.setCornerRadius(dp(28));
-        background.setStroke(dp(2), 0xFF71859A);
+        background.setStroke(dp(2), NativeTerrainBridge.HUD_COLOR_BORDER);
         return background;
     }
 
@@ -186,8 +186,8 @@ public final class GlesPreviewActivity extends Activity {
             int action, int gravity, int rightMargin, int bottomMargin, int topMargin) {
         TextView control = new TextView(this);
         control.setText(label);
-        control.setTextColor(0xFFF3F7FC);
-        control.setTextSize(11);
+        control.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        control.setTextSize(NativeTerrainBridge.HUD_TEXT_BODY_SP);
         control.setGravity(Gravity.CENTER);
         control.setBackground(controlBackground());
         FrameLayout.LayoutParams params =
@@ -210,17 +210,17 @@ public final class GlesPreviewActivity extends Activity {
 
     private GradientDrawable inventorySelectionBackground() {
         GradientDrawable background = new GradientDrawable();
-        background.setColor(0xFF8A5A24);
+        background.setColor(NativeTerrainBridge.HUD_COLOR_INVENTORY_SELECTED_FILL);
         background.setCornerRadius(dp(10));
-        background.setStroke(dp(3), 0xFFFFE0A3);
+        background.setStroke(dp(3), NativeTerrainBridge.HUD_COLOR_INVENTORY_SELECTED_BORDER);
         return background;
     }
 
     private GradientDrawable selectedControlBackground() {
         GradientDrawable background = new GradientDrawable();
-        background.setColor(0xDD315F83);
+        background.setColor(NativeTerrainBridge.HUD_COLOR_SELECTED_FILL);
         background.setCornerRadius(dp(10));
-        background.setStroke(dp(3), 0xFFF4F8FC);
+        background.setStroke(dp(3), NativeTerrainBridge.HUD_COLOR_SELECTED_BORDER);
         return background;
     }
 
@@ -238,8 +238,8 @@ public final class GlesPreviewActivity extends Activity {
             final int selectedSlot = slot;
             TextView cell = new TextView(this);
             cell.setText(Integer.toString(slot + 1));
-            cell.setTextColor(0xFFF3F7FC);
-            cell.setTextSize(12);
+            cell.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+            cell.setTextSize(NativeTerrainBridge.HUD_TEXT_BUTTON_SP);
             cell.setGravity(Gravity.CENTER);
             cell.setBackground(slot == 0 ? selectedControlBackground() : controlBackground());
             LinearLayout.LayoutParams cellParams =
@@ -260,9 +260,9 @@ public final class GlesPreviewActivity extends Activity {
 
     private GradientDrawable panelBackground() {
         GradientDrawable background = new GradientDrawable();
-        background.setColor(0xEE0A1422);
+        background.setColor(NativeTerrainBridge.HUD_COLOR_PANEL_FILL);
         background.setCornerRadius(dp(16));
-        background.setStroke(dp(2), 0xFF71859A);
+        background.setStroke(dp(2), NativeTerrainBridge.HUD_COLOR_BORDER);
         return background;
     }
 
@@ -278,15 +278,15 @@ public final class GlesPreviewActivity extends Activity {
 
         TextView heading = new TextView(this);
         heading.setText(NativeTerrainBridge.HUD_STATIC_LABELS[0]);
-        heading.setTextColor(0xFFF3F7FC);
-        heading.setTextSize(14);
+        heading.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        heading.setTextSize(NativeTerrainBridge.HUD_TEXT_SECTION_SP);
         heading.setGravity(Gravity.CENTER);
         inventoryPanel.addView(heading, new LinearLayout.LayoutParams(-1, dp(NativeTerrainBridge.HUD_INVENTORY_HEADING_HEIGHT_DP)));
 
         TextView craftingHeading = new TextView(this);
         craftingHeading.setText(NativeTerrainBridge.HUD_STATIC_LABELS[1] + " · " + NativeTerrainBridge.CRAFTING_GRID_COLUMNS + " × " + NativeTerrainBridge.CRAFTING_GRID_COLUMNS);
-        craftingHeading.setTextColor(0xFFF3F7FC);
-        craftingHeading.setTextSize(12);
+        craftingHeading.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        craftingHeading.setTextSize(NativeTerrainBridge.HUD_TEXT_BUTTON_SP);
         craftingHeading.setGravity(Gravity.CENTER);
         inventoryPanel.addView(craftingHeading, new LinearLayout.LayoutParams(-1, dp(NativeTerrainBridge.HUD_CRAFTING_HEADING_HEIGHT_DP)));
 
@@ -300,8 +300,8 @@ public final class GlesPreviewActivity extends Activity {
                 int gridSlot = rowIndex * NativeTerrainBridge.CRAFTING_GRID_COLUMNS + column;
                 TextView cell = new TextView(this);
                 cell.setText("·");
-                cell.setTextColor(0xFFF3F7FC);
-                cell.setTextSize(10);
+                cell.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+                cell.setTextSize(NativeTerrainBridge.HUD_TEXT_SMALL_SP);
                 cell.setGravity(Gravity.CENTER);
                 cell.setBackground(controlBackground());
                 LinearLayout.LayoutParams cellParams =
@@ -387,8 +387,8 @@ public final class GlesPreviewActivity extends Activity {
                 new LinearLayout.LayoutParams(-1, dp(NativeTerrainBridge.HUD_CRAFTING_ACTION_ROW_HEIGHT_DP)));
         craftingOutput = new TextView(this);
         craftingOutput.setText(NativeTerrainBridge.HUD_STATIC_LABELS[2]);
-        craftingOutput.setTextColor(0xFFF3F7FC);
-        craftingOutput.setTextSize(10);
+        craftingOutput.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        craftingOutput.setTextSize(NativeTerrainBridge.HUD_TEXT_SMALL_SP);
         craftingOutput.setGravity(Gravity.CENTER);
         craftingOutput.setBackground(selectedControlBackground());
         craftingActions.addView(craftingOutput,
@@ -399,8 +399,8 @@ public final class GlesPreviewActivity extends Activity {
                 }));
         TextView returnAll = new TextView(this);
         returnAll.setText(NativeTerrainBridge.HUD_STATIC_LABELS[3]);
-        returnAll.setTextColor(0xFFF3F7FC);
-        returnAll.setTextSize(10);
+        returnAll.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        returnAll.setTextSize(NativeTerrainBridge.HUD_TEXT_SMALL_SP);
         returnAll.setGravity(Gravity.CENTER);
         returnAll.setBackground(controlBackground());
         LinearLayout.LayoutParams returnParams =
@@ -424,8 +424,8 @@ public final class GlesPreviewActivity extends Activity {
                 int slot = rowIndex * NativeTerrainBridge.HOTBAR_SLOTS + column;
                 TextView cell = new TextView(this);
                 cell.setText(Integer.toString(slot + 1));
-                cell.setTextColor(0xFFF3F7FC);
-                cell.setTextSize(10);
+                cell.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+                cell.setTextSize(NativeTerrainBridge.HUD_TEXT_SMALL_SP);
                 cell.setGravity(Gravity.CENTER);
                 cell.setBackground(slot < NativeTerrainBridge.HOTBAR_SLOTS
                         ? selectedControlBackground() : controlBackground());
@@ -534,8 +534,8 @@ public final class GlesPreviewActivity extends Activity {
     private void addPausePanel(FrameLayout root) {
         pausePanel = new TextView(this);
         pausePanel.setText(NativeTerrainBridge.HUD_STATIC_LABELS[4]);
-        pausePanel.setTextColor(0xFFF3F7FC);
-        pausePanel.setTextSize(16);
+        pausePanel.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        pausePanel.setTextSize(NativeTerrainBridge.HUD_TEXT_PAUSE_SP);
         pausePanel.setGravity(Gravity.CENTER);
         pausePanel.setBackground(panelBackground());
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
@@ -547,8 +547,8 @@ public final class GlesPreviewActivity extends Activity {
     private void addItemBrowserPanel(FrameLayout root) {
         TextView open = new TextView(this);
         open.setText("Items");
-        open.setTextColor(0xFFF3F7FC);
-        open.setTextSize(12);
+        open.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        open.setTextSize(NativeTerrainBridge.HUD_TEXT_BUTTON_SP);
         open.setGravity(Gravity.CENTER);
         open.setPadding(dp(14), dp(8), dp(14), dp(8));
         open.setBackground(controlBackground());
@@ -571,12 +571,12 @@ public final class GlesPreviewActivity extends Activity {
         heading.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
         title.setText("Base-game item browser");
-        title.setTextColor(0xFFF3F7FC);
-        title.setTextSize(15);
+        title.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        title.setTextSize(NativeTerrainBridge.HUD_TEXT_TITLE_SP);
         heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         TextView close = new TextView(this);
         close.setText("Close");
-        close.setTextColor(0xFFFFD9A0);
+        close.setTextColor(NativeTerrainBridge.HUD_COLOR_ACTION_ACCENT);
         close.setPadding(dp(10), dp(6), dp(10), dp(6));
         close.setOnClickListener(view -> itemBrowserPanel.setVisibility(View.GONE));
         heading.addView(close);
@@ -587,12 +587,12 @@ public final class GlesPreviewActivity extends Activity {
         itemBrowserQuery = new EditText(this);
         itemBrowserQuery.setSingleLine(true);
         itemBrowserQuery.setHint("Search item keys");
-        itemBrowserQuery.setTextColor(0xFFF3F7FC);
-        itemBrowserQuery.setHintTextColor(0xFF9BAABD);
+        itemBrowserQuery.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        itemBrowserQuery.setHintTextColor(NativeTerrainBridge.HUD_COLOR_INPUT_HINT);
         searchRow.addView(itemBrowserQuery, new LinearLayout.LayoutParams(0, dp(48), 1f));
         TextView search = new TextView(this);
         search.setText("Search");
-        search.setTextColor(0xFFF3F7FC);
+        search.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         search.setGravity(Gravity.CENTER);
         search.setPadding(dp(12), 0, dp(12), 0);
         search.setOnClickListener(view -> {
@@ -609,7 +609,7 @@ public final class GlesPreviewActivity extends Activity {
             final int category = index;
             TextView tab = new TextView(this);
             tab.setText(names[index]);
-            tab.setTextColor(0xFFE6EEF7);
+            tab.setTextColor(NativeTerrainBridge.HUD_COLOR_CATEGORY_TEXT);
             tab.setGravity(Gravity.CENTER);
             tab.setPadding(dp(8), dp(8), dp(8), dp(8));
             tab.setOnClickListener(view -> {
@@ -622,8 +622,8 @@ public final class GlesPreviewActivity extends Activity {
         itemBrowserPanel.addView(categories);
 
         itemBrowserStatus = new TextView(this);
-        itemBrowserStatus.setTextColor(0xFFB9C7D8);
-        itemBrowserStatus.setTextSize(11);
+        itemBrowserStatus.setTextColor(NativeTerrainBridge.HUD_COLOR_STATUS_TEXT);
+        itemBrowserStatus.setTextSize(NativeTerrainBridge.HUD_TEXT_BODY_SP);
         itemBrowserPanel.addView(itemBrowserStatus);
 
         ScrollView scroll = new ScrollView(this);
@@ -636,7 +636,7 @@ public final class GlesPreviewActivity extends Activity {
         paging.setOrientation(LinearLayout.HORIZONTAL);
         TextView previous = new TextView(this);
         previous.setText("Previous");
-        previous.setTextColor(0xFFF3F7FC);
+        previous.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         previous.setPadding(dp(12), dp(8), dp(12), dp(8));
         previous.setOnClickListener(view -> {
             itemBrowserOffset = Math.max(0, itemBrowserOffset - 32);
@@ -644,7 +644,7 @@ public final class GlesPreviewActivity extends Activity {
         });
         TextView next = new TextView(this);
         next.setText("Next");
-        next.setTextColor(0xFFF3F7FC);
+        next.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         next.setPadding(dp(12), dp(8), dp(12), dp(8));
         next.setOnClickListener(view -> {
             if (itemBrowserOffset + 32 < itemBrowserTotal) {
@@ -684,8 +684,8 @@ public final class GlesPreviewActivity extends Activity {
             TextView entry = new TextView(this);
             entry.setText(fields[1] + "\n" + fields[2] + " · " + fields[3]
                     + " · stack " + fields[4] + " · recipes " + outputRecipes + "/" + inputRecipes);
-            entry.setTextColor(0xFFEAF0F7);
-            entry.setTextSize(11);
+            entry.setTextColor(NativeTerrainBridge.HUD_COLOR_ITEM_TEXT);
+            entry.setTextSize(NativeTerrainBridge.HUD_TEXT_BODY_SP);
             entry.setPadding(dp(8), dp(8), dp(8), dp(8));
             entry.setOnClickListener(view -> {
                 String[] producing = renderer.itemBrowserRecipes(fields[1], 0);
@@ -722,8 +722,8 @@ public final class GlesPreviewActivity extends Activity {
     private void addCrosshair(FrameLayout root) {
         crosshair = new TextView(this);
         crosshair.setText("+");
-        crosshair.setTextColor(0xF2FFFFFF);
-        crosshair.setTextSize(24);
+        crosshair.setTextColor(NativeTerrainBridge.HUD_COLOR_CROSSHAIR);
+        crosshair.setTextSize(NativeTerrainBridge.HUD_TEXT_CROSSHAIR_SP);
         crosshair.setGravity(Gravity.CENTER);
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
                 dp(NativeTerrainBridge.HUD_CROSSHAIR_SIZE_DP), dp(NativeTerrainBridge.HUD_CROSSHAIR_SIZE_DP), Gravity.CENTER);

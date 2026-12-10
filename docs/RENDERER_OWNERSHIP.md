@@ -366,3 +366,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Population activation is attempted only after all 64 chunk bits are complete; the villager population is spawned atomically and its activation flag is persisted with villager state.
 - The scheduler currently follows only the player's current region. It recomputes a deterministic plan when the player enters a different region; progress in previously visited regions remains in the save ledger and resumes when revisited.
 - Site obstruction or invalid-plan errors stop the current region attempt rather than repeatedly editing conflicting player-built blocks. Persistent rejected-region state and background processing of multiple abandoned regions are future work.
+
+
+## HUD presentation ownership — 2026-12-10
+- Rust owns HUD action IDs/labels, panel state flags, inventory/crafting presentation labels, layout dimensions, theme palette, typography sizes, and touch gesture policy/limits.
+- Android creates native views, translates dp to pixels, receives MotionEvent/DragEvent callbacks, and forwards bounded values through JNI. It must not introduce parallel gameplay layout, theme, typography, or gesture-policy constants.
+- The HUD theme contract is `crates/engine/src/ui_presentation.rs::HUD_STYLE_METRICS`; Android consumes it through `nativeHudStyleMetrics`.
+- This boundary does not claim that Android view construction has moved into Rust; platform-native view creation remains Android-owned.

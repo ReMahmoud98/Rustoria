@@ -1454,3 +1454,11 @@ Execution cadence: implement the whole renderer/UI policy batch before running t
 - [x] Android now sizes its reusable pointer buffer, clamps incoming pointer samples, and validates the count using the Rust-provided limit.
 - [x] Added a Rust regression assertion that the exported touch pointer limit remains within the bounded Android bridge range.
 - [ ] Validate this increment together with the complete renderer/UI batch; no new test result is claimed here.
+
+
+## Rust-owned HUD theme increment — 2026-12-10
+- [x] Added a single Rust-owned ARGB palette and typography contract in `crates/engine/src/ui_presentation.rs`.
+- [x] Exposed the bounded style array through the existing NativeTerrainBridge boundary with a required-symbol CI guard.
+- [x] Replaced Java-owned HUD colors and font sizes in `GlesPreviewActivity` with values returned by Rust; Android retains native view creation and dp-to-pixel conversion.
+- [x] Added Rust regression coverage for style-array shape, nonzero colors, and positive bounded typography values.
+- [ ] Validate the consolidated renderer/UI batch with the full CI matrix; emulator rendering and physical-device visual acceptance remain separate gates.
