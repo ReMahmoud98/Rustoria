@@ -746,3 +746,13 @@ Added a bounded, checksummed RVSP v1 presentation contract for registered villag
 - Gameplay projectile collision now applies registered damage and, when the target survives, a bounded horizontal knockback and vertical lift based on the incoming projectile direction. Arrow, snowball, and egg use distinct impulse strengths; vertical-only trajectories do not synthesize a horizontal impulse.
 - Added regression coverage for arrow damage, knockback direction, lift, and impact reporting.
 - CI validation is pending. This does not yet implement projectile velocity-oriented geometry, distinct projectile meshes, impact particles/audio, or ranged creature attack scheduling.
+
+
+## Velocity-oriented projectile presentation — 2026-12-10
+
+- [x] Extended the bounded engine-to-renderer item feed to carry yaw and pitch alongside position and age; the record is now 36 bytes and validates finite, bounded orientation values.
+- [x] Native projectile snapshots derive yaw and pitch from authoritative projectile velocity. Ordinary dropped item stacks retain zero orientation and the existing idle bob/spin behavior.
+- [x] Renderer geometry rotates the existing atlas-backed item mesh in three dimensions from the supplied orientation without changing packed vertex stride, vertex count, atlas UV layout, or GPU residency ownership.
+- [x] Added renderer regression coverage proving yaw/pitch change geometry without adding vertices, and native bridge coverage verifying velocity-to-angle encoding.
+- [ ] Distinct arrow shaft/head geometry, dedicated fireball/splash visuals, impact particles/audio, ranged creature attack scheduling, and emulator/device GLES acceptance remain open.
+- [ ] CI validation for this increment is pending.
