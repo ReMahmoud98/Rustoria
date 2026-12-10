@@ -628,6 +628,14 @@ impl NativeTerrainSession {
         ]
     }
 
+    /// Returns immutable projectile presentation snapshots from the authoritative session.
+    /// Rendering consumes these values; projectile simulation remains session-owned.
+    pub fn projectile_render_snapshots(
+        &self,
+    ) -> Vec<rustoria_gameplay::projectiles::ProjectileSnapshot> {
+        self.gameplay.session().projectile_snapshots()
+    }
+
     /// Captures a bounded, immutable render feed for world item stacks.
     ///
     /// Each 28-byte little-endian record is: stable stack ID (u64), registry
