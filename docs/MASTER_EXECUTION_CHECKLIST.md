@@ -1833,3 +1833,11 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 
 - [x] CI run [48547868233](https://github.com/ReMahmoud98/Rustoria/actions/runs/48547868233) passed: Rust formatting, workspace checks, Clippy, Rust tests, Android JVM tests, ARMv7/x86_64 native ABI builds, and JNI/ELF export verification.
 - [ ] Android smoke APK packaging was skipped. Emulator GLES execution and physical-device acceptance remain unverified.
+
+
+## Projectile impact combat increment — 2026-12-10
+
+- [x] Arrow, snowball, and egg impacts now apply a bounded directional knockback impulse after non-lethal damage. The impulse is derived from the projectile's horizontal travel direction and uses per-archetype tuning; vertically travelling projectiles do not invent a horizontal direction.
+- [x] Added a gameplay regression test that verifies arrow impact damage, horizontal displacement velocity, vertical lift, and the emitted impact report.
+- [ ] Velocity-oriented projectile geometry, archetype-specific projectile meshes, impact particles/audio, ranged creature attack scheduling, and on-device GLES acceptance remain open.
+- [ ] CI validation for this increment is pending.
