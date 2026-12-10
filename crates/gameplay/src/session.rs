@@ -25,7 +25,7 @@ use crate::{
     raycast_blocks,
     save::{ContentPlayerSave, PlayerSave, PlayerSaveError},
     session_bundle::{
-        decode_session_bundle_with_projectiles, decode_session_bundle_with_structures,
+        decode_session_bundle_with_structures,
         encode_session_bundle_with_structures,
     },
     survival::SurvivalState,
@@ -2043,7 +2043,7 @@ fn player_overlaps_block(player: PlayerState, block: [i32; 3]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session_bundle::decode_session_bundle;
+    use crate::session_bundle::{decode_session_bundle, decode_session_bundle_with_projectiles};
     use rustoria_world::{Chunk, ChunkPosition};
 
     #[derive(Default)]
