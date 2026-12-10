@@ -801,6 +801,7 @@ pub enum StructureStampError {
     UnknownTemplate,
     MissingChunk { x: i32, z: i32 },
     WorldEdit(GameplayWorldEditError),
+    SiteObstructed,
 }
 
 /// Builds a compact original shell template for a planned structure. This is
@@ -1193,6 +1194,63 @@ pub fn structure_plan_chunk_edits(
         }
     }
     Ok(chunk_edits)
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct StructureChunkStampReport {
+    pub chunk: ChunkPosition,
+    pub changed_blocks: usize,
+    pub unchanged_blocks: usize,
+}
+
+/// Atomically stamps the portion of a structure owned by one resident chunk.
+/// Neighboring chunks need not be loaded; non-air terrain above the foundation
+/// rejects the chunk before any edit so player builds are not silently replaced.
+pub fn stamp_structure_plan_chunk(
+    world: &mut impl GameplayWorldAccess,
+    placement: &StructurePlacement,
+    position: ChunkPosition,
+) -> Result<StructureChunkStampReport, StructureStampError> {
+    let positions = structure_plan_chunk_positions(placement)?;
+    if !positions.contains(&position) {
+        return Err(StructureStampError::CoordinateOutOfRange);
+    }
+    let edits = structure_plan_chunk_edits(placement, position)?;
+    let mut prepared = Vec::with_capacity(edits.len());
+    for (x, y, z, block) in edits {
+        let previous = world
+            .world()
+            .get_block(x, usize::from(y), z)
+            .ok_or(StructureStampError::MissingChunk { x, z })?;
+        if y > placement.ground_y && !previous.is_air() && previous != block {
+            return Err(StructureStampError::SiteObstructed);
+        }
+        prepared.push((x, usize::from(y), z, block, previous));
+    }
+
+    let mut applied = Vec::with_capacity(prepared.len());
+    let mut report = StructureChunkStampReport {
+        chunk: position,
+        ..StructureChunkStampReport::default()
+    };
+    for (x, y, z, block, previous) in prepared {
+        match world.edit_block(x, y, z, block) {
+            Ok(BlockEditOutcome::Changed { .. }) => {
+                applied.push((x, y, z, previous));
+                report.changed_blocks += 1;
+            }
+            Ok(BlockEditOutcome::Unchanged { .. }) => report.unchanged_blocks += 1,
+            Err(error) => {
+                for (rollback_x, rollback_y, rollback_z, rollback_block) in
+                    applied.into_iter().rev()
+                {
+                    let _ = world.edit_block(rollback_x, rollback_y, rollback_z, rollback_block);
+                }
+                return Err(StructureStampError::WorldEdit(error));
+            }
+        }
+    }
+    Ok(report)
 }
 
 /// Stable chunk footprint for a structure plan, in X-major/Z-minor order.
