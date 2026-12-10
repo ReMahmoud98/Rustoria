@@ -1264,7 +1264,10 @@ impl NativeTerrainSession {
         let changed = self
             .gameplay
             .session_mut()
-            .complete_villager_quest(rustoria_gameplay::EntityId(entity_id))
+            .complete_villager_quest(
+                rustoria_gameplay::EntityId(entity_id),
+                &self.content.items,
+            )
             .is_ok();
         if changed {
             self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
