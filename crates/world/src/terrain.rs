@@ -268,19 +268,21 @@ impl TerrainGenerator {
                                 Block::DIRT
                             }
                         } else {
-                            let is_cave = if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
-                                self.is_cave_network(world_x, y, world_z, surface)
-                            } else {
-                                self.is_cave(world_x, y, world_z, surface)
-                            };
+                            let is_cave =
+                                if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
+                                    self.is_cave_network(world_x, y, world_z, surface)
+                                } else {
+                                    self.is_cave(world_x, y, world_z, surface)
+                                };
                             if is_cave {
                                 Block::AIR
                             } else {
-                                let ore = if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
-                                    self.ore_at_v5(world_x, y, world_z)
-                                } else {
-                                    self.ore_at(world_x, y, world_z)
-                                };
+                                let ore =
+                                    if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
+                                        self.ore_at_v5(world_x, y, world_z)
+                                    } else {
+                                        self.ore_at(world_x, y, world_z)
+                                    };
                                 ore.unwrap_or(Block::STONE)
                             }
                         };
@@ -547,11 +549,12 @@ impl TerrainGenerator {
                 let surface = usize::from(self.height_at(tree_x, tree_z));
                 // Terrain v5's tallest canopy reaches two blocks above its trunk.
                 let tree_height = modern_tree_height(hash, self.algorithm_version);
-                let exceeds_tree_limit = if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
-                    surface + tree_height + 1 >= CHUNK_HEIGHT
-                } else {
-                    surface + 6 >= CHUNK_HEIGHT
-                };
+                let exceeds_tree_limit =
+                    if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
+                        surface + tree_height + 1 >= CHUNK_HEIGHT
+                    } else {
+                        surface + 6 >= CHUNK_HEIGHT
+                    };
                 if exceeds_tree_limit {
                     continue;
                 }
