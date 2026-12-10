@@ -74,13 +74,6 @@ impl Chunk {
         })
     }
 
-    pub(crate) fn from_serialized_blocks(
-        position: ChunkPosition,
-        blocks: Vec<Block>,
-    ) -> Option<Self> {
-        Self::from_blocks(position, blocks)
-    }
-
     /// Reconstructs a chunk with decoded light channels. Loaded data starts clean.
     pub fn from_blocks_with_lighting(
         position: ChunkPosition,
