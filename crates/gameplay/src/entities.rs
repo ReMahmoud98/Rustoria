@@ -1298,7 +1298,10 @@ fn tick_entity(
     }
 
     if !flying
-        && matches!(entity.kind, EntityKind::Slime | EntityKind::MagmaCube | EntityKind::Rabbit)
+        && matches!(
+            entity.kind,
+            EntityKind::Slime | EntityKind::MagmaCube | EntityKind::Rabbit
+        )
         && entity.velocity.y <= 0.0
         && entity_collides(
             world,
@@ -1457,10 +1460,16 @@ mod tests {
         let mut observed_airborne = false;
         for _ in 0..80 {
             hopping.tick(&world, player(), Difficulty::Normal, ENTITY_STEP_SECONDS);
-            let state = hopping.snapshots().find(|entity| entity.id == rabbit).unwrap();
+            let state = hopping
+                .snapshots()
+                .find(|entity| entity.id == rabbit)
+                .unwrap();
             observed_airborne |= state.position.y > 1.0;
         }
-        assert!(observed_airborne, "rabbits should periodically hop from solid ground");
+        assert!(
+            observed_airborne,
+            "rabbits should periodically hop from solid ground"
+        );
     }
 
     #[test]
