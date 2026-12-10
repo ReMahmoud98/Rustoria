@@ -2293,4 +2293,67 @@ mod tests {
         assert!(capped.len() <= rustoria_content_registry::ITEM_BROWSER_MAX_PAGE_SIZE + 1);
         assert_eq!(capped[0], "META|23|0|128");
     }
+    #[test]
+    fn native_session_generates_village_in_bounded_loaded_chunk_batches() {
+        let config = StreamingConfig {
+            view_distance_chunks: 4,
+            preload_margin_chunks: 0,
+            max_loaded_chunks: 64,
+            max_generation_jobs: 2,
+        };
+        let terrain_config = rustoria_world::TerrainConfig {
+            base_height: 64,
+            amplitude: 0,
+            cell_size: 24,
+        };
+        let mut runtime = TerrainRuntime::new_with_terrain_config(
+            0xBEEF,
+            terrain_config,
+            config,
+            8 * 1024 * 1024,
+        )
+        .unwrap();
+        let mut world = rustoria_world::World::new();
+        for x in 0..8 {
+            for z in 0..8 {
+                world.insert_chunk(rustoria_world::Chunk::new(ChunkPosition { x, z }));
+            }
+        }
+        runtime
+            .restore_world(world, ChunkPosition { x: 4, z: 4 })
+            .unwrap();
+        let mut native = NativeTerrainSession::from_runtime(runtime, config);
+        native.gameplay.session_mut().player_mut().position = Vec3::new(64.0, 65.0, 64.0);
+
+        assert!(native.tick_village_generation());
+        assert!(native
+            .gameplay
+            .session()
+            .village_region_stamped_chunk_count(0, 0)
+            <= 2);
+        for _ in 0..40 {
+            native.tick_village_generation();
+            if native
+                .gameplay
+                .session()
+                .village_region_population_spawned(0, 0)
+            {
+                break;
+            }
+        }
+        assert!(native
+            .gameplay
+            .session()
+            .village_region_stamp_complete(0, 0));
+        assert!(native
+            .gameplay
+            .session()
+            .village_region_population_spawned(0, 0));
+        assert!(!native
+            .gameplay
+            .session()
+            .villager_presentation_snapshots()
+            .is_empty());
+    }
+
 }
