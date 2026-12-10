@@ -24,7 +24,9 @@ use crate::{
     inventory::{Inventory, InventoryError},
     raycast_blocks,
     save::{ContentPlayerSave, PlayerSave, PlayerSaveError},
-    session_bundle::{decode_session_bundle_with_structures, encode_session_bundle_with_structures},
+    session_bundle::{
+        decode_session_bundle_with_structures, encode_session_bundle_with_structures,
+    },
     survival::SurvivalState,
     tick_player, BlockHit, PlayerInput, PlayerState, SimulationClock, Vec3,
     SIMULATION_STEP_SECONDS,
