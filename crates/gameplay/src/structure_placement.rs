@@ -1151,7 +1151,6 @@ impl<'a> StructureStampWriter<'a> {
     }
 }
 
-
 /// Builds the existing authored structure template in a bounded scratch world,
 /// then returns only non-air edits owned by one requested resident chunk.
 ///
@@ -1302,12 +1301,15 @@ mod village_plan_tests {
             region_z: -1,
         };
         let positions = structure_plan_chunk_positions(&placement).unwrap();
-        assert_eq!(positions, vec![
-            ChunkPosition { x: -2, z: -1 },
-            ChunkPosition { x: -2, z: 0 },
-            ChunkPosition { x: -1, z: -1 },
-            ChunkPosition { x: -1, z: 0 },
-        ]);
+        assert_eq!(
+            positions,
+            vec![
+                ChunkPosition { x: -2, z: -1 },
+                ChunkPosition { x: -2, z: 0 },
+                ChunkPosition { x: -1, z: -1 },
+                ChunkPosition { x: -1, z: 0 },
+            ]
+        );
 
         let mut all = BTreeMap::new();
         for position in positions {
