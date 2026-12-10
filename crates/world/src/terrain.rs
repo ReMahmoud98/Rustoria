@@ -10,7 +10,8 @@ pub const LEGACY_TERRAIN_ALGORITHM_VERSION: u16 = 1;
 pub const PREVIOUS_TERRAIN_ALGORITHM_VERSION: u16 = 2;
 pub const THIRD_TERRAIN_ALGORITHM_VERSION: u16 = 3;
 pub const FOURTH_TERRAIN_ALGORITHM_VERSION: u16 = 4;
-pub const TERRAIN_ALGORITHM_VERSION: u16 = 5;
+pub const FIFTH_TERRAIN_ALGORITHM_VERSION: u16 = 5;
+pub const TERRAIN_ALGORITHM_VERSION: u16 = 6;
 
 /// Broad deterministic surface biome classification.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -18,6 +19,8 @@ pub enum TerrainBiome {
     Plains,
     Forest,
     Desert,
+    Savanna,
+    Taiga,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -57,6 +60,7 @@ pub enum TerrainGenerationError {
 /// Versions 1–3 preserve the historical grass/dirt/stone and oak-tree layout.
 /// Version 4 adds deterministic biomes, bedrock, caves, ores, and tree density.
 /// Version 5 expands underground chambers into larger, overlapping cave systems.
+/// Version 6 adds deterministic Savanna and Taiga regions while preserving v1–v5 saves.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainGenerator {
     seed: u64,
@@ -127,8 +131,13 @@ impl TerrainGenerator {
         if self.algorithm_version < FOURTH_TERRAIN_ALGORITHM_VERSION {
             return TerrainBiome::Plains;
         }
-        if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
-            return self.biome_at_v5(world_x, world_z);
+        if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
+            let biome = self.biome_at_v5(world_x, world_z);
+            return if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                biome_from_hash_v6(biome_cell_hash_for_position(self.seed, world_x, world_z))
+            } else {
+                biome
+            };
         }
         let cell_x = world_x.div_euclid(96);
         let cell_z = world_z.div_euclid(96);
@@ -257,7 +266,7 @@ impl TerrainGenerator {
                                 Block::DIRT
                             }
                         } else {
-                            let is_cave = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                            let is_cave = if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
                                 self.is_cave_network(world_x, y, world_z, surface)
                             } else {
                                 self.is_cave(world_x, y, world_z, surface)
@@ -265,7 +274,7 @@ impl TerrainGenerator {
                             if is_cave {
                                 Block::AIR
                             } else {
-                                let ore = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                                let ore = if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
                                     self.ore_at_v5(world_x, y, world_z)
                                 } else {
                                     self.ore_at(world_x, y, world_z)
@@ -525,8 +534,10 @@ impl TerrainGenerator {
                 let tree_biome = self.biome_at(tree_x, tree_z);
                 let tree_chance = match tree_biome {
                     TerrainBiome::Desert => continue,
+                    TerrainBiome::Taiga => 5,
                     TerrainBiome::Forest => 3,
                     TerrainBiome::Plains => 11,
+                    TerrainBiome::Savanna => 23,
                 };
                 if hash % tree_chance != 0 {
                     continue;
@@ -607,8 +618,26 @@ fn biome_from_hash(hash: u64) -> TerrainBiome {
     }
 }
 
+fn biome_from_hash_v6(hash: u64) -> TerrainBiome {
+    match hash % 20 {
+        0..=2 => TerrainBiome::Desert,
+        3..=8 => TerrainBiome::Forest,
+        9..=14 => TerrainBiome::Plains,
+        15..=17 => TerrainBiome::Savanna,
+        _ => TerrainBiome::Taiga,
+    }
+}
+
+fn biome_cell_hash_for_position(seed: u64, world_x: i32, world_z: i32) -> u64 {
+    biome_cell_hash(
+        seed,
+        i64::from(world_x).div_euclid(96),
+        i64::from(world_z).div_euclid(96),
+    )
+}
+
 fn modern_tree_height(hash: u64, algorithm_version: u16) -> usize {
-    if algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+    if algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
         4 + ((hash >> 32) % 3) as usize
     } else {
         4
@@ -773,8 +802,18 @@ mod tests {
 
     #[test]
     fn terrain_v5_biome_regions_are_stable_across_positive_and_negative_coordinates() {
-        let v5 = TerrainGenerator::new(0x5255_5354_4F52_4941);
-        let v5_repeat = TerrainGenerator::new(0x5255_5354_4F52_4941);
+        let v5 = TerrainGenerator::with_config_and_version(
+            0x5255_5354_4F52_4941,
+            TerrainConfig::default(),
+            FIFTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
+        let v5_repeat = TerrainGenerator::with_config_and_version(
+            0x5255_5354_4F52_4941,
+            TerrainConfig::default(),
+            FIFTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
         let v4 = TerrainGenerator::with_config_and_version(
             0x5255_5354_4F52_4941,
             TerrainConfig::default(),
@@ -929,6 +968,54 @@ mod tests {
                 let surface = usize::from(generator.height_at(world_x, world_z));
                 assert_eq!(chunk.get(local_x, surface, local_z), Some(Block::GRASS));
             }
+        }
+    }
+
+
+    #[test]
+    fn terrain_v6_adds_savanna_and_taiga_without_changing_v5_biomes() {
+        let v5 = TerrainGenerator::with_config_and_version(
+            0x5255_5354_4F52_4941,
+            TerrainConfig::default(),
+            FIFTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
+        let v6 = TerrainGenerator::new(0x5255_5354_4F52_4941);
+        let mut saw_savanna = false;
+        let mut saw_taiga = false;
+        for z in (-1024..=1024).step_by(31) {
+            for x in (-1024..=1024).step_by(29) {
+                let old = v5.biome_at(x, z);
+                assert!(matches!(
+                    old,
+                    TerrainBiome::Plains | TerrainBiome::Forest | TerrainBiome::Desert
+                ));
+                let new = v6.biome_at(x, z);
+                saw_savanna |= new == TerrainBiome::Savanna;
+                saw_taiga |= new == TerrainBiome::Taiga;
+                assert_eq!(new, v6.biome_at(x, z));
+            }
+        }
+        assert!(saw_savanna);
+        assert!(saw_taiga);
+    }
+
+    #[test]
+    fn terrain_v5_and_v6_keep_the_same_cave_and_ore_policies() {
+        let v5 = TerrainGenerator::with_config_and_version(
+            0x5255_5354_4F52_4941,
+            TerrainConfig::default(),
+            FIFTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
+        let v6 = TerrainGenerator::new(0x5255_5354_4F52_4941);
+        for (x, z, y) in [(-31, 17, 12), (-1, -1, 18), (32, -48, 23), (79, 65, 9)] {
+            let surface = usize::from(v6.height_at(x, z));
+            assert_eq!(
+                v5.is_cave_network(x, y, z, surface),
+                v6.is_cave_network(x, y, z, surface)
+            );
+            assert_eq!(v5.ore_at_v5(x, y, z), v6.ore_at_v5(x, y, z));
         }
     }
 
