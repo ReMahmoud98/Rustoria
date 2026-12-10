@@ -1774,3 +1774,12 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [ ] Expose projectile snapshots through the native session/render adapter so the renderer can display them without owning simulation state.
 - Key implementation commits: `814d243fcb8a1274e09d3d18fdf819ec83b44da0`, `5254781360382e4305605401eb7bfe2621d35d16`, `e19d94b1658d96636931d423bbc089b2937890d2`, `a30e78f864a70306bb0151f8a6cdc1c5cc41cf82`, `70de29957396e4b4d3cda6b4a54531791656fa03`, `c3a67e83df3ff61b014b99a11c58d4fd8918c958`.
 - CI Rust test/check/clippy passed on the integrated code at `c3a67e83df3ff61b014b99a11c58d4fd8918c958`; Android JVM and native ABI jobs were still running at documentation time. APK smoke remains skipped.
+
+## Built-in projectile action and render integration — 2026-12-10
+
+- [x] Added Rust-owned HUD action ID 6 (USE) and a one-shot action latch; Android only forwards the existing touch action through the current JNI action-state bridge.
+- [x] The native session resolves the selected stable-key throwable, derives launch origin/direction from the authoritative player pose, and delegates atomic ammunition consumption plus projectile creation to the existing GameSession operation.
+- [x] Successful firing advances the gameplay save revision. Overlay state blocks the action, invalid selections and unsupported items fail closed, and projectile capacity/velocity checks remain in the existing gameplay manager.
+- [x] Arrow, snowball, and egg snapshots are merged into the existing bounded atlas-backed dropped-item render feed. Projectile simulation remains gameplay-owned; the current visual representation reuses the small item-cube batch and does not yet orient arrows along velocity.
+- [ ] Full archetype-specific projectile geometry, fire/impact audio, cooldowns, and physical-device visual acceptance remain follow-up work.
+- [ ] Run the complete batch CI matrix after the accumulated gameplay/renderer changes; no validation result is claimed before that run.
