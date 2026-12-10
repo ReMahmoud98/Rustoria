@@ -826,25 +826,14 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
         BuiltinStructureTemplate::AbandonedCamp => {
             for dx in [center_x.saturating_sub(2), center_x + 2] {
                 for dz in [center_z.saturating_sub(2), center_z + 2] {
-                    writer.column(
-dx,
-                        dz,
-                        base_y + 1,
-                        3,
-                        Block::OAK_LOG,
-                    )?;
+                    writer.column(dx, dz, base_y + 1, 3, Block::OAK_LOG)?;
                 }
             }
             for (dx, dz) in [(0, 0), (1, 0), (0, 1), (-1, 0), (0, -1)] {
                 let x = i32::from(center_x) + dx;
                 let z = i32::from(center_z) + dz;
                 if x >= 0 && z >= 0 {
-                    writer.set(
-x as u16,
-                        base_y + 1,
-                        z as u16,
-                        Block::STONE,
-                    )?;
+                    writer.set(x as u16, base_y + 1, z as u16, Block::STONE)?;
                 }
             }
         }
@@ -854,51 +843,23 @@ x as u16,
             for offset in (2..span.saturating_sub(2)).step_by(4) {
                 if along_x {
                     for dz in [center_z.saturating_sub(2), center_z + 2] {
-                        writer.column(
-offset,
-                            dz,
-                            base_y + 1,
-                            3,
-                            Block::OAK_LOG,
-                        )?;
+                        writer.column(offset, dz, base_y + 1, 3, Block::OAK_LOG)?;
                     }
                     for dx in offset.saturating_sub(1)..=(offset + 1).min(width - 1) {
-                        writer.set(
-dx,
-                            base_y + 3,
-                            center_z,
-                            Block::OAK_LOG,
-                        )?;
+                        writer.set(dx, base_y + 3, center_z, Block::OAK_LOG)?;
                     }
                 } else {
                     for dx in [center_x.saturating_sub(2), center_x + 2] {
-                        writer.column(
-dx,
-                            offset,
-                            base_y + 1,
-                            3,
-                            Block::OAK_LOG,
-                        )?;
+                        writer.column(dx, offset, base_y + 1, 3, Block::OAK_LOG)?;
                     }
                     for dz in offset.saturating_sub(1)..=(offset + 1).min(depth - 1) {
-                        writer.set(
-center_x,
-                            base_y + 3,
-                            dz,
-                            Block::OAK_LOG,
-                        )?;
+                        writer.set(center_x, base_y + 3, dz, Block::OAK_LOG)?;
                     }
                 }
             }
         }
         BuiltinStructureTemplate::RuinedTower => {
-            writer.column(
-center_x,
-                center_z,
-                base_y + 1,
-                height + 2,
-                Block::OAK_LOG,
-            )?;
+            writer.column(center_x, center_z, base_y + 1, height + 2, Block::OAK_LOG)?;
             stamped_height = stamped_height.max(height + 3);
             for (dx, dz) in [
                 (1, 1),
@@ -906,49 +867,22 @@ center_x,
                 (1, depth - 2),
                 (width - 2, depth - 2),
             ] {
-                writer.column(
-dx,
-                    dz,
-                    base_y + 1,
-                    3,
-                    trim,
-                )?;
+                writer.column(dx, dz, base_y + 1, 3, trim)?;
             }
         }
         BuiltinStructureTemplate::DesertTemple => {
             for dx in center_x.saturating_sub(1)..=(center_x + 1).min(width - 1) {
                 for dz in center_z.saturating_sub(1)..=(center_z + 1).min(depth - 1) {
-                    writer.set(
-dx,
-                        base_y + 1,
-                        dz,
-                        Block::STONE,
-                    )?;
+                    writer.set(dx, base_y + 1, dz, Block::STONE)?;
                 }
             }
-            writer.column(
-center_x,
-                center_z,
-                base_y + 2,
-                3,
-                trim,
-            )?;
+            writer.column(center_x, center_z, base_y + 2, 3, trim)?;
         }
         BuiltinStructureTemplate::AncientCrypt => {
             for dx in center_x.saturating_sub(1)..=(center_x + 1).min(width - 1) {
                 for dz in center_z.saturating_sub(1)..=center_z.min(depth - 1) {
-                    writer.set(
-dx,
-                        base_y + 1,
-                        dz,
-                        Block::OAK_LOG,
-                    )?;
-                    writer.set(
-dx,
-                        base_y + 2,
-                        dz,
-                        Block::STONE,
-                    )?;
+                    writer.set(dx, base_y + 1, dz, Block::OAK_LOG)?;
+                    writer.set(dx, base_y + 2, dz, Block::STONE)?;
                 }
             }
             for (dx, dz) in [
@@ -957,13 +891,7 @@ dx,
                 (2, depth - 3),
                 (width - 3, depth - 3),
             ] {
-                writer.column(
-dx,
-                    dz,
-                    base_y + 1,
-                    3,
-                    trim,
-                )?;
+                writer.column(dx, dz, base_y + 1, 3, trim)?;
             }
         }
         BuiltinStructureTemplate::MountainFortress => {
@@ -973,13 +901,7 @@ dx,
                 (1, depth - 2),
                 (width - 2, depth - 2),
             ] {
-                writer.column(
-dx,
-                    dz,
-                    base_y + 1,
-                    height + 2,
-                    trim,
-                )?;
+                writer.column(dx, dz, base_y + 1, height + 2, trim)?;
             }
             stamped_height = stamped_height.max(height + 3);
         }
@@ -990,22 +912,11 @@ dx,
                 (center_x, 2),
                 (center_x, depth - 3),
             ] {
-                writer.column(
-dx,
-                    dz,
-                    base_y + 1,
-                    height,
-                    Block::STONE,
-                )?;
+                writer.column(dx, dz, base_y + 1, height, Block::STONE)?;
             }
             for dx in center_x.saturating_sub(1)..=(center_x + 1).min(width - 1) {
                 for dz in center_z.saturating_sub(1)..=(center_z + 1).min(depth - 1) {
-                    writer.set(
-dx,
-                        base_y + 1,
-                        dz,
-                        Block::OAK_LOG,
-                    )?;
+                    writer.set(dx, base_y + 1, dz, Block::OAK_LOG)?;
                 }
             }
         }
@@ -1016,22 +927,10 @@ dx,
                 (2, depth - 3),
                 (width - 3, depth - 3),
             ] {
-                writer.column(
-dx,
-                    dz,
-                    base_y + 1,
-                    height + 3,
-                    Block::OAK_LOG,
-                )?;
+                writer.column(dx, dz, base_y + 1, height + 3, Block::OAK_LOG)?;
             }
             stamped_height = stamped_height.max(height + 4);
-            writer.column(
-center_x,
-                center_z,
-                base_y + 1,
-                3,
-                Block::STONE,
-            )?;
+            writer.column(center_x, center_z, base_y + 1, 3, Block::STONE)?;
         }
     }
     drop(writer);
