@@ -960,7 +960,8 @@ impl NativeTerrainSession {
                 position,
             ) {
                 Ok(report) => {
-                    progress_changed |= report.changed_blocks > 0;
+                    let _changed_blocks = report.changed_blocks;
+                    progress_changed = true;
                     stamped_this_frame += 1;
                 }
                 Err(rustoria_gameplay::StructureChunkGenerationError::Stamp(
@@ -971,11 +972,10 @@ impl NativeTerrainSession {
                         .session_mut()
                         .reject_structure_region(&plan);
                     self.active_structure_plan = None;
-                    return progress_changed;
+                    return true;
                 }
                 Err(rustoria_gameplay::StructureChunkGenerationError::Stamp(
-                    StructureStampError::InvalidPlan
-                    | StructureStampError::CoordinateOutOfRange
+                    StructureStampError::CoordinateOutOfRange
                     | StructureStampError::VerticalOutOfRange
                     | StructureStampError::UnknownTemplate
                     | StructureStampError::TooManyEdits,
