@@ -481,6 +481,14 @@ impl GameSession {
         self.villagers.complete_quest(id)
     }
 
+    /// Returns the bounded interaction progression state for one registered villager.
+    pub fn villager_interaction_state(
+        &self,
+        id: EntityId,
+    ) -> Option<(crate::villagers::VillagerActivity, u8, u16, bool)> {
+        self.villagers.interaction_state(id)
+    }
+
     pub fn villager_presentation_snapshots(
         &self,
     ) -> Vec<crate::villagers::VillagerPresentationSnapshot> {

@@ -1246,6 +1246,39 @@ impl NativeTerrainSession {
             .is_ok()
     }
 
+    /// Returns a stable, bounded dialogue-panel record for one villager.
+    /// Fields: entity id, profession, activity, relationship points, interaction count,
+    /// quest accepted, marriage status, and packed appearance code.
+    pub fn villager_interaction_row(&self, entity_id: u64) -> Option<String> {
+        let id = rustoria_gameplay::EntityId(entity_id);
+        let snapshot = self
+            .gameplay
+            .session()
+            .villager_presentation_snapshots()
+            .into_iter()
+            .find(|snapshot| snapshot.entity == id)?;
+        let (activity, relationship, interactions, quest_accepted) = self
+            .gameplay
+            .session()
+            .villager_interaction_state(id)?;
+        let marriage = match snapshot.marriage_status {
+            rustoria_gameplay::VillagerMarriageStatus::Single => 0,
+            rustoria_gameplay::VillagerMarriageStatus::ProposalPending => 1,
+            rustoria_gameplay::VillagerMarriageStatus::MarriedToPlayer => 2,
+        };
+        Some(format!(
+            "VILLAGER|{}|{}|{}|{}|{}|{}|{}|{}",
+            entity_id,
+            profession_to_native_id(snapshot.profession),
+            activity_to_native_id(activity),
+            relationship,
+            interactions,
+            u8::from(quest_accepted),
+            marriage,
+            snapshot.appearance.map(pack_villager_appearance).unwrap_or(-1)
+        ))
+    }
+
     pub fn villager_appearance_code(&self, entity_id: u64) -> i64 {
         let Some(appearance) = self
             .gameplay
