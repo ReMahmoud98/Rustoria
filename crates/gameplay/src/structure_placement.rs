@@ -909,6 +909,32 @@ mod village_plan_tests {
         .is_none());
     }
     #[test]
+    fn village_chunk_stamp_does_not_require_neighbor_chunks_and_is_retry_safe() {
+        let registry = base_game_village_registry();
+        let plan = plan_village_region(
+            &registry,
+            0xA11_CE55,
+            0,
+            0,
+            VillageBiome::Plains,
+            StructureTerrainSite {
+                ground_y: 64,
+                suitable: true,
+            },
+        )
+        .unwrap();
+        let position = ChunkPosition { x: 0, z: 0 };
+        let mut world = rustoria_world::World::new();
+        world.insert_chunk(rustoria_world::Chunk::new(position));
+
+        let first = stamp_village_plan_chunk(&mut world, &plan, position).unwrap();
+        assert!(first.changed_blocks > 0);
+        let second = stamp_village_plan_chunk(&mut world, &plan, position).unwrap();
+        assert_eq!(second.changed_blocks, 0);
+        assert_eq!(second.unchanged_blocks, first.changed_blocks);
+    }
+
+    #[test]
     fn village_chunk_edit_staging_is_bounded_stable_and_covers_the_full_plan() {
         let registry = base_game_village_registry();
         let plan = plan_village_region(
