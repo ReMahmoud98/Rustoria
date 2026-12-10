@@ -669,7 +669,7 @@ public final class GlesPreviewActivity extends Activity {
 
     private void addVillagerPanel(FrameLayout root, TerrainRenderer target) {
         TextView open = new TextView(this);
-        open.setText("Villager");
+        open.setText(NativeTerrainBridge.HUD_STATIC_LABELS[25]);
         open.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         open.setTextSize(NativeTerrainBridge.HUD_TEXT_BODY_SP);
         open.setGravity(Gravity.CENTER);
@@ -693,7 +693,7 @@ public final class GlesPreviewActivity extends Activity {
         heading.setOrientation(LinearLayout.HORIZONTAL);
         heading.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
-        title.setText("Nearby villager");
+        title.setText(NativeTerrainBridge.HUD_STATIC_LABELS[26]);
         title.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         title.setTextSize(NativeTerrainBridge.HUD_TEXT_SECTION_SP);
         heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -707,7 +707,7 @@ public final class GlesPreviewActivity extends Activity {
         villagerPanel.addView(heading);
 
         villagerPanelStatus = new TextView(this);
-        villagerPanelStatus.setText("Select Villager to inspect someone nearby.");
+        villagerPanelStatus.setText(NativeTerrainBridge.HUD_STATIC_LABELS[27]);
         villagerPanelStatus.setTextColor(NativeTerrainBridge.HUD_COLOR_STATUS_TEXT);
         villagerPanelStatus.setTextSize(NativeTerrainBridge.HUD_TEXT_BODY_SP);
         villagerPanelStatus.setPadding(0, dp(8), 0, dp(8));
@@ -740,7 +740,7 @@ public final class GlesPreviewActivity extends Activity {
 
         open.setOnClickListener(view -> {
             villagerPanel.setVisibility(View.VISIBLE);
-            villagerPanelStatus.setText("Looking for a registered villager…");
+            villagerPanelStatus.setText(NativeTerrainBridge.HUD_STATIC_LABELS[28]);
             surface.queueEvent(() -> publishVillagerState(target.inspectNearestVillager()));
         });
     }
@@ -783,7 +783,7 @@ public final class GlesPreviewActivity extends Activity {
         runOnUiThread(() -> {
             if (villagerPanelStatus == null) return;
             if (row == null) {
-                villagerPanelStatus.setText("No registered villager within 4 blocks.");
+                villagerPanelStatus.setText(NativeTerrainBridge.HUD_STATIC_LABELS[29]);
                 return;
             }
             if (row.startsWith("ERROR|")) {
@@ -792,7 +792,7 @@ public final class GlesPreviewActivity extends Activity {
             }
             String[] fields = row.split("\\|", -1);
             if (fields.length != 9 || !"VILLAGER".equals(fields[0])) {
-                villagerPanelStatus.setText("Villager data is unavailable.");
+                villagerPanelStatus.setText(NativeTerrainBridge.HUD_STATIC_LABELS[30]);
                 return;
             }
             villagerPanelStatus.setText("Villager #" + fields[1] + " · " + fields[2]
@@ -1211,18 +1211,18 @@ public final class GlesPreviewActivity extends Activity {
         String interactWithSelectedVillager(int actionId) {
             NativeTerrainBridge active = terrain;
             long entityId = selectedVillagerId;
-            if (active == null || entityId <= 0) return "ERROR|Inspect a nearby villager first.";
+            if (active == null || entityId <= 0) return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[32];
             if (active.nearestVillager(4.0f) != entityId) {
                 selectedVillagerId = 0;
-                return "ERROR|Move closer and inspect the villager again.";
+                return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[33];
             }
             if (!active.interactVillager(entityId, actionId, false)) {
-                return "ERROR|That interaction is not available right now.";
+                return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[34];
             }
             String row = active.villagerInteractionRow(entityId);
             if (row == null) {
                 selectedVillagerId = 0;
-                return "ERROR|The villager is no longer available.";
+                return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[36];
             }
             return row;
         }
@@ -1230,10 +1230,10 @@ public final class GlesPreviewActivity extends Activity {
         String performSelectedVillagerQuestAction(int action) {
             NativeTerrainBridge active = terrain;
             long entityId = selectedVillagerId;
-            if (active == null || entityId <= 0) return "ERROR|Inspect a nearby villager first.";
+            if (active == null || entityId <= 0) return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[32];
             if (active.nearestVillager(4.0f) != entityId) {
                 selectedVillagerId = 0;
-                return "ERROR|Move closer and inspect the villager again.";
+                return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[33];
             }
             boolean changed;
             if (action == 0) {
@@ -1243,17 +1243,17 @@ public final class GlesPreviewActivity extends Activity {
             } else if (action == 2) {
                 changed = active.completeVillagerQuest(entityId);
             } else {
-                return "ERROR|Unknown quest action.";
+                return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[35];
             }
             if (!changed) {
                 return action == 2
-                        ? "ERROR|Bring 3 logs and make room for 2 bread before delivery."
+                        ? "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[31]
                         : "ERROR|That quest action is not available right now.";
             }
             String row = active.villagerInteractionRow(entityId);
             if (row == null) {
                 selectedVillagerId = 0;
-                return "ERROR|The villager is no longer available.";
+                return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[36];
             }
             return row;
         }
