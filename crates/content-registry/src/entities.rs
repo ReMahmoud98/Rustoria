@@ -40,6 +40,76 @@ pub struct EntityDefinition {
     pub attack_damage: u16,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EntityAiDefinition {
+    pub notice_distance: f32,
+    pub flee_distance: f32,
+    pub attack_distance: f32,
+    pub attack_cooldown_seconds: f32,
+    pub despawn_distance: f32,
+    pub natural_spawn_min_distance: f32,
+    pub natural_spawn_max_distance: f32,
+    pub natural_spawn_min_light: u8,
+    pub natural_spawn_max_light: u8,
+    pub natural_spawn_weight_permille: u16,
+}
+
+impl Default for EntityAiDefinition {
+    fn default() -> Self {
+        Self {
+            notice_distance: 14.0,
+            flee_distance: 5.0,
+            attack_distance: 1.25,
+            attack_cooldown_seconds: 1.0,
+            despawn_distance: 48.0,
+            natural_spawn_min_distance: 8.0,
+            natural_spawn_max_distance: 24.0,
+            natural_spawn_min_light: 0,
+            natural_spawn_max_light: 15,
+            natural_spawn_weight_permille: 0,
+        }
+    }
+}
+
+impl EntityAiDefinition {
+    pub const fn for_archetype(class: EntityClass, group: SpawnGroup) -> Self {
+        let (min_light, max_light) = match class {
+            EntityClass::Hostile | EntityClass::Boss => (0, 7),
+            EntityClass::Passive => (9, 15),
+            EntityClass::Neutral | EntityClass::Villager | EntityClass::Utility => (0, 15),
+        };
+        let weight = match (class, group) {
+            (EntityClass::Hostile, SpawnGroup::Monster) => 350,
+            (EntityClass::Passive, SpawnGroup::Animal) => 250,
+            (EntityClass::Passive, SpawnGroup::Ambient) => 100,
+            (EntityClass::Passive, SpawnGroup::Water) => 150,
+            (EntityClass::Neutral, SpawnGroup::Animal) => 150,
+            (EntityClass::Neutral, SpawnGroup::Monster) => 200,
+            _ => 0,
+        };
+        let (notice_distance, flee_distance, attack_distance, attack_cooldown_seconds) =
+            match class {
+                EntityClass::Hostile => (14.0, 0.0, 1.25, 1.0),
+                EntityClass::Boss => (18.0, 0.0, 2.5, 1.5),
+                EntityClass::Neutral => (10.0, 5.0, 1.25, 1.25),
+                EntityClass::Passive => (0.0, 5.0, 0.0, 1.0),
+                EntityClass::Villager | EntityClass::Utility => (0.0, 0.0, 0.0, 1.0),
+            };
+        Self {
+            notice_distance,
+            flee_distance,
+            attack_distance,
+            attack_cooldown_seconds,
+            despawn_distance: 48.0,
+            natural_spawn_min_distance: 8.0,
+            natural_spawn_max_distance: 24.0,
+            natural_spawn_min_light: min_light,
+            natural_spawn_max_light: max_light,
+            natural_spawn_weight_permille: weight,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub enum ProjectileKind {
     Arrow,
@@ -73,11 +143,15 @@ pub enum EntityRegistryError {
     InvalidMovement,
     InvalidAttack,
     InvalidProjectile,
+    DuplicateAiDefinition,
+    UnknownEntityForAi,
+    InvalidAiDefinition,
 }
 
 #[derive(Default)]
 pub struct EntityRegistry {
     entities: BTreeMap<ContentKey, EntityDefinition>,
+    ai_definitions: BTreeMap<ContentKey, EntityAiDefinition>,
     projectiles: BTreeMap<ContentKey, ProjectileDefinition>,
 }
 
@@ -117,6 +191,46 @@ impl EntityRegistry {
         }
         self.entities.insert(key, definition);
         Ok(())
+    }
+
+    pub fn register_ai_definition(
+        &mut self,
+        key: ContentKey,
+        definition: EntityAiDefinition,
+    ) -> Result<(), EntityRegistryError> {
+        if !self.entities.contains_key(&key) {
+            return Err(EntityRegistryError::UnknownEntityForAi);
+        }
+        if !definition.notice_distance.is_finite()
+            || !definition.flee_distance.is_finite()
+            || !definition.attack_distance.is_finite()
+            || !definition.attack_cooldown_seconds.is_finite()
+            || !definition.despawn_distance.is_finite()
+            || !definition.natural_spawn_min_distance.is_finite()
+            || !definition.natural_spawn_max_distance.is_finite()
+            || !(0.0..=128.0).contains(&definition.notice_distance)
+            || !(0.0..=128.0).contains(&definition.flee_distance)
+            || !(0.0..=16.0).contains(&definition.attack_distance)
+            || !(0.0..=60.0).contains(&definition.attack_cooldown_seconds)
+            || !(8.0..=256.0).contains(&definition.despawn_distance)
+            || definition.natural_spawn_min_distance < 0.0
+            || definition.natural_spawn_max_distance <= definition.natural_spawn_min_distance
+            || definition.natural_spawn_max_distance > 128.0
+            || definition.natural_spawn_min_light > definition.natural_spawn_max_light
+            || definition.natural_spawn_max_light > 15
+            || definition.natural_spawn_weight_permille > 1_000
+        {
+            return Err(EntityRegistryError::InvalidAiDefinition);
+        }
+        if self.ai_definitions.contains_key(&key) {
+            return Err(EntityRegistryError::DuplicateAiDefinition);
+        }
+        self.ai_definitions.insert(key, definition);
+        Ok(())
+    }
+
+    pub fn ai_definition(&self, key: &ContentKey) -> Option<&EntityAiDefinition> {
+        self.ai_definitions.get(key)
     }
 
     pub fn register_projectile(
@@ -246,6 +360,10 @@ pub fn register_base_game_entities(
                 attack_damage,
             },
         )?;
+        registry.register_ai_definition(
+            key(name),
+            EntityAiDefinition::for_archetype(class, spawn_group),
+        )?;
     }
 
     let projectile_defs = [
@@ -358,11 +476,12 @@ mod tests {
         assert!(registry
             .entities()
             .any(|(_, value)| value.class == EntityClass::Passive));
-        assert!(registry.entities().all(|(_, value)| {
+        assert!(registry.entities().all(|(key, value)| {
             value.width.is_finite()
                 && value.height.is_finite()
                 && value.max_health > 0
                 && value.movement_speed.is_finite()
+                && registry.ai_definition(key).is_some()
         }));
     }
 
