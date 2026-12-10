@@ -127,6 +127,10 @@ impl ChunkLighting {
         }
     }
 
+    pub fn from_channels(sky: PackedLightArray, block: PackedLightArray) -> Self {
+        Self { sky, block }
+    }
+
     pub fn sky(&self) -> &PackedLightArray {
         &self.sky
     }
