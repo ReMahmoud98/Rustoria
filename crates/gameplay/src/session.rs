@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 use crate::dropped_items::DroppedItemManager;
+use crate::projectiles::{ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot, ProjectileSpawnError, ProjectileTickReport};
 use std::collections::VecDeque;
 
 const MAX_PENDING_BOSS_EVENTS: usize = 32;
@@ -17,7 +18,7 @@ use crate::{
     inventory::{Inventory, InventoryError},
     raycast_blocks,
     save::{ContentPlayerSave, PlayerSave, PlayerSaveError},
-    session_bundle::{decode_session_bundle, encode_session_bundle},
+    session_bundle::{decode_session_bundle_with_projectiles, encode_session_bundle_with_projectiles},
     survival::SurvivalState,
     tick_player, BlockHit, PlayerInput, PlayerState, SimulationClock, Vec3,
     SIMULATION_STEP_SECONDS,
@@ -126,6 +127,7 @@ pub struct GameSession {
     boss_encounters: BossEncounterManager,
     pending_boss_events: VecDeque<BossEncounterEvent>,
     dropped_items: DroppedItemManager,
+    projectiles: ProjectileManager,
     simulation_clock: SimulationClock,
 }
 
@@ -152,8 +154,8 @@ impl GameSession {
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
-        let (player_bytes, entity_bytes, dropped_item_bytes, villager_bytes) =
-            decode_session_bundle(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
+        let (player_bytes, entity_bytes, dropped_item_bytes, villager_bytes, projectile_bytes) =
+            decode_session_bundle_with_projectiles(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
         let restored_dropped_items = dropped_item_bytes
             .as_deref()
             .map(DroppedItemManager::decode_save)
@@ -165,6 +167,12 @@ impl GameSession {
             .transpose()
             .map_err(CommittedSessionLoadError::Entities)?;
         let entities = restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed));
+        let mut projectile_registry = rustoria_content_registry::EntityRegistry::new();
+        rustoria_content_registry::entities::register_base_game_entities(&mut projectile_registry)
+            .map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?;
+        let projectiles = projectile_bytes.as_deref().map(|bytes| {
+            ProjectileManager::decode_save(bytes, &projectile_registry)
+        }).transpose().map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?.unwrap_or_default();
         let restored_villagers = villager_bytes
             .as_deref()
             .map(|bytes| {
@@ -220,6 +228,7 @@ impl GameSession {
             boss_encounters: BossEncounterManager::new(),
             pending_boss_events: VecDeque::new(),
             dropped_items: restored_dropped_items.unwrap_or_default(),
+            projectiles,
             simulation_clock: SimulationClock::new(),
         };
         Ok((metadata, session))
@@ -332,6 +341,7 @@ impl GameSession {
             boss_encounters: BossEncounterManager::new(),
             pending_boss_events: VecDeque::new(),
             dropped_items: DroppedItemManager::new(),
+            projectiles: ProjectileManager::new(),
             simulation_clock: SimulationClock::new(),
         }
     }
@@ -1104,6 +1114,26 @@ impl GameSession {
         self.simulation_clock = SimulationClock::new();
         Ok(())
     }
+    /// Spawns a registered built-in projectile from the authoritative session.
+    pub fn spawn_projectile(
+        &mut self,
+        registry: &rustoria_content_registry::EntityRegistry,
+        key: &ContentKey,
+        position: Vec3,
+        velocity: Vec3,
+        owner: Option<EntityId>,
+    ) -> Result<ProjectileId, ProjectileSpawnError> {
+        self.projectiles.spawn(registry, key, position, velocity, owner)
+    }
+
+    pub fn projectile_snapshots(&self) -> Vec<ProjectileSnapshot> {
+        self.projectiles.snapshots().collect()
+    }
+
+    pub fn clear_projectiles(&mut self) {
+        self.projectiles = ProjectileManager::new();
+    }
+
     pub const fn tick_number(&self) -> u64 {
         self.tick
     }
@@ -1131,11 +1161,12 @@ impl GameSession {
             .save_player_state()
             .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(
-            encode_session_bundle(
+            encode_session_bundle_with_projectiles(
                 &player,
                 &self.entities,
                 &self.dropped_items,
                 &self.villagers,
+                &self.projectiles,
             )
             .map_err(AtomicSaveBuildError::Entities)?,
         );
@@ -1341,6 +1372,7 @@ impl GameSession {
                 self.entities
                     .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
             self.dropped_items.tick(world, SIMULATION_STEP_SECONDS);
+            let _ = self.projectiles.tick(world, &mut self.entities, SIMULATION_STEP_SECONDS);
             self.collect_boss_encounter_events();
             if entity_report.player_damage > 0 {
                 self.survival
