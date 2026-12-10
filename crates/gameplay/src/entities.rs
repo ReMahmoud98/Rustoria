@@ -397,6 +397,14 @@ pub enum EntitySpawnError {
     UnknownArchetype,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NaturalSpawnContext {
+    pub player: PlayerState,
+    pub difficulty: Difficulty,
+    pub light_level: u8,
+    pub chunk_loaded: bool,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EntitySaveError {
     InvalidHeader,
@@ -944,12 +952,9 @@ impl EntityManager {
         registry: &EntityRegistry,
         key: &ContentKey,
         position: Vec3,
-        player: PlayerState,
-        difficulty: Difficulty,
-        light_level: u8,
-        chunk_loaded: bool,
+        context: NaturalSpawnContext,
     ) -> Result<Option<EntityId>, EntitySpawnError> {
-        if !valid_position(position) || !valid_position(player.position) {
+        if !valid_position(position) || !valid_position(context.player.position) {
             return Err(EntitySpawnError::InvalidPosition);
         }
         let definition = registry
@@ -958,24 +963,24 @@ impl EntityManager {
         let kind =
             EntityKind::from_content_key(key.as_str()).ok_or(EntitySpawnError::UnknownArchetype)?;
         let ai = registry.ai_definition(key).copied().unwrap_or_default();
-        if !chunk_loaded
+        if !context.chunk_loaded
             || self.entities.len() >= MAX_LIVE_ENTITIES
             || ai.natural_spawn_weight_permille == 0
             || (matches!(
                 definition.class,
                 rustoria_content_registry::EntityClass::Hostile
                     | rustoria_content_registry::EntityClass::Boss
-            ) && !difficulty.capabilities().hostile_mobs_spawn)
+            ) && !context.difficulty.capabilities().hostile_mobs_spawn)
         {
             return Ok(None);
         }
-        let dx = position.x - player.position.x;
-        let dz = position.z - player.position.z;
+        let dx = position.x - context.player.position.x;
+        let dz = position.z - context.player.position.z;
         let distance_squared = dx * dx + dz * dz;
         if !(ai.natural_spawn_min_distance.powi(2)..=ai.natural_spawn_max_distance.powi(2))
             .contains(&distance_squared)
-            || light_level < ai.natural_spawn_min_light
-            || light_level > ai.natural_spawn_max_light
+            || context.light_level < ai.natural_spawn_min_light
+            || context.light_level > ai.natural_spawn_max_light
         {
             return Ok(None);
         }
@@ -1416,10 +1421,12 @@ mod tests {
                 &registry,
                 &zombie,
                 Vec3::new(16.0, 1.0, 8.0),
-                player(),
-                Difficulty::Normal,
-                0,
-                true,
+                NaturalSpawnContext {
+                    player: player(),
+                    difficulty: Difficulty::Normal,
+                    light_level: 0,
+                    chunk_loaded: true,
+                },
             )
             .unwrap()
             .unwrap();
@@ -1438,10 +1445,12 @@ mod tests {
                 &registry,
                 &zombie,
                 Vec3::new(16.0, 1.0, 8.0),
-                player(),
-                Difficulty::Normal,
-                15,
-                true,
+                NaturalSpawnContext {
+                    player: player(),
+                    difficulty: Difficulty::Normal,
+                    light_level: 15,
+                    chunk_loaded: true,
+                },
             )
             .unwrap()
             .is_none());
