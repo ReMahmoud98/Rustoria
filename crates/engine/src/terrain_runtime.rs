@@ -1760,15 +1760,20 @@ mod tests {
         session.edit_block(1, 63, 1, Block::STONE).unwrap();
         let mut runtime = TerrainRuntime::from_session(session, compact_config(), 8);
 
-        for _ in 0..10_000 {
+        // Mesh construction runs on a bounded background worker. A fixed
+        // number of yield-only iterations depends on runner scheduling and can
+        // expire before the worker is scheduled on a busy CI host.
+        let mesh_deadline =
+            std::time::Instant::now() + std::time::Duration::from_secs(2);
+        while runtime.mesh(position).is_none() && std::time::Instant::now() < mesh_deadline {
             runtime.tick(position);
-            if runtime.mesh(position).is_some() {
-                break;
-            }
-            std::thread::yield_now();
+            std::thread::sleep(std::time::Duration::from_millis(1));
         }
 
-        assert!(runtime.mesh(position).is_some());
+        assert!(
+            runtime.mesh(position).is_some(),
+            "the existing session chunk should produce a mesh before the bounded deadline"
+        );
         assert_eq!(runtime.world().get_block(1, 63, 1), Some(Block::STONE));
         assert_eq!(
             runtime.world().get_chunk(position).unwrap().revision(),
