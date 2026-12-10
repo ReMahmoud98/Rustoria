@@ -1188,10 +1188,10 @@ pub fn structure_plan_chunk_positions(
     {
         return Err(StructureStampError::CoordinateOutOfRange);
     }
-    let origin_x = i32::try_from(placement.origin_x)
-        .map_err(|_| StructureStampError::CoordinateOutOfRange)?;
-    let origin_z = i32::try_from(placement.origin_z)
-        .map_err(|_| StructureStampError::CoordinateOutOfRange)?;
+    let origin_x =
+        i32::try_from(placement.origin_x).map_err(|_| StructureStampError::CoordinateOutOfRange)?;
+    let origin_z =
+        i32::try_from(placement.origin_z).map_err(|_| StructureStampError::CoordinateOutOfRange)?;
     let end_x = origin_x
         .checked_add(i32::from(placement.width) - 1)
         .ok_or(StructureStampError::CoordinateOutOfRange)?;
@@ -1221,11 +1221,9 @@ mod village_plan_tests {
     #[test]
     fn terrain_structure_plans_are_deterministic_and_reject_extreme_regions() {
         let registry = rustoria_content_registry::base_game_adventure_registry();
-        let terrain = TerrainGenerator::with_config(
-            0x5255_5354,
-            rustoria_world::TerrainConfig::default(),
-        )
-        .unwrap();
+        let terrain =
+            TerrainGenerator::with_config(0x5255_5354, rustoria_world::TerrainConfig::default())
+                .unwrap();
         let first = plan_structure_region_from_terrain(&registry, &terrain, 0, 0);
         let second = plan_structure_region_from_terrain(&registry, &terrain, 0, 0);
         assert_eq!(first, second);
@@ -1261,9 +1259,9 @@ mod village_plan_tests {
             let first = structure_plan_chunk_edits(&placement, position).unwrap();
             let second = structure_plan_chunk_edits(&placement, position).unwrap();
             assert_eq!(first, second);
-            assert!(first.iter().all(|(x, _, z, _)| {
-                ChunkPosition::from_block(*x, *z) == position
-            }));
+            assert!(first
+                .iter()
+                .all(|(x, _, z, _)| { ChunkPosition::from_block(*x, *z) == position }));
             for (x, y, z, block) in first {
                 assert!(all.insert((x, y, z), block).is_none());
             }
