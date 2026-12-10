@@ -46,7 +46,7 @@ pub const HUD_GRAVITY_TOP_RIGHT: i32 = 1;
 pub const HUD_ACTION_DESCRIPTOR_STRIDE: usize = 5;
 
 /// Ordered records: action id, gravity id, right margin dp, bottom margin dp, top margin dp.
-pub const HUD_ACTION_DESCRIPTORS: [i32; 30] = [
+pub const HUD_ACTION_DESCRIPTORS: [i32; 35] = [
     0,
     HUD_GRAVITY_BOTTOM_RIGHT,
     20,
@@ -77,10 +77,15 @@ pub const HUD_ACTION_DESCRIPTORS: [i32; 30] = [
     180,
     0,
     82, // resume
+    6,
+    HUD_GRAVITY_BOTTOM_RIGHT,
+    260,
+    20,
+    0, // use selected throwable
 ];
 
 /// Labels are index-aligned with HUD_ACTION_DESCRIPTORS.
-pub const HUD_ACTION_LABELS: [&str; 6] = ["JUMP", "MINE", "PLACE", "PAUSE", "BAG", "PLAY"];
+pub const HUD_ACTION_LABELS: [&str; 7] = ["JUMP", "MINE", "PLACE", "PAUSE", "BAG", "PLAY", "USE"];
 
 /// Static built-in HUD labels: inventory, crafting, output, return, pause panel, banner.
 pub const HUD_STATIC_LABELS: [&str; 37] = [
@@ -390,6 +395,7 @@ mod tests {
         assert_eq!(HUD_ACTION_DESCRIPTORS[HUD_ACTION_DESCRIPTOR_STRIDE], 1);
         assert_eq!(HUD_ACTION_LABELS[0], "JUMP");
         assert_eq!(HUD_ACTION_LABELS[5], "PLAY");
+        assert_eq!(HUD_ACTION_LABELS[6], "USE");
         assert!(HUD_ACTION_DESCRIPTORS
             .chunks_exact(HUD_ACTION_DESCRIPTOR_STRIDE)
             .all(|row| {
