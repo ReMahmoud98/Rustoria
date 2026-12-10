@@ -636,9 +636,7 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
             && (1..=7).contains(&y)
             && (13..=21).contains(&i32::from(x + y))
             && (i32::from(x) - 8).abs() <= i32::from(7 - y);
-        let fletching = (2..=5).contains(&x)
-            && (10..=14).contains(&y)
-            && (x + y) % 3 == 0;
+        let fletching = (2..=5).contains(&x) && (10..=14).contains(&y) && (x + y) % 3 == 0;
         if tip {
             ([190, 196, 202], 255)
         } else if shaft {
