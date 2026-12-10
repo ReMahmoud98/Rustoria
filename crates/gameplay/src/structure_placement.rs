@@ -844,4 +844,36 @@ mod village_plan_tests {
         )
         .is_none());
     }
+    #[test]
+    fn village_chunk_edit_staging_is_bounded_stable_and_covers_the_full_plan() {
+        let registry = base_game_village_registry();
+        let plan = plan_village_region(
+            &registry,
+            0x0A11_CE55,
+            -3,
+            2,
+            VillageBiome::Plains,
+            StructureTerrainSite {
+                ground_y: 64,
+                suitable: true,
+            },
+        )
+        .unwrap();
+        let positions = village_plan_chunk_positions(&plan).unwrap();
+        let mut staged = BTreeMap::new();
+        for position in positions {
+            let first = village_plan_chunk_edits(&plan, position).unwrap();
+            let second = village_plan_chunk_edits(&plan, position).unwrap();
+            assert_eq!(first, second);
+            assert!(first.iter().all(|(x, _, z, _)| {
+                ChunkPosition::from_block(*x, *z) == position
+            }));
+            for (x, y, z, block) in first {
+                assert!(staged.insert((x, y, z), block).is_none());
+            }
+        }
+        assert!(!staged.is_empty());
+        assert!(staged.len() <= MAX_VILLAGE_STAMP_EDITS);
+    }
+
 }
