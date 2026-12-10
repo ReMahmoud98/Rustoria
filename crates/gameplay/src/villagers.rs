@@ -28,13 +28,13 @@ const VILLAGER_SAVE_VERSION: u16 = 3;
 const VILLAGER_SAVE_HEADER: usize = 8;
 const VILLAGER_SAVE_ENTRY_V1: usize = 53;
 const VILLAGER_SAVE_ENTRY_V2: usize = 62;
-pub const MAX_PERSISTED_VILLAGE_REGIONS: usize = 1024;
+pub const MAX_PERSISTED_VILLAGE_REGIONS: usize = 64;
 const MAX_VILLAGE_REGION_COORDINATE: i64 = 234_375;
 const VILLAGER_SAVE_TRAILER: usize = 8;
 pub const MAX_VILLAGER_SAVE_BYTES: usize = VILLAGER_SAVE_HEADER
     + MAX_VILLAGER_AGENTS * VILLAGER_SAVE_ENTRY_V2
     + 2
-    + MAX_PERSISTED_VILLAGE_REGIONS * 16
+    + MAX_PERSISTED_VILLAGE_REGIONS * 8
     + VILLAGER_SAVE_TRAILER;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -154,7 +154,7 @@ impl VillagerManager {
             VILLAGER_SAVE_HEADER
                 + self.agents.len() * VILLAGER_SAVE_ENTRY_V2
                 + 2
-                + self.generated_regions.len() * 16
++ self.generated_regions.len() * 8
                 + VILLAGER_SAVE_TRAILER,
         );
         bytes.extend_from_slice(&VILLAGER_SAVE_MAGIC);
@@ -210,6 +210,8 @@ impl VillagerManager {
         }
         bytes.extend_from_slice(&(self.generated_regions.len() as u16).to_le_bytes());
         for (region_x, region_z) in &self.generated_regions {
+            let region_x = i32::try_from(*region_x).map_err(|_| EntitySaveError::InvalidEntity)?;
+            let region_z = i32::try_from(*region_z).map_err(|_| EntitySaveError::InvalidEntity)?;
             bytes.extend_from_slice(&region_x.to_le_bytes());
             bytes.extend_from_slice(&region_z.to_le_bytes());
         }
@@ -262,7 +264,7 @@ impl VillagerManager {
         }
         let expected = entries_end
             .checked_add(if version == VILLAGER_SAVE_VERSION {
-                2 + region_count * 16
+                2 + region_count * 8
             } else {
                 0
             })
@@ -427,17 +429,17 @@ impl VillagerManager {
         if version == VILLAGER_SAVE_VERSION {
             let mut region_offset = entries_end + 2;
             for _ in 0..region_count {
-                let region_x = i64::from_le_bytes(
-                    bytes[region_offset..region_offset + 8]
+                let region_x = i64::from(i32::from_le_bytes(
+                    bytes[region_offset..region_offset + 4]
                         .try_into()
                         .map_err(|_| EntitySaveError::InvalidLength)?,
-                );
-                let region_z = i64::from_le_bytes(
-                    bytes[region_offset + 8..region_offset + 16]
+                ));
+                let region_z = i64::from(i32::from_le_bytes(
+                    bytes[region_offset + 4..region_offset + 8]
                         .try_into()
                         .map_err(|_| EntitySaveError::InvalidLength)?,
-                );
-                region_offset += 16;
+                ));
+                region_offset += 8;
                 if !Self::valid_region(region_x, region_z)
                     || !generated_regions.insert((region_x, region_z))
                 {
