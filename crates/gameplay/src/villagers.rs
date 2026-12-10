@@ -157,6 +157,25 @@ impl VillagerManager {
             .is_some_and(|progress| progress.stamped_chunks == u64::MAX)
     }
 
+    pub fn village_chunk_is_stamped(
+        &self,
+        region_x: i64,
+        region_z: i64,
+        chunk: rustoria_world::ChunkPosition,
+    ) -> bool {
+        let start_x = region_x.saturating_mul(8);
+        let start_z = region_z.saturating_mul(8);
+        let local_x = i64::from(chunk.x) - start_x;
+        let local_z = i64::from(chunk.z) - start_z;
+        if !(0..8).contains(&local_x) || !(0..8).contains(&local_z) {
+            return false;
+        }
+        let bit = 1_u64 << (local_x as u32 * 8 + local_z as u32);
+        self.generated_regions
+            .get(&(region_x, region_z))
+            .is_some_and(|progress| progress.stamped_chunks & bit != 0)
+    }
+
     /// Reserves one bounded region ledger entry before beginning terrain edits.
     pub fn reserve_village_region(
         &mut self,
