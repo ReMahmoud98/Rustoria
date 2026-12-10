@@ -2065,3 +2065,7 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 
 
 - [x] Corrected the rustfmt differences reported by run [48602389401](https://github.com/ReMahmoud98/Rustoria/actions/runs/48602389401); that run failed at formatting and did not execute Rust check/Clippy/tests. Await validation of the corrected commit.
+
+
+- [x] Added a registry-backed regression test for the two-successful-spawns-per-batch limit and aligned the day/night phase with daylight at simulation tick zero.
+- [ ] Full CI validation for the current main head remains pending.

@@ -1021,7 +1021,7 @@ impl NativeTerrainSession {
             return false;
         };
         let day_phase = simulation_tick % 24_000;
-        let daylight = if (1_000..=12_000).contains(&day_phase) {
+        let daylight = if (0..=12_000).contains(&day_phase) {
             15
         } else {
             0

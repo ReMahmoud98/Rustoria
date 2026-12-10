@@ -1746,6 +1746,69 @@ mod tests {
     }
 
     #[test]
+    fn natural_spawn_batch_stops_after_two_successful_insertions() {
+        let mut registry = EntityRegistry::new();
+        for name in ["cow", "sheep", "pig", "chicken"] {
+            let key = ContentKey::new(format!("rustoria:{name}")).unwrap();
+            registry
+                .register_entity(
+                    key.clone(),
+                    rustoria_content_registry::entities::EntityDefinition {
+                        class: rustoria_content_registry::entities::EntityClass::Passive,
+                        spawn_group: rustoria_content_registry::entities::SpawnGroup::Animal,
+                        width: 0.6,
+                        height: 1.0,
+                        max_health: 10,
+                        movement_speed: 0.25,
+                        attack_damage: 0,
+                    },
+                )
+                .unwrap();
+            registry
+                .register_ai_definition(
+                    key,
+                    EntityAiDefinition {
+                        natural_spawn_min_light: 9,
+                        natural_spawn_max_light: 15,
+                        natural_spawn_weight_permille: 1_000,
+                        ..EntityAiDefinition::default()
+                    },
+                )
+                .unwrap();
+        }
+
+        let candidates = [
+            ("cow", Vec3::new(20.0, 1.0, 8.0)),
+            ("sheep", Vec3::new(8.0, 1.0, 20.0)),
+            ("pig", Vec3::new(20.0, 1.0, 20.0)),
+            ("chicken", Vec3::new(0.0, 1.0, 20.0)),
+        ]
+        .into_iter()
+        .map(|(name, position)| NaturalSpawnCandidate {
+            key: ContentKey::new(format!("rustoria:{name}")).unwrap(),
+            position,
+            light_level: 15,
+            chunk_loaded: true,
+        })
+        .collect::<Vec<_>>();
+        let mut manager = EntityManager::new(123);
+
+        let report = manager
+            .try_spawn_natural_batch(
+                &registry,
+                &candidates,
+                player(),
+                Difficulty::Normal,
+                candidates.len(),
+            )
+            .unwrap();
+
+        assert_eq!(report.attempted, 2);
+        assert_eq!(report.spawned, 2);
+        assert_eq!(manager.len(), 2);
+    }
+
+    #[test]
     fn neutral_wolves_retaliate_as_a_pack_but_endermen_react_individually() {
         let mut registry = EntityRegistry::new();
         rustoria_content_registry::register_base_game_entities(&mut registry).unwrap();

@@ -174,3 +174,10 @@ The shader/program interface, target-outline policy, HUD policy, and touch polic
 
 - [x] GitHub Actions run [48602389401](https://github.com/ReMahmoud98/Rustoria/actions/runs/48602389401) identified rustfmt-only differences in the first source commit; workspace check, Clippy, and tests were skipped by the workflow after the formatting gate failed.
 - [x] Applied the exact rustfmt layout reported by CI; rerun the full matrix on the corrected commit before marking this batch validated.
+
+
+## Automatic spawning regression hardening
+
+- [x] Added a deterministic registry fixture proving a natural-spawn batch stops after two successful insertions even when more eligible candidates remain.
+- [x] Aligned the saved entity simulation cycle's initial phase with daylight at tick zero; nighttime monster selection begins after the daylight half-cycle.
+- [ ] Full CI validation for the corrected and expanded source batch remains pending.
