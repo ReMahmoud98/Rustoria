@@ -1231,7 +1231,7 @@ mod village_plan_tests {
             origin_x: -19,
             origin_z: -7,
             ground_y: 64,
-            width: 21,
+            width: 16,
             depth: 18,
             rotation_quarters: 3,
             region_x: -1,
