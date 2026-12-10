@@ -98,6 +98,16 @@ pub enum InteractionError {
     Save(PlayerSaveError),
 }
 
+/// Failure reasons for the built-in villager delivery quest.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VillagerQuestError {
+    InventoryUnavailable,
+    InvalidItemKey,
+    InsufficientItems,
+    RewardCapacity,
+    QuestState(VillagerRuntimeError),
+}
+
 pub struct GameSession {
     // Legacy isolated-session world. Native gameplay sessions use None and
     // receive the TerrainRuntime world explicitly on every frame.
@@ -477,8 +487,36 @@ impl GameSession {
         self.villagers.offer_quest(id)
     }
 
-    pub fn complete_villager_quest(&mut self, id: EntityId) -> Result<(), VillagerRuntimeError> {
-        self.villagers.complete_quest(id)
+    /// Completes the built-in delivery quest as one inventory + villager-state transaction.
+    /// The player must deliver three logs; the villager grants two bread.
+    pub fn complete_villager_quest(
+        &mut self,
+        id: EntityId,
+        items: &ItemRegistry,
+    ) -> Result<(), VillagerQuestError> {
+        let log = ContentKey::new("rustoria:log")
+            .map_err(|_| VillagerQuestError::InvalidItemKey)?;
+        let bread = ContentKey::new("rustoria:bread")
+            .map_err(|_| VillagerQuestError::InvalidItemKey)?;
+        let mut next_inventory = self
+            .content_inventory
+            .clone()
+            .ok_or(VillagerQuestError::InventoryUnavailable)?;
+        if next_inventory.item_count(&log) < 3 {
+            return Err(VillagerQuestError::InsufficientItems);
+        }
+        next_inventory
+            .consume_item(&log, 3)
+            .map_err(|_| VillagerQuestError::InsufficientItems)?;
+        next_inventory
+            .insert_registered(bread, 2, items)
+            .map_err(|_| VillagerQuestError::RewardCapacity)?;
+
+        self.villagers
+            .complete_quest(id)
+            .map_err(VillagerQuestError::QuestState)?;
+        self.content_inventory = Some(next_inventory);
+        Ok(())
     }
 
     /// Returns the bounded interaction progression state for one registered villager.
@@ -2797,6 +2835,102 @@ mod tests {
         );
         assert_eq!(game.dropped_items().len(), 1);
         assert_eq!(game.content_inventory().unwrap(), &full_inventory);
+    }
+
+    #[test]
+    fn villager_delivery_quest_consumes_logs_and_grants_bread_atomically() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let registry = rustoria_content_registry::villages::base_game_village_registry();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        let id = game.spawn_entity(EntityKind::Villager, Vec3::new(2.0, 1.0, 2.0)).unwrap();
+        game.register_villager(
+            &registry,
+            id,
+            Profession::Farmer,
+            VillagerHome {
+                home: Vec3::new(2.0, 1.0, 2.0),
+                workstation: Vec3::new(3.0, 1.0, 3.0),
+                gathering_point: Vec3::new(4.0, 1.0, 4.0),
+            },
+        ).unwrap();
+        let log = ContentKey::new("rustoria:log").unwrap();
+        let bread = ContentKey::new("rustoria:bread").unwrap();
+        game.content_inventory_mut().unwrap()
+            .insert_registered(log.clone(), 3, &content.items).unwrap();
+        game.offer_villager_quest(id).unwrap();
+        game.interact_villager(&registry, id, InteractionKind::AcceptQuest, false).unwrap();
+
+        game.complete_villager_quest(id, &content.items).unwrap();
+
+        let inventory = game.content_inventory().unwrap();
+        assert_eq!(inventory.item_count(&log), 0);
+        assert_eq!(inventory.item_count(&bread), 2);
+        assert_eq!(game.villager_interaction_state(id).unwrap().3, false);
+    }
+
+    #[test]
+    fn villager_delivery_quest_keeps_inventory_and_state_when_items_are_missing() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let registry = rustoria_content_registry::villages::base_game_village_registry();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        let id = game.spawn_entity(EntityKind::Villager, Vec3::new(2.0, 1.0, 2.0)).unwrap();
+        game.register_villager(
+            &registry,
+            id,
+            Profession::Farmer,
+            VillagerHome {
+                home: Vec3::new(2.0, 1.0, 2.0),
+                workstation: Vec3::new(3.0, 1.0, 3.0),
+                gathering_point: Vec3::new(4.0, 1.0, 4.0),
+            },
+        ).unwrap();
+        let log = ContentKey::new("rustoria:log").unwrap();
+        game.content_inventory_mut().unwrap()
+            .insert_registered(log.clone(), 2, &content.items).unwrap();
+        game.offer_villager_quest(id).unwrap();
+        game.interact_villager(&registry, id, InteractionKind::AcceptQuest, false).unwrap();
+        let before = game.content_inventory().unwrap().clone();
+
+        assert_eq!(
+            game.complete_villager_quest(id, &content.items),
+            Err(VillagerQuestError::InsufficientItems)
+        );
+        assert_eq!(game.content_inventory().unwrap(), &before);
+        assert!(game.villager_interaction_state(id).unwrap().3);
+    }
+
+    #[test]
+    fn villager_delivery_quest_does_not_consume_items_if_reward_cannot_fit() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let registry = rustoria_content_registry::villages::base_game_village_registry();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
+        let id = game.spawn_entity(EntityKind::Villager, Vec3::new(2.0, 1.0, 2.0)).unwrap();
+        game.register_villager(
+            &registry,
+            id,
+            Profession::Farmer,
+            VillagerHome {
+                home: Vec3::new(2.0, 1.0, 2.0),
+                workstation: Vec3::new(3.0, 1.0, 3.0),
+                gathering_point: Vec3::new(4.0, 1.0, 4.0),
+            },
+        ).unwrap();
+        let log = ContentKey::new("rustoria:log").unwrap();
+        let full = std::array::from_fn(|_| Some(CraftingStack { item: log.clone(), count: 64 }));
+        let inventory = ContentInventory::from_snapshot(full, 0, &content.items).unwrap();
+        game.restore_content_inventory(inventory.clone());
+        game.offer_villager_quest(id).unwrap();
+        game.interact_villager(&registry, id, InteractionKind::AcceptQuest, false).unwrap();
+
+        assert_eq!(
+            game.complete_villager_quest(id, &content.items),
+            Err(VillagerQuestError::RewardCapacity)
+        );
+        assert_eq!(game.content_inventory().unwrap(), &inventory);
+        assert!(game.villager_interaction_state(id).unwrap().3);
     }
 
     #[test]
