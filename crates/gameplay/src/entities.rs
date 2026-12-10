@@ -1188,6 +1188,15 @@ fn tick_entity(
     let dz = player.position.z - entity.position.z;
     let distance_squared = dx * dx + dz * dz;
     let desired: [f32; 2];
+    let mut desired_vertical = 0.0;
+    let flying = matches!(
+        entity.kind,
+        EntityKind::Bat
+            | EntityKind::Blaze
+            | EntityKind::Ghast
+            | EntityKind::EnderDragon
+            | EntityKind::Wither
+    );
 
     if entity.kind == EntityKind::Villager {
         if let Some(target) = entity.navigation_target {
@@ -1203,6 +1212,27 @@ fn tick_entity(
         } else {
             desired = [0.0, 0.0];
         }
+    } else if flying && entity.hostile && distance_squared <= entity.ai.notice_distance.powi(2) {
+        let distance = distance_squared.sqrt().max(0.001);
+        desired = [dx / distance, dz / distance];
+        desired_vertical = ((player.position.y + 0.8 - entity.position.y) * 0.35).clamp(-1.0, 1.0);
+        entity.yaw = dx.atan2(dz);
+    } else if flying {
+        entity.wander_timer -= dt;
+        if entity.wander_timer <= 0.0 {
+            let bits = mix64(
+                entity.id.0
+                    ^ simulation_tick.rotate_left(11)
+                    ^ (entity.wander_timer.to_bits() as u64).rotate_left(23)
+                    ^ entity.position.x.to_bits() as u64
+                    ^ (entity.position.z.to_bits() as u64).rotate_left(29),
+            );
+            entity.wander_angle = unit_hash(bits) * std::f32::consts::TAU;
+            entity.wander_timer = 2.0 + unit_hash(bits.rotate_left(7)) * 3.0;
+        }
+        desired = [entity.wander_angle.sin(), entity.wander_angle.cos()];
+        desired_vertical = (simulation_tick as f32 * 0.075 + entity.id.0 as f32).sin() * 0.2;
+        entity.yaw = entity.wander_angle;
     } else if entity.hostile && distance_squared <= entity.ai.notice_distance.powi(2) {
         let distance = distance_squared.sqrt().max(0.001);
         desired = [dx / distance, dz / distance];
@@ -1231,7 +1261,11 @@ fn tick_entity(
     let speed = entity.move_speed;
     entity.velocity.x = desired[0] * speed;
     entity.velocity.z = desired[1] * speed;
-    entity.velocity.y -= ENTITY_GRAVITY * dt;
+    if flying {
+        entity.velocity.y = desired_vertical * speed;
+    } else {
+        entity.velocity.y -= ENTITY_GRAVITY * dt;
+    }
 
     let next_x = entity.position.x + entity.velocity.x * dt;
     if !entity_collides(
@@ -1261,6 +1295,28 @@ fn tick_entity(
     } else {
         entity.velocity.z = 0.0;
         entity.wander_timer = 0.0;
+    }
+
+    if !flying
+        && matches!(entity.kind, EntityKind::Slime | EntityKind::MagmaCube | EntityKind::Rabbit)
+        && entity.velocity.y <= 0.0
+        && entity_collides(
+            world,
+            entity.width,
+            entity.height,
+            entity.position.x,
+            entity.position.y - 0.05,
+            entity.position.z,
+        )
+    {
+        let interval = if matches!(entity.kind, EntityKind::Slime | EntityKind::MagmaCube) {
+            15
+        } else {
+            23
+        };
+        if (simulation_tick + entity.id.0) % interval == 0 {
+            entity.velocity.y = if interval == 15 { 4.0 } else { 3.2 };
+        }
     }
 
     let next_y = entity.position.y + entity.velocity.y * dt;
@@ -1381,6 +1437,30 @@ mod tests {
 
     fn player() -> PlayerState {
         PlayerState::spawn(Vec3::new(8.0, 1.0, 8.0))
+    }
+
+    #[test]
+    fn flying_and_hopping_archetypes_use_distinct_vertical_movement() {
+        let world = flat_world();
+        let mut flying = EntityManager::new(7);
+        let bat = flying
+            .spawn(EntityKind::Bat, Vec3::new(6.0, 3.0, 6.0))
+            .unwrap();
+        flying.tick(&world, player(), Difficulty::Normal, 0.25);
+        let bat_after = flying.snapshots().find(|entity| entity.id == bat).unwrap();
+        assert!(bat_after.position.y > 3.0);
+
+        let mut hopping = EntityManager::new(7);
+        let rabbit = hopping
+            .spawn(EntityKind::Rabbit, Vec3::new(6.0, 1.0, 6.0))
+            .unwrap();
+        let mut observed_airborne = false;
+        for _ in 0..80 {
+            hopping.tick(&world, player(), Difficulty::Normal, ENTITY_STEP_SECONDS);
+            let state = hopping.snapshots().find(|entity| entity.id == rabbit).unwrap();
+            observed_airborne |= state.position.y > 1.0;
+        }
+        assert!(observed_airborne, "rabbits should periodically hop from solid ground");
     }
 
     #[test]
