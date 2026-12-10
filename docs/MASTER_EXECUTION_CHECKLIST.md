@@ -1926,3 +1926,6 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Add coverage for all 12 structure stamps and biome-specific village materials.
 - [ ] Remaining integration: connect planned structure and village stamps to the live terrain-generation pipeline, persist region completion/ownership, and resolve overlap with terrain features before claiming automatic world generation.
 - [ ] Remaining content: add biome-aware site scoring, additional building footprints/interiors, farms and landmarks, and runtime population lifecycle after the generation/persistence owner is ready.
+
+- Validation for structure/village code commit 4af7a287b91539e2bb84325055d6715d21335439: CI run [48565085725](https://github.com/ReMahmoud98/Rustoria/actions/runs/48565085725) passed Rust formatting, workspace check, Clippy, all Rust tests, Android storage JVM tests, DocumentsProvider instrumentation-source compilation, ARMv7 and x86_64 native builds, and JNI/ELF verification. APK packaging was skipped; no device smoke test is claimed.
+- Current code head before this documentation refresh: 4af7a287b91539e2bb84325055d6715d21335439.

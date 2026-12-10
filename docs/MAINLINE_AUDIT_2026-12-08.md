@@ -765,3 +765,11 @@ The mainline continuation preserved the existing renderer/JNI ownership boundari
 Important limitation: the new structure templates are currently callable through the existing stamp_structure API, but they are not yet wired into the normal NativeTerrainSession generation pipeline. Automatic region scheduling, overlap arbitration with village plans, persistent structure-stamp ledgers, loot/encounter activation, and save migration remain open. Do not describe structures as automatically generated in-game until those integration steps and their tests pass.
 
 The latest validation checkpoint passed Rust formatting, workspace checking, Clippy, and Rust tests, plus Android JVM storage tests and DocumentsProvider source compilation. ARMv7 native compilation passed; x86_64 compilation and JNI export verification were still in progress when recorded. APK packaging and physical-device validation have not been performed.
+
+
+## Structure and village content follow-up (2026-12-10)
+
+- The built-in adventure catalogue now contains 12 deterministic structure definitions. Four new bounded stamps were added: forest shrine, coastal lighthouse, frozen observatory, and jungle ruins. Each has a distinct silhouette/feature pass and is covered by the structure-stamping test suite.
+- Village stamping now selects wall, roof, and path materials from the registered biome family (Plains, Desert, Savanna, Taiga, Snowy). The deterministic village layout, 128-block region bounds, building spacing, and per-chunk staging contracts remain in place.
+- Validation on code commit 4af7a287b91539e2bb84325055d6715d21335439, CI run [48565085725](https://github.com/ReMahmoud98/Rustoria/actions/runs/48565085725): formatting, workspace check, Clippy, Rust tests, Android JVM storage tests, DocumentsProvider instrumentation source compilation, ARMv7/x86_64 native builds, and JNI/ELF verification passed. APK packaging and physical-device testing were not performed.
+- Important boundary remains: these templates and village chunk-stamp functions are still not connected to normal live terrain generation. No claim is made that villages or structures now spawn automatically in ordinary play. Next engineering step is a bounded region-ownership/completion ledger and a safe owner-thread integration path that prevents duplicate stamps and overlap across chunk arrival order.
