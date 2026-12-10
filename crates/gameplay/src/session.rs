@@ -2760,7 +2760,7 @@ mod tests {
                 },
             ),
             Err(ProjectileFireError::Spawn(
-                ProjectileSpawnError::InvalidArchetype
+                ProjectileSpawnError::InvalidPosition
             ))
         ));
         assert_eq!(game.content_inventory().unwrap(), &before_inventory);
