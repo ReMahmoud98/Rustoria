@@ -1225,6 +1225,68 @@ mod village_plan_tests {
     use rustoria_content_registry::villages::base_game_village_registry;
 
     #[test]
+    fn structure_chunk_staging_is_deterministic_bounded_and_negative_coordinate_safe() {
+        let placement = StructurePlacement {
+            structure_key: ContentKey::new("rustoria:forest_shrine".to_owned()).unwrap(),
+            origin_x: -19,
+            origin_z: -7,
+            ground_y: 64,
+            width: 21,
+            depth: 18,
+            rotation_quarters: 3,
+            region_x: -1,
+            region_z: -1,
+        };
+        let positions = structure_plan_chunk_positions(&placement).unwrap();
+        assert_eq!(positions, vec![
+            ChunkPosition { x: -2, z: -1 },
+            ChunkPosition { x: -2, z: 0 },
+            ChunkPosition { x: -1, z: -1 },
+            ChunkPosition { x: -1, z: 0 },
+        ]);
+
+        let mut all = BTreeMap::new();
+        for position in positions {
+            let first = structure_plan_chunk_edits(&placement, position).unwrap();
+            let second = structure_plan_chunk_edits(&placement, position).unwrap();
+            assert_eq!(first, second);
+            assert!(first.iter().all(|(x, _, z, _)| {
+                ChunkPosition::from_block(*x, *z) == position
+            }));
+            for (x, y, z, block) in first {
+                assert!(all.insert((x, y, z), block).is_none());
+            }
+        }
+        assert!(!all.is_empty());
+        assert!(all.len() <= 50_000);
+    }
+
+    #[test]
+    fn structure_chunk_staging_rejects_invalid_dimensions_and_rotation() {
+        let mut placement = StructurePlacement {
+            structure_key: ContentKey::new("rustoria:forest_shrine".to_owned()).unwrap(),
+            origin_x: 0,
+            origin_z: 0,
+            ground_y: 64,
+            width: 6,
+            depth: 9,
+            rotation_quarters: 0,
+            region_x: 0,
+            region_z: 0,
+        };
+        assert_eq!(
+            structure_plan_chunk_positions(&placement),
+            Err(StructureStampError::CoordinateOutOfRange)
+        );
+        placement.width = 9;
+        placement.rotation_quarters = 4;
+        assert_eq!(
+            structure_plan_chunk_edits(&placement, ChunkPosition { x: 0, z: 0 }),
+            Err(StructureStampError::CoordinateOutOfRange)
+        );
+    }
+
+    #[test]
     fn built_in_structure_templates_stamp_distinct_shells_and_authored_features() {
         let cases = [
             ("abandoned_camp", Block::OAK_LOG),
