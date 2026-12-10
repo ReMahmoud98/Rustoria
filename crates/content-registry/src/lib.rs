@@ -21,7 +21,7 @@ pub use adventure::{
     BossEncounterDefinition, MonsterEncounterDefinition, StructureDefinition, StructureEnvironment,
 };
 pub use base_game::{
-    register_base_game_items, BaseGameContent, BlockFaceAtlasMaterial, ContentFingerprint,
+    base_game_projectile_for_item, register_base_game_items, BaseGameContent, BlockFaceAtlasMaterial, ContentFingerprint,
     BASE_GAME_CONTENT_VERSION,
 };
 pub use dimensions::{
