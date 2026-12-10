@@ -1250,6 +1250,23 @@ mod tests {
         .unwrap();
         let mut entities = EntityManager::new(0xD00D_F00D);
         let mut manager = VillagerManager::new();
+        assert_eq!(
+            manager.spawn_village_region_population(
+                &mut entities,
+                &registry,
+                plan.region_x,
+                plan.region_z,
+                &plan.villagers,
+            ),
+            Err(VillagerRuntimeError::VillageRegionIncomplete)
+        );
+        for position in crate::structure_placement::village_plan_chunk_positions(&plan).unwrap() {
+            assert!(manager
+                .mark_village_chunk_stamped(plan.region_x, plan.region_z, position)
+                .unwrap());
+        }
+        assert_eq!(manager.village_region_stamped_chunk_count(-4, 7), 64);
+        assert!(manager.village_region_stamp_complete(-4, 7));
         let ids = manager
             .spawn_village_region_population(
                 &mut entities,
