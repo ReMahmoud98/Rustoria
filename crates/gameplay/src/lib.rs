@@ -14,8 +14,8 @@ pub mod projectiles;
 pub mod save;
 pub mod session;
 pub mod session_bundle;
-pub mod structure_placement;
 pub mod structure_generation;
+pub mod structure_placement;
 pub mod survival;
 pub mod villagers;
 pub use structure_placement::{
