@@ -1982,7 +1982,7 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Bumped the base-game content fingerprint version to 14; retained the frozen HUD presentation IDs.
 - [x] Terrain v7 places taller conical Taiga spruce and branching broad-canopy Savanna acacia; terrain v6 and earlier retain oak tree geometry.
 - [x] Added unit and generation integration coverage for IDs, inventory mapping, atlas materials, and deterministic biome-specific trunks.
-- [ ] CI for the current code head is pending. Device/emulator graphics validation remains unperformed.
+- [x] CI run [48583408749](https://github.com/ReMahmoud98/Rustoria/actions/runs/48583408749) passed on code commit `d771645c5bcb6bcfb4f7a92e72f9032126d7648e`: formatting, workspace check, Clippy, 691 Rust tests, Android JVM, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging was skipped; device/emulator graphics validation remains unperformed.
 - [ ] Next: ore families and depth bands, then water body/shoreline ownership across chunk boundaries.
 
 
@@ -1996,5 +1996,5 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Updated base-game fingerprint version to 15 while retaining frozen HUD presentation IDs.
 - [x] Extended metadata compatibility and round-trip tests through terrain v7.
 - [x] Added chunk-level integration tests that locate and verify copper/gold deposits.
-- [ ] Consolidated CI for the current v7 code head is pending; no device graphics acceptance is claimed.
+- [x] CI run [48583408749](https://github.com/ReMahmoud98/Rustoria/actions/runs/48583408749) passed on code commit `d771645c5bcb6bcfb4f7a92e72f9032126d7648e`: formatting, workspace check, Clippy, 691 Rust tests, Android JVM, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging was skipped; no device graphics acceptance is claimed.
 - [ ] Next: water bodies, shoreline transitions, and cross-chunk feature ownership.
