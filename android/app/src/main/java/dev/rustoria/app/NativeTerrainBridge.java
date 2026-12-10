@@ -792,6 +792,16 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeInteractVillager(requireHandle(), entityId, actionId, tradeAvailable ? 1 : 0) == 1;
     }
 
+    public synchronized boolean offerVillagerQuest(long entityId) {
+        requireOwnerThread();
+        return entityId > 0 && nativeOfferVillagerQuest(requireHandle(), entityId) == 1;
+    }
+
+    public synchronized boolean completeVillagerQuest(long entityId) {
+        requireOwnerThread();
+        return entityId > 0 && nativeCompleteVillagerQuest(requireHandle(), entityId) == 1;
+    }
+
     /** Returns Rust-owned profession, activity, relationship, quest and marriage data. */
     public synchronized String villagerInteractionRow(long entityId) {
         requireOwnerThread();

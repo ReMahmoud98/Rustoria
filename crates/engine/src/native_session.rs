@@ -1246,6 +1246,22 @@ impl NativeTerrainSession {
             .is_ok()
     }
 
+    /// Marks a registered villager's quest as available through the authoritative session.
+    pub fn offer_villager_quest(&mut self, entity_id: u64) -> bool {
+        let changed = self.gameplay.session_mut()
+            .offer_villager_quest(rustoria_gameplay::EntityId(entity_id)).is_ok();
+        if changed { self.gameplay_revision = self.gameplay_revision.wrapping_add(1); }
+        changed
+    }
+
+    /// Completes the active villager quest through the authoritative session.
+    pub fn complete_villager_quest(&mut self, entity_id: u64) -> bool {
+        let changed = self.gameplay.session_mut()
+            .complete_villager_quest(rustoria_gameplay::EntityId(entity_id)).is_ok();
+        if changed { self.gameplay_revision = self.gameplay_revision.wrapping_add(1); }
+        changed
+    }
+
     /// Returns a stable, bounded dialogue-panel record for one villager.
     /// Fields: entity id, profession, activity, relationship points, interaction count,
     /// quest accepted, marriage status, and packed appearance code.

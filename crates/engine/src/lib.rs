@@ -1890,6 +1890,30 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerR
         .unwrap_or(std::ptr::null_mut())
 }
 
+/// Offers a quest to a registered villager using Rust-owned quest state.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeOfferVillagerQuest(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, entity_id: jni::sys::jlong,
+) -> jint {
+    if entity_id <= 0 { return 0; }
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.offer_villager_quest(entity_id as u64) as jint
+}
+
+/// Completes a villager quest using Rust-owned quest state.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCompleteVillagerQuest(
+    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, entity_id: jni::sys::jlong,
+) -> jint {
+    if entity_id <= 0 { return 0; }
+    let Some(pointer) = native_session_ptr(handle) else { return 0; };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    session.complete_villager_quest(entity_id as u64) as jint
+}
+
 /// Returns one bounded, Rust-authored dialogue record for a registered villager.
 #[cfg(target_os = "android")]
 #[no_mangle]
