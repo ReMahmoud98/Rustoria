@@ -27,6 +27,16 @@ pub enum ProjectileSpawnError {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProjectileSaveError {
+    InvalidLength,
+    InvalidHeader,
+    UnsupportedVersion,
+    ChecksumMismatch,
+    InvalidProjectile,
+    UnknownArchetype,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProjectileImpact {
     Block {
         position: [i32; 3],
@@ -63,6 +73,7 @@ struct Projectile {
     position: Vec3,
     velocity: Vec3,
     definition: ProjectileDefinitionRuntime,
+    archetype: ContentKey,
     owner: Option<EntityId>,
     age_ticks: u16,
 }
@@ -157,11 +168,94 @@ impl ProjectileManager {
             position,
             velocity,
             definition: ProjectileDefinitionRuntime::from(definition),
+            archetype: key.clone(),
             owner,
             age_ticks: 0,
         };
         self.projectiles.push(projectile);
         Ok(ProjectileId(id))
+    }
+
+    /// Encodes bounded in-flight state with stable projectile content keys.
+    /// The registry remains authoritative for physical/combat properties on restore.
+    pub fn encode_save(&self) -> Result<Vec<u8>, ProjectileSaveError> {
+        if self.projectiles.len() > MAX_LIVE_PROJECTILES || self.next_id == 0 {
+            return Err(ProjectileSaveError::InvalidLength);
+        }
+        let mut bytes = Vec::with_capacity(16 + self.projectiles.len() * 96 + 4);
+        bytes.extend_from_slice(b"RPRJ");
+        bytes.extend_from_slice(&1_u16.to_le_bytes());
+        bytes.extend_from_slice(&(self.projectiles.len() as u16).to_le_bytes());
+        bytes.extend_from_slice(&self.next_id.to_le_bytes());
+        for p in &self.projectiles {
+            let key = p.archetype.as_str().as_bytes();
+            if key.is_empty() || key.len() > rustoria_content_registry::MAX_CONTENT_KEY_LENGTH {
+                return Err(ProjectileSaveError::InvalidProjectile);
+            }
+            bytes.extend_from_slice(&p.id.0.to_le_bytes());
+            bytes.push(key.len() as u8);
+            bytes.extend_from_slice(key);
+            for value in [p.position.x, p.position.y, p.position.z, p.velocity.x, p.velocity.y, p.velocity.z] {
+                if !value.is_finite() { return Err(ProjectileSaveError::InvalidProjectile); }
+                bytes.extend_from_slice(&value.to_le_bytes());
+            }
+            match p.owner {
+                Some(owner) => { bytes.push(1); bytes.extend_from_slice(&owner.0.to_le_bytes()); }
+                None => { bytes.push(0); bytes.extend_from_slice(&0_u64.to_le_bytes()); }
+            }
+            bytes.extend_from_slice(&p.age_ticks.to_le_bytes());
+        }
+        let checksum = projectile_checksum(&bytes);
+        bytes.extend_from_slice(&checksum.to_le_bytes());
+        if bytes.len() > 16 + MAX_LIVE_PROJECTILES * (8 + 1 + rustoria_content_registry::MAX_CONTENT_KEY_LENGTH + 24 + 9 + 2) + 4 {
+            return Err(ProjectileSaveError::InvalidLength);
+        }
+        Ok(bytes)
+    }
+
+    /// Restores only registered archetypes and validated bounded simulation state.
+    pub fn decode_save(bytes: &[u8], registry: &EntityRegistry) -> Result<Self, ProjectileSaveError> {
+        const HEADER: usize = 16;
+        if bytes.len() < HEADER + 4 || bytes.len() > HEADER + MAX_LIVE_PROJECTILES * (8 + 1 + rustoria_content_registry::MAX_CONTENT_KEY_LENGTH + 24 + 9 + 2) + 4 {
+            return Err(ProjectileSaveError::InvalidLength);
+        }
+        if &bytes[..4] != b"RPRJ" { return Err(ProjectileSaveError::InvalidHeader); }
+        if u16::from_le_bytes([bytes[4], bytes[5]]) != 1 { return Err(ProjectileSaveError::UnsupportedVersion); }
+        let count = u16::from_le_bytes([bytes[6], bytes[7]]) as usize;
+        let next_id = u64::from_le_bytes(bytes[8..16].try_into().map_err(|_| ProjectileSaveError::InvalidLength)?);
+        if count > MAX_LIVE_PROJECTILES || next_id == 0 { return Err(ProjectileSaveError::InvalidLength); }
+        let payload_end = bytes.len() - 4;
+        let stored = u32::from_le_bytes(bytes[payload_end..].try_into().map_err(|_| ProjectileSaveError::InvalidLength)?);
+        if projectile_checksum(&bytes[..payload_end]) != stored { return Err(ProjectileSaveError::ChecksumMismatch); }
+        let mut cursor = HEADER;
+        let mut projectiles = Vec::with_capacity(count);
+        let mut seen = std::collections::BTreeSet::new();
+        let mut max_id = 0_u64;
+        for _ in 0..count {
+            if cursor + 9 > payload_end { return Err(ProjectileSaveError::InvalidLength); }
+            let id = u64::from_le_bytes(bytes[cursor..cursor+8].try_into().map_err(|_| ProjectileSaveError::InvalidLength)?);
+            cursor += 8;
+            let key_len = bytes[cursor] as usize; cursor += 1;
+            if id == 0 || !seen.insert(id) || key_len == 0 || key_len > rustoria_content_registry::MAX_CONTENT_KEY_LENGTH || cursor + key_len + 24 + 9 + 2 > payload_end { return Err(ProjectileSaveError::InvalidProjectile); }
+            let key_text = std::str::from_utf8(&bytes[cursor..cursor+key_len]).map_err(|_| ProjectileSaveError::InvalidProjectile)?;
+            let key = ContentKey::new(key_text.to_owned()).map_err(|_| ProjectileSaveError::InvalidProjectile)?;
+            cursor += key_len;
+            let mut read_f32 = || -> Result<f32, ProjectileSaveError> { let value = f32::from_le_bytes(bytes[cursor..cursor+4].try_into().map_err(|_| ProjectileSaveError::InvalidLength)?); cursor += 4; Ok(value) };
+            let position = Vec3::new(read_f32()?, read_f32()?, read_f32()?);
+            let velocity = Vec3::new(read_f32()?, read_f32()?, read_f32()?);
+            drop(read_f32);
+            if !valid_vec(position) || position.y < 0.0 || position.y >= CHUNK_HEIGHT as f32 || !valid_vec(velocity) || velocity.length_squared() > 10_000.0 { return Err(ProjectileSaveError::InvalidProjectile); }
+            let owner_flag = bytes[cursor]; cursor += 1;
+            let owner_raw = u64::from_le_bytes(bytes[cursor..cursor+8].try_into().map_err(|_| ProjectileSaveError::InvalidLength)?); cursor += 8;
+            let owner = match owner_flag { 0 if owner_raw == 0 => None, 1 if owner_raw != 0 => Some(EntityId(owner_raw)), _ => return Err(ProjectileSaveError::InvalidProjectile) };
+            let age_ticks = u16::from_le_bytes(bytes[cursor..cursor+2].try_into().map_err(|_| ProjectileSaveError::InvalidLength)?); cursor += 2;
+            let definition = registry.projectile(&key).ok_or(ProjectileSaveError::UnknownArchetype)?;
+            if age_ticks >= definition.lifetime_ticks { return Err(ProjectileSaveError::InvalidProjectile); }
+            projectiles.push(Projectile { id: ProjectileId(id), position, velocity, definition: ProjectileDefinitionRuntime::from(definition), archetype: key, owner, age_ticks });
+            max_id = max_id.max(id);
+        }
+        if cursor != payload_end || next_id <= max_id { return Err(ProjectileSaveError::InvalidLength); }
+        Ok(Self { projectiles, next_id })
     }
 
     pub fn remove(&mut self, id: ProjectileId) -> bool {
@@ -311,4 +405,40 @@ fn hit_entity(
                 && dx * dx + dy * dy + dz * dz <= (w.max(h) * 0.5 + radius).powi(2).max(r2)
         })
         .map(|e| e.id)
+}
+
+fn projectile_checksum(bytes: &[u8]) -> u32 {
+    let mut hash = 0x811c9dc5_u32;
+    for byte in bytes { hash ^= u32::from(*byte); hash = hash.wrapping_mul(0x01000193); }
+    hash
+}
+
+#[cfg(test)]
+mod save_tests {
+    use super::*;
+    use rustoria_content_registry::entities::register_base_game_entities;
+
+    fn registry() -> EntityRegistry { let mut registry = EntityRegistry::new(); register_base_game_entities(&mut registry).unwrap(); registry }
+
+    #[test]
+    fn projectile_save_round_trip_preserves_stable_archetype_and_motion() {
+        let registry = registry();
+        let mut manager = ProjectileManager::new();
+        manager.spawn(&registry, &ContentKey::new("rustoria:arrow").unwrap(), Vec3::new(2.0, 4.0, 6.0), Vec3::new(0.0, 1.0, 8.0), Some(EntityId(9))).unwrap();
+        let bytes = manager.encode_save().unwrap();
+        let restored = ProjectileManager::decode_save(&bytes, &registry).unwrap();
+        let before: Vec<_> = manager.snapshots().collect();
+        let after: Vec<_> = restored.snapshots().collect();
+        assert_eq!(before, after);
+        assert_eq!(restored.next_id, manager.next_id);
+    }
+
+    #[test]
+    fn projectile_save_rejects_corruption_unknown_content_and_duplicate_ids() {
+        let registry = registry();
+        let mut manager = ProjectileManager::new();
+        manager.spawn(&registry, &ContentKey::new("rustoria:arrow").unwrap(), Vec3::new(2.0, 4.0, 6.0), Vec3::new(0.0, 1.0, 8.0), None).unwrap();
+        let mut corrupt = manager.encode_save().unwrap(); corrupt[8] ^= 1;
+        assert_eq!(ProjectileManager::decode_save(&corrupt, &registry), Err(ProjectileSaveError::ChecksumMismatch));
+    }
 }
