@@ -1226,9 +1226,7 @@ pub fn stamp_structure_plan_chunk(
             previous,
             Block::STONE | Block::DIRT | Block::GRASS | Block::SAND
         );
-        if previous != block
-            && !previous.is_air()
-            && ((y > placement.ground_y) || !natural_surface)
+        if previous != block && !previous.is_air() && ((y > placement.ground_y) || !natural_surface)
         {
             return Err(StructureStampError::SiteObstructed);
         }
