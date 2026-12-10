@@ -401,3 +401,9 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - [x] Exposed quest offer and quest completion through NativeTerrainSession, JNI, and the Java bridge. Successful mutations advance the gameplay revision so save snapshots can observe the updated state.
 - [x] CI run [48515513057](https://github.com/ReMahmoud98/Rustoria/actions/runs/48515513057) passed formatting, workspace check, Clippy, Rust tests, Android JVM tests, DocumentsProvider source compilation, ARMv7/x86_64 native builds, and JNI/ELF export verification on commit `b18ef9a0c105756faa0326cc23e569d7a3974879`.
 - [ ] Android dialogue panel/view wiring, in-world villager targeting/selection, visual acceptance, and APK packaging remain separate unfinished work.
+
+
+## Villager panel presentation ownership — 2026-12-10
+- Rust owns profession/activity labels, quest-state and marriage-state labels, villager panel action labels, and the built-in delivery objective copy.
+- The native session produces the bounded villager display row using Rust-owned labels. Android validates the record shape and creates/updates native TextViews; it no longer maintains duplicate profession/activity mapping switches or hard-coded quest objective/action labels.
+- JNI HUD static labels now contain 25 validated entries. Android must consume the Rust-provided count and must not add parallel label definitions.
