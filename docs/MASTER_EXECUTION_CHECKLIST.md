@@ -1317,3 +1317,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [ ] Stamping is not yet invoked automatically by terrain chunk generation/streaming, and generated-village plans are not yet persisted or deduplicated across reloads. Biome-specific materials, farms, decorative blocks, and actual on-device world acceptance remain pending.
 - **Validation:** CI run [48383076600](https://github.com/ReMahmoud98/Rustoria/actions/runs/48383076600) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK smoke was skipped.
 - Validated head: `52c37d89c4304843a074bda6ae25fe7b0c3234f1`.
+
+
+## Built-in item browser page bridge and Android UI — 2026-12-10
+
+- [x] Reused the existing immutable `ItemBrowser` index in `BaseGameContent`; no duplicate item/recipe catalogue was introduced.
+- [x] Added a bounded Rust-owned native-session page feed with stable item and texture keys, category, stack limit, recipe-output links, recipe-ingredient links, and total/page metadata.
+- [x] Added the JNI `nativeItemBrowserPage` bridge and synchronized Java adapter. Android forwards query/category/page parameters and receives read-only rows.
+- [x] Added the in-game searchable item-browser panel with All/Blocks/Tools/Items filters and bounded Previous/Next paging. The UI displays item key, texture key, category, stack limit, and recipe-link counts.
+- [x] Added regression coverage for case-insensitive filtering, category filtering, invalid categories, stable keys, and the maximum page bound.
+- **Validation:** CI run [48497264904](https://github.com/ReMahmoud98/Rustoria/actions/runs/48497264904) completed successfully on `67c40c8a790051e8a95f61be115042a53154e81c`: Rust formatting, workspace tests/checks/Clippy, Android JVM tests, ARMv7 and x86_64 native builds, and JNI/ELF export checks passed. APK packaging and on-device interaction/visual acceptance were skipped and remain unverified.
+- [ ] Rich recipe detail/ingredient breakdown, localized display names/icons, and physical-device touch/keyboard/visual acceptance remain future work.
