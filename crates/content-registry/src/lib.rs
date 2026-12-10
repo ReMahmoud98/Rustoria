@@ -246,6 +246,22 @@ mod tests {
     }
 
     #[test]
+    fn spruce_and_acacia_blocks_keep_their_reserved_runtime_ids() {
+        let registry = BlockRegistry::new();
+        for (key, block) in [
+            ("rustoria:spruce_log", Block::SPRUCE_LOG),
+            ("rustoria:spruce_leaves", Block::SPRUCE_LEAVES),
+            ("rustoria:acacia_log", Block::ACACIA_LOG),
+            ("rustoria:acacia_leaves", Block::ACACIA_LEAVES),
+        ] {
+            let content_key = ContentKey::new(key).unwrap();
+            assert_eq!(registry.get(&content_key).unwrap().runtime_id, block);
+            assert_eq!(registry.key_for(block), Some(&content_key));
+        }
+    }
+
+
+    #[test]
     fn built_in_content_uses_explicit_stable_ids() {
         let mut registry = BlockRegistry::new();
         let key = ContentKey::new("rustoria:copper_ore").unwrap();
