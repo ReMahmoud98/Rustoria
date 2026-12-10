@@ -170,6 +170,34 @@ pub struct VillagePlacementPlan {
     pub villagers: Vec<VillageVillagerSpawn>,
 }
 
+/// A village region is exactly 8x8 chunks at the current 128-block region size.
+pub const MAX_VILLAGE_PLAN_CHUNKS: usize = 64;
+
+/// Returns the bounded chunk set a village region may touch, in stable X/Z order.
+///
+/// The planner keeps each village inside its 128x128 region. Callers can use
+/// this list to request or stage the required chunks before stamping; the
+/// function does not load chunks or mutate world state. Negative regions use
+/// Euclidean chunk coordinates, matching the world/chunk coordinate contract.
+pub fn village_plan_chunk_positions(plan: &VillagePlacementPlan) -> Option<Vec<ChunkPosition>> {
+    let expected_x = plan.region_x.checked_mul(STRUCTURE_REGION_BLOCKS)?;
+    let expected_z = plan.region_z.checked_mul(STRUCTURE_REGION_BLOCKS)?;
+    if plan.origin_x != expected_x || plan.origin_z != expected_z {
+        return None;
+    }
+    let start_x = i32::try_from(plan.region_x.checked_mul(8)?).ok()?;
+    let start_z = i32::try_from(plan.region_z.checked_mul(8)?).ok()?;
+    let end_x = start_x.checked_add(7)?;
+    let end_z = start_z.checked_add(7)?;
+    let mut positions = Vec::with_capacity(MAX_VILLAGE_PLAN_CHUNKS);
+    for x in start_x..=end_x {
+        for z in start_z..=end_z {
+            positions.push(ChunkPosition { x, z });
+        }
+    }
+    Some(positions)
+}
+
 /// Plans a bounded village layout and population from the registry. The same
 /// seed/region/biome inputs always produce identical building and villager sites.
 pub fn plan_village_region(
@@ -649,6 +677,32 @@ mod village_plan_tests {
             }
         }
         world
+    }
+
+    #[test]
+    fn village_chunk_footprint_is_bounded_stable_and_handles_negative_regions() {
+        let registry = base_game_village_registry();
+        let plan = plan_village_region(
+            &registry,
+            0x0A11_CE55,
+            -3,
+            2,
+            VillageBiome::Plains,
+            StructureTerrainSite {
+                ground_y: 64,
+                suitable: true,
+            },
+        )
+        .unwrap();
+        let positions = village_plan_chunk_positions(&plan).unwrap();
+        assert_eq!(positions.len(), MAX_VILLAGE_PLAN_CHUNKS);
+        assert_eq!(positions.first(), Some(&ChunkPosition { x: -24, z: 16 }));
+        assert_eq!(positions.last(), Some(&ChunkPosition { x: -17, z: 23 }));
+        assert_eq!(positions, village_plan_chunk_positions(&plan).unwrap());
+
+        let mut invalid = plan.clone();
+        invalid.origin_x += 1;
+        assert!(village_plan_chunk_positions(&invalid).is_none());
     }
 
     #[test]
