@@ -1187,9 +1187,15 @@ impl GameSession {
         delta_seconds: f32,
     ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
         let player = self.player;
-        let result = self.projectiles.tick_with_player(world, &mut self.entities, player, delta_seconds);
+        let result = self.projectiles.tick_with_player(
+            world,
+            &mut self.entities,
+            player,
+            delta_seconds,
+        );
         if result.0.player_damage > 0 {
-            self.survival.apply_damage(result.0.player_damage.min(u16::from(u8::MAX)) as u8);
+            self.survival
+                .apply_damage(result.0.player_damage.min(u16::from(u8::MAX)) as u8);
         }
         result
     }
@@ -1201,7 +1207,9 @@ impl GameSession {
         registry: &rustoria_content_registry::EntityRegistry,
         delta_seconds: f32,
     ) -> usize {
-        let requests = self.entities.ranged_attack_requests(registry, self.player, delta_seconds);
+        let requests = self
+            .entities
+            .ranged_attack_requests(registry, self.player, delta_seconds);
         let mut spawned = 0;
         for request in requests {
             if self.projectiles.spawn(
@@ -1210,7 +1218,9 @@ impl GameSession {
                 request.position,
                 request.velocity,
                 Some(request.owner),
-            ).is_ok() {
+            )
+            .is_ok()
+            {
                 spawned += 1;
             }
         }
@@ -1543,7 +1553,9 @@ impl GameSession {
                 SIMULATION_STEP_SECONDS,
             );
             self.collect_boss_encounter_events();
-            let total_player_damage = entity_report.player_damage.saturating_add(projectile_report.player_damage);
+            let total_player_damage = entity_report
+                .player_damage
+                .saturating_add(projectile_report.player_damage);
             if total_player_damage > 0 {
                 self.survival
                     .apply_damage(total_player_damage.min(u16::from(u8::MAX)) as u8);
@@ -1606,7 +1618,9 @@ impl GameSession {
                 SIMULATION_STEP_SECONDS,
             );
             self.collect_boss_encounter_events();
-            let total_player_damage = entity_report.player_damage.saturating_add(projectile_report.player_damage);
+            let total_player_damage = entity_report
+                .player_damage
+                .saturating_add(projectile_report.player_damage);
             if total_player_damage > 0 {
                 self.survival
                     .apply_damage(total_player_damage.min(u16::from(u8::MAX)) as u8);

@@ -379,7 +379,7 @@ impl EntityKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) struct RangedAttackRequest {
     pub owner: EntityId,
     pub projectile: ContentKey,
@@ -1034,8 +1034,12 @@ impl EntityManager {
             let dt = remaining.min(ENTITY_STEP_SECONDS);
             remaining -= dt;
             for entity in &mut self.entities {
-                let Some(kind) = entity.ai.ranged_projectile else { continue; };
-                if !entity.hostile { continue; }
+                let Some(kind) = entity.ai.ranged_projectile else {
+                    continue;
+                };
+                if !entity.hostile {
+                    continue;
+                }
                 entity.ranged_attack_cooldown = (entity.ranged_attack_cooldown - dt).max(0.0);
                 let origin = Vec3::new(
                     entity.position.x,
@@ -1043,7 +1047,11 @@ impl EntityManager {
                     entity.position.z,
                 );
                 let target = player.eye_position();
-                let direction = Vec3::new(target.x - origin.x, target.y - origin.y, target.z - origin.z);
+                let direction = Vec3::new(
+                    target.x - origin.x,
+                    target.y - origin.y,
+                    target.z - origin.z,
+                );
                 let distance_squared = direction.length_squared();
                 if !distance_squared.is_finite()
                     || distance_squared < entity.ai.ranged_attack_min_distance.powi(2)

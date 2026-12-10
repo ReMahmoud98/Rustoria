@@ -939,9 +939,12 @@ impl NativeTerrainSession {
             &self.content.items,
         );
         if report.world_input_enabled && report.simulation_advanced {
+            let simulated_ticks = report.tick_number.saturating_sub(self.last_gameplay_tick);
+            let simulated_seconds =
+                simulated_ticks as f32 * rustoria_gameplay::SIMULATION_STEP_SECONDS;
             let _ = self.gameplay.session_mut().advance_ranged_attacks(
                 &self.content.entities,
-                delta_seconds,
+                simulated_seconds,
             );
         }
         if actions.use_pressed && report.world_input_enabled {
