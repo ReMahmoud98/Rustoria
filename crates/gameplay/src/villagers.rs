@@ -8,7 +8,7 @@ use rustoria_content_registry::villages::{
     VillagerAgeGroup, VillagerAppearance, VillagerGender, VillagerInteractionResult,
     VillagerInteractionSnapshot, VillagerInteractionState,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const MAX_VILLAGER_AGENTS: usize = 64;
 pub const VILLAGE_DAY_TICKS: u32 = 24_000;
@@ -23,13 +23,19 @@ pub enum VillagerMarriageStatus {
 
 const VILLAGER_SAVE_MAGIC: [u8; 4] = *b"RVIL";
 const VILLAGER_SAVE_VERSION_V1: u16 = 1;
-const VILLAGER_SAVE_VERSION: u16 = 2;
+const VILLAGER_SAVE_VERSION_V2: u16 = 2;
+const VILLAGER_SAVE_VERSION: u16 = 3;
 const VILLAGER_SAVE_HEADER: usize = 8;
 const VILLAGER_SAVE_ENTRY_V1: usize = 53;
 const VILLAGER_SAVE_ENTRY_V2: usize = 62;
+pub const MAX_PERSISTED_VILLAGE_REGIONS: usize = 1024;
+const MAX_VILLAGE_REGION_COORDINATE: i64 = 234_375;
 const VILLAGER_SAVE_TRAILER: usize = 8;
-pub const MAX_VILLAGER_SAVE_BYTES: usize =
-    VILLAGER_SAVE_HEADER + MAX_VILLAGER_AGENTS * VILLAGER_SAVE_ENTRY_V2 + VILLAGER_SAVE_TRAILER;
+pub const MAX_VILLAGER_SAVE_BYTES: usize = VILLAGER_SAVE_HEADER
+    + MAX_VILLAGER_AGENTS * VILLAGER_SAVE_ENTRY_V2
+    + 2
+    + MAX_PERSISTED_VILLAGE_REGIONS * 16
+    + VILLAGER_SAVE_TRAILER;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VillagerHome {
@@ -105,6 +111,7 @@ struct VillagerAgent {
 #[derive(Clone, Debug, Default)]
 pub struct VillagerManager {
     agents: BTreeMap<EntityId, VillagerAgent>,
+    generated_regions: BTreeSet<(i64, i64)>,
 }
 
 impl VillagerManager {
@@ -120,14 +127,34 @@ impl VillagerManager {
         self.agents.is_empty()
     }
 
+    pub fn has_generated_region(&self, region_x: i64, region_z: i64) -> bool {
+        self.generated_regions.contains(&(region_x, region_z))
+    }
+
+    pub fn generated_region_count(&self) -> usize {
+        self.generated_regions.len()
+    }
+
+    fn valid_region(region_x: i64, region_z: i64) -> bool {
+        region_x.unsigned_abs() <= MAX_VILLAGE_REGION_COORDINATE as u64
+            && region_z.unsigned_abs() <= MAX_VILLAGE_REGION_COORDINATE as u64
+    }
+
     /// Encodes bounded villager identity, profession, routine destinations, and interaction state.
     pub fn encode_save(&self) -> Result<Vec<u8>, EntitySaveError> {
         if self.agents.len() > MAX_VILLAGER_AGENTS {
             return Err(EntitySaveError::CapacityExceeded);
         }
+        if self.generated_regions.len() > MAX_PERSISTED_VILLAGE_REGIONS
+            || self.generated_regions.iter().any(|(x, z)| !Self::valid_region(*x, *z))
+        {
+            return Err(EntitySaveError::CapacityExceeded);
+        }
         let mut bytes = Vec::with_capacity(
             VILLAGER_SAVE_HEADER
                 + self.agents.len() * VILLAGER_SAVE_ENTRY_V2
+                + 2
+                + self.generated_regions.len() * 16
                 + VILLAGER_SAVE_TRAILER,
         );
         bytes.extend_from_slice(&VILLAGER_SAVE_MAGIC);
@@ -181,6 +208,11 @@ impl VillagerManager {
             }
             bytes.push(marriage_status_to_id(agent.marriage_status));
         }
+        bytes.extend_from_slice(&(self.generated_regions.len() as u16).to_le_bytes());
+        for (region_x, region_z) in &self.generated_regions {
+            bytes.extend_from_slice(&region_x.to_le_bytes());
+            bytes.extend_from_slice(&region_z.to_le_bytes());
+        }
         let checksum = villager_digest64(&bytes);
         bytes.extend_from_slice(&checksum.to_le_bytes());
         if bytes.len() > MAX_VILLAGER_SAVE_BYTES {
@@ -203,19 +235,37 @@ impl VillagerManager {
         let version = read_villager_u16(bytes, 4);
         let entry_size = match version {
             VILLAGER_SAVE_VERSION_V1 => VILLAGER_SAVE_ENTRY_V1,
-            VILLAGER_SAVE_VERSION => VILLAGER_SAVE_ENTRY_V2,
+            VILLAGER_SAVE_VERSION_V2 | VILLAGER_SAVE_VERSION => VILLAGER_SAVE_ENTRY_V2,
             _ => return Err(EntitySaveError::UnsupportedVersion),
         };
         let count = usize::from(read_villager_u16(bytes, 6));
         if count > MAX_VILLAGER_AGENTS {
             return Err(EntitySaveError::CapacityExceeded);
         }
-        let expected = VILLAGER_SAVE_HEADER
+        let entries_end = VILLAGER_SAVE_HEADER
             .checked_add(
                 count
                     .checked_mul(entry_size)
                     .ok_or(EntitySaveError::InvalidLength)?,
             )
+            .ok_or(EntitySaveError::InvalidLength)?;
+        let region_count = if version == VILLAGER_SAVE_VERSION {
+            if bytes.len() < entries_end + 2 + VILLAGER_SAVE_TRAILER {
+                return Err(EntitySaveError::InvalidLength);
+            }
+            usize::from(read_villager_u16(bytes, entries_end))
+        } else {
+            0
+        };
+        if region_count > MAX_PERSISTED_VILLAGE_REGIONS {
+            return Err(EntitySaveError::CapacityExceeded);
+        }
+        let expected = entries_end
+            .checked_add(if version == VILLAGER_SAVE_VERSION {
+                2 + region_count * 16
+            } else {
+                0
+            })
             .and_then(|length| length.checked_add(VILLAGER_SAVE_TRAILER))
             .ok_or(EntitySaveError::InvalidLength)?;
         if bytes.len() != expected || bytes.len() > MAX_VILLAGER_SAVE_BYTES {
@@ -284,7 +334,7 @@ impl VillagerManager {
                     quest_accepted: flags & 2 != 0,
                 })
                 .ok_or(EntitySaveError::InvalidEntity)?;
-            let (appearance, marriage_status) = if version == VILLAGER_SAVE_VERSION {
+            let (appearance, marriage_status) = if version >= VILLAGER_SAVE_VERSION_V2 {
                 let present = bytes[offset];
                 offset += 1;
                 let style = bytes[offset];
@@ -373,7 +423,29 @@ impl VillagerManager {
                 return Err(EntitySaveError::DuplicateEntityId);
             }
         }
-        Ok(Self { agents })
+        let mut generated_regions = BTreeSet::new();
+        if version == VILLAGER_SAVE_VERSION {
+            let mut region_offset = entries_end + 2;
+            for _ in 0..region_count {
+                let region_x = i64::from_le_bytes(
+                    bytes[region_offset..region_offset + 8]
+                        .try_into()
+                        .map_err(|_| EntitySaveError::InvalidLength)?,
+                );
+                let region_z = i64::from_le_bytes(
+                    bytes[region_offset + 8..region_offset + 16]
+                        .try_into()
+                        .map_err(|_| EntitySaveError::InvalidLength)?,
+                );
+                region_offset += 16;
+                if !Self::valid_region(region_x, region_z)
+                    || !generated_regions.insert((region_x, region_z))
+                {
+                    return Err(EntitySaveError::InvalidEntity);
+                }
+            }
+        }
+        Ok(Self { agents, generated_regions })
     }
 
     pub fn register(
@@ -443,6 +515,30 @@ impl VillagerManager {
             agent.appearance = Some(appearance);
         }
         Ok(())
+    }
+
+    /// Spawns a region population once and records its stable region identity.
+    /// The region is marked only after every villager has been created successfully.
+    pub fn spawn_village_region_population(
+        &mut self,
+        entities: &mut EntityManager,
+        registry: &VillageRegistry,
+        region_x: i64,
+        region_z: i64,
+        population: &[VillageVillagerSpawn],
+    ) -> Result<Vec<EntityId>, VillagerRuntimeError> {
+        if !Self::valid_region(region_x, region_z) {
+            return Err(VillagerRuntimeError::InvalidPosition);
+        }
+        if self.has_generated_region(region_x, region_z) {
+            return Err(VillagerRuntimeError::AlreadyRegistered);
+        }
+        if self.generated_regions.len() >= MAX_PERSISTED_VILLAGE_REGIONS {
+            return Err(VillagerRuntimeError::CapacityReached);
+        }
+        let spawned = self.spawn_village_population(entities, registry, population)?;
+        self.generated_regions.insert((region_x, region_z));
+        Ok(spawned)
     }
 
     /// Spawns a whole planned village population atomically; partial populations are rolled back.
