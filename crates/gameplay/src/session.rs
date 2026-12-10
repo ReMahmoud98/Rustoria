@@ -2941,10 +2941,7 @@ mod tests {
             restored.content_inventory().unwrap(),
             &before_duplicate_attempt
         );
-        assert_eq!(
-            restored.content_inventory().unwrap().item_count(&bread),
-            2
-        );
+        assert_eq!(restored.content_inventory().unwrap().item_count(&bread), 2);
     }
 
     #[test]
