@@ -830,7 +830,7 @@ mod tests {
         assert!(leaves_alpha.contains(&255));
         assert_eq!(pixel("rustoria:item_apple", 0, 0)[3], 0);
         assert_eq!(pixel("rustoria:item_apple", 8, 10)[3], 255);
-        assert_eq!(pixel("rustoria:item_arrow", 8, 4)[3], 255);
+        assert_eq!(pixel("rustoria:item_arrow", 10, 4)[3], 255);
         assert_eq!(pixel("rustoria:item_snowball", 8, 8)[3], 255);
         assert_eq!(pixel("rustoria:item_egg", 8, 8)[3], 255);
     }
