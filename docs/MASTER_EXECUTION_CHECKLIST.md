@@ -1825,4 +1825,11 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added NativeTerrainSession::try_spawn_registered_natural_entity. It resolves stable content keys against the built-in EntityRegistry, checks candidate chunk residency, delegates policy evaluation to GameSession/EntityManager, and advances the gameplay save revision on success.
 - [x] Added native bridge tests for unknown archetypes and unloaded chunks.
 - [ ] Automatic chunk/biome/time spawn scheduling and authoritative block-light sampling are not implemented; this bridge is a Rust-owned integration seam, not a claim that automatic natural spawning is complete.
+- [x] Combined CI run [48547868233](https://github.com/ReMahmoud98/Rustoria/actions/runs/48547868233) passed Rust formatting, workspace checks, Clippy, all Rust tests (including the new movement/spawn tests), Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK smoke packaging was skipped.
 - [ ] Ranged creature attacks, projectile impact damage, creeper-specific behavior, aquatic locomotion, and physical-device acceptance remain open.
+
+
+## Combined validation result — 2026-12-10
+
+- [x] CI run [48547868233](https://github.com/ReMahmoud98/Rustoria/actions/runs/48547868233) passed: Rust formatting, workspace checks, Clippy, Rust tests, Android JVM tests, ARMv7/x86_64 native ABI builds, and JNI/ELF export verification.
+- [ ] Android smoke APK packaging was skipped. Emulator GLES execution and physical-device acceptance remain unverified.
