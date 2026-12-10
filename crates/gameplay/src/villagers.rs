@@ -1587,6 +1587,9 @@ mod tests {
         let nearer = entities
             .spawn(EntityKind::Villager, Vec3::new(1.0, 0.0, 0.0))
             .unwrap();
+        let tied = entities
+            .spawn(EntityKind::Villager, Vec3::new(-1.0, 0.0, 0.0))
+            .unwrap();
         let home = VillagerHome {
             home: Vec3::new(0.0, 0.0, 0.0),
             workstation: Vec3::new(1.0, 0.0, 0.0),
@@ -1599,6 +1602,9 @@ mod tests {
         manager
             .register(&entities, &registry, nearer, Profession::Librarian, home)
             .unwrap();
+        manager
+            .register(&entities, &registry, tied, Profession::Farmer, home)
+            .unwrap();
 
         assert_eq!(
             manager
@@ -1606,8 +1612,26 @@ mod tests {
                 .map(|snapshot| snapshot.entity),
             Some(nearer)
         );
+        // The radius is inclusive and equal-distance targets resolve to the
+        // lower stable entity ID, independent of insertion into the query.
+        assert_eq!(
+            manager
+                .nearest_villager(&entities, Vec3::default(), 1.0)
+                .map(|snapshot| snapshot.entity),
+            Some(nearer.min(tied))
+        );
         assert!(manager
             .nearest_villager(&entities, Vec3::default(), 0.5)
+            .is_none());
+        assert!(manager
+            .nearest_villager(
+                &entities,
+                Vec3::new(f32::NAN, 0.0, 0.0),
+                2.0
+            )
+            .is_none());
+        assert!(manager
+            .nearest_villager(&entities, Vec3::default(), -1.0)
             .is_none());
         assert!(manager
             .nearest_villager(&entities, Vec3::default(), f32::NAN)
