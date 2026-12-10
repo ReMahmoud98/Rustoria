@@ -2086,3 +2086,14 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] The initial lighting-foundation push run [48604937094](https://github.com/ReMahmoud98/Rustoria/actions/runs/48604937094) caught rustfmt-only ordering/layout differences; the workspace check, Clippy, and Rust tests were skipped by the workflow.
 - [x] Applied the exact module ordering and formatting corrections to `crates/world/src/lib.rs` and `crates/world/src/lighting.rs`.
 - [ ] Await a fresh full CI run for the corrected mainline head; no compile/test success is claimed yet.
+
+
+## Chunk-owned lighting and backward-compatible persistence
+
+- [x] Integrated packed sky/block light channels into authoritative `Chunk` state; light mutations advance the existing chunk revision so dirty-save scheduling sees them.
+- [x] Upgraded legacy numeric `RSTC` records to v3 with both packed channels; decode continues to accept v1 (64-high) and v2 (256-high) records, initializing absent light data to zero.
+- [x] Upgraded stable-key `RSCK` records to v2 with both channels protected by the existing checksum; decoder retains v1 compatibility and zero-initializes absent light data.
+- [x] Kept both encodings within the existing 2 MiB per-chunk cap and retained the existing world manifest/snapshot framing.
+- [x] Added regression tests for light-channel round trips, dirty revision tracking, previous numeric-v2 compatibility, and stable-v1 compatibility.
+- [ ] No light propagation, opacity/emission lookup, skylight column solver, cross-chunk propagation, renderer sampling, or gameplay spawn integration is implemented yet.
+- [ ] Await full CI on the current integrated persistence head before treating this increment as validated.
