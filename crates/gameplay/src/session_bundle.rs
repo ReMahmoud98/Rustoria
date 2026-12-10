@@ -19,6 +19,13 @@ pub const MAX_DROPPED_ITEM_BYTES: usize = crate::MAX_DROPPED_ITEM_SAVE_BYTES;
 pub const MAX_PROJECTILE_BYTES: usize = crate::MAX_PROJECTILE_SAVE_BYTES;
 
 type DecodedSessionBundle = (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>, Option<Vec<u8>>);
+type DecodedSessionBundleWithProjectiles = (
+    Vec<u8>,
+    Option<Vec<u8>>,
+    Option<Vec<u8>>,
+    Option<Vec<u8>>,
+    Option<Vec<u8>>,
+);
 
 pub fn encode_session_bundle(
     player: &[u8],
@@ -119,16 +126,7 @@ pub fn encode_session_bundle_with_projectiles(
 /// Reads v1-v4 envelopes and returns the optional projectile payload separately.
 pub fn decode_session_bundle_with_projectiles(
     bytes: &[u8],
-) -> Result<
-    (
-        Vec<u8>,
-        Option<Vec<u8>>,
-        Option<Vec<u8>>,
-        Option<Vec<u8>>,
-        Option<Vec<u8>>,
-    ),
-    EntitySaveError,
-> {
+) -> Result<DecodedSessionBundleWithProjectiles, EntitySaveError> {
     if bytes.get(..4) != Some(&MAGIC[..]) || bytes.len() < 6 || read_u16(bytes, 4) != VERSION_V4 {
         let (player, entities, dropped, villagers) = decode_session_bundle(bytes)?;
         return Ok((player, entities, dropped, villagers, None));
@@ -174,7 +172,7 @@ pub fn decode_session_bundle_with_projectiles(
     let villager_start = dropped_start + dropped_len;
     let projectile_start = villager_start + villager_len;
     Ok((
-        bytes[player_start..entity_start].to_vec().into(),
+        bytes[player_start..entity_start].to_vec(),
         Some(bytes[entity_start..dropped_start].to_vec()),
         Some(bytes[dropped_start..villager_start].to_vec()),
         Some(bytes[villager_start..projectile_start].to_vec()),
