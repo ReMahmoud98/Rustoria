@@ -158,7 +158,8 @@ impl GameSession {
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
         let (player_bytes, entity_bytes, dropped_item_bytes, villager_bytes, projectile_bytes) =
-            decode_session_bundle_with_projectiles(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
+            decode_session_bundle_with_projectiles(&player_bytes)
+                .map_err(CommittedSessionLoadError::Entities)?;
         let restored_dropped_items = dropped_item_bytes
             .as_deref()
             .map(DroppedItemManager::decode_save)
@@ -1133,7 +1134,8 @@ impl GameSession {
         world: &World,
         delta_seconds: f32,
     ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
-        self.projectiles.tick(world, &mut self.entities, delta_seconds)
+        self.projectiles
+            .tick(world, &mut self.entities, delta_seconds)
     }
 
     /// Spawns a registered built-in projectile from the authoritative session.
@@ -1145,7 +1147,8 @@ impl GameSession {
         velocity: Vec3,
         owner: Option<EntityId>,
     ) -> Result<ProjectileId, ProjectileSpawnError> {
-        self.projectiles.spawn(registry, key, position, velocity, owner)
+        self.projectiles
+            .spawn(registry, key, position, velocity, owner)
     }
 
     pub fn projectile_snapshots(&self) -> Vec<ProjectileSnapshot> {
@@ -1330,7 +1333,8 @@ impl GameSession {
                     )
                 }
             })?;
-        let player = self.save_content_player_state(blocks, items)
+        let player = self
+            .save_content_player_state(blocks, items)
             .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(
             encode_session_bundle_with_projectiles(
@@ -1404,7 +1408,9 @@ impl GameSession {
                 self.entities
                     .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
             self.dropped_items.tick(world, SIMULATION_STEP_SECONDS);
-            let _ = self.projectiles.tick(world, &mut self.entities, SIMULATION_STEP_SECONDS);
+            let _ = self
+                .projectiles
+                .tick(world, &mut self.entities, SIMULATION_STEP_SECONDS);
             self.collect_boss_encounter_events();
             if entity_report.player_damage > 0 {
                 self.survival
