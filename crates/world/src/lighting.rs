@@ -35,7 +35,9 @@ impl PackedLightArray {
     pub fn new(level: u8) -> Self {
         let nibble = level.min(LIGHT_LEVEL_MAX);
         let packed = nibble | (nibble << 4);
-        Self { bytes: vec![packed; PACKED_LIGHT_BYTES] }
+        Self {
+            bytes: vec![packed; PACKED_LIGHT_BYTES],
+        }
     }
 
     /// Reconstructs a channel from its exact packed representation.
@@ -55,7 +57,11 @@ impl PackedLightArray {
             return None;
         }
         let packed = self.bytes[index / 2];
-        Some(if index & 1 == 0 { packed & 0x0f } else { packed >> 4 })
+        Some(if index & 1 == 0 {
+            packed & 0x0f
+        } else {
+            packed >> 4
+        })
     }
 
     /// Sets a cell only when both its index and level are valid.
