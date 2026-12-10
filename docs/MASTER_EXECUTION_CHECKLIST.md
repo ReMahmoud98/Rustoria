@@ -1971,3 +1971,16 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] CI run [48577158848](https://github.com/ReMahmoud98/Rustoria/actions/runs/48577158848) passed on code commit `edc6f67c6f3f5d3ee5d074df480eb539d726860b`: formatting, workspace check, Clippy, 687 Rust tests, Android JVM tests, ARMv7/x86_64 native ABI builds, and JNI/ELF export checks.
 - [ ] APK packaging was skipped; no emulator or physical-device test is claimed.
 - [ ] Next: distinct built-in tree/leaf block families and atlas materials; then ore progression and deterministic water/shore feature ownership.
+
+
+## 2026-12-10 — Biome-specific tree families and content integration
+
+- [x] Added stable spruce/acacia block IDs while preserving existing persisted block identifiers.
+- [x] Registered built-in block definitions and per-face atlas materials, including separate log sides/tops and cutout leaf materials.
+- [x] Added stable-key inventory items and legacy world item mappings for both tree families.
+- [x] Added block drops and crafting recipes converting spruce/acacia logs into planks.
+- [x] Bumped the base-game content fingerprint version to 14; retained the frozen HUD presentation IDs.
+- [x] Terrain v6 places taller conical Taiga spruce and branching broad-canopy Savanna acacia; legacy terrain versions retain oak tree geometry.
+- [x] Added unit and generation integration coverage for IDs, inventory mapping, atlas materials, and deterministic biome-specific trunks.
+- [ ] CI for the current code head is pending. Device/emulator graphics validation remains unperformed.
+- [ ] Next: ore families and depth bands, then water body/shoreline ownership across chunk boundaries.
