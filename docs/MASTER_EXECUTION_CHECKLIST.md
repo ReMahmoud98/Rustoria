@@ -2079,3 +2079,10 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Confirmed previous CI run [48603248016](https://github.com/ReMahmoud98/Rustoria/actions/runs/48603248016) completed with conclusion success: Rust test job, Android JVM tests, and ARMv7/x86_64 ABI/JNI checks passed; smoke APK was skipped.
 - [ ] Full lighting propagation, Chunk ownership/revisions, both chunk codecs, chunk-boundary invalidation, old-world migration, and underground spawn integration remain open.
 - [ ] Run full CI on the lighting-foundation commits before marking this increment validated.
+
+
+## Formatting correction — packed lighting primitives
+
+- [x] The initial lighting-foundation push run [48604937094](https://github.com/ReMahmoud98/Rustoria/actions/runs/48604937094) caught rustfmt-only ordering/layout differences; the workspace check, Clippy, and Rust tests were skipped by the workflow.
+- [x] Applied the exact module ordering and formatting corrections to `crates/world/src/lib.rs` and `crates/world/src/lighting.rs`.
+- [ ] Await a fresh full CI run for the corrected mainline head; no compile/test success is claimed yet.
