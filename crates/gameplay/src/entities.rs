@@ -1379,10 +1379,8 @@ fn tick_entity(
                 entity.creeper_fuse_timer = (entity.creeper_fuse_timer - dt).max(0.0);
                 if entity.creeper_fuse_timer <= 0.0 {
                     entity.health = 0;
-                    creeper_damage = Some(
-                        ((1.0 - player_distance / 3.0).clamp(0.0, 1.0) * 24.0).ceil()
-                            as u16,
-                    );
+                    creeper_damage =
+                        Some(((1.0 - player_distance / 3.0).clamp(0.0, 1.0) * 24.0).ceil() as u16);
                 }
             }
         }
@@ -1800,8 +1798,14 @@ mod tests {
         for _ in 0..40 {
             spiders.tick(&wall_world, far_player, Difficulty::Normal, 0.05);
         }
-        let spider_state = spiders.snapshots().find(|entity| entity.id == spider).unwrap();
-        assert!(spider_state.position.y > 1.0, "spiders should climb vertical obstacles");
+        let spider_state = spiders
+            .snapshots()
+            .find(|entity| entity.id == spider)
+            .unwrap();
+        assert!(
+            spider_state.position.y > 1.0,
+            "spiders should climb vertical obstacles"
+        );
     }
 
     #[test]
