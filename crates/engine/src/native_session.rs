@@ -22,7 +22,8 @@ use rustoria_gameplay::structure_placement::{
     plan_village_region_from_terrain, VillagePlacementPlan, VillageStampError,
 };
 use rustoria_gameplay::{
-    GameFrameInput, GameFrameReport, GameplayController, SurvivalSnapshot, SurvivalState, Vec3,
+    EntityId, EntitySpawnError, GameFrameInput, GameFrameReport, GameplayController,
+    SurvivalSnapshot, SurvivalState, Vec3,
 };
 use rustoria_world::{
     commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
@@ -873,6 +874,35 @@ impl NativeTerrainSession {
             progress_changed = true;
         }
         progress_changed
+    }
+
+    /// Attempts a built-in registry-driven natural spawn at a candidate position.
+    ///
+    /// The native owner verifies that the candidate chunk is currently resident;
+    /// the caller supplies the sampled block-light value from the world lighting
+    /// system. Eligibility, difficulty, distance, density, and weighted selection
+    /// are evaluated by the Rust gameplay registry and entity manager.
+    pub fn try_spawn_registered_natural_entity(
+        &mut self,
+        entity_key: &str,
+        position: Vec3,
+        light_level: u8,
+    ) -> Result<Option<EntityId>, EntitySpawnError> {
+        let key = ContentKey::new(entity_key.to_owned())
+            .map_err(|_| EntitySpawnError::UnknownArchetype)?;
+        let chunk = ChunkPosition::from_block(position.x.floor() as i32, position.z.floor() as i32);
+        let chunk_loaded = self.runtime.world().get_chunk(chunk).is_some();
+        let spawned = self.gameplay.session_mut().try_spawn_registered_natural_entity(
+            &self.content.entities,
+            &key,
+            position,
+            light_level,
+            chunk_loaded,
+        )?;
+        if spawned.is_some() {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        Ok(spawned)
     }
 
     /// Advances Rust-owned player simulation and interactions against the same
@@ -1892,6 +1922,28 @@ fn pack_villager_appearance(appearance: VillagerAppearance) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn native_natural_spawn_bridge_requires_a_registered_archetype() {
+        let mut native = NativeTerrainSession::new(91);
+        assert_eq!(
+            native.try_spawn_registered_natural_entity(
+                "rustoria:not_a_creature",
+                Vec3::new(8.0, 1.0, 8.0),
+                0,
+            ),
+            Err(EntitySpawnError::UnknownArchetype),
+        );
+        assert_eq!(
+            native.try_spawn_registered_natural_entity(
+                "rustoria:zombie",
+                Vec3::new(8.0, 1.0, 8.0),
+                0,
+            ),
+            Ok(None),
+            "an unloaded candidate chunk must never receive a natural spawn",
+        );
+    }
 
     #[test]
     fn native_villager_bridge_exposes_appearance_and_marriage_transitions() {
