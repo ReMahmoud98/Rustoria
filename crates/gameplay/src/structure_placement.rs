@@ -1275,6 +1275,20 @@ mod village_plan_tests {
     use rustoria_content_registry::villages::base_game_village_registry;
 
     #[test]
+    fn terrain_structure_plans_are_deterministic_and_reject_extreme_regions() {
+        let registry = rustoria_content_registry::base_game_adventure_registry();
+        let terrain = TerrainGenerator::with_config(
+            0x5255_5354,
+            rustoria_world::TerrainConfig::default(),
+        )
+        .unwrap();
+        let first = plan_structure_region_from_terrain(&registry, &terrain, 0, 0);
+        let second = plan_structure_region_from_terrain(&registry, &terrain, 0, 0);
+        assert_eq!(first, second);
+        assert!(plan_structure_region_from_terrain(&registry, &terrain, i64::MAX, 0).is_none());
+    }
+
+    #[test]
     fn structure_chunk_staging_is_deterministic_bounded_and_negative_coordinate_safe() {
         let placement = StructurePlacement {
             structure_key: ContentKey::new("rustoria:forest_shrine".to_owned()).unwrap(),
