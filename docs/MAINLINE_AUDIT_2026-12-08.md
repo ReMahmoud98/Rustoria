@@ -797,3 +797,10 @@ The latest validation checkpoint passed Rust formatting, workspace checking, Cli
 - Added bounded player-AABB water occupancy detection, swimming speed, buoyancy/gravity balance, vertical drag, and swim-up input response.
 - Regression tests cover water pass-through, swim impulse, and downward velocity damping.
 - This is a movement foundation only. Flow simulation, transparent/blended rendering, underwater view/audio, water items, and on-device visual acceptance remain open.
+
+
+## Entity spawn policy consolidation — 2026-12-10
+
+- The compatibility `try_spawn_registered_natural` entry point now delegates to `try_spawn_natural_registered`, eliminating its duplicated fixed light/distance/25%-roll logic. Registered archetypes use their own AI spawn distances, light interval, hostility/difficulty gates, and permille weight through one policy implementation.
+- Added regression coverage for the compatibility call shape with a guaranteed registered spawn weight.
+- This does not yet add an automatic chunk/biome/time/light scheduler; no claim of automatic natural spawning is made.

@@ -2023,3 +2023,5 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added reduced horizontal movement speed, buoyancy/gravity balance, vertical drag, and a swim-up impulse while the player occupies water.
 - [x] Added regression tests for water pass-through, swim impulse, and downward-velocity damping.
 - [ ] Flowing-fluid simulation, alpha-blended water rendering, underwater effects/audio, water items, and physical-device validation remain open.
+
+- [x] Unified the legacy registered-natural-spawn entry point with the registry-weighted spawn policy; added a compatibility-path regression test so archetype AI light/distance/weight rules cannot diverge between APIs.

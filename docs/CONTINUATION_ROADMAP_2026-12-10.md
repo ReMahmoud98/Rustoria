@@ -55,7 +55,8 @@ This is the active execution list for the existing `main` line. It supplements t
 ### Phase 4 — entities, AI, and combat
 - [x] Built-in entity registry and bounded generic AI profiles.
 - [x] Fixed-step movement, basic chase/flee/attack, species movement, neutral retaliation, Enderman gaze, Creeper fuse, and projectile knockback foundations.
-- [ ] Migrate every natural-spawn caller to the registry-weighted API and schedule spawns by chunk/biome/time/light.
+- [x] Unified the legacy registered-natural-spawn entry point with the registry-weighted archetype policy; both registered APIs now share one eligibility and deterministic weight implementation.
+- [ ] Migrate every remaining natural-spawn caller and add the bounded chunk/biome/time/light scheduler.
 - [ ] Add species-specific behavior state machines, target selection, ranged attacks, and boss phases.
 - [ ] Add entity navigation around obstacles and water-aware movement.
 - [ ] Add distinct projectile geometry, impact particles/audio, and damage feedback.
@@ -103,3 +104,10 @@ This is the active execution list for the existing `main` line. It supplements t
 - [x] Added bounded AABB water occupancy detection and swim movement response (slower horizontal movement, buoyancy, vertical drag, and upward swim impulse).
 - [x] Added regression tests for water pass-through/swim impulse and vertical drag.
 - [ ] Flow simulation and transparent water rendering are not implemented by this increment.
+
+
+## 2026-12-10 — Registry spawn policy consolidation
+
+- [x] The legacy registered-natural-spawn API now forwards to the existing registry-weighted API instead of duplicating fixed distance/light/probability rules.
+- [x] Added a regression assertion that the compatibility API respects a registered archetype with a 1000-permille spawn weight.
+- [ ] Caller migration and the actual chunk/biome/time/light spawn scheduler remain open.
