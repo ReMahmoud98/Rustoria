@@ -8,9 +8,6 @@ use rustoria_gameplay::inventory::{HOTBAR_SLOTS, INVENTORY_SLOTS};
 pub const VILLAGER_QUEST_OBJECTIVE_LABEL: &str =
     "Delivery quest: bring 3 logs · reward: 2 bread";
 
-pub const VILLAGER_ACTION_LABELS: [&str; 7] =
-    ["Talk", "Follow", "Stay", "Directions", "Offer", "Accept", "Deliver"];
-
 pub const fn villager_profession_label(profession: Profession) -> &'static str {
     match profession {
         Profession::Farmer => "Farmer",
@@ -87,7 +84,7 @@ pub const HUD_ACTION_DESCRIPTORS: [i32; 30] = [
 pub const HUD_ACTION_LABELS: [&str; 6] = ["JUMP", "MINE", "PLACE", "PAUSE", "BAG", "PLAY"];
 
 /// Static built-in HUD labels: inventory, crafting, output, return, pause panel, banner.
-pub const HUD_STATIC_LABELS: [&str; 17] = [
+pub const HUD_STATIC_LABELS: [&str; 25] = [
     "INVENTORY",
     "CRAFTING",
     "OUTPUT",
@@ -105,6 +102,14 @@ pub const HUD_STATIC_LABELS: [&str; 17] = [
     "Items",
     "Previous",
     "Next",
+    "Talk",
+    "Follow",
+    "Stay",
+    "Directions",
+    "Offer",
+    "Accept",
+    "Deliver",
+    VILLAGER_QUEST_OBJECTIVE_LABEL,
 ];
 
 /// Canonical HUD palette and typography used by the Android view adapter.
@@ -316,13 +321,12 @@ mod tests {
         assert!(activities
             .into_iter()
             .all(|activity| !villager_activity_label(activity).is_empty()));
-        assert_eq!(VILLAGER_ACTION_LABELS.len(), 7);
         assert!(!VILLAGER_QUEST_OBJECTIVE_LABEL.is_empty());
     }
 
     #[test]
     fn hud_static_labels_cover_the_item_browser_adapter() {
-        assert_eq!(HUD_STATIC_LABELS.len(), 17);
+        assert_eq!(HUD_STATIC_LABELS.len(), 25);
         assert_eq!(HUD_STATIC_LABELS[6], "ITEMS");
         assert_eq!(HUD_STATIC_LABELS[7], "Base-game item browser");
         assert_eq!(HUD_STATIC_LABELS[8], "Close");
@@ -332,6 +336,11 @@ mod tests {
             &HUD_STATIC_LABELS[11..17],
             &["All", "Blocks", "Tools", "Items", "Previous", "Next"]
         );
+        assert_eq!(
+            &HUD_STATIC_LABELS[17..24],
+            &["Talk", "Follow", "Stay", "Directions", "Offer", "Accept", "Deliver"]
+        );
+        assert_eq!(HUD_STATIC_LABELS[24], VILLAGER_QUEST_OBJECTIVE_LABEL);
     }
 
     #[test]
