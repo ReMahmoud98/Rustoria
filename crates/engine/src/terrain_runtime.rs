@@ -1763,8 +1763,7 @@ mod tests {
         // Mesh construction runs on a bounded background worker. A fixed
         // number of yield-only iterations depends on runner scheduling and can
         // expire before the worker is scheduled on a busy CI host.
-        let mesh_deadline =
-            std::time::Instant::now() + std::time::Duration::from_secs(2);
+        let mesh_deadline = std::time::Instant::now() + std::time::Duration::from_secs(2);
         while runtime.mesh(position).is_none() && std::time::Instant::now() < mesh_deadline {
             runtime.tick(position);
             std::thread::sleep(std::time::Duration::from_millis(1));
