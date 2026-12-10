@@ -116,6 +116,56 @@ pub fn plan_structure_region(
     })
 }
 
+/// Derives a deterministic structure placement from the world's saved terrain
+/// generator. A nine-point height sample rejects steep sites and the centre
+/// biome selects the existing built-in structure environment family.
+pub fn plan_structure_region_from_terrain(
+    registry: &AdventureRegistry,
+    terrain: &TerrainGenerator,
+    region_x: i64,
+    region_z: i64,
+) -> Option<StructurePlacement> {
+    let origin_x = region_x.checked_mul(STRUCTURE_REGION_BLOCKS)?;
+    let origin_z = region_z.checked_mul(STRUCTURE_REGION_BLOCKS)?;
+    if origin_x.unsigned_abs() > 30_000_000 || origin_z.unsigned_abs() > 30_000_000 {
+        return None;
+    }
+    let sample_offsets = [16_i64, 64, 112];
+    let mut heights = Vec::with_capacity(9);
+    for offset_x in sample_offsets {
+        for offset_z in sample_offsets {
+            let x = i32::try_from(origin_x.checked_add(offset_x)?).ok()?;
+            let z = i32::try_from(origin_z.checked_add(offset_z)?).ok()?;
+            heights.push(terrain.height_at(x, z));
+        }
+    }
+    let minimum = *heights.iter().min()?;
+    let maximum = *heights.iter().max()?;
+    if maximum.saturating_sub(minimum) > 8 {
+        return None;
+    }
+    heights.sort_unstable();
+    let ground_y = u16::from(heights[heights.len() / 2]);
+    let center_x = i32::try_from(origin_x.checked_add(64)?).ok()?;
+    let center_z = i32::try_from(origin_z.checked_add(64)?).ok()?;
+    let environment = match terrain.biome_at(center_x, center_z) {
+        TerrainBiome::Plains => StructureEnvironment::Surface,
+        TerrainBiome::Forest => StructureEnvironment::Forest,
+        TerrainBiome::Desert => StructureEnvironment::Desert,
+    };
+    plan_structure_region(
+        registry,
+        terrain.seed(),
+        region_x,
+        region_z,
+        environment,
+        StructureTerrainSite {
+            ground_y,
+            suitable: ground_y > 1 && ground_y < CHUNK_HEIGHT as u16 - 64,
+        },
+    )
+}
+
 fn environment_tag(environment: StructureEnvironment) -> u64 {
     match environment {
         StructureEnvironment::Surface => 1,
