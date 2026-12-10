@@ -329,3 +329,12 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Terrain and dropped-item rendering share the generated 256×256 atlas texture and its single GPU-budget reservation. The outline disables the atlas-tile attribute and uses sentinel 255 so its RGB line color is preserved.
 - The Android adapter supplies context-bound GL names and the active EGL context only; it does not select shader policy, vertex layout, texture sampling behavior, or target-outline rendering rules.
 - CI run [48370262101](https://github.com/ReMahmoud98/Rustoria/actions/runs/48370262101) passed the configured Rust, Android JVM, instrumentation-source, ARMv7/x86_64, and JNI/ELF checks. APK packaging and actual GLES visual/device validation were skipped.
+
+
+## Built-in item browser ownership — 2026-12-10
+
+- The compiled `BaseGameContent::item_browser` is the single read-only index over the existing Rust `ItemRegistry` and recipes. No external content loader or mod system is involved.
+- Rust owns case-insensitive stable-key search, category filtering, result counts, page-size bounds, item/texture identity, stack limits, and recipe input/output associations.
+- `NativeTerrainSession::item_browser_page_rows` emits bounded read-only rows; JNI forwards the query and category/page parameters. Android only collects search input and renders the returned rows.
+- The built-in panel supports All/Blocks/Tools/Items and bounded paging. Rich recipe detail presentation, localized names/icons, and physical-device acceptance remain outstanding.
+- CI run [48497264904](https://github.com/ReMahmoud98/Rustoria/actions/runs/48497264904) passed Rust, Android JVM, ARMv7/x86_64 native, and JNI/ELF checks. APK packaging and device-side validation were skipped.
