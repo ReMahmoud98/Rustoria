@@ -1138,6 +1138,61 @@ mod tests {
     }
 
     #[test]
+    fn generated_village_regions_round_trip_and_prevent_duplicate_population() {
+        let registry = base_game_village_registry();
+        let plan = crate::structure_placement::plan_village_region(
+            &registry,
+            0xD00D_F00D,
+            -4,
+            7,
+            rustoria_content_registry::villages::VillageBiome::Plains,
+            crate::structure_placement::StructureTerrainSite {
+                ground_y: 64,
+                suitable: true,
+            },
+        )
+        .unwrap();
+        let mut entities = EntityManager::new(0xD00D_F00D);
+        let mut manager = VillagerManager::new();
+        let ids = manager
+            .spawn_village_region_population(
+                &mut entities,
+                &registry,
+                plan.region_x,
+                plan.region_z,
+                &plan.villagers,
+            )
+            .unwrap();
+        assert_eq!(ids.len(), plan.villagers.len());
+        assert!(manager.has_generated_region(-4, 7));
+        assert_eq!(
+            manager.spawn_village_region_population(
+                &mut entities,
+                &registry,
+                plan.region_x,
+                plan.region_z,
+                &plan.villagers,
+            ),
+            Err(VillagerRuntimeError::AlreadyRegistered)
+        );
+
+        let bytes = manager.encode_save().unwrap();
+        let restored = VillagerManager::decode_save(&bytes, &entities, &registry).unwrap();
+        assert_eq!(restored.generated_region_count(), 1);
+        assert!(restored.has_generated_region(-4, 7));
+        assert_eq!(
+            restored.spawn_village_region_population(
+                &mut entities,
+                &registry,
+                plan.region_x,
+                plan.region_z,
+                &plan.villagers,
+            ),
+            Err(VillagerRuntimeError::AlreadyRegistered)
+        );
+    }
+
+    #[test]
     fn adult_feminine_villager_can_progress_to_marriage_and_persist_it() {
         let registry = base_game_village_registry();
         let appearance = registry
