@@ -20,7 +20,7 @@ use rustoria_gameplay::session::{
 };
 use rustoria_gameplay::structure_placement::{
     plan_structure_region_with_village_precedence, plan_village_region_from_terrain,
-    StructurePlacement, VillagePlacementPlan, VillageStampError,
+    StructurePlacement, StructureStampError, VillagePlacementPlan, VillageStampError,
 };
 use rustoria_gameplay::{
     EntityId, EntitySpawnError, GameFrameInput, GameFrameReport, GameplayController,
