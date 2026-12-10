@@ -1,7 +1,48 @@
 //! Rust-owned text presentation for the built-in HUD, inventory and crafting grid.
 
 use rustoria_content_registry::items::{base_presentation_label, CRAFTING_GRID_SLOTS};
+use rustoria_content_registry::villages::{Profession, VillagerActivity};
 use rustoria_gameplay::inventory::{HOTBAR_SLOTS, INVENTORY_SLOTS};
+
+/// Rust-owned copy for the built-in villager delivery objective.
+pub const VILLAGER_QUEST_OBJECTIVE_LABEL: &str =
+    "Delivery quest: bring 3 logs · reward: 2 bread";
+
+pub const VILLAGER_ACTION_LABELS: [&str; 7] =
+    ["Talk", "Follow", "Stay", "Directions", "Offer", "Accept", "Deliver"];
+
+pub const fn villager_profession_label(profession: Profession) -> &'static str {
+    match profession {
+        Profession::Farmer => "Farmer",
+        Profession::Fisher => "Fisher",
+        Profession::Shepherd => "Shepherd",
+        Profession::Fletcher => "Fletcher",
+        Profession::Librarian => "Librarian",
+        Profession::Cartographer => "Cartographer",
+        Profession::Cleric => "Cleric",
+        Profession::Armorer => "Armorer",
+        Profession::Weaponsmith => "Weaponsmith",
+        Profession::Toolsmith => "Toolsmith",
+        Profession::Butcher => "Butcher",
+        Profession::Leatherworker => "Leatherworker",
+        Profession::Mason => "Mason",
+        Profession::None => "Villager",
+    }
+}
+
+pub const fn villager_activity_label(activity: VillagerActivity) -> &'static str {
+    match activity {
+        VillagerActivity::Idle => "Idle",
+        VillagerActivity::FollowingPlayer => "Following you",
+        VillagerActivity::WaitingAtHome => "Staying at home",
+        VillagerActivity::Working => "Working",
+        VillagerActivity::Trading => "Trading",
+        VillagerActivity::QuestAvailable => "Quest available",
+        VillagerActivity::QuestAccepted => "Quest accepted",
+        VillagerActivity::Gathering => "Gathering",
+        VillagerActivity::DefendingVillage => "Defending",
+    }
+}
 
 /// Platform-neutral gravity identifiers used by the Android view adapter.
 pub const HUD_GRAVITY_BOTTOM_RIGHT: i32 = 0;
@@ -238,6 +279,46 @@ pub fn format_crafting_labels(state: &[i32]) -> Option<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn villager_presentation_labels_cover_every_registered_profession_and_activity() {
+        let professions = [
+            Profession::None,
+            Profession::Farmer,
+            Profession::Fisher,
+            Profession::Shepherd,
+            Profession::Fletcher,
+            Profession::Librarian,
+            Profession::Cartographer,
+            Profession::Cleric,
+            Profession::Armorer,
+            Profession::Weaponsmith,
+            Profession::Toolsmith,
+            Profession::Butcher,
+            Profession::Leatherworker,
+            Profession::Mason,
+        ];
+        assert!(professions
+            .into_iter()
+            .all(|profession| !villager_profession_label(profession).is_empty()));
+
+        let activities = [
+            VillagerActivity::Idle,
+            VillagerActivity::FollowingPlayer,
+            VillagerActivity::WaitingAtHome,
+            VillagerActivity::Working,
+            VillagerActivity::Trading,
+            VillagerActivity::QuestAvailable,
+            VillagerActivity::QuestAccepted,
+            VillagerActivity::Gathering,
+            VillagerActivity::DefendingVillage,
+        ];
+        assert!(activities
+            .into_iter()
+            .all(|activity| !villager_activity_label(activity).is_empty()));
+        assert_eq!(VILLAGER_ACTION_LABELS.len(), 7);
+        assert!(!VILLAGER_QUEST_OBJECTIVE_LABEL.is_empty());
+    }
 
     #[test]
     fn hud_static_labels_cover_the_item_browser_adapter() {
