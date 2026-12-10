@@ -340,6 +340,7 @@ pub struct HudActionFrame {
     pub pause_pressed: bool,
     pub inventory_pressed: bool,
     pub resume_pressed: bool,
+    pub use_pressed: bool,
 }
 
 /// Stateful action latch shared by Android's touch adapter and the Rust frame loop.
@@ -358,7 +359,8 @@ impl HudActionState {
             3 if pressed => self.frame.pause_pressed = true,
             4 if pressed => self.frame.inventory_pressed = true,
             5 if pressed => self.frame.resume_pressed = true,
-            3..=5 => {}
+            6 if pressed => self.frame.use_pressed = true,
+            3..=6 => {}
             _ => return false,
         }
         true
@@ -370,6 +372,7 @@ impl HudActionState {
         self.frame.pause_pressed = false;
         self.frame.inventory_pressed = false;
         self.frame.resume_pressed = false;
+        self.frame.use_pressed = false;
         frame
     }
 
@@ -594,12 +597,15 @@ mod tests {
         assert!(actions.set_action(3, true));
         assert!(actions.set_action(4, true));
         assert!(actions.set_action(5, true));
+        assert!(actions.set_action(6, true));
         let first = actions.take_frame();
         assert!(first.jump_held && first.mine_held);
         assert!(first.pause_pressed && first.inventory_pressed && first.resume_pressed);
+        assert!(first.use_pressed);
         let second = actions.take_frame();
         assert!(second.jump_held && second.mine_held);
         assert!(!second.pause_pressed && !second.inventory_pressed && !second.resume_pressed);
+        assert!(!second.use_pressed);
         assert!(actions.set_action(0, false));
         assert!(actions.set_action(1, false));
         assert!(!actions.take_frame().jump_held);
