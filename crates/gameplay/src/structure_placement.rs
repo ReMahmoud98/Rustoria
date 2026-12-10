@@ -351,7 +351,6 @@ pub fn village_plan_chunk_edits(
     plan: &VillagePlacementPlan,
     position: ChunkPosition,
 ) -> Result<Vec<(i32, usize, i32, Block)>, VillageStampError> {
-
     if plan.buildings.is_empty()
         || plan.villagers.is_empty()
         || plan.villagers.len() > 64
@@ -380,12 +379,12 @@ pub fn village_plan_chunk_edits(
         let x_start = gather_x.min(center_x);
         let x_end = gather_x.max(center_x);
         for x in x_start..=x_end {
-            push_village_edit(&mut edits, x, ground, gather_z, Block::DIRT)?;
+            push_village_chunk_edit(&mut edits, position, x, ground, gather_z, Block::DIRT)?;
         }
         let z_start = gather_z.min(center_z);
         let z_end = gather_z.max(center_z);
         for z in z_start..=z_end {
-            push_village_edit(&mut edits, center_x, ground, z, Block::DIRT)?;
+            push_village_chunk_edit(&mut edits, position, center_x, ground, z, Block::DIRT)?;
         }
     }
 
@@ -395,8 +394,8 @@ pub fn village_plan_chunk_edits(
         let center_x = building.origin_x + i64::from(building.width) / 2;
         for x in building.origin_x..=x_end {
             for z in building.origin_z..=z_end {
-                push_village_edit(&mut edits, x, ground, z, Block::OAK_LOG)?;
-                push_village_edit(&mut edits, x, ground + 4, z, Block::STONE)?;
+                push_village_chunk_edit(&mut edits, position, x, ground, z, Block::OAK_LOG)?;
+                push_village_chunk_edit(&mut edits, position, x, ground + 4, z, Block::STONE)?;
             }
         }
         for y in ground + 1..=ground + 3 {
@@ -404,19 +403,20 @@ pub fn village_plan_chunk_edits(
                 let door_opening = x == center_x && y <= ground + 2;
                 let side_window = y == ground + 2 && (x == building.origin_x + 2 || x == x_end - 2);
                 if !door_opening && !side_window {
-                    push_village_edit(&mut edits, x, y, building.origin_z, Block::OAK_LOG)?;
-                    push_village_edit(&mut edits, x, y, z_end, Block::OAK_LOG)?;
+                    push_village_chunk_edit(&mut edits, position, x, y, building.origin_z, Block::OAK_LOG)?;
+                    push_village_chunk_edit(&mut edits, position, x, y, z_end, Block::OAK_LOG)?;
                 }
             }
             for z in building.origin_z + 1..z_end {
-                push_village_edit(&mut edits, building.origin_x, y, z, Block::OAK_LOG)?;
-                push_village_edit(&mut edits, x_end, y, z, Block::OAK_LOG)?;
+                push_village_chunk_edit(&mut edits, position, building.origin_x, y, z, Block::OAK_LOG)?;
+                push_village_chunk_edit(&mut edits, position, x_end, y, z, Block::OAK_LOG)?;
             }
         }
         let workstation_x = building.origin_x + i64::from(building.width) / 2;
         let workstation_z = building.origin_z + i64::from(building.depth) - 2;
-        push_village_edit(
+        push_village_chunk_edit(
             &mut edits,
+            position,
             workstation_x,
             ground + 1,
             workstation_z,
@@ -428,8 +428,9 @@ pub fn village_plan_chunk_edits(
     for dx in -2_i64..=2 {
         for dz in -2_i64..=2 {
             if dx.abs() == 2 || dz.abs() == 2 {
-                push_village_edit(
+                push_village_chunk_edit(
                     &mut edits,
+                    position,
                     gather_x + dx,
                     ground + 1,
                     gather_z + dz,
@@ -438,16 +439,9 @@ pub fn village_plan_chunk_edits(
             }
         }
     }
-    push_village_edit(&mut edits, gather_x, ground + 1, gather_z, Block::AIR)?;
+    push_village_chunk_edit(&mut edits, position, gather_x, ground + 1, gather_z, Block::AIR)?;
 
-
-    let mut chunk_edits = Vec::new();
-    for ((x, y, z), block) in edits {
-        if ChunkPosition::from_block(x, z) == position {
-            chunk_edits.push((x, y, z, block));
-        }
-    }
-    Ok(chunk_edits)
+    Ok(edits.into_iter().map(|((x, y, z), block)| (x, y, z, block)).collect())
 }
 
 /// Stamps a deterministic low-poly village shell into already-loaded chunks.
@@ -502,6 +496,22 @@ pub fn stamp_village_plan(
         }
     }
     Ok(report)
+}
+
+fn push_village_chunk_edit(
+    edits: &mut BTreeMap<(i32, usize, i32), Block>,
+    position: ChunkPosition,
+    x: i64,
+    y: i64,
+    z: i64,
+    block: Block,
+) -> Result<(), VillageStampError> {
+    let block_x = i32::try_from(x).map_err(|_| VillageStampError::InvalidPlan)?;
+    let block_z = i32::try_from(z).map_err(|_| VillageStampError::InvalidPlan)?;
+    if ChunkPosition::from_block(block_x, block_z) != position {
+        return Ok(());
+    }
+    push_village_edit(edits, x, y, z, block)
 }
 
 fn push_village_edit(
