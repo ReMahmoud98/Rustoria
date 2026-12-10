@@ -158,10 +158,7 @@ impl StructureGenerationLedger {
             .collect())
     }
 
-    pub fn region_complete(
-        &self,
-        plan: &StructurePlacement,
-    ) -> Result<bool, StructureLedgerError> {
+    pub fn region_complete(&self, plan: &StructurePlacement) -> Result<bool, StructureLedgerError> {
         let positions = validated_positions(plan)?;
         let Some(record) = self.regions.get(&(plan.region_x, plan.region_z)) else {
             return Ok(false);
@@ -178,10 +175,7 @@ impl StructureGenerationLedger {
         Ok(record.stamped_chunks & required == required)
     }
 
-    pub fn reject_region(
-        &mut self,
-        plan: &StructurePlacement,
-    ) -> Result<(), StructureLedgerError> {
+    pub fn reject_region(&mut self, plan: &StructurePlacement) -> Result<(), StructureLedgerError> {
         self.reserve_region(plan)?;
         let record = self
             .regions
@@ -195,16 +189,13 @@ impl StructureGenerationLedger {
         if self.regions.len() > MAX_PERSISTED_STRUCTURE_REGIONS {
             return Err(StructureLedgerError::InvalidSave);
         }
-        let mut bytes = Vec::with_capacity(
-            HEADER_BYTES + self.regions.len() * ENTRY_BYTES + TRAILER_BYTES,
-        );
+        let mut bytes =
+            Vec::with_capacity(HEADER_BYTES + self.regions.len() * ENTRY_BYTES + TRAILER_BYTES);
         bytes.extend_from_slice(&MAGIC);
         bytes.extend_from_slice(&VERSION.to_le_bytes());
         bytes.extend_from_slice(&(self.regions.len() as u16).to_le_bytes());
         for (&(region_x, region_z), record) in &self.regions {
-            if !valid_region(region_x, region_z)
-                || record.stamped_chunks & !VALID_CHUNK_MASK != 0
-            {
+            if !valid_region(region_x, region_z) || record.stamped_chunks & !VALID_CHUNK_MASK != 0 {
                 return Err(StructureLedgerError::InvalidSave);
             }
             bytes.extend_from_slice(&region_x.to_le_bytes());
@@ -358,15 +349,27 @@ fn read_u16(bytes: &[u8], offset: usize) -> u16 {
 }
 
 fn read_u32(bytes: &[u8], offset: usize) -> u32 {
-    u32::from_le_bytes(bytes[offset..offset + 4].try_into().expect("bounded header"))
+    u32::from_le_bytes(
+        bytes[offset..offset + 4]
+            .try_into()
+            .expect("bounded header"),
+    )
 }
 
 fn read_u64(bytes: &[u8], offset: usize) -> u64 {
-    u64::from_le_bytes(bytes[offset..offset + 8].try_into().expect("bounded header"))
+    u64::from_le_bytes(
+        bytes[offset..offset + 8]
+            .try_into()
+            .expect("bounded header"),
+    )
 }
 
 fn read_i64(bytes: &[u8], offset: usize) -> i64 {
-    i64::from_le_bytes(bytes[offset..offset + 8].try_into().expect("bounded header"))
+    i64::from_le_bytes(
+        bytes[offset..offset + 8]
+            .try_into()
+            .expect("bounded header"),
+    )
 }
 
 #[cfg(test)]
