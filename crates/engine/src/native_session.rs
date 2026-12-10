@@ -254,8 +254,7 @@ impl NativeTerrainSession {
             metadata.content_fingerprint = Some((fingerprint.version, fingerprint.hash));
         }
         runtime.session_mut().set_metadata(metadata);
-        let mut gameplay =
-            GameSession::new_without_world(Vec3::new(8.5, 40.0, 8.5));
+        let mut gameplay = GameSession::new_without_world(Vec3::new(8.5, 40.0, 8.5));
         gameplay
             .activate_content_inventory(&content.blocks, &content.items)
             .expect("built-in content inventory must initialize for a new world");
