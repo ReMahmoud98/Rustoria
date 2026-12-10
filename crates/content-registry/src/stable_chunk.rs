@@ -334,8 +334,8 @@ mod tests {
         let mut registry = BlockRegistry::new();
         for name in order {
             let id = match *name {
-                "ruby" => 10,
-                "sapphire" => 11,
+                "ruby" => 12,
+                "sapphire" => 13,
                 _ => unreachable!(),
             };
             registry
