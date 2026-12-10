@@ -154,7 +154,7 @@ impl VillagerManager {
             VILLAGER_SAVE_HEADER
                 + self.agents.len() * VILLAGER_SAVE_ENTRY_V2
                 + 2
-+ self.generated_regions.len() * 8
+                + self.generated_regions.len() * 8
                 + VILLAGER_SAVE_TRAILER,
         );
         bytes.extend_from_slice(&VILLAGER_SAVE_MAGIC);
