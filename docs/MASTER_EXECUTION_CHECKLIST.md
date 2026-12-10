@@ -1968,5 +1968,6 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Extended structure and village terrain-biome mapping to the new variants using existing built-in palettes.
 - [x] Extended WorldMetadata terrain-version validation and round-trip tests to accept v4, v5, and v6 without a metadata layout migration.
 - [x] Added regression tests for new biome presence/determinism and unchanged v5 cave/ore policies.
-- [ ] Consolidated CI for the current implementation head is pending. Do not treat source edits as test success.
+- [x] CI run [48577158848](https://github.com/ReMahmoud98/Rustoria/actions/runs/48577158848) passed on code commit `edc6f67c6f3f5d3ee5d074df480eb539d726860b`: formatting, workspace check, Clippy, 687 Rust tests, Android JVM tests, ARMv7/x86_64 native ABI builds, and JNI/ELF export checks.
+- [ ] APK packaging was skipped; no emulator or physical-device test is claimed.
 - [ ] Next: distinct built-in tree/leaf block families and atlas materials; then ore progression and deterministic water/shore feature ownership.
