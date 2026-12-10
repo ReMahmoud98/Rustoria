@@ -1250,10 +1250,9 @@ mod village_plan_tests {
         )
         .unwrap();
         let region = (-2, 5);
-        assert!(plan_village_region_from_terrain(
-            &villages, &terrain, region.0, region.1
-        )
-        .is_some());
+        assert!(
+            plan_village_region_from_terrain(&villages, &terrain, region.0, region.1).is_some()
+        );
         assert!(plan_structure_region_with_village_precedence(
             &adventure, &villages, &terrain, region.0, region.1,
         )
