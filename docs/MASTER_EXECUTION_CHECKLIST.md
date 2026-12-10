@@ -1328,3 +1328,14 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added regression coverage for case-insensitive filtering, category filtering, invalid categories, stable keys, and the maximum page bound.
 - **Validation:** CI run [48497264904](https://github.com/ReMahmoud98/Rustoria/actions/runs/48497264904) completed successfully on `67c40c8a790051e8a95f61be115042a53154e81c`: Rust formatting, workspace tests/checks/Clippy, Android JVM tests, ARMv7 and x86_64 native builds, and JNI/ELF export checks passed. APK packaging and on-device interaction/visual acceptance were skipped and remain unverified.
 - [ ] Rich recipe detail/ingredient breakdown, localized display names/icons, and physical-device touch/keyboard/visual acceptance remain future work.
+
+
+## Full recipe detail browser — 2026-12-10
+
+- [x] Added a bounded Rust-native query for recipes producing or consuming a selected stable item key. It reuses the compiled `ItemBrowser` links and authoritative `ItemRegistry` recipe definitions; no duplicate recipe catalogue is created.
+- [x] Returned recipe key, output item, output count, and ingredient stable keys/counts in a bounded read-only feed (maximum 32 records per direction).
+- [x] Added JNI export `nativeItemBrowserRecipes`, synchronized Java adapter, and required-symbol CI verification.
+- [x] Added tap-to-expand item-browser rows showing recipes that make the selected item and recipes that use it, including ingredients and quantities.
+- [x] Added Rust regression coverage for real planks/log recipe input/output details and invalid item/direction handling.
+- **Validation:** CI run [48498245474](https://github.com/ReMahmoud98/Rustoria/actions/runs/48498245474) passed formatting, workspace checks, Clippy, all Rust tests (106 engine tests including the new recipe test), Android JVM tests, ARMv7 and x86_64 native builds, and JNI/ELF export verification. APK packaging and physical-device UI acceptance were skipped and remain unverified.
+- [ ] Localized item/recipe display names, icons, visual recipe diagrams, and physical-device touch/keyboard acceptance remain future work.
