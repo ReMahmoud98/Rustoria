@@ -38,7 +38,6 @@ type DecodedSessionBundleWithStructures = (
     Option<Vec<u8>>,
 );
 
-
 pub fn encode_session_bundle(
     player: &[u8],
     entities: &EntityManager,
@@ -147,7 +146,8 @@ pub fn encode_session_bundle_with_structures(
     let legacy = encode_session_bundle(player, entities, dropped_items, villagers)?;
     let projectile_bytes = projectiles.encode_save().map_err(map_projectile_error)?;
     let structure_bytes = structures.encode_save().map_err(map_structure_error)?;
-    if projectile_bytes.len() > MAX_PROJECTILE_BYTES || structure_bytes.len() > MAX_STRUCTURE_BYTES {
+    if projectile_bytes.len() > MAX_PROJECTILE_BYTES || structure_bytes.len() > MAX_STRUCTURE_BYTES
+    {
         return Err(EntitySaveError::InvalidLength);
     }
     let lengths = [
@@ -546,8 +546,8 @@ mod tests {
             region_x: -1,
             region_z: -1,
         };
-        let first_chunk = crate::structure_placement::structure_plan_chunk_positions(&plan)
-            .unwrap()[0];
+        let first_chunk =
+            crate::structure_placement::structure_plan_chunk_positions(&plan).unwrap()[0];
         structures.mark_chunk_stamped(&plan, first_chunk).unwrap();
         let encoded = encode_session_bundle_with_structures(
             b"player-v5",
@@ -563,10 +563,8 @@ mod tests {
             decode_session_bundle_with_structures(&encoded).unwrap();
         assert_eq!(player, b"player-v5");
         assert!(projectile_bytes.is_some());
-        let restored = crate::StructureGenerationLedger::decode_save(
-            &structure_bytes.unwrap(),
-        )
-        .unwrap();
+        let restored =
+            crate::StructureGenerationLedger::decode_save(&structure_bytes.unwrap()).unwrap();
         assert_eq!(restored, structures);
         assert_eq!(decode_session_bundle(&encoded).unwrap().0, b"player-v5");
     }
