@@ -1108,9 +1108,20 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
     placement: &StructurePlacement,
 ) -> Result<StructureStampReport, StructureStampError> {
     let (edits, footprint, height) = build_structure_edit_plan(placement)?;
-    for &(x, y, z) in edits.keys() {
-        if world.world().get_block(x, usize::from(y), z).is_none() {
-            return Err(StructureStampError::MissingChunk { x, z });
+    for (&(x, y, z), &block) in &edits {
+        let previous = world
+            .world()
+            .get_block(x, usize::from(y), z)
+            .ok_or(StructureStampError::MissingChunk { x, z })?;
+        let natural_surface = matches!(
+            previous,
+            Block::STONE | Block::DIRT | Block::GRASS | Block::SAND
+        );
+        if previous != block
+            && !previous.is_air()
+            && ((y > placement.ground_y) || !natural_surface)
+        {
+            return Err(StructureStampError::SiteObstructed);
         }
     }
     let mut blocks_written = 0u32;
