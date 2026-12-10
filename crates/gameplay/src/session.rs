@@ -1187,12 +1187,9 @@ impl GameSession {
         delta_seconds: f32,
     ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
         let player = self.player;
-        let result = self.projectiles.tick_with_player(
-            world,
-            &mut self.entities,
-            player,
-            delta_seconds,
-        );
+        let result =
+            self.projectiles
+                .tick_with_player(world, &mut self.entities, player, delta_seconds);
         if result.0.player_damage > 0 {
             self.survival
                 .apply_damage(result.0.player_damage.min(u16::from(u8::MAX)) as u8);
@@ -1212,14 +1209,16 @@ impl GameSession {
             .ranged_attack_requests(registry, self.player, delta_seconds);
         let mut spawned = 0;
         for request in requests {
-            if self.projectiles.spawn(
-                registry,
-                &request.projectile,
-                request.position,
-                request.velocity,
-                Some(request.owner),
-            )
-            .is_ok()
+            if self
+                .projectiles
+                .spawn(
+                    registry,
+                    &request.projectile,
+                    request.position,
+                    request.velocity,
+                    Some(request.owner),
+                )
+                .is_ok()
             {
                 spawned += 1;
             }
