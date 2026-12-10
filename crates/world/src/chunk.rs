@@ -1,4 +1,4 @@
-use crate::Block;
+use crate::{Block, ChunkLighting, PACKED_LIGHT_BYTES};
 
 pub const CHUNK_WIDTH: usize = 16;
 pub const CHUNK_DEPTH: usize = 16;
@@ -34,6 +34,7 @@ impl ChunkPosition {
 pub struct Chunk {
     position: ChunkPosition,
     blocks: Vec<Block>,
+    lighting: ChunkLighting,
     revision: u64,
     saved_revision: u64,
 }
@@ -43,6 +44,7 @@ impl Chunk {
         Self {
             position,
             blocks: vec![Block::AIR; BLOCK_COUNT],
+            lighting: ChunkLighting::default(),
             revision: 0,
             saved_revision: 0,
         }
@@ -66,6 +68,7 @@ impl Chunk {
         Some(Self {
             position,
             blocks,
+            lighting: ChunkLighting::default(),
             revision: 0,
             saved_revision: 0,
         })
@@ -76,6 +79,38 @@ impl Chunk {
         blocks: Vec<Block>,
     ) -> Option<Self> {
         Self::from_blocks(position, blocks)
+    }
+
+    /// Reconstructs a chunk with decoded light channels. Loaded data starts clean.
+    pub fn from_blocks_with_lighting(
+        position: ChunkPosition,
+        blocks: Vec<Block>,
+        lighting: ChunkLighting,
+    ) -> Option<Self> {
+        if blocks.len() != BLOCK_COUNT {
+            return None;
+        }
+        Some(Self {
+            position,
+            blocks,
+            lighting,
+            revision: 0,
+            saved_revision: 0,
+        })
+    }
+
+    pub fn lighting(&self) -> &ChunkLighting {
+        &self.lighting
+    }
+
+    /// Mutating light data marks the chunk dirty so it is included in persistence.
+    pub fn lighting_mut(&mut self) -> &mut ChunkLighting {
+        self.revision = self.revision.wrapping_add(1);
+        &mut self.lighting
+    }
+
+    pub const fn allocated_lighting_bytes(&self) -> usize {
+        PACKED_LIGHT_BYTES * 2
     }
 
     /// Bytes reserved by the block vector, excluding allocator and struct overhead.
