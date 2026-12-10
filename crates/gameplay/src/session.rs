@@ -127,6 +127,7 @@ pub struct ProjectileFireRequest {
 pub enum ProjectileFireError {
     InventoryUnavailable,
     SelectedItemMismatch,
+    ProjectileMismatch,
     Inventory(ItemRegistryError),
     Spawn(ProjectileSpawnError),
 }
