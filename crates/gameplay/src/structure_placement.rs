@@ -1189,7 +1189,7 @@ pub fn structure_plan_chunk_edits(
     let (edits, _, _) = build_structure_edit_plan(placement)?;
     let mut chunk_edits = Vec::new();
     for ((x, y, z), block) in edits {
-        if ChunkPosition::from_block(x, z) == position && block != Block::AIR {
+        if ChunkPosition::from_block(x, z) == position {
             chunk_edits.push((x, y, z, block));
         }
     }
@@ -1421,7 +1421,10 @@ mod village_plan_tests {
         assert!(first.changed_blocks > 0);
         let retry = stamp_structure_plan_chunk(&mut world, &placement, position).unwrap();
         assert_eq!(retry.changed_blocks, 0);
-        assert_eq!(retry.unchanged_blocks, first.changed_blocks);
+        assert_eq!(
+            retry.unchanged_blocks,
+            first.changed_blocks + first.unchanged_blocks
+        );
     }
 
     #[test]
