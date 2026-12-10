@@ -223,9 +223,7 @@ impl ProjectileManager {
         }
         let checksum = projectile_checksum(&bytes);
         bytes.extend_from_slice(&checksum.to_le_bytes());
-        if bytes.len()
-            > MAX_PROJECTILE_SAVE_BYTES
-        {
+        if bytes.len() > MAX_PROJECTILE_SAVE_BYTES {
             return Err(ProjectileSaveError::InvalidLength);
         }
         Ok(bytes)
@@ -237,10 +235,7 @@ impl ProjectileManager {
         registry: &EntityRegistry,
     ) -> Result<Self, ProjectileSaveError> {
         const HEADER: usize = 16;
-        if bytes.len() < HEADER + 4
-            || bytes.len()
-                > MAX_PROJECTILE_SAVE_BYTES
-        {
+        if bytes.len() < HEADER + 4 || bytes.len() > MAX_PROJECTILE_SAVE_BYTES {
             return Err(ProjectileSaveError::InvalidLength);
         }
         if &bytes[..4] != b"RPRJ" {
