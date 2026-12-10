@@ -8,6 +8,9 @@ use std::collections::VecDeque;
 const MAX_PENDING_BOSS_EVENTS: usize = 32;
 use crate::encounters::{BossEncounterError, BossEncounterEvent, BossEncounterManager};
 use crate::entities::{EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError};
+use crate::structure_placement::{
+    stamp_village_plan_chunk, VillageChunkStampReport, VillagePlacementPlan, VillageStampError,
+};
 use crate::villagers::{VillagerHome, VillagerManager, VillagerRuntimeError, VillagerTickReport};
 use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
 use crate::{
@@ -33,8 +36,8 @@ use rustoria_content_registry::{
 };
 use rustoria_world::{
     load_committed_snapshot_bytes_with_player, Block, BlockEditError, BlockEditOutcome, Chunk,
-    ChunkCodecError, Difficulty, GenerationWorldStorage, SnapshotBuildError, SnapshotLoadError,
-    World, WorldMetadata, WorldSnapshot,
+    ChunkCodecError, ChunkPosition, Difficulty, GenerationWorldStorage, SnapshotBuildError,
+    SnapshotLoadError, World, WorldMetadata, WorldSnapshot,
 };
 
 fn entity_drop_roll(entity_id: u64, item_key: &str, salt: u64) -> u64 {
@@ -73,6 +76,12 @@ pub enum AtomicSaveBuildError {
     },
     Player(PlayerSaveError),
     Entities(EntitySaveError),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VillageChunkGenerationError {
+    Stamp(VillageStampError),
+    Progress(VillagerRuntimeError),
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -364,6 +373,25 @@ impl GameSession {
     ) -> Result<(), VillagerRuntimeError> {
         self.villagers
             .register(&self.entities, registry, id, profession, home)
+    }
+
+    /// Stamps one resident chunk and records its completion only after the
+    /// transactional world edit succeeds. Repeated calls are safe.
+    pub fn stamp_village_chunk_in_world<W: GameplayWorldAccess>(
+        &mut self,
+        world: &mut W,
+        plan: &VillagePlacementPlan,
+        position: ChunkPosition,
+    ) -> Result<VillageChunkStampReport, VillageChunkGenerationError> {
+        self.villagers
+            .reserve_village_region(plan.region_x, plan.region_z)
+            .map_err(VillageChunkGenerationError::Progress)?;
+        let report = stamp_village_plan_chunk(world, plan, position)
+            .map_err(VillageChunkGenerationError::Stamp)?;
+        self.villagers
+            .mark_village_chunk_stamped(plan.region_x, plan.region_z, position)
+            .map_err(VillageChunkGenerationError::Progress)?;
+        Ok(report)
     }
 
     pub fn spawn_village_population(
