@@ -19,8 +19,9 @@ This is the active execution list for the existing `main` line. It supplements t
 - [x] Terrain algorithm v8; explicit v7 compatibility remains available for old worlds.
 - [x] Deterministic low-basin water fill at Y=20, sandy lakebeds, and two-block shoreline transitions.
 - [x] Trees are suppressed on water/shore columns.
+- [x] Structure and village site planners reject v8 waterline/shore sample sets while preserving v7 behavior.
 - [x] Regression coverage added for water, shore, legacy v7 output, and negative chunk coordinates.
-- [ ] Consolidated CI validation and review of every job.
+- [x] Consolidated CI passed on `b4a553ca7d78d836cb2350f21b84f18bc46684a8` (run 48594645241): formatting, workspace, Clippy, Rust tests, Android JVM/storage tests, DocumentsProvider compilation, ARMv7/x86_64 builds, JNI/ELF verification.
 - [ ] Android emulator/physical-device visual and gameplay acceptance.
 
 ## Ordered execution plan

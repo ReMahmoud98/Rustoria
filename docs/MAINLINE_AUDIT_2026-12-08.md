@@ -786,3 +786,6 @@ The latest validation checkpoint passed Rust formatting, workspace checking, Cli
 - Added tests for water presence, shore material, v7 no-water compatibility, and negative chunk-edge determinism.
 - Consolidated CI and Android visual validation are pending. Do not claim this batch validated until the new mainline workflow completes.
 - Known limitations intentionally left for later batches: alpha-blended water rendering, flowing fluid simulation, swimming/buoyancy, buckets, underwater fog/audio, and structure/village site rejection for flooded locations.
+
+- CI run `48594645241` on final formatting/catalogue-corrected commit `b4a553ca7d78d836cb2350f21b84f18bc46684a8` completed successfully: Rust formatting, workspace, Clippy, Rust tests, Android JVM/storage tests, DocumentsProvider compilation, ARMv7/x86_64 native builds, and JNI/ELF verification all passed. The Android smoke APK job was skipped by workflow configuration.
+- Follow-up integration: terrain v8 structure and village site planners now reject sampled waterline/shore regions; v7 sites retain legacy suitability.

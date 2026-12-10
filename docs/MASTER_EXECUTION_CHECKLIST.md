@@ -2010,5 +2010,7 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added deterministic water-filled low basins at sea level Y=20, sand lakebeds, and two-block sandy shore transitions.
 - [x] Suppressed tree placement on water and immediate shoreline columns.
 - [x] Added regression coverage for v7 compatibility, v8 water, shore materials, and negative chunk boundaries.
-- [ ] Run the consolidated CI suite for the complete batch; no result is claimed before completion.
+- [x] Consolidated CI passed: Rust formatting, workspace, Clippy, all Rust tests, Android JVM tests, DocumentsProvider compilation, ARMv7/x86_64 native builds, and JNI/ELF verification. Run: 48594645241.
 - [ ] Transparent blended water, flowing-fluid simulation, swimming/buoyancy, buckets, underwater fog/audio, and physical-device visual validation remain future increments.
+
+- [x] Water-aware structure and village site selection rejects terrain v8 waterline/shore samples while preserving v7 world placement.

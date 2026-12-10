@@ -13,7 +13,8 @@ use rustoria_content_registry::villages::{
 };
 use rustoria_content_registry::{AdventureRegistry, ContentKey, StructureEnvironment};
 use rustoria_world::{
-    Block, BlockEditOutcome, ChunkPosition, TerrainBiome, TerrainGenerator, CHUNK_HEIGHT,
+    Block, BlockEditOutcome, ChunkPosition, SEA_LEVEL, TERRAIN_ALGORITHM_VERSION, TerrainBiome,
+    TerrainGenerator, CHUNK_HEIGHT,
 };
 
 pub const STRUCTURE_REGION_BLOCKS: i64 = 128;
@@ -116,6 +117,13 @@ pub fn plan_structure_region(
     })
 }
 
+fn terrain_samples_are_dry(terrain: &TerrainGenerator, heights: &[u8]) -> bool {
+    terrain.algorithm_version() < TERRAIN_ALGORITHM_VERSION
+        || heights
+            .iter()
+            .all(|height| *height > SEA_LEVEL.saturating_add(2))
+}
+
 /// Derives a deterministic structure placement from the world's saved terrain
 /// generator. A nine-point height sample rejects steep sites and the centre
 /// biome selects the existing built-in structure environment family.
@@ -139,6 +147,7 @@ pub fn plan_structure_region_from_terrain(
             heights.push(terrain.height_at(x, z));
         }
     }
+    let dry_site = terrain_samples_are_dry(terrain, &heights);
     let minimum = *heights.iter().min()?;
     let maximum = *heights.iter().max()?;
     if maximum.saturating_sub(minimum) > 8 {
@@ -161,7 +170,7 @@ pub fn plan_structure_region_from_terrain(
         environment,
         StructureTerrainSite {
             ground_y,
-            suitable: ground_y > 1 && ground_y < CHUNK_HEIGHT as u16 - 64,
+            suitable: dry_site && ground_y > 1 && ground_y < CHUNK_HEIGHT as u16 - 64,
         },
     )
 }
@@ -400,6 +409,7 @@ pub fn plan_village_region_from_terrain(
             heights.push(terrain.height_at(x, z));
         }
     }
+    let dry_site = terrain_samples_are_dry(terrain, &heights);
     let minimum = *heights.iter().min()?;
     let maximum = *heights.iter().max()?;
     if maximum.saturating_sub(minimum) > 10 {
@@ -422,7 +432,7 @@ pub fn plan_village_region_from_terrain(
         biome,
         StructureTerrainSite {
             ground_y,
-            suitable: ground_y > 1 && ground_y < CHUNK_HEIGHT as u16 - 32,
+            suitable: dry_site && ground_y > 1 && ground_y < CHUNK_HEIGHT as u16 - 32,
         },
     )
 }
@@ -1325,6 +1335,40 @@ pub fn structure_plan_chunk_positions(
 mod village_plan_tests {
     use super::*;
     use rustoria_content_registry::villages::base_game_village_registry;
+
+    #[test]
+    fn v8_structure_and_village_planners_reject_waterline_sites() {
+        let adventure = rustoria_content_registry::base_game_adventure_registry();
+        let villages = base_game_village_registry();
+        let terrain = TerrainGenerator::with_config(
+            0x5741_5445_525F_5638,
+            rustoria_world::TerrainConfig {
+                base_height: SEA_LEVEL,
+                amplitude: 0,
+                cell_size: 24,
+            },
+        )
+        .unwrap();
+        assert!(plan_structure_region_from_terrain(&adventure, &terrain, 0, 0).is_none());
+        assert!(plan_village_region_from_terrain(&villages, &terrain, 0, 0).is_none());
+
+        let dry = [SEA_LEVEL.saturating_add(3); 9];
+        assert!(terrain_samples_are_dry(&terrain, &dry));
+        let wet = [SEA_LEVEL; 9];
+        assert!(!terrain_samples_are_dry(&terrain, &wet));
+
+        let legacy = TerrainGenerator::with_config_and_version(
+            0x5741_5445_525F_5638,
+            rustoria_world::TerrainConfig {
+                base_height: SEA_LEVEL,
+                amplitude: 0,
+                cell_size: 24,
+            },
+            rustoria_world::SEVENTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
+        assert!(terrain_samples_are_dry(&legacy, &wet));
+    }
 
     #[test]
     fn village_regions_take_deterministic_precedence_over_structures() {
