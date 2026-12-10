@@ -342,7 +342,7 @@ mod tests {
     fn base_game_items_and_recipes_are_registered_deterministically() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
-        assert_eq!(registry.item_count(), 26);
+        assert_eq!(registry.item_count(), 30);
         assert_eq!(registry.recipe_count(), 5);
         assert!(registry.recipe(&key("recipe_planks_from_log")).is_some());
         assert!(registry.recipe(&key("recipe_sticks_from_planks")).is_some());
@@ -603,6 +603,34 @@ mod catalogue_tests {
                 .texture_tile_index,
             tile("rustoria:block_wood_side") as u8
         );
+        assert_eq!(
+            content
+                .block_face_atlas_material(Block::SPRUCE_LOG, BlockFace::Top)
+                .unwrap()
+                .texture_tile_index,
+            tile("rustoria:block_spruce_log_top") as u8
+        );
+        assert_eq!(
+            content
+                .block_face_atlas_material(Block::SPRUCE_LOG, BlockFace::North)
+                .unwrap()
+                .texture_tile_index,
+            tile("rustoria:block_spruce_log_side") as u8
+        );
+        assert_eq!(
+            content
+                .block_face_atlas_material(Block::ACACIA_LOG, BlockFace::Top)
+                .unwrap()
+                .texture_tile_index,
+            tile("rustoria:block_acacia_log_top") as u8
+        );
+        assert_eq!(
+            content
+                .block_face_atlas_material(Block::ACACIA_LOG, BlockFace::West)
+                .unwrap()
+                .texture_tile_index,
+            tile("rustoria:block_acacia_log_side") as u8
+        );
     }
 
     #[test]
@@ -613,6 +641,13 @@ mod catalogue_tests {
             .unwrap();
         assert!(leaves.cutout);
         assert!(!leaves.emissive);
+        for block in [Block::SPRUCE_LEAVES, Block::ACACIA_LEAVES] {
+            let material = content
+                .block_face_atlas_material(block, BlockFace::Top)
+                .unwrap();
+            assert!(material.cutout);
+            assert!(!material.emissive);
+        }
         assert_eq!(
             content.block_face_atlas_material(Block::AIR, BlockFace::Top),
             None
