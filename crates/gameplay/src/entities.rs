@@ -1377,7 +1377,8 @@ fn tick_entity(
             }
             if entity.creeper_fuse_timer > 0.0 {
                 entity.creeper_fuse_timer = (entity.creeper_fuse_timer - dt).max(0.0);
-                if entity.creeper_fuse_timer <= 0.0 {
+                if entity.creeper_fuse_timer <= f32::EPSILON * 8.0 {
+                    entity.creeper_fuse_timer = 0.0;
                     entity.health = 0;
                     creeper_damage =
                         Some(((1.0 - player_distance / 3.0).clamp(0.0, 1.0) * 24.0).ceil() as u16);
