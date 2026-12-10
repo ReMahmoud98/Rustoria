@@ -372,8 +372,14 @@ mod tests {
         assert_eq!(HUD_STATIC_LABELS[24], VILLAGER_QUEST_OBJECTIVE_LABEL);
         assert_eq!(HUD_STATIC_LABELS[25], "Villager");
         assert_eq!(HUD_STATIC_LABELS[26], "Nearby villager");
-        assert_eq!(&HUD_STATIC_LABELS[37..41], &["Propose", "Accept", "Cancel", "Divorce"]);
-        assert_eq!(HUD_STATIC_LABELS[41], "That marriage action is not available right now.");
+        assert_eq!(
+            &HUD_STATIC_LABELS[37..41],
+            &["Propose", "Accept", "Cancel", "Divorce"]
+        );
+        assert_eq!(
+            HUD_STATIC_LABELS[41],
+            "That marriage action is not available right now."
+        );
         assert_eq!(
             HUD_STATIC_LABELS[31],
             "Bring 3 logs and make room for 2 bread before delivery."
