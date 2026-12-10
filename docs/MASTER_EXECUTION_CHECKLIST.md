@@ -1739,3 +1739,15 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [ ] Perform physical-device acceptance on constrained ARMv7 hardware; record build SHA, device/OS/ABI, frame-time, PSS, GPU budget, thermal behavior, and long-session save/reload outcomes.
 
 **Execution rule:** complete a coherent batch before running the full validation matrix. Do not claim APK, emulator, GLES visual, or physical-device success from host tests or ABI cross-builds.
+
+
+## Rust-owned villager panel presentation — 2026-12-10
+
+- [x] Moved every villager profession and activity display label into the Rust UI presentation layer.
+- [x] Moved quest-state and marriage-state labels into the Rust-produced villager presentation row; Android now formats only the returned display fields.
+- [x] Moved villager panel action labels and the built-in delivery objective copy into the canonical Rust HUD static-label contract.
+- [x] Removed the duplicate Java profession/activity mapping switches and hard-coded delivery objective/action labels.
+- [x] Expanded the JNI HUD static-label contract from 17 to 25 entries; Java validates the exact expected count before building the panel.
+- [x] Added Rust coverage for all profession/activity labels and the expanded HUD label contract.
+- [ ] Validate the updated JNI/Java contract and Rust tests in the next coherent CI batch.
+- Implementation commits: `bb6a1144a13c8f5730d288c1f52f01aa13769ffb`, `16df35cf5f2a7ed0c1d8039eab4add621a2afaaf`, `b6fcfc48266b4b37a3e4f2c89ea564e499491228`, `507d962afa3d357e22077b4951663cf9e390bc76`, `4200d74aef3c338c3ff3896b168203f528d9d357`, `259a34ff08d73668ff241aab611d332723196a57`, `7d675ef262acc49a7c281735f20dd6a0b02cc70d`, `fe78d197064e73a4164df4e4c051bdef0e8e12dc`.
