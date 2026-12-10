@@ -171,7 +171,9 @@ impl VillagerManager {
         {
             return Err(VillagerRuntimeError::CapacityReached);
         }
-        self.generated_regions.entry((region_x, region_z)).or_default();
+        self.generated_regions
+            .entry((region_x, region_z))
+            .or_default();
         Ok(())
     }
 
@@ -186,15 +188,22 @@ impl VillagerManager {
         if !Self::valid_region(region_x, region_z) {
             return Err(VillagerRuntimeError::InvalidPosition);
         }
-        let start_x = region_x.checked_mul(8).ok_or(VillagerRuntimeError::InvalidPosition)?;
-        let start_z = region_z.checked_mul(8).ok_or(VillagerRuntimeError::InvalidPosition)?;
+        let start_x = region_x
+            .checked_mul(8)
+            .ok_or(VillagerRuntimeError::InvalidPosition)?;
+        let start_z = region_z
+            .checked_mul(8)
+            .ok_or(VillagerRuntimeError::InvalidPosition)?;
         let local_x = i64::from(chunk.x) - start_x;
         let local_z = i64::from(chunk.z) - start_z;
         if !(0..8).contains(&local_x) || !(0..8).contains(&local_z) {
             return Err(VillagerRuntimeError::InvalidPosition);
         }
         self.reserve_village_region(region_x, region_z)?;
-        let progress = self.generated_regions.get_mut(&(region_x, region_z)).unwrap();
+        let progress = self
+            .generated_regions
+            .get_mut(&(region_x, region_z))
+            .unwrap();
         if progress.population_spawned {
             return Err(VillagerRuntimeError::AlreadyRegistered);
         }
@@ -540,7 +549,10 @@ impl VillagerManager {
                 }
             }
         }
-        Ok(Self { agents, generated_regions })
+        Ok(Self {
+            agents,
+            generated_regions,
+        })
     }
 
     pub fn register(
