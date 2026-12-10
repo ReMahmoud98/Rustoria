@@ -449,9 +449,9 @@ impl ProjectileManager {
                         p.owner,
                     ) {
                         if p.owner.is_none() {
-                            if let Some(target_snapshot) =
-                                entities.snapshots().find(|entity| entity.id == target)
-                            {
+                            let target_snapshot =
+                                entities.snapshots().find(|entity| entity.id == target);
+                            if let Some(target_snapshot) = target_snapshot {
                                 entities.anger_neutral_group_at(
                                     target,
                                     target_snapshot.kind,

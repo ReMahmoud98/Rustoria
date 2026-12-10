@@ -831,7 +831,8 @@ impl GameSession {
         vertical_knockback: f32,
     ) -> Option<(EntityId, u8)> {
         let id = self.entities.target_entity(self.player, max_distance)?;
-        if let Some(target) = self.entities.snapshots().find(|entity| entity.id == id) {
+        let target_snapshot = self.entities.snapshots().find(|entity| entity.id == id);
+        if let Some(target) = target_snapshot {
             self.entities
                 .anger_neutral_group_at(id, target.kind, target.position);
         }
@@ -863,7 +864,8 @@ impl GameSession {
         };
         let mut next_entities = self.entities.clone();
         let mut next_dropped_items = self.dropped_items.clone();
-        if let Some(target) = next_entities.snapshots().find(|entity| entity.id == id) {
+        let target_snapshot = next_entities.snapshots().find(|entity| entity.id == id);
+        if let Some(target) = target_snapshot {
             next_entities.anger_neutral_group_at(id, target.kind, target.position);
         }
         if horizontal_knockback > 0.0 {
