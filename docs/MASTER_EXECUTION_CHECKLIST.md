@@ -1980,7 +1980,21 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added stable-key inventory items and legacy world item mappings for both tree families.
 - [x] Added block drops and crafting recipes converting spruce/acacia logs into planks.
 - [x] Bumped the base-game content fingerprint version to 14; retained the frozen HUD presentation IDs.
-- [x] Terrain v6 places taller conical Taiga spruce and branching broad-canopy Savanna acacia; legacy terrain versions retain oak tree geometry.
+- [x] Terrain v7 places taller conical Taiga spruce and branching broad-canopy Savanna acacia; terrain v6 and earlier retain oak tree geometry.
 - [x] Added unit and generation integration coverage for IDs, inventory mapping, atlas materials, and deterministic biome-specific trunks.
 - [ ] CI for the current code head is pending. Device/emulator graphics validation remains unperformed.
 - [ ] Next: ore families and depth bands, then water body/shoreline ownership across chunk boundaries.
+
+
+## 2026-12-10 — Terrain algorithm v7 ore progression
+
+- [x] Promoted terrain generation to v7 and retained the v6 algorithm constant for existing worlds.
+- [x] Preserved the v6 Savanna/Taiga biome map and oak tree generation exactly; new species geometry is selected only by v7.
+- [x] Added copper/gold block IDs, block registry entries, atlas materials, item definitions, and stable-key content registrations.
+- [x] Added raw copper/gold drops and pickaxe harvest tiers.
+- [x] Added deterministic depth-banded copper and gold veins with existing coal/iron deposits as the fallback.
+- [x] Updated base-game fingerprint version to 15 while retaining frozen HUD presentation IDs.
+- [x] Extended metadata compatibility and round-trip tests through terrain v7.
+- [x] Added chunk-level integration tests that locate and verify copper/gold deposits.
+- [ ] Consolidated CI for the current v7 code head is pending; no device graphics acceptance is claimed.
+- [ ] Next: water bodies, shoreline transitions, and cross-chunk feature ownership.
