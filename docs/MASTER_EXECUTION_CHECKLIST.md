@@ -1447,3 +1447,10 @@ Execution policy: accumulate related source changes before launching the consoli
 - [ ] Run consolidated CI, opt-in APK/emulator workflow, and separately documented physical ARMv7 acceptance.
 
 Execution cadence: implement the whole renderer/UI policy batch before running the comprehensive validation matrix. Do not mark any item complete until its Rust-to-Android integration and tests are present.
+
+
+## Touch-policy ownership increment — 2026-12-10
+- [x] Exported the existing Rust `MAX_TOUCH_POINTERS` value through the existing gameplay UI limits JNI contract; no new JNI symbol or duplicate policy was added.
+- [x] Android now sizes its reusable pointer buffer, clamps incoming pointer samples, and validates the count using the Rust-provided limit.
+- [x] Added a Rust regression assertion that the exported touch pointer limit remains within the bounded Android bridge range.
+- [ ] Validate this increment together with the complete renderer/UI batch; no new test result is claimed here.

@@ -50,6 +50,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int INVENTORY_SLOTS = requireGameplayUiLimit(1);
     static final int CRAFTING_GRID_SLOTS = requireGameplayUiLimit(2);
     static final int CRAFTING_GRID_COLUMNS = requireGameplayUiLimit(3);
+    static final int MAX_TOUCH_POINTERS = requireGameplayUiLimit(4);
 
     private static final int[] HUD_LAYOUT = nativeHudLayoutMetrics();
     static final int HUD_ACTION_SIZE_DP = requireHudLayoutMetric(0);
@@ -124,7 +125,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static int requireGameplayUiLimit(int index) {
-        if (GAMEPLAY_UI_LIMITS == null || GAMEPLAY_UI_LIMITS.length != 4
+        if (GAMEPLAY_UI_LIMITS == null || GAMEPLAY_UI_LIMITS.length != 5
                 || GAMEPLAY_UI_LIMITS[index] <= 0) {
             throw new IllegalStateException("Rust gameplay UI limits are unavailable");
         }
@@ -157,7 +158,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     synchronized float[] mapTouchEvent(int action, int actionPointerId, int viewWidthPx,
             float density, java.nio.ByteBuffer pointerBuffer, int pointerCount) {
         if (pointerBuffer == null || !pointerBuffer.isDirect() || pointerBuffer.isReadOnly()
-                || pointerBuffer.position() != 0 || pointerCount < 0 || pointerCount > 10
+                || pointerBuffer.position() != 0 || pointerCount < 0 || pointerCount > MAX_TOUCH_POINTERS
                 || pointerBuffer.limit() < pointerCount * 12) {
             throw new IllegalArgumentException("invalid raw touch pointer buffer");
         }

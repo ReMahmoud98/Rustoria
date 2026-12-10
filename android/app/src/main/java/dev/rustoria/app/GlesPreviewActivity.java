@@ -54,7 +54,7 @@ public final class GlesPreviewActivity extends Activity {
     private int itemBrowserTotal;
     private boolean framePumpActive;
     private final ByteBuffer touchPointerBuffer =
-            ByteBuffer.allocateDirect(10 * 12).order(ByteOrder.nativeOrder());
+            ByteBuffer.allocateDirect(NativeTerrainBridge.MAX_TOUCH_POINTERS * 12).order(ByteOrder.nativeOrder());
     private final Choreographer.FrameCallback framePump = new Choreographer.FrameCallback() {
         @Override public void doFrame(long frameTimeNanos) {
             if (!framePumpActive || surface == null || renderer == null) return;
@@ -101,7 +101,7 @@ public final class GlesPreviewActivity extends Activity {
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
         surface.setOnTouchListener((view, event) -> {
             int action = event.getActionMasked();
-            int pointerCount = Math.min(event.getPointerCount(), 10);
+            int pointerCount = Math.min(event.getPointerCount(), NativeTerrainBridge.MAX_TOUCH_POINTERS);
             int actionPointerId = action == MotionEvent.ACTION_CANCEL
                     || pointerCount == 0 ? -1 : event.getPointerId(event.getActionIndex());
             touchPointerBuffer.clear();

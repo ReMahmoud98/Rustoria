@@ -435,6 +435,11 @@ mod tests {
     }
 
     #[test]
+    fn touch_pointer_limit_is_bounded_for_the_android_bridge() {
+        assert!((1..=10).contains(&MAX_TOUCH_POINTERS));
+    }
+
+    #[test]
     fn default_gesture_policy_has_bounded_geometry() {
         let policy = TouchGesturePolicy::default();
         assert!((0.0..=1.0).contains(&policy.movement_zone_width_ratio));

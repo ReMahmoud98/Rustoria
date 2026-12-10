@@ -1321,6 +1321,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayU
         rustoria_gameplay::inventory::INVENTORY_SLOTS as jint,
         rustoria_content_registry::items::CRAFTING_GRID_SLOTS as jint,
         rustoria_gameplay::controls::CRAFTING_GRID_COLUMNS as jint,
+        rustoria_gameplay::controls::MAX_TOUCH_POINTERS as jint,
     ];
     let Ok(output) = env.new_int_array(values.len() as jint) else {
         return std::ptr::null_mut();
