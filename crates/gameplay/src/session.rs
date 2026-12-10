@@ -2736,8 +2736,8 @@ mod tests {
                 &content.entities,
                 ProjectileFireRequest {
                     ammunition: ammunition.clone(),
-                    projectile: ContentKey::new("rustoria:snowball").unwrap(),
-                    position: Vec3::new(1.5, 2.0, 2.5),
+                    projectile: ContentKey::new("rustoria:arrow").unwrap(),
+                    position: Vec3::new(-1.0, 2.0, 3.0),
                     velocity: Vec3::new(0.0, 0.0, 8.0),
                     owner: None,
                 },
