@@ -338,3 +338,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - `NativeTerrainSession::item_browser_page_rows` emits bounded read-only rows; JNI forwards the query and category/page parameters. Android only collects search input and renders the returned rows.
 - The built-in panel supports All/Blocks/Tools/Items and bounded paging. Rich recipe detail presentation, localized names/icons, and physical-device acceptance remain outstanding.
 - CI run [48497264904](https://github.com/ReMahmoud98/Rustoria/actions/runs/48497264904) passed Rust, Android JVM, ARMv7/x86_64 native, and JNI/ELF checks. APK packaging and device-side validation were skipped.
+
+
+## Recipe detail browser ownership — 2026-12-10
+
+- Rust remains the source of truth for item and recipe definitions. Recipe-detail queries resolve the selected stable `ContentKey` through the existing immutable `ItemBrowser` links and `ItemRegistry` records.
+- The native session serializes bounded read-only recipe rows containing recipe key, output item/count, and ingredient item/count pairs. The result is capped at 32 recipes per direction.
+- JNI and the synchronized Java adapter forward only the selected stable item key and direction. Android expands the returned data into text; it does not calculate recipe relationships or duplicate the catalogue.
+- CI run [48498245474](https://github.com/ReMahmoud98/Rustoria/actions/runs/48498245474) passed Rust checks/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK packaging and on-device UI acceptance were skipped.
