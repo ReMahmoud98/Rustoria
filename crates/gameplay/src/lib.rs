@@ -40,7 +40,8 @@ pub use encounters::{
 };
 pub use entities::{
     EntityId, EntityKind, EntityManager, EntitySaveError, EntitySnapshot, EntitySpawnError,
-    EntityTickReport, MAX_LIVE_ENTITIES,
+    EntityTickReport, NaturalSpawnBatchReport, NaturalSpawnCandidate, NaturalSpawnContext,
+    MAX_LIVE_ENTITIES,
 };
 pub use projectiles::{
     ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSaveError, ProjectileSnapshot,

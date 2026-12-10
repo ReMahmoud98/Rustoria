@@ -420,6 +420,25 @@ pub struct NaturalSpawnContext {
     pub chunk_loaded: bool,
 }
 
+/// One caller-sampled location considered by the bounded natural-spawn pass.
+/// The caller must source light and chunk residency from authoritative systems.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NaturalSpawnCandidate {
+    pub key: ContentKey,
+    pub position: Vec3,
+    pub light_level: u8,
+    pub chunk_loaded: bool,
+}
+
+/// Work performed by one bounded natural-spawn candidate batch.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct NaturalSpawnBatchReport {
+    /// Candidate entries passed to the registry eligibility policy.
+    pub attempted: usize,
+    /// Creatures successfully inserted into the live entity manager.
+    pub spawned: usize,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EntitySaveError {
     InvalidHeader,
@@ -868,6 +887,42 @@ impl EntityManager {
                 entity.ai = *ai;
             }
         }
+    }
+
+    /// Processes a stable caller-ordered slice of spawn candidates without
+    /// allowing a large loaded area to monopolize one simulation step.
+    /// Candidate discovery remains with the world/biome/light owner; this
+    /// method enforces a hard attempt budget and delegates all eligibility,
+    /// density, difficulty and weighted-roll policy to the registry path.
+    pub fn try_spawn_natural_batch(
+        &mut self,
+        registry: &EntityRegistry,
+        candidates: &[NaturalSpawnCandidate],
+        player: PlayerState,
+        difficulty: Difficulty,
+        attempt_budget: usize,
+    ) -> Result<NaturalSpawnBatchReport, EntitySpawnError> {
+        let mut report = NaturalSpawnBatchReport::default();
+        for candidate in candidates.iter().take(attempt_budget) {
+            report.attempted += 1;
+            if self
+                .try_spawn_natural_registered(
+                    registry,
+                    &candidate.key,
+                    candidate.position,
+                    NaturalSpawnContext {
+                        player,
+                        difficulty,
+                        light_level: candidate.light_level,
+                        chunk_loaded: candidate.chunk_loaded,
+                    },
+                )?
+                .is_some()
+            {
+                report.spawned += 1;
+            }
+        }
+        Ok(report)
     }
 
     /// Attempts one deterministic natural spawn. The caller supplies the
@@ -1617,6 +1672,46 @@ mod tests {
 
     fn player() -> PlayerState {
         PlayerState::spawn(Vec3::new(8.0, 1.0, 8.0))
+    }
+
+    #[test]
+    fn natural_spawn_batch_never_exceeds_its_candidate_budget() {
+        let mut registry = EntityRegistry::new();
+        rustoria_content_registry::register_base_game_entities(&mut registry).unwrap();
+        let key = ContentKey::new("rustoria:wolf").unwrap();
+        let candidates = (0..5)
+            .map(|index| NaturalSpawnCandidate {
+                key: key.clone(),
+                position: Vec3::new(16.0 + index as f32, 1.0, 8.0),
+                light_level: 15,
+                chunk_loaded: true,
+            })
+            .collect::<Vec<_>>();
+        let mut manager = EntityManager::new(77);
+
+        let report = manager
+            .try_spawn_natural_batch(
+                &registry,
+                &candidates,
+                player(),
+                Difficulty::Normal,
+                2,
+            )
+            .unwrap();
+
+        assert_eq!(report.attempted, 2);
+        assert!(report.spawned <= report.attempted);
+        assert!(manager.len() <= report.spawned);
+        let idle = manager
+            .try_spawn_natural_batch(
+                &registry,
+                &candidates,
+                player(),
+                Difficulty::Normal,
+                0,
+            )
+            .unwrap();
+        assert_eq!(idle, NaturalSpawnBatchReport::default());
     }
 
     #[test]

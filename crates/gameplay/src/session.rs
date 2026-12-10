@@ -12,7 +12,8 @@ use std::collections::VecDeque;
 const MAX_PENDING_BOSS_EVENTS: usize = 32;
 use crate::encounters::{BossEncounterError, BossEncounterEvent, BossEncounterManager};
 use crate::entities::{
-    EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError, NaturalSpawnContext,
+    EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError,
+    NaturalSpawnBatchReport, NaturalSpawnCandidate, NaturalSpawnContext,
 };
 use crate::structure_placement::{
     stamp_structure_plan_chunk, stamp_village_plan_chunk, StructureChunkStampReport,
@@ -898,6 +899,23 @@ impl GameSession {
                 light_level,
                 chunk_loaded,
             },
+        )
+    }
+
+    /// Runs one bounded registry-driven natural-spawn batch against this
+    /// session's authoritative player and difficulty state.
+    pub fn try_spawn_registered_natural_batch(
+        &mut self,
+        registry: &EntityRegistry,
+        candidates: &[NaturalSpawnCandidate],
+        attempt_budget: usize,
+    ) -> Result<NaturalSpawnBatchReport, EntitySpawnError> {
+        self.entities.try_spawn_natural_batch(
+            registry,
+            candidates,
+            self.player,
+            self.difficulty,
+            attempt_budget,
         )
     }
 

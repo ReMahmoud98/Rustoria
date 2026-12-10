@@ -65,6 +65,13 @@
 - Additional gameplay increments: Creative-only `creative_grant_stack` with remainder handling; selected-hotbar targeted block placement and food consumption. These session APIs are not yet connected to Android gameplay UI.
 - Validation: runs `47851198926` (`8a48597`), `47852624589` (`6f660fe`), `47852951317` (`026c07c`), and `47853212451` (`825b86d`) passed Rust formatting, workspace check, Clippy, Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging was skipped. These successful runs include the chunk topology and block edit impact APIs plus selected-hotbar session actions. Later commits `74af787`, `7bd52a8`, and `02dc858` are documentation-only; the architecture-document CI run was still in progress when checked. No APK packaging was run.
 
+## 2026-12-10 — Bounded natural-spawn batch API
+
+- [x] Added NaturalSpawnCandidate and NaturalSpawnBatchReport as a caller-sampled, bounded candidate batch contract.
+- [x] Added EntityManager::try_spawn_natural_batch with a hard attempt budget and a GameSession forwarding API that supplies authoritative player and difficulty state.
+- [x] Added regression coverage proving candidate attempts never exceed the requested budget, including a zero-budget no-op.
+- [ ] Automatic candidate discovery from loaded chunks/biomes/time/light, population caps by spawn group, and migration of all runtime callers remain open. This increment is a scheduling primitive, not a completed automatic spawn scheduler.
+
 ## Phase 0 — Repository control and architecture audit
 
 - [ ] Re-read the current branch HEAD, open PRs, CI status, and working tree before each implementation batch.

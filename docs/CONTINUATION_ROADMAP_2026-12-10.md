@@ -56,7 +56,8 @@ This is the active execution list for the existing `main` line. It supplements t
 - [x] Built-in entity registry and bounded generic AI profiles.
 - [x] Fixed-step movement, basic chase/flee/attack, species movement, neutral retaliation, Enderman gaze, Creeper fuse, and projectile knockback foundations.
 - [x] Unified the legacy registered-natural-spawn entry point with the registry-weighted archetype policy; both registered APIs now share one eligibility and deterministic weight implementation.
-- [ ] Migrate every remaining natural-spawn caller and add the bounded chunk/biome/time/light scheduler.
+- [x] Added a bounded registry-driven candidate-batch API on EntityManager and GameSession; candidate attempts have a hard caller-supplied budget and reuse authoritative player/difficulty state.
+- [ ] Connect candidate discovery to loaded chunks, biome/time sampling, and authoritative light data; migrate every remaining natural-spawn caller into the automatic scheduler.
 - [ ] Add species-specific behavior state machines, target selection, ranged attacks, and boss phases.
 - [ ] Add entity navigation around obstacles and water-aware movement.
 - [ ] Add distinct projectile geometry, impact particles/audio, and damage feedback.
