@@ -479,7 +479,7 @@ mod tests {
     fn registered_builtin_content_resolves_by_stable_key() {
         let mut registry = BlockRegistry::new();
         let key = ContentKey::new("rustoria:ruby_ore").unwrap();
-        let block = Block(10);
+        let block = Block(12);
         registry
             .register_builtin_block(key.clone(), block, true, true, 0)
             .unwrap();
