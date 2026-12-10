@@ -825,7 +825,15 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
             for dx in [center_x.saturating_sub(2), center_x + 2] {
                 for dz in [center_z.saturating_sub(2), center_z + 2] {
                     push_structure_column(
-                        &mut edits, origin_x, origin_z, width, depth, dx, dz, base_y + 1, 3,
+                        &mut edits,
+                        origin_x,
+                        origin_z,
+                        width,
+                        depth,
+                        dx,
+                        dz,
+                        base_y + 1,
+                        3,
                         Block::OAK_LOG,
                     )?;
                 }
@@ -835,8 +843,15 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                 let z = i32::from(center_z) + dz;
                 if x >= 0 && z >= 0 {
                     push_structure_edit(
-                        &mut edits, origin_x, origin_z, width, depth, x as u16, base_y + 1,
-                        z as u16, Block::STONE,
+                        &mut edits,
+                        origin_x,
+                        origin_z,
+                        width,
+                        depth,
+                        x as u16,
+                        base_y + 1,
+                        z as u16,
+                        Block::STONE,
                     )?;
                 }
             }
@@ -848,27 +863,57 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                 if along_x {
                     for dz in [center_z.saturating_sub(2), center_z + 2] {
                         push_structure_column(
-                            &mut edits, origin_x, origin_z, width, depth, offset, dz,
-                            base_y + 1, 3, Block::OAK_LOG,
+                            &mut edits,
+                            origin_x,
+                            origin_z,
+                            width,
+                            depth,
+                            offset,
+                            dz,
+                            base_y + 1,
+                            3,
+                            Block::OAK_LOG,
                         )?;
                     }
                     for dx in offset.saturating_sub(1)..=(offset + 1).min(width - 1) {
                         push_structure_edit(
-                            &mut edits, origin_x, origin_z, width, depth, dx, base_y + 3,
-                            center_z, Block::OAK_LOG,
+                            &mut edits,
+                            origin_x,
+                            origin_z,
+                            width,
+                            depth,
+                            dx,
+                            base_y + 3,
+                            center_z,
+                            Block::OAK_LOG,
                         )?;
                     }
                 } else {
                     for dx in [center_x.saturating_sub(2), center_x + 2] {
                         push_structure_column(
-                            &mut edits, origin_x, origin_z, width, depth, dx, offset,
-                            base_y + 1, 3, Block::OAK_LOG,
+                            &mut edits,
+                            origin_x,
+                            origin_z,
+                            width,
+                            depth,
+                            dx,
+                            offset,
+                            base_y + 1,
+                            3,
+                            Block::OAK_LOG,
                         )?;
                     }
                     for dz in offset.saturating_sub(1)..=(offset + 1).min(depth - 1) {
                         push_structure_edit(
-                            &mut edits, origin_x, origin_z, width, depth, center_x, base_y + 3,
-                            dz, Block::OAK_LOG,
+                            &mut edits,
+                            origin_x,
+                            origin_z,
+                            width,
+                            depth,
+                            center_x,
+                            base_y + 3,
+                            dz,
+                            Block::OAK_LOG,
                         )?;
                     }
                 }
@@ -876,14 +921,35 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
         }
         BuiltinStructureTemplate::RuinedTower => {
             push_structure_column(
-                &mut edits, origin_x, origin_z, width, depth, center_x, center_z,
-                base_y + 1, height + 2, Block::OAK_LOG,
+                &mut edits,
+                origin_x,
+                origin_z,
+                width,
+                depth,
+                center_x,
+                center_z,
+                base_y + 1,
+                height + 2,
+                Block::OAK_LOG,
             )?;
             stamped_height = stamped_height.max(height + 3);
-            for (dx, dz) in [(1, 1), (width - 2, 1), (1, depth - 2), (width - 2, depth - 2)] {
+            for (dx, dz) in [
+                (1, 1),
+                (width - 2, 1),
+                (1, depth - 2),
+                (width - 2, depth - 2),
+            ] {
                 push_structure_column(
-                    &mut edits, origin_x, origin_z, width, depth, dx, dz,
-                    base_y + 1, 3, trim,
+                    &mut edits,
+                    origin_x,
+                    origin_z,
+                    width,
+                    depth,
+                    dx,
+                    dz,
+                    base_y + 1,
+                    3,
+                    trim,
                 )?;
             }
         }
@@ -891,72 +957,168 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
             for dx in center_x.saturating_sub(1)..=(center_x + 1).min(width - 1) {
                 for dz in center_z.saturating_sub(1)..=(center_z + 1).min(depth - 1) {
                     push_structure_edit(
-                        &mut edits, origin_x, origin_z, width, depth, dx, base_y + 1,
-                        dz, Block::STONE,
+                        &mut edits,
+                        origin_x,
+                        origin_z,
+                        width,
+                        depth,
+                        dx,
+                        base_y + 1,
+                        dz,
+                        Block::STONE,
                     )?;
                 }
             }
             push_structure_column(
-                &mut edits, origin_x, origin_z, width, depth, center_x, center_z,
-                base_y + 2, 3, trim,
+                &mut edits,
+                origin_x,
+                origin_z,
+                width,
+                depth,
+                center_x,
+                center_z,
+                base_y + 2,
+                3,
+                trim,
             )?;
         }
         BuiltinStructureTemplate::AncientCrypt => {
             for dx in center_x.saturating_sub(1)..=(center_x + 1).min(width - 1) {
                 for dz in center_z.saturating_sub(1)..=center_z.min(depth - 1) {
                     push_structure_edit(
-                        &mut edits, origin_x, origin_z, width, depth, dx, base_y + 1,
-                        dz, Block::OAK_LOG,
+                        &mut edits,
+                        origin_x,
+                        origin_z,
+                        width,
+                        depth,
+                        dx,
+                        base_y + 1,
+                        dz,
+                        Block::OAK_LOG,
                     )?;
                     push_structure_edit(
-                        &mut edits, origin_x, origin_z, width, depth, dx, base_y + 2,
-                        dz, Block::STONE,
+                        &mut edits,
+                        origin_x,
+                        origin_z,
+                        width,
+                        depth,
+                        dx,
+                        base_y + 2,
+                        dz,
+                        Block::STONE,
                     )?;
                 }
             }
-            for (dx, dz) in [(2, 2), (width - 3, 2), (2, depth - 3), (width - 3, depth - 3)] {
+            for (dx, dz) in [
+                (2, 2),
+                (width - 3, 2),
+                (2, depth - 3),
+                (width - 3, depth - 3),
+            ] {
                 push_structure_column(
-                    &mut edits, origin_x, origin_z, width, depth, dx, dz,
-                    base_y + 1, 3, trim,
+                    &mut edits,
+                    origin_x,
+                    origin_z,
+                    width,
+                    depth,
+                    dx,
+                    dz,
+                    base_y + 1,
+                    3,
+                    trim,
                 )?;
             }
         }
         BuiltinStructureTemplate::MountainFortress => {
-            for (dx, dz) in [(1, 1), (width - 2, 1), (1, depth - 2), (width - 2, depth - 2)] {
+            for (dx, dz) in [
+                (1, 1),
+                (width - 2, 1),
+                (1, depth - 2),
+                (width - 2, depth - 2),
+            ] {
                 push_structure_column(
-                    &mut edits, origin_x, origin_z, width, depth, dx, dz,
-                    base_y + 1, height + 2, trim,
+                    &mut edits,
+                    origin_x,
+                    origin_z,
+                    width,
+                    depth,
+                    dx,
+                    dz,
+                    base_y + 1,
+                    height + 2,
+                    trim,
                 )?;
             }
             stamped_height = stamped_height.max(height + 3);
         }
         BuiltinStructureTemplate::ObsidianKeep => {
-            for (dx, dz) in [(2, center_z), (width - 3, center_z), (center_x, 2), (center_x, depth - 3)] {
+            for (dx, dz) in [
+                (2, center_z),
+                (width - 3, center_z),
+                (center_x, 2),
+                (center_x, depth - 3),
+            ] {
                 push_structure_column(
-                    &mut edits, origin_x, origin_z, width, depth, dx, dz,
-                    base_y + 1, height, Block::STONE,
+                    &mut edits,
+                    origin_x,
+                    origin_z,
+                    width,
+                    depth,
+                    dx,
+                    dz,
+                    base_y + 1,
+                    height,
+                    Block::STONE,
                 )?;
             }
             for dx in center_x.saturating_sub(1)..=(center_x + 1).min(width - 1) {
                 for dz in center_z.saturating_sub(1)..=(center_z + 1).min(depth - 1) {
                     push_structure_edit(
-                        &mut edits, origin_x, origin_z, width, depth, dx, base_y + 1,
-                        dz, Block::OAK_LOG,
+                        &mut edits,
+                        origin_x,
+                        origin_z,
+                        width,
+                        depth,
+                        dx,
+                        base_y + 1,
+                        dz,
+                        Block::OAK_LOG,
                     )?;
                 }
             }
         }
         BuiltinStructureTemplate::EndSanctum => {
-            for (dx, dz) in [(2, 2), (width - 3, 2), (2, depth - 3), (width - 3, depth - 3)] {
+            for (dx, dz) in [
+                (2, 2),
+                (width - 3, 2),
+                (2, depth - 3),
+                (width - 3, depth - 3),
+            ] {
                 push_structure_column(
-                    &mut edits, origin_x, origin_z, width, depth, dx, dz,
-                    base_y + 1, height + 3, Block::OAK_LOG,
+                    &mut edits,
+                    origin_x,
+                    origin_z,
+                    width,
+                    depth,
+                    dx,
+                    dz,
+                    base_y + 1,
+                    height + 3,
+                    Block::OAK_LOG,
                 )?;
             }
             stamped_height = stamped_height.max(height + 4);
             push_structure_column(
-                &mut edits, origin_x, origin_z, width, depth, center_x, center_z,
-                base_y + 1, 3, Block::STONE,
+                &mut edits,
+                origin_x,
+                origin_z,
+                width,
+                depth,
+                center_x,
+                center_z,
+                base_y + 1,
+                3,
+                Block::STONE,
             )?;
         }
     }
@@ -1084,20 +1246,21 @@ mod village_plan_tests {
                 region_x: 0,
                 region_z: 0,
             };
-            let doors = [
-                (8, 4),
-                (12, 8),
-                (8, 12),
-                (4, 8),
-            ];
+            let doors = [(8, 4), (12, 8), (8, 12), (4, 8)];
             for (x, z) in doors {
                 world.edit_block(x, 66, z, Block::STONE).unwrap();
                 world.edit_block(x, 67, z, Block::STONE).unwrap();
             }
             stamp_structure(&mut world, &placement).unwrap();
             let (door_x, door_z) = doors[usize::from(rotation)];
-            assert_eq!(world.world().get_block(door_x, 66, door_z), Some(Block::AIR));
-            assert_eq!(world.world().get_block(door_x, 67, door_z), Some(Block::AIR));
+            assert_eq!(
+                world.world().get_block(door_x, 66, door_z),
+                Some(Block::AIR)
+            );
+            assert_eq!(
+                world.world().get_block(door_x, 67, door_z),
+                Some(Block::AIR)
+            );
         }
     }
 
