@@ -581,18 +581,12 @@ impl TerrainGenerator {
                             (tree_height + 1, 0),
                         ]
                     }
-                    TerrainBiome::Savanna if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION => {
-                        &[
-                            (tree_height - 1, 2),
-                            (tree_height, 3),
-                            (tree_height + 1, 2),
-                        ]
+                    TerrainBiome::Savanna
+                        if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION =>
+                    {
+                        &[(tree_height - 1, 2), (tree_height, 3), (tree_height + 1, 2)]
                     }
-                    _ => &[
-                        (tree_height - 1, 2),
-                        (tree_height, 2),
-                        (tree_height + 1, 1),
-                    ],
+                    _ => &[(tree_height - 1, 2), (tree_height, 2), (tree_height + 1, 1)],
                 };
 
                 if tree_biome == TerrainBiome::Savanna
@@ -603,14 +597,7 @@ impl TerrainGenerator {
                         let Some(x) = tree_x.checked_add(dx) else {
                             continue;
                         };
-                        set_chunk_world_block(
-                            chunk,
-                            position,
-                            x,
-                            surface + dy,
-                            tree_z,
-                            log_block,
-                        );
+                        set_chunk_world_block(chunk, position, x, surface + dy, tree_z, log_block);
                     }
                 }
 
@@ -633,14 +620,7 @@ impl TerrainGenerator {
                             if ChunkPosition::from_block(x, z) == position
                                 && chunk.get_world(x, y, z).is_some_and(Block::is_air)
                             {
-                                set_chunk_world_block(
-                                    chunk,
-                                    position,
-                                    x,
-                                    y,
-                                    z,
-                                    leaves_block,
-                                );
+                                set_chunk_world_block(chunk, position, x, y, z, leaves_block);
                             }
                         }
                     }
@@ -1059,8 +1039,7 @@ mod tests {
                 for grid_z in -2_i32..=2 {
                     for grid_x in -2_i32..=2 {
                         let hash = splitmix64(
-                            seed
-                                ^ (grid_x as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93)
+                            seed ^ (grid_x as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93)
                                 ^ (grid_z as u64).wrapping_mul(0xA5A3_564E_27F8_862B),
                         );
                         let tree_x = grid_x * 8 + 1 + ((hash >> 8) % 6) as i32;
