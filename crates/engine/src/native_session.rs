@@ -2326,11 +2326,13 @@ mod tests {
         native.gameplay.session_mut().player_mut().position = Vec3::new(64.0, 65.0, 64.0);
 
         assert!(native.tick_village_generation());
-        assert!(native
-            .gameplay
-            .session()
-            .village_region_stamped_chunk_count(0, 0)
-            <= 2);
+        assert!(
+            native
+                .gameplay
+                .session()
+                .village_region_stamped_chunk_count(0, 0)
+                <= 2
+        );
         for _ in 0..40 {
             native.tick_village_generation();
             if native
@@ -2355,5 +2357,4 @@ mod tests {
             .villager_presentation_snapshots()
             .is_empty());
     }
-
 }
