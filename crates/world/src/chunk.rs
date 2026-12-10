@@ -186,6 +186,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn lighting_edits_mark_chunk_dirty_for_persistence() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert!(!chunk.is_dirty());
+        assert!(chunk.lighting_mut().sky_mut().set(9, 12));
+        assert!(chunk.is_dirty());
+        let revision = chunk.revision();
+        assert!(chunk.mark_saved(revision));
+        assert!(!chunk.is_dirty());
+    }
+
+    #[test]
     fn edits_increment_revision_only_when_block_changes() {
         let mut chunk = Chunk::new(ChunkPosition::default());
         assert_eq!(chunk.revision(), 0);
