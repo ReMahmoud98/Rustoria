@@ -2881,8 +2881,11 @@ mod tests {
         let content = rustoria_content_registry::BaseGameContent::new();
         let registry = rustoria_content_registry::villages::base_game_village_registry();
         let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
-        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
-        let id = game.spawn_entity(EntityKind::Villager, Vec3::new(2.0, 1.0, 2.0)).unwrap();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        let id = game
+            .spawn_entity(EntityKind::Villager, Vec3::new(2.0, 1.0, 2.0))
+            .unwrap();
         game.register_villager(
             &registry,
             id,
@@ -2892,14 +2895,16 @@ mod tests {
                 workstation: Vec3::new(3.0, 1.0, 3.0),
                 gathering_point: Vec3::new(4.0, 1.0, 4.0),
             },
-        ).unwrap();
+        )
+        .unwrap();
         let log = ContentKey::new("rustoria:log").unwrap();
         game.content_inventory_mut()
             .unwrap()
             .insert_registered(log.clone(), 2, &content.items)
             .unwrap();
         game.offer_villager_quest(id).unwrap();
-        game.interact_villager(&registry, id, InteractionKind::AcceptQuest, false).unwrap();
+        game.interact_villager(&registry, id, InteractionKind::AcceptQuest, false)
+            .unwrap();
         let before = game.content_inventory().unwrap().clone();
 
         assert_eq!(
@@ -2915,8 +2920,11 @@ mod tests {
         let content = rustoria_content_registry::BaseGameContent::new();
         let registry = rustoria_content_registry::villages::base_game_village_registry();
         let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
-        game.activate_content_inventory(&content.blocks, &content.items).unwrap();
-        let id = game.spawn_entity(EntityKind::Villager, Vec3::new(2.0, 1.0, 2.0)).unwrap();
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        let id = game
+            .spawn_entity(EntityKind::Villager, Vec3::new(2.0, 1.0, 2.0))
+            .unwrap();
         game.register_villager(
             &registry,
             id,
@@ -2926,7 +2934,8 @@ mod tests {
                 workstation: Vec3::new(3.0, 1.0, 3.0),
                 gathering_point: Vec3::new(4.0, 1.0, 4.0),
             },
-        ).unwrap();
+        )
+        .unwrap();
         let log = ContentKey::new("rustoria:log").unwrap();
         let full = std::array::from_fn(|_| {
             Some(CraftingStack {
@@ -2937,7 +2946,8 @@ mod tests {
         let inventory = ContentInventory::from_snapshot(full, 0, &content.items).unwrap();
         game.restore_content_inventory(inventory.clone());
         game.offer_villager_quest(id).unwrap();
-        game.interact_villager(&registry, id, InteractionKind::AcceptQuest, false).unwrap();
+        game.interact_villager(&registry, id, InteractionKind::AcceptQuest, false)
+            .unwrap();
 
         assert_eq!(
             game.complete_villager_quest(id, &content.items),
