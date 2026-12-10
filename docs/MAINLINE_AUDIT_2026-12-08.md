@@ -731,3 +731,11 @@ Added a bounded, checksummed RVSP v1 presentation contract for registered villag
 - NativeTerrainSession exposes a stable-key natural-spawn entry point backed by the built-in EntityRegistry. It checks chunk residency and delegates eligibility, difficulty, distance, density, and weighted chance to gameplay Rust.
 - The native bridge accepts a block-light sample from its caller because the current world runtime does not yet expose authoritative block-light sampling. Automatic chunk/biome/time spawn scheduling remains unfinished.
 - Regression coverage was added for flying/hopping movement and rejection of unknown archetypes or unloaded chunks. Validation is pending on the combined batch head.
+
+
+## Species movement and native spawn bridge validation — 2026-12-10
+
+- Validated code head: `e3702e891aaffc183c646bb5c3c07e48a2e7c1fa`.
+- CI run [48547868233](https://github.com/ReMahmoud98/Rustoria/actions/runs/48547868233) passed Rust formatting, workspace checks, Clippy, all Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks.
+- Android smoke APK packaging was skipped; no emulator GLES or physical-device acceptance is claimed.
+- The native spawn bridge still awaits automatic chunk/biome/time scheduling and authoritative block-light sampling.
