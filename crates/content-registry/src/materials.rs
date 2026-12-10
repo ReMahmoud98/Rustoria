@@ -629,18 +629,55 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
             ([0, 0, 0], 0)
         }
     } else if key.ends_with("item_arrow") {
-        let shaft = (3..=12).contains(&x) && (3..=12).contains(&y) && (i32::from(x) - i32::from(y)).abs() <= 1;
-        let tip = (8..=14).contains(&x) && (1..=7).contains(&y) && i32::from(x + y) >= 13 && i32::from(x + y) <= 21 && (i32::from(x) - 8).abs() <= i32::from(7 - y);
-        let fletching = (2..=5).contains(&x) && (10..=14).contains(&y) && ((x + y) % 3 == 0);
-        if tip { ([190, 196, 202], 255) } else if shaft { ([126, 88, 53], 255) } else if fletching { ([176, 58, 52], 255) } else { ([0, 0, 0], 0) }
+        let shaft = (3..=12).contains(&x)
+            && (3..=12).contains(&y)
+            && (i32::from(x) - i32::from(y)).abs() <= 1;
+        let tip = (8..=14).contains(&x)
+            && (1..=7).contains(&y)
+            && (13..=21).contains(&i32::from(x + y))
+            && (i32::from(x) - 8).abs() <= i32::from(7 - y);
+        let fletching = (2..=5).contains(&x)
+            && (10..=14).contains(&y)
+            && (x + y) % 3 == 0;
+        if tip {
+            ([190, 196, 202], 255)
+        } else if shaft {
+            ([126, 88, 53], 255)
+        } else if fletching {
+            ([176, 58, 52], 255)
+        } else {
+            ([0, 0, 0], 0)
+        }
     } else if key.ends_with("item_snowball") {
         let dx = i32::from(x) - 8;
         let dy = i32::from(y) - 8;
-        if dx * dx + dy * dy <= 35 { (if fine % 7 == 0 { [220, 232, 241] } else { [244, 249, 252] }, 255) } else { ([0, 0, 0], 0) }
+        if dx * dx + dy * dy <= 35 {
+            (
+                if fine % 7 == 0 {
+                    [220, 232, 241]
+                } else {
+                    [244, 249, 252]
+                },
+                255,
+            )
+        } else {
+            ([0, 0, 0], 0)
+        }
     } else if key.ends_with("item_egg") {
         let dx = i32::from(x) - 8;
         let dy = i32::from(y) - 8;
-        if dx * dx * 2 + dy * dy * 3 <= 55 { (if fine % 11 == 0 { [224, 215, 191] } else { [247, 239, 216] }, 255) } else { ([0, 0, 0], 0) }
+        if dx * dx * 2 + dy * dy * 3 <= 55 {
+            (
+                if fine % 11 == 0 {
+                    [224, 215, 191]
+                } else {
+                    [247, 239, 216]
+                },
+                255,
+            )
+        } else {
+            ([0, 0, 0], 0)
+        }
     } else if key.ends_with("item_rotten_flesh") {
         if (3..=12).contains(&x) && (3..=12).contains(&y) {
             (
