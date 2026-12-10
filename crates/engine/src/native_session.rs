@@ -24,7 +24,7 @@ use rustoria_gameplay::structure_placement::{
 };
 use rustoria_gameplay::{
     EntityId, EntitySpawnError, GameFrameInput, GameFrameReport, GameplayController,
-    SurvivalSnapshot, SurvivalState, Vec3,
+    NaturalSpawnBatchReport, NaturalSpawnCandidate, SurvivalSnapshot, SurvivalState, Vec3,
 };
 use rustoria_world::{
     commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
@@ -45,6 +45,8 @@ use crate::{
 
 /// Native mobile world-residency cap.
 pub const MAX_MOBILE_LOADED_CHUNKS: usize = 96;
+/// Hard upper bound for natural-spawn attempts accepted by one native batch.
+pub const MAX_NATURAL_SPAWN_ATTEMPTS_PER_BATCH: usize = 32;
 const VILLAGER_RENDER_MAGIC: [u8; 4] = *b"RVSP";
 const VILLAGER_RENDER_VERSION: u16 = 1;
 const VILLAGER_RENDER_HEADER_BYTES: usize = 8;
@@ -1016,6 +1018,51 @@ impl NativeTerrainSession {
             self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
         }
         Ok(spawned)
+    }
+
+    /// Processes a caller-sampled set of natural-spawn candidates against the
+    /// authoritative resident world. Candidate chunk flags are never trusted:
+    /// residency is recomputed here, while block-light remains an explicit
+    /// caller sample until the engine lighting system is implemented.
+    ///
+    /// The native owner clamps work to a small per-call budget so candidate
+    /// discovery cannot monopolize the Android simulation thread.
+    pub fn try_spawn_registered_natural_batch(
+        &mut self,
+        candidates: &[NaturalSpawnCandidate],
+        attempt_budget: usize,
+    ) -> Result<NaturalSpawnBatchReport, EntitySpawnError> {
+        let budget = attempt_budget.min(MAX_NATURAL_SPAWN_ATTEMPTS_PER_BATCH);
+        let world = self.runtime.world();
+        let mut authoritative_candidates = Vec::with_capacity(candidates.len().min(budget));
+        for candidate in candidates.iter().take(budget) {
+            let mut candidate = candidate.clone();
+            let position = candidate.position;
+            candidate.chunk_loaded = position.x.is_finite()
+                && position.y.is_finite()
+                && position.z.is_finite()
+                && position.y >= 0.0
+                && position.y < rustoria_world::CHUNK_HEIGHT as f32
+                && world
+                    .get_chunk(ChunkPosition::from_block(
+                        position.x.floor() as i32,
+                        position.z.floor() as i32,
+                    ))
+                    .is_some();
+            authoritative_candidates.push(candidate);
+        }
+        let report = self
+            .gameplay
+            .session_mut()
+            .try_spawn_registered_natural_batch(
+                &self.content.entities,
+                &authoritative_candidates,
+                budget,
+            )?;
+        if report.spawned > 0 {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        Ok(report)
     }
 
     /// Advances Rust-owned player simulation and interactions against the same
@@ -2067,6 +2114,30 @@ mod tests {
             ),
             Ok(None),
             "an unloaded candidate chunk must never receive a natural spawn",
+        );
+    }
+
+    #[test]
+    fn native_spawn_batch_rechecks_residency_and_clamps_attempt_budget() {
+        let mut native = NativeTerrainSession::new(92);
+        let candidates = (0..40)
+            .map(|index| NaturalSpawnCandidate {
+                key: ContentKey::new("rustoria:zombie").unwrap(),
+                position: Vec3::new(8.0 + index as f32, 1.0, 8.0),
+                light_level: 0,
+                chunk_loaded: true,
+            })
+            .collect::<Vec<_>>();
+
+        let report = native
+            .try_spawn_registered_natural_batch(&candidates, usize::MAX)
+            .unwrap();
+
+        assert_eq!(report.attempted, MAX_NATURAL_SPAWN_ATTEMPTS_PER_BATCH);
+        assert_eq!(report.spawned, 0);
+        assert_eq!(
+            native.try_spawn_registered_natural_batch(&candidates, 0),
+            Ok(NaturalSpawnBatchReport::default())
         );
     }
 
