@@ -2725,15 +2725,15 @@ mod tests {
         let ruby_key = rustoria_content_registry::ContentKey::new("rustoria:ruby").unwrap();
         let sapphire_key = rustoria_content_registry::ContentKey::new("rustoria:sapphire").unwrap();
         source_registry
-            .register_builtin_block(ruby_key.clone(), Block(10), true, true, 0)
+            .register_builtin_block(ruby_key.clone(), Block(12), true, true, 0)
             .unwrap();
         source_registry
-            .register_builtin_block(sapphire_key.clone(), Block(11), true, true, 0)
+            .register_builtin_block(sapphire_key.clone(), Block(13), true, true, 0)
             .unwrap();
 
         let mut original = session();
-        original.world_mut().set_block(6, 12, 6, Block(10)).unwrap();
-        original.inventory_mut().insert(Block(10), 3).unwrap();
+        original.world_mut().set_block(6, 12, 6, Block(12)).unwrap();
+        original.inventory_mut().insert(Block(12), 3).unwrap();
         let metadata = WorldMetadata::default_for_seed(44);
         let snapshot = original
             .build_atomic_save_snapshot_stable(&metadata, &source_registry)
@@ -2743,16 +2743,16 @@ mod tests {
 
         let mut target_registry = BlockRegistry::new();
         target_registry
-            .register_builtin_block(sapphire_key, Block(11), true, true, 0)
+            .register_builtin_block(sapphire_key, Block(13), true, true, 0)
             .unwrap();
         target_registry
-            .register_builtin_block(ruby_key, Block(10), true, true, 0)
+            .register_builtin_block(ruby_key, Block(12), true, true, 0)
             .unwrap();
 
         let (_, restored) =
             GameSession::load_committed_stable(&mut storage, &target_registry).unwrap();
-        assert_eq!(restored.world().get_block(6, 12, 6), Some(Block(10)));
-        assert_eq!(restored.inventory().slot(0).unwrap().block, Block(10));
+        assert_eq!(restored.world().get_block(6, 12, 6), Some(Block(12)));
+        assert_eq!(restored.inventory().slot(0).unwrap().block, Block(12));
         assert_eq!(restored.inventory().slot(0).unwrap().count, 3);
     }
 
@@ -2800,7 +2800,7 @@ mod tests {
         let mut target_registry = BlockRegistry::new();
         let legacy_key = rustoria_content_registry::ContentKey::new("rustoria:old_ore").unwrap();
         target_registry
-            .register_builtin_block(legacy_key.clone(), Block(10), true, true, 0)
+            .register_builtin_block(legacy_key.clone(), Block(12), true, true, 0)
             .unwrap();
         let mapping = [(legacy_ore, legacy_key)];
 
@@ -2810,10 +2810,10 @@ mod tests {
             &mapping,
         )
         .unwrap();
-        assert_eq!(restored.world().get_block(6, 12, 6), Some(Block(10)));
+        assert_eq!(restored.world().get_block(6, 12, 6), Some(Block(12)));
         assert_eq!(restored.inventory().slot(0).unwrap().block, Block::DIRT);
         assert_eq!(restored.inventory().slot(0).unwrap().count, 5);
-        assert_eq!(restored.inventory().slot(1).unwrap().block, Block(10));
+        assert_eq!(restored.inventory().slot(1).unwrap().block, Block(12));
         assert_eq!(restored.inventory().slot(1).unwrap().count, 2);
     }
 
@@ -2959,7 +2959,7 @@ mod tests {
     fn stable_restore_failure_does_not_mutate_live_session() {
         let mut source_registry = BlockRegistry::new();
         let mut source = session();
-        let block = Block(10);
+        let block = Block(12);
         source_registry
             .register_builtin_block(
                 rustoria_content_registry::ContentKey::new("rustoria:missing").unwrap(),
