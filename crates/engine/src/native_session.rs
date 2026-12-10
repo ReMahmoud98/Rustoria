@@ -2153,7 +2153,7 @@ mod tests {
 
         let consuming = session.item_browser_recipe_rows("rustoria:log", 1);
         assert_eq!(consuming[0], "META|1");
-        assert!(consuming[1].contains("rustoria:planks=4"));
+        assert!(consuming[1].contains("|rustoria:planks|4|"));
         assert_eq!(
             session.item_browser_recipe_rows("invalid", 0),
             vec!["META|0"]
