@@ -389,18 +389,17 @@ impl GameSession {
         Ok(positions
             .into_iter()
             .filter(|position| {
-                !self.villagers.village_chunk_is_stamped(
-                    plan.region_x,
-                    plan.region_z,
-                    *position,
-                )
+                !self
+                    .villagers
+                    .village_chunk_is_stamped(plan.region_x, plan.region_z, *position)
             })
             .take(budget.min(crate::structure_placement::MAX_VILLAGE_PLAN_CHUNKS))
             .collect())
     }
 
     pub fn village_region_stamp_complete(&self, region_x: i64, region_z: i64) -> bool {
-        self.villagers.village_region_stamp_complete(region_x, region_z)
+        self.villagers
+            .village_region_stamp_complete(region_x, region_z)
     }
 
     pub fn village_region_stamped_chunk_count(&self, region_x: i64, region_z: i64) -> u32 {
