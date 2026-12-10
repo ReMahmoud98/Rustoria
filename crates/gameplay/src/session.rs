@@ -2566,26 +2566,38 @@ mod tests {
     #[test]
     fn stable_atomic_snapshot_and_restore_use_same_content_registry() {
         let registry = BlockRegistry::new();
+        let mut entity_registry = rustoria_content_registry::EntityRegistry::new();
+        rustoria_content_registry::entities::register_base_game_entities(&mut entity_registry)
+            .unwrap();
         let mut game = session();
         game.inventory_mut().insert(Block::STONE, 9).unwrap();
+        game.spawn_projectile(
+            &entity_registry,
+            &ContentKey::new("rustoria:arrow").unwrap(),
+            Vec3::new(3.0, 4.0, 5.0),
+            Vec3::new(0.0, 1.0, 8.0),
+            None,
+        )
+        .unwrap();
         let metadata = WorldMetadata::new(42, rustoria_world::TerrainConfig::default()).unwrap();
         let snapshot = game
             .build_atomic_save_snapshot_stable(&metadata, &registry)
             .unwrap();
-        let (saved_bytes, entity_bytes, dropped_item_bytes, villager_bytes) =
-            decode_session_bundle(snapshot.player.as_deref().unwrap()).unwrap();
+        let (saved_bytes, entity_bytes, dropped_item_bytes, villager_bytes, projectile_bytes) =
+            decode_session_bundle_with_projectiles(snapshot.player.as_deref().unwrap()).unwrap();
         assert!(dropped_item_bytes.is_some());
         assert!(entity_bytes.is_some());
         assert!(villager_bytes.is_some());
+        assert!(projectile_bytes.is_some());
         assert_eq!(u16::from_le_bytes([saved_bytes[4], saved_bytes[5]]), 3);
 
-        let mut restored = session();
-        restored
-            .load_player_state_stable(&saved_bytes, &registry)
-            .unwrap();
+        let mut storage = SessionStorage::default();
+        rustoria_world::commit_snapshot(&mut storage, 1, &snapshot).unwrap();
+        let (_, restored) = GameSession::load_committed_stable(&mut storage, &registry).unwrap();
         assert_eq!(restored.player(), game.player());
         assert_eq!(restored.inventory().slot(0), game.inventory().slot(0));
         assert_eq!(restored.tick_number(), game.tick_number());
+        assert_eq!(restored.projectile_snapshots(), game.projectile_snapshots());
     }
 
     #[test]
