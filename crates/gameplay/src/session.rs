@@ -343,8 +343,12 @@ impl GameSession {
             .transpose()
             .map_err(|error| {
                 let save_error = match error {
-                    crate::StructureLedgerError::ChecksumMismatch => EntitySaveError::ChecksumMismatch,
-                    crate::StructureLedgerError::UnsupportedVersion => EntitySaveError::UnsupportedVersion,
+                    crate::StructureLedgerError::ChecksumMismatch => {
+                        EntitySaveError::ChecksumMismatch
+                    }
+                    crate::StructureLedgerError::UnsupportedVersion => {
+                        EntitySaveError::UnsupportedVersion
+                    }
                     _ => EntitySaveError::InvalidEntity,
                 };
                 CommittedSessionLoadError::Entities(save_error)
