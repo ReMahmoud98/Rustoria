@@ -149,8 +149,8 @@ pub fn plan_structure_region_from_terrain(
     let center_x = i32::try_from(origin_x.checked_add(64)?).ok()?;
     let center_z = i32::try_from(origin_z.checked_add(64)?).ok()?;
     let environment = match terrain.biome_at(center_x, center_z) {
-        TerrainBiome::Plains => StructureEnvironment::Surface,
-        TerrainBiome::Forest => StructureEnvironment::Forest,
+        TerrainBiome::Plains | TerrainBiome::Savanna => StructureEnvironment::Surface,
+        TerrainBiome::Forest | TerrainBiome::Taiga => StructureEnvironment::Forest,
         TerrainBiome::Desert => StructureEnvironment::Desert,
     };
     plan_structure_region(
@@ -410,8 +410,8 @@ pub fn plan_village_region_from_terrain(
     let center_x = i32::try_from(origin_x.checked_add(64)?).ok()?;
     let center_z = i32::try_from(origin_z.checked_add(64)?).ok()?;
     let biome = match terrain.biome_at(center_x, center_z) {
-        TerrainBiome::Plains => VillageBiome::Plains,
-        TerrainBiome::Forest => VillageBiome::Taiga,
+        TerrainBiome::Plains | TerrainBiome::Savanna => VillageBiome::Plains,
+        TerrainBiome::Forest | TerrainBiome::Taiga => VillageBiome::Taiga,
         TerrainBiome::Desert => VillageBiome::Desert,
     };
     plan_village_region(
