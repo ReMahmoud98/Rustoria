@@ -116,3 +116,15 @@ Start Batch A. The current mainline has deterministic structure planning and 12 
 - [x] Added regression tests for deterministic terrain planning, extreme region rejection, negative chunk coordinates, stable chunk ownership, duplicate coordinate prevention, and invalid plan bounds.
 - [ ] Runtime generation is deliberately not enabled by this increment. A persistent, versioned structure-region completion/ownership ledger, overlap arbitration with village regions, player-edit conflict policy, and bounded resident-chunk scheduler must land before normal play automatically stamps structures.
 - [ ] CI for the final implementation head is pending. Earlier runs exposed and corrected formatting and Clippy findings; those failed runs are not validation of the final head.
+
+
+## Implementation progress — persistent runtime integration
+
+- [x] Expanded the bounded structure ledger to 512 region records; the serialized ledger remains capped and checksummed.
+- [x] Added session bundle V5 with a separate structure-ledger payload. V1–V4 readers remain supported; older saves restore an empty structure ledger.
+- [x] Connected ledger restore/save to both stable-key and content-key GameSession load/snapshot paths.
+- [x] Added GameSession APIs for pending chunk stamps, transactional chunk application, completion queries, and rejected-region persistence.
+- [x] Connected NativeTerrainSession to terrain-derived structure plans with village-region precedence.
+- [x] Added resident-chunk-only scheduling, capped at two chunk stamps per gameplay frame. Missing chunks remain pending; no neighboring chunks are force-loaded.
+- [x] Added obstruction preflight for foundation, walls, roof, windows, doorways, and interior clearance. Player-built blocks are preserved; a blocked region is rejected and recorded.
+- [ ] Final consolidated CI for the current mainline head is still pending. APK packaging, emulator GLES execution, and physical-device acceptance remain separate gates.
