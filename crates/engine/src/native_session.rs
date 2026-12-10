@@ -1918,6 +1918,31 @@ mod tests {
     }
 
     #[test]
+    fn native_session_exposes_authoritative_projectile_render_snapshots() {
+        let mut native = NativeTerrainSession::new(43);
+        let projectile = ContentKey::new("rustoria:arrow").unwrap();
+        native
+            .gameplay
+            .session_mut()
+            .spawn_projectile(
+                &native.content.entities,
+                &projectile,
+                Vec3::new(1.0, 2.0, 3.0),
+                Vec3::new(0.0, 0.0, 6.0),
+                None,
+            )
+            .unwrap();
+
+        let snapshots = native.projectile_render_snapshots();
+        assert_eq!(snapshots.len(), 1);
+        assert_eq!(snapshots[0].id.0, 1);
+        assert_eq!(snapshots[0].kind, rustoria_content_registry::ProjectileKind::Arrow);
+        assert_eq!(snapshots[0].position, Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(snapshots[0].velocity, Vec3::new(0.0, 0.0, 6.0));
+        assert_eq!(snapshots[0].owner, None);
+    }
+
+    #[test]
     fn dropped_item_render_snapshot_is_bounded_stable_and_little_endian() {
         let mut native = NativeTerrainSession::new(41);
         let item = ContentKey::new("rustoria:stick").unwrap();
