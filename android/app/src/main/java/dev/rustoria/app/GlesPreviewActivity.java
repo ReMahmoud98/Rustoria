@@ -51,6 +51,7 @@ public final class GlesPreviewActivity extends Activity {
     private TextView itemBrowserStatus;
     private LinearLayout villagerPanel;
     private TextView villagerPanelStatus;
+    private TextView villagerQuestObjective;
     private int itemBrowserCategory;
     private int itemBrowserOffset;
     private int itemBrowserTotal;
@@ -715,25 +716,25 @@ public final class GlesPreviewActivity extends Activity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setGravity(Gravity.CENTER);
-        addVillagerAction(actions, target, "Talk", 0);
-        addVillagerAction(actions, target, "Follow", 4);
-        addVillagerAction(actions, target, "Stay", 5);
-        addVillagerAction(actions, target, "Directions", 13);
+        addVillagerAction(actions, target, NativeTerrainBridge.HUD_STATIC_LABELS[17], 0);
+        addVillagerAction(actions, target, NativeTerrainBridge.HUD_STATIC_LABELS[18], 4);
+        addVillagerAction(actions, target, NativeTerrainBridge.HUD_STATIC_LABELS[19], 5);
+        addVillagerAction(actions, target, NativeTerrainBridge.HUD_STATIC_LABELS[20], 13);
         villagerPanel.addView(actions);
 
-        TextView questObjective = new TextView(this);
-        questObjective.setText("Delivery quest: bring 3 logs · reward: 2 bread");
-        questObjective.setTextColor(NativeTerrainBridge.HUD_COLOR_STATUS_TEXT);
-        questObjective.setTextSize(NativeTerrainBridge.HUD_TEXT_SMALL_SP);
-        questObjective.setPadding(0, dp(8), 0, dp(4));
-        villagerPanel.addView(questObjective);
+        villagerQuestObjective = new TextView(this);
+        villagerQuestObjective.setText(NativeTerrainBridge.HUD_STATIC_LABELS[24]);
+        villagerQuestObjective.setTextColor(NativeTerrainBridge.HUD_COLOR_STATUS_TEXT);
+        villagerQuestObjective.setTextSize(NativeTerrainBridge.HUD_TEXT_SMALL_SP);
+        villagerQuestObjective.setPadding(0, dp(8), 0, dp(4));
+        villagerPanel.addView(villagerQuestObjective);
 
         LinearLayout questActions = new LinearLayout(this);
         questActions.setOrientation(LinearLayout.HORIZONTAL);
         questActions.setGravity(Gravity.CENTER);
-        addVillagerQuestAction(questActions, target, "Offer", 0);
-        addVillagerQuestAction(questActions, target, "Accept", 1);
-        addVillagerQuestAction(questActions, target, "Deliver", 2);
+        addVillagerQuestAction(questActions, target, NativeTerrainBridge.HUD_STATIC_LABELS[21], 0);
+        addVillagerQuestAction(questActions, target, NativeTerrainBridge.HUD_STATIC_LABELS[22], 1);
+        addVillagerQuestAction(questActions, target, NativeTerrainBridge.HUD_STATIC_LABELS[23], 2);
         villagerPanel.addView(questActions);
         villagerPanel.setVisibility(View.GONE);
 
@@ -794,63 +795,11 @@ public final class GlesPreviewActivity extends Activity {
                 villagerPanelStatus.setText("Villager data is unavailable.");
                 return;
             }
-            int profession = villagerField(fields, 2);
-            int activity = villagerField(fields, 3);
-            int relationship = villagerField(fields, 4);
-            int interactions = villagerField(fields, 5);
-            int questAccepted = villagerField(fields, 6);
-            int marriage = villagerField(fields, 7);
-            String quest = questAccepted == 1 ? "Accepted"
-                    : activity == 5 ? "Available" : "None";
-            String marriageLabel = marriage == 2 ? "Married"
-                    : marriage == 1 ? "Proposal pending" : "Single";
-            villagerPanelStatus.setText("Villager #" + fields[1] + " · "
-                    + villagerProfessionLabel(profession) + "\n"
-                    + villagerActivityLabel(activity) + " · Relationship "
-                    + relationship + "/100\nInteractions: " + interactions
-                    + " · Quest: " + quest + "\n" + marriageLabel);
+            villagerPanelStatus.setText("Villager #" + fields[1] + " · " + fields[2]
+                    + "\\n" + fields[3] + " · Relationship " + fields[4] + "/100"
+                    + "\\nInteractions: " + fields[5] + " · Quest: " + fields[6]
+                    + "\\n" + fields[7]);
         });
-    }
-
-    private static int villagerField(String[] fields, int index) {
-        try {
-            return Integer.parseInt(fields[index]);
-        } catch (NumberFormatException | IndexOutOfBoundsException invalid) {
-            return -1;
-        }
-    }
-
-    private static String villagerProfessionLabel(int profession) {
-        switch (profession) {
-            case 1: return "Farmer";
-            case 2: return "Fisher";
-            case 3: return "Shepherd";
-            case 4: return "Fletcher";
-            case 5: return "Librarian";
-            case 6: return "Cartographer";
-            case 7: return "Cleric";
-            case 8: return "Armorer";
-            case 9: return "Weaponsmith";
-            case 10: return "Toolsmith";
-            case 11: return "Butcher";
-            case 12: return "Leatherworker";
-            case 13: return "Mason";
-            default: return "Villager";
-        }
-    }
-
-    private static String villagerActivityLabel(int activity) {
-        switch (activity) {
-            case 1: return "Following you";
-            case 2: return "Staying at home";
-            case 3: return "Working";
-            case 4: return "Trading";
-            case 5: return "Quest available";
-            case 6: return "Quest accepted";
-            case 7: return "Gathering";
-            case 8: return "Defending";
-            default: return "Idle";
-        }
     }
 
     private void refreshItemBrowser() {
