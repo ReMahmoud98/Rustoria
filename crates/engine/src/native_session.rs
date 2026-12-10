@@ -2107,9 +2107,7 @@ mod tests {
         let rows = session.item_browser_page_rows("IRON", 1, 0, 1);
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0], "META|1|0|1");
-        assert!(rows[1].starts_with(
-            "ITEM|rustoria:iron_ore|rustoria:block_iron_ore|blocks|64|"
-        ));
+        assert!(rows[1].starts_with("ITEM|rustoria:iron_ore|rustoria:block_iron_ore|blocks|64|"));
 
         let invalid_category = session.item_browser_page_rows("", 9, 0, 16);
         assert_eq!(invalid_category, vec!["META|0|0|0"]);
