@@ -166,6 +166,21 @@ pub fn plan_structure_region_from_terrain(
     )
 }
 
+/// Applies deterministic settlement precedence: a region selected for a
+/// village is reserved for that village and cannot also host a structure.
+pub fn plan_structure_region_with_village_precedence(
+    registry: &AdventureRegistry,
+    villages: &VillageRegistry,
+    terrain: &TerrainGenerator,
+    region_x: i64,
+    region_z: i64,
+) -> Option<StructurePlacement> {
+    if plan_village_region_from_terrain(villages, terrain, region_x, region_z).is_some() {
+        return None;
+    }
+    plan_structure_region_from_terrain(registry, terrain, region_x, region_z)
+}
+
 fn environment_tag(environment: StructureEnvironment) -> u64 {
     match environment {
         StructureEnvironment::Surface => 1,
