@@ -87,8 +87,8 @@ impl EntityAiDefinition {
             (EntityClass::Neutral, SpawnGroup::Monster) => 200,
             _ => 0,
         };
-        let (notice_distance, flee_distance, attack_distance, attack_cooldown_seconds) =
-            match class {
+        let (notice_distance, flee_distance, attack_distance, attack_cooldown_seconds) = match class
+        {
                 EntityClass::Hostile => (14.0, 0.0, 1.25, 1.0),
                 EntityClass::Boss => (18.0, 0.0, 2.5, 1.5),
                 EntityClass::Neutral => (10.0, 5.0, 1.25, 1.25),
