@@ -342,10 +342,16 @@ pub struct VillageStampReport {
 /// Stamps a deterministic low-poly village shell into already-loaded chunks.
 /// All target blocks are preflighted before the first edit; edit failures roll
 /// back prior changes in reverse order.
-pub fn stamp_village_plan(
-    world: &mut impl GameplayWorldAccess,
+/// Produces only the edits belonging to one chunk of a deterministic village.
+///
+/// This bounded feed lets a streaming owner stage/stamp a region incrementally;
+/// it does not require all 64 region chunks to be resident at once. The caller
+/// persists completion per region/chunk before spawning the village population.
+pub fn village_plan_chunk_edits(
     plan: &VillagePlacementPlan,
-) -> Result<VillageStampReport, VillageStampError> {
+    position: ChunkPosition,
+) -> Result<Vec<(i32, usize, i32, Block)>, VillageStampError> {
+
     if plan.buildings.is_empty()
         || plan.villagers.is_empty()
         || plan.villagers.len() > 64
@@ -434,29 +440,44 @@ pub fn stamp_village_plan(
     }
     push_village_edit(&mut edits, gather_x, ground + 1, gather_z, Block::AIR)?;
 
-    if edits.len() > MAX_VILLAGE_STAMP_EDITS {
+
+    let mut chunk_edits = Vec::new();
+    for ((x, y, z), block) in edits {
+        if ChunkPosition::from_block(x, z) == position {
+            chunk_edits.push((x, y, z, block));
+        }
+    }
+    Ok(chunk_edits)
+}
+
+/// Stamps a deterministic low-poly village shell into already-loaded chunks.
+/// All target blocks are preflighted before the first edit; edit failures roll
+/// back prior changes in reverse order.
+pub fn stamp_village_plan(
+    world: &mut impl GameplayWorldAccess,
+    plan: &VillagePlacementPlan,
+) -> Result<VillageStampReport, VillageStampError> {
+    let mut edits = BTreeMap::new();
+    for position in village_plan_chunk_positions(plan).ok_or(VillageStampError::InvalidPlan)? {
+        for (x, y, z, block) in village_plan_chunk_edits(plan, position)? {
+            edits.insert((x, y, z), block);
+        }
+    }
+    if edits.is_empty() || edits.len() > MAX_VILLAGE_STAMP_EDITS {
         return Err(VillageStampError::TooManyEdits);
     }
     let mut prepared = Vec::with_capacity(edits.len());
     for ((x, y, z), block) in edits {
-        let previous =
-            world
-                .world()
-                .get_block(x, y, z)
-                .ok_or_else(|| VillageStampError::MissingChunk {
-                    position: ChunkPosition {
-                        x: x.div_euclid(CHUNK_WIDTH as i32),
-                        z: z.div_euclid(CHUNK_WIDTH as i32),
-                    },
-                })?;
-        // A retry after interruption is safe: blocks already matching this
-        // plan are accepted, while conflicting non-air blocks still obstruct it.
+        let previous = world.world().get_block(x, y, z).ok_or_else(|| {
+            VillageStampError::MissingChunk {
+                position: ChunkPosition::from_block(x, z),
+            }
+        })?;
         if y > plan.ground_y as usize && !previous.is_air() && previous != block {
             return Err(VillageStampError::SiteObstructed);
         }
         prepared.push((x, y, z, block, previous));
     }
-
     let mut applied = Vec::with_capacity(prepared.len());
     let mut report = VillageStampReport {
         building_count: plan.buildings.len(),
