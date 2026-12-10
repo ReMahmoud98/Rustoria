@@ -1632,7 +1632,8 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Rejects non-finite origins/radii and negative radii; ignores non-finite computed distances and enforces the inclusive interaction radius.
 - [x] Uses distance ordering with stable entity-ID tie-breaking; added regression coverage for nearest selection, out-of-range rejection, and invalid radius rejection.
 - [x] Forwarded the target query through `NativeTerrainSession` and JNI, then exposed it through the existing synchronized Android bridge.
-- [ ] Add the Rust-described villager interaction panel and wire quest/marriage/interact actions to the authoritative session.
+- [x] Added the Rust-backed nearby-villager panel and wired Talk, Follow, Stay, and Ask Directions through the existing authoritative JNI/session path; the target is revalidated within 4 blocks before every action.
+- [ ] Add player-facing objective-backed quest and marriage actions after their complete progression/reward rules are implemented.
 - [ ] Add objective/item/reward-backed quest definitions and atomic inventory completion before marking quest actions as a complete gameplay loop.
 - Implementation commit: `93e929418b713a3a61e01c9938b32b671348c90d`.
 - Validation is deferred to the end of Batch A; this code change has not yet been compiled or tested in CI.
@@ -1676,3 +1677,15 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - Confirmed remaining product gaps rather than treating source stubs/bridges as completed gameplay: villager interaction panel and objective/item/reward-backed quests; full archetype AI/combat integration; projectile action/persistence/visual integration; authored and persistent structures; lighting/water/material polish; launcher lifecycle completeness; and real-device acceptance.
 - The Java GLES activity still contains Android-native gameplay view construction and rendering-loop orchestration. This remains a documented Rust-only migration gap; do not claim the full Rust-only architecture gate is complete.
 - The JNI and GLES FFI modules necessarily contain unsafe boundary operations; those are platform-boundary code and require continued ownership/lifetime review. No new unsafe gameplay logic was introduced in this batch.
+
+
+## Nearby villager interaction panel — 2026-12-10
+
+- [x] Added an in-game Villager entry point and compact interaction panel to the existing GLES activity.
+- [x] Panel resolves the nearest registered villager within 4 world blocks using the authoritative Rust player position and displays Rust-owned profession, activity, relationship, interaction count, quest, and marriage state.
+- [x] Wired Talk, Follow, Stay, and Ask Directions to existing Rust interaction IDs through the synchronized native bridge; Java is limited to view construction, presentation mapping, and event forwarding.
+- [x] Revalidates that the selected villager remains the nearest registered target within the interaction radius before every action, preventing stale-panel interactions after the player moves away.
+- [x] Android source/JVM checks, Rust format/check/Clippy/tests, ARMv7 and x86_64 builds, and JNI/ELF export verification passed on commit `af00af3e9d4edbe7c1366cd392941a6fad636bd6` in CI run [48519757797](https://github.com/ReMahmoud98/Rustoria/actions/runs/48519757797).
+- [ ] Quest objective/item/reward loop remains incomplete; the panel reports quest state but intentionally does not expose a fake completion button.
+- [ ] Marriage proposal/acceptance UI remains open; existing Rust APIs are not presented as a complete player-facing flow.
+- APK packaging and real-device GLES acceptance remain unverified because the smoke APK job is skipped by workflow policy.
