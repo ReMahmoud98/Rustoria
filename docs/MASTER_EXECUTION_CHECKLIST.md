@@ -2025,3 +2025,5 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [ ] Flowing-fluid simulation, alpha-blended water rendering, underwater effects/audio, water items, and physical-device validation remain open.
 
 - [x] Unified the legacy registered-natural-spawn entry point with the registry-weighted spawn policy; added a compatibility-path regression test so archetype AI light/distance/weight rules cannot diverge between APIs.
+
+- [x] Consolidated CI passed on `013f85f2dc1faea25da467519ba4e6bdce496231` (run 48598046362): formatting, workspace check, Clippy, Rust tests, Android JVM tests, and ARMv7/x86_64 native ABI builds. APK smoke packaging was skipped by workflow configuration.

@@ -111,3 +111,9 @@ This is the active execution list for the existing `main` line. It supplements t
 - [x] The legacy registered-natural-spawn API now forwards to the existing registry-weighted API instead of duplicating fixed distance/light/probability rules.
 - [x] Added a regression assertion that the compatibility API respects a registered archetype with a 1000-permille spawn weight.
 - [ ] Caller migration and the actual chunk/biome/time/light spawn scheduler remain open.
+
+
+## Consolidated validation — water movement and entity spawn policy batch
+
+- [x] Consolidated CI passed on `013f85f2dc1faea25da467519ba4e6bdce496231` (run 48598046362): formatting, workspace check, Clippy, Rust tests, Android JVM tests, and ARMv7/x86_64 native ABI builds. APK smoke packaging was skipped by workflow configuration.
+- [ ] APK install/launch/gameplay/save/reopen and visual water acceptance on emulator/physical Android hardware remain unverified.

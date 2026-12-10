@@ -804,3 +804,9 @@ The latest validation checkpoint passed Rust formatting, workspace checking, Cli
 - The compatibility `try_spawn_registered_natural` entry point now delegates to `try_spawn_natural_registered`, eliminating its duplicated fixed light/distance/25%-roll logic. Registered archetypes use their own AI spawn distances, light interval, hostility/difficulty gates, and permille weight through one policy implementation.
 - Added regression coverage for the compatibility call shape with a guaranteed registered spawn weight.
 - This does not yet add an automatic chunk/biome/time/light scheduler; no claim of automatic natural spawning is made.
+
+
+## Consolidated CI — 2026-12-10
+
+- [x] Consolidated CI passed on `013f85f2dc1faea25da467519ba4e6bdce496231` (run 48598046362): formatting, workspace check, Clippy, Rust tests, Android JVM tests, and ARMv7/x86_64 native ABI builds. APK smoke packaging was skipped by workflow configuration.
+The CI workflow skipped Android smoke APK packaging; therefore this result does not establish on-device rendering or gameplay acceptance.
