@@ -1516,14 +1516,21 @@ mod tests {
         let content = crate::BaseGameContent::new();
         let log = key("rustoria:log");
         let mut inventory = ContentInventory::new();
-        inventory.insert_registered(log.clone(), 2, &content.items).unwrap();
-        inventory.insert_registered(log.clone(), 3, &content.items).unwrap();
+        inventory
+            .insert_registered(log.clone(), 2, &content.items)
+            .unwrap();
+        inventory
+            .insert_registered(log.clone(), 3, &content.items)
+            .unwrap();
 
         assert_eq!(inventory.item_count(&log), 5);
         inventory.consume_item(&log, 4).unwrap();
         assert_eq!(inventory.item_count(&log), 1);
         let before = inventory.snapshot_slots();
-        assert_eq!(inventory.consume_item(&log, 2), Err(ItemRegistryError::EmptySlot));
+        assert_eq!(
+            inventory.consume_item(&log, 2),
+            Err(ItemRegistryError::EmptySlot)
+        );
         assert_eq!(inventory.snapshot_slots(), before);
     }
 
