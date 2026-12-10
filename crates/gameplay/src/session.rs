@@ -2877,6 +2877,77 @@ mod tests {
     }
 
     #[test]
+    fn completed_villager_delivery_quest_survives_entity_and_villager_restore() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let registry = rustoria_content_registry::villages::base_game_village_registry();
+        let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        game.activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        let id = game
+            .spawn_entity(EntityKind::Villager, Vec3::new(2.0, 1.0, 2.0))
+            .unwrap();
+        game.register_villager(
+            &registry,
+            id,
+            Profession::Farmer,
+            VillagerHome {
+                home: Vec3::new(2.0, 1.0, 2.0),
+                workstation: Vec3::new(3.0, 1.0, 3.0),
+                gathering_point: Vec3::new(4.0, 1.0, 4.0),
+            },
+        )
+        .unwrap();
+
+        let log = ContentKey::new("rustoria:log").unwrap();
+        let bread = ContentKey::new("rustoria:bread").unwrap();
+        game.content_inventory_mut()
+            .unwrap()
+            .insert_registered(log.clone(), 3, &content.items)
+            .unwrap();
+        game.offer_villager_quest(id).unwrap();
+        game.interact_villager(&registry, id, InteractionKind::AcceptQuest, false)
+            .unwrap();
+        game.complete_villager_quest(id, &content.items).unwrap();
+
+        let entity_state = game.encode_entity_state().unwrap();
+        let villager_state = game.encode_villager_state().unwrap();
+        let saved_inventory = game.content_inventory().unwrap().clone();
+
+        let mut restored = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
+        restored
+            .activate_content_inventory(&content.blocks, &content.items)
+            .unwrap();
+        restored.restore_entity_state(&entity_state).unwrap();
+        restored
+            .restore_villager_state(&villager_state, &registry)
+            .unwrap();
+        restored.restore_content_inventory(saved_inventory);
+        assert!(!restored.villager_interaction_state(id).unwrap().3);
+        assert_eq!(restored.content_inventory().unwrap().item_count(&log), 0);
+        assert_eq!(restored.content_inventory().unwrap().item_count(&bread), 2);
+
+        // Even if the player later acquires more logs, a restored completed quest
+        // cannot consume them or issue the reward a second time.
+        restored
+            .content_inventory_mut()
+            .unwrap()
+            .insert_registered(log.clone(), 3, &content.items)
+            .unwrap();
+        let before_duplicate_attempt = restored.content_inventory().unwrap().clone();
+        assert!(restored
+            .complete_villager_quest(id, &content.items)
+            .is_err());
+        assert_eq!(
+            restored.content_inventory().unwrap(),
+            &before_duplicate_attempt
+        );
+        assert_eq!(
+            restored.content_inventory().unwrap().item_count(&bread),
+            2
+        );
+    }
+
+    #[test]
     fn villager_delivery_quest_keeps_inventory_and_state_when_items_are_missing() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let registry = rustoria_content_registry::villages::base_game_village_registry();
