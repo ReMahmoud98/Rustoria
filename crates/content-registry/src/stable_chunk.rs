@@ -8,12 +8,13 @@
 
 use crate::{BlockRegistry, ContentKey, LEGACY_EXTERNAL_BLOCK_ID_START, MAX_CONTENT_KEY_LENGTH};
 use rustoria_world::{
-    Block, Chunk, ChunkPosition, SnapshotBuildError, World, WorldMetadata, WorldSnapshot,
-    CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH, MAX_SNAPSHOT_CHUNKS, MAX_SNAPSHOT_TOTAL_CHUNK_BYTES,
+    Block, Chunk, ChunkLighting, ChunkPosition, PackedLightArray, SnapshotBuildError, World, WorldMetadata, WorldSnapshot,
+    CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH, MAX_SNAPSHOT_CHUNKS, MAX_SNAPSHOT_TOTAL_CHUNK_BYTES, PACKED_LIGHT_BYTES,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const STABLE_CHUNK_VERSION: u16 = 1;
+pub const STABLE_CHUNK_VERSION: u16 = 2;
+pub const PREVIOUS_STABLE_CHUNK_VERSION: u16 = 1;
 pub const MAX_STABLE_WORLD_SNAPSHOT_CHUNK_BYTES: usize = MAX_SNAPSHOT_TOTAL_CHUNK_BYTES;
 pub const STABLE_CHUNK_BLOCK_COUNT: usize = CHUNK_WIDTH * CHUNK_HEIGHT * CHUNK_DEPTH;
 const MAGIC: &[u8; 4] = b"RSCK";
@@ -203,6 +204,9 @@ fn encode_stable_chunk_with(
         }
     }
 
+    bytes.extend_from_slice(chunk.lighting().sky().as_bytes());
+    bytes.extend_from_slice(chunk.lighting().block().as_bytes());
+
     let checksum = checksum32(&bytes);
     bytes.extend_from_slice(&checksum.to_le_bytes());
     if bytes.len() > MAX_STABLE_CHUNK_SIZE {
@@ -227,7 +231,7 @@ pub fn decode_stable_chunk(
         return Err(StableChunkError::InvalidMagic);
     }
     let version = u16::from_le_bytes([bytes[4], bytes[5]]);
-    if version != STABLE_CHUNK_VERSION {
+    if version != STABLE_CHUNK_VERSION && version != PREVIOUS_STABLE_CHUNK_VERSION {
         return Err(StableChunkError::UnsupportedVersion);
     }
 
@@ -297,12 +301,14 @@ pub fn decode_stable_chunk(
     let expected_indices_size = block_count
         .checked_mul(2)
         .ok_or(StableChunkError::InvalidLength)?;
-    if cursor.checked_add(expected_indices_size) != Some(payload_end) {
+    let light_bytes = if version == STABLE_CHUNK_VERSION { PACKED_LIGHT_BYTES * 2 } else { 0 };
+    if cursor.checked_add(expected_indices_size).and_then(|end| end.checked_add(light_bytes)) != Some(payload_end) {
         return Err(StableChunkError::InvalidLength);
     }
 
     let mut blocks = Vec::with_capacity(STABLE_CHUNK_BLOCK_COUNT);
-    for pair in bytes[cursor..payload_end].chunks_exact(2) {
+    let indices_end = cursor + expected_indices_size;
+    for pair in bytes[cursor..indices_end].chunks_exact(2) {
         let index = u16::from_le_bytes([pair[0], pair[1]]) as usize;
         let key = dictionary
             .get(index)
@@ -313,7 +319,18 @@ pub fn decode_stable_chunk(
         blocks.push(definition.runtime_id);
     }
 
-    Chunk::from_blocks(position, blocks).ok_or(StableChunkError::InvalidBlockCount)
+    let lighting = if version == STABLE_CHUNK_VERSION {
+        let sky_end = indices_end + PACKED_LIGHT_BYTES;
+        let sky = PackedLightArray::from_bytes(bytes[indices_end..sky_end].to_vec())
+            .map_err(|_| StableChunkError::InvalidLength)?;
+        let block = PackedLightArray::from_bytes(bytes[sky_end..payload_end].to_vec())
+            .map_err(|_| StableChunkError::InvalidLength)?;
+        ChunkLighting::from_channels(sky, block)
+    } else {
+        ChunkLighting::default()
+    };
+    Chunk::from_blocks_with_lighting(position, blocks, lighting)
+        .ok_or(StableChunkError::InvalidBlockCount)
 }
 
 fn checksum32(bytes: &[u8]) -> u32 {
