@@ -1240,15 +1240,22 @@ mod village_plan_tests {
     fn village_regions_take_deterministic_precedence_over_structures() {
         let adventure = rustoria_content_registry::base_game_adventure_registry();
         let villages = base_game_village_registry();
-        let terrain =
-            TerrainGenerator::with_config(0x51_77_1E, rustoria_world::TerrainConfig::default())
-                .unwrap();
-        let reserved = (-8_i64..=8)
-            .flat_map(|x| (-8_i64..=8).map(move |z| (x, z)))
-            .find(|(x, z)| plan_village_region_from_terrain(&villages, &terrain, *x, *z).is_some())
-            .expect("sample region set contains a valid village site");
+        let terrain = TerrainGenerator::with_config(
+            0x00C0_FFEE,
+            rustoria_world::TerrainConfig {
+                base_height: 64,
+                amplitude: 0,
+                cell_size: 24,
+            },
+        )
+        .unwrap();
+        let region = (-2, 5);
+        assert!(plan_village_region_from_terrain(
+            &villages, &terrain, region.0, region.1
+        )
+        .is_some());
         assert!(plan_structure_region_with_village_precedence(
-            &adventure, &villages, &terrain, reserved.0, reserved.1,
+            &adventure, &villages, &terrain, region.0, region.1,
         )
         .is_none());
     }
