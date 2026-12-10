@@ -1417,3 +1417,33 @@ Execution policy: accumulate related source changes before launching the consoli
 - [x] Android ARMv7 and x86_64 native builds passed, including JNI/ELF export verification.
 - [ ] Android smoke APK packaging was skipped by the workflow; emulator GLES execution and physical-device acceptance remain unverified.
 
+
+
+## Current continuation batch — mainline recovery and renderer/UI migration (2026-12-10)
+
+### Baseline recovery
+- [x] Re-read the live `main` head; the supplied checkpoint `55fd98d` is an ancestor, not the current branch head.
+- [x] Confirmed latest tree contains 181 tracked paths and the existing renderer, gameplay, UI-presentation, inventory, crafting, controls, and content-registry systems.
+- [x] Inspected CI run `48502702963`: formatting, workspace check, Clippy, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF checks passed; one asynchronous mesh-reuse test failed.
+- [x] Hardened the failing test's wait condition with a bounded two-second deadline and scheduler-friendly sleep instead of a fixed yield-only iteration count. This is a test-stability change, not a claim that CI is fixed.
+- [ ] Re-run the consolidated CI after the next coherent source batch and confirm the mesh-reuse test is stable.
+
+### Next implementation batch — renderer contract and player UI policy
+- [ ] Audit actual remaining Java GLES calls against `crates/renderer/src/gles.rs`; retain only context-bound calls that cannot safely cross the Android EGL thread boundary.
+- [ ] Complete Rust-owned shader/program configuration descriptors (shader kind, attribute/uniform contract, fixed locations, and validation); keep Android limited to EGL context lifecycle and JNI forwarding.
+- [ ] Move remaining target-outline draw parameters and HUD geometry/style constants into the existing Rust renderer/UI policy modules; do not create duplicate layout registries.
+- [ ] Extend `crates/engine/src/ui_presentation.rs` with bounded declarative descriptors for inventory, crafting, pause/settings, and item-browser panels; keep Android view construction as a platform adapter.
+- [ ] Route touch action IDs, gesture thresholds, pointer limits, and control-state transitions through the existing `crates/gameplay/src/controls.rs` API; Java should only collect MotionEvent data and forward it.
+- [ ] Add Rust tests for descriptor bounds, stable IDs, invalid input rejection, panel visibility transitions, and touch cancellation/multi-pointer edge cases.
+- [ ] Update JNI ABI symbol checks only for genuinely new bridge functions; avoid redundant wrappers for data already exposed.
+- [ ] Update renderer ownership and mainline audit docs with exact ownership after implementation.
+
+### Subsequent large batches
+- [ ] Complete world-generation integration: deterministic caves/ores/structures, chunk-scoped stamping, persistent region scheduling, and retry-safe generation.
+- [ ] Expand built-in entities/creatures/AI/combat/projectile collision and persistence using existing entity/session registries.
+- [ ] Expand registered blocks/items/recipes/farming/containers/survival without replacing the stable content keys or save codecs.
+- [ ] Complete material atlas upload, per-face textures, lighting, transparency/cutout, and water rendering within existing GPU budgets.
+- [ ] Finish world create/open/resume/recovery and connect save worker lifecycle to the Android product flow.
+- [ ] Run consolidated CI, opt-in APK/emulator workflow, and separately documented physical ARMv7 acceptance.
+
+Execution cadence: implement the whole renderer/UI policy batch before running the comprehensive validation matrix. Do not mark any item complete until its Rust-to-Android integration and tests are present.
