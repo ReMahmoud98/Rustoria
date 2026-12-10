@@ -157,5 +157,6 @@ Verified next gaps to address in Batch B:
 - [x] Mapped Savanna/Taiga to existing built-in structure and village palettes so new enum variants remain supported by current world-generation planning.
 - [x] Extended world metadata validation and round-trip coverage to terrain versions 4, 5, and 6 without changing the metadata record layout.
 - [x] Added deterministic distribution and legacy-v5 policy regression tests.
-- [ ] Consolidated CI for the current implementation head is pending. Android emulator/device validation has not been performed.
+- [x] CI run [48577158848](https://github.com/ReMahmoud98/Rustoria/actions/runs/48577158848) passed on code commit `edc6f67c6f3f5d3ee5d074df480eb539d726860b`: formatting, workspace check, Clippy, 687 Rust tests, Android JVM tests, ARMv7/x86_64 native ABI builds, and JNI/ELF checks.
+- [ ] APK packaging was skipped by workflow policy. Android emulator/device validation has not been performed.
 - [ ] New leaf/log species, snow/ice and biome-specific ground materials, ore/material progression, water bodies, and shore transitions remain later Batch B increments.
