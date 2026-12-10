@@ -715,3 +715,11 @@ Added a bounded, checksummed RVSP v1 presentation contract for registered villag
 - [ ] Per-species behavior trees, ranged attacks, target selection among players/villagers/creatures, biome/time spawn tables, and device acceptance remain follow-up work.
 - [ ] Validate the accumulated projectile and AI batches together; no CI result is claimed before the new head completes all jobs.
 
+
+
+## Projectile action and registry-driven creature AI validation — 2026-12-10
+
+- Code commit dc3689164941e6c5ad532e75ffaaae247f3e5a6e includes the Rust-owned throwable HUD action, selected-item projectile firing, bounded atlas-backed projectile presentation records, registry-driven creature AI profiles, registered natural-spawn policy, and content fingerprint schema 13.
+- CI run [48545508555](https://github.com/ReMahmoud98/Rustoria/actions/runs/48545508555) passed Rust formatting, workspace check, Clippy, Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export verification.
+- APK packaging was skipped; no emulator GLES execution or physical-device visual acceptance is claimed.
+- Remaining gameplay work includes call-site migration to registry-aware natural spawning, species-specific AI/ranged attacks, projectile velocity-oriented geometry, collision/impact effects, audio, and cooldown tuning.
