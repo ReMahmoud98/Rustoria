@@ -735,10 +735,9 @@ impl NativeTerrainSession {
                 bytes.extend_from_slice(&coordinate.to_le_bytes());
             }
             bytes.extend_from_slice(&0_u32.to_le_bytes());
-            let horizontal_speed =
-                (projectile.velocity.x * projectile.velocity.x
-                    + projectile.velocity.z * projectile.velocity.z)
-                    .sqrt();
+            let horizontal_speed = (projectile.velocity.x * projectile.velocity.x
+                + projectile.velocity.z * projectile.velocity.z)
+                .sqrt();
             let yaw = projectile.velocity.x.atan2(projectile.velocity.z);
             let pitch = projectile.velocity.y.atan2(horizontal_speed);
             bytes.extend_from_slice(&yaw.to_le_bytes());
@@ -2177,8 +2176,14 @@ mod tests {
         });
         assert_eq!(position, [1.25, 2.5, -3.75]);
         assert_eq!(u32::from_le_bytes(snapshot[24..28].try_into().unwrap()), 0);
-        assert_eq!(f32::from_le_bytes(snapshot[28..32].try_into().unwrap()), 0.0);
-        assert_eq!(f32::from_le_bytes(snapshot[32..36].try_into().unwrap()), 0.0);
+        assert_eq!(
+            f32::from_le_bytes(snapshot[28..32].try_into().unwrap()),
+            0.0
+        );
+        assert_eq!(
+            f32::from_le_bytes(snapshot[32..36].try_into().unwrap()),
+            0.0
+        );
     }
 
     #[test]
