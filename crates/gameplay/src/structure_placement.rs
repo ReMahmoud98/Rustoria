@@ -1529,10 +1529,6 @@ mod village_plan_tests {
                 region_z: 0,
             };
             let doors = [(8, 4), (12, 8), (8, 12), (4, 8)];
-            for (x, z) in doors {
-                world.edit_block(x, 66, z, Block::STONE).unwrap();
-                world.edit_block(x, 67, z, Block::STONE).unwrap();
-            }
             stamp_structure(&mut world, &placement).unwrap();
             let (door_x, door_z) = doors[usize::from(rotation)];
             assert_eq!(
@@ -1543,6 +1539,12 @@ mod village_plan_tests {
                 world.world().get_block(door_x, 67, door_z),
                 Some(Block::AIR)
             );
+            for (index, (other_x, other_z)) in doors.iter().copied().enumerate() {
+                if index != usize::from(rotation) {
+                    assert_eq!(world.world().get_block(other_x, 66, other_z), Some(Block::STONE));
+                    assert_eq!(world.world().get_block(other_x, 67, other_z), Some(Block::STONE));
+                }
+            }
         }
     }
 
