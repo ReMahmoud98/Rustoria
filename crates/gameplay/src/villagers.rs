@@ -1367,7 +1367,7 @@ mod tests {
         );
 
         let bytes = manager.encode_save().unwrap();
-        let restored = VillagerManager::decode_save(&bytes, &entities, &registry).unwrap();
+        let mut restored = VillagerManager::decode_save(&bytes, &entities, &registry).unwrap();
         assert_eq!(restored.generated_region_count(), 1);
         assert!(restored.has_generated_region(-4, 7));
         assert_eq!(
