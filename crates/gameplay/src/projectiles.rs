@@ -436,16 +436,14 @@ impl ProjectileManager {
                                 );
                                 let (horizontal, vertical) = match p.definition.kind {
                                     rustoria_content_registry::ProjectileKind::Arrow => (2.4, 0.45),
-                                    rustoria_content_registry::ProjectileKind::Snowball => (1.4, 0.3),
+                                    rustoria_content_registry::ProjectileKind::Snowball => {
+                                        (1.4, 0.3)
+                                    },
                                     rustoria_content_registry::ProjectileKind::Egg => (0.8, 0.2),
                                     _ => (1.0, 0.25),
                                 };
-                                let _ = entities.knockback_entity(
-                                    target,
-                                    attacker,
-                                    horizontal,
-                                    vertical,
-                                );
+                                let _ = entities
+                                    .knockback_entity(target, attacker, horizontal, vertical);
                             }
                         }
                         impact = Some(ProjectileImpact::Entity {
