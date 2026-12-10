@@ -288,8 +288,8 @@ mod tests {
         registry
             .register_builtin_block(key.clone(), Block(12), true, true, 0)
             .unwrap();
-        assert_eq!(registry.get(&key).unwrap().runtime_id, Block(10));
-        assert_eq!(registry.key_for(Block(10)), Some(&key));
+        assert_eq!(registry.get(&key).unwrap().runtime_id, Block(12));
+        assert_eq!(registry.key_for(Block(12)), Some(&key));
     }
 
     #[test]
