@@ -7,13 +7,16 @@ const MAGIC: [u8; 4] = *b"RSGS";
 const VERSION_V1: u16 = 1;
 const VERSION_V2: u16 = 2;
 const VERSION_V3: u16 = 3;
+const VERSION_V4: u16 = 4;
 const HEADER_V1: usize = 16;
 const HEADER_V2: usize = 20;
 const HEADER_V3: usize = 24;
+const HEADER_V4: usize = 28;
 const TRAILER: usize = 8;
 pub const MAX_PLAYER_BYTES: usize = 4096;
 pub const MAX_ENTITY_BYTES: usize = 32 + 64 * 40 + 8;
 pub const MAX_DROPPED_ITEM_BYTES: usize = crate::MAX_DROPPED_ITEM_SAVE_BYTES;
+pub const MAX_PROJECTILE_BYTES: usize = crate::MAX_PROJECTILE_SAVE_BYTES;
 
 type DecodedSessionBundle = (Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>, Option<Vec<u8>>);
 
@@ -68,6 +71,94 @@ pub fn encode_session_bundle(
         return Err(EntitySaveError::InvalidLength);
     }
     Ok(bytes)
+}
+
+/// Encodes a v4 envelope including bounded in-flight projectile state.
+pub fn encode_session_bundle_with_projectiles(
+    player: &[u8],
+    entities: &EntityManager,
+    dropped_items: &DroppedItemManager,
+    villagers: &VillagerManager,
+    projectiles: &crate::ProjectileManager,
+) -> Result<Vec<u8>, EntitySaveError> {
+    let legacy = encode_session_bundle(player, entities, dropped_items, villagers)?;
+    let projectile_bytes = projectiles
+        .encode_save()
+        .map_err(map_projectile_error)?;
+    if projectile_bytes.len() > MAX_PROJECTILE_BYTES {
+        return Err(EntitySaveError::InvalidLength);
+    }
+    let player_len = read_u32(&legacy, 8);
+    let entity_len = read_u32(&legacy, 12);
+    let dropped_len = read_u32(&legacy, 16);
+    let villager_len = read_u32(&legacy, 20);
+    let projectile_len =
+        u32::try_from(projectile_bytes.len()).map_err(|_| EntitySaveError::InvalidLength)?;
+    let payload = &legacy[HEADER_V3..legacy.len() - TRAILER];
+    let mut bytes = Vec::with_capacity(HEADER_V4 + payload.len() + projectile_bytes.len() + TRAILER);
+    bytes.extend_from_slice(&MAGIC);
+    bytes.extend_from_slice(&VERSION_V4.to_le_bytes());
+    bytes.extend_from_slice(&0_u16.to_le_bytes());
+    for len in [player_len, entity_len, dropped_len, villager_len, projectile_len] {
+        bytes.extend_from_slice(&len.to_le_bytes());
+    }
+    bytes.extend_from_slice(payload);
+    bytes.extend_from_slice(&projectile_bytes);
+    bytes.extend_from_slice(&digest64(&bytes).to_le_bytes());
+    if bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE {
+        return Err(EntitySaveError::InvalidLength);
+    }
+    Ok(bytes)
+}
+
+/// Reads v1-v4 envelopes and returns the optional projectile payload separately.
+pub fn decode_session_bundle_with_projectiles(
+    bytes: &[u8],
+) -> Result<(Vec<u8>, Option<Vec<u8>>, Option<Vec<u8>>, Option<Vec<u8>>, Option<Vec<u8>>), EntitySaveError> {
+    if bytes.get(..4) != Some(&MAGIC[..]) || bytes.len() < 6 || read_u16(bytes, 4) != VERSION_V4 {
+        let (player, entities, dropped, villagers) = decode_session_bundle(bytes)?;
+        return Ok((player, entities, dropped, villagers, None));
+    }
+    if bytes.len() < HEADER_V4 + TRAILER || read_u16(bytes, 6) != 0 {
+        return Err(EntitySaveError::InvalidHeader);
+    }
+    let lengths = [
+        read_u32(bytes, 8) as usize,
+        read_u32(bytes, 12) as usize,
+        read_u32(bytes, 16) as usize,
+        read_u32(bytes, 20) as usize,
+        read_u32(bytes, 24) as usize,
+    ];
+    let [player_len, entity_len, dropped_len, villager_len, projectile_len] = lengths;
+    if player_len == 0 || player_len > MAX_PLAYER_BYTES
+        || entity_len == 0 || entity_len > MAX_ENTITY_BYTES
+        || dropped_len == 0 || dropped_len > MAX_DROPPED_ITEM_BYTES
+        || villager_len == 0 || villager_len > MAX_VILLAGER_SAVE_BYTES
+        || projectile_len == 0 || projectile_len > MAX_PROJECTILE_BYTES
+    {
+        return Err(EntitySaveError::InvalidLength);
+    }
+    let expected = lengths.iter().try_fold(HEADER_V4 + TRAILER, |total, len| total.checked_add(*len))
+        .ok_or(EntitySaveError::InvalidLength)?;
+    if bytes.len() != expected || bytes.len() > rustoria_world::MAX_PLAYER_SNAPSHOT_SIZE {
+        return Err(EntitySaveError::InvalidLength);
+    }
+    let checksum_offset = bytes.len() - TRAILER;
+    if read_u64(bytes, checksum_offset) != digest64(&bytes[..checksum_offset]) {
+        return Err(EntitySaveError::ChecksumMismatch);
+    }
+    let player_start = HEADER_V4;
+    let entity_start = player_start + player_len;
+    let dropped_start = entity_start + entity_len;
+    let villager_start = dropped_start + dropped_len;
+    let projectile_start = villager_start + villager_len;
+    Ok((
+        bytes[player_start..entity_start].to_vec().into(),
+        Some(bytes[entity_start..dropped_start].to_vec()),
+        Some(bytes[dropped_start..villager_start].to_vec()),
+        Some(bytes[villager_start..projectile_start].to_vec()),
+        Some(bytes[projectile_start..checksum_offset].to_vec()),
+    ))
 }
 
 /// Reads legacy player-only payloads and RSGS v1/v2/v3 envelopes.
@@ -148,6 +239,14 @@ pub fn decode_session_bundle(bytes: &[u8]) -> Result<DecodedSessionBundle, Entit
         (dropped_len != 0).then(|| bytes[entity_end..dropped_end].to_vec()),
         (villager_len != 0).then(|| bytes[dropped_end..villager_end].to_vec()),
     ))
+}
+fn map_projectile_error(error: crate::ProjectileSaveError) -> EntitySaveError {
+    match error {
+        crate::ProjectileSaveError::ChecksumMismatch => EntitySaveError::ChecksumMismatch,
+        crate::ProjectileSaveError::UnsupportedVersion => EntitySaveError::UnsupportedVersion,
+        crate::ProjectileSaveError::InvalidLength => EntitySaveError::InvalidLength,
+        _ => EntitySaveError::InvalidEntity,
+    }
 }
 fn map_dropped_item_error(error: DroppedItemError) -> EntitySaveError {
     match error {
