@@ -1660,7 +1660,10 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeItemBrows
         let Ok(value) = env.new_string(row) else {
             return std::ptr::null_mut();
         };
-        if env.set_object_array_element(&output, index as jint, value).is_err() {
+        if env
+            .set_object_array_element(&output, index as jint, value)
+            .is_err()
+        {
             return std::ptr::null_mut();
         }
     }
