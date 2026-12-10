@@ -97,8 +97,7 @@ public final class GlesPreviewActivity extends Activity {
         }
         long seed = getIntent().getLongExtra("world_seed", System.nanoTime());
         renderer = new TerrainRenderer(getApplicationContext(), treeUri, worldId, seed,
-                this::publishTelemetry, this::publishHudState, this::publishCraftingState,
-                this::publishVillagerState);
+                this::publishTelemetry, this::publishHudState, this::publishCraftingState);
         renderer.setSurface(surface);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
@@ -758,7 +757,7 @@ public final class GlesPreviewActivity extends Activity {
                 villagerPanelStatus.setText(row.substring("ERROR|".length()));
                 return;
             }
-            String[] fields = row.split("\\\\|", -1);
+            String[] fields = row.split("\\|", -1);
             if (fields.length != 9 || !"VILLAGER".equals(fields[0])) {
                 villagerPanelStatus.setText("Villager data is unavailable.");
                 return;
@@ -774,10 +773,10 @@ public final class GlesPreviewActivity extends Activity {
             String marriageLabel = marriage == 2 ? "Married"
                     : marriage == 1 ? "Proposal pending" : "Single";
             villagerPanelStatus.setText("Villager #" + fields[1] + " · "
-                    + villagerProfessionLabel(profession) + "\\n"
+                    + villagerProfessionLabel(profession) + "\n"
                     + villagerActivityLabel(activity) + " · Relationship "
-                    + relationship + "/100\\nInteractions: " + interactions
-                    + " · Quest: " + quest + "\\n" + marriageLabel);
+                    + relationship + "/100\nInteractions: " + interactions
+                    + " · Quest: " + quest + "\n" + marriageLabel);
         });
     }
 
@@ -1010,7 +1009,6 @@ public final class GlesPreviewActivity extends Activity {
         private final java.util.function.Consumer<String> telemetrySink;
         private final java.util.function.Consumer<int[]> hudSink;
         private final java.util.function.Consumer<int[]> craftingSink;
-        private final java.util.function.Consumer<String> villagerSink;
         private final ExecutorService sessionOpener = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "Rustoria-World-Open");
             thread.setDaemon(true);
@@ -1030,8 +1028,7 @@ public final class GlesPreviewActivity extends Activity {
         TerrainRenderer(Context context, Uri treeUri, String worldId, long worldSeed,
                 java.util.function.Consumer<String> telemetrySink,
                 java.util.function.Consumer<int[]> hudSink,
-                java.util.function.Consumer<int[]> craftingSink,
-                java.util.function.Consumer<String> villagerSink) {
+                java.util.function.Consumer<int[]> craftingSink) {
             this.appContext = context.getApplicationContext();
             this.treeUri = treeUri;
             this.worldId = worldId;
@@ -1039,7 +1036,6 @@ public final class GlesPreviewActivity extends Activity {
             this.telemetrySink = telemetrySink;
             this.hudSink = hudSink;
             this.craftingSink = craftingSink;
-            this.villagerSink = villagerSink;
         }
 
         void setSurface(GLSurfaceView surface) {
