@@ -181,3 +181,13 @@ The shader/program interface, target-outline policy, HUD policy, and touch polic
 - [x] Added a deterministic registry fixture proving a natural-spawn batch stops after two successful insertions even when more eligible candidates remain.
 - [x] Aligned the saved entity simulation cycle's initial phase with daylight at tick zero; nighttime monster selection begins after the daylight half-cycle.
 - [ ] Full CI validation for the corrected and expanded source batch remains pending.
+
+
+## Lighting storage foundation — packed nibble channels
+
+- [x] Added reusable 4-bit packed light-channel storage with strict 0..=15 validation and exact chunk coordinate ordering.
+- [x] Added separate sky-light and block-light channels; each channel uses 32 KiB per chunk and both channels use 64 KiB when allocated.
+- [x] Kept lighting storage independent of resident Chunk allocation in this foundation pass, avoiding a mandatory 64 KiB increase for every loaded chunk on constrained Android devices.
+- [x] Added tests for even/odd nibble packing, bounds, coordinate mapping, channel independence, exact memory footprint, and byte reconstruction.
+- [ ] Not yet connected to Chunk revisions, light propagation, block emission/opacity, chunk-edge queues, stable/legacy chunk codecs, or save migration. Do not treat lighting as gameplay-authoritative until those integrations land together.
+- [x] Previous natural-spawn CI run [48603248016](https://github.com/ReMahmoud98/Rustoria/actions/runs/48603248016) completed successfully on `26e596752c94c1f25dc45e53c47bc49a7938fd05`; APK packaging was skipped and no device/emulator acceptance is claimed.
