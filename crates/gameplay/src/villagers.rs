@@ -876,6 +876,41 @@ impl VillagerManager {
         ))
     }
 
+    /// Resolves the closest registered villager within a bounded interaction radius.
+    /// BTreeMap iteration plus the explicit entity-ID tie-break keeps selection deterministic.
+    pub fn nearest_villager(
+        &self,
+        entities: &EntityManager,
+        origin: Vec3,
+        max_distance: f32,
+    ) -> Option<VillagerPresentationSnapshot> {
+        if !origin.x.is_finite()
+            || !origin.y.is_finite()
+            || !origin.z.is_finite()
+            || !max_distance.is_finite()
+            || max_distance < 0.0
+        {
+            return None;
+        }
+        let max_distance_squared = max_distance * max_distance;
+        self.presentation_snapshots(entities)
+            .into_iter()
+            .filter_map(|snapshot| {
+                let dx = snapshot.position.x - origin.x;
+                let dy = snapshot.position.y - origin.y;
+                let dz = snapshot.position.z - origin.z;
+                let distance_squared = dx * dx + dy * dy + dz * dz;
+                (distance_squared.is_finite() && distance_squared <= max_distance_squared)
+                    .then_some((distance_squared, snapshot))
+            })
+            .min_by(|(left_distance, left), (right_distance, right)| {
+                left_distance
+                    .total_cmp(right_distance)
+                    .then_with(|| left.entity.cmp(&right.entity))
+            })
+            .map(|(_, snapshot)| snapshot)
+    }
+
     pub fn presentation_snapshots(
         &self,
         entities: &EntityManager,
@@ -1542,4 +1577,42 @@ mod tests {
             Err(VillagerRuntimeError::NotVillager)
         );
     }
+    #[test]
+    fn nearest_villager_selection_is_bounded_and_deterministic() {
+        let registry = base_game_village_registry();
+        let mut entities = EntityManager::new(0xA11CE);
+        let farther = entities
+            .spawn(EntityKind::Villager, Vec3::new(2.0, 0.0, 0.0))
+            .unwrap();
+        let nearer = entities
+            .spawn(EntityKind::Villager, Vec3::new(1.0, 0.0, 0.0))
+            .unwrap();
+        let home = VillagerHome {
+            home: Vec3::new(0.0, 0.0, 0.0),
+            workstation: Vec3::new(1.0, 0.0, 0.0),
+            gathering_point: Vec3::new(0.0, 0.0, 1.0),
+        };
+        let mut manager = VillagerManager::new();
+        manager
+            .register(&entities, &registry, farther, Profession::Farmer, home)
+            .unwrap();
+        manager
+            .register(&entities, &registry, nearer, Profession::Librarian, home)
+            .unwrap();
+
+        assert_eq!(
+            manager
+                .nearest_villager(&entities, Vec3::default(), 1.5)
+                .map(|snapshot| snapshot.entity),
+            Some(nearer)
+        );
+        assert!(manager
+            .nearest_villager(&entities, Vec3::default(), 0.5)
+            .is_none());
+        assert!(manager
+            .nearest_villager(&entities, Vec3::default(), f32::NAN)
+            .is_none());
+    }
+
+
 }
