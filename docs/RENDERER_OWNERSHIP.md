@@ -356,3 +356,13 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - VillagerManager owns a bounded deterministic ledger of up to 32 regions. Each RVIL v3 record stores region coordinates, a 64-bit stamped-chunk mask, and a population-spawned flag; v1/v2 payloads remain readable with an empty ledger.
 - GameSession::stamp_village_chunk_in_world reserves the region, stamps one resident chunk transactionally, and records the corresponding bit only after success. Population activation is gated on all 64 chunk bits and records its completion only after the entire population spawns successfully. Repeated activation is rejected after save/restore.
 - The ledger now represents both per-chunk terrain-stamp progress and population activation. Automatic region scheduling from TerrainRuntime, biome-specific building materials, and visual/device acceptance remain separate integration work.
+
+
+## Automatic village generation scheduler — 2026-12-10
+
+- NativeTerrainSession derives the current 128x128 region from the Rust-owned player position and computes the deterministic plan from the world's saved seed, terrain configuration, and terrain algorithm version.
+- Each gameplay frame scans the bounded 64-chunk region plan, selects only already-resident chunks, and stamps at most two chunks. It does not force-load chunks or exceed the existing streaming residency budget.
+- Chunk completion is recorded through GameSession only after TerrainRuntime accepts the transactional block edits. The existing RVIL v3 ledger preserves partial progress across save/restore.
+- Population activation is attempted only after all 64 chunk bits are complete; the villager population is spawned atomically and its activation flag is persisted with villager state.
+- The scheduler currently follows only the player's current region. It recomputes a deterministic plan when the player enters a different region; progress in previously visited regions remains in the save ledger and resumes when revisited.
+- Site obstruction or invalid-plan errors stop the current region attempt rather than repeatedly editing conflicting player-built blocks. Persistent rejected-region state and background processing of multiple abandoned regions are future work.
