@@ -6,20 +6,15 @@
 //! capped so low-memory devices never inherit an unbounded entity workload.
 
 use crate::{PlayerState, Vec3};
-use rustoria_content_registry::{ContentKey, EntityRegistry};
+use rustoria_content_registry::{ContentKey, EntityAiDefinition, EntityRegistry};
 use rustoria_world::{Difficulty, World, CHUNK_HEIGHT};
 
 pub const MAX_LIVE_ENTITIES: usize = 64;
 pub const ENTITY_STEP_SECONDS: f32 = 0.05;
 pub const ENTITY_MAX_CATCH_UP_SECONDS: f32 = 0.25;
 const ENTITY_GRAVITY: f32 = 20.0;
-const HOSTILE_NOTICE_DISTANCE: f32 = 14.0;
-const PASSIVE_FLEE_DISTANCE: f32 = 5.0;
-const HOSTILE_ATTACK_DISTANCE: f32 = 1.25;
-const HOSTILE_ATTACK_COOLDOWN: f32 = 1.0;
 const MIN_NATURAL_SPAWN_DISTANCE: f32 = 8.0;
 const MAX_NATURAL_SPAWN_DISTANCE: f32 = 24.0;
-const MAX_ENTITY_DESPAWN_DISTANCE: f32 = 48.0;
 const ENTITY_TARGET_RADIUS: f32 = 0.75;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -443,6 +438,7 @@ struct Entity {
     hostile: bool,
     attack_damage: u16,
     attack_cooldown: f32,
+    ai: EntityAiDefinition,
     navigation_target: Option<Vec3>,
     wander_timer: f32,
     wander_angle: f32,
@@ -808,6 +804,10 @@ impl EntityManager {
                 | rustoria_content_registry::EntityClass::Boss
         );
         entity.attack_damage = definition.attack_damage;
+        entity.ai = registry
+            .ai_definition(key)
+            .copied()
+            .unwrap_or_default();
         Ok(id)
     }
 
@@ -841,6 +841,7 @@ impl EntityManager {
             hostile: kind.is_hostile(),
             attack_damage: 2,
             attack_cooldown: 0.0,
+            ai: EntityAiDefinition::default(),
             navigation_target: None,
             wander_timer: 0.0,
             wander_angle: angle,
@@ -855,6 +856,32 @@ impl EntityManager {
         };
         self.entities.swap_remove(index);
         true
+    }
+
+    /// Applies compiled-in dimensions, health and AI policy after a save restore.
+    pub fn apply_registry_definitions(&mut self, registry: &EntityRegistry) {
+        for entity in &mut self.entities {
+            let Ok(key) = ContentKey::new(entity.kind.content_key()) else {
+                continue;
+            };
+            if let Some(definition) = registry.entity(&key) {
+                entity.width = definition.width;
+                entity.height = definition.height;
+                entity.health = entity
+                    .health
+                    .min(definition.max_health.min(u16::from(entity.kind.max_health())) as u8);
+                entity.move_speed = definition.movement_speed * 5.0;
+                entity.hostile = matches!(
+                    definition.class,
+                    rustoria_content_registry::EntityClass::Hostile
+                        | rustoria_content_registry::EntityClass::Boss
+                );
+                entity.attack_damage = definition.attack_damage;
+            }
+            if let Some(ai) = registry.ai_definition(&key) {
+                entity.ai = *ai;
+            }
+        }
     }
 
     /// Attempts one deterministic natural spawn. The caller supplies the
@@ -908,6 +935,70 @@ impl EntityManager {
             return Ok(None);
         }
         self.spawn(kind, position).map(Some)
+    }
+
+    /// Attempts a registry-weighted natural spawn using the archetype's light, distance,
+    /// hostility, density and probability policy.
+    pub fn try_spawn_natural_registered(
+        &mut self,
+        registry: &EntityRegistry,
+        key: &ContentKey,
+        position: Vec3,
+        player: PlayerState,
+        difficulty: Difficulty,
+        light_level: u8,
+        chunk_loaded: bool,
+    ) -> Result<Option<EntityId>, EntitySpawnError> {
+        if !valid_position(position) || !valid_position(player.position) {
+            return Err(EntitySpawnError::InvalidPosition);
+        }
+        let definition = registry
+            .entity(key)
+            .ok_or(EntitySpawnError::UnknownArchetype)?;
+        let kind = EntityKind::from_content_key(key.as_str())
+            .ok_or(EntitySpawnError::UnknownArchetype)?;
+        let ai = registry.ai_definition(key).copied().unwrap_or_default();
+        if !chunk_loaded
+            || self.entities.len() >= MAX_LIVE_ENTITIES
+            || ai.natural_spawn_weight_permille == 0
+            || (matches!(
+                definition.class,
+                rustoria_content_registry::EntityClass::Hostile
+                    | rustoria_content_registry::EntityClass::Boss
+            ) && !difficulty.capabilities().hostile_mobs_spawn)
+        {
+            return Ok(None);
+        }
+        let dx = position.x - player.position.x;
+        let dz = position.z - player.position.z;
+        let distance_squared = dx * dx + dz * dz;
+        if !(ai.natural_spawn_min_distance.powi(2)..=ai.natural_spawn_max_distance.powi(2))
+            .contains(&distance_squared)
+            || light_level < ai.natural_spawn_min_light
+            || light_level > ai.natural_spawn_max_light
+        {
+            return Ok(None);
+        }
+        if self.entities.iter().any(|entity| {
+            entity.kind == kind
+                && (entity.position.x - position.x).powi(2)
+                    + (entity.position.z - position.z).powi(2)
+                    < 64.0
+        }) {
+            return Ok(None);
+        }
+        let position_hash = (position.x.floor() as i64 as u64)
+            ^ (position.z.floor() as i64 as u64).rotate_left(19)
+            ^ (position.y.floor() as i64 as u64).rotate_left(37);
+        let mut key_hash = 0xcbf2_9ce4_8422_2325_u64;
+        for byte in key.as_str().bytes() {
+            key_hash = (key_hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01B3);
+        }
+        let roll = mix64(self.world_seed ^ self.simulation_tick ^ position_hash ^ key_hash) % 1_000;
+        if roll >= u64::from(ai.natural_spawn_weight_permille) {
+            return Ok(None);
+        }
+        self.spawn_registered(registry, key, position).map(Some)
     }
 
     /// Assigns or clears a transient steering destination for a villager.
@@ -1052,7 +1143,7 @@ impl EntityManager {
                 let distance_z = entity.position.z - player.position.z;
                 if (entity.hostile && !difficulty.capabilities().hostile_mobs_spawn)
                     || distance_x * distance_x + distance_z * distance_z
-                        > MAX_ENTITY_DESPAWN_DISTANCE * MAX_ENTITY_DESPAWN_DISTANCE
+                        > entity.ai.despawn_distance * entity.ai.despawn_distance
                 {
                     self.entities.swap_remove(index);
                     report.removed = report.removed.saturating_add(1);
@@ -1107,11 +1198,11 @@ fn tick_entity(
         } else {
             desired = [0.0, 0.0];
         }
-    } else if entity.hostile && distance_squared <= HOSTILE_NOTICE_DISTANCE.powi(2) {
+    } else if entity.hostile && distance_squared <= entity.ai.notice_distance.powi(2) {
         let distance = distance_squared.sqrt().max(0.001);
         desired = [dx / distance, dz / distance];
         entity.yaw = dx.atan2(dz);
-    } else if !entity.hostile && distance_squared <= PASSIVE_FLEE_DISTANCE.powi(2) {
+    } else if !entity.hostile && distance_squared <= entity.ai.flee_distance.powi(2) {
         let distance = distance_squared.sqrt().max(0.001);
         desired = [-dx / distance, -dz / distance];
         entity.yaw = desired[0].atan2(desired[1]);
@@ -1184,10 +1275,10 @@ fn tick_entity(
         entity.velocity.y = 0.0;
     }
 
-    if entity.hostile && entity.attack_damage > 0 {
+    if entity.hostile && entity.attack_damage > 0 && entity.ai.attack_distance > 0.0 {
         entity.attack_cooldown = (entity.attack_cooldown - dt).max(0.0);
-        if distance_squared <= HOSTILE_ATTACK_DISTANCE.powi(2) && entity.attack_cooldown <= 0.0 {
-            entity.attack_cooldown = HOSTILE_ATTACK_COOLDOWN;
+        if distance_squared <= entity.ai.attack_distance.powi(2) && entity.attack_cooldown <= 0.0 {
+            entity.attack_cooldown = entity.ai.attack_cooldown_seconds;
             return ((u32::from(entity.attack_damage) * u32::from(hostile_damage_permille) + 500)
                 / 1000) as u16;
         }
@@ -1320,6 +1411,71 @@ mod tests {
         registry
             .register_ai_definition(zombie.clone(), ai)
             .unwrap();
+
+        let mut manager = EntityManager::new(99);
+        let id = manager
+            .try_spawn_natural_registered(
+                &registry,
+                &zombie,
+                Vec3::new(16.0, 1.0, 8.0),
+                player(),
+                Difficulty::Normal,
+                0,
+                true,
+            )
+            .unwrap()
+            .unwrap();
+        let entity = manager.entities.iter().find(|entity| entity.id == id).unwrap();
+        assert_eq!(entity.ai, ai);
+        assert_eq!(entity.width, 0.6);
+        assert_eq!(entity.health, 20);
+
+        let mut second = EntityManager::new(99);
+        assert!(second
+            .try_spawn_natural_registered(
+                &registry,
+                &zombie,
+                Vec3::new(16.0, 1.0, 8.0),
+                player(),
+                Difficulty::Normal,
+                15,
+                true,
+            )
+            .unwrap()
+            .is_none());
+    }
+
+    #[test]
+    fn registered_natural_spawn_uses_registry_ai_and_light_policy() {
+        let mut registry = EntityRegistry::new();
+        let zombie = ContentKey::new("rustoria:zombie").unwrap();
+        registry
+            .register_entity(
+                zombie.clone(),
+                rustoria_content_registry::EntityDefinition {
+                    class: rustoria_content_registry::EntityClass::Hostile,
+                    spawn_group: rustoria_content_registry::SpawnGroup::Monster,
+                    width: 0.6,
+                    height: 1.95,
+                    max_health: 20,
+                    movement_speed: 0.23,
+                    attack_damage: 3,
+                },
+            )
+            .unwrap();
+        let ai = EntityAiDefinition {
+            notice_distance: 20.0,
+            flee_distance: 0.0,
+            attack_distance: 2.0,
+            attack_cooldown_seconds: 1.5,
+            despawn_distance: 64.0,
+            natural_spawn_min_distance: 8.0,
+            natural_spawn_max_distance: 24.0,
+            natural_spawn_min_light: 0,
+            natural_spawn_max_light: 7,
+            natural_spawn_weight_permille: 1_000,
+        };
+        registry.register_ai_definition(zombie.clone(), ai).unwrap();
 
         let mut manager = EntityManager::new(99);
         let id = manager
