@@ -154,6 +154,7 @@ jobs:
             Java_dev_rustoria_app_NativeTerrainBridge_nativeTapCraftingSlot
             Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingSelectionSlot
             Java_dev_rustoria_app_NativeTerrainBridge_nativeItemBrowserPage
+            Java_dev_rustoria_app_NativeTerrainBridge_nativeItemBrowserRecipes
             Java_dev_rustoria_app_NativeTerrainBridge_nativeInteractVillager
             Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerModelRenderLimits
             Java_dev_rustoria_app_NativeTerrainBridge_nativeBuildVillagerModelRenderBatch
