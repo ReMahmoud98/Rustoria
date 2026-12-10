@@ -1,0 +1,105 @@
+# Rustoria — next implementation batches (2026-12-10)
+
+## Verified starting point
+
+- Work only on `main`.
+- Starting HEAD inspected for this plan: `d71651ac9c5dc52cc59059d7a18010bbd9cd5145`.
+- The user-provided checkpoint `55fd98da46bdfaa9994a4127e55a937d65ac4107` is an ancestor, not the current branch head. Do not reset or revert to it.
+- Latest push CI inspected: run [48565439616](https://github.com/ReMahmoud98/Rustoria/actions/runs/48565439616), commit `d71651ac9c5dc52cc59059d7a18010bbd9cd5145`, conclusion **success**.
+- That run passed Rust formatting/check/Clippy/tests, Android JVM tests, ARMv7 and x86_64 native ABI builds, and JNI/ELF export checks. APK packaging was skipped. Emulator execution and physical-device acceptance were not performed.
+- This document is a work plan, not an implementation or release-acceptance claim.
+
+## Existing systems to preserve
+
+- Rust workspace crates: `world`, `gameplay`, `content-registry`, `renderer`, and `engine`.
+- Rust-owned GPU residency/budget, reservations, retirement, LRU eviction, draw planning, frustum culling, packed vertex format, camera math, shaders, target-outline geometry/policy, and GLES program-interface contracts.
+- Rust-owned HUD labels/theme/layout metrics, inventory/crafting presentation state, item-browser presentation contracts, touch gesture policy, villager panel presentation, and native gameplay state.
+- Generation-based world/player persistence, stable content keys, save revisions, bounded world streaming, and Android SAF/JNI adapters.
+- Built-in structure catalogue (12 definitions) and village catalogue (5 biome families), deterministic planners, chunk-aware village stamping, village-region progress/population persistence, and the active-region village scheduler.
+- Built-in entity, villager, projectile, combat, and AI systems already present in the current mainline. Extend their existing registries/managers; do not introduce parallel managers for the same responsibility.
+- No ModLoader, external mod API, plugin host, mod manifests, or downloadable mod installation.
+
+## Execution rules for every implementation batch
+
+1. Re-read `main` HEAD and relevant source/docs before editing.
+2. Inspect the exact implementation and tests before adding code; reuse existing types and codecs.
+3. Keep all changes on `main`; never create or switch branches.
+4. Do not change stable content keys, persisted record layouts, or terrain algorithm behavior without an explicit compatibility/migration plan.
+5. Prefer bounded, deterministic, retry-safe operations. Do not force-load chunks or bypass CPU/GPU/memory budgets.
+6. Add focused regression tests with each behavior change. Run the consolidated test matrix after a coherent large batch, not after every tiny edit.
+7. Push coherent commits to `main`. After the batch, inspect the exact commit's CI run and job conclusions.
+8. Record skipped tests explicitly. CI cross-compilation is not physical-device acceptance.
+
+## Batch A — complete structure generation integration
+
+### A1. Region ownership and placement
+- Define one authoritative structure-region record using the existing 128×128 region coordinate contract.
+- Derive structure environment/site suitability from the saved terrain generator and absolute world coordinates; avoid caller-supplied guesses.
+- Add deterministic structure-vs-village reservation/precedence so the same region cannot receive overlapping settlements and structures.
+- Preserve negative-coordinate Euclidean region/chunk behavior and generation-order independence.
+
+### A2. Chunk-scoped stamping
+- Replace the current all-required-chunks structure stamp path with a bounded per-chunk edit plan, reusing the existing authored template catalogue and writer.
+- Preflight the complete edit batch for the target chunk before applying any edits.
+- Stamp only already-resident chunks; never force-load the rest of a structure footprint.
+- Track a per-region chunk-completion bitset (or equivalent bounded continuation record), with idempotent retries and explicit obstruction/rejection states.
+- Ensure player edits are not silently overwritten on retry; define and test the conflict policy before enabling automatic stamping.
+
+### A3. Persistence and scheduler
+- Add a versioned, bounded structure-generation ledger to the existing authoritative world/session save path.
+- Preserve backward compatibility for existing world/player/entity/villager/projectile save formats.
+- Schedule a small fixed number of structure chunk stamps per simulation/frame budget, and resume incomplete regions after save/reload.
+- Advance gameplay/save revisions only after successful committed world mutations.
+- Add tests for duplicate suppression, partial region completion, retry after missing chunk, obstruction, negative coordinates, chunk-order independence, save/restore, and region overlap.
+
+### A4. Content quality after safe runtime integration
+- Upgrade the generic shell into distinct authored pieces/interiors for the 12 registered structures.
+- Add deterministic biome/site scoring, landmarks, farms, loot/container records, and encounter activation only after their persistence and ownership contracts exist.
+- Expand registered block/material definitions through stable namespaced keys; do not invent a parallel registry.
+
+## Batch B — complete world generation and resource lifecycle
+
+- Audit the current terrain algorithm and tests before changing generation.
+- Add missing ore veins and biome-aware vegetation using deterministic coordinate hashing and chunk-boundary-safe placement.
+- Preserve all prior terrain algorithm versions; bump the current algorithm version only for intentional generation changes and retain old-version behavior.
+- Add generation cancellation, chunk-boundary, negative-coordinate, and seed determinism tests.
+- Connect bounded natural spawning to resident chunks, biome/time/difficulty policy, and authoritative light samples; use the existing native spawn bridge and EntityRegistry.
+- Add retry-safe chunk lifecycle tests covering stale worker results, unload/reload, save carry-forward, and world-session replacement.
+
+## Batch C — creature, combat, and simulation completeness
+
+- Finish the archetype audit against registered health, movement, perception, target, attack, damage, drops, and despawn definitions.
+- Complete projectile input/action wiring, inventory consumption, collision, damage, save semantics, and renderer records through the existing projectile manager.
+- Finish creeper blast effects, aquatic movement, Enderman teleport/block behavior, wolf taming/defense, boss phases, hostile-vs-hostile target policy, and entity lifecycle boundaries in separate bounded increments.
+- Add passive animal food/breeding/product/drop systems and objective-backed villager quests/social progression.
+- Keep fixed-step simulation deterministic and capped; test save/restore and chunk transitions.
+
+## Batch D — materials, lighting, and renderer completion
+
+- Audit current atlas/material data and packed 10-byte vertex/GPU residency contracts first.
+- Implement block-face material selection, atlas upload/validation, cutout foliage, transparent geometry ordering, water surfaces, and material variants without changing the established packed layout unless a migration is justified.
+- Add bounded sky/block light data, propagation, chunk-edge invalidation, and persistence/versioning.
+- Add renderer tests for atlas bounds, transparent sorting, context loss/re-upload, retired resource deletion retry, and draw-budget behavior.
+- Run GLES shader compilation/render-output checks on emulator/device separately; host tests cannot prove visual correctness.
+- Keep GLES context-bound calls on Android only where required; shader, material, draw, and resource policy remain Rust-owned.
+
+## Batch E — HUD, controls, and Android product flow
+
+- Treat Rust-owned HUD/theme/touch policy and existing JNI contracts as completed foundations; do not recreate them.
+- Audit the remaining Java code and migrate only remaining game decisions/state transitions into existing Rust UI/session modules.
+- Keep Java limited to Activity/view lifecycle, SAF/ContentResolver operations, MotionEvent collection, EGL/GLES context-bound calls, and thin JNI forwarding.
+- Complete launcher flow: first-run, create/list/rename/delete/open, resume last world, loading/progress/cancel, permission reselection, error/recovery, pause/resume, and save-on-exit.
+- Add end-to-end tests for create → play → edit → save → exit → reopen, plus process interruption and SAF permission revocation.
+- Add localization/accessibility/scaling foundations and audio lifecycle integration after core session ownership is stable.
+
+## Batch F — final integration and constrained-device acceptance
+
+- Consolidated checks: `cargo fmt --all -- --check`, `cargo check --workspace`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`.
+- Android JVM tests, instrumentation-source compilation, ARMv7 and x86_64 native builds, JNI/ELF export checks.
+- Opt-in APK packaging and connected emulator instrumentation, including SAF fault/revocation and GLES lifecycle tests.
+- Physical ARMv7 acceptance: install/launch, JNI load, GLES context loss/resume, touch, inventory/crafting, villager/creature interactions, save/reopen, memory/PSS, frame-time percentiles, thermal behavior, and long-session stability.
+- Record device model, Android version, ABI, exact build SHA, measurements, failures, and skipped checks.
+
+## Immediate next implementation target
+
+Start Batch A. The current mainline has deterministic structure planning and 12 templates, but the latest checklist/audit still identifies runtime structure scheduling, chunk-scoped continuation, persistent completion ownership, and overlap prevention as unfinished. Village generation already has its own bounded scheduler and persisted progress; reuse its tested patterns without coupling structure state to the villager save format.
