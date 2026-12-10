@@ -1894,11 +1894,20 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerR
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeOfferVillagerQuest(
-    _env: JNIEnv, _class: JClass, handle: jni::sys::jlong, entity_id: jni::sys::jlong,
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    entity_id: jni::sys::jlong,
 ) -> jint {
-    if entity_id <= 0 { return 0; }
-    let Some(pointer) = native_session_ptr(handle) else { return 0; };
-    let Ok(mut session) = (unsafe { &*pointer }).lock() else { return 0; };
+    if entity_id <= 0 {
+        return 0;
+    }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
     session.offer_villager_quest(entity_id as u64) as jint
 }
 
@@ -2067,9 +2076,6 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeDrawVilla
         None => -1,
     }
 }
-
-/// Returns a stable Rust-owned dialogue record for one registered villager.
-
 
 /// Executes one bounded Rust-owned villager interaction.
 #[cfg(target_os = "android")]
