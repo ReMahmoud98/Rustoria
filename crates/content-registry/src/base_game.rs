@@ -1116,7 +1116,13 @@ mod fingerprint_tests {
             .unwrap();
         first
             .blocks
-            .register_builtin_block(key("sapphire_ore"), rustoria_world::Block(13), true, true, 0)
+            .register_builtin_block(
+                key("sapphire_ore"),
+                rustoria_world::Block(13),
+                true,
+                true,
+                0,
+            )
             .unwrap();
 
         let mut second = BaseGameContent::new();
