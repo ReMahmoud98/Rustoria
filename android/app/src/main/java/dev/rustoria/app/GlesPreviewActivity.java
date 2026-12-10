@@ -690,7 +690,7 @@ public final class GlesPreviewActivity extends Activity {
             entry.setOnClickListener(view -> {
                 String[] producing = renderer.itemBrowserRecipes(fields[1], 0);
                 String[] consuming = renderer.itemBrowserRecipes(fields[1], 1);
-                StringBuilder detail = new StringBuilder(fields[1]).append("\\n");
+                StringBuilder detail = new StringBuilder(fields[1]).append("\n");
                 appendRecipeDetails(detail, "Made by", producing);
                 appendRecipeDetails(detail, "Used in", consuming);
                 entry.setText(detail.toString());
@@ -700,20 +700,20 @@ public final class GlesPreviewActivity extends Activity {
     }
 
     private void appendRecipeDetails(StringBuilder target, String heading, String[] rows) {
-        target.append(heading).append(":\\n");
+        target.append(heading).append(":\n");
         if (rows == null || rows.length <= 1) {
-            target.append("  No recipes\\n");
+            target.append("  No recipes\n");
             return;
         }
         for (int index = 1; index < rows.length; index++) {
-            String[] recipe = rows[index].split("\\\\|", -1);
+            String[] recipe = rows[index].split("\\|", -1);
             if (recipe.length != 5 || !"RECIPE".equals(recipe[0])) continue;
             target.append("  ").append(recipe[1]).append(" → ")
-                    .append(recipe[2]).append(" ×").append(recipe[3]).append("\\n");
+                    .append(recipe[2]).append(" ×").append(recipe[3]).append("\n");
             if (!recipe[4].isEmpty()) {
                 String[] ingredients = recipe[4].split(",");
                 for (String ingredient : ingredients) {
-                    target.append("    ").append(ingredient.replace('=', ' ')).append("\\n");
+                    target.append("    ").append(ingredient.replace('=', ' ')).append("\n");
                 }
             }
         }
