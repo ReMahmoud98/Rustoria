@@ -230,6 +230,19 @@ impl GameSession {
                 CommittedSessionLoadError::Entities(save_error)
             })?
             .unwrap_or_default();
+        let structures = structure_bytes
+            .as_deref()
+            .map(crate::StructureGenerationLedger::decode_save)
+            .transpose()
+            .map_err(|error| {
+                let save_error = match error {
+                    crate::StructureLedgerError::ChecksumMismatch => EntitySaveError::ChecksumMismatch,
+                    crate::StructureLedgerError::UnsupportedVersion => EntitySaveError::UnsupportedVersion,
+                    _ => EntitySaveError::InvalidEntity,
+                };
+                CommittedSessionLoadError::Entities(save_error)
+            })?
+            .unwrap_or_default();
         let restored_villagers = villager_bytes
             .as_deref()
             .map(|bytes| {
@@ -304,9 +317,15 @@ impl GameSession {
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
-        let (player_bytes, entity_bytes, dropped_item_bytes, villager_bytes, projectile_bytes) =
-            decode_session_bundle_with_projectiles(&player_bytes)
-                .map_err(CommittedSessionLoadError::Entities)?;
+        let (
+            player_bytes,
+            entity_bytes,
+            dropped_item_bytes,
+            villager_bytes,
+            projectile_bytes,
+            structure_bytes,
+        ) = decode_session_bundle_with_structures(&player_bytes)
+            .map_err(CommittedSessionLoadError::Entities)?;
         let restored_dropped_items = dropped_item_bytes
             .as_deref()
             .map(DroppedItemManager::decode_save)
@@ -376,6 +395,7 @@ impl GameSession {
             difficulty: metadata.rules().difficulty(),
             entities,
             villagers: restored_villagers.unwrap_or_default(),
+            structures,
             boss_encounters: BossEncounterManager::new(),
             pending_boss_events: VecDeque::new(),
             dropped_items: restored_dropped_items.unwrap_or_default(),
@@ -1450,12 +1470,13 @@ impl GameSession {
                 .map_err(AtomicSaveBuildError::Player)?
         };
         snapshot.player = Some(
-            encode_session_bundle_with_projectiles(
+            encode_session_bundle_with_structures(
                 &player,
                 &self.entities,
                 &self.dropped_items,
                 &self.villagers,
                 &self.projectiles,
+                &self.structures,
             )
             .map_err(AtomicSaveBuildError::Entities)?,
         );
