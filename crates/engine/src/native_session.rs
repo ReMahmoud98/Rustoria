@@ -1851,6 +1851,8 @@ mod tests {
         let completed_fields: Vec<_> = completed_quest.split('|').collect();
         assert_eq!(completed_fields[3], "0");
         assert_eq!(completed_fields[6], "0");
+        native.gameplay.session_mut().tick_villagers();
+        native.gameplay.session_mut().tick_villagers();
 
         assert!(!native.interact_villager(id.0, 255, false));
         for _ in 0..16 {
