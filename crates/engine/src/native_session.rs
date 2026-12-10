@@ -1854,6 +1854,17 @@ mod tests {
         assert!(dialogue_fields[8].parse::<i64>().unwrap() >= 0);
         assert!(native.villager_interaction_row(u64::MAX).is_none());
 
+        native
+            .gameplay
+            .session_mut()
+            .content_inventory_mut()
+            .unwrap()
+            .insert_registered(
+                ContentKey::new("rustoria:log").unwrap(),
+                3,
+                &native.content.items,
+            )
+            .unwrap();
         assert!(native.offer_villager_quest(id.0));
         assert!(native.interact_villager(id.0, 9, false));
         let accepted_quest = native.villager_interaction_row(id.0).unwrap();
