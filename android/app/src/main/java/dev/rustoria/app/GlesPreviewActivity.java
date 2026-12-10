@@ -1231,6 +1231,10 @@ public final class GlesPreviewActivity extends Activity {
             NativeTerrainBridge active = terrain;
             long entityId = selectedVillagerId;
             if (active == null || entityId <= 0) return "ERROR|Inspect a nearby villager first.";
+            if (active.nearestVillager(4.0f) != entityId) {
+                selectedVillagerId = 0;
+                return "ERROR|Move closer and inspect the villager again.";
+            }
             if (!active.interactVillager(entityId, actionId, false)) {
                 return "ERROR|That interaction is not available right now.";
             }
