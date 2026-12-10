@@ -111,7 +111,7 @@ Start Batch A. The current mainline has deterministic structure planning and 12 
 - [x] Added deterministic structure footprint-to-chunk enumeration with negative-coordinate support and a strict 25-chunk upper bound.
 - [x] Added deterministic region precedence so a region selected for a village is reserved and cannot also receive a structure plan.
 - [x] Extracted the existing authored template writer into one shared allocation-bounded edit-plan builder. Full-world stamping and per-chunk staging now consume the same edit map; no scratch World or duplicate template implementation is created.
-- [x] Added chunk-scoped edit extraction. It returns only non-air edits for the requested chunk and does not load or mutate the caller's world.
+- [x] Added chunk-scoped edit extraction. It returns only the requested chunk's authored edits, including air cells needed for obstruction preflight, and does not load or mutate the caller's world.
 - [x] Added transactional resident-chunk stamping with full preflight, obstruction rejection above the foundation, rollback on edit failure, and retry-safe unchanged-block handling.
 - [x] Added regression tests for deterministic terrain planning, extreme region rejection, negative chunk coordinates, stable chunk ownership, duplicate coordinate prevention, and invalid plan bounds.
 - [ ] Runtime generation is deliberately not enabled by this increment. A persistent, versioned structure-region completion/ownership ledger, overlap arbitration with village regions, player-edit conflict policy, and bounded resident-chunk scheduler must land before normal play automatically stamps structures.
