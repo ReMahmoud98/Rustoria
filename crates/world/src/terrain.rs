@@ -603,7 +603,8 @@ impl TerrainGenerator {
                     continue;
                 }
                 let surface = usize::from(self.height_at(tree_x, tree_z));
-                let (log_block, leaves_block) = tree_blocks_for_biome(tree_biome);
+                let (log_block, leaves_block) =
+                    tree_blocks_for_biome(tree_biome, self.algorithm_version);
                 let tree_height = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
                     match tree_biome {
                         TerrainBiome::Taiga => 6 + ((hash >> 40) % 3) as usize,
@@ -722,7 +723,13 @@ fn biome_from_hash_v6(hash: u64) -> TerrainBiome {
     }
 }
 
-fn tree_blocks_for_biome(biome: TerrainBiome) -> (Block, Block) {
+fn tree_blocks_for_biome(
+    biome: TerrainBiome,
+    algorithm_version: u16,
+) -> (Block, Block) {
+    if algorithm_version < TERRAIN_ALGORITHM_VERSION {
+        return (Block::OAK_LOG, Block::OAK_LEAVES);
+    }
     match biome {
         TerrainBiome::Taiga => (Block::SPRUCE_LOG, Block::SPRUCE_LEAVES),
         TerrainBiome::Savanna => (Block::ACACIA_LOG, Block::ACACIA_LEAVES),
@@ -1068,27 +1075,35 @@ mod tests {
     }
 
     #[test]
-    fn v6_tree_species_are_biome_specific_and_legacy_species_stay_oak() {
+    fn v7_tree_species_are_biome_specific_and_v6_keeps_oak_trees() {
         assert_eq!(
-            tree_blocks_for_biome(TerrainBiome::Taiga),
+            tree_blocks_for_biome(TerrainBiome::Taiga, TERRAIN_ALGORITHM_VERSION),
             (Block::SPRUCE_LOG, Block::SPRUCE_LEAVES)
         );
         assert_eq!(
-            tree_blocks_for_biome(TerrainBiome::Savanna),
+            tree_blocks_for_biome(TerrainBiome::Savanna, TERRAIN_ALGORITHM_VERSION),
             (Block::ACACIA_LOG, Block::ACACIA_LEAVES)
         );
         assert_eq!(
-            tree_blocks_for_biome(TerrainBiome::Forest),
+            tree_blocks_for_biome(TerrainBiome::Forest, TERRAIN_ALGORITHM_VERSION),
             (Block::OAK_LOG, Block::OAK_LEAVES)
         );
         assert_eq!(
-            tree_blocks_for_biome(TerrainBiome::Plains),
+            tree_blocks_for_biome(TerrainBiome::Plains, TERRAIN_ALGORITHM_VERSION),
+            (Block::OAK_LOG, Block::OAK_LEAVES)
+        );
+        assert_eq!(
+            tree_blocks_for_biome(TerrainBiome::Taiga, SIXTH_TERRAIN_ALGORITHM_VERSION),
+            (Block::OAK_LOG, Block::OAK_LEAVES)
+        );
+        assert_eq!(
+            tree_blocks_for_biome(TerrainBiome::Savanna, SIXTH_TERRAIN_ALGORITHM_VERSION),
             (Block::OAK_LOG, Block::OAK_LEAVES)
         );
     }
 
     #[test]
-    fn terrain_v6_places_spruce_and_acacia_trunks_in_their_biomes() {
+    fn terrain_v7_places_spruce_and_acacia_trunks_in_their_biomes() {
         let find_tree = |target: TerrainBiome| {
             for seed in 0..2_000_u64 {
                 let generator = TerrainGenerator::new(seed);
@@ -1130,14 +1145,20 @@ mod tests {
     }
 
     #[test]
-    fn terrain_v6_adds_savanna_and_taiga_without_changing_v5_biomes() {
+    fn terrain_v6_and_v7_add_savanna_and_taiga_without_changing_v5_biomes() {
         let v5 = TerrainGenerator::with_config_and_version(
             0x5255_5354_4F52_4941,
             TerrainConfig::default(),
             FIFTH_TERRAIN_ALGORITHM_VERSION,
         )
         .unwrap();
-        let v6 = TerrainGenerator::new(0x5255_5354_4F52_4941);
+        let v6 = TerrainGenerator::with_config_and_version(
+            0x5255_5354_4F52_4941,
+            TerrainConfig::default(),
+            SIXTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
+        let v7 = TerrainGenerator::new(0x5255_5354_4F52_4941);
         let mut saw_savanna = false;
         let mut saw_taiga = false;
         for z in (-1024..=1024).step_by(31) {
@@ -1151,6 +1172,7 @@ mod tests {
                 saw_savanna |= new == TerrainBiome::Savanna;
                 saw_taiga |= new == TerrainBiome::Taiga;
                 assert_eq!(new, v6.biome_at(x, z));
+                assert_eq!(new, v7.biome_at(x, z));
             }
         }
         assert!(saw_savanna);
@@ -1165,7 +1187,12 @@ mod tests {
             FIFTH_TERRAIN_ALGORITHM_VERSION,
         )
         .unwrap();
-        let v6 = TerrainGenerator::new(0x5255_5354_4F52_4941);
+        let v6 = TerrainGenerator::with_config_and_version(
+            0x5255_5354_4F52_4941,
+            TerrainConfig::default(),
+            SIXTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
         for (x, z, y) in [(-31, 17, 12), (-1, -1, 18), (32, -48, 23), (79, 65, 9)] {
             let surface = usize::from(v6.height_at(x, z));
             assert_eq!(
