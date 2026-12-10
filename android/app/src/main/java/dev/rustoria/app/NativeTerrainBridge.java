@@ -674,6 +674,14 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     /** Reads a bounded built-in item-browser page; Rust owns search and category policy. */
+    /** Reads bounded recipe detail rows for a stable built-in item key. */
+    public synchronized String[] itemBrowserRecipes(String itemKey, int direction) {
+        requireOwnerThread();
+        String[] rows = nativeItemBrowserRecipes(requireHandle(), itemKey == null ? "" : itemKey,
+                direction);
+        return rows == null ? new String[0] : rows;
+    }
+
     public synchronized String[] itemBrowserPage(String query, int category, int offset, int pageSize) {
         requireOwnerThread();
         String[] rows = nativeItemBrowserPage(requireHandle(), query == null ? "" : query,
@@ -955,6 +963,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
             float deltaSeconds, java.nio.ByteBuffer stateOutput);
     private static native int[] nativeCraftingState(long handle);
     private static native String[] nativeItemBrowserPage(long handle, String query, int category, int offset, int pageSize);
+    private static native String[] nativeItemBrowserRecipes(long handle, String itemKey, int direction);
     private static native int nativeMoveInventoryToCrafting(long handle, int inventorySlot, int gridSlot, int amount);
     private static native int nativeMoveInventoryToCraftingAll(long handle, int inventorySlot, int gridSlot);
     private static native int nativeMoveInventoryToFirstCraftingSlot(long handle, int inventorySlot);
