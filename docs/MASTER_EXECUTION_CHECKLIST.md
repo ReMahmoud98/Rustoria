@@ -1347,5 +1347,66 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Exported the API and added regression coverage for the 64-chunk cap, deterministic ordering, negative coordinates, and malformed-plan rejection.
 - [x] Made village stamping retry-safe: already-present blocks matching the deterministic plan are accepted as unchanged, while conflicting non-air blocks still reject the site.
 - [x] Added a regression check that stamping the same plan twice produces zero additional block changes.
-- [ ] This is still a streaming/staging contract only: it does not load chunks, stamp terrain automatically, spawn population automatically, or persist generated-region completion. Persistent region-level duplicate suppression and chunk-by-chunk stamping remain pending.
+- [x] Added a terrain-aware planning entry point that samples a 3x3 surface-height grid, rejects excessive height spread, derives the center biome, and maps Plains/Forest/Desert to the existing Plains/Taiga/Desert village registry families.
+- [x] Added chunk-scoped edit generation that filters edits before materializing the bounded per-chunk result, rather than constructing the entire region edit map for every chunk request.
+- [x] Added atomic stamp_village_plan_chunk; it preflights only the requested resident chunk, rolls back edits on failure, accepts already-matching blocks, and does not require neighboring chunks to be loaded.
+- [x] Extended villager persistence to RVIL v3 with a bounded, deterministic 64-region ledger. Region coordinates are range-checked and encoded compactly; RVIL v1/v2 remain readable.
+- [x] GameSession::spawn_village_population now suppresses duplicate population for an already-recorded region and records the region only after the whole population spawns successfully.
+- [ ] Automatic terrain-runtime scheduling, per-chunk stamp-completion persistence, biome-specific structure materials, and population spawning after the full region is committed remain pending. The current region ledger records population creation, not terrain-stamp completion.
 
+
+## Large-batch execution roadmap — 2026-12-10
+
+This is the ordered implementation plan for the remaining base-game work. Existing systems are to be extended in place; do not recreate registries, managers, render paths, or save formats where an owned implementation already exists.
+
+### Phase A — World and village generation
+- [x] Deterministic village planning from seed and region coordinates.
+- [x] Derive settlement biome and median site height from the existing terrain generator.
+- [x] Reject unsuitable high-relief sites before producing a plan.
+- [x] Generate stable per-chunk edit batches and stamp a single resident chunk transactionally.
+- [x] Persist generated-region population identities and prevent duplicate villager spawning after restore.
+- [ ] Add a terrain-runtime region scheduler with bounded work per tick and no requirement to keep all 64 region chunks resident.
+- [ ] Persist per-chunk terrain-stamp completion and only spawn the population after every required chunk is committed.
+- [ ] Replace placeholder block shells with registered biome-specific houses, farms, roads, landmarks, interiors, and workstation blocks.
+- [ ] Add site collision, water, protected-area, and neighboring-structure spacing checks.
+
+### Phase B — Village life and social simulation
+- [ ] Bind each villager to a persistent home/building ID and a real registered workstation block.
+- [ ] Add workstation discovery, ownership, job availability, and deterministic job assignment.
+- [ ] Complete path navigation with collision, door handling, unloaded-chunk waiting, and bounded path recalculation.
+- [ ] Implement production/trade inventory flows and profession-specific work outcomes.
+- [ ] Expand daily schedules, household grouping, village reputation, quests, and event reactions.
+- [ ] Wire the existing relationship/marriage state into actual dialogue, interaction UI, and save-safe household behavior.
+- [ ] Render the existing appearance variants with final original meshes, skins, animation, and equipment.
+
+### Phase C — Entities, creatures, combat, and projectiles
+- [ ] Audit every registered entity against spawn rules, AI state, persistence, hitboxes, drops, and renderer snapshots.
+- [ ] Complete passive/neutral/hostile behavior, navigation, target selection, group reactions, and despawn rules.
+- [ ] Connect boss encounter definitions to in-world triggers, phases, attacks, rewards, and persistent completion.
+- [ ] Complete projectile collision against blocks/entities, damage, knockback, owner attribution, and lifetime cleanup.
+- [ ] Add weapon/tool combat properties and armor/damage mitigation through the existing stable item registry.
+- [ ] Add bounded spawn budgets and simulation-distance policies for low-memory Android devices.
+
+### Phase D — Blocks, resources, crafting, and survival
+- [ ] Audit all registered blocks, ores, resources, drops, hardness, harvest tiers, and tool durability.
+- [ ] Connect cave/ore generation to the full resource catalogue while preserving terrain-version compatibility.
+- [ ] Complete farming, crops, food processing, cooking, hunger, and survival effects.
+- [ ] Expand crafting/recipes and verify every recipe has valid registered inputs/outputs and usable UI presentation.
+- [ ] Add container/storage blocks and transactional inventory/world interactions.
+
+### Phase E — Rendering, Android, and performance
+- [ ] Finish entity/villager/projectile draw submission from bounded Rust snapshots.
+- [ ] Replace placeholder atlas tiles with original reviewed art and complete material/animation variants.
+- [ ] Complete lighting propagation and material transparency/cutout policy without exceeding GPU memory budgets.
+- [ ] Finish HUD, inventory, crafting, pause/settings, touch controls, and villager interaction UI with Rust-owned state.
+- [ ] Add save/load/world-list flows, recovery behavior, and Android lifecycle handling.
+- [ ] Profile generation, meshing, draw submission, simulation, and memory on constrained ARM devices.
+
+### Phase F — Integrated acceptance
+- [ ] Run one consolidated Rust format/check/Clippy/test pass after each large implementation batch.
+- [ ] Run Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks.
+- [ ] Package and smoke-test the APK where the workflow supports it.
+- [ ] Record emulator/physical-device checks separately; never claim device acceptance from CI-only results.
+- [ ] Update this checklist and renderer/ownership docs with exact implemented scope and remaining limitations.
+
+Execution policy: accumulate related source changes before launching the consolidated validation run. Do not report queued or running CI as passed, and do not treat a public API or data model as complete gameplay integration.
