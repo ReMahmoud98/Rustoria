@@ -30,7 +30,10 @@ use rustoria_world::{
     WorldSaveQueue, WorldSaveSnapshot, WorldSession, WorldSessionError, WorldSnapshot,
 };
 
-use crate::ui_presentation::{CraftingSelection, InventorySelection, InventoryTap};
+use crate::ui_presentation::{
+    villager_activity_label, villager_profession_label, CraftingSelection, InventorySelection,
+    InventoryTap, VILLAGER_QUEST_OBJECTIVE_LABEL,
+};
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
     TerrainEditError, TerrainMemoryStats, TerrainRuntime, TerrainTickReport,
@@ -1302,19 +1305,32 @@ impl NativeTerrainSession {
             rustoria_gameplay::VillagerMarriageStatus::ProposalPending => 1,
             rustoria_gameplay::VillagerMarriageStatus::MarriedToPlayer => 2,
         };
+        let quest_label = if quest_accepted {
+            "Accepted"
+        } else if activity == rustoria_content_registry::villages::VillagerActivity::QuestAvailable {
+            "Available"
+        } else {
+            "None"
+        };
+        let marriage_label = match snapshot.marriage_status {
+            rustoria_gameplay::VillagerMarriageStatus::Single => "Single",
+            rustoria_gameplay::VillagerMarriageStatus::ProposalPending => "Proposal pending",
+            rustoria_gameplay::VillagerMarriageStatus::MarriedToPlayer => "Married",
+        };
         Some(format!(
-            "VILLAGER|{}|{}|{}|{}|{}|{}|{}|{}",
+            "VILLAGER|{}|{}|{}|{}|{}|{}|{}|{}|{}",
             entity_id,
-            profession_to_native_id(snapshot.profession),
-            activity_to_native_id(activity),
+            villager_profession_label(snapshot.profession),
+            villager_activity_label(activity),
             relationship,
             interactions,
-            u8::from(quest_accepted),
-            marriage,
+            quest_label,
+            marriage_label,
             snapshot
                 .appearance
                 .map(pack_villager_appearance)
-                .unwrap_or(-1)
+                .unwrap_or(-1),
+            VILLAGER_QUEST_OBJECTIVE_LABEL
         ))
     }
 
