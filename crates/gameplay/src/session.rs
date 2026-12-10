@@ -246,8 +246,8 @@ impl GameSession {
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
-        let (player_bytes, entity_bytes, dropped_item_bytes, villager_bytes) =
-            decode_session_bundle(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
+        let (player_bytes, entity_bytes, dropped_item_bytes, villager_bytes, projectile_bytes) =
+            decode_session_bundle_with_projectiles(&player_bytes).map_err(CommittedSessionLoadError::Entities)?;
         let restored_dropped_items = dropped_item_bytes
             .as_deref()
             .map(DroppedItemManager::decode_save)
@@ -259,6 +259,16 @@ impl GameSession {
             .transpose()
             .map_err(CommittedSessionLoadError::Entities)?;
         let entities = restored_entities.unwrap_or_else(|| EntityManager::new(metadata.seed));
+        let mut projectile_registry = rustoria_content_registry::EntityRegistry::new();
+        rustoria_content_registry::entities::register_base_game_entities(&mut projectile_registry)
+            .map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?;
+        let projectiles = projectile_bytes
+            .as_deref()
+            .map(|bytes| ProjectileManager::decode_save(bytes, &projectile_registry))
+            .transpose()
+            .map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?
+            .unwrap_or_default();
+
         let restored_villagers = villager_bytes
             .as_deref()
             .map(|bytes| {
@@ -310,6 +320,7 @@ impl GameSession {
             boss_encounters: BossEncounterManager::new(),
             pending_boss_events: VecDeque::new(),
             dropped_items: restored_dropped_items.unwrap_or_default(),
+            projectiles,
             simulation_clock: SimulationClock::new(),
         };
         Ok((metadata, session))
@@ -1306,9 +1317,17 @@ impl GameSession {
                     )
                 }
             })?;
+        let player = self.save_content_player_state(blocks, items)
+            .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(
-            self.save_content_player_state(blocks, items)
-                .map_err(AtomicSaveBuildError::Player)?,
+            encode_session_bundle_with_projectiles(
+                &player,
+                &self.entities,
+                &self.dropped_items,
+                &self.villagers,
+                &self.projectiles,
+            )
+            .map_err(AtomicSaveBuildError::Entities)?,
         );
         Ok(snapshot)
     }
