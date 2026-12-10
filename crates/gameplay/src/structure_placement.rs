@@ -1370,6 +1370,40 @@ mod village_plan_tests {
     }
 
     #[test]
+    fn structure_chunk_stamp_is_atomic_obstruction_safe_and_retryable() {
+        let placement = StructurePlacement {
+            structure_key: ContentKey::new("rustoria:forest_shrine".to_owned()).unwrap(),
+            origin_x: 4,
+            origin_z: 4,
+            ground_y: 64,
+            width: 9,
+            depth: 9,
+            rotation_quarters: 0,
+            region_x: 0,
+            region_z: 0,
+        };
+        let position = ChunkPosition { x: 0, z: 0 };
+        let mut obstructed = rustoria_world::World::new();
+        obstructed.insert_chunk(rustoria_world::Chunk::new(position));
+        obstructed
+            .set_block_with_impact(4, 66, 4, Block::DIRT)
+            .unwrap();
+        assert_eq!(
+            stamp_structure_plan_chunk(&mut obstructed, &placement, position),
+            Err(StructureStampError::SiteObstructed)
+        );
+        assert_eq!(obstructed.get_block(4, 64, 4), Some(Block::AIR));
+
+        let mut world = rustoria_world::World::new();
+        world.insert_chunk(rustoria_world::Chunk::new(position));
+        let first = stamp_structure_plan_chunk(&mut world, &placement, position).unwrap();
+        assert!(first.changed_blocks > 0);
+        let retry = stamp_structure_plan_chunk(&mut world, &placement, position).unwrap();
+        assert_eq!(retry.changed_blocks, 0);
+        assert_eq!(retry.unchanged_blocks, first.changed_blocks);
+    }
+
+    #[test]
     fn structure_chunk_staging_rejects_invalid_dimensions_and_rotation() {
         let mut placement = StructurePlacement {
             structure_key: ContentKey::new("rustoria:forest_shrine".to_owned()).unwrap(),
