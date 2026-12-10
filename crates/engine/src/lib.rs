@@ -1890,6 +1890,32 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerR
         .unwrap_or(std::ptr::null_mut())
 }
 
+/// Returns one bounded, Rust-authored dialogue record for a registered villager.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerInteractionRow<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jni::sys::jlong,
+    entity_id: jni::sys::jlong,
+) -> jstring {
+    if entity_id <= 0 {
+        return std::ptr::null_mut();
+    }
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
+    let Some(row) = session.villager_interaction_row(entity_id as u64) else {
+        return std::ptr::null_mut();
+    };
+    env.new_string(row)
+        .map(|value| value.into_raw())
+        .unwrap_or(std::ptr::null_mut())
+}
+
 /// Builds world-space villager vertices directly into a caller-owned direct buffer.
 #[cfg(target_os = "android")]
 #[no_mangle]
