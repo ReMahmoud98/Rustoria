@@ -1890,6 +1890,28 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerR
         .unwrap_or(std::ptr::null_mut())
 }
 
+/// Returns the nearest registered villager within the requested interaction radius.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeNearestVillager(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    max_distance: jni::sys::jfloat,
+) -> jni::sys::jlong {
+    if !max_distance.is_finite() || max_distance < 0.0 {
+        return 0;
+    }
+    let pointer = handle as *const Mutex<NativeTerrainSession>;
+    if pointer.is_null() {
+        return 0;
+    }
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session.nearest_villager_id(max_distance).unwrap_or(0) as jni::sys::jlong
+}
+
 /// Offers a quest to a registered villager using Rust-owned quest state.
 #[cfg(target_os = "android")]
 #[no_mangle]
