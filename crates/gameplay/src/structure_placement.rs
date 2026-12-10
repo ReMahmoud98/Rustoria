@@ -1101,6 +1101,124 @@ impl<'a> StructureStampWriter<'a> {
     }
 }
 
+
+/// Builds the existing authored structure template in a bounded scratch world,
+/// then returns only non-air edits owned by one requested resident chunk.
+///
+/// This is a staging primitive for the native generation scheduler. It never
+/// loads or mutates the caller's world and is deterministic across chunk order.
+pub fn structure_plan_chunk_edits(
+    placement: &StructurePlacement,
+    position: ChunkPosition,
+) -> Result<Vec<(i32, u16, i32, Block)>, StructureStampError> {
+    use rustoria_world::{Chunk, World};
+
+    if placement.width < 7
+        || placement.depth < 7
+        || placement.width > MAX_PLANNED_STRUCTURE_FOOTPRINT
+        || placement.depth > MAX_PLANNED_STRUCTURE_FOOTPRINT
+        || placement.rotation_quarters > 3
+    {
+        return Err(StructureStampError::CoordinateOutOfRange);
+    }
+    let origin_x = i32::try_from(placement.origin_x)
+        .map_err(|_| StructureStampError::CoordinateOutOfRange)?;
+    let origin_z = i32::try_from(placement.origin_z)
+        .map_err(|_| StructureStampError::CoordinateOutOfRange)?;
+    let end_x = origin_x
+        .checked_add(i32::from(placement.width) - 1)
+        .ok_or(StructureStampError::CoordinateOutOfRange)?;
+    let end_z = origin_z
+        .checked_add(i32::from(placement.depth) - 1)
+        .ok_or(StructureStampError::CoordinateOutOfRange)?;
+    let first_chunk = ChunkPosition::from_block(origin_x, origin_z);
+    let last_chunk = ChunkPosition::from_block(end_x, end_z);
+    if position.x < first_chunk.x
+        || position.x > last_chunk.x
+        || position.z < first_chunk.z
+        || position.z > last_chunk.z
+    {
+        return Ok(Vec::new());
+    }
+
+    // The template writer is shared with the full-stamp path, so both paths
+    // produce exactly the same authored geometry and material choices.
+    let mut scratch = World::new();
+    for chunk_x in first_chunk.x..=last_chunk.x {
+        for chunk_z in first_chunk.z..=last_chunk.z {
+            scratch.insert_chunk(Chunk::new(ChunkPosition { x: chunk_x, z: chunk_z }));
+        }
+    }
+    let report = stamp_structure(&mut scratch, placement)?;
+    let chunk_min_x = position.x.saturating_mul(16).max(origin_x);
+    let chunk_min_z = position.z.saturating_mul(16).max(origin_z);
+    let chunk_max_x = position.x.saturating_mul(16).saturating_add(15).min(end_x);
+    let chunk_max_z = position.z.saturating_mul(16).saturating_add(15).min(end_z);
+    let top_y = placement
+        .ground_y
+        .checked_add(report.height)
+        .ok_or(StructureStampError::VerticalOutOfRange)?;
+    if top_y as usize >= CHUNK_HEIGHT {
+        return Err(StructureStampError::VerticalOutOfRange);
+    }
+
+    let mut edits = Vec::new();
+    for x in chunk_min_x..=chunk_max_x {
+        for z in chunk_min_z..=chunk_max_z {
+            for y in placement.ground_y..=top_y {
+                let Some(block) = scratch.get_block(x, usize::from(y), z) else {
+                    return Err(StructureStampError::MissingChunk { x, z });
+                };
+                // Empty template cells are intentionally omitted: terrain
+                // generation already leaves the space above a valid site open.
+                if block != Block::AIR {
+                    edits.push((x, y, z, block));
+                }
+            }
+        }
+    }
+    if edits.len() > 50_000 {
+        return Err(StructureStampError::TooManyEdits);
+    }
+    Ok(edits)
+}
+
+/// Stable chunk footprint for a structure plan, in X-major/Z-minor order.
+pub fn structure_plan_chunk_positions(
+    placement: &StructurePlacement,
+) -> Result<Vec<ChunkPosition>, StructureStampError> {
+    if placement.width < 7
+        || placement.depth < 7
+        || placement.width > MAX_PLANNED_STRUCTURE_FOOTPRINT
+        || placement.depth > MAX_PLANNED_STRUCTURE_FOOTPRINT
+    {
+        return Err(StructureStampError::CoordinateOutOfRange);
+    }
+    let origin_x = i32::try_from(placement.origin_x)
+        .map_err(|_| StructureStampError::CoordinateOutOfRange)?;
+    let origin_z = i32::try_from(placement.origin_z)
+        .map_err(|_| StructureStampError::CoordinateOutOfRange)?;
+    let end_x = origin_x
+        .checked_add(i32::from(placement.width) - 1)
+        .ok_or(StructureStampError::CoordinateOutOfRange)?;
+    let end_z = origin_z
+        .checked_add(i32::from(placement.depth) - 1)
+        .ok_or(StructureStampError::CoordinateOutOfRange)?;
+    let first = ChunkPosition::from_block(origin_x, origin_z);
+    let last = ChunkPosition::from_block(end_x, end_z);
+    let count = (last.x - first.x + 1) as usize * (last.z - first.z + 1) as usize;
+    if count > 25 {
+        return Err(StructureStampError::TooManyEdits);
+    }
+    let mut positions = Vec::with_capacity(count);
+    for x in first.x..=last.x {
+        for z in first.z..=last.z {
+            positions.push(ChunkPosition { x, z });
+        }
+    }
+    Ok(positions)
+}
+
 #[cfg(test)]
 mod village_plan_tests {
     use super::*;
