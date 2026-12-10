@@ -108,7 +108,7 @@ fn validate_stable_chunk_envelope(bytes: &[u8]) -> Result<(), ChunkCodecError> {
         return Err(ChunkCodecError::InvalidLength);
     }
     let mut used = vec![false; dictionary_count];
-    for pair in bytes[cursor..payload_end].chunks_exact(2) {
+    for pair in bytes[cursor..cursor + index_bytes].chunks_exact(2) {
         let index = u16::from_le_bytes([pair[0], pair[1]]) as usize;
         let slot = used
             .get_mut(index)
