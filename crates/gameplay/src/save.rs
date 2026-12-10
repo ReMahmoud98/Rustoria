@@ -623,14 +623,14 @@ mod tests {
         with_content
             .register_builtin_block(
                 rustoria_content_registry::ContentKey::new("rustoria:ruby").unwrap(),
-                Block(10),
+                Block(12),
                 true,
                 true,
                 0,
             )
             .unwrap();
         let mut content_inventory = Inventory::new();
-        content_inventory.insert(Block(10), 3).unwrap();
+        content_inventory.insert(Block(12), 3).unwrap();
         let content_save = PlayerSave::new(
             PlayerState::spawn(Vec3::new(1.0, 2.0, 3.0)),
             content_inventory,
