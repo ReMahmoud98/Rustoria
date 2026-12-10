@@ -1574,12 +1574,13 @@ impl GameSession {
             .save_content_player_state(blocks, items)
             .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(
-            encode_session_bundle_with_projectiles(
+            encode_session_bundle_with_structures(
                 &player,
                 &self.entities,
                 &self.dropped_items,
                 &self.villagers,
                 &self.projectiles,
+                &self.structures,
             )
             .map_err(AtomicSaveBuildError::Entities)?,
         );
