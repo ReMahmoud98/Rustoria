@@ -1817,7 +1817,11 @@ mod tests {
 
         let mut player = native.gameplay.session().player();
         player.set_position([4.0, 1.0, 3.0]).unwrap();
-        native.gameplay.session_mut().set_player_state(player).unwrap();
+        native
+            .gameplay
+            .session_mut()
+            .set_player_state(player)
+            .unwrap();
         assert_eq!(native.nearest_villager_id(2.0), Some(id.0));
         assert_eq!(native.nearest_villager_id(0.5), None);
 

@@ -1613,5 +1613,4 @@ mod tests {
             .nearest_villager(&entities, Vec3::default(), f32::NAN)
             .is_none());
     }
-
 }
