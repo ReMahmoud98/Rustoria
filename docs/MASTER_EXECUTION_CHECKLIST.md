@@ -1756,3 +1756,14 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - Expanded the Rust HUD static-label contract to 37 entries to cover all villager panel labels, prompts, objective copy, and user-facing action feedback.
 - The native villager dialogue row now contains Rust-formatted profession, activity, quest, and marriage labels; Java no longer decodes numeric label IDs or owns duplicate status maps.
 - Current implementation head before final docs sync: `4c4c391c2bae1d10ae303e88883131e3a53487cb`. CI run `48524477925` is validating the completed batch; do not mark the validation gate complete until its Android ABI and JVM jobs finish.
+
+
+## Projectile persistence groundwork — 2026-12-10
+
+- [x] Added a bounded, checksummed RPRJ v1 codec for in-flight projectile state: stable archetype key, projectile ID, position, velocity, owner, age, and next-ID continuity.
+- [x] Restore resolves every archetype through the active built-in EntityRegistry and validates lengths, checksum, duplicate/zero IDs, finite vectors, world-height bounds, velocity bounds, owner encoding, lifetime, and next-ID monotonicity.
+- [x] Added round-trip and corruption-rejection regression tests; no existing player/world save version was changed.
+- [ ] Integrate the projectile payload into the versioned session bundle and native save/restore path; until then this codec is an isolated gameplay persistence primitive and active projectiles are not yet guaranteed to survive an application save/reopen.
+- [ ] Connect projectile item actions to atomic inventory consumption and invoke projectile stepping/snapshot publication from the authoritative native frame loop.
+- Implementation commits: `fa114e5fd3103f09ac885fcf03b9b08885c661d2`, `34e3a1d136fdede9b998f286a381751cbe7650e4`, `466f4e898315aa04deb1580db41f2252b464d75e`.
+- CI for the formatted implementation is pending; earlier attempts failed at rustfmt only and were corrected. Do not treat the Rust tests as passed until the latest run completes.
