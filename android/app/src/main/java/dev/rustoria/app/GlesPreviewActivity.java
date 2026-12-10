@@ -720,6 +720,21 @@ public final class GlesPreviewActivity extends Activity {
         addVillagerAction(actions, target, "Stay", 5);
         addVillagerAction(actions, target, "Directions", 13);
         villagerPanel.addView(actions);
+
+        TextView questObjective = new TextView(this);
+        questObjective.setText("Delivery quest: bring 3 logs · reward: 2 bread");
+        questObjective.setTextColor(NativeTerrainBridge.HUD_COLOR_STATUS_TEXT);
+        questObjective.setTextSize(NativeTerrainBridge.HUD_TEXT_SMALL_SP);
+        questObjective.setPadding(0, dp(8), 0, dp(4));
+        villagerPanel.addView(questObjective);
+
+        LinearLayout questActions = new LinearLayout(this);
+        questActions.setOrientation(LinearLayout.HORIZONTAL);
+        questActions.setGravity(Gravity.CENTER);
+        addVillagerQuestAction(questActions, target, "Offer", 0);
+        addVillagerQuestAction(questActions, target, "Accept", 1);
+        addVillagerQuestAction(questActions, target, "Deliver", 2);
+        villagerPanel.addView(questActions);
         villagerPanel.setVisibility(View.GONE);
 
         open.setOnClickListener(view -> {
@@ -744,6 +759,23 @@ public final class GlesPreviewActivity extends Activity {
         action.setOnClickListener(view ->
                 surface.queueEvent(() -> publishVillagerState(
                         target.interactWithSelectedVillager(actionId))));
+    }
+
+    private void addVillagerQuestAction(LinearLayout row, TerrainRenderer target,
+            String label, int action) {
+        TextView control = new TextView(this);
+        control.setText(label);
+        control.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        control.setTextSize(NativeTerrainBridge.HUD_TEXT_SMALL_SP);
+        control.setGravity(Gravity.CENTER);
+        control.setPadding(dp(6), dp(8), dp(6), dp(8));
+        control.setBackground(controlBackground());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
+        params.setMargins(dp(2), 0, dp(2), 0);
+        row.addView(control, params);
+        control.setOnClickListener(view ->
+                surface.queueEvent(() -> publishVillagerState(
+                        target.performSelectedVillagerQuestAction(action))));
     }
 
     private void publishVillagerState(String row) {
@@ -1237,6 +1269,37 @@ public final class GlesPreviewActivity extends Activity {
             }
             if (!active.interactVillager(entityId, actionId, false)) {
                 return "ERROR|That interaction is not available right now.";
+            }
+            String row = active.villagerInteractionRow(entityId);
+            if (row == null) {
+                selectedVillagerId = 0;
+                return "ERROR|The villager is no longer available.";
+            }
+            return row;
+        }
+
+        String performSelectedVillagerQuestAction(int action) {
+            NativeTerrainBridge active = terrain;
+            long entityId = selectedVillagerId;
+            if (active == null || entityId <= 0) return "ERROR|Inspect a nearby villager first.";
+            if (active.nearestVillager(4.0f) != entityId) {
+                selectedVillagerId = 0;
+                return "ERROR|Move closer and inspect the villager again.";
+            }
+            boolean changed;
+            if (action == 0) {
+                changed = active.offerVillagerQuest(entityId);
+            } else if (action == 1) {
+                changed = active.interactVillager(entityId, 9, false);
+            } else if (action == 2) {
+                changed = active.completeVillagerQuest(entityId);
+            } else {
+                return "ERROR|Unknown quest action.";
+            }
+            if (!changed) {
+                return action == 2
+                        ? "ERROR|Bring 3 logs and make room for 2 bread before delivery."
+                        : "ERROR|That quest action is not available right now.";
             }
             String row = active.villagerInteractionRow(entityId);
             if (row == null) {
