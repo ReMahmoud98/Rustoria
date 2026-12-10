@@ -530,7 +530,7 @@ mod catalogue_tests {
             assert!(region.y + region.height <= crate::materials::ATLAS_PIXEL_HEIGHT);
         }
         assert_eq!(content.item_atlas_region(0), None);
-        assert_eq!(content.item_atlas_region(24), None);
+        assert_eq!(content.item_atlas_region(27), None);
     }
 
     fn stable_key_texture_key(item_key: &str) -> &'static str {
@@ -630,9 +630,9 @@ mod catalogue_tests {
         assert_eq!(content.adventure.monster_encounter_count(), 8);
         assert_eq!(content.item_browser.len(), content.items.item_count());
         assert_eq!(content.blocks.len(), 10);
-        assert_eq!(content.materials.texture_count(), 21);
+        assert_eq!(content.materials.texture_count(), 24);
         assert_eq!(content.materials.material_count(), 9);
-        assert_eq!(content.items.item_count(), 23);
+        assert_eq!(content.items.item_count(), 26);
         assert_eq!(content.items.recipe_count(), 5);
         for (_, item) in content.items.items() {
             assert!(content.materials.atlas_region(&item.texture_key).is_some());
