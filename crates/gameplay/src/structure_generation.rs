@@ -12,7 +12,7 @@ use rustoria_world::ChunkPosition;
 
 use crate::structure_placement::{structure_plan_chunk_positions, StructurePlacement};
 
-pub const MAX_PERSISTED_STRUCTURE_REGIONS: usize = 32;
+pub const MAX_PERSISTED_STRUCTURE_REGIONS: usize = 512;
 pub const MAX_STRUCTURE_PLAN_CHUNKS: usize = 25;
 pub const MAX_STRUCTURE_REGION_COORDINATE: i64 = 234_375;
 
