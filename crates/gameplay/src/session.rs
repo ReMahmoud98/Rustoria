@@ -18,7 +18,10 @@ use crate::{
     inventory::{Inventory, InventoryError},
     raycast_blocks,
     save::{ContentPlayerSave, PlayerSave, PlayerSaveError},
-    session_bundle::{decode_session_bundle_with_projectiles, encode_session_bundle_with_projectiles},
+    session_bundle::{
+        decode_session_bundle, decode_session_bundle_with_projectiles,
+        encode_session_bundle_with_projectiles,
+    },
     survival::SurvivalState,
     tick_player, BlockHit, PlayerInput, PlayerState, SimulationClock, Vec3,
     SIMULATION_STEP_SECONDS,
@@ -1228,11 +1231,12 @@ impl GameSession {
                 .map_err(AtomicSaveBuildError::Player)?
         };
         snapshot.player = Some(
-            encode_session_bundle(
+            encode_session_bundle_with_projectiles(
                 &player,
                 &self.entities,
                 &self.dropped_items,
                 &self.villagers,
+                &self.projectiles,
             )
             .map_err(AtomicSaveBuildError::Entities)?,
         );
