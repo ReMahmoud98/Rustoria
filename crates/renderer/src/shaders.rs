@@ -252,10 +252,6 @@ mod tests {
         assert_ne!(position, color);
     }
 
-    fn assert_valid_outline_width(width: f32) {
-        assert!(width.is_finite() && width > 0.0);
-    }
-
     #[test]
     fn built_in_shader_program_contracts_have_unique_valid_bindings() {
         for contract in [

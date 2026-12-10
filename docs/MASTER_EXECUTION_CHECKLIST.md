@@ -1510,3 +1510,9 @@ Execution cadence: implement the whole renderer/UI policy batch before running t
 ### Formatting validation follow-up — shader descriptors
 - [x] Applied rustfmt's exact block indentation and trailing-comma requirements reported by CI.
 - [ ] Confirm the latest consolidated CI completes on the corrected mainline head.
+
+
+### Clippy policy follow-up
+- [x] Removed the obsolete shader-test helper after outline raster policy moved into its dedicated Rust module.
+- [x] Changed the outline restoration assertion to validate the policy through a runtime test helper, avoiding a constant-assertion lint.
+- [ ] Confirm the latest Clippy, Rust tests, Android JVM, and native ABI checks on the new main head.

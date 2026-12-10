@@ -88,6 +88,10 @@ mod tests {
         u16::from_ne_bytes([bytes[offset], bytes[offset + 1]])
     }
 
+    fn assert_restore_depth_policy(enabled: bool) {
+        assert!(enabled);
+    }
+
     #[test]
     fn outline_has_expected_packed_vertex_count_and_color() {
         let outline = build_target_outline(3, 42, 7).unwrap();
@@ -137,7 +141,7 @@ mod tests {
             TARGET_OUTLINE_DEPTH_POLICY,
             TargetOutlineDepthPolicy::LessOrEqual
         );
-        assert!(TARGET_OUTLINE_RESTORE_DEPTH_LESS);
+        assert_restore_depth_policy(TARGET_OUTLINE_RESTORE_DEPTH_LESS);
     }
 
     #[test]
