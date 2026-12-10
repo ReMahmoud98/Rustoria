@@ -264,6 +264,15 @@ mod tests {
             item_definition(ItemId::OAK_LEAVES).unwrap().block,
             Some(Block::OAK_LEAVES)
         );
+        for (item, block) in [
+            (ItemId::SPRUCE_LOG, Block::SPRUCE_LOG),
+            (ItemId::SPRUCE_LEAVES, Block::SPRUCE_LEAVES),
+            (ItemId::ACACIA_LOG, Block::ACACIA_LOG),
+            (ItemId::ACACIA_LEAVES, Block::ACACIA_LEAVES),
+        ] {
+            assert_eq!(item_definition(item).unwrap().block, Some(block));
+            assert_eq!(item_for_block(block), Some(item));
+        }
     }
 
     #[test]
