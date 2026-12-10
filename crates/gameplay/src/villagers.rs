@@ -185,6 +185,13 @@ impl VillagerManager {
         if !Self::valid_region(region_x, region_z) {
             return Err(VillagerRuntimeError::InvalidPosition);
         }
+        if self
+            .generated_regions
+            .get(&(region_x, region_z))
+            .is_some_and(|progress| progress.population_spawned)
+        {
+            return Err(VillagerRuntimeError::AlreadyRegistered);
+        }
         if !self.generated_regions.contains_key(&(region_x, region_z))
             && self.generated_regions.len() >= MAX_PERSISTED_VILLAGE_REGIONS
         {
