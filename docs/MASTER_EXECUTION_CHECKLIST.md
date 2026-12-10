@@ -1792,6 +1792,9 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] EntityManager now consumes registry AI parameters for registered spawns and fixed-step chase/flee/attack/despawn behavior. Save restoration reapplies the current built-in registry definition after decoding stable entity state.
 - [x] Added a registry-weighted natural-spawn entry point and a GameSession adapter. The existing legacy spawn API remains available for compatibility; call-site migration to the registry-aware path is still required.
 - [ ] Per-species behavior trees, ranged attacks, target selection between player/villager/creatures, biome/time spawn tables, and physical-device acceptance remain follow-up work.
+- [x] Added distinct bounded vertical movement policies for flying archetypes (bat, blaze, ghast, ender dragon, wither) and periodic hops for rabbit/slime/magma cube, with deterministic timing.
+- [x] Added a native owner-thread natural-spawn bridge that resolves stable keys through the built-in EntityRegistry and refuses unloaded candidate chunks; the caller supplies the light sample.
+- [ ] Connect terrain/chunk spawn scheduling to the native bridge and provide real block-light samples; the current bridge is not an automatic spawner.
 - [x] CI run [48545508555](https://github.com/ReMahmoud98/Rustoria/actions/runs/48545508555) passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks on code commit dc3689164941e6c5ad532e75ffaaae247f3e5a6e.
 - [ ] Android smoke APK packaging was skipped. Emulator GLES execution, projectile visual orientation, and physical-device acceptance remain unverified.
 
@@ -1812,3 +1815,14 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 
 - [x] CI run [48545508555](https://github.com/ReMahmoud98/Rustoria/actions/runs/48545508555) passed Rust formatting, workspace check, Clippy, all Rust tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks on code commit dc3689164941e6c5ad532e75ffaaae247f3e5a6e.
 - [ ] Android smoke APK packaging was skipped. Emulator GLES execution, projectile visual orientation, and physical-device acceptance remain unverified.
+
+
+## Species movement and native natural-spawn bridge — 2026-12-10
+
+- [x] Added a separate flight steering path for bat, blaze, ghast, ender dragon, and wither. Hostile flyers gain vertical target tracking; idle flight uses deterministic bounded vertical drift.
+- [x] Added periodic deterministic hopping for rabbit, slime, and magma cube without adding persistent timer fields to the entity save format.
+- [x] Added a regression test covering flying vertical movement and grounded hopping.
+- [x] Added NativeTerrainSession::try_spawn_registered_natural_entity. It resolves stable content keys against the built-in EntityRegistry, checks candidate chunk residency, delegates policy evaluation to GameSession/EntityManager, and advances the gameplay save revision on success.
+- [x] Added native bridge tests for unknown archetypes and unloaded chunks.
+- [ ] Automatic chunk/biome/time spawn scheduling and authoritative block-light sampling are not implemented; this bridge is a Rust-owned integration seam, not a claim that automatic natural spawning is complete.
+- [ ] Ranged creature attacks, projectile impact damage, creeper-specific behavior, aquatic locomotion, and physical-device acceptance remain open.
