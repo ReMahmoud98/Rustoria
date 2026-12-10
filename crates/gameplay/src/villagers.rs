@@ -1304,7 +1304,14 @@ mod tests {
             ),
             Err(VillagerRuntimeError::VillageRegionIncomplete)
         );
-        for position in crate::structure_placement::village_plan_chunk_positions(&plan).unwrap() {
+        let positions = crate::structure_placement::village_plan_chunk_positions(&plan).unwrap();
+        assert!(manager
+            .mark_village_chunk_stamped(plan.region_x, plan.region_z, positions[0])
+            .unwrap());
+        let partial = manager.encode_save().unwrap();
+        manager = VillagerManager::decode_save(&partial, &entities, &registry).unwrap();
+        assert_eq!(manager.village_region_stamped_chunk_count(-4, 7), 1);
+        for position in positions.into_iter().skip(1) {
             assert!(manager
                 .mark_village_chunk_stamped(plan.region_x, plan.region_z, position)
                 .unwrap());
