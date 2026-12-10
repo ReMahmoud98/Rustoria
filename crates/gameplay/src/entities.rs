@@ -1690,26 +1690,14 @@ mod tests {
         let mut manager = EntityManager::new(77);
 
         let report = manager
-            .try_spawn_natural_batch(
-                &registry,
-                &candidates,
-                player(),
-                Difficulty::Normal,
-                2,
-            )
+            .try_spawn_natural_batch(&registry, &candidates, player(), Difficulty::Normal, 2)
             .unwrap();
 
         assert_eq!(report.attempted, 2);
         assert!(report.spawned <= report.attempted);
         assert!(manager.len() <= report.spawned);
         let idle = manager
-            .try_spawn_natural_batch(
-                &registry,
-                &candidates,
-                player(),
-                Difficulty::Normal,
-                0,
-            )
+            .try_spawn_natural_batch(&registry, &candidates, player(), Difficulty::Normal, 0)
             .unwrap();
         assert_eq!(idle, NaturalSpawnBatchReport::default());
     }
