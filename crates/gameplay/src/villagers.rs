@@ -8,7 +8,7 @@ use rustoria_content_registry::villages::{
     VillagerAgeGroup, VillagerAppearance, VillagerGender, VillagerInteractionResult,
     VillagerInteractionSnapshot, VillagerInteractionState,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 pub const MAX_VILLAGER_AGENTS: usize = 64;
 pub const VILLAGE_DAY_TICKS: u32 = 24_000;
@@ -110,7 +110,6 @@ struct VillagerAgent {
     interaction: VillagerInteractionState,
 }
 
-#[derive(Clone, Debug, Default)]
 #[derive(Clone, Copy, Debug, Default)]
 struct VillageRegionProgress {
     stamped_chunks: u64,
@@ -157,6 +156,24 @@ impl VillagerManager {
             .is_some_and(|progress| progress.stamped_chunks == u64::MAX)
     }
 
+    /// Reserves one bounded region ledger entry before beginning terrain edits.
+    pub fn reserve_village_region(
+        &mut self,
+        region_x: i64,
+        region_z: i64,
+    ) -> Result<(), VillagerRuntimeError> {
+        if !Self::valid_region(region_x, region_z) {
+            return Err(VillagerRuntimeError::InvalidPosition);
+        }
+        if !self.generated_regions.contains_key(&(region_x, region_z))
+            && self.generated_regions.len() >= MAX_PERSISTED_VILLAGE_REGIONS
+        {
+            return Err(VillagerRuntimeError::CapacityReached);
+        }
+        self.generated_regions.entry((region_x, region_z)).or_default();
+        Ok(())
+    }
+
     /// Records a successfully stamped chunk. The bit is set only after the
     /// caller's transactional world edit has completed.
     pub fn mark_village_chunk_stamped(
@@ -175,7 +192,8 @@ impl VillagerManager {
         if !(0..8).contains(&local_x) || !(0..8).contains(&local_z) {
             return Err(VillagerRuntimeError::InvalidPosition);
         }
-        let progress = self.generated_regions.entry((region_x, region_z)).or_default();
+        self.reserve_village_region(region_x, region_z)?;
+        let progress = self.generated_regions.get_mut(&(region_x, region_z)).unwrap();
         if progress.population_spawned {
             return Err(VillagerRuntimeError::AlreadyRegistered);
         }
