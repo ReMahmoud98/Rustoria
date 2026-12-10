@@ -136,6 +136,13 @@ pub const ITEM_DEFINITIONS: [ItemDefinition; 18] = [
         block: Some(Block::ACACIA_LOG),
     },
     ItemDefinition {
+        id: ItemId::ACACIA_LEAVES,
+        key: "acacia_leaves",
+        display_name: "Acacia Leaves",
+        max_stack: 64,
+        block: Some(Block::ACACIA_LEAVES),
+    },
+    ItemDefinition {
         id: ItemId::COPPER_ORE,
         key: "copper_ore",
         display_name: "Copper Ore",
