@@ -1936,7 +1936,10 @@ mod tests {
         let snapshots = native.projectile_render_snapshots();
         assert_eq!(snapshots.len(), 1);
         assert_eq!(snapshots[0].id.0, 1);
-        assert_eq!(snapshots[0].kind, rustoria_content_registry::ProjectileKind::Arrow);
+        assert_eq!(
+            snapshots[0].kind,
+            rustoria_content_registry::ProjectileKind::Arrow
+        );
         assert_eq!(snapshots[0].position, Vec3::new(1.0, 2.0, 3.0));
         assert_eq!(snapshots[0].velocity, Vec3::new(0.0, 0.0, 6.0));
         assert_eq!(snapshots[0].owner, None);
