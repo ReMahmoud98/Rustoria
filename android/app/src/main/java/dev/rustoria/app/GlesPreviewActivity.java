@@ -546,36 +546,36 @@ public final class GlesPreviewActivity extends Activity {
 
     private void addItemBrowserPanel(FrameLayout root) {
         TextView open = new TextView(this);
-        open.setText("Items");
+        open.setText(NativeTerrainBridge.HUD_STATIC_LABELS[6]);
         open.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         open.setTextSize(NativeTerrainBridge.HUD_TEXT_BUTTON_SP);
         open.setGravity(Gravity.CENTER);
-        open.setPadding(dp(14), dp(8), dp(14), dp(8));
+        open.setPadding(dp(NativeTerrainBridge.HUD_ITEM_BROWSER_SEARCH_BUTTON_PADDING_X_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_SEARCH_BUTTON_PADDING_Y_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_SEARCH_BUTTON_PADDING_X_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_SEARCH_BUTTON_PADDING_Y_DP));
         open.setBackground(controlBackground());
         FrameLayout.LayoutParams openParams = new FrameLayout.LayoutParams(
                 -2, -2, Gravity.TOP | Gravity.LEFT);
-        openParams.setMargins(dp(12), dp(58), 0, 0);
+        openParams.setMargins(dp(NativeTerrainBridge.HUD_ITEM_BROWSER_OPEN_LEFT_MARGIN_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_OPEN_TOP_MARGIN_DP), 0, 0);
         root.addView(open, openParams);
 
         itemBrowserPanel = new LinearLayout(this);
         itemBrowserPanel.setOrientation(LinearLayout.VERTICAL);
-        itemBrowserPanel.setPadding(dp(12), dp(12), dp(12), dp(12));
+        itemBrowserPanel.setPadding(dp(NativeTerrainBridge.HUD_ITEM_BROWSER_PADDING_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_PADDING_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_PADDING_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_PADDING_DP));
         itemBrowserPanel.setBackground(panelBackground());
         FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
-                -1, dp(440), Gravity.CENTER);
-        panelParams.setMargins(dp(24), 0, dp(24), 0);
+                -1, dp(NativeTerrainBridge.HUD_ITEM_BROWSER_HEIGHT_DP), Gravity.CENTER);
+        panelParams.setMargins(dp(NativeTerrainBridge.HUD_ITEM_BROWSER_OUTER_MARGIN_DP), 0, dp(NativeTerrainBridge.HUD_ITEM_BROWSER_OUTER_MARGIN_DP), 0);
         root.addView(itemBrowserPanel, panelParams);
 
         LinearLayout heading = new LinearLayout(this);
         heading.setOrientation(LinearLayout.HORIZONTAL);
         heading.setGravity(Gravity.CENTER_VERTICAL);
         TextView title = new TextView(this);
-        title.setText("Base-game item browser");
+        title.setText(NativeTerrainBridge.HUD_STATIC_LABELS[7]);
         title.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         title.setTextSize(NativeTerrainBridge.HUD_TEXT_TITLE_SP);
         heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         TextView close = new TextView(this);
-        close.setText("Close");
+        close.setText(NativeTerrainBridge.HUD_STATIC_LABELS[8]);
         close.setTextColor(NativeTerrainBridge.HUD_COLOR_ACTION_ACCENT);
         close.setPadding(dp(10), dp(6), dp(10), dp(6));
         close.setOnClickListener(view -> itemBrowserPanel.setVisibility(View.GONE));
@@ -586,10 +586,10 @@ public final class GlesPreviewActivity extends Activity {
         searchRow.setOrientation(LinearLayout.HORIZONTAL);
         itemBrowserQuery = new EditText(this);
         itemBrowserQuery.setSingleLine(true);
-        itemBrowserQuery.setHint("Search item keys");
+        itemBrowserQuery.setHint(NativeTerrainBridge.HUD_STATIC_LABELS[9]);
         itemBrowserQuery.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         itemBrowserQuery.setHintTextColor(NativeTerrainBridge.HUD_COLOR_INPUT_HINT);
-        searchRow.addView(itemBrowserQuery, new LinearLayout.LayoutParams(0, dp(48), 1f));
+        searchRow.addView(itemBrowserQuery, new LinearLayout.LayoutParams(0, dp(NativeTerrainBridge.HUD_ITEM_BROWSER_SEARCH_HEIGHT_DP), 1f));
         TextView search = new TextView(this);
         search.setText("Search");
         search.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
@@ -599,7 +599,7 @@ public final class GlesPreviewActivity extends Activity {
             itemBrowserOffset = 0;
             refreshItemBrowser();
         });
-        searchRow.addView(search, new LinearLayout.LayoutParams(-2, dp(48)));
+        searchRow.addView(search, new LinearLayout.LayoutParams(-2, dp(NativeTerrainBridge.HUD_ITEM_BROWSER_SEARCH_HEIGHT_DP)));
         itemBrowserPanel.addView(searchRow);
 
         LinearLayout categories = new LinearLayout(this);
@@ -611,13 +611,13 @@ public final class GlesPreviewActivity extends Activity {
             tab.setText(names[index]);
             tab.setTextColor(NativeTerrainBridge.HUD_COLOR_CATEGORY_TEXT);
             tab.setGravity(Gravity.CENTER);
-            tab.setPadding(dp(8), dp(8), dp(8), dp(8));
+            tab.setPadding(dp(NativeTerrainBridge.HUD_ITEM_BROWSER_RESULT_PADDING_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_RESULT_PADDING_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_RESULT_PADDING_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_RESULT_PADDING_DP));
             tab.setOnClickListener(view -> {
                 itemBrowserCategory = category;
                 itemBrowserOffset = 0;
                 refreshItemBrowser();
             });
-            categories.addView(tab, new LinearLayout.LayoutParams(0, dp(40), 1f));
+            categories.addView(tab, new LinearLayout.LayoutParams(0, dp(NativeTerrainBridge.HUD_ITEM_BROWSER_TAB_HEIGHT_DP), 1f));
         }
         itemBrowserPanel.addView(categories);
 
@@ -686,7 +686,7 @@ public final class GlesPreviewActivity extends Activity {
                     + " · stack " + fields[4] + " · recipes " + outputRecipes + "/" + inputRecipes);
             entry.setTextColor(NativeTerrainBridge.HUD_COLOR_ITEM_TEXT);
             entry.setTextSize(NativeTerrainBridge.HUD_TEXT_BODY_SP);
-            entry.setPadding(dp(8), dp(8), dp(8), dp(8));
+            entry.setPadding(dp(NativeTerrainBridge.HUD_ITEM_BROWSER_RESULT_PADDING_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_RESULT_PADDING_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_RESULT_PADDING_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_RESULT_PADDING_DP));
             entry.setOnClickListener(view -> {
                 String[] producing = renderer.itemBrowserRecipes(fields[1], 0);
                 String[] consuming = renderer.itemBrowserRecipes(fields[1], 1);

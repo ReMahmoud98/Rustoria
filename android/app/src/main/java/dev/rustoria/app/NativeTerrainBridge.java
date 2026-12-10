@@ -85,6 +85,16 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int HUD_HOTBAR_CELL_GAP_DP = requireHudLayoutMetric(29);
     static final int HUD_CRAFTING_CELL_GAP_DP = requireHudLayoutMetric(30);
     static final int HUD_INVENTORY_CELL_GAP_DP = requireHudLayoutMetric(31);
+    static final int HUD_ITEM_BROWSER_HEIGHT_DP = requireHudLayoutMetric(32);
+    static final int HUD_ITEM_BROWSER_OUTER_MARGIN_DP = requireHudLayoutMetric(33);
+    static final int HUD_ITEM_BROWSER_PADDING_DP = requireHudLayoutMetric(34);
+    static final int HUD_ITEM_BROWSER_SEARCH_HEIGHT_DP = requireHudLayoutMetric(35);
+    static final int HUD_ITEM_BROWSER_TAB_HEIGHT_DP = requireHudLayoutMetric(36);
+    static final int HUD_ITEM_BROWSER_SEARCH_BUTTON_PADDING_X_DP = requireHudLayoutMetric(37);
+    static final int HUD_ITEM_BROWSER_SEARCH_BUTTON_PADDING_Y_DP = requireHudLayoutMetric(38);
+    static final int HUD_ITEM_BROWSER_RESULT_PADDING_DP = requireHudLayoutMetric(39);
+    static final int HUD_ITEM_BROWSER_OPEN_LEFT_MARGIN_DP = requireHudLayoutMetric(40);
+    static final int HUD_ITEM_BROWSER_OPEN_TOP_MARGIN_DP = requireHudLayoutMetric(41);
 
     private static final int[] HUD_STYLE = nativeHudStyleMetrics();
     static final int HUD_COLOR_BACKGROUND = requireHudStyleMetric(0);
@@ -114,7 +124,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     static final int[] HUD_ACTION_DESCRIPTORS = requireHudActionDescriptors();
     static final String[] HUD_ACTION_LABELS = requireHudLabels(nativeHudActionLabels(), 6);
-    static final String[] HUD_STATIC_LABELS = requireHudLabels(nativeHudStaticLabels(), 6);
+    static final String[] HUD_STATIC_LABELS = requireHudLabels(nativeHudStaticLabels(), 10);
 
     private static int[] requireHudActionDescriptors() {
         int[] descriptors = nativeHudActionDescriptors();
@@ -144,7 +154,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static int requireHudLayoutMetric(int index) {
-        if (HUD_LAYOUT == null || HUD_LAYOUT.length != 32 || HUD_LAYOUT[index] <= 0) {
+        if (HUD_LAYOUT == null || HUD_LAYOUT.length != 42 || HUD_LAYOUT[index] <= 0) {
             throw new IllegalStateException("Rust HUD layout metrics are unavailable");
         }
         return HUD_LAYOUT[index];

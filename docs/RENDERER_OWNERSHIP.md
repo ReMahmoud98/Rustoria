@@ -386,3 +386,8 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - A Rust validator rejects missing shader symbols, duplicate attribute names/locations, and duplicate/missing uniforms before GLES compilation.
 - The context-bound GLES adapter consumes these descriptors for shader source selection and attribute binding. It does not maintain separate per-program attribute-location policy.
 - This is a program-interface and link-policy milestone; it does not claim shader variants, hot reload, compiler diagnostics UI, or device visual validation.
+
+
+## Item-browser native-view policy — 2026-12-10
+- Rust owns item-browser panel dimensions, outer margins, padding, search-row height, category-tab height, result-row padding, launcher placement, and the launcher/title/close/search-hint strings.
+- Android retains view construction, text input collection, dp-to-pixel conversion, scrolling, and drawing. It must consume the exported Rust layout/label contracts rather than introducing duplicate product UI policy.

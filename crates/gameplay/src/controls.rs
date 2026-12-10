@@ -13,7 +13,7 @@ pub const CRAFTING_GRID_COLUMNS: usize = 3;
 
 /// Canonical Android HUD layout metrics in dp, exported as a stable ordered
 /// array through JNI. Android converts dp to pixels and creates native views.
-pub const HUD_LAYOUT_METRICS: [i32; 32] = [
+pub const HUD_LAYOUT_METRICS: [i32; 42] = [
     68,  // action control size
     20,  // jump control outer margin
     100, // mine control right margin
@@ -46,6 +46,16 @@ pub const HUD_LAYOUT_METRICS: [i32; 32] = [
     1,   // hotbar cell horizontal gap
     2,   // crafting cell horizontal gap
     1,   // inventory cell horizontal gap
+    440, // item browser panel height
+    24,  // item browser horizontal outer margin
+    12,  // item browser panel padding
+    48,  // item browser search row height
+    40,  // item browser category tab height
+    12,  // item browser search button horizontal padding
+    8,   // item browser search button vertical padding
+    8,   // item browser result row padding
+    12,  // item browser launcher left margin
+    58,  // item browser launcher top margin
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -428,7 +438,7 @@ mod tests {
 
     #[test]
     fn hud_layout_metrics_are_positive_and_match_the_jni_contract() {
-        assert_eq!(HUD_LAYOUT_METRICS.len(), 32);
+        assert_eq!(HUD_LAYOUT_METRICS.len(), 42);
         assert!(HUD_LAYOUT_METRICS.iter().all(|metric| *metric > 0));
         assert!(HUD_LAYOUT_METRICS[10] < HUD_LAYOUT_METRICS[0]);
         assert!(HUD_LAYOUT_METRICS[12] > HUD_LAYOUT_METRICS[10]);

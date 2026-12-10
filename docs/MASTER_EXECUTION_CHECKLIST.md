@@ -1483,3 +1483,11 @@ Execution cadence: implement the whole renderer/UI policy batch before running t
 - [x] Added pre-link validation for required source symbols and duplicate names/locations.
 - [x] Updated all three GLES program creation paths to consume the Rust contracts and shared attribute-binding helper.
 - [ ] Validate with the next consolidated Rust and Android ABI run.
+
+
+## Item-browser panel policy increment — 2026-12-10
+- [x] Extended the existing Rust HUD layout contract with bounded item-browser panel, search, tab, result-row, and launcher geometry.
+- [x] Moved item-browser launcher/title/close/search-hint strings into the Rust static HUD label contract.
+- [x] Updated the Android adapter to consume the new Rust layout and label values rather than duplicating these constants and strings.
+- [x] Added Rust regression coverage for the expanded layout array and item-browser labels.
+- [ ] Validate the consolidated Rust, JVM, ARMv7/x86_64, and JNI/ELF matrix.

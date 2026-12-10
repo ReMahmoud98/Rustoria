@@ -46,7 +46,7 @@ pub const HUD_ACTION_DESCRIPTORS: [i32; 30] = [
 pub const HUD_ACTION_LABELS: [&str; 6] = ["JUMP", "MINE", "PLACE", "PAUSE", "BAG", "PLAY"];
 
 /// Static built-in HUD labels: inventory, crafting, output, return, pause panel, banner.
-pub const HUD_STATIC_LABELS: [&str; 6] = [
+pub const HUD_STATIC_LABELS: [&str; 10] = [
     "INVENTORY",
     "CRAFTING",
     "OUTPUT",
@@ -227,6 +227,15 @@ pub fn format_crafting_labels(state: &[i32]) -> Option<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hud_static_labels_cover_the_item_browser_adapter() {
+        assert_eq!(HUD_STATIC_LABELS.len(), 10);
+        assert_eq!(HUD_STATIC_LABELS[6], "ITEMS");
+        assert_eq!(HUD_STATIC_LABELS[7], "Base-game item browser");
+        assert_eq!(HUD_STATIC_LABELS[8], "Close");
+        assert_eq!(HUD_STATIC_LABELS[9], "Search item keys");
+    }
 
     #[test]
     fn hud_style_palette_and_typography_contract_is_complete() {
