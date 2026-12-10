@@ -281,7 +281,8 @@ impl TerrainGenerator {
                             } else {
                                 let ore = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
                                     self.ore_at_v7(world_x, y, world_z)
-                                } else if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
+                                } else if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION
+                                {
                                     self.ore_at_v5(world_x, y, world_z)
                                 } else {
                                     self.ore_at(world_x, y, world_z)
@@ -1195,7 +1196,8 @@ mod tests {
                         continue;
                     }
                     let surface = usize::from(generator.height_at(x, z));
-                    if y.saturating_add(4) >= surface || generator.is_cave_network(x, y, z, surface) {
+                    if y.saturating_add(4) >= surface || generator.is_cave_network(x, y, z, surface)
+                    {
                         continue;
                     }
                     found[target_index] = Some((x, y, z));
