@@ -1138,13 +1138,7 @@ mod fingerprint_tests {
             .unwrap();
         second
             .blocks
-            .register_builtin_block(
-                key("ruby_ore"),
-                rustoria_world::Block(12),
-                true,
-                true,
-                0,
-            )
+            .register_builtin_block(key("ruby_ore"), rustoria_world::Block(12), true, true, 0)
             .unwrap();
         assert_eq!(first.fingerprint(), second.fingerprint());
 
