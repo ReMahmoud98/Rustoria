@@ -115,12 +115,12 @@ impl StructureGenerationLedger {
         plan: &StructurePlacement,
         position: ChunkPosition,
     ) -> Result<(), StructureLedgerError> {
-        self.reserve_region(plan)?;
         let positions = validated_positions(plan)?;
         let index = positions
             .iter()
             .position(|candidate| *candidate == position)
             .ok_or(StructureLedgerError::ChunkNotInPlan)?;
+        self.reserve_region(plan)?;
         let record = self
             .regions
             .get_mut(&(plan.region_x, plan.region_z))
