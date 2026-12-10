@@ -693,8 +693,8 @@ impl NativeTerrainSession {
 
     /// Captures a bounded, immutable render feed for world item stacks.
     ///
-    /// Each 28-byte little-endian record is: stable stack ID (u64), registry
-    /// presentation index (u16), count (u16), world position (3 x f32), and age ticks (u32).
+    /// Each 36-byte little-endian record is: stable stack ID (u64), registry
+    /// presentation index (u16), count (u16), world position (3 x f32), age ticks (u32), yaw (f32), and pitch (f32).
     /// Unknown/unregistered item keys are omitted rather than assigned a
     /// renderer identity that could silently refer to a different item.
     pub fn dropped_item_render_snapshot(&self) -> Vec<u8> {
@@ -735,6 +735,14 @@ impl NativeTerrainSession {
                 bytes.extend_from_slice(&coordinate.to_le_bytes());
             }
             bytes.extend_from_slice(&0_u32.to_le_bytes());
+            let horizontal_speed =
+                (projectile.velocity.x * projectile.velocity.x
+                    + projectile.velocity.z * projectile.velocity.z)
+                    .sqrt();
+            let yaw = projectile.velocity.x.atan2(projectile.velocity.z);
+            let pitch = projectile.velocity.y.atan2(horizontal_speed);
+            bytes.extend_from_slice(&yaw.to_le_bytes());
+            bytes.extend_from_slice(&pitch.to_le_bytes());
         }
 
         for stack in self.gameplay.session().dropped_items().snapshots() {
@@ -751,6 +759,8 @@ impl NativeTerrainSession {
                 bytes.extend_from_slice(&coordinate.to_le_bytes());
             }
             bytes.extend_from_slice(&stack.age_ticks.to_le_bytes());
+            bytes.extend_from_slice(&0.0_f32.to_le_bytes());
+            bytes.extend_from_slice(&0.0_f32.to_le_bytes());
         }
         bytes
     }
@@ -2152,7 +2162,7 @@ mod tests {
             .unwrap();
 
         let snapshot = native.dropped_item_render_snapshot();
-        assert_eq!(snapshot.len(), 28);
+        assert_eq!(snapshot.len(), 36);
         assert_eq!(u64::from_le_bytes(snapshot[0..8].try_into().unwrap()), 1);
         assert_eq!(u16::from_le_bytes(snapshot[8..10].try_into().unwrap()), 10);
         assert_eq!(u16::from_le_bytes(snapshot[10..12].try_into().unwrap()), 7);
@@ -2162,6 +2172,8 @@ mod tests {
         });
         assert_eq!(position, [1.25, 2.5, -3.75]);
         assert_eq!(u32::from_le_bytes(snapshot[24..28].try_into().unwrap()), 0);
+        assert_eq!(f32::from_le_bytes(snapshot[28..32].try_into().unwrap()), 0.0);
+        assert_eq!(f32::from_le_bytes(snapshot[32..36].try_into().unwrap()), 0.0);
     }
 
     #[test]
