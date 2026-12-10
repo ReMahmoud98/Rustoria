@@ -21,6 +21,16 @@ use crate::BlockRegistry;
 use crate::ContentKey;
 use rustoria_world::Block;
 
+/// Resolves built-in throwable/ammunition items to their authoritative projectile archetype.
+pub fn base_game_projectile_for_item(item: &ContentKey) -> Option<ContentKey> {
+    match item.as_str() {
+        "rustoria:arrow" => Some(key("arrow")),
+        "rustoria:snowball" => Some(key("snowball")),
+        "rustoria:egg" => Some(key("egg")),
+        _ => None,
+    }
+}
+
 /// Registers the original base-game item catalogue and its starter recipes.
 pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemRegistryError> {
     let items = [
@@ -42,6 +52,9 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         ("iron_pickaxe", "item_iron_pickaxe"),
         ("apple", "item_apple"),
         ("bread", "item_bread"),
+        ("arrow", "item_arrow"),
+        ("snowball", "item_snowball"),
+        ("egg", "item_egg"),
         ("raw_beef", "item_raw_beef"),
         ("leather", "item_leather"),
         ("wool", "item_wool"),
@@ -252,6 +265,23 @@ mod tests {
     }
 
     #[test]
+    fn throwable_items_resolve_to_matching_registered_projectile_archetypes() {
+        let content = BaseGameContent::new();
+        for (item, projectile) in [
+            ("rustoria:arrow", "rustoria:arrow"),
+            ("rustoria:snowball", "rustoria:snowball"),
+            ("rustoria:egg", "rustoria:egg"),
+        ] {
+            let item_key = ContentKey::new(item).unwrap();
+            let projectile_key = base_game_projectile_for_item(&item_key).unwrap();
+            assert_eq!(projectile_key.as_str(), projectile);
+            assert!(content.items.item(&item_key).is_some());
+            assert!(content.entities.projectile(&projectile_key).is_some());
+        }
+        assert!(base_game_projectile_for_item(&ContentKey::new("rustoria:stick").unwrap()).is_none());
+    }
+
+    #[test]
     fn base_game_creature_drop_tables_are_registered_and_bounded() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
@@ -303,7 +333,7 @@ mod tests {
     fn base_game_items_and_recipes_are_registered_deterministically() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
-        assert_eq!(registry.item_count(), 23);
+        assert_eq!(registry.item_count(), 26);
         assert_eq!(registry.recipe_count(), 5);
         assert!(registry.recipe(&key("recipe_planks_from_log")).is_some());
         assert!(registry.recipe(&key("recipe_sticks_from_planks")).is_some());
