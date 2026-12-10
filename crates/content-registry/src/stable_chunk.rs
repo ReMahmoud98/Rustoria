@@ -8,8 +8,9 @@
 
 use crate::{BlockRegistry, ContentKey, LEGACY_EXTERNAL_BLOCK_ID_START, MAX_CONTENT_KEY_LENGTH};
 use rustoria_world::{
-    Block, Chunk, ChunkLighting, ChunkPosition, PackedLightArray, SnapshotBuildError, World, WorldMetadata, WorldSnapshot,
-    CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH, MAX_SNAPSHOT_CHUNKS, MAX_SNAPSHOT_TOTAL_CHUNK_BYTES, PACKED_LIGHT_BYTES,
+    Block, Chunk, ChunkLighting, ChunkPosition, PackedLightArray, SnapshotBuildError, World,
+    WorldMetadata, WorldSnapshot, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH, MAX_SNAPSHOT_CHUNKS,
+    MAX_SNAPSHOT_TOTAL_CHUNK_BYTES, PACKED_LIGHT_BYTES,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -301,8 +302,16 @@ pub fn decode_stable_chunk(
     let expected_indices_size = block_count
         .checked_mul(2)
         .ok_or(StableChunkError::InvalidLength)?;
-    let light_bytes = if version == STABLE_CHUNK_VERSION { PACKED_LIGHT_BYTES * 2 } else { 0 };
-    if cursor.checked_add(expected_indices_size).and_then(|end| end.checked_add(light_bytes)) != Some(payload_end) {
+    let light_bytes = if version == STABLE_CHUNK_VERSION {
+        PACKED_LIGHT_BYTES * 2
+    } else {
+        0
+    };
+    if cursor
+        .checked_add(expected_indices_size)
+        .and_then(|end| end.checked_add(light_bytes))
+        != Some(payload_end)
+    {
         return Err(StableChunkError::InvalidLength);
     }
 
@@ -403,7 +412,10 @@ mod tests {
         chunk.lighting_mut().sky_mut().set(123, 15);
         chunk.lighting_mut().block_mut().set(123, 9);
         let bytes = encode_stable_chunk(&chunk, &registry).unwrap();
-        assert_eq!(u16::from_le_bytes([bytes[4], bytes[5]]), STABLE_CHUNK_VERSION);
+        assert_eq!(
+            u16::from_le_bytes([bytes[4], bytes[5]]),
+            STABLE_CHUNK_VERSION
+        );
         let decoded = decode_stable_chunk(&bytes, &registry).unwrap();
         assert_eq!(decoded.lighting().sky().get(123), Some(15));
         assert_eq!(decoded.lighting().block().get(123), Some(9));
