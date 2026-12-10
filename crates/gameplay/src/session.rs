@@ -375,6 +375,38 @@ impl GameSession {
             .register(&self.entities, registry, id, profession, home)
     }
 
+    /// Returns the next deterministic, bounded batch of chunk stamps still pending.
+    pub fn pending_village_chunk_stamps(
+        &self,
+        plan: &VillagePlacementPlan,
+        budget: usize,
+    ) -> Result<Vec<ChunkPosition>, VillagerRuntimeError> {
+        if budget == 0 {
+            return Ok(Vec::new());
+        }
+        let positions = crate::structure_placement::village_plan_chunk_positions(plan)
+            .ok_or(VillagerRuntimeError::InvalidPosition)?;
+        Ok(positions
+            .into_iter()
+            .filter(|position| {
+                !self.villagers.village_chunk_is_stamped(
+                    plan.region_x,
+                    plan.region_z,
+                    *position,
+                )
+            })
+            .take(budget.min(8))
+            .collect())
+    }
+
+    pub fn village_region_stamp_complete(&self, region_x: i64, region_z: i64) -> bool {
+        self.villagers.village_region_stamp_complete(region_x, region_z)
+    }
+
+    pub fn village_region_population_spawned(&self, region_x: i64, region_z: i64) -> bool {
+        self.villagers.has_generated_region(region_x, region_z)
+    }
+
     /// Stamps one resident chunk and records its completion only after the
     /// transactional world edit succeeds. Repeated calls are safe.
     pub fn stamp_village_chunk_in_world<W: GameplayWorldAccess>(
