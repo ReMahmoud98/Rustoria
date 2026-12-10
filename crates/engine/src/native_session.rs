@@ -1815,6 +1815,12 @@ mod tests {
             )
             .unwrap();
 
+        let mut player = native.gameplay.session().player();
+        player.set_position([4.0, 1.0, 3.0]).unwrap();
+        native.gameplay.session_mut().set_player_state(player).unwrap();
+        assert_eq!(native.nearest_villager_id(2.0), Some(id.0));
+        assert_eq!(native.nearest_villager_id(0.5), None);
+
         assert!(native.villager_appearance_code(id.0) >= 0);
         assert_eq!(native.villager_marriage_status(id.0), 0);
         let model_batch = native.villager_model_render_batch().unwrap();
