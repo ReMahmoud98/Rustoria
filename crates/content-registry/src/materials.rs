@@ -108,6 +108,7 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
         "rustoria:block_grass_side",
         "rustoria:block_bedrock",
         "rustoria:block_sand",
+        "rustoria:block_water",
         "rustoria:block_wood_side",
         "rustoria:block_wood_top",
         "rustoria:block_leaves",
@@ -149,6 +150,7 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
     let bedrock =
         ContentKey::new("rustoria:block_bedrock").map_err(|_| MaterialError::UnknownTexture)?;
     let sand = ContentKey::new("rustoria:block_sand").map_err(|_| MaterialError::UnknownTexture)?;
+    let water = ContentKey::new("rustoria:block_water").map_err(|_| MaterialError::UnknownTexture)?;
     let wood_side =
         ContentKey::new("rustoria:block_wood_side").map_err(|_| MaterialError::UnknownTexture)?;
     let wood_top =
@@ -206,6 +208,10 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
     registry.register_block_material(
         ContentKey::new("rustoria:sand").map_err(|_| MaterialError::UnknownTexture)?,
         BlockMaterial::uniform(sand),
+    )?;
+    registry.register_block_material(
+        ContentKey::new("rustoria:water").map_err(|_| MaterialError::UnknownTexture)?,
+        BlockMaterial::uniform(water),
     )?;
     registry.register_block_material(
         ContentKey::new("rustoria:log").map_err(|_| MaterialError::UnknownTexture)?,
@@ -485,6 +491,13 @@ fn generated_texture_pixel(key: &str, x: u16, y: u16) -> [u8; 4] {
             } else {
                 palette(seed, x / 2, y / 2, &colors)
             },
+            255,
+        )
+    } else if key.ends_with("block_water") {
+        let ripple = (y + (x / 3) % 4) % 6 <= 1;
+        let colors = [[18, 72, 128], [24, 91, 151], [34, 112, 170], [48, 132, 184]];
+        (
+            if ripple { [104, 181, 211] } else { palette(seed, x / 2, y / 2, &colors) },
             255,
         )
     } else if key.ends_with("block_wood_side") {

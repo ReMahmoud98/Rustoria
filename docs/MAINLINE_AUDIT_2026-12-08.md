@@ -773,3 +773,16 @@ The latest validation checkpoint passed Rust formatting, workspace checking, Cli
 - Village stamping now selects wall, roof, and path materials from the registered biome family (Plains, Desert, Savanna, Taiga, Snowy). The deterministic village layout, 128-block region bounds, building spacing, and per-chunk staging contracts remain in place.
 - Validation on code commit 4af7a287b91539e2bb84325055d6715d21335439, CI run [48565085725](https://github.com/ReMahmoud98/Rustoria/actions/runs/48565085725): formatting, workspace check, Clippy, Rust tests, Android JVM storage tests, DocumentsProvider instrumentation source compilation, ARMv7/x86_64 native builds, and JNI/ELF verification passed. APK packaging and physical-device testing were not performed.
 - Important boundary remains: these templates and village chunk-stamp functions are still not connected to normal live terrain generation. No claim is made that villages or structures now spawn automatically in ordinary play. Next engineering step is a bounded region-ownership/completion ledger and a safe owner-thread integration path that prevents duplicate stamps and overlap across chunk arrival order.
+
+
+## Terrain v8 continuation batch — 2026-12-10
+
+- Starting head inspected before edits: `92dcbbd836397bafb7b5a2089559215431f84c77`.
+- Added stable built-in water block ID 18 and retained all earlier block identifiers.
+- Registered the water block as non-solid/non-opaque and added a deterministic original atlas texture.
+- Updated player and creature collision to treat water as pass-through; content mining can clear generated water without adding an invalid inventory item.
+- Promoted the terrain algorithm to v8, retaining explicit v7 selection for the previous tree and ore policies.
+- Added a deterministic sea plane at Y=20, water-filled low basins, sandy basin beds, and two-block shoreline sand transitions. Tree placement is suppressed on water/shore columns.
+- Added tests for water presence, shore material, v7 no-water compatibility, and negative chunk-edge determinism.
+- Consolidated CI and Android visual validation are pending. Do not claim this batch validated until the new mainline workflow completes.
+- Known limitations intentionally left for later batches: alpha-blended water rendering, flowing fluid simulation, swimming/buoyancy, buckets, underwater fog/audio, and structure/village site rejection for flooded locations.

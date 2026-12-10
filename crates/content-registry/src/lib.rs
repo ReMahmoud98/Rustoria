@@ -124,6 +124,9 @@ impl BlockRegistry {
             .insert_builtin("rustoria:sand", Block::SAND, true, true, 0)
             .expect("builtin IDs are unique");
         registry
+            .insert_builtin("rustoria:water", Block::WATER, false, false, 0)
+            .expect("builtin IDs are unique");
+        registry
             .insert_builtin("rustoria:log", Block::LOG, true, true, 0)
             .expect("builtin IDs are unique");
         registry
@@ -270,6 +273,7 @@ mod tests {
         for (key, block) in [
             ("rustoria:copper_ore", Block::COPPER_ORE),
             ("rustoria:gold_ore", Block::GOLD_ORE),
+            ("rustoria:water", Block::WATER),
             ("rustoria:spruce_log", Block::SPRUCE_LOG),
             ("rustoria:spruce_leaves", Block::SPRUCE_LEAVES),
             ("rustoria:acacia_log", Block::ACACIA_LOG),
@@ -279,6 +283,8 @@ mod tests {
             assert_eq!(registry.get(&content_key).unwrap().runtime_id, block);
             assert_eq!(registry.key_for(block), Some(&content_key));
         }
+        let water = registry.get(&ContentKey::new("rustoria:water").unwrap()).unwrap();
+        assert!(!water.solid && !water.opaque);
     }
 
     #[test]

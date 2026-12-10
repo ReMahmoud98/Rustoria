@@ -612,7 +612,7 @@ fn collides(world: &World, position: [f32; 3], config: PlayerMovementConfig) -> 
         for z in min_z..=max_z {
             for x in min_x..=max_x {
                 match world.get_block(x, y as usize, z) {
-                    Some(block) if block.is_air() => {}
+                    Some(block) if !block.is_solid() => {}
                     Some(_) | None => return true,
                 }
             }

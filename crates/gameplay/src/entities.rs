@@ -1344,7 +1344,7 @@ fn player_looks_at_entity(world: &World, player: PlayerState, entity: &Entity) -
                 block_y as usize,
                 point.z.floor() as i32,
             )
-            .map_or(true, |block| !block.is_air())
+            .map_or(true, |block| block.is_solid())
         {
             return false;
         }
@@ -1591,7 +1591,7 @@ fn entity_collides(world: &World, width: f32, height: f32, x: f32, feet_y: f32, 
                     || by >= CHUNK_HEIGHT as i32
                     || world
                         .get_block(bx, by as usize, bz)
-                        .map_or(true, |block| !block.is_air())
+                        .map_or(true, |block| block.is_solid())
                 {
                     return true;
                 }

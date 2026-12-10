@@ -1998,3 +1998,17 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added chunk-level integration tests that locate and verify copper/gold deposits.
 - [x] CI run [48583408749](https://github.com/ReMahmoud98/Rustoria/actions/runs/48583408749) passed on code commit `d771645c5bcb6bcfb4f7a92e72f9032126d7648e`: formatting, workspace check, Clippy, 691 Rust tests, Android JVM, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging was skipped; no device graphics acceptance is claimed.
 - [ ] Next: water bodies, shoreline transitions, and cross-chunk feature ownership.
+
+
+## Batch B increment — terrain algorithm v8 water bodies and shore transitions
+
+- [x] Reserved stable built-in block ID 18 for generated water; previous persisted block IDs remain unchanged.
+- [x] Registered water as a built-in non-solid block with an original generated atlas texture.
+- [x] Updated player and creature voxel collision to pass through water.
+- [x] Added safe water clearing in the content-inventory mining path without creating a fake inventory item.
+- [x] Promoted terrain generation to v8 while retaining explicit v7 generation compatibility.
+- [x] Added deterministic water-filled low basins at sea level Y=20, sand lakebeds, and two-block sandy shore transitions.
+- [x] Suppressed tree placement on water and immediate shoreline columns.
+- [x] Added regression coverage for v7 compatibility, v8 water, shore materials, and negative chunk boundaries.
+- [ ] Run the consolidated CI suite for the complete batch; no result is claimed before completion.
+- [ ] Transparent blended water, flowing-fluid simulation, swimming/buoyancy, buckets, underwater fog/audio, and physical-device visual validation remain future increments.

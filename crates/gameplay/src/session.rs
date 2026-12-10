@@ -1798,6 +1798,17 @@ impl GameSession {
         let hit = self
             .target_block_in(world.world(), max_distance)
             .ok_or(InteractionError::NoTarget)?;
+        // Generated water is environmental, not a placeable inventory item.
+        if hit.block == Block::WATER {
+            return match world.edit_block(
+                hit.position[0], hit.position[1] as usize, hit.position[2], Block::AIR,
+            ) {
+                Ok(BlockEditOutcome::Changed { previous, .. }) => Ok(previous),
+                Ok(BlockEditOutcome::Unchanged { .. }) => Err(InteractionError::NoTarget),
+                Err(GameplayWorldEditError::Block(error)) => Err(InteractionError::World(error)),
+                Err(GameplayWorldEditError::ChunkNotEditable) => Err(InteractionError::WorldNotEditable),
+            };
+        }
         let block_key = blocks
             .key_for(hit.block)
             .ok_or(InteractionError::ContentInventory(

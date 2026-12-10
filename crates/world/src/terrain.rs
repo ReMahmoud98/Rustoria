@@ -12,7 +12,10 @@ pub const THIRD_TERRAIN_ALGORITHM_VERSION: u16 = 3;
 pub const FOURTH_TERRAIN_ALGORITHM_VERSION: u16 = 4;
 pub const FIFTH_TERRAIN_ALGORITHM_VERSION: u16 = 5;
 pub const SIXTH_TERRAIN_ALGORITHM_VERSION: u16 = 6;
-pub const TERRAIN_ALGORITHM_VERSION: u16 = 7;
+pub const SEVENTH_TERRAIN_ALGORITHM_VERSION: u16 = 7;
+pub const TERRAIN_ALGORITHM_VERSION: u16 = 8;
+/// Fixed water plane for the first deterministic lake/basin pass.
+pub const SEA_LEVEL: u8 = 20;
 
 /// Broad deterministic surface biome classification.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -63,6 +66,7 @@ pub enum TerrainGenerationError {
 /// Version 5 expands underground chambers into larger, overlapping cave systems.
 /// Version 6 adds Savanna/Taiga regions while preserving v1–v5 saves.
 /// Version 7 adds spruce/acacia trees and expanded ore deposits.
+/// Version 8 adds deterministic water basins and sandy shoreline transitions.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainGenerator {
     seed: u64,
@@ -253,7 +257,9 @@ impl TerrainGenerator {
                 let surface = usize::from(self.height_at(world_x, world_z));
                 if modern_generation {
                     let biome = self.biome_at(world_x, world_z);
-                    let surface_block = if biome == TerrainBiome::Desert {
+                    let coastal_sand = self.algorithm_version >= TERRAIN_ALGORITHM_VERSION
+                        && surface <= usize::from(SEA_LEVEL) + 2;
+                    let surface_block = if biome == TerrainBiome::Desert || coastal_sand {
                         Block::SAND
                     } else {
                         Block::GRASS
@@ -279,7 +285,7 @@ impl TerrainGenerator {
                             if is_cave {
                                 Block::AIR
                             } else {
-                                let ore = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                                let ore = if self.algorithm_version >= SEVENTH_TERRAIN_ALGORITHM_VERSION {
                                     self.ore_at_v7(world_x, y, world_z)
                                 } else if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION
                                 {
@@ -291,6 +297,13 @@ impl TerrainGenerator {
                             }
                         };
                         chunk.set(local_x, y, local_z, block);
+                    }
+                    if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION
+                        && surface < usize::from(SEA_LEVEL)
+                    {
+                        for water_y in surface + 1..=usize::from(SEA_LEVEL) {
+                            chunk.set(local_x, water_y, local_z, Block::WATER);
+                        }
                     }
                 } else {
                     // Preserve the exact historical surface layout for worlds
@@ -603,9 +616,14 @@ impl TerrainGenerator {
                     continue;
                 }
                 let surface = usize::from(self.height_at(tree_x, tree_z));
+                if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION
+                    && surface <= usize::from(SEA_LEVEL) + 2
+                {
+                    continue;
+                }
                 let (log_block, leaves_block) =
                     tree_blocks_for_biome(tree_biome, self.algorithm_version);
-                let tree_height = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                let tree_height = if self.algorithm_version >= SEVENTH_TERRAIN_ALGORITHM_VERSION {
                     match tree_biome {
                         TerrainBiome::Taiga => 6 + ((hash >> 40) % 3) as usize,
                         TerrainBiome::Savanna => 5 + ((hash >> 40) % 2) as usize,
@@ -629,7 +647,7 @@ impl TerrainGenerator {
                 }
 
                 let canopy_layers: &[(usize, i32)] = match tree_biome {
-                    TerrainBiome::Taiga if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION => {
+                    TerrainBiome::Taiga if self.algorithm_version >= SEVENTH_TERRAIN_ALGORITHM_VERSION => {
                         &[
                             (tree_height - 3, 1),
                             (tree_height - 2, 2),
@@ -639,7 +657,7 @@ impl TerrainGenerator {
                         ]
                     }
                     TerrainBiome::Savanna
-                        if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION =>
+                        if self.algorithm_version >= SEVENTH_TERRAIN_ALGORITHM_VERSION =>
                     {
                         &[(tree_height - 1, 2), (tree_height, 3), (tree_height + 1, 2)]
                     }
@@ -647,7 +665,7 @@ impl TerrainGenerator {
                 };
 
                 if tree_biome == TerrainBiome::Savanna
-                    && self.algorithm_version >= TERRAIN_ALGORITHM_VERSION
+                    && self.algorithm_version >= SEVENTH_TERRAIN_ALGORITHM_VERSION
                 {
                     let side = if hash & 1 == 0 { 1 } else { -1 };
                     for (dx, dy) in [(side, tree_height - 1), (side * 2, tree_height)] {
@@ -724,7 +742,7 @@ fn biome_from_hash_v6(hash: u64) -> TerrainBiome {
 }
 
 fn tree_blocks_for_biome(biome: TerrainBiome, algorithm_version: u16) -> (Block, Block) {
-    if algorithm_version < TERRAIN_ALGORITHM_VERSION {
+    if algorithm_version < SEVENTH_TERRAIN_ALGORITHM_VERSION {
         return (Block::OAK_LOG, Block::OAK_LEAVES);
     }
     match biome {
@@ -1074,19 +1092,19 @@ mod tests {
     #[test]
     fn v7_tree_species_are_biome_specific_and_v6_keeps_oak_trees() {
         assert_eq!(
-            tree_blocks_for_biome(TerrainBiome::Taiga, TERRAIN_ALGORITHM_VERSION),
+            tree_blocks_for_biome(TerrainBiome::Taiga, SEVENTH_TERRAIN_ALGORITHM_VERSION),
             (Block::SPRUCE_LOG, Block::SPRUCE_LEAVES)
         );
         assert_eq!(
-            tree_blocks_for_biome(TerrainBiome::Savanna, TERRAIN_ALGORITHM_VERSION),
+            tree_blocks_for_biome(TerrainBiome::Savanna, SEVENTH_TERRAIN_ALGORITHM_VERSION),
             (Block::ACACIA_LOG, Block::ACACIA_LEAVES)
         );
         assert_eq!(
-            tree_blocks_for_biome(TerrainBiome::Forest, TERRAIN_ALGORITHM_VERSION),
+            tree_blocks_for_biome(TerrainBiome::Forest, SEVENTH_TERRAIN_ALGORITHM_VERSION),
             (Block::OAK_LOG, Block::OAK_LEAVES)
         );
         assert_eq!(
-            tree_blocks_for_biome(TerrainBiome::Plains, TERRAIN_ALGORITHM_VERSION),
+            tree_blocks_for_biome(TerrainBiome::Plains, SEVENTH_TERRAIN_ALGORITHM_VERSION),
             (Block::OAK_LOG, Block::OAK_LEAVES)
         );
         assert_eq!(
@@ -1103,7 +1121,12 @@ mod tests {
     fn terrain_v7_places_spruce_and_acacia_trunks_in_their_biomes() {
         let find_tree = |target: TerrainBiome| {
             for seed in 0..2_000_u64 {
-                let generator = TerrainGenerator::new(seed);
+                let generator = TerrainGenerator::with_config_and_version(
+                    seed,
+                    TerrainConfig::default(),
+                    SEVENTH_TERRAIN_ALGORITHM_VERSION,
+                )
+                .unwrap();
                 for grid_z in -2_i32..=2 {
                     for grid_x in -2_i32..=2 {
                         let hash = splitmix64(
@@ -1155,7 +1178,12 @@ mod tests {
             SIXTH_TERRAIN_ALGORITHM_VERSION,
         )
         .unwrap();
-        let v7 = TerrainGenerator::new(0x5255_5354_4F52_4941);
+        let v7 = TerrainGenerator::with_config_and_version(
+            0x5255_5354_4F52_4941,
+            TerrainConfig::default(),
+            SEVENTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
         let mut saw_savanna = false;
         let mut saw_taiga = false;
         for z in (-1024..=1024).step_by(31) {
@@ -1272,4 +1300,61 @@ mod tests {
         ));
         assert!(manager.finish_cancelled_generation(position));
     }
+    #[test]
+    fn terrain_v8_generates_deterministic_water_and_sandy_shorelines() {
+        let v7 = TerrainGenerator::with_config_and_version(
+            0x5255_5354_4F52_4941,
+            TerrainConfig::default(),
+            SEVENTH_TERRAIN_ALGORITHM_VERSION,
+        ).unwrap();
+        let v8 = TerrainGenerator::new(0x5255_5354_4F52_4941);
+        let mut found_water = false;
+        let mut found_shore = false;
+        for chunk_z in -4..=4 {
+            for chunk_x in -4..=4 {
+                let position = ChunkPosition { x: chunk_x, z: chunk_z };
+                let chunk = v8.generate_chunk(position).unwrap();
+                let legacy = v7.generate_chunk(position).unwrap();
+                for z in 0..CHUNK_DEPTH {
+                    for x in 0..CHUNK_WIDTH {
+                        let world_x = chunk_x * CHUNK_WIDTH as i32 + x as i32;
+                        let world_z = chunk_z * CHUNK_DEPTH as i32 + z as i32;
+                        let surface = usize::from(v8.height_at(world_x, world_z));
+                        let biome = v8.biome_at(world_x, world_z);
+                        if surface < usize::from(SEA_LEVEL) {
+                            found_water = true;
+                            assert_eq!(chunk.get(x, surface + 1, z), Some(Block::WATER));
+                            assert_eq!(chunk.get(x, usize::from(SEA_LEVEL), z), Some(Block::WATER));
+                            assert_eq!(chunk.get(x, surface, z), Some(Block::SAND));
+                        } else if surface <= usize::from(SEA_LEVEL) + 2 && biome != TerrainBiome::Desert {
+                            found_shore = true;
+                            assert_eq!(chunk.get(x, surface, z), Some(Block::SAND));
+                        }
+                        assert!((0..CHUNK_HEIGHT).all(|y| legacy.get(x, y, z) != Some(Block::WATER)));
+                    }
+                }
+            }
+        }
+        assert!(found_water, "the sampled deterministic region must contain water");
+        assert!(found_shore, "the sampled deterministic region must contain shore sand");
+    }
+
+    #[test]
+    fn terrain_v8_water_is_stable_across_negative_chunk_boundaries() {
+        let generator = TerrainGenerator::new(0xA11C_E5EA_2026);
+        let west = generator.generate_chunk(ChunkPosition { x: -1, z: 0 }).unwrap();
+        let east = generator.generate_chunk(ChunkPosition { x: 0, z: 0 }).unwrap();
+        for z in 0..CHUNK_DEPTH {
+            let surface = usize::from(generator.height_at(-1, z as i32));
+            if surface < usize::from(SEA_LEVEL) {
+                assert_eq!(west.get(CHUNK_WIDTH - 1, surface + 1, z), Some(Block::WATER));
+            }
+            let surface = usize::from(generator.height_at(0, z as i32));
+            if surface < usize::from(SEA_LEVEL) {
+                assert_eq!(east.get(0, surface + 1, z), Some(Block::WATER));
+            }
+        }
+    }
+
+
 }
