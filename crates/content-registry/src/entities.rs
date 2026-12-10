@@ -411,6 +411,9 @@ pub fn register_base_game_entities(
             "wither" => Some((ProjectileKind::WitherSkull, 4.0, 24.0, 10.0, 2.5)),
             _ => std::option::Option::None,
         };
+        if name == "creeper" {
+            ai.attack_distance = 0.0;
+        }
         if let Some((projectile, min_distance, max_distance, speed, cooldown)) = ranged {
             ai.attack_distance = 0.0;
             ai.ranged_projectile = Some(projectile);
