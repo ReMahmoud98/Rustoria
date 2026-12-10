@@ -1715,10 +1715,10 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 ## Next execution batches — ordered, avoid duplicate implementation
 
 ### Batch B — Rust-owned gameplay presentation and input
-- [ ] Replace remaining hard-coded villager panel labels/objective text/action descriptions with bounded Rust presentation rows and stable action descriptors.
-- [ ] Move inventory/crafting/pause panel state transitions and selection policy into Rust session/UI models; Android should only create native views and forward events.
-- [ ] Audit touch gesture arbitration (tap/hold/drag/pointer cancellation) against the Rust controls policy; remove any duplicate Java thresholds or action decisions.
-- [ ] Add Rust tests for invalid/stale panel actions, panel transitions, and inventory/crafting selection edge cases.
+- [x] Replace hard-coded villager panel labels, objective text, prompts, action descriptions, and feedback with bounded Rust presentation rows and stable HUD labels.
+- [x] Inventory/crafting/pause panel state transitions and selection policy are owned by existing Rust HUD/session models; Android only creates native views and forwards bounded actions.
+- [x] Touch gesture arbitration (tap/hold/drag/pointer cancellation) uses the Rust controls tracker and bounded policy; Android collects MotionEvent samples and forwards them without duplicate gameplay thresholds.
+- [x] Rust tests cover invalid/stale villager targets, overlay transitions and input gating, gesture cancellation/pointer ownership, and inventory/crafting selection edge cases.
 
 ### Batch C — world simulation and content integration
 - [ ] Audit all registered creature archetypes against spawn rules, health, damage, drops, navigation, and AI behavior; implement missing behaviors in existing Rust managers rather than parallel systems.
@@ -1751,3 +1751,8 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added Rust coverage for all profession/activity labels and the expanded HUD label contract.
 - [ ] Validate the updated JNI/Java contract and Rust tests in the next coherent CI batch.
 - Implementation commits: `bb6a1144a13c8f5730d288c1f52f01aa13769ffb`, `16df35cf5f2a7ed0c1d8039eab4add621a2afaaf`, `b6fcfc48266b4b37a3e4f2c89ea564e499491228`, `507d962afa3d357e22077b4951663cf9e390bc76`, `4200d74aef3c338c3ff3896b168203f528d9d357`, `259a34ff08d73668ff241aab611d332723196a57`, `7d675ef262acc49a7c281735f20dd6a0b02cc70d`, `fe78d197064e73a4164df4e4c051bdef0e8e12dc`.
+
+
+- Expanded the Rust HUD static-label contract to 37 entries to cover all villager panel labels, prompts, objective copy, and user-facing action feedback.
+- The native villager dialogue row now contains Rust-formatted profession, activity, quest, and marriage labels; Java no longer decodes numeric label IDs or owns duplicate status maps.
+- Current implementation head before final docs sync: `4c4c391c2bae1d10ae303e88883131e3a53487cb`. CI run `48524477925` is validating the completed batch; do not mark the validation gate complete until its Android ABI and JVM jobs finish.
