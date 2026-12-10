@@ -443,6 +443,7 @@ mod tests {
             next.region_x = index as i64;
             next.region_z = 0;
             next.origin_x = index as i64 * 128 + 4;
+            next.origin_z = 4;
             ledger.reserve_region(&next).unwrap();
         }
         let mut overflow = plan;
