@@ -1198,7 +1198,9 @@ impl GameSession {
             .map_err(ProjectileFireError::Inventory)?;
         // Validate that the consumed stack was a registered item before commit.
         if items.item(ammunition).is_none() {
-            return Err(ProjectileFireError::Inventory(ItemRegistryError::UnknownItem));
+            return Err(ProjectileFireError::Inventory(
+                ItemRegistryError::UnknownItem,
+            ));
         }
         self.content_inventory = Some(next_inventory);
         self.projectiles = next_projectiles;
@@ -2673,8 +2675,7 @@ mod tests {
             item: ammunition.clone(),
             count: 2,
         });
-        let inventory =
-            ContentInventory::from_snapshot(slots, 0, &content.items).unwrap();
+        let inventory = ContentInventory::from_snapshot(slots, 0, &content.items).unwrap();
         game.restore_content_inventory(inventory.clone());
 
         let wrong_item = ContentKey::new("rustoria:stick").unwrap();
@@ -2719,7 +2720,9 @@ mod tests {
                 Vec3::new(0.0, 0.0, 8.0),
                 None,
             ),
-            Err(ProjectileFireError::Spawn(ProjectileSpawnError::InvalidArchetype))
+            Err(ProjectileFireError::Spawn(
+                ProjectileSpawnError::InvalidArchetype
+            ))
         ));
         assert_eq!(game.content_inventory().unwrap(), &before_inventory);
         assert_eq!(game.projectile_snapshots(), before_projectiles);
