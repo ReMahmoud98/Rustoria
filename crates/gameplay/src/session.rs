@@ -2712,6 +2712,23 @@ mod tests {
         assert_eq!(game.content_inventory().unwrap(), &inventory);
         assert!(game.projectile_snapshots().is_empty());
 
+        assert_eq!(
+            game.fire_selected_projectile(
+                &content.items,
+                &content.entities,
+                ProjectileFireRequest {
+                    ammunition: ammunition.clone(),
+                    projectile: ContentKey::new("rustoria:snowball").unwrap(),
+                    position: Vec3::new(1.5, 2.0, 2.5),
+                    velocity: Vec3::new(0.0, 0.0, 8.0),
+                    owner: None,
+                },
+            ),
+            Err(ProjectileFireError::ProjectileMismatch)
+        );
+        assert_eq!(game.content_inventory().unwrap(), &inventory);
+        assert!(game.projectile_snapshots().is_empty());
+
         assert!(game
             .fire_selected_projectile(
                 &content.items,
