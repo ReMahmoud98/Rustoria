@@ -29,7 +29,7 @@ pub use structure_placement::{
     VillageVillagerSpawn, MAX_VILLAGE_PLAN_CHUNKS, MAX_VILLAGE_STAMP_EDITS,
 };
 pub mod world_access;
-pub use session::VillageChunkGenerationError;
+pub use session::{StructureChunkGenerationError, VillageChunkGenerationError};
 
 pub use dropped_items::{
     DroppedItemError, DroppedItemManager, DroppedItemSnapshot, MAX_DROPPED_ITEM_SAVE_BYTES,
