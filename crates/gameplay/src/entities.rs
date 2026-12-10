@@ -1336,7 +1336,11 @@ fn player_looks_at_entity(world: &World, player: PlayerState, entity: &Entity) -
             return false;
         }
         if world
-            .get_block(point.x.floor() as i32, block_y as usize, point.z.floor() as i32)
+            .get_block(
+                point.x.floor() as i32,
+                block_y as usize,
+                point.z.floor() as i32,
+            )
             .map_or(true, |block| !block.is_air())
         {
             return false;
@@ -1691,7 +1695,12 @@ mod tests {
         let visible_id = visible
             .spawn_registered(&registry, &enderman_key, position)
             .unwrap();
-        visible.tick(&flat_world(), looking_player, Difficulty::Normal, ENTITY_STEP_SECONDS);
+        visible.tick(
+            &flat_world(),
+            looking_player,
+            Difficulty::Normal,
+            ENTITY_STEP_SECONDS,
+        );
         assert!(visible.is_entity_angry(visible_id));
 
         let mut obstructed_world = World::new();
