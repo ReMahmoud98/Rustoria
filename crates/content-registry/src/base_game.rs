@@ -639,7 +639,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 11;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 12;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
