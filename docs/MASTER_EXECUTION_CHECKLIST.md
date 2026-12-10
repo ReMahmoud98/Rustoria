@@ -1366,7 +1366,7 @@ This is the ordered implementation plan for the remaining base-game work. Existi
 - [x] Generate stable per-chunk edit batches and stamp a single resident chunk transactionally.
 - [x] Persist generated-region population identities and prevent duplicate villager spawning after restore.
 - [ ] Add a terrain-runtime region scheduler with bounded work per tick and no requirement to keep all 64 region chunks resident.
-- [ ] Persist per-chunk terrain-stamp completion and only spawn the population after every required chunk is committed.
+- [x] Persist a 64-bit per-region chunk-completion mask and gate population activation until all 64 chunk stamps are committed.
 - [ ] Replace placeholder block shells with registered biome-specific houses, farms, roads, landmarks, interiors, and workstation blocks.
 - [ ] Add site collision, water, protected-area, and neighboring-structure spacing checks.
 
