@@ -2042,3 +2042,13 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Unified the legacy registered-natural-spawn entry point with the registry-weighted spawn policy; added a compatibility-path regression test so archetype AI light/distance/weight rules cannot diverge between APIs.
 
 - [x] Consolidated CI passed on `013f85f2dc1faea25da467519ba4e6bdce496231` (run 48598046362): formatting, workspace check, Clippy, Rust tests, Android JVM tests, and ARMv7/x86_64 native ABI builds. APK smoke packaging was skipped by workflow configuration.
+
+
+## Current continuation pointer — 2026-12-10
+
+- [x] Reconciled the actual main HEAD and the post-55fd98da implementation history; current base is `71a3d946d3ef8ab7293a82efe70644110a27c452`.
+- [x] Confirmed that Rust shader/program contracts and GLES program compilation/linking, target-outline render policy, HUD presentation policy, inventory/crafting selection, and touch gesture policy already exist. These are not to be rebuilt; remaining work is adapter de-duplication and integration.
+- [x] Added the detailed execution roadmap in `docs/RUSTORIA_EXECUTION_ROADMAP_2026-12-10.md`; it supersedes stale next-task notes where they conflict with the current source.
+- [ ] Next implementation batch: integrate deterministic automatic natural spawning into fixed simulation ticks using loaded-chunk candidate sampling, authoritative biome/height/light/distance checks, and population caps. Reuse the existing registry, EntityManager batch API, NativeTerrainSession bridge, and TerrainRuntime; do not create a second manager.
+- [ ] Follow with projectile input/impact completion, then block/sky lighting and flowing fluids/transparent water, then launcher and save/reopen/device acceptance.
+- [ ] CI run [48600886430](https://github.com/ReMahmoud98/Rustoria/actions/runs/48600886430) targeted this base. Individual validation jobs had completed successfully, but the overall run was still `in_progress` at reconciliation. APK packaging was skipped; no emulator or physical-device acceptance is claimed.
