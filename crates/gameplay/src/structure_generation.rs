@@ -276,6 +276,29 @@ fn validated_positions(
     if !valid_region(plan.region_x, plan.region_z) {
         return Err(StructureLedgerError::InvalidPlan);
     }
+    let region_origin_x = plan
+        .region_x
+        .checked_mul(crate::structure_placement::STRUCTURE_REGION_BLOCKS)
+        .ok_or(StructureLedgerError::InvalidPlan)?;
+    let region_origin_z = plan
+        .region_z
+        .checked_mul(crate::structure_placement::STRUCTURE_REGION_BLOCKS)
+        .ok_or(StructureLedgerError::InvalidPlan)?;
+    let end_x = plan
+        .origin_x
+        .checked_add(i64::from(plan.width))
+        .ok_or(StructureLedgerError::InvalidPlan)?;
+    let end_z = plan
+        .origin_z
+        .checked_add(i64::from(plan.depth))
+        .ok_or(StructureLedgerError::InvalidPlan)?;
+    if plan.origin_x < region_origin_x
+        || plan.origin_z < region_origin_z
+        || end_x > region_origin_x + crate::structure_placement::STRUCTURE_REGION_BLOCKS
+        || end_z > region_origin_z + crate::structure_placement::STRUCTURE_REGION_BLOCKS
+    {
+        return Err(StructureLedgerError::InvalidPlan);
+    }
     let positions =
         structure_plan_chunk_positions(plan).map_err(|_| StructureLedgerError::InvalidPlan)?;
     if positions.is_empty() || positions.len() > MAX_STRUCTURE_PLAN_CHUNKS {
