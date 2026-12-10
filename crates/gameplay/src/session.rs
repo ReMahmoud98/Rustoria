@@ -1277,11 +1277,12 @@ impl GameSession {
             .encode_stable(registry)
             .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(
-            encode_session_bundle(
+            encode_session_bundle_with_projectiles(
                 &player,
                 &self.entities,
                 &self.dropped_items,
                 &self.villagers,
+                &self.projectiles,
             )
             .map_err(AtomicSaveBuildError::Entities)?,
         );
