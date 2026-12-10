@@ -382,6 +382,20 @@ mod tests {
     }
 
     #[test]
+    fn stable_chunk_v2_round_trip_preserves_both_light_channels() {
+        let registry = BlockRegistry::new();
+        let mut chunk = Chunk::new(ChunkPosition { x: -11, z: 4 });
+        chunk.lighting_mut().sky_mut().set(123, 15);
+        chunk.lighting_mut().block_mut().set(123, 9);
+        let bytes = encode_stable_chunk(&chunk, &registry).unwrap();
+        assert_eq!(u16::from_le_bytes([bytes[4], bytes[5]]), STABLE_CHUNK_VERSION);
+        let decoded = decode_stable_chunk(&bytes, &registry).unwrap();
+        assert_eq!(decoded.lighting().sky().get(123), Some(15));
+        assert_eq!(decoded.lighting().block().get(123), Some(9));
+        assert!(!decoded.is_dirty());
+    }
+
+    #[test]
     fn stable_world_snapshot_uses_stable_chunk_envelopes() {
         let registry = BlockRegistry::new();
         let metadata = WorldMetadata::default_for_seed(91);
