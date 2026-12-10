@@ -403,6 +403,11 @@ impl GameSession {
         self.villagers.village_region_stamp_complete(region_x, region_z)
     }
 
+    pub fn village_region_stamped_chunk_count(&self, region_x: i64, region_z: i64) -> u32 {
+        self.villagers
+            .village_region_stamped_chunk_count(region_x, region_z)
+    }
+
     pub fn village_region_population_spawned(&self, region_x: i64, region_z: i64) -> bool {
         self.villagers.has_generated_region(region_x, region_z)
     }
