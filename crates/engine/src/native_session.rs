@@ -1275,7 +1275,7 @@ impl NativeTerrainSession {
     /// Selects the closest registered villager to the authoritative player position.
     /// The interaction radius is supplied as a policy bound and validated by the Rust query.
     pub fn nearest_villager_id(&self, max_distance: f32) -> Option<u64> {
-        let position = self.gameplay.session().player().position();
+        let position = self.gameplay.session().player().position;
         let origin = Vec3::new(position[0], position[1], position[2]);
         self.gameplay
             .session()
