@@ -839,6 +839,24 @@ fn build_structure_edit_plan(
     }
     let (wall, trim) = template.materials();
     let mut edits = StructureEditMap::new();
+    // Reserve the interior volume as air so trees, rock, or pre-existing
+    // player blocks cannot be silently embedded inside the authored structure.
+    for dx in 1..width - 1 {
+        for dz in 1..depth - 1 {
+            let x = origin_x
+                .checked_add(i32::from(dx))
+                .ok_or(StructureStampError::CoordinateOutOfRange)?;
+            let z = origin_z
+                .checked_add(i32::from(dz))
+                .ok_or(StructureStampError::CoordinateOutOfRange)?;
+            for dy in 1..height {
+                let y = base_y
+                    .checked_add(dy)
+                    .ok_or(StructureStampError::VerticalOutOfRange)?;
+                edits.insert((x, y, z), Block::AIR);
+            }
+        }
+    }
     for dx in 0..width {
         for dz in 0..depth {
             let x = origin_x
