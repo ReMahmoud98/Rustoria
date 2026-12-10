@@ -960,17 +960,13 @@ impl NativeTerrainSession {
                 position,
             ) {
                 Ok(report) => {
-                    let _changed_blocks = report.changed_blocks;
                     progress_changed = true;
                     stamped_this_frame += 1;
                 }
                 Err(rustoria_gameplay::StructureChunkGenerationError::Stamp(
                     StructureStampError::SiteObstructed,
                 )) => {
-                    let _ = self
-                        .gameplay
-                        .session_mut()
-                        .reject_structure_region(&plan);
+                    let _ = self.gameplay.session_mut().reject_structure_region(&plan);
                     self.active_structure_plan = None;
                     return true;
                 }
