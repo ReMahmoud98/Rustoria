@@ -257,6 +257,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn lighting_round_trips_in_current_numeric_chunk_format() {
+        let mut chunk = Chunk::new(ChunkPosition { x: -3, z: 8 });
+        chunk.lighting_mut().sky_mut().set(17, 13);
+        chunk.lighting_mut().block_mut().set(17, 6);
+        let bytes = chunk.to_bytes();
+        assert_eq!(bytes.len(), CHUNK_ENCODED_SIZE);
+        let decoded = Chunk::from_bytes(&bytes).expect("valid light-bearing chunk");
+        assert_eq!(decoded.lighting().sky().get(17), Some(13));
+        assert_eq!(decoded.lighting().block().get(17), Some(6));
+        assert!(!decoded.is_dirty());
+    }
+
+    #[test]
+    fn previous_numeric_v2_chunk_migrates_with_empty_light_channels() {
+        let mut bytes = vec![0_u8; PREVIOUS_CHUNK_ENCODED_SIZE];
+        bytes[0..4].copy_from_slice(CHUNK_MAGIC);
+        bytes[4..6].copy_from_slice(&PREVIOUS_CHUNK_FORMAT_VERSION.to_le_bytes());
+        bytes[14..18].copy_from_slice(&(CHUNK_BLOCK_COUNT as u32).to_le_bytes());
+        let decoded = Chunk::from_bytes(&bytes).expect("valid previous chunk");
+        assert_eq!(decoded.lighting().sky().get(0), Some(0));
+        assert_eq!(decoded.lighting().block().get(0), Some(0));
+        assert!(!decoded.is_dirty());
+    }
+
+    #[test]
     fn round_trip_preserves_position_and_all_block_values() {
         let mut chunk = Chunk::new(ChunkPosition { x: -12, z: 34 });
         for y in 0..CHUNK_HEIGHT {
