@@ -139,13 +139,25 @@ impl BlockRegistry {
             .insert_builtin("rustoria:spruce_log", Block::SPRUCE_LOG, true, true, 0)
             .expect("builtin IDs are unique");
         registry
-            .insert_builtin("rustoria:spruce_leaves", Block::SPRUCE_LEAVES, true, false, 0)
+            .insert_builtin(
+                "rustoria:spruce_leaves",
+                Block::SPRUCE_LEAVES,
+                true,
+                false,
+                0,
+            )
             .expect("builtin IDs are unique");
         registry
             .insert_builtin("rustoria:acacia_log", Block::ACACIA_LOG, true, true, 0)
             .expect("builtin IDs are unique");
         registry
-            .insert_builtin("rustoria:acacia_leaves", Block::ACACIA_LEAVES, true, false, 0)
+            .insert_builtin(
+                "rustoria:acacia_leaves",
+                Block::ACACIA_LEAVES,
+                true,
+                false,
+                0,
+            )
             .expect("builtin IDs are unique");
         registry
     }
