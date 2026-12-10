@@ -1957,3 +1957,16 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [ ] Add biome-specific site scoring and expand authored interiors, farms, landmarks, loot containers, and encounter hooks.
 - [ ] Add long-range region-ledger compaction or paged persistence before the 512-region cap becomes a real exploration limit.
 - [ ] Add end-to-end Android create/play/save/reopen tests proving structure progress survives process interruption and chunk unload/reload.
+
+
+## 2026-12-10 — Terrain algorithm v6 biome expansion
+
+- [x] Added terrain algorithm version 6 with explicit version 5 constant retained for save compatibility.
+- [x] Added deterministic Savanna and Taiga biome selection using the existing jittered biome-cell centers and absolute-coordinate hash ownership.
+- [x] Kept v5 biome selection, cave networks, ore veins, variable tree heights, and canopy limits selected by saved algorithm version.
+- [x] Added biome-specific tree density policies without changing persisted block IDs or the current block registry.
+- [x] Extended structure and village terrain-biome mapping to the new variants using existing built-in palettes.
+- [x] Extended WorldMetadata terrain-version validation and round-trip tests to accept v4, v5, and v6 without a metadata layout migration.
+- [x] Added regression tests for new biome presence/determinism and unchanged v5 cave/ore policies.
+- [ ] Consolidated CI for the current implementation head is pending. Do not treat source edits as test success.
+- [ ] Next: distinct built-in tree/leaf block families and atlas materials; then ore progression and deterministic water/shore feature ownership.
