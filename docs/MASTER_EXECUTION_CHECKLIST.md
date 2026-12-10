@@ -1624,3 +1624,15 @@ At the end of each coherent batch, run and record:
 7. The opt-in APK/emulator workflow when the batch touches Android UI, SAF, lifecycle, or GLES integration.
 
 A failed or skipped gate must remain explicitly marked as failed or unverified. Update this checklist only after inspecting the actual workflow result.
+
+
+## Villager interaction targeting — implementation increment
+
+- [x] Added `VillagerManager::nearest_villager` as a deterministic, bounded Rust query over registered villager presentation snapshots.
+- [x] Rejects non-finite origins/radii and negative radii; ignores non-finite computed distances and enforces the inclusive interaction radius.
+- [x] Uses distance ordering with stable entity-ID tie-breaking; added regression coverage for nearest selection, out-of-range rejection, and invalid radius rejection.
+- [ ] Forward the target query through `NativeTerrainSession` and JNI, then expose it through the existing synchronized Android bridge.
+- [ ] Add the Rust-described villager interaction panel and wire quest/marriage/interact actions to the authoritative session.
+- [ ] Add objective/item/reward-backed quest definitions and atomic inventory completion before marking quest actions as a complete gameplay loop.
+- Implementation commit: `93e929418b713a3a61e01c9938b32b671348c90d`.
+- Validation is deferred to the end of Batch A; this code change has not yet been compiled or tested in CI.
