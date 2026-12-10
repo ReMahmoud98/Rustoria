@@ -1302,7 +1302,8 @@ impl NativeTerrainSession {
             self.gameplay.session().villager_interaction_state(id)?;
         let quest_label = if quest_accepted {
             "Accepted"
-        } else if activity == rustoria_content_registry::villages::VillagerActivity::QuestAvailable {
+        } else if activity == rustoria_content_registry::villages::VillagerActivity::QuestAvailable
+        {
             "Available"
         } else {
             "None"
