@@ -716,6 +716,7 @@ impl BuiltinStructureTemplate {
 pub enum StructureStampError {
     CoordinateOutOfRange,
     VerticalOutOfRange,
+    TooManyEdits,
     UnknownTemplate,
     MissingChunk { x: i32, z: i32 },
     WorldEdit(GameplayWorldEditError),
@@ -818,19 +819,15 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
         }
     }
     let mut stamped_height = height + 1;
+    let mut writer = StructureStampWriter::new(&mut edits, origin_x, origin_z, width, depth);
     let center_x = width / 2;
     let center_z = depth / 2;
     match template {
         BuiltinStructureTemplate::AbandonedCamp => {
             for dx in [center_x.saturating_sub(2), center_x + 2] {
                 for dz in [center_z.saturating_sub(2), center_z + 2] {
-                    push_structure_column(
-                        &mut edits,
-                        origin_x,
-                        origin_z,
-                        width,
-                        depth,
-                        dx,
+                    writer.column(
+dx,
                         dz,
                         base_y + 1,
                         3,
@@ -842,13 +839,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                 let x = i32::from(center_x) + dx;
                 let z = i32::from(center_z) + dz;
                 if x >= 0 && z >= 0 {
-                    push_structure_edit(
-                        &mut edits,
-                        origin_x,
-                        origin_z,
-                        width,
-                        depth,
-                        x as u16,
+                    writer.set(
+x as u16,
                         base_y + 1,
                         z as u16,
                         Block::STONE,
@@ -862,13 +854,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
             for offset in (2..span.saturating_sub(2)).step_by(4) {
                 if along_x {
                     for dz in [center_z.saturating_sub(2), center_z + 2] {
-                        push_structure_column(
-                            &mut edits,
-                            origin_x,
-                            origin_z,
-                            width,
-                            depth,
-                            offset,
+                        writer.column(
+offset,
                             dz,
                             base_y + 1,
                             3,
@@ -876,13 +863,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                         )?;
                     }
                     for dx in offset.saturating_sub(1)..=(offset + 1).min(width - 1) {
-                        push_structure_edit(
-                            &mut edits,
-                            origin_x,
-                            origin_z,
-                            width,
-                            depth,
-                            dx,
+                        writer.set(
+dx,
                             base_y + 3,
                             center_z,
                             Block::OAK_LOG,
@@ -890,13 +872,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                     }
                 } else {
                     for dx in [center_x.saturating_sub(2), center_x + 2] {
-                        push_structure_column(
-                            &mut edits,
-                            origin_x,
-                            origin_z,
-                            width,
-                            depth,
-                            dx,
+                        writer.column(
+dx,
                             offset,
                             base_y + 1,
                             3,
@@ -904,13 +881,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                         )?;
                     }
                     for dz in offset.saturating_sub(1)..=(offset + 1).min(depth - 1) {
-                        push_structure_edit(
-                            &mut edits,
-                            origin_x,
-                            origin_z,
-                            width,
-                            depth,
-                            center_x,
+                        writer.set(
+center_x,
                             base_y + 3,
                             dz,
                             Block::OAK_LOG,
@@ -920,13 +892,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
             }
         }
         BuiltinStructureTemplate::RuinedTower => {
-            push_structure_column(
-                &mut edits,
-                origin_x,
-                origin_z,
-                width,
-                depth,
-                center_x,
+            writer.column(
+center_x,
                 center_z,
                 base_y + 1,
                 height + 2,
@@ -939,13 +906,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                 (1, depth - 2),
                 (width - 2, depth - 2),
             ] {
-                push_structure_column(
-                    &mut edits,
-                    origin_x,
-                    origin_z,
-                    width,
-                    depth,
-                    dx,
+                writer.column(
+dx,
                     dz,
                     base_y + 1,
                     3,
@@ -956,26 +918,16 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
         BuiltinStructureTemplate::DesertTemple => {
             for dx in center_x.saturating_sub(1)..=(center_x + 1).min(width - 1) {
                 for dz in center_z.saturating_sub(1)..=(center_z + 1).min(depth - 1) {
-                    push_structure_edit(
-                        &mut edits,
-                        origin_x,
-                        origin_z,
-                        width,
-                        depth,
-                        dx,
+                    writer.set(
+dx,
                         base_y + 1,
                         dz,
                         Block::STONE,
                     )?;
                 }
             }
-            push_structure_column(
-                &mut edits,
-                origin_x,
-                origin_z,
-                width,
-                depth,
-                center_x,
+            writer.column(
+center_x,
                 center_z,
                 base_y + 2,
                 3,
@@ -985,24 +937,14 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
         BuiltinStructureTemplate::AncientCrypt => {
             for dx in center_x.saturating_sub(1)..=(center_x + 1).min(width - 1) {
                 for dz in center_z.saturating_sub(1)..=center_z.min(depth - 1) {
-                    push_structure_edit(
-                        &mut edits,
-                        origin_x,
-                        origin_z,
-                        width,
-                        depth,
-                        dx,
+                    writer.set(
+dx,
                         base_y + 1,
                         dz,
                         Block::OAK_LOG,
                     )?;
-                    push_structure_edit(
-                        &mut edits,
-                        origin_x,
-                        origin_z,
-                        width,
-                        depth,
-                        dx,
+                    writer.set(
+dx,
                         base_y + 2,
                         dz,
                         Block::STONE,
@@ -1015,13 +957,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                 (2, depth - 3),
                 (width - 3, depth - 3),
             ] {
-                push_structure_column(
-                    &mut edits,
-                    origin_x,
-                    origin_z,
-                    width,
-                    depth,
-                    dx,
+                writer.column(
+dx,
                     dz,
                     base_y + 1,
                     3,
@@ -1036,13 +973,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                 (1, depth - 2),
                 (width - 2, depth - 2),
             ] {
-                push_structure_column(
-                    &mut edits,
-                    origin_x,
-                    origin_z,
-                    width,
-                    depth,
-                    dx,
+                writer.column(
+dx,
                     dz,
                     base_y + 1,
                     height + 2,
@@ -1058,13 +990,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                 (center_x, 2),
                 (center_x, depth - 3),
             ] {
-                push_structure_column(
-                    &mut edits,
-                    origin_x,
-                    origin_z,
-                    width,
-                    depth,
-                    dx,
+                writer.column(
+dx,
                     dz,
                     base_y + 1,
                     height,
@@ -1073,13 +1000,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
             }
             for dx in center_x.saturating_sub(1)..=(center_x + 1).min(width - 1) {
                 for dz in center_z.saturating_sub(1)..=(center_z + 1).min(depth - 1) {
-                    push_structure_edit(
-                        &mut edits,
-                        origin_x,
-                        origin_z,
-                        width,
-                        depth,
-                        dx,
+                    writer.set(
+dx,
                         base_y + 1,
                         dz,
                         Block::OAK_LOG,
@@ -1094,13 +1016,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                 (2, depth - 3),
                 (width - 3, depth - 3),
             ] {
-                push_structure_column(
-                    &mut edits,
-                    origin_x,
-                    origin_z,
-                    width,
-                    depth,
-                    dx,
+                writer.column(
+dx,
                     dz,
                     base_y + 1,
                     height + 3,
@@ -1108,13 +1025,8 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                 )?;
             }
             stamped_height = stamped_height.max(height + 4);
-            push_structure_column(
-                &mut edits,
-                origin_x,
-                origin_z,
-                width,
-                depth,
-                center_x,
+            writer.column(
+center_x,
                 center_z,
                 base_y + 1,
                 3,
@@ -1122,11 +1034,15 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
             )?;
         }
     }
+    drop(writer);
     let top_y = base_y
         .checked_add(stamped_height)
         .ok_or(StructureStampError::VerticalOutOfRange)?;
-    if top_y as usize >= CHUNK_HEIGHT || edits.len() > 50_000 {
+    if top_y as usize >= CHUNK_HEIGHT {
         return Err(StructureStampError::VerticalOutOfRange);
+    }
+    if edits.len() > 50_000 {
+        return Err(StructureStampError::TooManyEdits);
     }
     for &(x, y, z) in edits.keys() {
         if world.world().get_block(x, usize::from(y), z).is_none() {
@@ -1147,51 +1063,72 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
     })
 }
 
-fn push_structure_edit(
-    edits: &mut BTreeMap<(i32, u16, i32), Block>,
+struct StructureStampWriter<'a> {
+    edits: &'a mut BTreeMap<(i32, u16, i32), Block>,
     origin_x: i32,
     origin_z: i32,
     width: u16,
     depth: u16,
-    local_x: u16,
-    y: u16,
-    local_z: u16,
-    block: Block,
-) -> Result<(), StructureStampError> {
-    if local_x >= width || local_z >= depth || y as usize >= CHUNK_HEIGHT {
-        return Err(StructureStampError::VerticalOutOfRange);
-    }
-    let x = origin_x
-        .checked_add(i32::from(local_x))
-        .ok_or(StructureStampError::CoordinateOutOfRange)?;
-    let z = origin_z
-        .checked_add(i32::from(local_z))
-        .ok_or(StructureStampError::CoordinateOutOfRange)?;
-    edits.insert((x, y, z), block);
-    Ok(())
 }
 
-fn push_structure_column(
-    edits: &mut BTreeMap<(i32, u16, i32), Block>,
-    origin_x: i32,
-    origin_z: i32,
-    width: u16,
-    depth: u16,
-    local_x: u16,
-    local_z: u16,
-    start_y: u16,
-    height: u16,
-    block: Block,
-) -> Result<(), StructureStampError> {
-    for offset in 0..height {
-        let y = start_y
-            .checked_add(offset)
-            .ok_or(StructureStampError::VerticalOutOfRange)?;
-        push_structure_edit(
-            edits, origin_x, origin_z, width, depth, local_x, y, local_z, block,
-        )?;
+impl<'a> StructureStampWriter<'a> {
+    fn new(
+        edits: &'a mut BTreeMap<(i32, u16, i32), Block>,
+        origin_x: i32,
+        origin_z: i32,
+        width: u16,
+        depth: u16,
+    ) -> Self {
+        Self {
+            edits,
+            origin_x,
+            origin_z,
+            width,
+            depth,
+        }
     }
-    Ok(())
+
+    fn set(
+        &mut self,
+        local_x: u16,
+        y: u16,
+        local_z: u16,
+        block: Block,
+    ) -> Result<(), StructureStampError> {
+        if local_x >= self.width || local_z >= self.depth {
+            return Err(StructureStampError::CoordinateOutOfRange);
+        }
+        if y as usize >= CHUNK_HEIGHT {
+            return Err(StructureStampError::VerticalOutOfRange);
+        }
+        let x = self
+            .origin_x
+            .checked_add(i32::from(local_x))
+            .ok_or(StructureStampError::CoordinateOutOfRange)?;
+        let z = self
+            .origin_z
+            .checked_add(i32::from(local_z))
+            .ok_or(StructureStampError::CoordinateOutOfRange)?;
+        self.edits.insert((x, y, z), block);
+        Ok(())
+    }
+
+    fn column(
+        &mut self,
+        local_x: u16,
+        local_z: u16,
+        start_y: u16,
+        height: u16,
+        block: Block,
+    ) -> Result<(), StructureStampError> {
+        for offset in 0..height {
+            let y = start_y
+                .checked_add(offset)
+                .ok_or(StructureStampError::VerticalOutOfRange)?;
+            self.set(local_x, y, local_z, block)?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]
