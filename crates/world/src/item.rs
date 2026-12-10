@@ -25,6 +25,10 @@ impl ItemId {
     pub const SPRUCE_LEAVES: Self = Self(11);
     pub const ACACIA_LOG: Self = Self(12);
     pub const ACACIA_LEAVES: Self = Self(13);
+    pub const COPPER_ORE: Self = Self(14);
+    pub const GOLD_ORE: Self = Self(15);
+    pub const RAW_COPPER: Self = Self(16);
+    pub const RAW_GOLD: Self = Self(17);
 }
 
 /// Static gameplay metadata for one registered item.
@@ -39,7 +43,7 @@ pub struct ItemDefinition {
 
 /// Initial block-item definitions. Additional tools, materials, food, and
 /// equipment are added through later gameplay-content milestones.
-pub const ITEM_DEFINITIONS: [ItemDefinition; 14] = [
+pub const ITEM_DEFINITIONS: [ItemDefinition; 18] = [
     ItemDefinition {
         id: ItemId::AIR,
         key: "air",
@@ -132,11 +136,32 @@ pub const ITEM_DEFINITIONS: [ItemDefinition; 14] = [
         block: Some(Block::ACACIA_LOG),
     },
     ItemDefinition {
-        id: ItemId::ACACIA_LEAVES,
-        key: "acacia_leaves",
-        display_name: "Acacia Leaves",
+        id: ItemId::COPPER_ORE,
+        key: "copper_ore",
+        display_name: "Copper Ore",
         max_stack: 64,
-        block: Some(Block::ACACIA_LEAVES),
+        block: Some(Block::COPPER_ORE),
+    },
+    ItemDefinition {
+        id: ItemId::GOLD_ORE,
+        key: "gold_ore",
+        display_name: "Gold Ore",
+        max_stack: 64,
+        block: Some(Block::GOLD_ORE),
+    },
+    ItemDefinition {
+        id: ItemId::RAW_COPPER,
+        key: "raw_copper",
+        display_name: "Raw Copper",
+        max_stack: 64,
+        block: None,
+    },
+    ItemDefinition {
+        id: ItemId::RAW_GOLD,
+        key: "raw_gold",
+        display_name: "Raw Gold",
+        max_stack: 64,
+        block: None,
     },
 ];
 
@@ -268,6 +293,8 @@ mod tests {
             (ItemId::SPRUCE_LEAVES, Block::SPRUCE_LEAVES),
             (ItemId::ACACIA_LOG, Block::ACACIA_LOG),
             (ItemId::ACACIA_LEAVES, Block::ACACIA_LEAVES),
+            (ItemId::COPPER_ORE, Block::COPPER_ORE),
+            (ItemId::GOLD_ORE, Block::GOLD_ORE),
         ] {
             assert_eq!(item_definition(item).unwrap().block, Some(block));
             assert_eq!(item_for_block(block), Some(item));
