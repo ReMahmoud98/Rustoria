@@ -1559,8 +1559,8 @@ Latest push workflow checked: run `48515513057`, conclusion `success`. This is C
 - [ ] Expose the selected villager's stable ID and bounded presentation state through the existing native-session/JNI ownership path; reject stale IDs and non-villager entities.
 - [ ] Extend the existing Rust HUD presentation contract with villager panel labels, action IDs, dimensions, and layout metrics; keep the existing palette/metrics arrays stable or version their bridge contract deliberately.
 - [ ] Add an Android villager panel using existing Rust-provided descriptors. Android may construct views and forward taps, but must not decide eligibility, relationship progression, quest state, marriage rules, or rewards.
-- [ ] Wire the existing bridge methods for talk/interact, offer/complete quest, proposal/accept/cancel/divorce into visible actions with state refresh from Rust.
-- [ ] Replace the current quest-flag-only completion path with validated built-in quest definitions, objective progress, required-item checks, and registry-owned rewards. Consume/reward inventory atomically through the authoritative GameSession; never grant rewards from a Java callback.
+- [x] Wired Talk, Follow, Stay, Directions, Offer Quest, Accept Quest, and Deliver Quest into the visible villager panel with state refresh from Rust. Marriage proposal/accept/cancel/divorce actions remain open.
+- [x] Replaced quest-flag-only completion with a deterministic built-in delivery objective (3 logs for 2 bread), registered-item validation, and atomic inventory/reward commit through the authoritative GameSession; Java only forwards Offer/Accept/Deliver actions.
 - [ ] Persist quest progress with a backward-compatible versioned save payload and add migration/corruption/duplicate-completion tests.
 - [ ] Add coverage for distance boundaries, target switching, stale entity IDs, youth/adult eligibility, relationship thresholds, repeated quest completion, insufficient items, and save/restore.
 - [ ] Render the interaction panel only when the Rust target query reports an eligible villager; ensure it closes or refreshes on target loss, pause, and world-session replacement.
@@ -1634,7 +1634,7 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Forwarded the target query through `NativeTerrainSession` and JNI, then exposed it through the existing synchronized Android bridge.
 - [x] Added the Rust-backed nearby-villager panel and wired Talk, Follow, Stay, and Ask Directions through the existing authoritative JNI/session path; the target is revalidated within 4 blocks before every action.
 - [ ] Add player-facing objective-backed quest and marriage actions after their complete progression/reward rules are implemented.
-- [ ] Add objective/item/reward-backed quest definitions and atomic inventory completion before marking quest actions as a complete gameplay loop.
+- [x] Added the first objective/item/reward-backed delivery quest and atomic inventory completion; further profession-specific quest variety remains future work.
 - Implementation commit: `93e929418b713a3a61e01c9938b32b671348c90d`.
 - Validation is deferred to the end of Batch A; this code change has not yet been compiled or tested in CI.
 
@@ -1689,3 +1689,17 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [ ] Quest objective/item/reward loop remains incomplete; the panel reports quest state but intentionally does not expose a fake completion button.
 - [ ] Marriage proposal/acceptance UI remains open; existing Rust APIs are not presented as a complete player-facing flow.
 - APK packaging and real-device GLES acceptance remain unverified because the smoke APK job is skipped by workflow policy.
+
+
+## Objective-backed villager delivery quest — 2026-12-10
+
+- [x] Added stable-key inventory quantity queries and exact multi-slot consumption; insufficient quantities leave every slot unchanged.
+- [x] Added the first deterministic delivery objective: deliver 3 `rustoria:log` and receive 2 registered `rustoria:bread`.
+- [x] Completion preflights a cloned inventory, consumes the required logs, inserts the reward, and only then changes the villager quest state. Missing items, unavailable inventory, or insufficient reward capacity cannot partially mutate the live inventory or complete the quest.
+- [x] Initialized the registered content inventory for newly created native worlds so the first-session inventory and quest systems share the same authoritative Rust state.
+- [x] Added Offer, Accept, and Deliver actions to the in-world villager panel; Android forwards actions and displays Rust-returned state only.
+- [x] Added regression tests for multi-slot exact consumption, insufficient delivery items, reward-capacity failure, and successful delivery/reward/state transition.
+- [x] Existing save compatibility is preserved: accepted quest flags remain in the existing villager save payload and player inventory remains in the existing player save payload; no new save version or unstable presentation IDs were introduced.
+- [x] CI run [48522088851](https://github.com/ReMahmoud98/Rustoria/actions/runs/48522088851) passed formatting, workspace check, Clippy with warnings denied, all Rust tests (654 passed across non-empty suites), Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export verification on commit `3ba962ea76a92776389d676801dc5892ed8f228d`.
+- [ ] APK packaging, emulator execution, and physical-device GLES/interaction acceptance remain unverified; the smoke APK job was skipped by workflow policy.
+- [ ] Save/restore regression coverage for an accepted delivery quest, duplicate-delivery rejection, and broader profession-specific quest catalogue remain follow-up work.
