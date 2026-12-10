@@ -11,7 +11,8 @@ use crate::{
     entities::EntityId,
     inventory::{ItemStack, INVENTORY_SLOTS},
     projectiles::{
-        ProjectileId, ProjectileImpact, ProjectileSnapshot, ProjectileSpawnError, ProjectileTickReport,
+        ProjectileId, ProjectileImpact, ProjectileSnapshot, ProjectileSpawnError,
+        ProjectileTickReport,
     },
     session::{GameSession, InteractionError},
     Block, BlockHit, GameplayWorldAccess, PlayerState, Vec3, MAX_INTERACTION_DISTANCE,
