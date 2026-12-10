@@ -15,10 +15,10 @@ use rustoria_gameplay::controls::{
     HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
 };
 use rustoria_gameplay::inventory::INVENTORY_SLOTS;
+use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::structure_placement::{
     plan_village_region_from_terrain, VillagePlacementPlan, VillageStampError,
 };
-use rustoria_gameplay::session::{AtomicSaveBuildError, CommittedSessionLoadError, GameSession};
 use rustoria_gameplay::{
     GameFrameInput, GameFrameReport, GameplayController, SurvivalSnapshot, SurvivalState, Vec3,
 };
@@ -26,8 +26,8 @@ use rustoria_world::{
     commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
     GenerationWorldStorage, PlayerMovementInput, PlayerMovementOutcome, SaveFinishOutcome, SaveJob,
     SaveQueueError, SaveReason, SaveRequestOutcome, SnapshotCommitError, StreamingConfig,
-    TerrainConfigError, TerrainGenerator, WorldManifest, WorldMetadata, WorldSaveKey, WorldSaveQueue,
-    WorldSaveSnapshot, WorldSession, WorldSessionError, WorldSnapshot,
+    TerrainConfigError, TerrainGenerator, WorldManifest, WorldMetadata, WorldSaveKey,
+    WorldSaveQueue, WorldSaveSnapshot, WorldSession, WorldSessionError, WorldSnapshot,
 };
 
 use crate::ui_presentation::{CraftingSelection, InventorySelection, InventoryTap};
