@@ -1703,3 +1703,39 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] CI run [48522088851](https://github.com/ReMahmoud98/Rustoria/actions/runs/48522088851) passed formatting, workspace check, Clippy with warnings denied, all Rust tests (654 passed across non-empty suites), Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF export verification on commit `3ba962ea76a92776389d676801dc5892ed8f228d`.
 - [ ] APK packaging, emulator execution, and physical-device GLES/interaction acceptance remain unverified; the smoke APK job was skipped by workflow policy.
 - [ ] Save/restore regression coverage for an accepted delivery quest, duplicate-delivery rejection, and broader profession-specific quest catalogue remain follow-up work.
+
+
+## Quest persistence and replay-safety follow-up — 2026-12-10
+
+- [x] Added a gameplay regression test that completes the built-in villager delivery quest, serializes entity and villager state independently, restores both against the existing base-game registry, and restores the saved content inventory.
+- [x] The test verifies the completed quest remains completed after restore, the original reward remains present, and a later duplicate completion attempt cannot consume newly acquired logs or grant another reward.
+- [ ] Run and inspect the full CI matrix for this test before marking the regression gate complete.
+- Implementation commit: `5bdf8e660711e60aaaf063d55077cf9a447d4334`.
+
+## Next execution batches — ordered, avoid duplicate implementation
+
+### Batch B — Rust-owned gameplay presentation and input
+- [ ] Replace remaining hard-coded villager panel labels/objective text/action descriptions with bounded Rust presentation rows and stable action descriptors.
+- [ ] Move inventory/crafting/pause panel state transitions and selection policy into Rust session/UI models; Android should only create native views and forward events.
+- [ ] Audit touch gesture arbitration (tap/hold/drag/pointer cancellation) against the Rust controls policy; remove any duplicate Java thresholds or action decisions.
+- [ ] Add Rust tests for invalid/stale panel actions, panel transitions, and inventory/crafting selection edge cases.
+
+### Batch C — world simulation and content integration
+- [ ] Audit all registered creature archetypes against spawn rules, health, damage, drops, navigation, and AI behavior; implement missing behaviors in existing Rust managers rather than parallel systems.
+- [ ] Connect projectile item actions to authoritative inventory consumption, collision, damage, persistence, and renderer snapshots.
+- [ ] Expand objective-backed villager quests through registry-driven profession definitions, keeping reward/item consumption atomic and save-compatible.
+- [ ] Complete generated structure stamping, cross-chunk ownership, duplicate suppression, and persistence using existing structure/village ledgers.
+- [ ] Extend terrain/biome/cave/ore tests and only add new generation behavior where current algorithm coverage shows a real gap.
+
+### Batch D — renderer and presentation completeness
+- [ ] Audit the existing atlas/material pipeline and implement missing face materials, lighting, transparency, water, and visual variants without replacing the packed vertex/GPU residency contracts.
+- [ ] Add bounded Rust-owned animation/model state for creatures and villagers, then connect existing CPU mesh generation to GPU residency and draw planning.
+- [ ] Add renderer regression coverage for EGL context loss/re-upload, resource retirement, atlas/material bounds, and transparent geometry.
+
+### Batch E — launcher, persistence, and device acceptance
+- [ ] Complete Android launcher first-run, world create/open/resume, cancellation, loading/error/progress, and recovery flows while keeping world decisions in Rust.
+- [ ] Add end-to-end committed snapshot coverage for player inventory, entity population, villager quest/social state, dropped items, and generated-region progress.
+- [ ] Run opt-in APK packaging and emulator instrumentation for SAF, EGL lifecycle, touch, save/reopen, and gameplay panels.
+- [ ] Perform physical-device acceptance on constrained ARMv7 hardware; record build SHA, device/OS/ABI, frame-time, PSS, GPU budget, thermal behavior, and long-session save/reload outcomes.
+
+**Execution rule:** complete a coherent batch before running the full validation matrix. Do not claim APK, emulator, GLES visual, or physical-device success from host tests or ABI cross-builds.
