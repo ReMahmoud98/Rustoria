@@ -278,7 +278,6 @@ pub fn base_game_village_registry() -> VillageRegistry {
             Work,
             AcceptQuest,
             Celebrate,
-            GiveQuestReward,
             Hire,
             Dismiss,
         ]);
@@ -847,6 +846,13 @@ mod interaction_tests {
             state.interact(farmer, InteractionKind::AcceptQuest, false),
             Err(VillagerActionError::QuestNotAvailable)
         );
+        // Quest rewards are granted only by successful quest completion, never
+        // by invoking the presentation/action enum directly.
+        assert_eq!(
+            state.interact(farmer, InteractionKind::GiveQuestReward, false),
+            Err(VillagerActionError::InteractionUnavailable)
+        );
+        assert_eq!(state.relationship_points(), 0);
         state.offer_quest();
         assert!(
             state
