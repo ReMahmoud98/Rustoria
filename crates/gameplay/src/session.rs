@@ -485,7 +485,7 @@ impl GameSession {
     pub fn villager_interaction_state(
         &self,
         id: EntityId,
-    ) -> Option<(crate::villagers::VillagerActivity, u8, u16, bool)> {
+    ) -> Option<(rustoria_content_registry::villages::VillagerActivity, u8, u16, bool)> {
         self.villagers.interaction_state(id)
     }
 

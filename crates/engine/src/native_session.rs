@@ -1257,10 +1257,8 @@ impl NativeTerrainSession {
             .villager_presentation_snapshots()
             .into_iter()
             .find(|snapshot| snapshot.entity == id)?;
-        let (activity, relationship, interactions, quest_accepted) = self
-            .gameplay
-            .session()
-            .villager_interaction_state(id)?;
+        let (activity, relationship, interactions, quest_accepted) =
+            self.gameplay.session().villager_interaction_state(id)?;
         let marriage = match snapshot.marriage_status {
             rustoria_gameplay::VillagerMarriageStatus::Single => 0,
             rustoria_gameplay::VillagerMarriageStatus::ProposalPending => 1,
@@ -1275,7 +1273,10 @@ impl NativeTerrainSession {
             interactions,
             u8::from(quest_accepted),
             marriage,
-            snapshot.appearance.map(pack_villager_appearance).unwrap_or(-1)
+            snapshot
+                .appearance
+                .map(pack_villager_appearance)
+                .unwrap_or(-1)
         ))
     }
 
