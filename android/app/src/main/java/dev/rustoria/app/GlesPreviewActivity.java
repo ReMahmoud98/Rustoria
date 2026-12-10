@@ -736,6 +736,20 @@ public final class GlesPreviewActivity extends Activity {
         addVillagerQuestAction(questActions, target, NativeTerrainBridge.HUD_STATIC_LABELS[22], 1);
         addVillagerQuestAction(questActions, target, NativeTerrainBridge.HUD_STATIC_LABELS[23], 2);
         villagerPanel.addView(questActions);
+
+        LinearLayout marriageActions = new LinearLayout(this);
+        marriageActions.setOrientation(LinearLayout.HORIZONTAL);
+        marriageActions.setGravity(Gravity.CENTER);
+        addVillagerMarriageAction(marriageActions, target, NativeTerrainBridge.HUD_STATIC_LABELS[37], 0);
+        addVillagerMarriageAction(marriageActions, target, NativeTerrainBridge.HUD_STATIC_LABELS[38], 1);
+        villagerPanel.addView(marriageActions);
+
+        LinearLayout marriageActionsSecondary = new LinearLayout(this);
+        marriageActionsSecondary.setOrientation(LinearLayout.HORIZONTAL);
+        marriageActionsSecondary.setGravity(Gravity.CENTER);
+        addVillagerMarriageAction(marriageActionsSecondary, target, NativeTerrainBridge.HUD_STATIC_LABELS[39], 2);
+        addVillagerMarriageAction(marriageActionsSecondary, target, NativeTerrainBridge.HUD_STATIC_LABELS[40], 3);
+        villagerPanel.addView(marriageActionsSecondary);
         villagerPanel.setVisibility(View.GONE);
 
         open.setOnClickListener(view -> {
@@ -777,6 +791,23 @@ public final class GlesPreviewActivity extends Activity {
         control.setOnClickListener(view ->
                 surface.queueEvent(() -> publishVillagerState(
                         target.performSelectedVillagerQuestAction(action))));
+    }
+
+    private void addVillagerMarriageAction(LinearLayout row, TerrainRenderer target,
+            String label, int action) {
+        TextView control = new TextView(this);
+        control.setText(label);
+        control.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        control.setTextSize(NativeTerrainBridge.HUD_TEXT_SMALL_SP);
+        control.setGravity(Gravity.CENTER);
+        control.setPadding(dp(6), dp(8), dp(6), dp(8));
+        control.setBackground(controlBackground());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
+        params.setMargins(dp(2), 0, dp(2), 0);
+        row.addView(control, params);
+        control.setOnClickListener(view ->
+                surface.queueEvent(() -> publishVillagerState(
+                        target.performSelectedVillagerMarriageAction(action))));
     }
 
     private void publishVillagerState(String row) {
@@ -1250,6 +1281,35 @@ public final class GlesPreviewActivity extends Activity {
                         ? "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[31]
                         : "ERROR|That quest action is not available right now.";
             }
+            String row = active.villagerInteractionRow(entityId);
+            if (row == null) {
+                selectedVillagerId = 0;
+                return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[36];
+            }
+            return row;
+        }
+
+        String performSelectedVillagerMarriageAction(int action) {
+            NativeTerrainBridge active = terrain;
+            long entityId = selectedVillagerId;
+            if (active == null || entityId <= 0) return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[32];
+            if (active.nearestVillager(4.0f) != entityId) {
+                selectedVillagerId = 0;
+                return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[33];
+            }
+            boolean changed;
+            if (action == 0) {
+                changed = active.proposeVillagerMarriage(entityId);
+            } else if (action == 1) {
+                changed = active.acceptVillagerMarriage(entityId);
+            } else if (action == 2) {
+                changed = active.cancelVillagerMarriage(entityId);
+            } else if (action == 3) {
+                changed = active.divorceVillagerFromPlayer(entityId);
+            } else {
+                return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[41];
+            }
+            if (!changed) return "ERROR|" + NativeTerrainBridge.HUD_STATIC_LABELS[41];
             String row = active.villagerInteractionRow(entityId);
             if (row == null) {
                 selectedVillagerId = 0;

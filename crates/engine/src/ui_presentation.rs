@@ -88,7 +88,7 @@ pub const HUD_ACTION_DESCRIPTORS: [i32; 35] = [
 pub const HUD_ACTION_LABELS: [&str; 7] = ["JUMP", "MINE", "PLACE", "PAUSE", "BAG", "PLAY", "USE"];
 
 /// Static built-in HUD labels: inventory, crafting, output, return, pause panel, banner.
-pub const HUD_STATIC_LABELS: [&str; 37] = [
+pub const HUD_STATIC_LABELS: [&str; 42] = [
     "INVENTORY",
     "CRAFTING",
     "OUTPUT",
@@ -126,6 +126,11 @@ pub const HUD_STATIC_LABELS: [&str; 37] = [
     "That interaction is not available right now.",
     "Unknown quest action.",
     "The villager is no longer available.",
+    "Propose",
+    "Accept",
+    "Cancel",
+    "Divorce",
+    "That marriage action is not available right now.",
 ];
 
 /// Canonical HUD palette and typography used by the Android view adapter.
@@ -342,7 +347,7 @@ mod tests {
 
     #[test]
     fn hud_static_labels_cover_the_item_browser_adapter() {
-        assert_eq!(HUD_STATIC_LABELS.len(), 37);
+        assert_eq!(HUD_STATIC_LABELS.len(), 42);
         assert_eq!(HUD_STATIC_LABELS[6], "ITEMS");
         assert_eq!(HUD_STATIC_LABELS[7], "Base-game item browser");
         assert_eq!(HUD_STATIC_LABELS[8], "Close");
@@ -367,6 +372,8 @@ mod tests {
         assert_eq!(HUD_STATIC_LABELS[24], VILLAGER_QUEST_OBJECTIVE_LABEL);
         assert_eq!(HUD_STATIC_LABELS[25], "Villager");
         assert_eq!(HUD_STATIC_LABELS[26], "Nearby villager");
+        assert_eq!(&HUD_STATIC_LABELS[37..41], &["Propose", "Accept", "Cancel", "Divorce"]);
+        assert_eq!(HUD_STATIC_LABELS[41], "That marriage action is not available right now.");
         assert_eq!(
             HUD_STATIC_LABELS[31],
             "Bring 3 logs and make room for 2 bread before delivery."
