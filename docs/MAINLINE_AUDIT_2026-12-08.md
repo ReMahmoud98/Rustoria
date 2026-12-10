@@ -695,3 +695,13 @@ Added a bounded, checksummed RVSP v1 presentation contract for registered villag
 - [x] Exposed quest offer and quest completion through NativeTerrainSession, JNI, and the Java bridge. Successful mutations advance the gameplay revision so save snapshots can observe the updated state.
 - [x] CI run [48515513057](https://github.com/ReMahmoud98/Rustoria/actions/runs/48515513057) passed formatting, workspace check, Clippy, Rust tests, Android JVM tests, DocumentsProvider source compilation, ARMv7/x86_64 native builds, and JNI/ELF export verification on commit `b18ef9a0c105756faa0326cc23e569d7a3974879`.
 - [ ] Android dialogue panel/view wiring, in-world villager targeting/selection, visual acceptance, and APK packaging remain separate unfinished work.
+
+## Registry-driven creature AI and natural spawn policy — 2026-12-10
+
+- [x] Added an immutable EntityAiDefinition to the built-in EntityRegistry, with bounded validation for notice/flee/attack distances, attack cooldown, despawn radius, spawn distance, light range, and per-thousand spawn weight.
+- [x] Registered one profile for every base-game creature archetype using its existing EntityClass and SpawnGroup; no external content loader or mod system was introduced.
+- [x] EntityManager now consumes registry AI parameters for registered spawns and fixed-step chase/flee/attack/despawn behavior. Save restoration reapplies the current built-in registry definition after decoding stable entity state.
+- [x] Added a registry-weighted natural-spawn entry point and a GameSession adapter. The existing legacy spawn API remains available for compatibility; call-site migration to the registry-aware path is still required.
+- [ ] Per-species behavior trees, ranged attacks, target selection between player/villager/creatures, biome/time spawn tables, and physical-device acceptance remain follow-up work.
+- [ ] Validate the accumulated projectile and AI batches together; no CI result is claimed before the new head completes all jobs.
+
