@@ -1462,3 +1462,8 @@ Execution cadence: implement the whole renderer/UI policy batch before running t
 - [x] Replaced Java-owned HUD colors and font sizes in `GlesPreviewActivity` with values returned by Rust; Android retains native view creation and dp-to-pixel conversion.
 - [x] Added Rust regression coverage for style-array shape, nonzero colors, and positive bounded typography values.
 - [ ] Validate the consolidated renderer/UI batch with the full CI matrix; emulator rendering and physical-device visual acceptance remain separate gates.
+
+
+### Validation follow-up — 2026-12-10
+- [x] Corrected the HUD ARGB literal width/type and aligned the Rust style table with rustfmt after CI identified the exact issues.
+- [ ] Await the consolidated CI run on the corrected mainline head; earlier failed runs are not evidence of success.
