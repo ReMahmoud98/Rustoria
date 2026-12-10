@@ -1401,6 +1401,20 @@ mod village_plan_tests {
         );
         assert_eq!(obstructed.get_block(4, 64, 4), Some(Block::AIR));
 
+        let mut foundation_obstructed = rustoria_world::World::new();
+        foundation_obstructed.insert_chunk(rustoria_world::Chunk::new(position));
+        foundation_obstructed
+            .set_block_with_impact(4, 64, 4, Block::OAK_LOG)
+            .unwrap();
+        assert_eq!(
+            stamp_structure_plan_chunk(&mut foundation_obstructed, &placement, position),
+            Err(StructureStampError::SiteObstructed)
+        );
+        assert_eq!(
+            foundation_obstructed.get_block(4, 64, 4),
+            Some(Block::OAK_LOG)
+        );
+
         let mut world = rustoria_world::World::new();
         world.insert_chunk(rustoria_world::Chunk::new(position));
         let first = stamp_structure_plan_chunk(&mut world, &placement, position).unwrap();
