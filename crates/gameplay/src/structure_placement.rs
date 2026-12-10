@@ -12,7 +12,10 @@ use rustoria_content_registry::villages::{
     Profession, VillageBiome, VillageRegistry, VillagerAppearance,
 };
 use rustoria_content_registry::{AdventureRegistry, ContentKey, StructureEnvironment};
-use rustoria_world::{Block, BlockEditOutcome, ChunkPosition, CHUNK_HEIGHT, CHUNK_WIDTH};
+use rustoria_world::{
+    Block, BlockEditOutcome, ChunkPosition, TerrainBiome, TerrainGenerator, CHUNK_HEIGHT,
+    CHUNK_WIDTH,
+};
 
 pub const STRUCTURE_REGION_BLOCKS: i64 = 128;
 pub const MAX_PLANNED_STRUCTURE_FOOTPRINT: u16 = 63;
@@ -308,6 +311,56 @@ pub fn plan_village_region(
         buildings,
         villagers,
     })
+}
+
+/// Derives a village plan from the saved terrain generator instead of
+/// requiring callers to guess biome and elevation. Forest currently maps to
+/// the registered Taiga settlement family until terrain exposes finer forest types.
+pub fn plan_village_region_from_terrain(
+    registry: &VillageRegistry,
+    terrain: &TerrainGenerator,
+    region_x: i64,
+    region_z: i64,
+) -> Option<VillagePlacementPlan> {
+    let origin_x = region_x.checked_mul(STRUCTURE_REGION_BLOCKS)?;
+    let origin_z = region_z.checked_mul(STRUCTURE_REGION_BLOCKS)?;
+    if origin_x.unsigned_abs() > 30_000_000 || origin_z.unsigned_abs() > 30_000_000 {
+        return None;
+    }
+    let sample_offsets = [16_i64, 64, 112];
+    let mut heights = Vec::with_capacity(9);
+    for offset_x in sample_offsets {
+        for offset_z in sample_offsets {
+            let x = i32::try_from(origin_x.checked_add(offset_x)?).ok()?;
+            let z = i32::try_from(origin_z.checked_add(offset_z)?).ok()?;
+            heights.push(terrain.height_at(x, z));
+        }
+    }
+    let minimum = *heights.iter().min()?;
+    let maximum = *heights.iter().max()?;
+    if maximum.saturating_sub(minimum) > 10 {
+        return None;
+    }
+    heights.sort_unstable();
+    let ground_y = u16::from(heights[heights.len() / 2]);
+    let center_x = i32::try_from(origin_x.checked_add(64)?).ok()?;
+    let center_z = i32::try_from(origin_z.checked_add(64)?).ok()?;
+    let biome = match terrain.biome_at(center_x, center_z) {
+        TerrainBiome::Plains => VillageBiome::Plains,
+        TerrainBiome::Forest => VillageBiome::Taiga,
+        TerrainBiome::Desert => VillageBiome::Desert,
+    };
+    plan_village_region(
+        registry,
+        terrain.seed(),
+        region_x,
+        region_z,
+        biome,
+        StructureTerrainSite {
+            ground_y,
+            suitable: ground_y > 1 && ground_y < CHUNK_HEIGHT as u16 - 32,
+        },
+    )
 }
 
 fn village_biome_tag(biome: VillageBiome) -> u64 {
