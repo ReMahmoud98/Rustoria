@@ -732,7 +732,10 @@ mod village_plan_tests {
         // rewrite already-correct blocks.
         let retry = stamp_village_plan(&mut world, &plan).unwrap();
         assert_eq!(retry.changed_blocks, 0);
-        assert_eq!(retry.unchanged_blocks, report.changed_blocks + report.unchanged_blocks);
+        assert_eq!(
+            retry.unchanged_blocks,
+            report.changed_blocks + report.unchanged_blocks
+        );
 
         let first = &plan.buildings[0];
         assert_eq!(
