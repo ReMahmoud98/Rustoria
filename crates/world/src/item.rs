@@ -21,6 +21,10 @@ impl ItemId {
     pub const APPLE: Self = Self(7);
     pub const BREAD: Self = Self(8);
     pub const OAK_LEAVES: Self = Self(9);
+    pub const SPRUCE_LOG: Self = Self(10);
+    pub const SPRUCE_LEAVES: Self = Self(11);
+    pub const ACACIA_LOG: Self = Self(12);
+    pub const ACACIA_LEAVES: Self = Self(13);
 }
 
 /// Static gameplay metadata for one registered item.
@@ -35,7 +39,7 @@ pub struct ItemDefinition {
 
 /// Initial block-item definitions. Additional tools, materials, food, and
 /// equipment are added through later gameplay-content milestones.
-pub const ITEM_DEFINITIONS: [ItemDefinition; 10] = [
+pub const ITEM_DEFINITIONS: [ItemDefinition; 14] = [
     ItemDefinition {
         id: ItemId::AIR,
         key: "air",
@@ -105,6 +109,35 @@ pub const ITEM_DEFINITIONS: [ItemDefinition; 10] = [
         display_name: "Oak Leaves",
         max_stack: 64,
         block: Some(Block::OAK_LEAVES),
+    },
+
+    ItemDefinition {
+        id: ItemId::SPRUCE_LOG,
+        key: "spruce_log",
+        display_name: "Spruce Log",
+        max_stack: 64,
+        block: Some(Block::SPRUCE_LOG),
+    },
+    ItemDefinition {
+        id: ItemId::SPRUCE_LEAVES,
+        key: "spruce_leaves",
+        display_name: "Spruce Leaves",
+        max_stack: 64,
+        block: Some(Block::SPRUCE_LEAVES),
+    },
+    ItemDefinition {
+        id: ItemId::ACACIA_LOG,
+        key: "acacia_log",
+        display_name: "Acacia Log",
+        max_stack: 64,
+        block: Some(Block::ACACIA_LOG),
+    },
+    ItemDefinition {
+        id: ItemId::ACACIA_LEAVES,
+        key: "acacia_leaves",
+        display_name: "Acacia Leaves",
+        max_stack: 64,
+        block: Some(Block::ACACIA_LEAVES),
     },
 ];
 
