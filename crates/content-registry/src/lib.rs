@@ -260,7 +260,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn built_in_content_uses_explicit_stable_ids() {
         let mut registry = BlockRegistry::new();
