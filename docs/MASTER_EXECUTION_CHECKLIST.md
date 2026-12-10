@@ -1345,5 +1345,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added `village_plan_chunk_positions` to derive the exact 8x8 (64 chunk) chunk-coordinate envelope for a 128x128 village region, in stable X/Z order.
 - [x] Validates the plan's region origin before returning positions and uses checked arithmetic plus Euclidean chunk coordinates, including negative world regions.
 - [x] Exported the API and added regression coverage for the 64-chunk cap, deterministic ordering, negative coordinates, and malformed-plan rejection.
-- [ ] This is a streaming/staging contract only: it does not load chunks, stamp terrain, spawn population, persist generated-region completion, or suppress duplicates. Automatic village generation remains gated on a bounded chunk-by-chunk stamping/persistence design.
+- [x] Made village stamping retry-safe: already-present blocks matching the deterministic plan are accepted as unchanged, while conflicting non-air blocks still reject the site.
+- [x] Added a regression check that stamping the same plan twice produces zero additional block changes.
+- [ ] This is still a streaming/staging contract only: it does not load chunks, stamp terrain automatically, spawn population automatically, or persist generated-region completion. Persistent region-level duplicate suppression and chunk-by-chunk stamping remain pending.
 
