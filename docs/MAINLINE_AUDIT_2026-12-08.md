@@ -678,3 +678,12 @@ Added a bounded, checksummed RVSP v1 presentation contract for registered villag
 - [ ] Stamping is not yet invoked automatically by terrain chunk generation/streaming, and generated-village plans are not yet persisted or deduplicated across reloads. Biome-specific materials, farms, decorative blocks, and actual on-device world acceptance remain pending.
 - **Validation:** CI run [48383076600](https://github.com/ReMahmoud98/Rustoria/actions/runs/48383076600) passed Rust fmt/check/Clippy/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK smoke was skipped.
 - Validated head: `52c37d89c4304843a074bda6ae25fe7b0c3234f1`.
+
+
+## Mainline continuation addendum — 2026-12-10
+
+- Live mainline after the renderer/UI batch: `6c0a4c069315eddf1a6525edc375441996ac2dd4`.
+- Rust owns shader-program source/interface descriptors, target-outline rendering policy, HUD theme/typography, item-browser presentation strings and layout metrics, and touch pointer limits.
+- Android remains responsible for native view construction, dp conversion, MotionEvent collection, EGL lifecycle, and context-bound resource names; the inspected gameplay activity contains no direct GLES API calls.
+- CI run [48507384919](https://github.com/ReMahmoud98/Rustoria/actions/runs/48507384919) passed all configured Rust, Android JVM, Android instrumentation-source compilation, ARMv7/x86_64 native build, and JNI/ELF checks.
+- APK packaging, emulator GLES visuals, and physical-device acceptance were not run and remain open.

@@ -1429,14 +1429,14 @@ Execution policy: accumulate related source changes before launching the consoli
 - [ ] Re-run the consolidated CI after the next coherent source batch and confirm the mesh-reuse test is stable.
 
 ### Next implementation batch — renderer contract and player UI policy
-- [ ] Audit actual remaining Java GLES calls against `crates/renderer/src/gles.rs`; retain only context-bound calls that cannot safely cross the Android EGL thread boundary.
+- [x] Audit actual remaining Java GLES calls against `crates/renderer/src/gles.rs`; the inspected gameplay renderer activity contains no direct GLES calls, while Rust owns the context-bound GLES execution path.
 - [ ] Complete Rust-owned shader/program configuration descriptors (shader kind, attribute/uniform contract, fixed locations, and validation); keep Android limited to EGL context lifecycle and JNI forwarding.
 - [ ] Move remaining target-outline draw parameters and HUD geometry/style constants into the existing Rust renderer/UI policy modules; do not create duplicate layout registries.
 - [ ] Extend `crates/engine/src/ui_presentation.rs` with bounded declarative descriptors for inventory, crafting, pause/settings, and item-browser panels; keep Android view construction as a platform adapter.
-- [ ] Route touch action IDs, gesture thresholds, pointer limits, and control-state transitions through the existing `crates/gameplay/src/controls.rs` API; Java should only collect MotionEvent data and forward it.
-- [ ] Add Rust tests for descriptor bounds, stable IDs, invalid input rejection, panel visibility transitions, and touch cancellation/multi-pointer edge cases.
-- [ ] Update JNI ABI symbol checks only for genuinely new bridge functions; avoid redundant wrappers for data already exposed.
-- [ ] Update renderer ownership and mainline audit docs with exact ownership after implementation.
+- [x] Route touch action IDs, gesture thresholds, pointer limits, and control-state transitions through the existing `crates/gameplay/src/controls.rs` API; Java collects MotionEvent data and forwards it.
+- [x] Add Rust tests for descriptor bounds, stable IDs, invalid input rejection, panel visibility transitions, and touch cancellation/multi-pointer edge cases.
+- [x] Update JNI ABI symbol checks only for genuinely new bridge functions; no duplicate wrappers were introduced in this batch.
+- [x] Update renderer ownership and mainline audit docs with exact ownership after implementation.
 
 ### Subsequent large batches
 - [ ] Complete world-generation integration: deterministic caves/ores/structures, chunk-scoped stamping, persistent region scheduling, and retry-safe generation.
@@ -1516,3 +1516,15 @@ Execution cadence: implement the whole renderer/UI policy batch before running t
 - [x] Removed the obsolete shader-test helper after outline raster policy moved into its dedicated Rust module.
 - [x] Changed the outline restoration assertion to validate the policy through a runtime test helper, avoiding a constant-assertion lint.
 - [ ] Confirm the latest Clippy, Rust tests, Android JVM, and native ABI checks on the new main head.
+
+
+## Completed renderer/UI ownership batch — 2026-12-10
+
+- [x] Target-outline geometry now writes the explicit atlas-untextured sentinel and owns its color, line width, depth comparison, and restoration policy in Rust.
+- [x] Terrain, dropped-item, and villager shader programs now use validated Rust-owned source/interface contracts and shared attribute-binding metadata.
+- [x] HUD theme and typography are sourced from Rust; item-browser dimensions, spacing, launcher placement, and text labels/categories/paging are sourced from Rust.
+- [x] Touch pointer limits are exported from the existing Rust gameplay UI contract and consumed by Android buffer sizing and pointer clamping.
+- [x] Existing inventory/crafting/pause state, item-browser queries, recipe detail resolution, and inventory transfers remain authoritative in Rust; Android remains a view/input adapter.
+- [x] CI run [48507384919](https://github.com/ReMahmoud98/Rustoria/actions/runs/48507384919) completed successfully on commit `6c0a4c069315eddf1a6525edc375441996ac2dd4`: formatting, workspace check, Clippy, all Rust tests, Android JVM tests, DocumentsProvider source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks passed.
+- [x] Rust test output reported 649 passed tests across the non-empty test suites, with zero failures.
+- [ ] Android APK packaging, emulator GLES visual execution, and physical-device performance/visual acceptance remain unverified.
