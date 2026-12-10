@@ -162,7 +162,7 @@ impl Chunk {
         } else {
             let expected = match version {
                 LEGACY_CHUNK_FORMAT_VERSION => LEGACY_CHUNK_BLOCK_COUNT,
-                CHUNK_FORMAT_VERSION => CHUNK_BLOCK_COUNT,
+                PREVIOUS_CHUNK_FORMAT_VERSION | CHUNK_FORMAT_VERSION => CHUNK_BLOCK_COUNT,
                 _ => return Err(ChunkCodecError::UnsupportedVersion),
             };
             let expected_length = CHUNK_HEADER_SIZE + expected * 2 + if version == CHUNK_FORMAT_VERSION { crate::PACKED_LIGHT_BYTES * 2 } else { 0 };\n            if count != expected || bytes.len() != expected_length {
@@ -188,6 +188,8 @@ impl Chunk {
         for block in self.blocks() {
             bytes.extend_from_slice(&block.0.to_le_bytes());
         }
+        bytes.extend_from_slice(self.lighting().sky().as_bytes());
+        bytes.extend_from_slice(self.lighting().block().as_bytes());
 
         bytes
     }
@@ -204,7 +206,7 @@ impl Chunk {
         let version = u16::from_le_bytes([bytes[4], bytes[5]]);
         let expected_count = match version {
             LEGACY_CHUNK_FORMAT_VERSION => LEGACY_CHUNK_BLOCK_COUNT,
-            CHUNK_FORMAT_VERSION => CHUNK_BLOCK_COUNT,
+            PREVIOUS_CHUNK_FORMAT_VERSION | CHUNK_FORMAT_VERSION => CHUNK_BLOCK_COUNT,
             _ => return Err(ChunkCodecError::UnsupportedVersion),
         };
 
@@ -226,7 +228,19 @@ impl Chunk {
             blocks[index] = Block(u16::from_le_bytes([pair[0], pair[1]]));
         }
 
-        Chunk::from_serialized_blocks(ChunkPosition { x, z }, blocks)
+        let lighting = if version == CHUNK_FORMAT_VERSION {
+            let light_start = CHUNK_HEADER_SIZE + expected_count * 2;
+            let sky_end = light_start + crate::PACKED_LIGHT_BYTES;
+            let block_end = sky_end + crate::PACKED_LIGHT_BYTES;
+            let sky = crate::PackedLightArray::from_bytes(bytes[light_start..sky_end].to_vec())
+                .map_err(|_| ChunkCodecError::InvalidLength)?;
+            let block = crate::PackedLightArray::from_bytes(bytes[sky_end..block_end].to_vec())
+                .map_err(|_| ChunkCodecError::InvalidLength)?;
+            crate::ChunkLighting::from_channels(sky, block)
+        } else {
+            crate::ChunkLighting::default()
+        };
+        Chunk::from_blocks_with_lighting(ChunkPosition { x, z }, blocks, lighting)
             .ok_or(ChunkCodecError::InvalidBlockCount)
     }
 }
