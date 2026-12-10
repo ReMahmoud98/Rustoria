@@ -1300,11 +1300,6 @@ impl NativeTerrainSession {
             .find(|snapshot| snapshot.entity == id)?;
         let (activity, relationship, interactions, quest_accepted) =
             self.gameplay.session().villager_interaction_state(id)?;
-        let marriage = match snapshot.marriage_status {
-            rustoria_gameplay::VillagerMarriageStatus::Single => 0,
-            rustoria_gameplay::VillagerMarriageStatus::ProposalPending => 1,
-            rustoria_gameplay::VillagerMarriageStatus::MarriedToPlayer => 2,
-        };
         let quest_label = if quest_accepted {
             "Accepted"
         } else if activity == rustoria_content_registry::villages::VillagerActivity::QuestAvailable {
