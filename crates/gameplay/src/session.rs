@@ -1195,8 +1195,7 @@ impl GameSession {
         {
             return Err(ProjectileFireError::SelectedItemMismatch);
         }
-        if rustoria_content_registry::base_game_projectile_for_item(&request.ammunition)
-            .as_ref()
+        if rustoria_content_registry::base_game_projectile_for_item(&request.ammunition).as_ref()
             != Some(&request.projectile)
         {
             return Err(ProjectileFireError::ProjectileMismatch);
