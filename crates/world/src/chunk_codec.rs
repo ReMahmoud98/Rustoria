@@ -3,18 +3,21 @@
 use crate::chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
 use crate::Block;
 
-pub const CHUNK_FORMAT_VERSION: u16 = 2;
+pub const CHUNK_FORMAT_VERSION: u16 = 3;
+pub const PREVIOUS_CHUNK_FORMAT_VERSION: u16 = 2;
 pub const LEGACY_CHUNK_FORMAT_VERSION: u16 = 1;
 pub const LEGACY_CHUNK_HEIGHT: usize = 64;
 pub const CHUNK_HEADER_SIZE: usize = 18;
 pub const CHUNK_BLOCK_COUNT: usize = CHUNK_WIDTH * CHUNK_HEIGHT * CHUNK_DEPTH;
-pub const CHUNK_ENCODED_SIZE: usize = CHUNK_HEADER_SIZE + CHUNK_BLOCK_COUNT * 2;
+pub const CHUNK_ENCODED_SIZE: usize = CHUNK_HEADER_SIZE + CHUNK_BLOCK_COUNT * 2 + crate::PACKED_LIGHT_BYTES * 2;
+pub const PREVIOUS_CHUNK_ENCODED_SIZE: usize = CHUNK_HEADER_SIZE + CHUNK_BLOCK_COUNT * 2;
 pub const MAX_STABLE_CHUNK_ENCODED_SIZE: usize = 2 * 1024 * 1024;
 pub const LEGACY_CHUNK_BLOCK_COUNT: usize = CHUNK_WIDTH * LEGACY_CHUNK_HEIGHT * CHUNK_DEPTH;
 pub const LEGACY_CHUNK_ENCODED_SIZE: usize = CHUNK_HEADER_SIZE + LEGACY_CHUNK_BLOCK_COUNT * 2;
 const CHUNK_MAGIC: &[u8; 4] = b"RSTC";
 const STABLE_CHUNK_MAGIC: &[u8; 4] = b"RSCK";
-const STABLE_CHUNK_VERSION: u16 = 1;
+const STABLE_CHUNK_VERSION: u16 = 2;
+const PREVIOUS_STABLE_CHUNK_VERSION: u16 = 1;
 const STABLE_CHUNK_HEADER_SIZE: usize = 20;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -45,7 +48,7 @@ fn validate_stable_chunk_envelope(bytes: &[u8]) -> Result<(), ChunkCodecError> {
     {
         return Err(ChunkCodecError::InvalidLength);
     }
-    let dictionary_count = u16::from_le_bytes([bytes[18], bytes[19]]) as usize;
+    let version = u16::from_le_bytes([bytes[4], bytes[5]]);\n    let dictionary_count = u16::from_le_bytes([bytes[18], bytes[19]]) as usize;
     if dictionary_count == 0 || dictionary_count > CHUNK_BLOCK_COUNT {
         return Err(ChunkCodecError::InvalidDictionary);
     }
@@ -99,7 +102,7 @@ fn validate_stable_chunk_envelope(bytes: &[u8]) -> Result<(), ChunkCodecError> {
     let index_bytes = CHUNK_BLOCK_COUNT
         .checked_mul(2)
         .ok_or(ChunkCodecError::InvalidLength)?;
-    if cursor.checked_add(index_bytes) != Some(payload_end) {
+    let light_bytes = if version == STABLE_CHUNK_VERSION { crate::PACKED_LIGHT_BYTES * 2 } else if version == PREVIOUS_STABLE_CHUNK_VERSION { 0 } else { return Err(ChunkCodecError::UnsupportedVersion); };\n    if cursor.checked_add(index_bytes).and_then(|end| end.checked_add(light_bytes)) != Some(payload_end) {
         return Err(ChunkCodecError::InvalidLength);
     }
     let mut used = vec![false; dictionary_count];
@@ -152,7 +155,7 @@ impl Chunk {
             if count != CHUNK_BLOCK_COUNT {
                 return Err(ChunkCodecError::InvalidBlockCount);
             }
-            if version != STABLE_CHUNK_VERSION {
+            if version != STABLE_CHUNK_VERSION && version != PREVIOUS_STABLE_CHUNK_VERSION {
                 return Err(ChunkCodecError::UnsupportedVersion);
             }
             validate_stable_chunk_envelope(bytes)?;
@@ -162,7 +165,7 @@ impl Chunk {
                 CHUNK_FORMAT_VERSION => CHUNK_BLOCK_COUNT,
                 _ => return Err(ChunkCodecError::UnsupportedVersion),
             };
-            if count != expected || bytes.len() != CHUNK_HEADER_SIZE + expected * 2 {
+            let expected_length = CHUNK_HEADER_SIZE + expected * 2 + if version == CHUNK_FORMAT_VERSION { crate::PACKED_LIGHT_BYTES * 2 } else { 0 };\n            if count != expected || bytes.len() != expected_length {
                 return Err(if count != expected {
                     ChunkCodecError::InvalidBlockCount
                 } else {
@@ -212,7 +215,7 @@ impl Chunk {
         if count != expected_count {
             return Err(ChunkCodecError::InvalidBlockCount);
         }
-        if bytes.len() != CHUNK_HEADER_SIZE + expected_count * 2 {
+        let expected_length = CHUNK_HEADER_SIZE + expected_count * 2 + if version == CHUNK_FORMAT_VERSION { crate::PACKED_LIGHT_BYTES * 2 } else { 0 };\n        if bytes.len() != expected_length {
             return Err(ChunkCodecError::InvalidLength);
         }
 
