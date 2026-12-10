@@ -766,6 +766,27 @@ mod village_plan_tests {
     use rustoria_content_registry::villages::base_game_village_registry;
 
     #[test]
+    fn terrain_aware_village_planning_uses_saved_biome_and_stable_surface_height() {
+        let registry = base_game_village_registry();
+        let terrain = TerrainGenerator::with_config(
+            0xC0FF_EE,
+            rustoria_world::TerrainConfig {
+                base_height: 64,
+                amplitude: 0,
+                cell_size: 24,
+            },
+        )
+        .unwrap();
+        let first = plan_village_region_from_terrain(&registry, &terrain, -2, 5).unwrap();
+        let second = plan_village_region_from_terrain(&registry, &terrain, -2, 5).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(first.region_x, -2);
+        assert_eq!(first.region_z, 5);
+        assert_eq!(first.ground_y, 64);
+        assert!(registry.village(first.biome).is_some());
+    }
+
+    #[test]
     fn village_layout_and_population_are_deterministic_and_bounded() {
         let registry = base_game_village_registry();
         let site = StructureTerrainSite {
