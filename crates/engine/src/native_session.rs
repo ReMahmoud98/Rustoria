@@ -2132,7 +2132,7 @@ mod tests {
                 &native.content.entities,
                 &projectile,
                 Vec3::new(1.0, 2.0, 3.0),
-                Vec3::new(0.0, 0.0, 6.0),
+                Vec3::new(6.0, 3.0, 0.0),
                 None,
             )
             .unwrap();
@@ -2145,7 +2145,12 @@ mod tests {
             rustoria_content_registry::ProjectileKind::Arrow
         );
         assert_eq!(snapshots[0].position, Vec3::new(1.0, 2.0, 3.0));
-        assert_eq!(snapshots[0].velocity, Vec3::new(0.0, 0.0, 6.0));
+        assert_eq!(snapshots[0].velocity, Vec3::new(6.0, 3.0, 0.0));
+        let render = native.dropped_item_render_snapshot();
+        let yaw = f32::from_le_bytes(render[28..32].try_into().unwrap());
+        let pitch = f32::from_le_bytes(render[32..36].try_into().unwrap());
+        assert!((yaw - std::f32::consts::FRAC_PI_2).abs() < 0.0001);
+        assert!((pitch - 3.0_f32.atan2(6.0)).abs() < 0.0001);
         assert_eq!(snapshots[0].owner, None);
     }
 
