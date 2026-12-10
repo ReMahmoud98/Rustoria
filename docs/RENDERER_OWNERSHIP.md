@@ -412,3 +412,9 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 ## Villager panel copy contract — 2026-12-10
 - The 37-entry Rust HUD static-label array includes villager action labels, the delivery objective, panel prompts, and quest/interaction error feedback.
 - The native session returns the villager profession/activity/quest/marriage labels as part of the bounded `VILLAGER` record. Java parses the display fields but does not map numeric enum values to duplicate labels.
+
+
+## Projectile simulation and persistence ownership — 2026-12-10
+- Gameplay owns the bounded projectile manager and its checksummed RPRJ v1 snapshot codec. Snapshots preserve stable projectile archetype keys and transient simulation state; restore resolves physical/combat definitions from the built-in EntityRegistry rather than trusting save-file properties.
+- This codec is not yet part of the session-bundle/native save pipeline. Do not claim projectiles survive save/reopen until the versioned bundle and native lifecycle integration are complete.
+- Renderer and Android remain consumers/adapters only; neither should own projectile physics, damage, archetype identity, or save policy.
