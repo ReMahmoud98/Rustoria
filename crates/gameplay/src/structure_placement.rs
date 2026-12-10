@@ -1178,7 +1178,7 @@ impl<'a> StructureStampWriter<'a> {
 }
 
 /// Builds the existing authored structure template in a bounded scratch world,
-/// then returns only non-air edits owned by one requested resident chunk.
+/// then returns only authored edits owned by one requested resident chunk, including air cells for obstruction preflight.
 ///
 /// This is a staging primitive for the native generation scheduler. It never
 /// loads or mutates the caller's world and is deterministic across chunk order.
