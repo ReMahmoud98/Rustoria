@@ -17,6 +17,8 @@ impl Block {
     pub const SAND: Self = Self(7);
     pub const COAL_ORE: Self = Self(8);
     pub const IRON_ORE: Self = Self(9);
+    pub const COPPER_ORE: Self = Self(10);
+    pub const GOLD_ORE: Self = Self(11);
     pub const SPRUCE_LOG: Self = Self(14);
     pub const SPRUCE_LEAVES: Self = Self(15);
     pub const ACACIA_LOG: Self = Self(16);
