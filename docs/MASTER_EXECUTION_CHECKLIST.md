@@ -1841,3 +1841,13 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added a gameplay regression test that verifies arrow impact damage, horizontal displacement velocity, vertical lift, and the emitted impact report.
 - [ ] Velocity-oriented projectile geometry, archetype-specific projectile meshes, impact particles/audio, ranged creature attack scheduling, and on-device GLES acceptance remain open.
 - [ ] CI validation for this increment is pending.
+
+
+## Velocity-oriented projectile presentation — 2026-12-10
+
+- [x] Extended the bounded engine-to-renderer item feed to carry yaw and pitch alongside position and age; the record is now 36 bytes and validates finite, bounded orientation values.
+- [x] Native projectile snapshots derive yaw and pitch from authoritative projectile velocity. Ordinary dropped item stacks retain zero orientation and the existing idle bob/spin behavior.
+- [x] Renderer geometry rotates the existing atlas-backed item mesh in three dimensions from the supplied orientation without changing packed vertex stride, vertex count, atlas UV layout, or GPU residency ownership.
+- [x] Added renderer regression coverage proving yaw/pitch change geometry without adding vertices, and native bridge coverage verifying velocity-to-angle encoding.
+- [ ] Distinct arrow shaft/head geometry, dedicated fireball/splash visuals, impact particles/audio, ranged creature attack scheduling, and emulator/device GLES acceptance remain open.
+- [ ] CI validation for this increment is pending.
