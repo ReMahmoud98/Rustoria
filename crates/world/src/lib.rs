@@ -8,6 +8,7 @@ pub mod crafting;
 pub mod food;
 pub mod game_mode;
 pub mod inventory;
+pub mod lighting;
 pub mod item;
 pub mod manager;
 pub mod manifest;
@@ -46,6 +47,10 @@ pub use inventory::{
 pub use item::{
     item_definition, item_for_block, ItemDefinition, ItemId, ItemStack, ItemStackError,
     ITEM_DEFINITIONS,
+};
+pub use lighting::{
+    ChunkLighting, PackedLightArray, PackedLightError, LIGHT_CELL_COUNT, LIGHT_LEVEL_MAX,
+    PACKED_LIGHT_BYTES,
 };
 pub use manager::{
     ChunkLifecycle, ChunkStreamingManager, GenerationCancellationToken, GenerationJob, TrackedChunk,
