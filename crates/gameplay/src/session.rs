@@ -3,7 +3,10 @@
 #![forbid(unsafe_code)]
 
 use crate::dropped_items::DroppedItemManager;
-use crate::projectiles::{ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot, ProjectileSpawnError, ProjectileTickReport};
+use crate::projectiles::{
+    ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot, ProjectileSpawnError,
+    ProjectileTickReport,
+};
 use std::collections::VecDeque;
 
 const MAX_PENDING_BOSS_EVENTS: usize = 32;
@@ -174,9 +177,12 @@ impl GameSession {
         let mut projectile_registry = rustoria_content_registry::EntityRegistry::new();
         rustoria_content_registry::entities::register_base_game_entities(&mut projectile_registry)
             .map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?;
-        let projectiles = projectile_bytes.as_deref().map(|bytes| {
-            ProjectileManager::decode_save(bytes, &projectile_registry)
-        }).transpose().map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?.unwrap_or_default();
+        let projectiles = projectile_bytes
+            .as_deref()
+            .map(|bytes| ProjectileManager::decode_save(bytes, &projectile_registry))
+            .transpose()
+            .map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?
+            .unwrap_or_default();
         let restored_villagers = villager_bytes
             .as_deref()
             .map(|bytes| {
