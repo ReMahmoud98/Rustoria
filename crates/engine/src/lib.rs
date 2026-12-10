@@ -1898,7 +1898,8 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerI
     _class: JClass,
     handle: jni::sys::jlong,
     entity_id: jni::sys::jlong,
-) -> jstring {    if entity_id <= 0 {
+) -> jstring {
+    if entity_id <= 0 {
         return std::ptr::null_mut();
     }
     let Some(pointer) = native_session_ptr(handle) else {
