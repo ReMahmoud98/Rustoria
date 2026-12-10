@@ -102,7 +102,7 @@
 
 ## Immediate next implementation target
 
-Start Batch A. The current mainline has deterministic structure planning and 12 templates, but the latest checklist/audit still identifies runtime structure scheduling, chunk-scoped continuation, persistent completion ownership, and overlap prevention as unfinished. Village generation already has its own bounded scheduler and persisted progress; reuse its tested patterns without coupling structure state to the villager save format.
+Continue Batch B — terrain algorithm v6 and biome expansion. Preserve exact v1–v5 generation selection for saved worlds. After the biome batch, proceed to biome-specific vegetation/block families, ore progression, and water/shore generation. Batch A structure runtime integration is implemented and has a successful consolidated CI checkpoint below.
 
 
 ## Implementation progress — structure staging foundation
@@ -146,3 +146,16 @@ Verified next gaps to address in Batch B:
 - Expand ore/material progression beyond the current coal/iron terrain deposits.
 - Add water bodies, shore transitions, and deterministic feature ownership across chunk boundaries.
 - Add generation tests for new features at negative coordinates, chunk boundaries, cancellation, and old-version save compatibility.
+
+
+## Batch B implementation — terrain algorithm v6 biome expansion
+
+- [x] Promoted the current terrain algorithm to v6 while retaining an explicit v5 compatibility constant.
+- [x] Added deterministic Savanna and Taiga biome families using the existing jittered 96-block biome-region ownership, including negative world coordinates.
+- [x] Preserved the exact v5 biome hash mapping and retained v5 cave-network, ore-vein, variable tree-height, and canopy-bound behavior for saved v5 worlds.
+- [x] Added biome-specific built-in tree density policies: Forest dense, Taiga medium, Plains sparse, Savanna very sparse, Desert none. Existing oak block IDs and save formats are unchanged.
+- [x] Mapped Savanna/Taiga to existing built-in structure and village palettes so new enum variants remain supported by current world-generation planning.
+- [x] Extended world metadata validation and round-trip coverage to terrain versions 4, 5, and 6 without changing the metadata record layout.
+- [x] Added deterministic distribution and legacy-v5 policy regression tests.
+- [ ] Consolidated CI for the current implementation head is pending. Android emulator/device validation has not been performed.
+- [ ] New leaf/log species, snow/ice and biome-specific ground materials, ore/material progression, water bodies, and shore transitions remain later Batch B increments.
