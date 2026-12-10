@@ -168,3 +168,9 @@ The shader/program interface, target-outline policy, HUD policy, and touch polic
 - [x] Added regression tests for biome routing and deterministic candidate hashing.
 - [ ] Full block-light propagation, torch lighting, underground cave spawning, aquatic spawn candidates, and world-time persistence remain open; this pass intentionally does not claim those systems.
 - [ ] CI and runtime validation for this increment are pending.
+
+
+## Validation correction — automatic spawning batch
+
+- [x] GitHub Actions run [48602389401](https://github.com/ReMahmoud98/Rustoria/actions/runs/48602389401) identified rustfmt-only differences in the first source commit; workspace check, Clippy, and tests were skipped by the workflow after the formatting gate failed.
+- [x] Applied the exact rustfmt layout reported by CI; rerun the full matrix on the corrected commit before marking this batch validated.

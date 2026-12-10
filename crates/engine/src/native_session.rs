@@ -6,12 +6,12 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use rustoria_content_registry::entities::SpawnGroup;
 use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS};
 use rustoria_content_registry::villages::{
     InteractionKind, VillagerAgeGroup, VillagerAppearance, VillagerGender, VillagerStyle,
 };
 use rustoria_content_registry::{BaseGameContent, BlockRegistry, ContentKey};
-use rustoria_content_registry::entities::SpawnGroup;
 use rustoria_gameplay::controls::{
     HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
 };
@@ -1021,7 +1021,11 @@ impl NativeTerrainSession {
             return false;
         };
         let day_phase = simulation_tick % 24_000;
-        let daylight = if (1_000..=12_000).contains(&day_phase) { 15 } else { 0 };
+        let daylight = if (1_000..=12_000).contains(&day_phase) {
+            15
+        } else {
+            0
+        };
         let world = self.runtime.world();
         let mut candidates = Vec::with_capacity(count);
 
@@ -1057,21 +1061,33 @@ impl NativeTerrainSession {
             }
             let spawn_y = surface_y + 1;
             if !(0..3).all(|height| {
-                world.get_block(world_x, spawn_y + height, world_z).is_some_and(Block::is_air)
+                world
+                    .get_block(world_x, spawn_y + height, world_z)
+                    .is_some_and(Block::is_air)
             }) {
                 continue;
             }
             // Only exposed-sky columns are considered in this first automatic pass.
             // This avoids pretending that torch/block-light propagation exists.
-            let sky_exposed = (spawn_y + 3..rustoria_world::CHUNK_HEIGHT)
-                .all(|y| world.get_block(world_x, y, world_z).is_some_and(Block::is_air));
+            let sky_exposed = (spawn_y + 3..rustoria_world::CHUNK_HEIGHT).all(|y| {
+                world
+                    .get_block(world_x, y, world_z)
+                    .is_some_and(Block::is_air)
+            });
             if !sky_exposed {
                 continue;
             }
 
             let biome = generator.biome_at(world_x, world_z);
-            let group = if daylight >= 9 { SpawnGroup::Animal } else { SpawnGroup::Monster };
-            let eligible: Vec<_> = self.content.entities.entities()
+            let group = if daylight >= 9 {
+                SpawnGroup::Animal
+            } else {
+                SpawnGroup::Monster
+            };
+            let eligible: Vec<_> = self
+                .content
+                .entities
+                .entities()
                 .filter(|(key, definition)| {
                     definition.spawn_group == group
                         && EntityKind::from_content_key(key.as_str()).is_some()
@@ -1102,7 +1118,8 @@ impl NativeTerrainSession {
         self.try_spawn_registered_natural_batch(
             &candidates,
             MAX_NATURAL_SPAWN_ATTEMPTS_PER_BATCH.min(candidates.len()),
-        ).is_ok_and(|report| report.spawned > 0)
+        )
+        .is_ok_and(|report| report.spawned > 0)
     }
 
     /// Attempts a built-in registry-driven natural spawn at a candidate position.
@@ -2169,12 +2186,15 @@ fn natural_spawn_allowed_in_biome(key: &str, biome: TerrainBiome) -> bool {
         "horse" | "donkey" | "zombie_horse" => {
             matches!(biome, TerrainBiome::Plains | TerrainBiome::Savanna)
         }
-        "wolf" => matches!(biome, TerrainBiome::Plains | TerrainBiome::Forest | TerrainBiome::Taiga),
+        "wolf" => matches!(
+            biome,
+            TerrainBiome::Plains | TerrainBiome::Forest | TerrainBiome::Taiga
+        ),
         "rabbit" => true,
         "cow" | "sheep" | "pig" | "chicken" => biome != TerrainBiome::Desert,
-        "mooshroom" | "squid" | "guardian" | "elder_guardian" | "ghast"
-        | "ender_dragon" | "wither" | "shulker" | "villager" | "iron_golem"
-        | "snow_golem" | "giant" | "magma_cube" => false,
+        "mooshroom" | "squid" | "guardian" | "elder_guardian" | "ghast" | "ender_dragon"
+        | "wither" | "shulker" | "villager" | "iron_golem" | "snow_golem" | "giant"
+        | "magma_cube" => false,
         _ => true,
     }
 }
@@ -2244,12 +2264,30 @@ mod tests {
 
     #[test]
     fn automatic_spawn_biome_policy_keeps_specialized_archetypes_in_valid_regions() {
-        assert!(natural_spawn_allowed_in_biome("rustoria:husk", TerrainBiome::Desert));
-        assert!(!natural_spawn_allowed_in_biome("rustoria:husk", TerrainBiome::Plains));
-        assert!(natural_spawn_allowed_in_biome("rustoria:stray", TerrainBiome::Taiga));
-        assert!(!natural_spawn_allowed_in_biome("rustoria:stray", TerrainBiome::Forest));
-        assert!(natural_spawn_allowed_in_biome("rustoria:ocelot", TerrainBiome::Forest));
-        assert!(!natural_spawn_allowed_in_biome("rustoria:ocelot", TerrainBiome::Savanna));
+        assert!(natural_spawn_allowed_in_biome(
+            "rustoria:husk",
+            TerrainBiome::Desert
+        ));
+        assert!(!natural_spawn_allowed_in_biome(
+            "rustoria:husk",
+            TerrainBiome::Plains
+        ));
+        assert!(natural_spawn_allowed_in_biome(
+            "rustoria:stray",
+            TerrainBiome::Taiga
+        ));
+        assert!(!natural_spawn_allowed_in_biome(
+            "rustoria:stray",
+            TerrainBiome::Forest
+        ));
+        assert!(natural_spawn_allowed_in_biome(
+            "rustoria:ocelot",
+            TerrainBiome::Forest
+        ));
+        assert!(!natural_spawn_allowed_in_biome(
+            "rustoria:ocelot",
+            TerrainBiome::Savanna
+        ));
     }
 
     #[test]

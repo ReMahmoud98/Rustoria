@@ -1032,20 +1032,30 @@ impl EntityManager {
             return Ok(None);
         }
         let group_cap = match definition.spawn_group {
-            rustoria_content_registry::entities::SpawnGroup::Animal => MAX_NATURAL_ANIMAL_POPULATION,
-            rustoria_content_registry::entities::SpawnGroup::Monster => MAX_NATURAL_MONSTER_POPULATION,
-            rustoria_content_registry::entities::SpawnGroup::Ambient => MAX_NATURAL_AMBIENT_POPULATION,
+            rustoria_content_registry::entities::SpawnGroup::Animal => {
+                MAX_NATURAL_ANIMAL_POPULATION
+            }
+            rustoria_content_registry::entities::SpawnGroup::Monster => {
+                MAX_NATURAL_MONSTER_POPULATION
+            }
+            rustoria_content_registry::entities::SpawnGroup::Ambient => {
+                MAX_NATURAL_AMBIENT_POPULATION
+            }
             rustoria_content_registry::entities::SpawnGroup::Water => MAX_NATURAL_WATER_POPULATION,
             rustoria_content_registry::entities::SpawnGroup::Structure
             | rustoria_content_registry::entities::SpawnGroup::None => 0,
         };
         if group_cap > 0 {
-            let group_population = self.entities.iter().filter(|entity| {
-                ContentKey::new(entity.kind.content_key())
-                    .ok()
-                    .and_then(|existing_key| registry.entity(&existing_key))
-                    .is_some_and(|existing| existing.spawn_group == definition.spawn_group)
-            }).count();
+            let group_population = self
+                .entities
+                .iter()
+                .filter(|entity| {
+                    ContentKey::new(entity.kind.content_key())
+                        .ok()
+                        .and_then(|existing_key| registry.entity(&existing_key))
+                        .is_some_and(|existing| existing.spawn_group == definition.spawn_group)
+                })
+                .count();
             if group_population >= group_cap {
                 return Ok(None);
             }
