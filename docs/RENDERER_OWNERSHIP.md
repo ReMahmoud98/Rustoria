@@ -346,3 +346,13 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - The native session serializes bounded read-only recipe rows containing recipe key, output item/count, and ingredient item/count pairs. The result is capped at 32 recipes per direction.
 - JNI and the synchronized Java adapter forward only the selected stable item key and direction. Android expands the returned data into text; it does not calculate recipe relationships or duplicate the catalogue.
 - CI run [48498245474](https://github.com/ReMahmoud98/Rustoria/actions/runs/48498245474) passed Rust checks/tests, Android JVM tests, ARMv7/x86_64 native builds, and JNI/ELF export checks. APK packaging and on-device UI acceptance were skipped.
+
+
+## Village streaming and population ownership — 2026-12-10
+
+- The existing deterministic village planner consumes the saved TerrainGenerator seed/config/version through the terrain-aware planning API. It samples a bounded 3x3 surface grid, rejects excessive height spread, and maps the current coarse terrain biomes to registered village families (Plains→Plains, Forest→Taiga, Desert→Desert).
+- Gameplay owns the per-chunk edit feed and transactional chunk stamp. The streaming owner requests one ChunkPosition at a time; no renderer or Java code constructs village blocks, and neighboring chunks do not need to be resident for a chunk stamp.
+- Chunk stamping is retry-safe for matching planned blocks and rolls back edits from a failed edit batch. It does not yet persist per-chunk completion or schedule itself from TerrainRuntime.
+- VillagerManager owns a bounded deterministic set of generated region coordinates. RVIL v3 stores that ledger alongside villager agents; v1/v2 payloads remain readable with an empty ledger.
+- GameSession records a region only after its entire villager population is spawned successfully. Repeated population requests for a recorded region are rejected, including after save/restore.
+- This ledger represents population-spawn completion only. It must not be treated as proof that all 64 region chunks have been stamped. Automatic region scheduling, per-chunk completion persistence, and population activation after all chunks commit remain separate integration work.
