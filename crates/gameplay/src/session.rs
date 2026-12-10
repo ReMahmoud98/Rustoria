@@ -2873,7 +2873,7 @@ mod tests {
         let inventory = game.content_inventory().unwrap();
         assert_eq!(inventory.item_count(&log), 0);
         assert_eq!(inventory.item_count(&bread), 2);
-        assert_eq!(game.villager_interaction_state(id).unwrap().3, false);
+        assert!(!game.villager_interaction_state(id).unwrap().3);
     }
 
     #[test]
