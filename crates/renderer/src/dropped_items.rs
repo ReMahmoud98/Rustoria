@@ -1,13 +1,13 @@
 //! Bounded CPU geometry for authoritative world dropped-item stacks.
 //!
-//! Input records are the 28-byte little-endian stream emitted by the engine.
+//! Input records are the 36-byte little-endian stream emitted by the engine.
 //! Output is a single packed GLES vertex stream plus per-chunk draw ranges.
 
 use std::collections::BTreeMap;
 
 use crate::{Frustum, PACKED_VERTEX_STRIDE};
 
-pub const DROPPED_ITEM_RECORD_BYTES: usize = 28;
+pub const DROPPED_ITEM_RECORD_BYTES: usize = 36;
 pub const MAX_DROPPED_ITEM_RECORDS: usize = 48;
 pub const DROPPED_ITEM_VERTICES_PER_STACK: usize = 36;
 pub const MAX_DROPPED_ITEM_VERTICES: usize =
@@ -24,6 +24,8 @@ pub struct DroppedItemRenderInstance {
     pub count: u16,
     pub position: [f32; 3],
     pub age_ticks: u32,
+    pub yaw: f32,
+    pub pitch: f32,
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -78,12 +80,18 @@ pub fn decode_dropped_item_records(bytes: &[u8]) -> Option<Vec<DroppedItemRender
             *value = f32::from_le_bytes(record[offset..offset + 4].try_into().ok()?);
         }
         let age_ticks = u32::from_le_bytes(record[24..28].try_into().ok()?);
+        let yaw = f32::from_le_bytes(record[28..32].try_into().ok()?);
+        let pitch = f32::from_le_bytes(record[32..36].try_into().ok()?);
         if id == 0
             || count == 0
             || count > 64
             || position.iter().any(|value| !value.is_finite())
             || position[1] < 0.0
             || position[1] >= 256.0
+            || !yaw.is_finite()
+            || !pitch.is_finite()
+            || yaw.abs() > std::f32::consts::PI
+            || pitch.abs() > std::f32::consts::FRAC_PI_2
         {
             return None;
         }
@@ -93,6 +101,8 @@ pub fn decode_dropped_item_records(bytes: &[u8]) -> Option<Vec<DroppedItemRender
             count,
             position,
             age_ticks,
+            yaw,
+            pitch,
         });
     }
     Some(instances)
@@ -131,6 +141,10 @@ pub fn build_dropped_item_render_batch_with_uvs(
             || item.position.iter().any(|value| !value.is_finite())
             || item.position[1] < 0.0
             || item.position[1] >= 256.0
+            || !item.yaw.is_finite()
+            || !item.pitch.is_finite()
+            || item.yaw.abs() > std::f32::consts::PI
+            || item.pitch.abs() > std::f32::consts::FRAC_PI_2
         {
             stats.invalid += 1;
             continue;
@@ -174,20 +188,27 @@ pub fn build_dropped_item_render_batch_with_uvs(
         let phase = (item.age_ticks as f32 * 0.075).rem_euclid(std::f32::consts::TAU);
         let (sin_phase, cos_phase) = phase.sin_cos();
         let bob = (phase * 0.5).sin() * 18.0;
-        let min_y = (y_fixed - half + bob).clamp(0.0, 65535.0) as u16;
-        let max_y = (y_fixed + half + bob).clamp(0.0, 65535.0) as u16;
+        let center_y = y_fixed + bob;
+        let (sin_yaw, cos_yaw) = item.yaw.sin_cos();
+        let (sin_pitch, cos_pitch) = item.pitch.sin_cos();
         let vertices = grouped.entry(key).or_default();
         let item_uv_values = uvs.entry(key).or_default();
 
         for (face_index, face) in CUBE_FACES.iter().enumerate() {
             for corner in face {
                 let offset_x = if corner[0] == 0 { -half } else { half };
+                let offset_y = if corner[1] == 0 { -half } else { half };
                 let offset_z = if corner[2] == 0 { -half } else { half };
-                let rotated_x = offset_x * cos_phase - offset_z * sin_phase;
-                let rotated_z = offset_x * sin_phase + offset_z * cos_phase;
+                // Preserve the idle spin, then orient from authoritative projectile velocity.
+                let spin_x = offset_x * cos_phase - offset_z * sin_phase;
+                let spin_z = offset_x * sin_phase + offset_z * cos_phase;
+                let pitched_y = offset_y * cos_pitch - spin_z * sin_pitch;
+                let pitched_z = offset_y * sin_pitch + spin_z * cos_pitch;
+                let rotated_x = spin_x * cos_yaw + pitched_z * sin_yaw;
+                let rotated_z = -spin_x * sin_yaw + pitched_z * cos_yaw;
                 vertices.push([
                     (local_x + rotated_x).clamp(0.0, 4095.0) as u16,
-                    if corner[1] == 0 { min_y } else { max_y },
+                    (center_y + pitched_y).clamp(0.0, 65535.0) as u16,
                     (local_z + rotated_z).clamp(0.0, 4095.0) as u16,
                 ]);
                 let uv_corner = face_uv_corner(face_index, *corner);
@@ -326,6 +347,8 @@ mod tests {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
         bytes.extend_from_slice(&age_ticks.to_le_bytes());
+        bytes.extend_from_slice(&0.0_f32.to_le_bytes());
+        bytes.extend_from_slice(&0.0_f32.to_le_bytes());
         bytes
     }
 
@@ -338,6 +361,8 @@ mod tests {
         assert_eq!(decoded[0].count, 4);
         assert_eq!(decoded[0].position, [2.5, 8.0, 1.25]);
         assert_eq!(decoded[0].age_ticks, 120);
+        assert_eq!(decoded[0].yaw, 0.0);
+        assert_eq!(decoded[0].pitch, 0.0);
         assert!(decode_dropped_item_records(&bytes[..23]).is_none());
         assert!(decode_dropped_item_records(&record(0, 0, 1, [0.0; 3], 0)).is_none());
         assert!(decode_dropped_item_records(&record(1, 0, 65, [0.0; 3], 0)).is_none());
@@ -367,6 +392,8 @@ mod tests {
             count: 1,
             position: [2.5, 8.0, 1.25],
             age_ticks: 0,
+            yaw: 0.0,
+            pitch: 0.0,
         };
         let later = DroppedItemRenderInstance {
             age_ticks: 45,
@@ -377,6 +404,31 @@ mod tests {
         assert_eq!(first.vertex_count(), second.vertex_count());
         assert_eq!(first.vertices.len(), second.vertices.len());
         assert_ne!(first.vertices, second.vertices);
+    }
+
+    #[test]
+    fn projectile_geometry_follows_velocity_yaw_and_pitch() {
+        let base = DroppedItemRenderInstance {
+            id: 1,
+            presentation_index: 2,
+            count: 1,
+            position: [2.5, 8.0, 1.25],
+            age_ticks: 0,
+            yaw: 0.0,
+            pitch: 0.0,
+        };
+        let aligned = build_dropped_item_render_batch(&[base], &identity()).unwrap();
+        let oriented = build_dropped_item_render_batch(
+            &[DroppedItemRenderInstance {
+                yaw: std::f32::consts::FRAC_PI_2,
+                pitch: std::f32::consts::FRAC_PI_4,
+                ..base
+            }],
+            &identity(),
+        )
+        .unwrap();
+        assert_eq!(aligned.vertex_count(), oriented.vertex_count());
+        assert_ne!(aligned.vertices, oriented.vertices);
     }
 
     #[test]
