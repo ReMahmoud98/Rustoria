@@ -793,9 +793,12 @@ pub enum StructureStampError {
 /// every catalogue entry already has a hand-authored interior or loot table.
 /// All target chunks are preflighted before the first edit to avoid partial
 /// writes caused by ordinary missing-chunk boundaries.
+type StructureEditMap = BTreeMap<(i32, u16, i32), Block>;
+type StructureEditPlan = (StructureEditMap, [u16; 2], u16);
+
 fn build_structure_edit_plan(
     placement: &StructurePlacement,
-) -> Result<(BTreeMap<(i32, u16, i32), Block>, [u16; 2], u16), StructureStampError> {
+) -> Result<StructureEditPlan, StructureStampError> {
     let template = BuiltinStructureTemplate::from_key(&placement.structure_key)
         .ok_or(StructureStampError::UnknownTemplate)?;
     if placement.rotation_quarters > 3 {
@@ -819,7 +822,7 @@ fn build_structure_edit_plan(
         return Err(StructureStampError::VerticalOutOfRange);
     }
     let (wall, trim) = template.materials();
-    let mut edits = BTreeMap::<(i32, u16, i32), Block>::new();
+    let mut edits = StructureEditMap::new();
     for dx in 0..width {
         for dz in 0..depth {
             let x = origin_x
