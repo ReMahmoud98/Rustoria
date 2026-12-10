@@ -82,9 +82,7 @@ pub fn encode_session_bundle_with_projectiles(
     projectiles: &crate::ProjectileManager,
 ) -> Result<Vec<u8>, EntitySaveError> {
     let legacy = encode_session_bundle(player, entities, dropped_items, villagers)?;
-    let projectile_bytes = projectiles
-        .encode_save()
-        .map_err(map_projectile_error)?;
+    let projectile_bytes = projectiles.encode_save().map_err(map_projectile_error)?;
     if projectile_bytes.len() > MAX_PROJECTILE_BYTES {
         return Err(EntitySaveError::InvalidLength);
     }
