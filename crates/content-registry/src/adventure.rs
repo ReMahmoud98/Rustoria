@@ -308,6 +308,10 @@ pub fn base_game_adventure_registry() -> AdventureRegistry {
             Some("ender_dragon"),
             true,
         ),
+        ("forest_shrine", II, Forest, [11, 11], [21, 21], 100, None, true),
+        ("coastal_lighthouse", II, Surface, [9, 9], [17, 17], 80, None, true),
+        ("frozen_observatory", III, Mountain, [13, 13], [25, 25], 65, None, true),
+        ("jungle_ruins", II, Forest, [15, 15], [31, 31], 90, None, true),
     ];
     for (name, tier, environment, min_footprint, max_footprint, weight, boss, has_loot) in
         structures
@@ -519,7 +523,7 @@ mod tests {
     #[test]
     fn built_in_structures_cover_four_tiers_and_multiple_environments() {
         let registry = base_game_adventure_registry();
-        assert_eq!(registry.structure_count(), 8);
+        assert_eq!(registry.structure_count(), 12);
         for tier in [
             AdventureTier::I,
             AdventureTier::II,
