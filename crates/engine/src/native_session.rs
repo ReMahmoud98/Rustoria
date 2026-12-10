@@ -1828,6 +1828,30 @@ mod tests {
             u64::from_le_bytes(render_snapshot[8..16].try_into().unwrap()),
             id.0
         );
+        let dialogue = native.villager_interaction_row(id.0).unwrap();
+        let dialogue_fields: Vec<_> = dialogue.split('|').collect();
+        assert_eq!(dialogue_fields.len(), 9);
+        assert_eq!(dialogue_fields[0], "VILLAGER");
+        assert_eq!(dialogue_fields[1], id.0.to_string());
+        assert_eq!(dialogue_fields[2], "1");
+        assert_eq!(dialogue_fields[3], "0");
+        assert_eq!(dialogue_fields[6], "0");
+        assert_eq!(dialogue_fields[7], "0");
+        assert!(dialogue_fields[8].parse::<i64>().unwrap() >= 0);
+        assert!(native.villager_interaction_row(u64::MAX).is_none());
+
+        assert!(native.offer_villager_quest(id.0));
+        assert!(native.interact_villager(id.0, 9, false));
+        let accepted_quest = native.villager_interaction_row(id.0).unwrap();
+        let accepted_fields: Vec<_> = accepted_quest.split('|').collect();
+        assert_eq!(accepted_fields[3], "6");
+        assert_eq!(accepted_fields[6], "1");
+        assert!(native.complete_villager_quest(id.0));
+        let completed_quest = native.villager_interaction_row(id.0).unwrap();
+        let completed_fields: Vec<_> = completed_quest.split('|').collect();
+        assert_eq!(completed_fields[3], "0");
+        assert_eq!(completed_fields[6], "0");
+
         assert!(!native.interact_villager(id.0, 255, false));
         for _ in 0..16 {
             assert!(native.interact_villager(id.0, 1, false));
