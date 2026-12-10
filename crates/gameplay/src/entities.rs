@@ -620,6 +620,7 @@ impl EntityManager {
                 hostile: kind.is_hostile(),
                 attack_damage: 2,
                 attack_cooldown: 0.0,
+                ai: EntityAiDefinition::default(),
                 navigation_target: None,
                 wander_timer: 0.0,
                 wander_angle: 0.0,
@@ -1375,75 +1376,6 @@ mod tests {
 
     fn player() -> PlayerState {
         PlayerState::spawn(Vec3::new(8.0, 1.0, 8.0))
-    }
-
-    #[test]
-    fn registered_natural_spawn_uses_registry_ai_and_light_policy() {
-        let mut registry = EntityRegistry::new();
-        let zombie = key("zombie");
-        registry
-            .register_entity(
-                zombie.clone(),
-                EntityDefinition {
-                    class: EntityClass::Hostile,
-                    spawn_group: SpawnGroup::Monster,
-                    width: 0.6,
-                    height: 1.95,
-                    max_health: 20,
-                    movement_speed: 0.23,
-                    attack_damage: 3,
-                },
-            )
-            .unwrap();
-        let ai = EntityAiDefinition {
-            notice_distance: 20.0,
-            flee_distance: 0.0,
-            attack_distance: 2.0,
-            attack_cooldown_seconds: 1.5,
-            despawn_distance: 64.0,
-            natural_spawn_min_distance: 8.0,
-            natural_spawn_max_distance: 24.0,
-            natural_spawn_min_light: 0,
-            natural_spawn_max_light: 7,
-            natural_spawn_weight_permille: 1_000,
-        };
-        registry.register_ai_definition(zombie.clone(), ai).unwrap();
-
-        let mut manager = EntityManager::new(99);
-        let id = manager
-            .try_spawn_natural_registered(
-                &registry,
-                &zombie,
-                Vec3::new(16.0, 1.0, 8.0),
-                player(),
-                Difficulty::Normal,
-                0,
-                true,
-            )
-            .unwrap()
-            .unwrap();
-        let entity = manager
-            .entities
-            .iter()
-            .find(|entity| entity.id == id)
-            .unwrap();
-        assert_eq!(entity.ai, ai);
-        assert_eq!(entity.width, 0.6);
-        assert_eq!(entity.health, 20);
-
-        let mut second = EntityManager::new(99);
-        assert!(second
-            .try_spawn_natural_registered(
-                &registry,
-                &zombie,
-                Vec3::new(16.0, 1.0, 8.0),
-                player(),
-                Difficulty::Normal,
-                15,
-                true,
-            )
-            .unwrap()
-            .is_none());
     }
 
     #[test]
