@@ -1459,6 +1459,7 @@ impl GameSession {
                 self.entities
                     .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
             self.dropped_items.tick(world, SIMULATION_STEP_SECONDS);
+            let _ = self.projectiles.tick(world, &mut self.entities, SIMULATION_STEP_SECONDS);
             self.collect_boss_encounter_events();
             if entity_report.player_damage > 0 {
                 self.survival
