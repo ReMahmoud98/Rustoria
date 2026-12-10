@@ -13,8 +13,8 @@ use rustoria_content_registry::villages::{
 };
 use rustoria_content_registry::{AdventureRegistry, ContentKey, StructureEnvironment};
 use rustoria_world::{
-    Block, BlockEditOutcome, ChunkPosition, SEA_LEVEL, TERRAIN_ALGORITHM_VERSION, TerrainBiome,
-    TerrainGenerator, CHUNK_HEIGHT,
+    Block, BlockEditOutcome, ChunkPosition, TerrainBiome, TerrainGenerator, CHUNK_HEIGHT,
+    SEA_LEVEL, TERRAIN_ALGORITHM_VERSION,
 };
 
 pub const STRUCTURE_REGION_BLOCKS: i64 = 128;
