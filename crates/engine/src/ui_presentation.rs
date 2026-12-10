@@ -5,8 +5,7 @@ use rustoria_content_registry::villages::{Profession, VillagerActivity};
 use rustoria_gameplay::inventory::{HOTBAR_SLOTS, INVENTORY_SLOTS};
 
 /// Rust-owned copy for the built-in villager delivery objective.
-pub const VILLAGER_QUEST_OBJECTIVE_LABEL: &str =
-    "Delivery quest: bring 3 logs · reward: 2 bread";
+pub const VILLAGER_QUEST_OBJECTIVE_LABEL: &str = "Delivery quest: bring 3 logs · reward: 2 bread";
 
 pub const fn villager_profession_label(profession: Profession) -> &'static str {
     match profession {
@@ -338,7 +337,15 @@ mod tests {
         );
         assert_eq!(
             &HUD_STATIC_LABELS[17..24],
-            &["Talk", "Follow", "Stay", "Directions", "Offer", "Accept", "Deliver"]
+            &[
+                "Talk",
+                "Follow",
+                "Stay",
+                "Directions",
+                "Offer",
+                "Accept",
+                "Deliver"
+            ]
         );
         assert_eq!(HUD_STATIC_LABELS[24], VILLAGER_QUEST_OBJECTIVE_LABEL);
     }
