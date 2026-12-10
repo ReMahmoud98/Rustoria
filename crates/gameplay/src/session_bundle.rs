@@ -163,6 +163,10 @@ pub fn decode_session_bundle_with_projectiles(
 
 /// Reads legacy player-only payloads and RSGS v1/v2/v3 envelopes.
 pub fn decode_session_bundle(bytes: &[u8]) -> Result<DecodedSessionBundle, EntitySaveError> {
+    if bytes.get(..4) == Some(&MAGIC[..]) && bytes.len() >= 6 && read_u16(bytes, 4) == VERSION_V4 {
+        let (player, entities, dropped, villagers, _) = decode_session_bundle_with_projectiles(bytes)?;
+        return Ok((player, entities, dropped, villagers));
+    }
     if bytes.get(..4) != Some(&MAGIC[..]) {
         return Ok((bytes.to_vec(), None, None, None));
     }
@@ -322,6 +326,49 @@ mod tests {
         );
         assert!(villager_bytes.is_some());
     }
+    #[test]
+    fn v4_bundle_round_trip_preserves_projectile_payload_and_legacy_decoder_compatibility() {
+        let mut registry = rustoria_content_registry::EntityRegistry::new();
+        rustoria_content_registry::entities::register_base_game_entities(&mut registry).unwrap();
+        let mut projectiles = crate::ProjectileManager::new();
+        projectiles
+            .spawn(
+                &registry,
+                &rustoria_content_registry::ContentKey::new("rustoria:arrow").unwrap(),
+                Vec3::new(2.0, 4.0, 6.0),
+                Vec3::new(0.0, 1.0, 8.0),
+                None,
+            )
+            .unwrap();
+        let entities = EntityManager::new(3);
+        let dropped = DroppedItemManager::new();
+        let encoded = encode_session_bundle_with_projectiles(
+            b"player-v4",
+            &entities,
+            &dropped,
+            &VillagerManager::new(),
+            &projectiles,
+        )
+        .unwrap();
+        assert_eq!(read_u16(&encoded, 4), VERSION_V4);
+        let (player, entity_bytes, dropped_bytes, villager_bytes, projectile_bytes) =
+            decode_session_bundle_with_projectiles(&encoded).unwrap();
+        assert_eq!(player, b"player-v4");
+        assert!(entity_bytes.is_some());
+        assert!(dropped_bytes.is_some());
+        assert!(villager_bytes.is_some());
+        let restored = crate::ProjectileManager::decode_save(&projectile_bytes.unwrap(), &registry)
+            .unwrap();
+        assert_eq!(
+            projectiles.snapshots().collect::<Vec<_>>(),
+            restored.snapshots().collect::<Vec<_>>()
+        );
+        assert_eq!(
+            decode_session_bundle(&encoded).unwrap().0,
+            b"player-v4"
+        );
+    }
+
     #[test]
     fn legacy_v1_session_bundle_restores_player_and_entity_payloads() {
         let player = b"legacy-player";
