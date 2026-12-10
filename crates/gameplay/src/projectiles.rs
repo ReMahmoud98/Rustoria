@@ -438,7 +438,7 @@ impl ProjectileManager {
                                     rustoria_content_registry::ProjectileKind::Arrow => (2.4, 0.45),
                                     rustoria_content_registry::ProjectileKind::Snowball => {
                                         (1.4, 0.3)
-                                    },
+                                    }
                                     rustoria_content_registry::ProjectileKind::Egg => (0.8, 0.2),
                                     _ => (1.0, 0.25),
                                 };
