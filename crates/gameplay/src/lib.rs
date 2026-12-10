@@ -18,10 +18,10 @@ pub mod structure_placement;
 pub mod survival;
 pub mod villagers;
 pub use structure_placement::{
-    plan_village_region, stamp_structure, stamp_village_plan, StructureStampError,
-    StructureStampReport, VillageBuildingPlan, VillagePlacementPlan, VillageStampError,
-    VillageStampReport, VillageVillagerSpawn, MAX_VILLAGE_PLAN_CHUNKS,
-    MAX_VILLAGE_STAMP_EDITS, village_plan_chunk_positions,
+    plan_village_region, stamp_structure, stamp_village_plan, village_plan_chunk_positions,
+    StructureStampError, StructureStampReport, VillageBuildingPlan, VillagePlacementPlan,
+    VillageStampError, VillageStampReport, VillageVillagerSpawn, MAX_VILLAGE_PLAN_CHUNKS,
+    MAX_VILLAGE_STAMP_EDITS,
 };
 pub mod world_access;
 
