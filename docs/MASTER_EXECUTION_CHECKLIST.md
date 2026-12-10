@@ -1528,3 +1528,11 @@ Execution cadence: implement the whole renderer/UI policy batch before running t
 - [x] CI run [48507384919](https://github.com/ReMahmoud98/Rustoria/actions/runs/48507384919) completed successfully on commit `6c0a4c069315eddf1a6525edc375441996ac2dd4`: formatting, workspace check, Clippy, all Rust tests, Android JVM tests, DocumentsProvider source compilation, ARMv7/x86_64 native builds, and JNI/ELF export checks passed.
 - [x] Rust test output reported 649 passed tests across the non-empty test suites, with zero failures.
 - [ ] Android APK packaging, emulator GLES visual execution, and physical-device performance/visual acceptance remain unverified.
+
+
+## Villager dialogue and quest bridge increment — 2026-12-10
+- [x] Added a bounded Rust-owned dialogue row for a registered villager: entity, profession, activity, relationship points, interaction count, quest state, marriage state, and appearance.
+- [x] Exposed the dialogue row through one JNI export and the existing NativeTerrainBridge API; duplicate JNI definitions were removed.
+- [x] Exposed quest offer and quest completion through NativeTerrainSession, JNI, and the Java bridge. Successful mutations advance the gameplay revision so save snapshots can observe the updated state.
+- [x] CI run [48515513057](https://github.com/ReMahmoud98/Rustoria/actions/runs/48515513057) passed formatting, workspace check, Clippy, Rust tests, Android JVM tests, DocumentsProvider source compilation, ARMv7/x86_64 native builds, and JNI/ELF export verification on commit `b18ef9a0c105756faa0326cc23e569d7a3974879`.
+- [ ] Android dialogue panel/view wiring, in-world villager targeting/selection, visual acceptance, and APK packaging remain separate unfinished work.

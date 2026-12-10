@@ -393,3 +393,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Android retains view construction, text input collection, dp-to-pixel conversion, scrolling, and drawing. It must consume the exported Rust layout/label contracts rather than introducing duplicate product UI policy.
 
 - The Rust static-label contract also owns item-browser search action, category names, and previous/next paging labels. Java only lays out the controls and forwards category/page selections.
+
+
+## Villager dialogue and quest bridge increment — 2026-12-10
+- [x] Added a bounded Rust-owned dialogue row for a registered villager: entity, profession, activity, relationship points, interaction count, quest state, marriage state, and appearance.
+- [x] Exposed the dialogue row through one JNI export and the existing NativeTerrainBridge API; duplicate JNI definitions were removed.
+- [x] Exposed quest offer and quest completion through NativeTerrainSession, JNI, and the Java bridge. Successful mutations advance the gameplay revision so save snapshots can observe the updated state.
+- [x] CI run [48515513057](https://github.com/ReMahmoud98/Rustoria/actions/runs/48515513057) passed formatting, workspace check, Clippy, Rust tests, Android JVM tests, DocumentsProvider source compilation, ARMv7/x86_64 native builds, and JNI/ELF export verification on commit `b18ef9a0c105756faa0326cc23e569d7a3974879`.
+- [ ] Android dialogue panel/view wiring, in-world villager targeting/selection, visual acceptance, and APK packaging remain separate unfinished work.
