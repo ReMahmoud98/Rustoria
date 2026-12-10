@@ -46,16 +46,16 @@ pub use projectiles::{
     ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSaveError, ProjectileSnapshot,
     ProjectileSpawnError, ProjectileTickReport, MAX_LIVE_PROJECTILES, MAX_PROJECTILE_SAVE_BYTES,
 };
+pub use structure_generation::{
+    StructureGenerationLedger, StructureLedgerError, MAX_PERSISTED_STRUCTURE_REGIONS,
+    MAX_STRUCTURE_LEDGER_SAVE_BYTES, MAX_STRUCTURE_PLAN_CHUNKS,
+};
 pub use survival::{SurvivalSnapshot, SurvivalState};
 pub use villagers::{
     VillagerDirective, VillagerHome, VillagerManager, VillagerMarriageStatus,
     VillagerPresentationSnapshot, VillagerRuntimeError, VillagerTickReport,
     MARRIAGE_RELATIONSHIP_THRESHOLD, MAX_PERSISTED_VILLAGE_REGIONS, MAX_VILLAGER_AGENTS,
     MAX_VILLAGER_SAVE_BYTES, VILLAGE_DAY_TICKS,
-};
-pub use structure_generation::{
-    StructureGenerationLedger, StructureLedgerError, MAX_PERSISTED_STRUCTURE_REGIONS,
-    MAX_STRUCTURE_LEDGER_SAVE_BYTES, MAX_STRUCTURE_PLAN_CHUNKS,
 };
 pub use world_access::{GameplayWorldAccess, GameplayWorldEditError};
 
