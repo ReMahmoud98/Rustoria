@@ -1410,3 +1410,10 @@ This is the ordered implementation plan for the remaining base-game work. Existi
 - [ ] Update this checklist and renderer/ownership docs with exact implemented scope and remaining limitations.
 
 Execution policy: accumulate related source changes before launching the consolidated validation run. Do not report queued or running CI as passed, and do not treat a public API or data model as complete gameplay integration.
+
+### Village generation batch validation — source commit 9e13354e6bccbecc878bbb4bf26bf6490b03a84e
+- [x] CI run [48502447148](https://github.com/ReMahmoud98/Rustoria/actions/runs/48502447148) completed successfully: Rust formatting, workspace checks, Clippy, and all Rust tests passed.
+- [x] Android JVM unit tests passed.
+- [x] Android ARMv7 and x86_64 native builds passed, including JNI/ELF export verification.
+- [ ] Android smoke APK packaging was skipped by the workflow; emulator GLES execution and physical-device acceptance remain unverified.
+
