@@ -259,7 +259,10 @@ impl EntityKind {
     }
 
     pub const fn is_neutral(self) -> bool {
-        matches!(self, Self::Enderman | Self::IronGolem | Self::Wolf | Self::ZombiePigman)
+        matches!(
+            self,
+            Self::Enderman | Self::IronGolem | Self::Wolf | Self::ZombiePigman
+        )
     }
 
     pub const fn is_hostile(self) -> bool {
@@ -1331,9 +1334,7 @@ fn tick_entity(
         } else {
             desired = [0.0, 0.0];
         }
-    } else if entity.anger_timer > 0.0
-        && distance_squared <= entity.ai.despawn_distance.powi(2)
-    {
+    } else if entity.anger_timer > 0.0 && distance_squared <= entity.ai.despawn_distance.powi(2) {
         let distance = distance_squared.sqrt().max(0.001);
         desired = [dx / distance, dz / distance];
         entity.yaw = dx.atan2(dz);
