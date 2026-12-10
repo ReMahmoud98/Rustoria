@@ -28,7 +28,7 @@ const VILLAGER_SAVE_VERSION: u16 = 3;
 const VILLAGER_SAVE_HEADER: usize = 8;
 const VILLAGER_SAVE_ENTRY_V1: usize = 53;
 const VILLAGER_SAVE_ENTRY_V2: usize = 62;
-pub const MAX_PERSISTED_VILLAGE_REGIONS: usize = 64;
+pub const MAX_PERSISTED_VILLAGE_REGIONS: usize = 32;
 const VILLAGE_REGION_SAVE_ENTRY: usize = 17;
 const MAX_VILLAGE_REGION_COORDINATE: i64 = 234_375;
 const VILLAGER_SAVE_TRAILER: usize = 8;
@@ -116,6 +116,7 @@ struct VillageRegionProgress {
     population_spawned: bool,
 }
 
+#[derive(Clone, Debug, Default)]
 pub struct VillagerManager {
     agents: BTreeMap<EntityId, VillagerAgent>,
     generated_regions: BTreeMap<(i64, i64), VillageRegionProgress>,
@@ -1197,6 +1198,37 @@ mod tests {
             restored.tick(&mut entities, 2_000, Vec3::default()).working,
             1
         );
+    }
+
+    #[test]
+    fn villager_save_v2_remains_readable_after_v3_region_ledger_upgrade() {
+        let registry = base_game_village_registry();
+        let mut entities = EntityManager::new(0x5151);
+        let id = entities
+            .spawn(EntityKind::Villager, Vec3::new(1.0, 1.0, 1.0))
+            .unwrap();
+        let mut manager = VillagerManager::new();
+        manager
+            .register(
+                &entities,
+                &registry,
+                id,
+                Profession::Farmer,
+                VillagerHome {
+                    home: Vec3::new(1.0, 1.0, 1.0),
+                    workstation: Vec3::new(2.0, 1.0, 2.0),
+                    gathering_point: Vec3::new(3.0, 1.0, 3.0),
+                },
+            )
+            .unwrap();
+        let current = manager.encode_save().unwrap();
+        let mut previous = current[..current.len() - 10].to_vec();
+        previous[4..6].copy_from_slice(&VILLAGER_SAVE_VERSION_V2.to_le_bytes());
+        let checksum = villager_digest64(&previous);
+        previous.extend_from_slice(&checksum.to_le_bytes());
+        let restored = VillagerManager::decode_save(&previous, &entities, &registry).unwrap();
+        assert_eq!(restored.len(), 1);
+        assert_eq!(restored.generated_region_count(), 0);
     }
 
     #[test]
