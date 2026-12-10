@@ -1505,3 +1505,8 @@ Execution cadence: implement the whole renderer/UI policy batch before running t
 - [x] Corrected the formatting changes reported by rustfmt in the shader-contract and target-outline modules.
 - [x] Restored the intended newline escapes in static HUD text.
 - [ ] Re-run CI on the latest main commit and verify all Rust, JVM, Android ABI, and JNI/ELF jobs.
+
+
+### Formatting validation follow-up — shader descriptors
+- [x] Applied rustfmt's exact block indentation and trailing-comma requirements reported by CI.
+- [ ] Confirm the latest consolidated CI completes on the corrected mainline head.

@@ -49,7 +49,7 @@ pub const TERRAIN_ATTRIBUTE_BINDINGS: [ShaderAttributeBinding; 4] = [
     ShaderAttributeBinding {
         name: TERRAIN_ATLAS_TILE_ATTRIBUTE,
         location: TERRAIN_ATLAS_TILE_ATTRIBUTE_LOCATION,
-    }
+    },
 ];
 
 pub const DROPPED_ITEM_ATTRIBUTE_BINDINGS: [ShaderAttributeBinding; 2] = [
@@ -60,7 +60,7 @@ pub const DROPPED_ITEM_ATTRIBUTE_BINDINGS: [ShaderAttributeBinding; 2] = [
     ShaderAttributeBinding {
         name: DROPPED_ITEM_UV_ATTRIBUTE,
         location: DROPPED_ITEM_UV_ATTRIBUTE_LOCATION,
-    }
+    },
 ];
 
 pub const VILLAGER_ATTRIBUTE_BINDINGS: [ShaderAttributeBinding; 2] = [
@@ -71,7 +71,7 @@ pub const VILLAGER_ATTRIBUTE_BINDINGS: [ShaderAttributeBinding; 2] = [
     ShaderAttributeBinding {
         name: TERRAIN_COLOR_ATTRIBUTE,
         location: TERRAIN_COLOR_ATTRIBUTE_LOCATION,
-    }
+    },
 ];
 
 pub const TERRAIN_PROGRAM_CONTRACT: ShaderProgramContract = ShaderProgramContract {

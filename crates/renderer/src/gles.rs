@@ -143,12 +143,12 @@ pub fn create_terrain_program() -> Option<[i32; 8]> {
     unsafe {
         let vertex = compile_shader(GL_VERTEX_SHADER, contract.vertex_source)?;
         let fragment = match compile_shader(GL_FRAGMENT_SHADER, contract.fragment_source) {
-                Some(shader) => shader,
-                None => {
-                    glDeleteShader(vertex);
-                    return None;
-                }
-            };
+            Some(shader) => shader,
+            None => {
+                glDeleteShader(vertex);
+                return None;
+            }
+        };
 
         let position_name = CString::new(super::shaders::TERRAIN_POSITION_ATTRIBUTE).ok()?;
         let color_name = CString::new(super::shaders::TERRAIN_COLOR_ATTRIBUTE).ok()?;
@@ -288,10 +288,7 @@ pub fn create_villager_model_program() -> Option<[i32; 4]> {
     }
     unsafe {
         let vertex = compile_shader(GL_VERTEX_SHADER, contract.vertex_source)?;
-        let fragment = match compile_shader(
-            GL_FRAGMENT_SHADER,
-            contract.fragment_source,
-        ) {
+        let fragment = match compile_shader(GL_FRAGMENT_SHADER, contract.fragment_source) {
             Some(shader) => shader,
             None => {
                 glDeleteShader(vertex);
