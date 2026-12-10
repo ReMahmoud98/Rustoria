@@ -890,8 +890,7 @@ impl NativeTerrainSession {
     ) -> Result<Option<EntityId>, EntitySpawnError> {
         let key = ContentKey::new(entity_key.to_owned())
             .map_err(|_| EntitySpawnError::UnknownArchetype)?;
-        let chunk =
-            ChunkPosition::from_block(position.x.floor() as i32, position.z.floor() as i32);
+        let chunk = ChunkPosition::from_block(position.x.floor() as i32, position.z.floor() as i32);
         let chunk_loaded = self.runtime.world().get_chunk(chunk).is_some();
         let spawned = self
             .gameplay
