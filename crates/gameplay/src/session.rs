@@ -38,8 +38,7 @@ use rustoria_content_registry::{
         CRAFTING_GRID_SLOTS, CRAFTING_INVENTORY_SLOTS,
     },
     AdventureRegistry, BlockRegistry, ContentKey, EntityRegistry, InteractionKind, Profession,
-    VillageRegistry,
-    VillagerInteractionResult,
+    VillageRegistry, VillagerInteractionResult,
 };
 use rustoria_world::{
     load_committed_snapshot_bytes_with_player, Block, BlockEditError, BlockEditOutcome, Chunk,
