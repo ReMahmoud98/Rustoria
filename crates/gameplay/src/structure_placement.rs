@@ -339,12 +339,8 @@ pub struct VillageStampReport {
     pub villager_count: usize,
 }
 
-/// Stamps a deterministic low-poly village shell into already-loaded chunks.
-/// All target blocks are preflighted before the first edit; edit failures roll
-/// back prior changes in reverse order.
 /// Produces only the edits belonging to one chunk of a deterministic village.
-///
-/// This bounded feed lets a streaming owner stage/stamp a region incrementally;
+////// This bounded feed lets a streaming owner stage/stamp a region incrementally;
 /// it does not require all 64 region chunks to be resident at once. The caller
 /// persists completion per region/chunk before spawning the village population.
 pub fn village_plan_chunk_edits(
