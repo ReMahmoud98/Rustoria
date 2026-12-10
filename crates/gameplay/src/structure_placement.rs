@@ -681,6 +681,10 @@ enum BuiltinStructureTemplate {
     MountainFortress,
     ObsidianKeep,
     EndSanctum,
+    ForestShrine,
+    CoastalLighthouse,
+    FrozenObservatory,
+    JungleRuins,
 }
 
 impl BuiltinStructureTemplate {
@@ -694,6 +698,10 @@ impl BuiltinStructureTemplate {
             "rustoria:mountain_fortress" => Some(Self::MountainFortress),
             "rustoria:obsidian_keep" => Some(Self::ObsidianKeep),
             "rustoria:end_sanctum" => Some(Self::EndSanctum),
+            "rustoria:forest_shrine" => Some(Self::ForestShrine),
+            "rustoria:coastal_lighthouse" => Some(Self::CoastalLighthouse),
+            "rustoria:frozen_observatory" => Some(Self::FrozenObservatory),
+            "rustoria:jungle_ruins" => Some(Self::JungleRuins),
             _ => None,
         }
     }
@@ -707,7 +715,11 @@ impl BuiltinStructureTemplate {
             | Self::AncientCrypt
             | Self::MountainFortress
             | Self::ObsidianKeep
-            | Self::EndSanctum => (Block::STONE, Block::OAK_LOG),
+            | Self::EndSanctum
+            | Self::ForestShrine
+            | Self::CoastalLighthouse
+            | Self::FrozenObservatory => (Block::STONE, Block::OAK_LOG),
+            Self::JungleRuins => (Block::OAK_LOG, Block::STONE),
         }
     }
 }
@@ -932,6 +944,62 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
             stamped_height = stamped_height.max(height + 4);
             writer.column(center_x, center_z, base_y + 1, 3, Block::STONE)?;
         }
+        BuiltinStructureTemplate::ForestShrine => {
+            for (dx, dz) in [
+                (2, 2),
+                (width - 3, 2),
+                (2, depth - 3),
+                (width - 3, depth - 3),
+            ] {
+                writer.column(dx, dz, base_y + 1, 4, Block::OAK_LOG)?;
+            }
+            writer.column(center_x, center_z, base_y + 1, 2, Block::STONE)?;
+            stamped_height = stamped_height.max(5);
+        }
+        BuiltinStructureTemplate::CoastalLighthouse => {
+            writer.column(center_x, center_z, base_y + 1, height + 4, Block::STONE)?;
+            for offset in 1..=3 {
+                let y = base_y + height + offset;
+                writer.set(center_x - 1, y, center_z, Block::OAK_LOG)?;
+                writer.set(center_x + 1, y, center_z, Block::OAK_LOG)?;
+                writer.set(center_x, y, center_z - 1, Block::OAK_LOG)?;
+                writer.set(center_x, y, center_z + 1, Block::OAK_LOG)?;
+            }
+            stamped_height = stamped_height.max(height + 5);
+        }
+        BuiltinStructureTemplate::FrozenObservatory => {
+            for (dx, dz) in [
+                (2, 2),
+                (width - 3, 2),
+                (2, depth - 3),
+                (width - 3, depth - 3),
+            ] {
+                writer.column(dx, dz, base_y + 1, height + 1, Block::STONE)?;
+            }
+            for dx in center_x.saturating_sub(2)..=(center_x + 2).min(width - 1) {
+                writer.set(dx, base_y + 2, center_z, Block::OAK_LOG)?;
+            }
+            for dz in center_z.saturating_sub(2)..=(center_z + 2).min(depth - 1) {
+                writer.set(center_x, base_y + 2, dz, Block::OAK_LOG)?;
+            }
+            stamped_height = stamped_height.max(height + 2);
+        }
+        BuiltinStructureTemplate::JungleRuins => {
+            for (dx, dz, column_height) in [
+                (1, 1, 3),
+                (width - 2, 1, 5),
+                (1, depth - 2, 4),
+                (width - 2, depth - 2, 6),
+            ] {
+                writer.column(dx, dz, base_y + 1, column_height, Block::STONE)?;
+                stamped_height = stamped_height.max(column_height + 1);
+            }
+            for dx in 2..width - 2 {
+                if dx % 2 == 0 {
+                    writer.set(dx, base_y + 1, center_z, Block::OAK_LOG)?;
+                }
+            }
+        }
     }
     let top_y = base_y
         .checked_add(stamped_height)
@@ -1045,6 +1113,10 @@ mod village_plan_tests {
             ("mountain_fortress", Block::STONE),
             ("obsidian_keep", Block::STONE),
             ("end_sanctum", Block::STONE),
+            ("forest_shrine", Block::STONE),
+            ("coastal_lighthouse", Block::STONE),
+            ("frozen_observatory", Block::STONE),
+            ("jungle_ruins", Block::OAK_LOG),
         ];
         for (index, (name, expected_wall)) in cases.into_iter().enumerate() {
             let mut world = world_with_village_chunks();
