@@ -19,6 +19,7 @@ pub mod survival;
 pub mod villagers;
 pub use structure_placement::{
     plan_village_region, plan_village_region_from_terrain, stamp_structure, stamp_village_plan,
+    structure_plan_chunk_edits, structure_plan_chunk_positions,
     stamp_village_plan_chunk, village_plan_chunk_edits, village_plan_chunk_positions,
     StructureStampError, StructureStampReport, VillageBuildingPlan, VillageChunkStampReport,
     VillagePlacementPlan, VillageStampError, VillageStampReport, VillageVillagerSpawn,
