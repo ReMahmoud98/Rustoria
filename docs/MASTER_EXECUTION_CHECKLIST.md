@@ -1491,3 +1491,10 @@ Execution cadence: implement the whole renderer/UI policy batch before running t
 - [x] Updated the Android adapter to consume the new Rust layout and label values rather than duplicating these constants and strings.
 - [x] Added Rust regression coverage for the expanded layout array and item-browser labels.
 - [ ] Validate the consolidated Rust, JVM, ARMv7/x86_64, and JNI/ELF matrix.
+
+
+## Item-browser text contract follow-up — 2026-12-10
+- [x] Completed the Rust static label array for all item-browser controls: launcher, title, close, search hint/action, categories, and paging.
+- [x] Android now consumes Rust-owned category and paging labels rather than embedding those strings in the view adapter.
+- [x] Expanded JNI label-array validation to the exact 17-entry Rust contract.
+- [ ] Validate the full batch; no test result is claimed until CI completes.

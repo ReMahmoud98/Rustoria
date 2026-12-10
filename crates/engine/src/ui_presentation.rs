@@ -46,13 +46,24 @@ pub const HUD_ACTION_DESCRIPTORS: [i32; 30] = [
 pub const HUD_ACTION_LABELS: [&str; 6] = ["JUMP", "MINE", "PLACE", "PAUSE", "BAG", "PLAY"];
 
 /// Static built-in HUD labels: inventory, crafting, output, return, pause panel, banner.
-pub const HUD_STATIC_LABELS: [&str; 10] = [
+pub const HUD_STATIC_LABELS: [&str; 17] = [
     "INVENTORY",
     "CRAFTING",
     "OUTPUT",
     "RETURN",
-    "PAUSED\nTap PLAY to resume",
-    "RUSTORIA · RUST PLAYER SESSION · GLES2\nLeft finger: move · second finger: look · JUMP button",
+    "PAUSED\\nTap PLAY to resume",
+    "RUSTORIA · RUST PLAYER SESSION · GLES2\\nLeft finger: move · second finger: look · JUMP button",
+    "ITEMS",
+    "Base-game item browser",
+    "Close",
+    "Search item keys",
+    "Search",
+    "All",
+    "Blocks",
+    "Tools",
+    "Items",
+    "Previous",
+    "Next",
 ];
 
 /// Canonical HUD palette and typography used by the Android view adapter.
@@ -230,11 +241,16 @@ mod tests {
 
     #[test]
     fn hud_static_labels_cover_the_item_browser_adapter() {
-        assert_eq!(HUD_STATIC_LABELS.len(), 10);
+        assert_eq!(HUD_STATIC_LABELS.len(), 17);
         assert_eq!(HUD_STATIC_LABELS[6], "ITEMS");
         assert_eq!(HUD_STATIC_LABELS[7], "Base-game item browser");
         assert_eq!(HUD_STATIC_LABELS[8], "Close");
         assert_eq!(HUD_STATIC_LABELS[9], "Search item keys");
+        assert_eq!(HUD_STATIC_LABELS[10], "Search");
+        assert_eq!(
+            &HUD_STATIC_LABELS[11..17],
+            &["All", "Blocks", "Tools", "Items", "Previous", "Next"]
+        );
     }
 
     #[test]

@@ -391,3 +391,5 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 ## Item-browser native-view policy — 2026-12-10
 - Rust owns item-browser panel dimensions, outer margins, padding, search-row height, category-tab height, result-row padding, launcher placement, and the launcher/title/close/search-hint strings.
 - Android retains view construction, text input collection, dp-to-pixel conversion, scrolling, and drawing. It must consume the exported Rust layout/label contracts rather than introducing duplicate product UI policy.
+
+- The Rust static-label contract also owns item-browser search action, category names, and previous/next paging labels. Java only lays out the controls and forwards category/page selections.

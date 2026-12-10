@@ -591,7 +591,7 @@ public final class GlesPreviewActivity extends Activity {
         itemBrowserQuery.setHintTextColor(NativeTerrainBridge.HUD_COLOR_INPUT_HINT);
         searchRow.addView(itemBrowserQuery, new LinearLayout.LayoutParams(0, dp(NativeTerrainBridge.HUD_ITEM_BROWSER_SEARCH_HEIGHT_DP), 1f));
         TextView search = new TextView(this);
-        search.setText("Search");
+        search.setText(NativeTerrainBridge.HUD_STATIC_LABELS[10]);
         search.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         search.setGravity(Gravity.CENTER);
         search.setPadding(dp(12), 0, dp(12), 0);
@@ -604,7 +604,7 @@ public final class GlesPreviewActivity extends Activity {
 
         LinearLayout categories = new LinearLayout(this);
         categories.setOrientation(LinearLayout.HORIZONTAL);
-        String[] names = {"All", "Blocks", "Tools", "Items"};
+        String[] names = java.util.Arrays.copyOfRange(NativeTerrainBridge.HUD_STATIC_LABELS, 11, 15);
         for (int index = 0; index < names.length; index++) {
             final int category = index;
             TextView tab = new TextView(this);
@@ -635,7 +635,7 @@ public final class GlesPreviewActivity extends Activity {
         LinearLayout paging = new LinearLayout(this);
         paging.setOrientation(LinearLayout.HORIZONTAL);
         TextView previous = new TextView(this);
-        previous.setText("Previous");
+        previous.setText(NativeTerrainBridge.HUD_STATIC_LABELS[15]);
         previous.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         previous.setPadding(dp(12), dp(8), dp(12), dp(8));
         previous.setOnClickListener(view -> {
@@ -643,7 +643,7 @@ public final class GlesPreviewActivity extends Activity {
             refreshItemBrowser();
         });
         TextView next = new TextView(this);
-        next.setText("Next");
+        next.setText(NativeTerrainBridge.HUD_STATIC_LABELS[16]);
         next.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         next.setPadding(dp(12), dp(8), dp(12), dp(8));
         next.setOnClickListener(view -> {
