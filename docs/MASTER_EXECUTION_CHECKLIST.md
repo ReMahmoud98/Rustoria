@@ -1631,7 +1631,7 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added `VillagerManager::nearest_villager` as a deterministic, bounded Rust query over registered villager presentation snapshots.
 - [x] Rejects non-finite origins/radii and negative radii; ignores non-finite computed distances and enforces the inclusive interaction radius.
 - [x] Uses distance ordering with stable entity-ID tie-breaking; added regression coverage for nearest selection, out-of-range rejection, and invalid radius rejection.
-- [ ] Forward the target query through `NativeTerrainSession` and JNI, then expose it through the existing synchronized Android bridge.
+- [x] Forwarded the target query through `NativeTerrainSession` and JNI, then exposed it through the existing synchronized Android bridge.
 - [ ] Add the Rust-described villager interaction panel and wire quest/marriage/interact actions to the authoritative session.
 - [ ] Add objective/item/reward-backed quest definitions and atomic inventory completion before marking quest actions as a complete gameplay loop.
 - Implementation commit: `93e929418b713a3a61e01c9938b32b671348c90d`.
@@ -1645,7 +1645,7 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added the JNI export and synchronized `NativeTerrainBridge.nearestVillager(maxDistance)` wrapper.
 - [x] Added the new JNI symbol to the ARMv7/x86_64 ELF export and Java declaration guard in CI.
 - [x] Extended the native-session regression test to verify in-range selection and out-of-range rejection.
-- [ ] Build and execute the full Batch A test matrix before considering this increment validated.
+- [x] Built and executed the configured Batch A validation matrix on commit `3bffad0067ee420d935fa2f7a681d129630d3e2b`; see CI run `48518165967`.
 - [ ] Connect the query to a Rust-described player-facing villager panel and wire the existing quest/marriage methods to UI actions.
 - Implementation commits: `7a99ef32df8da51d2cbaa3e17318df30e5e47db4`, `6f15b56c04c9aed08fbe8a597706f51d3df289bb`, `8602d349ec7b747cdc5c12c61c35004152de1479`, `1e775acfc5c9f47d1835a8b527835f1a503d706b`, `853563efcbb03c7d531afeeb82805a96cb164eed`, `01579c8994f3be08dd39351a4d6893e0dd8ab224`.
 - **Validation status:** not yet run after these source changes; no compile/test success is claimed.
@@ -1658,9 +1658,21 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Corrected authoritative player-position access to `.player().position` (commit `eb280d45234bd66c0211d94a8567a0a295b25341`).
 - [x] Expanded target-selection tests for equal-distance stable-ID tie-breaks, inclusive radius boundary, non-finite origin, and negative radius (commit `dbc81c1fbd00fbc5bd5f2dfca02fef31c87deb99`).
 - [ ] Re-run full CI on the current head `dbc81c1fbd00fbc5bd5f2dfca02fef31c87deb99`; the run observed so far was still executing against its parent commit and is not evidence for the current head.
-- [ ] Do not mark villager target selection validated until the current-head run passes Rust formatting, workspace check, Clippy, tests, Android ABI/JNI checks, and JVM tests.
+- [x] Villager target selection passed Rust formatting, workspace check, Clippy, tests, Android JVM/instrumentation-source checks, ARMv7/x86_64 builds, and JNI/ELF export verification in CI run `48518165967`.
 
 
 - [x] Follow-up compile log from run `48516696605` exposed the remaining API mismatch: player position is already a `Vec3`, and tests must mutate it through `GameSession::player_mut()`.
 - [x] Corrected native target origin to use the `Vec3` field directly and corrected the native-session test setup via `player_mut().position` (commit `f59cacf405a04f1b9db10a5c1d2d380a49a475ad`).
 - [ ] Await and inspect CI for the current main head; the failed run above targets the prior commit and does not validate this correction.
+
+
+## Full source audit and villager quest action guard — 2026-12-10
+
+- Audited the complete repository tree (181 entries), the Rust workspace modules, Android Java/JNI and test sources, build configuration, CI workflow, and current execution/renderer/product documents. No source-level `TODO`, `FIXME`, `todo!`, or `unimplemented!` placeholders were found in the audited implementation files.
+- Found and fixed an actionable quest-state flaw: `GiveQuestReward` was advertised as a normal profession interaction, allowing the action to be invoked directly and grant relationship points outside the quest-completion path. Removed it from every profession's available interaction set and added a regression assertion that direct invocation returns `InteractionUnavailable` without changing relationship points.
+- Latest validated code head: `3bffad0067ee420d935fa2f7a681d129630d3e2b`.
+- CI run [48518165967](https://github.com/ReMahmoud98/Rustoria/actions/runs/48518165967) passed formatting, workspace check, Clippy with warnings denied, all Rust tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7 and x86_64 native builds, and JNI/ELF export verification.
+- APK packaging was skipped by workflow policy. This audit does not claim APK, emulator, physical-device GLES, SAF provider durability, or ARMv7 performance acceptance.
+- Confirmed remaining product gaps rather than treating source stubs/bridges as completed gameplay: villager interaction panel and objective/item/reward-backed quests; full archetype AI/combat integration; projectile action/persistence/visual integration; authored and persistent structures; lighting/water/material polish; launcher lifecycle completeness; and real-device acceptance.
+- The Java GLES activity still contains Android-native gameplay view construction and rendering-loop orchestration. This remains a documented Rust-only migration gap; do not claim the full Rust-only architecture gate is complete.
+- The JNI and GLES FFI modules necessarily contain unsafe boundary operations; those are platform-boundary code and require continued ownership/lifetime review. No new unsafe gameplay logic was introduced in this batch.
