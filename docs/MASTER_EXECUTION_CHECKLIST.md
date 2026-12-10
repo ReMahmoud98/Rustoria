@@ -1636,3 +1636,16 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [ ] Add objective/item/reward-backed quest definitions and atomic inventory completion before marking quest actions as a complete gameplay loop.
 - Implementation commit: `93e929418b713a3a61e01c9938b32b671348c90d`.
 - Validation is deferred to the end of Batch A; this code change has not yet been compiled or tested in CI.
+
+
+### Villager targeting bridge — source integration increment
+
+- [x] Added the Rust gameplay-session forwarding API for nearest registered villager selection.
+- [x] Added the native-session query using the authoritative Rust player position; Android cannot spoof the targeting origin.
+- [x] Added the JNI export and synchronized `NativeTerrainBridge.nearestVillager(maxDistance)` wrapper.
+- [x] Added the new JNI symbol to the ARMv7/x86_64 ELF export and Java declaration guard in CI.
+- [x] Extended the native-session regression test to verify in-range selection and out-of-range rejection.
+- [ ] Build and execute the full Batch A test matrix before considering this increment validated.
+- [ ] Connect the query to a Rust-described player-facing villager panel and wire the existing quest/marriage methods to UI actions.
+- Implementation commits: `7a99ef32df8da51d2cbaa3e17318df30e5e47db4`, `6f15b56c04c9aed08fbe8a597706f51d3df289bb`, `8602d349ec7b747cdc5c12c61c35004152de1479`, `1e775acfc5c9f47d1835a8b527835f1a503d706b`, `853563efcbb03c7d531afeeb82805a96cb164eed`, `01579c8994f3be08dd39351a4d6893e0dd8ab224`.
+- **Validation status:** not yet run after these source changes; no compile/test success is claimed.
