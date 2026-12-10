@@ -792,6 +792,12 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeInteractVillager(requireHandle(), entityId, actionId, tradeAvailable ? 1 : 0) == 1;
     }
 
+    /** Resolves the closest registered villager from Rust's authoritative player position. */
+    public synchronized long nearestVillager(float maxDistance) {
+        requireOwnerThread();
+        return nativeNearestVillager(requireHandle(), maxDistance);
+    }
+
     public synchronized boolean offerVillagerQuest(long entityId) {
         requireOwnerThread();
         return entityId > 0 && nativeOfferVillagerQuest(requireHandle(), entityId) == 1;
@@ -1036,6 +1042,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int nativeTapCraftingSlot(long handle, int gridSlot);
     private static native int nativeCraftingSelectionSlot(long handle);
     private static native int nativeInteractVillager(long handle, long entityId, int actionId, int tradeAvailable);
+    private static native long nativeNearestVillager(long handle, float maxDistance);
     private static native String nativeVillagerInteractionRow(long handle, long entityId);
     private static native int nativeOfferVillagerQuest(long handle, long entityId);
     private static native int nativeCompleteVillagerQuest(long handle, long entityId);
