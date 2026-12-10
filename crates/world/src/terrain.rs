@@ -279,14 +279,13 @@ impl TerrainGenerator {
                             if is_cave {
                                 Block::AIR
                             } else {
-                                let ore =
-                                    if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
-                                        self.ore_at_v7(world_x, y, world_z)
-                                    } else if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
-                                        self.ore_at_v5(world_x, y, world_z)
-                                    } else {
-                                        self.ore_at(world_x, y, world_z)
-                                    };
+                                let ore = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                                    self.ore_at_v7(world_x, y, world_z)
+                                } else if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
+                                    self.ore_at_v5(world_x, y, world_z)
+                                } else {
+                                    self.ore_at(world_x, y, world_z)
+                                };
                                 ore.unwrap_or(Block::STONE)
                             }
                         };
@@ -723,10 +722,7 @@ fn biome_from_hash_v6(hash: u64) -> TerrainBiome {
     }
 }
 
-fn tree_blocks_for_biome(
-    biome: TerrainBiome,
-    algorithm_version: u16,
-) -> (Block, Block) {
+fn tree_blocks_for_biome(biome: TerrainBiome, algorithm_version: u16) -> (Block, Block) {
     if algorithm_version < TERRAIN_ALGORITHM_VERSION {
         return (Block::OAK_LOG, Block::OAK_LEAVES);
     }
@@ -1199,9 +1195,7 @@ mod tests {
                         continue;
                     }
                     let surface = usize::from(generator.height_at(x, z));
-                    if y.saturating_add(4) >= surface
-                        || generator.is_cave_network(x, y, z, surface)
-                    {
+                    if y.saturating_add(4) >= surface || generator.is_cave_network(x, y, z, surface) {
                         continue;
                     }
                     found[target_index] = Some((x, y, z));
@@ -1213,7 +1207,10 @@ mod tests {
         }
 
         for (position, expected) in [
-            (found[0].expect("gold vein should be present"), Block::GOLD_ORE),
+            (
+                found[0].expect("gold vein should be present"),
+                Block::GOLD_ORE,
+            ),
             (
                 found[1].expect("copper vein should be present"),
                 Block::COPPER_ORE,
