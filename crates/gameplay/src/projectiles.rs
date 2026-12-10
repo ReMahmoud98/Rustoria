@@ -439,6 +439,6 @@ mod save_tests {
         let mut manager = ProjectileManager::new();
         manager.spawn(&registry, &ContentKey::new("rustoria:arrow").unwrap(), Vec3::new(2.0, 4.0, 6.0), Vec3::new(0.0, 1.0, 8.0), None).unwrap();
         let mut corrupt = manager.encode_save().unwrap(); corrupt[8] ^= 1;
-        assert_eq!(ProjectileManager::decode_save(&corrupt, &registry), Err(ProjectileSaveError::ChecksumMismatch));
+        assert!(matches!(ProjectileManager::decode_save(&corrupt, &registry), Err(ProjectileSaveError::ChecksumMismatch)));
     }
 }
