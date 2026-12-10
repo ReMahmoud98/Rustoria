@@ -40,7 +40,7 @@ pub use entities::{
 };
 pub use projectiles::{
     ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot, ProjectileSpawnError,
-    ProjectileTickReport, MAX_LIVE_PROJECTILES,
+    ProjectileTickReport, ProjectileSaveError, MAX_LIVE_PROJECTILES,
 };
 pub use survival::{SurvivalSnapshot, SurvivalState};
 pub use villagers::{
