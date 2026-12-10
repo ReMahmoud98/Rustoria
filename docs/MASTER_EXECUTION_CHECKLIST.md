@@ -72,6 +72,14 @@
 - [x] Added regression coverage proving candidate attempts never exceed the requested budget, including a zero-budget no-op.
 - [ ] Automatic candidate discovery from loaded chunks/biomes/time/light, population caps by spawn group, and migration of all runtime callers remain open. This increment is a scheduling primitive, not a completed automatic spawn scheduler.
 
+## 2026-12-10 — Native bounded natural-spawn integration
+
+- [x] Added NativeTerrainSession::try_spawn_registered_natural_batch as the native owner-thread entry point over the existing GameSession/EntityManager batch API.
+- [x] Recomputed candidate chunk residency from the authoritative TerrainRuntime world; caller-supplied chunk_loaded flags are ignored.
+- [x] Reject candidate heights outside the loaded chunk vertical range and clamp one native batch to 32 attempts.
+- [x] Added regression coverage for residency revalidation, the hard native attempt cap, and a zero-budget no-op.
+- [ ] Automatic candidate discovery by loaded chunk/biome/time, block-light propagation/sampling, spawn-group population caps, and scheduled invocation from simulation ticks remain open.
+
 ## Phase 0 — Repository control and architecture audit
 
 - [ ] Re-read the current branch HEAD, open PRs, CI status, and working tree before each implementation batch.
