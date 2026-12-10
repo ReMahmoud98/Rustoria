@@ -254,6 +254,11 @@ impl NativeTerrainSession {
             metadata.content_fingerprint = Some((fingerprint.version, fingerprint.hash));
         }
         runtime.session_mut().set_metadata(metadata);
+        let mut gameplay =
+            GameSession::new_without_world(Vec3::new(8.5, 40.0, 8.5));
+        gameplay
+            .activate_content_inventory(&content.blocks, &content.items)
+            .expect("built-in content inventory must initialize for a new world");
         Self {
             runtime,
             // The CPU mesh set can cover every loaded chunk, not only GPU residents.
@@ -268,9 +273,7 @@ impl NativeTerrainSession {
             // Each native session currently owns one world. The app-level
             // storage executor serializes commits across sessions.
             save_queue: WorldSaveQueue::new(1),
-            gameplay: GameplayController::new(GameSession::new_without_world(Vec3::new(
-                8.5, 40.0, 8.5,
-            ))),
+            gameplay: GameplayController::new(gameplay),
             gameplay_revision: 0,
             last_gameplay_tick: 0,
             last_gameplay_hotbar: 0,
