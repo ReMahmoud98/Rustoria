@@ -11,7 +11,9 @@ use std::collections::VecDeque;
 
 const MAX_PENDING_BOSS_EVENTS: usize = 32;
 use crate::encounters::{BossEncounterError, BossEncounterEvent, BossEncounterManager};
-use crate::entities::{EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError};
+use crate::entities::{
+    EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError, NaturalSpawnContext,
+};
 use crate::structure_placement::{
     stamp_village_plan_chunk, VillageChunkStampReport, VillagePlacementPlan, VillageStampError,
 };
@@ -793,10 +795,12 @@ impl GameSession {
             registry,
             key,
             position,
-            self.player,
-            self.difficulty,
-            light_level,
-            chunk_loaded,
+            NaturalSpawnContext {
+                player: self.player,
+                difficulty: self.difficulty,
+                light_level,
+                chunk_loaded,
+            },
         )
     }
 
