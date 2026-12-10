@@ -449,7 +449,9 @@ pub fn stamp_village_plan(
                         z: z.div_euclid(CHUNK_WIDTH as i32),
                     },
                 })?;
-        if y > plan.ground_y as usize && !previous.is_air() {
+        // A retry after interruption is safe: blocks already matching this
+        // plan are accepted, while conflicting non-air blocks still obstruct it.
+        if y > plan.ground_y as usize && !previous.is_air() && previous != block {
             return Err(VillageStampError::SiteObstructed);
         }
         prepared.push((x, y, z, block, previous));
@@ -725,6 +727,13 @@ mod village_plan_tests {
         assert!(report.changed_blocks > 0);
         assert_eq!(report.building_count, plan.buildings.len());
         assert_eq!(report.villager_count, plan.villagers.len());
+
+        // Retrying the same deterministic plan must not fail as obstructed or
+        // rewrite already-correct blocks.
+        let retry = stamp_village_plan(&mut world, &plan).unwrap();
+        assert_eq!(retry.changed_blocks, 0);
+        assert_eq!(retry.unchanged_blocks, report.changed_blocks + report.unchanged_blocks);
+
         let first = &plan.buildings[0];
         assert_eq!(
             world.get_block(first.origin_x as i32, 64, first.origin_z as i32),
