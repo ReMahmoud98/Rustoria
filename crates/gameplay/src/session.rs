@@ -15,7 +15,8 @@ use crate::entities::{
     EntityId, EntityKind, EntityManager, EntitySaveError, EntitySpawnError, NaturalSpawnContext,
 };
 use crate::structure_placement::{
-    stamp_village_plan_chunk, VillageChunkStampReport, VillagePlacementPlan, VillageStampError,
+    stamp_structure_plan_chunk, stamp_village_plan_chunk, StructureChunkStampReport,
+    StructureStampError, VillageChunkStampReport, VillagePlacementPlan, VillageStampError,
 };
 use crate::villagers::{VillagerHome, VillagerManager, VillagerRuntimeError, VillagerTickReport};
 use crate::world_access::{GameplayWorldAccess, GameplayWorldEditError};
@@ -24,7 +25,7 @@ use crate::{
     raycast_blocks,
     save::{ContentPlayerSave, PlayerSave, PlayerSaveError},
     session_bundle::{
-        decode_session_bundle_with_projectiles, encode_session_bundle_with_projectiles,
+        decode_session_bundle_with_structures, encode_session_bundle_with_structures,
     },
     survival::SurvivalState,
     tick_player, BlockHit, PlayerInput, PlayerState, SimulationClock, Vec3,
@@ -93,6 +94,12 @@ pub enum VillageChunkGenerationError {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StructureChunkGenerationError {
+    Stamp(StructureStampError),
+    Progress(crate::StructureLedgerError),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum InteractionError {
     NoTarget,
     NotEmpty,
@@ -149,6 +156,7 @@ pub struct GameSession {
     difficulty: Difficulty,
     entities: EntityManager,
     villagers: VillagerManager,
+    structures: crate::StructureGenerationLedger,
     boss_encounters: BossEncounterManager,
     pending_boss_events: VecDeque<BossEncounterEvent>,
     dropped_items: DroppedItemManager,
@@ -179,8 +187,14 @@ impl GameSession {
             load_committed_snapshot_bytes_with_player(storage)
                 .map_err(CommittedSessionLoadError::Snapshot)?;
         let player_bytes = player_bytes.ok_or(CommittedSessionLoadError::MissingPlayerSnapshot)?;
-        let (player_bytes, entity_bytes, dropped_item_bytes, villager_bytes, projectile_bytes) =
-            decode_session_bundle_with_projectiles(&player_bytes)
+        let (
+            player_bytes,
+            entity_bytes,
+            dropped_item_bytes,
+            villager_bytes,
+            projectile_bytes,
+            structure_bytes,
+        ) = decode_session_bundle_with_structures(&player_bytes)
                 .map_err(CommittedSessionLoadError::Entities)?;
         let restored_dropped_items = dropped_item_bytes
             .as_deref()
@@ -202,6 +216,19 @@ impl GameSession {
             .map(|bytes| ProjectileManager::decode_save(bytes, &projectile_registry))
             .transpose()
             .map_err(|_| CommittedSessionLoadError::Entities(EntitySaveError::InvalidEntity))?
+            .unwrap_or_default();
+        let structures = structure_bytes
+            .as_deref()
+            .map(crate::StructureGenerationLedger::decode_save)
+            .transpose()
+            .map_err(|error| {
+                let save_error = match error {
+                    crate::StructureLedgerError::ChecksumMismatch => EntitySaveError::ChecksumMismatch,
+                    crate::StructureLedgerError::UnsupportedVersion => EntitySaveError::UnsupportedVersion,
+                    _ => EntitySaveError::InvalidEntity,
+                };
+                CommittedSessionLoadError::Entities(save_error)
+            })?
             .unwrap_or_default();
         let restored_villagers = villager_bytes
             .as_deref()
@@ -255,6 +282,7 @@ impl GameSession {
             difficulty: metadata.rules().difficulty(),
             entities,
             villagers: restored_villagers.unwrap_or_default(),
+            structures,
             boss_encounters: BossEncounterManager::new(),
             pending_boss_events: VecDeque::new(),
             dropped_items: restored_dropped_items.unwrap_or_default(),
@@ -380,6 +408,7 @@ impl GameSession {
             difficulty: Difficulty::Normal,
             entities: EntityManager::new(0),
             villagers: VillagerManager::new(),
+            structures: crate::StructureGenerationLedger::new(),
             boss_encounters: BossEncounterManager::new(),
             pending_boss_events: VecDeque::new(),
             dropped_items: DroppedItemManager::new(),
@@ -457,6 +486,47 @@ impl GameSession {
             })
             .take(budget.min(crate::structure_placement::MAX_VILLAGE_PLAN_CHUNKS))
             .collect())
+    }
+
+    pub fn pending_structure_chunk_stamps(
+        &self,
+        plan: &crate::structure_placement::StructurePlacement,
+        budget: usize,
+    ) -> Result<Vec<rustoria_world::ChunkPosition>, crate::StructureLedgerError> {
+        self.structures.pending_chunks(plan, budget)
+    }
+
+    pub fn structure_region_stamp_complete(
+        &self,
+        plan: &crate::structure_placement::StructurePlacement,
+    ) -> Result<bool, crate::StructureLedgerError> {
+        self.structures.region_complete(plan)
+    }
+
+    pub fn stamp_structure_chunk_in_world<W: GameplayWorldAccess>(
+        &mut self,
+        world: &mut W,
+        plan: &crate::structure_placement::StructurePlacement,
+        position: rustoria_world::ChunkPosition,
+    ) -> Result<StructureChunkStampReport, StructureChunkGenerationError> {
+        let mut next_ledger = self.structures.clone();
+        next_ledger
+            .reserve_region(plan)
+            .map_err(StructureChunkGenerationError::Progress)?;
+        let report = stamp_structure_plan_chunk(world, plan, position)
+            .map_err(StructureChunkGenerationError::Stamp)?;
+        next_ledger
+            .mark_chunk_stamped(plan, position)
+            .map_err(StructureChunkGenerationError::Progress)?;
+        self.structures = next_ledger;
+        Ok(report)
+    }
+
+    pub fn reject_structure_region(
+        &mut self,
+        plan: &crate::structure_placement::StructurePlacement,
+    ) -> Result<(), crate::StructureLedgerError> {
+        self.structures.reject_region(plan)
     }
 
     pub fn village_region_stamp_complete(&self, region_x: i64, region_z: i64) -> bool {
@@ -1331,12 +1401,13 @@ impl GameSession {
             .save_player_state()
             .map_err(AtomicSaveBuildError::Player)?;
         snapshot.player = Some(
-            encode_session_bundle_with_projectiles(
+            encode_session_bundle_with_structures(
                 &player,
                 &self.entities,
                 &self.dropped_items,
                 &self.villagers,
                 &self.projectiles,
+                &self.structures,
             )
             .map_err(AtomicSaveBuildError::Entities)?,
         );
