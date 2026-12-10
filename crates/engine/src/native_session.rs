@@ -562,6 +562,39 @@ impl NativeTerrainSession {
         rows
     }
 
+    /// Returns bounded full recipe records for one built-in item key.
+    /// The first row is META|count; each remaining row is
+    /// RECIPE|recipe_key|output_key|output_count|ingredient_key=count,...
+    /// direction: 0=recipes producing the item, 1=recipes consuming it.
+    pub fn item_browser_recipe_rows(&self, item_key: &str, direction: u8) -> Vec<String> {
+        if direction > 1 {
+            return vec!["META|0".to_owned()];
+        }
+        let Ok(item_key) = ContentKey::new(item_key.to_owned()) else {
+            return vec!["META|0".to_owned()];
+        };
+        let recipes = if direction == 0 {
+            self.content.item_browser.recipes_producing(&item_key, &self.content.items)
+        } else {
+            self.content.item_browser.recipes_using(&item_key, &self.content.items)
+        };
+        let mut rows = Vec::with_capacity(recipes.len().min(32) + 1);
+        rows.push(format!("META|{}", recipes.len()));
+        for recipe in recipes.into_iter().take(32) {
+            let ingredients = recipe.ingredients.iter().map(|ingredient| {
+                format!("{}={}", ingredient.item.as_str(), ingredient.count)
+            }).collect::<Vec<_>>().join(",");
+            rows.push(format!(
+                "RECIPE|{}|{}|{}|{}",
+                recipe.key.as_str(),
+                recipe.output_item.as_str(),
+                recipe.output_count,
+                ingredients
+            ));
+        }
+        rows
+    }
+
     /// Returns [x, y, z, yaw_degrees, pitch_degrees] from the authoritative session.
     pub fn player_pose(&self) -> [f32; 5] {
         let player = self.runtime.session().player_state();
@@ -2099,6 +2132,21 @@ mod tests {
         assert!((direction[0] + 1.0).abs() < 0.001);
         assert!(direction[1].abs() < 0.001);
         assert!(direction[2].abs() < 0.001);
+    }
+
+    #[test]
+    fn item_browser_recipe_rows_expose_real_inputs_and_outputs_from_registry() {
+        let session = NativeTerrainSession::new(37);
+        let producing = session.item_browser_recipe_rows("rustoria:planks", 0);
+        assert_eq!(producing[0], "META|1");
+        assert!(producing[1].starts_with("RECIPE|rustoria:recipe_planks_from_log|rustoria:planks|4|"));
+        assert!(producing[1].contains("rustoria:log=1"));
+
+        let consuming = session.item_browser_recipe_rows("rustoria:log", 1);
+        assert_eq!(consuming[0], "META|1");
+        assert!(consuming[1].contains("rustoria:planks=4"));
+        assert_eq!(session.item_browser_recipe_rows("invalid", 0), vec!["META|0"]);
+        assert_eq!(session.item_browser_recipe_rows("rustoria:planks", 9), vec!["META|0"]);
     }
 
     #[test]
