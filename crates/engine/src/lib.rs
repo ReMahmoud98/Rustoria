@@ -1893,7 +1893,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerR
 /// Returns one bounded, Rust-authored dialogue record for a registered villager.
 #[cfg(target_os = "android")]
 #[no_mangle]
-pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerInteractionRow<'local>(
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerInteractionRow<
+    'local,
+>(
     mut env: JNIEnv<'local>,
     _class: JClass<'local>,
     handle: jni::sys::jlong,
