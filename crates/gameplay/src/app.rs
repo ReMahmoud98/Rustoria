@@ -11,8 +11,7 @@ use crate::{
     entities::EntityId,
     inventory::{ItemStack, INVENTORY_SLOTS},
     projectiles::{
-        ProjectileId, ProjectileImpact, ProjectileManager, ProjectileSnapshot,
-        ProjectileSpawnError, ProjectileTickReport,
+        ProjectileId, ProjectileImpact, ProjectileSnapshot, ProjectileSpawnError, ProjectileTickReport,
     },
     session::{GameSession, InteractionError},
     Block, BlockHit, GameplayWorldAccess, PlayerState, Vec3, MAX_INTERACTION_DISTANCE,
@@ -80,7 +79,6 @@ pub struct GameplayController {
     mine_entity_action_consumed: bool,
     mining_target: Option<([i32; 3], Block)>,
     mining_progress: f32,
-    projectiles: ProjectileManager,
 }
 
 impl GameplayController {
@@ -94,7 +92,6 @@ impl GameplayController {
             mine_entity_action_consumed: false,
             mining_target: None,
             mining_progress: 0.0,
-            projectiles: ProjectileManager::new(),
         }
     }
 
@@ -138,8 +135,8 @@ impl GameplayController {
             direction.y * speed,
             direction.z * speed,
         );
-        self.projectiles
-            .spawn(registry, key, position, velocity, None)
+        self.session
+            .spawn_projectile(registry, key, position, velocity, None)
     }
 
     /// Advances transient projectiles against the same world and entity manager
@@ -149,16 +146,15 @@ impl GameplayController {
         world: &rustoria_world::World,
         delta_seconds: f32,
     ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
-        self.projectiles
-            .tick(world, self.session.entities_mut(), delta_seconds)
+        self.session.advance_projectiles(world, delta_seconds)
     }
 
     pub fn projectile_snapshots(&self) -> Vec<ProjectileSnapshot> {
-        self.projectiles.snapshots().collect()
+        self.session.projectile_snapshots()
     }
 
     pub fn clear_projectiles(&mut self) {
-        self.projectiles = ProjectileManager::new();
+        self.session.clear_projectiles();
     }
 
     /// Applies one platform input snapshot and advances the fixed-step game.
