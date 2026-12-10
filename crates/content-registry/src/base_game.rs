@@ -716,9 +716,10 @@ mod catalogue_tests {
         assert_eq!(content.adventure.boss_count(), 4);
         assert_eq!(content.adventure.monster_encounter_count(), 8);
         assert_eq!(content.item_browser.len(), content.items.item_count());
-        assert_eq!(content.blocks.len(), 16);
-        assert_eq!(content.materials.texture_count(), 32);
-        assert_eq!(content.materials.material_count(), 15);
+        assert_eq!(content.blocks.len(), 17);
+        assert_eq!(content.materials.texture_count(), 33);
+        assert_eq!(content.materials.material_count(), 16);
+        assert!(content.block_face_atlas_material(Block::WATER, BlockFace::Top).is_some());
         assert_eq!(content.items.item_count(), 34);
         assert_eq!(content.items.recipe_count(), 7);
         for (_, item) in content.items.items() {
