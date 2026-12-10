@@ -48,7 +48,8 @@ fn validate_stable_chunk_envelope(bytes: &[u8]) -> Result<(), ChunkCodecError> {
     {
         return Err(ChunkCodecError::InvalidLength);
     }
-    let version = u16::from_le_bytes([bytes[4], bytes[5]]);\n    let dictionary_count = u16::from_le_bytes([bytes[18], bytes[19]]) as usize;
+    let version = u16::from_le_bytes([bytes[4], bytes[5]]);
+    let dictionary_count = u16::from_le_bytes([bytes[18], bytes[19]]) as usize;
     if dictionary_count == 0 || dictionary_count > CHUNK_BLOCK_COUNT {
         return Err(ChunkCodecError::InvalidDictionary);
     }
@@ -102,7 +103,8 @@ fn validate_stable_chunk_envelope(bytes: &[u8]) -> Result<(), ChunkCodecError> {
     let index_bytes = CHUNK_BLOCK_COUNT
         .checked_mul(2)
         .ok_or(ChunkCodecError::InvalidLength)?;
-    let light_bytes = if version == STABLE_CHUNK_VERSION { crate::PACKED_LIGHT_BYTES * 2 } else if version == PREVIOUS_STABLE_CHUNK_VERSION { 0 } else { return Err(ChunkCodecError::UnsupportedVersion); };\n    if cursor.checked_add(index_bytes).and_then(|end| end.checked_add(light_bytes)) != Some(payload_end) {
+    let light_bytes = if version == STABLE_CHUNK_VERSION { crate::PACKED_LIGHT_BYTES * 2 } else if version == PREVIOUS_STABLE_CHUNK_VERSION { 0 } else { return Err(ChunkCodecError::UnsupportedVersion); };
+    if cursor.checked_add(index_bytes).and_then(|end| end.checked_add(light_bytes)) != Some(payload_end) {
         return Err(ChunkCodecError::InvalidLength);
     }
     let mut used = vec![false; dictionary_count];
@@ -165,7 +167,8 @@ impl Chunk {
                 PREVIOUS_CHUNK_FORMAT_VERSION | CHUNK_FORMAT_VERSION => CHUNK_BLOCK_COUNT,
                 _ => return Err(ChunkCodecError::UnsupportedVersion),
             };
-            let expected_length = CHUNK_HEADER_SIZE + expected * 2 + if version == CHUNK_FORMAT_VERSION { crate::PACKED_LIGHT_BYTES * 2 } else { 0 };\n            if count != expected || bytes.len() != expected_length {
+            let expected_length = CHUNK_HEADER_SIZE + expected * 2 + if version == CHUNK_FORMAT_VERSION { crate::PACKED_LIGHT_BYTES * 2 } else { 0 };
+            if count != expected || bytes.len() != expected_length {
                 return Err(if count != expected {
                     ChunkCodecError::InvalidBlockCount
                 } else {
@@ -217,14 +220,18 @@ impl Chunk {
         if count != expected_count {
             return Err(ChunkCodecError::InvalidBlockCount);
         }
-        let expected_length = CHUNK_HEADER_SIZE + expected_count * 2 + if version == CHUNK_FORMAT_VERSION { crate::PACKED_LIGHT_BYTES * 2 } else { 0 };\n        if bytes.len() != expected_length {
+        let expected_length = CHUNK_HEADER_SIZE + expected_count * 2 + if version == CHUNK_FORMAT_VERSION { crate::PACKED_LIGHT_BYTES * 2 } else { 0 };
+        if bytes.len() != expected_length {
             return Err(ChunkCodecError::InvalidLength);
         }
 
         // Version 1 stored only the lower 64 blocks. Preserve every legacy
         // voxel and initialize the newly available vertical range to air.
         let mut blocks = vec![Block::AIR; CHUNK_BLOCK_COUNT];
-        for (index, pair) in bytes[CHUNK_HEADER_SIZE..].chunks_exact(2).enumerate() {
+        for (index, pair) in bytes[CHUNK_HEADER_SIZE..CHUNK_HEADER_SIZE + expected_count * 2]
+            .chunks_exact(2)
+            .enumerate()
+        {
             blocks[index] = Block(u16::from_le_bytes([pair[0], pair[1]]));
         }
 
