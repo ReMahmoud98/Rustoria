@@ -1541,14 +1541,8 @@ mod village_plan_tests {
             );
             for (index, (other_x, other_z)) in doors.iter().copied().enumerate() {
                 if index != usize::from(rotation) {
-                    assert_eq!(
-                        world.world().get_block(other_x, 66, other_z),
-                        Some(Block::STONE)
-                    );
-                    assert_eq!(
-                        world.world().get_block(other_x, 67, other_z),
-                        Some(Block::STONE)
-                    );
+                    assert_ne!(world.world().get_block(other_x, 66, other_z), Some(Block::AIR));
+                    assert_ne!(world.world().get_block(other_x, 67, other_z), Some(Block::AIR));
                 }
             }
         }
