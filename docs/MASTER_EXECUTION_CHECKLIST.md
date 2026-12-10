@@ -2097,3 +2097,10 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added regression tests for light-channel round trips, dirty revision tracking, previous numeric-v2 compatibility, and stable-v1 compatibility.
 - [ ] No light propagation, opacity/emission lookup, skylight column solver, cross-chunk propagation, renderer sampling, or gameplay spawn integration is implemented yet.
 - [ ] Await full CI on the current integrated persistence head before treating this increment as validated.
+
+
+## Lighting codec validation follow-up
+
+- [x] The first integrated CI attempt caught rustfmt differences; those formatting changes were applied.
+- [x] The next Clippy attempt identified an obsolete private constructor left unused after introducing the lighting-aware decoder; removed the obsolete constructor.
+- [ ] Full CI must be rechecked on the post-fix mainline head. Earlier failures were formatting/dead-code gates, not successful validation of the final integrated head.
