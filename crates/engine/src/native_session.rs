@@ -588,9 +588,7 @@ impl NativeTerrainSession {
             let ingredients = recipe
                 .ingredients
                 .iter()
-                .map(|ingredient| {
-                    format!("{}={}", ingredient.item.as_str(), ingredient.count)
-                })
+                .map(|ingredient| format!("{}={}", ingredient.item.as_str(), ingredient.count))
                 .collect::<Vec<_>>()
                 .join(",");
             rows.push(format!(
@@ -2148,14 +2146,22 @@ mod tests {
         let session = NativeTerrainSession::new(37);
         let producing = session.item_browser_recipe_rows("rustoria:planks", 0);
         assert_eq!(producing[0], "META|1");
-        assert!(producing[1].starts_with("RECIPE|rustoria:recipe_planks_from_log|rustoria:planks|4|"));
+        assert!(
+            producing[1].starts_with("RECIPE|rustoria:recipe_planks_from_log|rustoria:planks|4|")
+        );
         assert!(producing[1].contains("rustoria:log=1"));
 
         let consuming = session.item_browser_recipe_rows("rustoria:log", 1);
         assert_eq!(consuming[0], "META|1");
         assert!(consuming[1].contains("rustoria:planks=4"));
-        assert_eq!(session.item_browser_recipe_rows("invalid", 0), vec!["META|0"]);
-        assert_eq!(session.item_browser_recipe_rows("rustoria:planks", 9), vec!["META|0"]);
+        assert_eq!(
+            session.item_browser_recipe_rows("invalid", 0),
+            vec!["META|0"]
+        );
+        assert_eq!(
+            session.item_browser_recipe_rows("rustoria:planks", 9),
+            vec!["META|0"]
+        );
     }
 
     #[test]
