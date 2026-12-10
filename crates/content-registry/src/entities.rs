@@ -242,7 +242,8 @@ impl EntityRegistry {
             || match definition.ranged_projectile {
                 Some(_) => {
                     definition.ranged_attack_min_distance < 1.0
-                        || definition.ranged_attack_max_distance <= definition.ranged_attack_min_distance
+                        || definition.ranged_attack_max_distance
+                            <= definition.ranged_attack_min_distance
                         || definition.ranged_attack_max_distance > 128.0
                         || !(0.1..=100.0).contains(&definition.ranged_projectile_speed)
                         || !(0.1..=60.0).contains(&definition.ranged_attack_cooldown_seconds)
@@ -408,7 +409,7 @@ pub fn register_base_game_entities(
             "blaze" => Some((ProjectileKind::SmallFireball, 3.0, 16.0, 9.0, 3.0)),
             "ghast" => Some((ProjectileKind::Fireball, 8.0, 32.0, 7.0, 4.0)),
             "wither" => Some((ProjectileKind::WitherSkull, 4.0, 24.0, 10.0, 2.5)),
-            _ => None,
+            _ => std::option::Option::None,
         };
         if let Some((projectile, min_distance, max_distance, speed, cooldown)) = ranged {
             ai.attack_distance = 0.0;

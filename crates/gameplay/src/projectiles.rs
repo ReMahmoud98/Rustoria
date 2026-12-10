@@ -480,11 +480,13 @@ impl ProjectileManager {
                         break;
                     }
                     if p.owner.is_some()
-                        && player.is_some_and(|target| hit_player(
-                            p.position,
-                            p.definition.width.max(p.definition.height) * 0.5,
-                            target,
-                        ))
+                        && player.is_some_and(|target| {
+                            hit_player(
+                                p.position,
+                                p.definition.width.max(p.definition.height) * 0.5,
+                                target,
+                            )
+                        })
                     {
                         impact = Some(ProjectileImpact::Player {
                             projectile: p.id,
@@ -668,25 +670,33 @@ mod save_tests {
         let player = PlayerState::spawn(Vec3::new(2.0, 1.0, 2.0));
         let mut entities = EntityManager::new(7);
         let mut hostile = ProjectileManager::new();
-        hostile.spawn(
-            &registry,
-            &ContentKey::new("rustoria:arrow").unwrap(),
-            Vec3::new(0.5, 2.0, 2.0),
-            Vec3::new(8.0, 0.0, 0.0),
-            Some(EntityId(99)),
-        ).unwrap();
-        let (report, impacts) = hostile.tick_with_player(&World::new(), &mut entities, player, 0.25);
+        hostile
+            .spawn(
+                &registry,
+                &ContentKey::new("rustoria:arrow").unwrap(),
+                Vec3::new(0.5, 2.0, 2.0),
+                Vec3::new(8.0, 0.0, 0.0),
+                Some(EntityId(99)),
+            )
+            .unwrap();
+        let (report, impacts) =
+            hostile.tick_with_player(&World::new(), &mut entities, player, 0.25);
         assert_eq!(report.player_damage, 4);
-        assert!(matches!(impacts.as_slice(), [ProjectileImpact::Player { damage: 4, .. }]));
+        assert!(matches!(
+            impacts.as_slice(),
+            [ProjectileImpact::Player { damage: 4, .. }]
+        ));
 
         let mut friendly = ProjectileManager::new();
-        friendly.spawn(
-            &registry,
-            &ContentKey::new("rustoria:arrow").unwrap(),
-            Vec3::new(0.5, 2.0, 2.0),
-            Vec3::new(8.0, 0.0, 0.0),
-            None,
-        ).unwrap();
+        friendly
+            .spawn(
+                &registry,
+                &ContentKey::new("rustoria:arrow").unwrap(),
+                Vec3::new(0.5, 2.0, 2.0),
+                Vec3::new(8.0, 0.0, 0.0),
+                None,
+            )
+            .unwrap();
         let (friendly_report, friendly_impacts) =
             friendly.tick_with_player(&World::new(), &mut entities, player, 0.25);
         assert_eq!(friendly_report.player_damage, 0);

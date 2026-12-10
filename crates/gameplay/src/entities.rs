@@ -1533,11 +1533,13 @@ mod tests {
         let mut registry = EntityRegistry::new();
         rustoria_content_registry::register_base_game_entities(&mut registry).unwrap();
         let mut manager = EntityManager::new(19);
-        let skeleton = manager.spawn_registered(
-            &registry,
-            &ContentKey::new("rustoria:skeleton").unwrap(),
-            Vec3::new(8.0, 1.0, 8.0),
-        ).unwrap();
+        let skeleton = manager
+            .spawn_registered(
+                &registry,
+                &ContentKey::new("rustoria:skeleton").unwrap(),
+                Vec3::new(8.0, 1.0, 8.0),
+            )
+            .unwrap();
         let target = PlayerState::spawn(Vec3::new(20.0, 1.0, 8.0));
         let requests = manager.ranged_attack_requests(&registry, target, ENTITY_STEP_SECONDS);
         assert_eq!(requests.len(), 1);
@@ -1545,16 +1547,22 @@ mod tests {
         assert_eq!(requests[0].projectile.as_str(), "rustoria:arrow");
         assert!(requests[0].velocity.x > 0.0);
         assert!(requests[0].velocity.length_squared() > 0.0);
-        assert!(manager.ranged_attack_requests(&registry, target, ENTITY_STEP_SECONDS).is_empty());
+        assert!(manager
+            .ranged_attack_requests(&registry, target, ENTITY_STEP_SECONDS)
+            .is_empty());
 
         let mut distant = EntityManager::new(20);
-        distant.spawn_registered(
-            &registry,
-            &ContentKey::new("rustoria:ghast").unwrap(),
-            Vec3::new(8.0, 1.0, 8.0),
-        ).unwrap();
+        distant
+            .spawn_registered(
+                &registry,
+                &ContentKey::new("rustoria:ghast").unwrap(),
+                Vec3::new(8.0, 1.0, 8.0),
+            )
+            .unwrap();
         let far_player = PlayerState::spawn(Vec3::new(100.0, 1.0, 8.0));
-        assert!(distant.ranged_attack_requests(&registry, far_player, ENTITY_STEP_SECONDS).is_empty());
+        assert!(distant
+            .ranged_attack_requests(&registry, far_player, ENTITY_STEP_SECONDS)
+            .is_empty());
     }
 
     #[test]
