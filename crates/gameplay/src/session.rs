@@ -2850,13 +2850,9 @@ mod tests {
             },
         )
         .unwrap();
-        let plan = crate::structure_placement::plan_village_region_from_terrain(
-            &registry,
-            &terrain,
-            0,
-            0,
-        )
-        .unwrap();
+        let plan =
+            crate::structure_placement::plan_village_region_from_terrain(&registry, &terrain, 0, 0)
+                .unwrap();
         let positions = crate::structure_placement::village_plan_chunk_positions(&plan).unwrap();
         let mut world = World::new();
         for position in &positions {
@@ -2879,5 +2875,4 @@ mod tests {
             Err(VillagerRuntimeError::AlreadyRegistered)
         );
     }
-
 }
