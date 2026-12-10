@@ -103,3 +103,14 @@
 ## Immediate next implementation target
 
 Start Batch A. The current mainline has deterministic structure planning and 12 templates, but the latest checklist/audit still identifies runtime structure scheduling, chunk-scoped continuation, persistent completion ownership, and overlap prevention as unfinished. Village generation already has its own bounded scheduler and persisted progress; reuse its tested patterns without coupling structure state to the villager save format.
+
+
+## Implementation progress — structure staging foundation
+
+- [x] Added terrain-derived structure site selection using the saved terrain generator, nine deterministic height samples, slope rejection, and existing Plains/Forest/Desert environment mappings.
+- [x] Added deterministic structure footprint-to-chunk enumeration with negative-coordinate support and a strict 25-chunk upper bound.
+- [x] Extracted the existing authored template writer into one shared allocation-bounded edit-plan builder. Full-world stamping and per-chunk staging now consume the same edit map; no scratch World or duplicate template implementation is created.
+- [x] Added chunk-scoped edit extraction. It returns only non-air edits for the requested chunk and does not load or mutate the caller's world.
+- [x] Added regression tests for deterministic terrain planning, extreme region rejection, negative chunk coordinates, stable chunk ownership, duplicate coordinate prevention, and invalid plan bounds.
+- [ ] Runtime generation is deliberately not enabled by this increment. A persistent, versioned structure-region completion/ownership ledger, overlap arbitration with village regions, player-edit conflict policy, and bounded resident-chunk scheduler must land before normal play automatically stamps structures.
+- [ ] CI for the final implementation head is pending. Earlier runs exposed and corrected formatting and Clippy findings; those failed runs are not validation of the final head.
