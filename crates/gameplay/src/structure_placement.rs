@@ -933,7 +933,6 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
             writer.column(center_x, center_z, base_y + 1, 3, Block::STONE)?;
         }
     }
-    drop(writer);
     let top_y = base_y
         .checked_add(stamped_height)
         .ok_or(StructureStampError::VerticalOutOfRange)?;
