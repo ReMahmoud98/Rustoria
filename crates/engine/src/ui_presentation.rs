@@ -58,23 +58,23 @@ pub const HUD_STATIC_LABELS: [&str; 6] = [
 /// Canonical HUD palette and typography used by the Android view adapter.
 /// Colors are Android-compatible ARGB integers; font sizes are sp.
 pub const HUD_STYLE_METRICS: [i32; 24] = [
-    0xFF0A0F18_u32 as i32,   // root background
-    0xFFF3F7FC_u32 as i32,   // primary text
-    0xFFEFF5FA_u32 as i32,   // heading text
-    0xFFE0E8F0_u32 as i32,   // telemetry text
+    0xFF0A0F18_u32 as i32, // root background
+    0xFFF3F7FC_u32 as i32, // primary text
+    0xFFEFF5FA_u32 as i32, // heading text
+    0xFFE0E8F0_u32 as i32, // telemetry text
     0xAA182435_u32 as i32, // control fill
-    0xFF71859A_u32 as i32,   // panel/control border
-    0xFF8A5A24_u32 as i32,   // inventory selection fill
-    0xFFFFE0A3_u32 as i32,   // inventory selection border
-    0xDD315F83_u32 as i32,   // selected control fill
-    0xFFF4F8FC_u32 as i32,   // selected control border
-    0xEE0A1422_u32 as i32,   // panel fill
-    0xFFFFD9A0_u32 as i32,   // close/action accent
-    0xFF9BAABD_u32 as i32,   // input hint
-    0xFFE6EEF7_u32 as i32,   // category label
-    0xFFB9C7D8_u32 as i32,   // status label
-    0xFFEAF0F7_u32 as i32,   // item row
-    0xF2FFFFFF_u32 as i32,   // crosshair
+    0xFF71859A_u32 as i32, // panel/control border
+    0xFF8A5A24_u32 as i32, // inventory selection fill
+    0xFFFFE0A3_u32 as i32, // inventory selection border
+    0xDD315F83_u32 as i32, // selected control fill
+    0xFFF4F8FC_u32 as i32, // selected control border
+    0xEE0A1422_u32 as i32, // panel fill
+    0xFFFFD9A0_u32 as i32, // close/action accent
+    0xFF9BAABD_u32 as i32, // input hint
+    0xFFE6EEF7_u32 as i32, // category label
+    0xFFB9C7D8_u32 as i32, // status label
+    0xFFEAF0F7_u32 as i32, // item row
+    0xF2FFFFFF_u32 as i32, // crosshair
     10,                      // small text
     11,                      // body text
     12,                      // button text
