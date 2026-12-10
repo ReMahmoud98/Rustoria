@@ -641,7 +641,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 12;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 13;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -692,6 +692,19 @@ impl BaseGameContent {
             hash.write_u16(definition.max_health);
             hash.write_u32(definition.movement_speed.to_bits());
             hash.write_u16(definition.attack_damage);
+            if let Some(ai) = self.entities.ai_definition(key) {
+                hash.write_u8(11);
+                hash.write_u32(ai.notice_distance.to_bits());
+                hash.write_u32(ai.flee_distance.to_bits());
+                hash.write_u32(ai.attack_distance.to_bits());
+                hash.write_u32(ai.attack_cooldown_seconds.to_bits());
+                hash.write_u32(ai.despawn_distance.to_bits());
+                hash.write_u32(ai.natural_spawn_min_distance.to_bits());
+                hash.write_u32(ai.natural_spawn_max_distance.to_bits());
+                hash.write_u8(ai.natural_spawn_min_light);
+                hash.write_u8(ai.natural_spawn_max_light);
+                hash.write_u16(ai.natural_spawn_weight_permille);
+            }
         }
         for (key, definition) in self.entities.projectiles() {
             hash.write_u8(10);
