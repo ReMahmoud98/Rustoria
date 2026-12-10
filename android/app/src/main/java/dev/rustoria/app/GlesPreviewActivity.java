@@ -49,6 +49,8 @@ public final class GlesPreviewActivity extends Activity {
     private EditText itemBrowserQuery;
     private LinearLayout itemBrowserResults;
     private TextView itemBrowserStatus;
+    private LinearLayout villagerPanel;
+    private TextView villagerPanelStatus;
     private int itemBrowserCategory;
     private int itemBrowserOffset;
     private int itemBrowserTotal;
@@ -95,7 +97,8 @@ public final class GlesPreviewActivity extends Activity {
         }
         long seed = getIntent().getLongExtra("world_seed", System.nanoTime());
         renderer = new TerrainRenderer(getApplicationContext(), treeUri, worldId, seed,
-                this::publishTelemetry, this::publishHudState, this::publishCraftingState);
+                this::publishTelemetry, this::publishHudState, this::publishCraftingState,
+                this::publishVillagerState);
         renderer.setSurface(surface);
         surface.setRenderer(renderer);
         surface.setRenderMode(GLSurfaceView.RENDERMODE_WHEN_DIRTY);
@@ -153,6 +156,7 @@ public final class GlesPreviewActivity extends Activity {
         addInventoryPanel(root);
         addPausePanel(root);
         addItemBrowserPanel(root);
+        addVillagerPanel(root, renderer);
         addCrosshair(root);
         setContentView(root);
     }
@@ -663,6 +667,161 @@ public final class GlesPreviewActivity extends Activity {
         });
     }
 
+    private void addVillagerPanel(FrameLayout root, TerrainRenderer target) {
+        TextView open = new TextView(this);
+        open.setText("Villager");
+        open.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        open.setTextSize(NativeTerrainBridge.HUD_TEXT_BODY_SP);
+        open.setGravity(Gravity.CENTER);
+        open.setPadding(dp(12), dp(8), dp(12), dp(8));
+        open.setBackground(controlBackground());
+        FrameLayout.LayoutParams openParams = new FrameLayout.LayoutParams(
+                -2, -2, Gravity.TOP | Gravity.LEFT);
+        openParams.setMargins(dp(12), dp(64), 0, 0);
+        root.addView(open, openParams);
+
+        villagerPanel = new LinearLayout(this);
+        villagerPanel.setOrientation(LinearLayout.VERTICAL);
+        villagerPanel.setPadding(dp(12), dp(10), dp(12), dp(10));
+        villagerPanel.setBackground(panelBackground());
+        FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(
+                dp(300), -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        panelParams.setMargins(dp(8), dp(64), dp(8), 0);
+        root.addView(villagerPanel, panelParams);
+
+        LinearLayout heading = new LinearLayout(this);
+        heading.setOrientation(LinearLayout.HORIZONTAL);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("Nearby villager");
+        title.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        title.setTextSize(NativeTerrainBridge.HUD_TEXT_SECTION_SP);
+        heading.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView close = new TextView(this);
+        close.setText("×");
+        close.setTextColor(NativeTerrainBridge.HUD_COLOR_ACTION_ACCENT);
+        close.setTextSize(NativeTerrainBridge.HUD_TEXT_TITLE_SP);
+        close.setPadding(dp(10), dp(4), dp(10), dp(4));
+        close.setOnClickListener(view -> villagerPanel.setVisibility(View.GONE));
+        heading.addView(close);
+        villagerPanel.addView(heading);
+
+        villagerPanelStatus = new TextView(this);
+        villagerPanelStatus.setText("Select Villager to inspect someone nearby.");
+        villagerPanelStatus.setTextColor(NativeTerrainBridge.HUD_COLOR_STATUS_TEXT);
+        villagerPanelStatus.setTextSize(NativeTerrainBridge.HUD_TEXT_BODY_SP);
+        villagerPanelStatus.setPadding(0, dp(8), 0, dp(8));
+        villagerPanel.addView(villagerPanelStatus);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setGravity(Gravity.CENTER);
+        addVillagerAction(actions, target, "Talk", 0);
+        addVillagerAction(actions, target, "Follow", 4);
+        addVillagerAction(actions, target, "Stay", 5);
+        addVillagerAction(actions, target, "Directions", 13);
+        villagerPanel.addView(actions);
+        villagerPanel.setVisibility(View.GONE);
+
+        open.setOnClickListener(view -> {
+            villagerPanel.setVisibility(View.VISIBLE);
+            villagerPanelStatus.setText("Looking for a registered villager…");
+            surface.queueEvent(() -> publishVillagerState(target.inspectNearestVillager()));
+        });
+    }
+
+    private void addVillagerAction(LinearLayout row, TerrainRenderer target,
+            String label, int actionId) {
+        TextView action = new TextView(this);
+        action.setText(label);
+        action.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        action.setTextSize(NativeTerrainBridge.HUD_TEXT_SMALL_SP);
+        action.setGravity(Gravity.CENTER);
+        action.setPadding(dp(6), dp(8), dp(6), dp(8));
+        action.setBackground(controlBackground());
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
+        params.setMargins(dp(2), 0, dp(2), 0);
+        row.addView(action, params);
+        action.setOnClickListener(view ->
+                surface.queueEvent(() -> publishVillagerState(
+                        target.interactWithSelectedVillager(actionId))));
+    }
+
+    private void publishVillagerState(String row) {
+        runOnUiThread(() -> {
+            if (villagerPanelStatus == null) return;
+            if (row == null) {
+                villagerPanelStatus.setText("No registered villager within 4 blocks.");
+                return;
+            }
+            if (row.startsWith("ERROR|")) {
+                villagerPanelStatus.setText(row.substring("ERROR|".length()));
+                return;
+            }
+            String[] fields = row.split("\\\\|", -1);
+            if (fields.length != 9 || !"VILLAGER".equals(fields[0])) {
+                villagerPanelStatus.setText("Villager data is unavailable.");
+                return;
+            }
+            int profession = villagerField(fields, 2);
+            int activity = villagerField(fields, 3);
+            int relationship = villagerField(fields, 4);
+            int interactions = villagerField(fields, 5);
+            int questAccepted = villagerField(fields, 6);
+            int marriage = villagerField(fields, 7);
+            String quest = questAccepted == 1 ? "Accepted"
+                    : activity == 5 ? "Available" : "None";
+            String marriageLabel = marriage == 2 ? "Married"
+                    : marriage == 1 ? "Proposal pending" : "Single";
+            villagerPanelStatus.setText("Villager #" + fields[1] + " · "
+                    + villagerProfessionLabel(profession) + "\\n"
+                    + villagerActivityLabel(activity) + " · Relationship "
+                    + relationship + "/100\\nInteractions: " + interactions
+                    + " · Quest: " + quest + "\\n" + marriageLabel);
+        });
+    }
+
+    private static int villagerField(String[] fields, int index) {
+        try {
+            return Integer.parseInt(fields[index]);
+        } catch (NumberFormatException | IndexOutOfBoundsException invalid) {
+            return -1;
+        }
+    }
+
+    private static String villagerProfessionLabel(int profession) {
+        switch (profession) {
+            case 1: return "Farmer";
+            case 2: return "Fisher";
+            case 3: return "Shepherd";
+            case 4: return "Fletcher";
+            case 5: return "Librarian";
+            case 6: return "Cartographer";
+            case 7: return "Cleric";
+            case 8: return "Armorer";
+            case 9: return "Weaponsmith";
+            case 10: return "Toolsmith";
+            case 11: return "Butcher";
+            case 12: return "Leatherworker";
+            case 13: return "Mason";
+            default: return "Villager";
+        }
+    }
+
+    private static String villagerActivityLabel(int activity) {
+        switch (activity) {
+            case 1: return "Following you";
+            case 2: return "Staying at home";
+            case 3: return "Working";
+            case 4: return "Trading";
+            case 5: return "Quest available";
+            case 6: return "Quest accepted";
+            case 7: return "Gathering";
+            case 8: return "Defending";
+            default: return "Idle";
+        }
+    }
+
     private void refreshItemBrowser() {
         if (renderer == null || itemBrowserResults == null) return;
         String query = itemBrowserQuery == null ? "" : itemBrowserQuery.getText().toString();
@@ -851,6 +1010,7 @@ public final class GlesPreviewActivity extends Activity {
         private final java.util.function.Consumer<String> telemetrySink;
         private final java.util.function.Consumer<int[]> hudSink;
         private final java.util.function.Consumer<int[]> craftingSink;
+        private final java.util.function.Consumer<String> villagerSink;
         private final ExecutorService sessionOpener = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, "Rustoria-World-Open");
             thread.setDaemon(true);
@@ -865,11 +1025,13 @@ public final class GlesPreviewActivity extends Activity {
         private volatile boolean saveInFlight;
         private volatile int finalSaveAttempts;
         private long lastAutosaveNanos;
+        private long selectedVillagerId;
 
         TerrainRenderer(Context context, Uri treeUri, String worldId, long worldSeed,
                 java.util.function.Consumer<String> telemetrySink,
                 java.util.function.Consumer<int[]> hudSink,
-                java.util.function.Consumer<int[]> craftingSink) {
+                java.util.function.Consumer<int[]> craftingSink,
+                java.util.function.Consumer<String> villagerSink) {
             this.appContext = context.getApplicationContext();
             this.treeUri = treeUri;
             this.worldId = worldId;
@@ -877,6 +1039,7 @@ public final class GlesPreviewActivity extends Activity {
             this.telemetrySink = telemetrySink;
             this.hudSink = hudSink;
             this.craftingSink = craftingSink;
+            this.villagerSink = villagerSink;
         }
 
         void setSurface(GLSurfaceView surface) {
@@ -1052,6 +1215,35 @@ public final class GlesPreviewActivity extends Activity {
 
         void setActionState(int action, boolean pressed) {
             if (terrain != null) terrain.setHudActionState(action, pressed);
+        }
+
+        String inspectNearestVillager() {
+            NativeTerrainBridge active = terrain;
+            if (active == null) return null;
+            long entityId = active.nearestVillager(4.0f);
+            if (entityId <= 0) {
+                selectedVillagerId = 0;
+                return null;
+            }
+            selectedVillagerId = entityId;
+            String row = active.villagerInteractionRow(entityId);
+            if (row == null) selectedVillagerId = 0;
+            return row;
+        }
+
+        String interactWithSelectedVillager(int actionId) {
+            NativeTerrainBridge active = terrain;
+            long entityId = selectedVillagerId;
+            if (active == null || entityId <= 0) return "ERROR|Inspect a nearby villager first.";
+            if (!active.interactVillager(entityId, actionId, false)) {
+                return "ERROR|That interaction is not available right now.";
+            }
+            String row = active.villagerInteractionRow(entityId);
+            if (row == null) {
+                selectedVillagerId = 0;
+                return "ERROR|The villager is no longer available.";
+            }
+            return row;
         }
 
         void selectHotbar(int slot) {
