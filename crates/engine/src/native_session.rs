@@ -502,6 +502,66 @@ impl NativeTerrainSession {
         self.runtime.session_mut().set_player_state(player)
     }
 
+    /// Returns a bounded, stable-key item-browser page for the built-in catalogue.
+    ///
+    /// The first row is META|total_matches|offset|page_size. Remaining rows are
+    /// ITEM|item_key|texture_key|category|stack_limit|recipe_output_keys|recipe_input_keys.
+    /// Category values are 0=all, 1=blocks, 2=tools, 3=items. This is a read-only
+    /// presentation feed; it never exposes mutable registry state to Android.
+    pub fn item_browser_page_rows(
+        &self,
+        query: &str,
+        category: u8,
+        offset: usize,
+        page_size: usize,
+    ) -> Vec<String> {
+        let category_filter = match category {
+            0 => None,
+            1 => Some(rustoria_content_registry::ItemBrowserCategory::Blocks),
+            2 => Some(rustoria_content_registry::ItemBrowserCategory::Tools),
+            3 => Some(rustoria_content_registry::ItemBrowserCategory::Items),
+            _ => return vec!["META|0|0|0".to_owned()],
+        };
+        let page = self
+            .content
+            .item_browser
+            .search_page(query, category_filter, offset, page_size);
+        let mut rows = Vec::with_capacity(page.entries.len() + 1);
+        rows.push(format!(
+            "META|{}|{}|{}",
+            page.total_matches, page.offset, page.page_size
+        ));
+        for entry in page.entries {
+            let category_name = match entry.category {
+                rustoria_content_registry::ItemBrowserCategory::Blocks => "blocks",
+                rustoria_content_registry::ItemBrowserCategory::Tools => "tools",
+                rustoria_content_registry::ItemBrowserCategory::Items => "items",
+            };
+            let outputs = entry
+                .recipe_outputs
+                .iter()
+                .map(ContentKey::as_str)
+                .collect::<Vec<_>>()
+                .join(",");
+            let ingredients = entry
+                .recipe_ingredients
+                .iter()
+                .map(ContentKey::as_str)
+                .collect::<Vec<_>>()
+                .join(",");
+            rows.push(format!(
+                "ITEM|{}|{}|{}|{}|{}|{}",
+                entry.key.as_str(),
+                entry.texture_key.as_str(),
+                category_name,
+                entry.max_stack,
+                outputs,
+                ingredients
+            ));
+        }
+        rows
+    }
+
     /// Returns [x, y, z, yaw_degrees, pitch_degrees] from the authoritative session.
     pub fn player_pose(&self) -> [f32; 5] {
         let player = self.runtime.session().player_state();
@@ -2039,5 +2099,22 @@ mod tests {
         assert!((direction[0] + 1.0).abs() < 0.001);
         assert!(direction[1].abs() < 0.001);
         assert!(direction[2].abs() < 0.001);
+    }
+
+    #[test]
+    fn item_browser_page_is_bounded_filtered_and_uses_stable_content_keys() {
+        let session = NativeTerrainSession::new(31);
+        let rows = session.item_browser_page_rows("IRON", 1, 0, 1);
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0], "META|1|0|1");
+        assert!(rows[1].starts_with(
+            "ITEM|rustoria:iron_ore|rustoria:block_iron_ore|blocks|64|"
+        ));
+
+        let invalid_category = session.item_browser_page_rows("", 9, 0, 16);
+        assert_eq!(invalid_category, vec!["META|0|0|0"]);
+        let capped = session.item_browser_page_rows("", 0, 0, usize::MAX);
+        assert!(capped.len() <= rustoria_content_registry::ITEM_BROWSER_MAX_PAGE_SIZE + 1);
+        assert_eq!(capped[0], "META|23|0|128");
     }
 }
