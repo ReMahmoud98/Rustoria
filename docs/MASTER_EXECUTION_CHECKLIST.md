@@ -1352,7 +1352,7 @@ Renderer ownership details: `docs/RENDERER_OWNERSHIP.md`.
 - [x] Added atomic stamp_village_plan_chunk; it preflights only the requested resident chunk, rolls back edits on failure, accepts already-matching blocks, and does not require neighboring chunks to be loaded.
 - [x] Extended villager persistence to RVIL v3 with a bounded, deterministic 32-region ledger. Each region stores a 64-bit chunk-completion mask and population activation flag; region coordinates are range-checked, and RVIL v1/v2 remain readable.
 - [x] GameSession now stamps a single chunk transactionally and records its completion only after the edit succeeds. Population activation is rejected until all 64 chunk bits are complete, and duplicate activation remains blocked after save/restore.
-- [ ] Automatic terrain-runtime scheduling, biome-specific structure materials, and in-world acceptance remain pending. The current ledger persists per-chunk stamp completion and population activation, but the streaming runtime does not yet drive it automatically.
+- [ ] Multi-region background scheduling when the player leaves a region, retry/rejection persistence for obstructed sites, biome-specific structure materials, and in-world acceptance remain pending. The current ledger persists per-chunk stamp completion and population activation, but the streaming runtime does not yet drive it automatically.
 
 
 ## Large-batch execution roadmap — 2026-12-10
@@ -1365,7 +1365,7 @@ This is the ordered implementation plan for the remaining base-game work. Existi
 - [x] Reject unsuitable high-relief sites before producing a plan.
 - [x] Generate stable per-chunk edit batches and stamp a single resident chunk transactionally.
 - [x] Persist generated-region population identities and prevent duplicate villager spawning after restore.
-- [ ] Add a terrain-runtime region scheduler with bounded work per tick and no requirement to keep all 64 region chunks resident.
+- [x] Add an owner-thread native-session scheduler that processes at most two already-resident village chunks per gameplay frame without forcing all 64 chunks into memory.
 - [x] Persist a 64-bit per-region chunk-completion mask and gate population activation until all 64 chunk stamps are committed.
 - [ ] Replace placeholder block shells with registered biome-specific houses, farms, roads, landmarks, interiors, and workstation blocks.
 - [ ] Add site collision, water, protected-area, and neighboring-structure spacing checks.
