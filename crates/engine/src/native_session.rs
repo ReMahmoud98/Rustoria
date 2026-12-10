@@ -959,7 +959,7 @@ impl NativeTerrainSession {
                 &plan,
                 position,
             ) {
-                Ok(report) => {
+                Ok(_) => {
                     progress_changed = true;
                     stamped_this_frame += 1;
                 }
