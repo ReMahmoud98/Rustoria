@@ -2754,7 +2754,7 @@ mod tests {
                 ProjectileFireRequest {
                     ammunition: ammunition.clone(),
                     projectile: ContentKey::new("rustoria:arrow").unwrap(),
-                    position: Vec3::new(-1.0, 2.0, 3.0),
+                    position: Vec3::new(1.5, -1.0, 2.5),
                     velocity: Vec3::new(0.0, 0.0, 8.0),
                     owner: None,
                 },
