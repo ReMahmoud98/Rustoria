@@ -420,7 +420,7 @@ pub fn village_plan_chunk_edits(
     let gather_x = plan.origin_x + 64;
     let gather_z = plan.origin_z + 64;
 
-    // Dirt paths connect the central square to each house before building floors
+    // Biome-colored paths connect the central square to each house before floors
     // and the landmark are added on top.
     for building in &plan.buildings {
         let center_x = building.origin_x + i64::from(building.width) / 2;
