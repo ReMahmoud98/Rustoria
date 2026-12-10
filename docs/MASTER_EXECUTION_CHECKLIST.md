@@ -2069,3 +2069,13 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 
 - [x] Added a registry-backed regression test for the two-successful-spawns-per-batch limit and aligned the day/night phase with daylight at simulation tick zero.
 - [ ] Full CI validation for the current main head remains pending.
+
+
+## Lighting foundation — packed storage primitives
+
+- [x] Added `crates/world/src/lighting.rs`: 4-bit packed channel with bounded access, coordinate indexing, exact-size decoding, and independent sky/block channels.
+- [x] Exported the lighting primitives from `rustoria-world`; no mandatory per-chunk allocation or save-format change was introduced.
+- [x] Added six regression tests for packing, bounds, mapping, fill/restore, channel separation, and memory size.
+- [x] Confirmed previous CI run [48603248016](https://github.com/ReMahmoud98/Rustoria/actions/runs/48603248016) completed with conclusion success: Rust test job, Android JVM tests, and ARMv7/x86_64 ABI/JNI checks passed; smoke APK was skipped.
+- [ ] Full lighting propagation, Chunk ownership/revisions, both chunk codecs, chunk-boundary invalidation, old-world migration, and underground spawn integration remain open.
+- [ ] Run full CI on the lighting-foundation commits before marking this increment validated.
