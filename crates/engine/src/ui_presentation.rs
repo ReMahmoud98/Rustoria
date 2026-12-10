@@ -75,13 +75,13 @@ pub const HUD_STYLE_METRICS: [i32; 24] = [
     0xFFB9C7D8_u32 as i32, // status label
     0xFFEAF0F7_u32 as i32, // item row
     0xF2FFFFFF_u32 as i32, // crosshair
-    10,                      // small text
-    11,                      // body text
-    12,                      // button text
-    14,                      // section text
-    15,                      // title text
-    16,                      // pause title text
-    24,                      // crosshair text
+    10,                    // small text
+    11,                    // body text
+    12,                    // button text
+    14,                    // section text
+    15,                    // title text
+    16,                    // pause title text
+    24,                    // crosshair text
 ];
 
 /// Rust-owned two-tap inventory selection policy. Android only forwards slot taps.
