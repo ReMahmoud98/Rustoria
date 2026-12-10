@@ -1025,7 +1025,6 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int nativeInventorySelectionSlot(long handle);
     private static native int nativeTapCraftingSlot(long handle, int gridSlot);
     private static native int nativeCraftingSelectionSlot(long handle);
-    private static native String nativeVillagerInteractionRow(long handle, long entityId);
     private static native int nativeInteractVillager(long handle, long entityId, int actionId, int tradeAvailable);
     private static native String nativeVillagerInteractionRow(long handle, long entityId);
     private static native int[] nativeVillagerModelRenderLimits();
