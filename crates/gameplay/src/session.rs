@@ -2838,4 +2838,46 @@ mod tests {
             before
         );
     }
+    #[test]
+    fn game_session_stamps_village_chunks_and_activates_population_only_after_completion() {
+        let registry = rustoria_content_registry::villages::base_game_village_registry();
+        let terrain = rustoria_world::TerrainGenerator::with_config(
+            0xBEEF,
+            rustoria_world::TerrainConfig {
+                base_height: 64,
+                amplitude: 0,
+                cell_size: 24,
+            },
+        )
+        .unwrap();
+        let plan = crate::structure_placement::plan_village_region_from_terrain(
+            &registry,
+            &terrain,
+            0,
+            0,
+        )
+        .unwrap();
+        let positions = crate::structure_placement::village_plan_chunk_positions(&plan).unwrap();
+        let mut world = World::new();
+        for position in &positions {
+            world.insert_chunk(Chunk::new(*position));
+        }
+        let mut session = GameSession::new(World::new(), Vec3::default());
+        assert_eq!(
+            session.spawn_village_population(&registry, &plan),
+            Err(VillagerRuntimeError::VillageRegionIncomplete)
+        );
+        for position in positions {
+            session
+                .stamp_village_chunk_in_world(&mut world, &plan, position)
+                .unwrap();
+        }
+        let ids = session.spawn_village_population(&registry, &plan).unwrap();
+        assert_eq!(ids.len(), plan.villagers.len());
+        assert_eq!(
+            session.spawn_village_population(&registry, &plan),
+            Err(VillagerRuntimeError::AlreadyRegistered)
+        );
+    }
+
 }
