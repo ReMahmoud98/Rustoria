@@ -625,7 +625,7 @@ mod catalogue_tests {
         assert_eq!(content.villages.village_count(), 5);
         assert_eq!(content.villages.profession_count(), 13);
         assert_eq!(content.villages.appearances().len(), 21);
-        assert_eq!(content.adventure.structure_count(), 8);
+        assert_eq!(content.adventure.structure_count(), 12);
         assert_eq!(content.adventure.boss_count(), 4);
         assert_eq!(content.adventure.monster_encounter_count(), 8);
         assert_eq!(content.item_browser.len(), content.items.item_count());
