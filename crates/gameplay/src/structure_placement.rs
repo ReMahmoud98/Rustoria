@@ -672,9 +672,51 @@ pub struct StructureStampReport {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum BuiltinStructureTemplate {
+    AbandonedCamp,
+    ShallowMine,
+    RuinedTower,
+    DesertTemple,
+    AncientCrypt,
+    MountainFortress,
+    ObsidianKeep,
+    EndSanctum,
+}
+
+impl BuiltinStructureTemplate {
+    fn from_key(key: &ContentKey) -> Option<Self> {
+        match key.as_str() {
+            "rustoria:abandoned_camp" => Some(Self::AbandonedCamp),
+            "rustoria:shallow_mine" => Some(Self::ShallowMine),
+            "rustoria:ruined_tower" => Some(Self::RuinedTower),
+            "rustoria:desert_temple" => Some(Self::DesertTemple),
+            "rustoria:ancient_crypt" => Some(Self::AncientCrypt),
+            "rustoria:mountain_fortress" => Some(Self::MountainFortress),
+            "rustoria:obsidian_keep" => Some(Self::ObsidianKeep),
+            "rustoria:end_sanctum" => Some(Self::EndSanctum),
+            _ => None,
+        }
+    }
+
+    const fn materials(self) -> (Block, Block) {
+        match self {
+            Self::AbandonedCamp => (Block::OAK_LOG, Block::STONE),
+            Self::DesertTemple => (Block::SAND, Block::STONE),
+            Self::ShallowMine
+            | Self::RuinedTower
+            | Self::AncientCrypt
+            | Self::MountainFortress
+            | Self::ObsidianKeep
+            | Self::EndSanctum => (Block::STONE, Block::OAK_LOG),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StructureStampError {
     CoordinateOutOfRange,
     VerticalOutOfRange,
+    UnknownTemplate,
     MissingChunk { x: i32, z: i32 },
     WorldEdit(GameplayWorldEditError),
 }
@@ -688,6 +730,11 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
     world: &mut W,
     placement: &StructurePlacement,
 ) -> Result<StructureStampReport, StructureStampError> {
+    let template = BuiltinStructureTemplate::from_key(&placement.structure_key)
+        .ok_or(StructureStampError::UnknownTemplate)?;
+    if placement.rotation_quarters > 3 {
+        return Err(StructureStampError::CoordinateOutOfRange);
+    }
     let origin_x =
         i32::try_from(placement.origin_x).map_err(|_| StructureStampError::CoordinateOutOfRange)?;
     let origin_z =
@@ -705,12 +752,7 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
     if roof_y as usize >= CHUNK_HEIGHT {
         return Err(StructureStampError::VerticalOutOfRange);
     }
-    let wall = if placement.structure_key.as_str().contains("desert") {
-        Block::SAND
-    } else {
-        Block::STONE
-    };
-    let trim = Block::LOG;
+    let (wall, trim) = template.materials();
     let mut edits = BTreeMap::<(i32, u16, i32), Block>::new();
     for dx in 0..width {
         for dz in 0..depth {
@@ -728,7 +770,13 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
                         .checked_add(dy)
                         .ok_or(StructureStampError::VerticalOutOfRange)?;
                     let is_corner = (dx == 0 || dx + 1 == width) && (dz == 0 || dz + 1 == depth);
-                    let is_door = dz == 0 && dx == width / 2 && (dy == 1 || dy == 2);
+                    let is_doorway = match placement.rotation_quarters {
+                        0 => dz == 0 && dx == width / 2,
+                        1 => dx + 1 == width && dz == depth / 2,
+                        2 => dz + 1 == depth && dx == width / 2,
+                        _ => dx == 0 && dz == depth / 2,
+                    };
+                    let is_door = is_doorway && (dy == 1 || dy == 2);
                     let is_window = (2..=3).contains(&dy)
                         && ((dx == 0 || dx + 1 == width) && dz % 4 == 2
                             || (dz == 0 || dz + 1 == depth) && dx % 4 == 2);
@@ -745,26 +793,177 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
         }
     }
     // A small raised central roof ridge distinguishes the silhouette.
-    let ridge_x = origin_x
-        .checked_add(i32::from(width / 2))
-        .ok_or(StructureStampError::CoordinateOutOfRange)?;
-    for dz in 1..depth - 1 {
-        let z = origin_z
-            .checked_add(i32::from(dz))
+    let ridge_y = roof_y
+        .checked_add(1)
+        .ok_or(StructureStampError::VerticalOutOfRange)?;
+    if placement.rotation_quarters % 2 == 0 {
+        let ridge_x = origin_x
+            .checked_add(i32::from(width / 2))
             .ok_or(StructureStampError::CoordinateOutOfRange)?;
-        edits.insert(
-            (
-                ridge_x,
-                roof_y
-                    .checked_add(1)
-                    .ok_or(StructureStampError::VerticalOutOfRange)?,
-                z,
-            ),
-            trim,
-        );
+        for dz in 1..depth - 1 {
+            let z = origin_z
+                .checked_add(i32::from(dz))
+                .ok_or(StructureStampError::CoordinateOutOfRange)?;
+            edits.insert((ridge_x, ridge_y, z), trim);
+        }
+    } else {
+        let ridge_z = origin_z
+            .checked_add(i32::from(depth / 2))
+            .ok_or(StructureStampError::CoordinateOutOfRange)?;
+        for dx in 1..width - 1 {
+            let x = origin_x
+                .checked_add(i32::from(dx))
+                .ok_or(StructureStampError::CoordinateOutOfRange)?;
+            edits.insert((x, ridge_y, ridge_z), trim);
+        }
     }
-    let top_y = roof_y + 1;
-    if top_y as usize >= CHUNK_HEIGHT {
+    let mut stamped_height = height + 1;
+    let center_x = width / 2;
+    let center_z = depth / 2;
+    match template {
+        BuiltinStructureTemplate::AbandonedCamp => {
+            for dx in [center_x.saturating_sub(2), center_x + 2] {
+                for dz in [center_z.saturating_sub(2), center_z + 2] {
+                    push_structure_column(
+                        &mut edits, origin_x, origin_z, width, depth, dx, dz, base_y + 1, 3,
+                        Block::OAK_LOG,
+                    )?;
+                }
+            }
+            for (dx, dz) in [(0, 0), (1, 0), (0, 1), (-1, 0), (0, -1)] {
+                let x = i32::from(center_x) + dx;
+                let z = i32::from(center_z) + dz;
+                if x >= 0 && z >= 0 {
+                    push_structure_edit(
+                        &mut edits, origin_x, origin_z, width, depth, x as u16, base_y + 1,
+                        z as u16, Block::STONE,
+                    )?;
+                }
+            }
+        }
+        BuiltinStructureTemplate::ShallowMine => {
+            let along_x = placement.rotation_quarters % 2 == 1;
+            let span = if along_x { width } else { depth };
+            for offset in (2..span.saturating_sub(2)).step_by(4) {
+                if along_x {
+                    for dz in [center_z.saturating_sub(2), center_z + 2] {
+                        push_structure_column(
+                            &mut edits, origin_x, origin_z, width, depth, offset, dz,
+                            base_y + 1, 3, Block::OAK_LOG,
+                        )?;
+                    }
+                    for dx in offset.saturating_sub(1)..=(offset + 1).min(width - 1) {
+                        push_structure_edit(
+                            &mut edits, origin_x, origin_z, width, depth, dx, base_y + 3,
+                            center_z, Block::OAK_LOG,
+                        )?;
+                    }
+                } else {
+                    for dx in [center_x.saturating_sub(2), center_x + 2] {
+                        push_structure_column(
+                            &mut edits, origin_x, origin_z, width, depth, dx, offset,
+                            base_y + 1, 3, Block::OAK_LOG,
+                        )?;
+                    }
+                    for dz in offset.saturating_sub(1)..=(offset + 1).min(depth - 1) {
+                        push_structure_edit(
+                            &mut edits, origin_x, origin_z, width, depth, center_x, base_y + 3,
+                            dz, Block::OAK_LOG,
+                        )?;
+                    }
+                }
+            }
+        }
+        BuiltinStructureTemplate::RuinedTower => {
+            push_structure_column(
+                &mut edits, origin_x, origin_z, width, depth, center_x, center_z,
+                base_y + 1, height + 2, Block::OAK_LOG,
+            )?;
+            stamped_height = stamped_height.max(height + 3);
+            for (dx, dz) in [(1, 1), (width - 2, 1), (1, depth - 2), (width - 2, depth - 2)] {
+                push_structure_column(
+                    &mut edits, origin_x, origin_z, width, depth, dx, dz,
+                    base_y + 1, 3, trim,
+                )?;
+            }
+        }
+        BuiltinStructureTemplate::DesertTemple => {
+            for dx in center_x.saturating_sub(1)..=(center_x + 1).min(width - 1) {
+                for dz in center_z.saturating_sub(1)..=(center_z + 1).min(depth - 1) {
+                    push_structure_edit(
+                        &mut edits, origin_x, origin_z, width, depth, dx, base_y + 1,
+                        dz, Block::STONE,
+                    )?;
+                }
+            }
+            push_structure_column(
+                &mut edits, origin_x, origin_z, width, depth, center_x, center_z,
+                base_y + 2, 3, trim,
+            )?;
+        }
+        BuiltinStructureTemplate::AncientCrypt => {
+            for dx in center_x.saturating_sub(1)..=(center_x + 1).min(width - 1) {
+                for dz in center_z.saturating_sub(1)..=center_z.min(depth - 1) {
+                    push_structure_edit(
+                        &mut edits, origin_x, origin_z, width, depth, dx, base_y + 1,
+                        dz, Block::OAK_LOG,
+                    )?;
+                    push_structure_edit(
+                        &mut edits, origin_x, origin_z, width, depth, dx, base_y + 2,
+                        dz, Block::STONE,
+                    )?;
+                }
+            }
+            for (dx, dz) in [(2, 2), (width - 3, 2), (2, depth - 3), (width - 3, depth - 3)] {
+                push_structure_column(
+                    &mut edits, origin_x, origin_z, width, depth, dx, dz,
+                    base_y + 1, 3, trim,
+                )?;
+            }
+        }
+        BuiltinStructureTemplate::MountainFortress => {
+            for (dx, dz) in [(1, 1), (width - 2, 1), (1, depth - 2), (width - 2, depth - 2)] {
+                push_structure_column(
+                    &mut edits, origin_x, origin_z, width, depth, dx, dz,
+                    base_y + 1, height + 2, trim,
+                )?;
+            }
+            stamped_height = stamped_height.max(height + 3);
+        }
+        BuiltinStructureTemplate::ObsidianKeep => {
+            for (dx, dz) in [(2, center_z), (width - 3, center_z), (center_x, 2), (center_x, depth - 3)] {
+                push_structure_column(
+                    &mut edits, origin_x, origin_z, width, depth, dx, dz,
+                    base_y + 1, height, Block::STONE,
+                )?;
+            }
+            for dx in center_x.saturating_sub(1)..=(center_x + 1).min(width - 1) {
+                for dz in center_z.saturating_sub(1)..=(center_z + 1).min(depth - 1) {
+                    push_structure_edit(
+                        &mut edits, origin_x, origin_z, width, depth, dx, base_y + 1,
+                        dz, Block::OAK_LOG,
+                    )?;
+                }
+            }
+        }
+        BuiltinStructureTemplate::EndSanctum => {
+            for (dx, dz) in [(2, 2), (width - 3, 2), (2, depth - 3), (width - 3, depth - 3)] {
+                push_structure_column(
+                    &mut edits, origin_x, origin_z, width, depth, dx, dz,
+                    base_y + 1, height + 3, Block::OAK_LOG,
+                )?;
+            }
+            stamped_height = stamped_height.max(height + 4);
+            push_structure_column(
+                &mut edits, origin_x, origin_z, width, depth, center_x, center_z,
+                base_y + 1, 3, Block::STONE,
+            )?;
+        }
+    }
+    let top_y = base_y
+        .checked_add(stamped_height)
+        .ok_or(StructureStampError::VerticalOutOfRange)?;
+    if top_y as usize >= CHUNK_HEIGHT || edits.len() > 50_000 {
         return Err(StructureStampError::VerticalOutOfRange);
     }
     for &(x, y, z) in edits.keys() {
@@ -782,14 +981,125 @@ pub fn stamp_structure<W: GameplayWorldAccess>(
     Ok(StructureStampReport {
         blocks_written,
         footprint: [width, depth],
-        height: height + 1,
+        height: stamped_height,
     })
+}
+
+fn push_structure_edit(
+    edits: &mut BTreeMap<(i32, u16, i32), Block>,
+    origin_x: i32,
+    origin_z: i32,
+    width: u16,
+    depth: u16,
+    local_x: u16,
+    y: u16,
+    local_z: u16,
+    block: Block,
+) -> Result<(), StructureStampError> {
+    if local_x >= width || local_z >= depth || y as usize >= CHUNK_HEIGHT {
+        return Err(StructureStampError::VerticalOutOfRange);
+    }
+    let x = origin_x
+        .checked_add(i32::from(local_x))
+        .ok_or(StructureStampError::CoordinateOutOfRange)?;
+    let z = origin_z
+        .checked_add(i32::from(local_z))
+        .ok_or(StructureStampError::CoordinateOutOfRange)?;
+    edits.insert((x, y, z), block);
+    Ok(())
+}
+
+fn push_structure_column(
+    edits: &mut BTreeMap<(i32, u16, i32), Block>,
+    origin_x: i32,
+    origin_z: i32,
+    width: u16,
+    depth: u16,
+    local_x: u16,
+    local_z: u16,
+    start_y: u16,
+    height: u16,
+    block: Block,
+) -> Result<(), StructureStampError> {
+    for offset in 0..height {
+        let y = start_y
+            .checked_add(offset)
+            .ok_or(StructureStampError::VerticalOutOfRange)?;
+        push_structure_edit(
+            edits, origin_x, origin_z, width, depth, local_x, y, local_z, block,
+        )?;
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod village_plan_tests {
     use super::*;
     use rustoria_content_registry::villages::base_game_village_registry;
+
+    #[test]
+    fn built_in_structure_templates_stamp_distinct_shells_and_authored_features() {
+        let cases = [
+            ("abandoned_camp", Block::OAK_LOG),
+            ("shallow_mine", Block::STONE),
+            ("ruined_tower", Block::STONE),
+            ("desert_temple", Block::SAND),
+            ("ancient_crypt", Block::STONE),
+            ("mountain_fortress", Block::STONE),
+            ("obsidian_keep", Block::STONE),
+            ("end_sanctum", Block::STONE),
+        ];
+        for (index, (name, expected_wall)) in cases.into_iter().enumerate() {
+            let mut world = world_with_village_chunks();
+            let placement = StructurePlacement {
+                structure_key: ContentKey::new(format!("rustoria:{name}")).unwrap(),
+                origin_x: 4,
+                origin_z: 4,
+                ground_y: 65,
+                width: 9,
+                depth: 9,
+                rotation_quarters: (index % 4) as u8,
+                region_x: 0,
+                region_z: 0,
+            };
+            let report = stamp_structure(&mut world, &placement).unwrap();
+            assert!(report.blocks_written > 9 * 9);
+            assert_eq!(world.world().get_block(4, 65, 4), Some(expected_wall));
+            assert!(report.height >= 6);
+        }
+    }
+
+    #[test]
+    fn structure_entry_door_follows_planned_rotation() {
+        for rotation in 0..4 {
+            let mut world = world_with_village_chunks();
+            let placement = StructurePlacement {
+                structure_key: ContentKey::new("rustoria:abandoned_camp").unwrap(),
+                origin_x: 4,
+                origin_z: 4,
+                ground_y: 65,
+                width: 9,
+                depth: 9,
+                rotation_quarters: rotation,
+                region_x: 0,
+                region_z: 0,
+            };
+            let doors = [
+                (8, 4),
+                (12, 8),
+                (8, 12),
+                (4, 8),
+            ];
+            for (x, z) in doors {
+                world.edit_block(x, 66, z, Block::STONE).unwrap();
+                world.edit_block(x, 67, z, Block::STONE).unwrap();
+            }
+            stamp_structure(&mut world, &placement).unwrap();
+            let (door_x, door_z) = doors[usize::from(rotation)];
+            assert_eq!(world.world().get_block(door_x, 66, door_z), Some(Block::AIR));
+            assert_eq!(world.world().get_block(door_x, 67, door_z), Some(Block::AIR));
+        }
+    }
 
     #[test]
     fn terrain_aware_village_planning_uses_saved_biome_and_stable_surface_height() {
