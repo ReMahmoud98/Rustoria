@@ -9,7 +9,10 @@ use rustoria_content_registry::{ContentKey, EntityRegistry, ProjectileDefinition
 use rustoria_world::{World, CHUNK_HEIGHT};
 
 pub const MAX_LIVE_PROJECTILES: usize = 128;
-pub const MAX_PROJECTILE_SAVE_BYTES: usize = 16 + MAX_LIVE_PROJECTILES * (8 + 1 + rustoria_content_registry::MAX_CONTENT_KEY_LENGTH + 24 + 9 + 2) + 4;
+pub const MAX_PROJECTILE_SAVE_BYTES: usize = 16
+    + MAX_LIVE_PROJECTILES
+        * (8 + 1 + rustoria_content_registry::MAX_CONTENT_KEY_LENGTH + 24 + 9 + 2)
+    + 4;
 const PROJECTILE_STEP_SECONDS: f32 = 0.05;
 const MAX_PROJECTILE_CATCH_UP_SECONDS: f32 = 0.25;
 const MAX_SWEEP_STEPS: usize = 32;
