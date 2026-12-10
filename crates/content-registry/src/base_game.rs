@@ -281,7 +281,9 @@ mod tests {
             assert!(content.items.item(&item_key).is_some());
             assert!(content.entities.projectile(&projectile_key).is_some());
         }
-        assert!(base_game_projectile_for_item(&ContentKey::new("rustoria:stick").unwrap()).is_none());
+        assert!(
+            base_game_projectile_for_item(&ContentKey::new("rustoria:stick").unwrap()).is_none()
+        );
     }
 
     #[test]
