@@ -43,6 +43,10 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         ("leaves", "block_leaves"),
         ("coal_ore", "block_coal_ore"),
         ("iron_ore", "block_iron_ore"),
+        ("copper_ore", "block_copper_ore"),
+        ("raw_copper", "block_copper_ore"),
+        ("gold_ore", "block_gold_ore"),
+        ("raw_gold", "block_gold_ore"),
         ("spruce_log", "block_spruce_log_side"),
         ("spruce_leaves", "block_spruce_leaves"),
         ("acacia_log", "block_acacia_log_side"),
@@ -77,6 +81,8 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
                         | "stick"
                         | "raw_coal"
                         | "raw_iron"
+                        | "raw_copper"
+                        | "raw_gold"
                         | "apple"
                         | "bread"
                         | "arrow"
@@ -207,6 +213,8 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
     })?;
     registry.register_block_drop(key("coal_ore"), key("raw_coal"))?;
     registry.register_block_drop(key("iron_ore"), key("raw_iron"))?;
+    registry.register_block_drop(key("copper_ore"), key("raw_copper"))?;
+    registry.register_block_drop(key("gold_ore"), key("raw_gold"))?;
     registry.register_block_drop(key("spruce_log"), key("spruce_log"))?;
     registry.register_block_drop(key("acacia_log"), key("acacia_log"))?;
     registry.register_block_drop(key("spruce_leaves"), key("spruce_leaves"))?;
@@ -366,7 +374,7 @@ mod tests {
     fn base_game_items_and_recipes_are_registered_deterministically() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
-        assert_eq!(registry.item_count(), 30);
+        assert_eq!(registry.item_count(), 34);
         assert_eq!(registry.recipe_count(), 7);
         assert!(registry.recipe(&key("recipe_planks_from_log")).is_some());
         assert!(registry.recipe(&key("recipe_sticks_from_planks")).is_some());
@@ -693,10 +701,10 @@ mod catalogue_tests {
         assert_eq!(content.adventure.boss_count(), 4);
         assert_eq!(content.adventure.monster_encounter_count(), 8);
         assert_eq!(content.item_browser.len(), content.items.item_count());
-        assert_eq!(content.blocks.len(), 14);
-        assert_eq!(content.materials.texture_count(), 30);
-        assert_eq!(content.materials.material_count(), 13);
-        assert_eq!(content.items.item_count(), 30);
+        assert_eq!(content.blocks.len(), 16);
+        assert_eq!(content.materials.texture_count(), 32);
+        assert_eq!(content.materials.material_count(), 15);
+        assert_eq!(content.items.item_count(), 34);
         assert_eq!(content.items.recipe_count(), 7);
         for (_, item) in content.items.items() {
             assert!(content.materials.atlas_region(&item.texture_key).is_some());
@@ -705,7 +713,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 14;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 15;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
