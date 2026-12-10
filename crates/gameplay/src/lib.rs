@@ -216,7 +216,12 @@ pub fn tick_player(
         right.z * strafe + forward.z * input.forward.clamp(-1.0, 1.0),
     )
     .normalized();
-    let in_water = intersects_water(world, player.position.x, player.position.y, player.position.z);
+    let in_water = intersects_water(
+        world,
+        player.position.x,
+        player.position.y,
+        player.position.z,
+    );
     let speed = if in_water { 2.2 } else { 4.3 };
     player.velocity.x = movement.x * speed;
     player.velocity.z = movement.z * speed;
@@ -229,8 +234,8 @@ pub fn tick_player(
             report.jumped = true;
         } else {
             // Water buoyancy offsets most gravity; drag damps vertical momentum.
-            player.velocity.y = (player.velocity.y - GRAVITY * dt * 0.22 + 2.2 * dt)
-                .clamp(-3.5, 2.5);
+            player.velocity.y =
+                (player.velocity.y - GRAVITY * dt * 0.22 + 2.2 * dt).clamp(-3.5, 2.5);
             player.velocity.y *= 0.94;
         }
     } else {
@@ -676,14 +681,8 @@ mod tests {
         }
         let mut player = PlayerState::spawn(Vec3::new(2.5, 2.0, 2.5));
         player.velocity.y = -4.0;
-        tick_player(
-            &mut player,
-            PlayerInput::default(),
-            &world,
-            1.0 / 60.0,
-        );
+        tick_player(&mut player, PlayerInput::default(), &world, 1.0 / 60.0);
         assert!(player.velocity.y > -4.0);
         assert!(player.position.y > 1.9);
     }
-
 }
