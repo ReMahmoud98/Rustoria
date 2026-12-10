@@ -11,7 +11,8 @@ pub const PREVIOUS_TERRAIN_ALGORITHM_VERSION: u16 = 2;
 pub const THIRD_TERRAIN_ALGORITHM_VERSION: u16 = 3;
 pub const FOURTH_TERRAIN_ALGORITHM_VERSION: u16 = 4;
 pub const FIFTH_TERRAIN_ALGORITHM_VERSION: u16 = 5;
-pub const TERRAIN_ALGORITHM_VERSION: u16 = 6;
+pub const SIXTH_TERRAIN_ALGORITHM_VERSION: u16 = 6;
+pub const TERRAIN_ALGORITHM_VERSION: u16 = 7;
 
 /// Broad deterministic surface biome classification.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -60,7 +61,8 @@ pub enum TerrainGenerationError {
 /// Versions 1–3 preserve the historical grass/dirt/stone and oak-tree layout.
 /// Version 4 adds deterministic biomes, bedrock, caves, ores, and tree density.
 /// Version 5 expands underground chambers into larger, overlapping cave systems.
-/// Version 6 adds Savanna/Taiga regions and species-specific spruce/acacia trees while preserving v1–v5 saves.
+/// Version 6 adds Savanna/Taiga regions while preserving v1–v5 saves.
+/// Version 7 adds spruce/acacia trees and expanded ore deposits.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainGenerator {
     seed: u64,
@@ -131,7 +133,7 @@ impl TerrainGenerator {
         if self.algorithm_version < FOURTH_TERRAIN_ALGORITHM_VERSION {
             return TerrainBiome::Plains;
         }
-        if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+        if self.algorithm_version >= SIXTH_TERRAIN_ALGORITHM_VERSION {
             return biome_from_hash_v6(self.biome_hash_at_v5(world_x, world_z));
         }
         if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
@@ -278,7 +280,9 @@ impl TerrainGenerator {
                                 Block::AIR
                             } else {
                                 let ore =
-                                    if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
+                                    if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                                        self.ore_at_v7(world_x, y, world_z)
+                                    } else if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
                                         self.ore_at_v5(world_x, y, world_z)
                                     } else {
                                         self.ore_at(world_x, y, world_z)
@@ -489,6 +493,58 @@ impl TerrainGenerator {
         } else {
             Block::COAL_ORE
         })
+    }
+
+    /// Adds copper and gold deposits for terrain algorithm v7, retaining the
+    /// v5 coal/iron distribution as a deterministic fallback.
+    fn ore_at_v7(&self, world_x: i32, y: usize, world_z: i32) -> Option<Block> {
+        if (6..=16).contains(&y) {
+            let cell_x = world_x.div_euclid(7);
+            let cell_y = (y as i32).div_euclid(4);
+            let cell_z = world_z.div_euclid(7);
+            let hash = splitmix64(
+                self.seed
+                    ^ (cell_x as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93)
+                    ^ (cell_y as u64).wrapping_mul(0xA5A3_564E_27F8_862B)
+                    ^ (cell_z as u64).wrapping_mul(0x94D0_49BB_1331_11EB)
+                    ^ 0x601D_2026_0007,
+            );
+            if hash % 31 == 0 {
+                let center_x = i64::from(cell_x) * 7 + 1 + ((hash >> 8) % 5) as i64;
+                let center_y = i64::from(cell_y) * 4 + 1 + ((hash >> 16) % 2) as i64;
+                let center_z = i64::from(cell_z) * 7 + 1 + ((hash >> 24) % 5) as i64;
+                let dx = i64::from(world_x) - center_x;
+                let dy = y as i64 - center_y;
+                let dz = i64::from(world_z) - center_z;
+                if dx * dx + dy * dy + dz * dz <= 2 {
+                    return Some(Block::GOLD_ORE);
+                }
+            }
+        }
+        if (10..=34).contains(&y) {
+            let cell_x = world_x.div_euclid(8);
+            let cell_y = (y as i32).div_euclid(5);
+            let cell_z = world_z.div_euclid(8);
+            let hash = splitmix64(
+                self.seed
+                    ^ (cell_x as u64).wrapping_mul(0x9E37_79B1_85EB_CA87)
+                    ^ (cell_y as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
+                    ^ (cell_z as u64).wrapping_mul(0x1656_67B1_9E37_79F9)
+                    ^ 0xC099_E220_2600_0007,
+            );
+            if hash % 19 == 0 {
+                let center_x = i64::from(cell_x) * 8 + 2 + ((hash >> 8) % 4) as i64;
+                let center_y = i64::from(cell_y) * 5 + 1 + ((hash >> 16) % 3) as i64;
+                let center_z = i64::from(cell_z) * 8 + 2 + ((hash >> 24) % 4) as i64;
+                let dx = i64::from(world_x) - center_x;
+                let dy = y as i64 - center_y;
+                let dz = i64::from(world_z) - center_z;
+                if dx * dx + dy * dy + dz * dz <= 4 {
+                    return Some(Block::COPPER_ORE);
+                }
+            }
+        }
+        self.ore_at_v5(world_x, y, world_z)
     }
 
     /// Places deterministic tree structures for the current modern algorithm.
