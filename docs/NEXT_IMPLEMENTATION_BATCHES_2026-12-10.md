@@ -127,4 +127,5 @@ Start Batch A. The current mainline has deterministic structure planning and 12 
 - [x] Connected NativeTerrainSession to terrain-derived structure plans with village-region precedence.
 - [x] Added resident-chunk-only scheduling, capped at two chunk stamps per gameplay frame. Missing chunks remain pending; no neighboring chunks are force-loaded.
 - [x] Added obstruction preflight for foundation, walls, roof, windows, doorways, and interior clearance. Player-built blocks are preserved; a blocked region is rejected and recorded.
-- [ ] Final consolidated CI for the current mainline head is still pending. APK packaging, emulator GLES execution, and physical-device acceptance remain separate gates.
+- [x] Consolidated CI passed on main commit `7b2c6493b6484491cd5fd7ef4ce3a0d9a6e37ad5`: formatting, workspace check, Clippy, 685 Rust tests, Android JVM tests, ARMv7/x86_64 native ABI builds, and JNI/ELF checks all passed.
+- [ ] APK packaging was skipped by workflow policy. Emulator GLES execution and physical-device acceptance remain separate gates.
