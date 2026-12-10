@@ -1874,3 +1874,13 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added regression coverage for wolf pack retaliation, individual Enderman anger, actual retaliation damage, and safe reset of transient anger after save/restore.
 - [ ] Neutral target selection for hostile-vs-hostile combat, Enderman stare detection, wolf taming/owner defense, and boss-specific ability loops remain open.
 - [ ] Full CI validation for this increment is pending; no APK or device success is claimed.
+
+
+## Batch C increment — Enderman gaze detection
+
+- [x] Endermen now become provoked when the player directly looks at them within the registered gaze range.
+- [x] Gaze detection uses a bounded ray-to-entity test and samples intervening world blocks, so solid obstructions prevent stare-triggered anger.
+- [x] The existing neutral anger timer and retaliation behavior are reused; no duplicate combat state was introduced.
+- [x] Added clear-line-of-sight and blocked-line-of-sight regression tests.
+- [ ] Enderman teleport pursuit, block carrying, and full special combat behavior remain open.
+- [ ] Full CI validation for this increment is pending.

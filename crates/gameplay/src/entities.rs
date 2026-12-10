@@ -1275,6 +1275,11 @@ impl EntityManager {
                     report.removed = report.removed.saturating_add(1);
                     continue;
                 }
+                if entity.kind == EntityKind::Enderman
+                    && player_looks_at_entity(world, player, entity)
+                {
+                    entity.anger_timer = 20.0;
+                }
                 let damage = tick_entity(
                     entity,
                     world,
@@ -1295,6 +1300,49 @@ impl EntityManager {
         }
         report
     }
+}
+
+fn player_looks_at_entity(world: &World, player: PlayerState, entity: &Entity) -> bool {
+    let origin = player.eye_position();
+    let direction = player.look_direction();
+    let center = Vec3::new(
+        entity.position.x,
+        entity.position.y + entity.height * 0.5,
+        entity.position.z,
+    );
+    let offset = Vec3::new(
+        center.x - origin.x,
+        center.y - origin.y,
+        center.z - origin.z,
+    );
+    let projection = offset.x * direction.x + offset.y * direction.y + offset.z * direction.z;
+    if !projection.is_finite() || projection <= 0.0 || projection > 32.0 {
+        return false;
+    }
+    let perpendicular_squared = (offset.length_squared() - projection * projection).max(0.0);
+    if perpendicular_squared > (entity.width * 0.5 + 0.25).powi(2) {
+        return false;
+    }
+    let samples = (projection / 0.2).ceil() as usize;
+    for sample in 1..samples {
+        let distance = (sample as f32 * 0.2).min(projection - 0.05);
+        let point = Vec3::new(
+            origin.x + direction.x * distance,
+            origin.y + direction.y * distance,
+            origin.z + direction.z * distance,
+        );
+        let block_y = point.y.floor() as i32;
+        if block_y < 0 || block_y >= CHUNK_HEIGHT as i32 {
+            return false;
+        }
+        if world
+            .get_block(point.x.floor() as i32, block_y as usize, point.z.floor() as i32)
+            .map_or(true, |block| !block.is_air())
+        {
+            return false;
+        }
+    }
+    true
 }
 
 fn tick_entity(
@@ -1628,6 +1676,44 @@ mod tests {
         let saved = endermen.encode_save().unwrap();
         let restored = EntityManager::decode_save_with_registry(&saved, &registry).unwrap();
         assert!(!restored.is_entity_angry(first));
+    }
+
+    #[test]
+    fn enderman_stare_triggers_anger_only_with_clear_line_of_sight() {
+        let mut registry = EntityRegistry::new();
+        rustoria_content_registry::register_base_game_entities(&mut registry).unwrap();
+        let enderman_key = ContentKey::new("rustoria:enderman").unwrap();
+        let position = Vec3::new(8.0, 1.0, 12.0);
+        let mut looking_player = player();
+        looking_player.yaw = 0.0;
+
+        let mut visible = EntityManager::new(51);
+        let visible_id = visible
+            .spawn_registered(&registry, &enderman_key, position)
+            .unwrap();
+        visible.tick(&flat_world(), looking_player, Difficulty::Normal, ENTITY_STEP_SECONDS);
+        assert!(visible.is_entity_angry(visible_id));
+
+        let mut obstructed_world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        chunk.set(8, 2, 10, Block::STONE);
+        obstructed_world.insert_chunk(chunk);
+        let mut obstructed = EntityManager::new(52);
+        let obstructed_id = obstructed
+            .spawn_registered(&registry, &enderman_key, position)
+            .unwrap();
+        obstructed.tick(
+            &obstructed_world,
+            looking_player,
+            Difficulty::Normal,
+            ENTITY_STEP_SECONDS,
+        );
+        assert!(!obstructed.is_entity_angry(obstructed_id));
     }
 
     #[test]
