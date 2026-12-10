@@ -1620,6 +1620,53 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingS
     output.into_raw()
 }
 
+/// Returns one bounded page from the built-in Rust-owned item and recipe browser.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeItemBrowserPage<'local>(
+    mut env: JNIEnv<'local>,
+    _class: JClass<'local>,
+    handle: jni::sys::jlong,
+    query: JString<'local>,
+    category: jint,
+    offset: jint,
+    page_size: jint,
+) -> jobjectArray {
+    if query.is_null() {
+        return std::ptr::null_mut();
+    }
+    let Ok(query) = env.get_string(&query) else {
+        return std::ptr::null_mut();
+    };
+    let query = query.to_string_lossy().into_owned();
+    let Some(pointer) = native_session_ptr(handle) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return std::ptr::null_mut();
+    };
+    let category = u8::try_from(category).unwrap_or(u8::MAX);
+    let rows = session.item_browser_page_rows(
+        &query,
+        category,
+        usize::try_from(offset.max(0)).unwrap_or(0),
+        usize::try_from(page_size.max(1)).unwrap_or(1),
+    );
+    let Ok(output) = env.new_object_array(rows.len() as jint, "java/lang/String", JObject::null())
+    else {
+        return std::ptr::null_mut();
+    };
+    for (index, row) in rows.iter().enumerate() {
+        let Ok(value) = env.new_string(row) else {
+            return std::ptr::null_mut();
+        };
+        if env.set_object_array_element(&output, index as jint, value).is_err() {
+            return std::ptr::null_mut();
+        }
+    }
+    output.into_raw()
+}
+
 /// Splits half of an inventory stack into the first empty visible inventory slot.
 #[cfg(target_os = "android")]
 #[no_mangle]
