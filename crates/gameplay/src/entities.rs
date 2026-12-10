@@ -804,10 +804,7 @@ impl EntityManager {
                 | rustoria_content_registry::EntityClass::Boss
         );
         entity.attack_damage = definition.attack_damage;
-        entity.ai = registry
-            .ai_definition(key)
-            .copied()
-            .unwrap_or_default();
+        entity.ai = registry.ai_definition(key).copied().unwrap_or_default();
         Ok(id)
     }
 
@@ -867,9 +864,11 @@ impl EntityManager {
             if let Some(definition) = registry.entity(&key) {
                 entity.width = definition.width;
                 entity.height = definition.height;
-                entity.health = entity
-                    .health
-                    .min(definition.max_health.min(u16::from(entity.kind.max_health())) as u8);
+                entity.health = entity.health.min(
+                    definition
+                        .max_health
+                        .min(u16::from(entity.kind.max_health())) as u8,
+                );
                 entity.move_speed = definition.movement_speed * 5.0;
                 entity.hostile = matches!(
                     definition.class,
@@ -955,8 +954,8 @@ impl EntityManager {
         let definition = registry
             .entity(key)
             .ok_or(EntitySpawnError::UnknownArchetype)?;
-        let kind = EntityKind::from_content_key(key.as_str())
-            .ok_or(EntitySpawnError::UnknownArchetype)?;
+        let kind =
+            EntityKind::from_content_key(key.as_str()).ok_or(EntitySpawnError::UnknownArchetype)?;
         let ai = registry.ai_definition(key).copied().unwrap_or_default();
         if !chunk_loaded
             || self.entities.len() >= MAX_LIVE_ENTITIES
@@ -1408,9 +1407,7 @@ mod tests {
             natural_spawn_max_light: 7,
             natural_spawn_weight_permille: 1_000,
         };
-        registry
-            .register_ai_definition(zombie.clone(), ai)
-            .unwrap();
+        registry.register_ai_definition(zombie.clone(), ai).unwrap();
 
         let mut manager = EntityManager::new(99);
         let id = manager
@@ -1425,7 +1422,11 @@ mod tests {
             )
             .unwrap()
             .unwrap();
-        let entity = manager.entities.iter().find(|entity| entity.id == id).unwrap();
+        let entity = manager
+            .entities
+            .iter()
+            .find(|entity| entity.id == id)
+            .unwrap();
         assert_eq!(entity.ai, ai);
         assert_eq!(entity.width, 0.6);
         assert_eq!(entity.health, 20);
@@ -1490,7 +1491,11 @@ mod tests {
             )
             .unwrap()
             .unwrap();
-        let entity = manager.entities.iter().find(|entity| entity.id == id).unwrap();
+        let entity = manager
+            .entities
+            .iter()
+            .find(|entity| entity.id == id)
+            .unwrap();
         assert_eq!(entity.ai, ai);
         assert_eq!(entity.width, 0.6);
         assert_eq!(entity.health, 20);
