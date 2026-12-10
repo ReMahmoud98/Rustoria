@@ -395,7 +395,7 @@ impl GameSession {
                     *position,
                 )
             })
-            .take(budget.min(8))
+            .take(budget.min(crate::structure_placement::MAX_VILLAGE_PLAN_CHUNKS))
             .collect())
     }
 
