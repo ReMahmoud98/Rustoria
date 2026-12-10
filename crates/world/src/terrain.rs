@@ -270,7 +270,7 @@ impl TerrainGenerator {
                         } else if y == surface {
                             surface_block
                         } else if y >= surface.saturating_sub(3) {
-                            if biome == TerrainBiome::Desert {
+                            if biome == TerrainBiome::Desert || coastal_sand {
                                 Block::SAND
                             } else {
                                 Block::DIRT
@@ -285,7 +285,9 @@ impl TerrainGenerator {
                             if is_cave {
                                 Block::AIR
                             } else {
-                                let ore = if self.algorithm_version >= SEVENTH_TERRAIN_ALGORITHM_VERSION {
+                                let ore = if self.algorithm_version
+                                    >= SEVENTH_TERRAIN_ALGORITHM_VERSION
+                                {
                                     self.ore_at_v7(world_x, y, world_z)
                                 } else if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION
                                 {
@@ -647,7 +649,9 @@ impl TerrainGenerator {
                 }
 
                 let canopy_layers: &[(usize, i32)] = match tree_biome {
-                    TerrainBiome::Taiga if self.algorithm_version >= SEVENTH_TERRAIN_ALGORITHM_VERSION => {
+                    TerrainBiome::Taiga
+                        if self.algorithm_version >= SEVENTH_TERRAIN_ALGORITHM_VERSION =>
+                    {
                         &[
                             (tree_height - 3, 1),
                             (tree_height - 2, 2),
@@ -1306,13 +1310,17 @@ mod tests {
             0x5255_5354_4F52_4941,
             TerrainConfig::default(),
             SEVENTH_TERRAIN_ALGORITHM_VERSION,
-        ).unwrap();
+        )
+        .unwrap();
         let v8 = TerrainGenerator::new(0x5255_5354_4F52_4941);
         let mut found_water = false;
         let mut found_shore = false;
         for chunk_z in -4..=4 {
             for chunk_x in -4..=4 {
-                let position = ChunkPosition { x: chunk_x, z: chunk_z };
+                let position = ChunkPosition {
+                    x: chunk_x,
+                    z: chunk_z,
+                };
                 let chunk = v8.generate_chunk(position).unwrap();
                 let legacy = v7.generate_chunk(position).unwrap();
                 for z in 0..CHUNK_DEPTH {
@@ -1326,28 +1334,45 @@ mod tests {
                             assert_eq!(chunk.get(x, surface + 1, z), Some(Block::WATER));
                             assert_eq!(chunk.get(x, usize::from(SEA_LEVEL), z), Some(Block::WATER));
                             assert_eq!(chunk.get(x, surface, z), Some(Block::SAND));
-                        } else if surface <= usize::from(SEA_LEVEL) + 2 && biome != TerrainBiome::Desert {
+                        } else if surface <= usize::from(SEA_LEVEL) + 2
+                            && biome != TerrainBiome::Desert
+                        {
                             found_shore = true;
                             assert_eq!(chunk.get(x, surface, z), Some(Block::SAND));
                         }
-                        assert!((0..CHUNK_HEIGHT).all(|y| legacy.get(x, y, z) != Some(Block::WATER)));
+                        assert!(
+                            (0..CHUNK_HEIGHT).all(|y| legacy.get(x, y, z) != Some(Block::WATER))
+                        );
                     }
                 }
             }
         }
-        assert!(found_water, "the sampled deterministic region must contain water");
-        assert!(found_shore, "the sampled deterministic region must contain shore sand");
+        assert!(
+            found_water,
+            "the sampled deterministic region must contain water"
+        );
+        assert!(
+            found_shore,
+            "the sampled deterministic region must contain shore sand"
+        );
     }
 
     #[test]
     fn terrain_v8_water_is_stable_across_negative_chunk_boundaries() {
         let generator = TerrainGenerator::new(0xA11C_E5EA_2026);
-        let west = generator.generate_chunk(ChunkPosition { x: -1, z: 0 }).unwrap();
-        let east = generator.generate_chunk(ChunkPosition { x: 0, z: 0 }).unwrap();
+        let west = generator
+            .generate_chunk(ChunkPosition { x: -1, z: 0 })
+            .unwrap();
+        let east = generator
+            .generate_chunk(ChunkPosition { x: 0, z: 0 })
+            .unwrap();
         for z in 0..CHUNK_DEPTH {
             let surface = usize::from(generator.height_at(-1, z as i32));
             if surface < usize::from(SEA_LEVEL) {
-                assert_eq!(west.get(CHUNK_WIDTH - 1, surface + 1, z), Some(Block::WATER));
+                assert_eq!(
+                    west.get(CHUNK_WIDTH - 1, surface + 1, z),
+                    Some(Block::WATER)
+                );
             }
             let surface = usize::from(generator.height_at(0, z as i32));
             if surface < usize::from(SEA_LEVEL) {
@@ -1355,6 +1380,4 @@ mod tests {
             }
         }
     }
-
-
 }

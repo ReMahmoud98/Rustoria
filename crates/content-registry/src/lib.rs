@@ -283,7 +283,9 @@ mod tests {
             assert_eq!(registry.get(&content_key).unwrap().runtime_id, block);
             assert_eq!(registry.key_for(block), Some(&content_key));
         }
-        let water = registry.get(&ContentKey::new("rustoria:water").unwrap()).unwrap();
+        let water = registry
+            .get(&ContentKey::new("rustoria:water").unwrap())
+            .unwrap();
         assert!(!water.solid && !water.opaque);
     }
 
