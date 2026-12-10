@@ -1194,6 +1194,12 @@ impl GameSession {
         {
             return Err(ProjectileFireError::SelectedItemMismatch);
         }
+        if rustoria_content_registry::base_game_projectile_for_item(&request.ammunition)
+            .as_ref()
+            != Some(&request.projectile)
+        {
+            return Err(ProjectileFireError::ProjectileMismatch);
+        }
         if items.item(&request.ammunition).is_none() {
             return Err(ProjectileFireError::Inventory(
                 ItemRegistryError::UnknownItem,
@@ -2679,7 +2685,7 @@ mod tests {
     fn selected_ammunition_and_projectile_spawn_commit_atomically() {
         let mut game = session();
         let content = rustoria_content_registry::BaseGameContent::new();
-        let ammunition = ContentKey::new("rustoria:raw_beef").unwrap();
+        let ammunition = ContentKey::new("rustoria:arrow").unwrap();
         let mut slots = std::array::from_fn(|_| None);
         slots[0] = Some(CraftingStack {
             item: ammunition.clone(),
@@ -2730,7 +2736,7 @@ mod tests {
                 &content.entities,
                 ProjectileFireRequest {
                     ammunition: ammunition.clone(),
-                    projectile: ContentKey::new("rustoria:missing_projectile").unwrap(),
+                    projectile: ContentKey::new("rustoria:snowball").unwrap(),
                     position: Vec3::new(1.5, 2.0, 2.5),
                     velocity: Vec3::new(0.0, 0.0, 8.0),
                     owner: None,
