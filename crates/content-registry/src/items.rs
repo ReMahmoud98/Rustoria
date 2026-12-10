@@ -390,6 +390,48 @@ impl ContentInventory {
         Ok(result)
     }
 
+    /// Returns the total quantity of a stable-key item across all inventory slots.
+    pub fn item_count(&self, item: &ContentKey) -> u32 {
+        self.slots
+            .iter()
+            .flatten()
+            .filter(|stack| &stack.item == item)
+            .map(|stack| u32::from(stack.count))
+            .sum()
+    }
+
+    /// Consumes an exact quantity across slots after validating the full request.
+    /// No slot changes when the requested quantity is unavailable.
+    pub fn consume_item(&mut self, item: &ContentKey, count: u16) -> Result<(), ItemRegistryError> {
+        if count == 0 {
+            return Ok(());
+        }
+        if self.item_count(item) < u32::from(count) {
+            return Err(ItemRegistryError::EmptySlot);
+        }
+        let mut remaining = count;
+        for index in 0..self.slots.len() {
+            if remaining == 0 {
+                break;
+            }
+            let Some(stack) = self.slots[index].as_mut() else {
+                continue;
+            };
+            if &stack.item != item {
+                continue;
+            }
+            let consumed = remaining.min(stack.count);
+            stack.count -= consumed;
+            remaining -= consumed;
+            if stack.count == 0 {
+                self.slots[index] = None;
+                self.tool_durability[index] = 0;
+            }
+        }
+        debug_assert_eq!(remaining, 0);
+        Ok(())
+    }
+
     pub fn insert_registered(
         &mut self,
         item: ContentKey,
@@ -1467,6 +1509,22 @@ mod tests {
                 .presentation_index(&key("rustoria:wooden_pickaxe")),
             Some(16)
         );
+    }
+
+    #[test]
+    fn exact_item_consumption_spans_slots_and_is_atomic_when_insufficient() {
+        let content = crate::BaseGameContent::new();
+        let log = key("rustoria:log");
+        let mut inventory = ContentInventory::new();
+        inventory.insert_registered(log.clone(), 2, &content.items).unwrap();
+        inventory.insert_registered(log.clone(), 3, &content.items).unwrap();
+
+        assert_eq!(inventory.item_count(&log), 5);
+        inventory.consume_item(&log, 4).unwrap();
+        assert_eq!(inventory.item_count(&log), 1);
+        let before = inventory.snapshot_slots();
+        assert_eq!(inventory.consume_item(&log, 2), Err(ItemRegistryError::EmptySlot));
+        assert_eq!(inventory.snapshot_slots(), before);
     }
 
     #[test]
