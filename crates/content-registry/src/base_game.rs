@@ -367,7 +367,7 @@ mod tests {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
         assert_eq!(registry.item_count(), 30);
-        assert_eq!(registry.recipe_count(), 5);
+        assert_eq!(registry.recipe_count(), 7);
         assert!(registry.recipe(&key("recipe_planks_from_log")).is_some());
         assert!(registry.recipe(&key("recipe_sticks_from_planks")).is_some());
         assert!(registry.recipe(&key("recipe_wooden_pickaxe")).is_some());
