@@ -2677,7 +2677,6 @@ mod tests {
             ContentInventory::from_snapshot(slots, 0, &content.items).unwrap();
         game.restore_content_inventory(inventory.clone());
 
-        let mut wrong_entities = rustoria_content_registry::EntityRegistry::new();
         let wrong_item = ContentKey::new("rustoria:stick").unwrap();
         assert_eq!(
             game.fire_selected_projectile(
@@ -2724,7 +2723,6 @@ mod tests {
         ));
         assert_eq!(game.content_inventory().unwrap(), &before_inventory);
         assert_eq!(game.projectile_snapshots(), before_projectiles);
-        let _ = &mut wrong_entities;
     }
 
     #[test]
