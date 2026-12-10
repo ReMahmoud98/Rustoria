@@ -796,9 +796,9 @@ public final class GlesPreviewActivity extends Activity {
                 return;
             }
             villagerPanelStatus.setText("Villager #" + fields[1] + " · " + fields[2]
-                    + "\\n" + fields[3] + " · Relationship " + fields[4] + "/100"
+                    + "\n" + fields[3] + " · Relationship " + fields[4] + "/100"
                     + "\\nInteractions: " + fields[5] + " · Quest: " + fields[6]
-                    + "\\n" + fields[7]);
+                    + "\n" + fields[7]);
         });
     }
 
