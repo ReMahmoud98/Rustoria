@@ -1916,3 +1916,13 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - Android ARMv7 native build passed.
 - Android x86_64 native build and JNI export verification were still running at the time this checkpoint was written.
 - APK packaging remains intentionally skipped by this workflow; no APK or physical-device test is claimed.
+
+
+## Phase 3 — Built-in structures and settlements (2026-12-10)
+
+- [x] Expand the deterministic exploration catalogue from 8 to 12 built-in structure definitions across the existing surface, forest, mountain, underground, desert, Nether, and End environment families.
+- [x] Add four distinct bounded structure stamps: forest shrine, coastal lighthouse, frozen observatory, and jungle ruins. Their templates have separate silhouettes and feature placement, and remain compatible with the existing coordinate/height/edit preflight.
+- [x] Give the five registered village biome families distinct wall, roof, and path material palettes. The existing deterministic layout, building spacing, region bounds, and chunk-batched stamping contracts are preserved.
+- [x] Add coverage for all 12 structure stamps and biome-specific village materials.
+- [ ] Remaining integration: connect planned structure and village stamps to the live terrain-generation pipeline, persist region completion/ownership, and resolve overlap with terrain features before claiming automatic world generation.
+- [ ] Remaining content: add biome-aware site scoring, additional building footprints/interiors, farms and landmarks, and runtime population lifecycle after the generation/persistence owner is ready.
