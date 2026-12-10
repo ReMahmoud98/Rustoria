@@ -19,7 +19,8 @@ use rustoria_gameplay::session::{
     AtomicSaveBuildError, CommittedSessionLoadError, GameSession, ProjectileFireRequest,
 };
 use rustoria_gameplay::structure_placement::{
-    plan_village_region_from_terrain, VillagePlacementPlan, VillageStampError,
+    plan_structure_region_with_village_precedence, plan_village_region_from_terrain,
+    StructurePlacement, VillagePlacementPlan, VillageStampError,
 };
 use rustoria_gameplay::{
     EntityId, EntitySpawnError, GameFrameInput, GameFrameReport, GameplayController,
@@ -107,6 +108,8 @@ pub struct NativeTerrainSession {
     crafting_selection: CraftingSelection,
     active_village_region: Option<(i64, i64)>,
     active_village_plan: Option<VillagePlacementPlan>,
+    active_structure_region: Option<(i64, i64)>,
+    active_structure_plan: Option<StructurePlacement>,
 }
 
 /// Immutable gameplay snapshot captured on the native owner thread and committed by a worker.
@@ -291,6 +294,8 @@ impl NativeTerrainSession {
             crafting_selection: CraftingSelection::default(),
             active_village_region: None,
             active_village_plan: None,
+            active_structure_region: None,
+            active_structure_plan: None,
         }
     }
 
@@ -885,6 +890,106 @@ impl NativeTerrainSession {
         progress_changed
     }
 
+    /// Advances deterministic built-in structure stamping without loading
+    /// neighboring chunks. Completion is persisted by the gameplay session ledger.
+    fn tick_structure_generation(&mut self) -> bool {
+        let player = self.gameplay.session().player().position;
+        if !player.x.is_finite()
+            || !player.z.is_finite()
+            || player.x.abs() > 30_000_000.0
+            || player.z.abs() > 30_000_000.0
+        {
+            return false;
+        }
+        let region = (
+            (player.x.floor() as i64).div_euclid(128),
+            (player.z.floor() as i64).div_euclid(128),
+        );
+        if self.active_structure_region != Some(region) {
+            self.active_structure_region = Some(region);
+            self.active_structure_plan = TerrainGenerator::with_config_and_version(
+                self.metadata.seed,
+                self.metadata.terrain_config,
+                self.metadata.terrain_algorithm_version,
+            )
+            .ok()
+            .and_then(|terrain| {
+                plan_structure_region_with_village_precedence(
+                    &self.content.adventure,
+                    &self.content.villages,
+                    &terrain,
+                    region.0,
+                    region.1,
+                )
+            });
+        }
+        let Some(plan) = self.active_structure_plan.clone() else {
+            return false;
+        };
+        if self
+            .gameplay
+            .session()
+            .structure_region_stamp_complete(&plan)
+            .unwrap_or(false)
+        {
+            return false;
+        }
+        let pending = match self
+            .gameplay
+            .session()
+            .pending_structure_chunk_stamps(&plan, 25)
+        {
+            Ok(pending) => pending,
+            Err(_) => {
+                self.active_structure_plan = None;
+                return false;
+            }
+        };
+        let mut progress_changed = false;
+        let mut stamped_this_frame = 0_u8;
+        for position in pending {
+            if stamped_this_frame >= 2 {
+                break;
+            }
+            if self.runtime.world().get_chunk(position).is_none() {
+                continue;
+            }
+            match self.gameplay.session_mut().stamp_structure_chunk_in_world(
+                &mut self.runtime,
+                &plan,
+                position,
+            ) {
+                Ok(report) => {
+                    progress_changed |= report.changed_blocks > 0;
+                    stamped_this_frame += 1;
+                }
+                Err(rustoria_gameplay::StructureChunkGenerationError::Stamp(
+                    StructureStampError::SiteObstructed,
+                )) => {
+                    let _ = self
+                        .gameplay
+                        .session_mut()
+                        .reject_structure_region(&plan);
+                    self.active_structure_plan = None;
+                    return progress_changed;
+                }
+                Err(rustoria_gameplay::StructureChunkGenerationError::Stamp(
+                    StructureStampError::InvalidPlan
+                    | StructureStampError::CoordinateOutOfRange
+                    | StructureStampError::VerticalOutOfRange
+                    | StructureStampError::UnknownTemplate
+                    | StructureStampError::TooManyEdits,
+                ))
+                | Err(rustoria_gameplay::StructureChunkGenerationError::Progress(_)) => {
+                    self.active_structure_plan = None;
+                    return progress_changed;
+                }
+                Err(_) => {}
+            }
+        }
+        progress_changed
+    }
+
     /// Attempts a built-in registry-driven natural spawn at a candidate position.
     ///
     /// The native owner verifies that the candidate chunk is currently resident;
@@ -951,6 +1056,9 @@ impl NativeTerrainSession {
             let _ = self.fire_selected_projectile(18.0);
         }
         if self.tick_village_generation() {
+            self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        }
+        if self.tick_structure_generation() {
             self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
         }
         // Fixed-step ticks capture pose/survival changes; interaction and hotbar
