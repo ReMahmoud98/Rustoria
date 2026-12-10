@@ -682,7 +682,7 @@ public final class GlesPreviewActivity extends Activity {
             int outputRecipes = fields[5].isEmpty() ? 0 : fields[5].split(",").length;
             int inputRecipes = fields[6].isEmpty() ? 0 : fields[6].split(",").length;
             TextView entry = new TextView(this);
-            entry.setText(fields[1] + "\\n" + fields[2] + " · " + fields[3]
+            entry.setText(fields[1] + "\n" + fields[2] + " · " + fields[3]
                     + " · stack " + fields[4] + " · recipes " + outputRecipes + "/" + inputRecipes);
             entry.setTextColor(0xFFEAF0F7);
             entry.setTextSize(11);
