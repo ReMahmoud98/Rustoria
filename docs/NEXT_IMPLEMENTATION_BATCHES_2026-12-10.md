@@ -109,6 +109,7 @@ Start Batch A. The current mainline has deterministic structure planning and 12 
 
 - [x] Added terrain-derived structure site selection using the saved terrain generator, nine deterministic height samples, slope rejection, and existing Plains/Forest/Desert environment mappings.
 - [x] Added deterministic structure footprint-to-chunk enumeration with negative-coordinate support and a strict 25-chunk upper bound.
+- [x] Added deterministic region precedence so a region selected for a village is reserved and cannot also receive a structure plan.
 - [x] Extracted the existing authored template writer into one shared allocation-bounded edit-plan builder. Full-world stamping and per-chunk staging now consume the same edit map; no scratch World or duplicate template implementation is created.
 - [x] Added chunk-scoped edit extraction. It returns only non-air edits for the requested chunk and does not load or mutate the caller's world.
 - [x] Added regression tests for deterministic terrain planning, extreme region rejection, negative chunk coordinates, stable chunk ownership, duplicate coordinate prevention, and invalid plan bounds.
