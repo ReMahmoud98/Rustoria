@@ -195,7 +195,7 @@ impl GameSession {
             projectile_bytes,
             structure_bytes,
         ) = decode_session_bundle_with_structures(&player_bytes)
-                .map_err(CommittedSessionLoadError::Entities)?;
+            .map_err(CommittedSessionLoadError::Entities)?;
         let restored_dropped_items = dropped_item_bytes
             .as_deref()
             .map(DroppedItemManager::decode_save)
@@ -223,8 +223,12 @@ impl GameSession {
             .transpose()
             .map_err(|error| {
                 let save_error = match error {
-                    crate::StructureLedgerError::ChecksumMismatch => EntitySaveError::ChecksumMismatch,
-                    crate::StructureLedgerError::UnsupportedVersion => EntitySaveError::UnsupportedVersion,
+                    crate::StructureLedgerError::ChecksumMismatch => {
+                        EntitySaveError::ChecksumMismatch
+                    }
+                    crate::StructureLedgerError::UnsupportedVersion => {
+                        EntitySaveError::UnsupportedVersion
+                    }
                     _ => EntitySaveError::InvalidEntity,
                 };
                 CommittedSessionLoadError::Entities(save_error)
