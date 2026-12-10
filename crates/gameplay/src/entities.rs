@@ -463,6 +463,7 @@ struct Entity {
     attack_cooldown: f32,
     ranged_attack_cooldown: f32,
     anger_timer: f32,
+    creeper_fuse_timer: f32,
     ai: EntityAiDefinition,
     navigation_target: Option<Vec3>,
     wander_timer: f32,
@@ -647,6 +648,7 @@ impl EntityManager {
                 attack_cooldown: 0.0,
                 ranged_attack_cooldown: 0.0,
                 anger_timer: 0.0,
+                creeper_fuse_timer: 0.0,
                 ai: EntityAiDefinition::default(),
                 navigation_target: None,
                 wander_timer: 0.0,
@@ -868,6 +870,7 @@ impl EntityManager {
             attack_cooldown: 0.0,
             ranged_attack_cooldown: 0.0,
             anger_timer: 0.0,
+            creeper_fuse_timer: 0.0,
             ai: EntityAiDefinition::default(),
             navigation_target: None,
             wander_timer: 0.0,
@@ -1363,6 +1366,27 @@ fn tick_entity(
     let distance_squared = dx * dx + dz * dz;
     let desired: [f32; 2];
     let mut desired_vertical = 0.0;
+    let player_distance = distance_squared.sqrt();
+    let mut creeper_damage = None;
+    if entity.kind == EntityKind::Creeper {
+        if distance_squared > 49.0 {
+            entity.creeper_fuse_timer = 0.0;
+        } else {
+            if distance_squared <= 9.0 && entity.creeper_fuse_timer <= 0.0 {
+                entity.creeper_fuse_timer = 1.5;
+            }
+            if entity.creeper_fuse_timer > 0.0 {
+                entity.creeper_fuse_timer = (entity.creeper_fuse_timer - dt).max(0.0);
+                if entity.creeper_fuse_timer <= 0.0 {
+                    entity.health = 0;
+                    creeper_damage = Some(
+                        ((1.0 - player_distance / 3.0).clamp(0.0, 1.0) * 24.0).ceil()
+                            as u16,
+                    );
+                }
+            }
+        }
+    }
     let flying = matches!(
         entity.kind,
         EntityKind::Bat
@@ -1386,6 +1410,8 @@ fn tick_entity(
         } else {
             desired = [0.0, 0.0];
         }
+    } else if entity.kind == EntityKind::Creeper && entity.creeper_fuse_timer > 0.0 {
+        desired = [0.0, 0.0];
     } else if entity.anger_timer > 0.0 && distance_squared <= entity.ai.despawn_distance.powi(2) {
         let distance = distance_squared.sqrt().max(0.001);
         desired = [dx / distance, dz / distance];
@@ -1466,6 +1492,9 @@ fn tick_entity(
         entity.position.z,
     ) {
         entity.position.x = next_x;
+    } else if matches!(entity.kind, EntityKind::Spider | EntityKind::CaveSpider) {
+        entity.velocity.y = entity.velocity.y.max(3.0);
+        entity.wander_timer = 0.0;
     } else {
         entity.velocity.x = 0.0;
         entity.wander_timer = 0.0;
@@ -1528,6 +1557,9 @@ fn tick_entity(
         entity.velocity.y = 0.0;
     }
 
+    if let Some(damage) = creeper_damage {
+        return damage;
+    }
     if (entity.hostile || entity.anger_timer > 0.0)
         && entity.attack_damage > 0
         && entity.ai.attack_distance > 0.0
@@ -1723,6 +1755,53 @@ mod tests {
             ENTITY_STEP_SECONDS,
         );
         assert!(!obstructed.is_entity_angry(obstructed_id));
+    }
+
+    #[test]
+    fn creeper_fuse_explodes_after_close_range_warning_and_spiders_climb_walls() {
+        let mut registry = EntityRegistry::new();
+        rustoria_content_registry::register_base_game_entities(&mut registry).unwrap();
+        let mut creepers = EntityManager::new(61);
+        let creeper = creepers
+            .spawn_registered(
+                &registry,
+                &ContentKey::new("rustoria:creeper").unwrap(),
+                Vec3::new(9.0, 1.0, 8.0),
+            )
+            .unwrap();
+        for _ in 0..28 {
+            let report = creepers.tick(&flat_world(), player(), Difficulty::Normal, 0.05);
+            assert_eq!(report.player_damage, 0);
+        }
+        assert!(creepers.snapshots().any(|entity| entity.id == creeper));
+        let explosion = creepers.tick(&flat_world(), player(), Difficulty::Normal, 0.1);
+        assert!(explosion.player_damage > 0);
+        assert!(!creepers.snapshots().any(|entity| entity.id == creeper));
+
+        let mut wall_world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                chunk.set(x, 0, z, Block::STONE);
+            }
+        }
+        chunk.set(10, 1, 8, Block::STONE);
+        chunk.set(10, 2, 8, Block::STONE);
+        wall_world.insert_chunk(chunk);
+        let mut spiders = EntityManager::new(62);
+        let spider = spiders
+            .spawn_registered(
+                &registry,
+                &ContentKey::new("rustoria:spider").unwrap(),
+                Vec3::new(8.0, 1.0, 8.0),
+            )
+            .unwrap();
+        let far_player = PlayerState::spawn(Vec3::new(14.0, 1.0, 8.0));
+        for _ in 0..40 {
+            spiders.tick(&wall_world, far_player, Difficulty::Normal, 0.05);
+        }
+        let spider_state = spiders.snapshots().find(|entity| entity.id == spider).unwrap();
+        assert!(spider_state.position.y > 1.0, "spiders should climb vertical obstacles");
     }
 
     #[test]

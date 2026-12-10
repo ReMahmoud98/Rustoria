@@ -1884,3 +1884,13 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added clear-line-of-sight and blocked-line-of-sight regression tests.
 - [ ] Enderman teleport pursuit, block carrying, and full special combat behavior remain open.
 - [ ] Full CI validation for this increment is pending.
+
+
+## Batch C increment — Creeper fuse and spider climbing
+
+- [x] Creepers now arm a Rust-owned fuse at close range, pause movement while primed, reset when the player escapes the disengage radius, and apply distance-scaled player damage when the fuse expires.
+- [x] Creepers are removed by the authoritative entity manager after detonation; fuse state is transient AI state and resets safely on load.
+- [x] Spiders and cave spiders now gain upward movement when horizontal movement is blocked by a wall, allowing them to climb vertical obstacles through the existing collision solver.
+- [x] Added regression coverage for fuse timing/damage/removal and spider wall climbing.
+- [ ] Explosion block damage, blast damage to nearby entities, fuse presentation/audio, ceiling-aware climbing, and device gameplay validation remain open.
+- [ ] Full CI validation for this increment is pending.
