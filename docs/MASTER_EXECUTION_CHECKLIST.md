@@ -1649,3 +1649,13 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [ ] Connect the query to a Rust-described player-facing villager panel and wire the existing quest/marriage methods to UI actions.
 - Implementation commits: `7a99ef32df8da51d2cbaa3e17318df30e5e47db4`, `6f15b56c04c9aed08fbe8a597706f51d3df289bb`, `8602d349ec7b747cdc5c12c61c35004152de1479`, `1e775acfc5c9f47d1835a8b527835f1a503d706b`, `853563efcbb03c7d531afeeb82805a96cb164eed`, `01579c8994f3be08dd39351a4d6893e0dd8ab224`.
 - **Validation status:** not yet run after these source changes; no compile/test success is claimed.
+
+
+### CI findings and corrective follow-up — 2026-12-10
+
+- [x] Inspected failed run `48516385335`: formatting failed in two Rust files and ARMv7 compilation found that `PlayerState.position` is a field, not a method.
+- [x] Applied rustfmt-equivalent corrections (commit `bc25d98617f7285166ecca6c863911cbc8994bef`).
+- [x] Corrected authoritative player-position access to `.player().position` (commit `eb280d45234bd66c0211d94a8567a0a295b25341`).
+- [x] Expanded target-selection tests for equal-distance stable-ID tie-breaks, inclusive radius boundary, non-finite origin, and negative radius (commit `dbc81c1fbd00fbc5bd5f2dfca02fef31c87deb99`).
+- [ ] Re-run full CI on the current head `dbc81c1fbd00fbc5bd5f2dfca02fef31c87deb99`; the run observed so far was still executing against its parent commit and is not evidence for the current head.
+- [ ] Do not mark villager target selection validated until the current-head run passes Rust formatting, workspace check, Clippy, tests, Android ABI/JNI checks, and JVM tests.
