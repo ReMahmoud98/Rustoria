@@ -60,7 +60,7 @@ pub enum TerrainGenerationError {
 /// Versions 1–3 preserve the historical grass/dirt/stone and oak-tree layout.
 /// Version 4 adds deterministic biomes, bedrock, caves, ores, and tree density.
 /// Version 5 expands underground chambers into larger, overlapping cave systems.
-/// Version 6 adds deterministic Savanna and Taiga regions while preserving v1–v5 saves.
+/// Version 6 adds Savanna/Taiga regions and species-specific spruce/acacia trees while preserving v1–v5 saves.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainGenerator {
     seed: u64,
@@ -547,27 +547,67 @@ impl TerrainGenerator {
                     continue;
                 }
                 let surface = usize::from(self.height_at(tree_x, tree_z));
-                // Terrain v5's tallest canopy reaches two blocks above its trunk.
-                let tree_height = modern_tree_height(hash, self.algorithm_version);
-                let exceeds_tree_limit =
-                    if self.algorithm_version >= FIFTH_TERRAIN_ALGORITHM_VERSION {
-                        surface + tree_height + 1 >= CHUNK_HEIGHT
-                    } else {
-                        surface + 6 >= CHUNK_HEIGHT
-                    };
-                if exceeds_tree_limit {
+                let (log_block, leaves_block) = tree_blocks_for_biome(tree_biome);
+                let tree_height = if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION {
+                    match tree_biome {
+                        TerrainBiome::Taiga => 6 + ((hash >> 40) % 3) as usize,
+                        TerrainBiome::Savanna => 5 + ((hash >> 40) % 2) as usize,
+                        _ => modern_tree_height(hash, self.algorithm_version),
+                    }
+                } else {
+                    modern_tree_height(hash, self.algorithm_version)
+                };
+                if surface + tree_height + 1 >= CHUNK_HEIGHT {
                     continue;
                 }
 
-                // v4 keeps its exact four-log trunk and three canopy layers.
                 for y in surface + 1..=surface + tree_height {
-                    set_chunk_world_block(chunk, position, tree_x, y, tree_z, Block::OAK_LOG);
+                    set_chunk_world_block(chunk, position, tree_x, y, tree_z, log_block);
                 }
-                let canopy_layers = [
-                    (tree_height - 1, 2_i32),
-                    (tree_height, 2_i32),
-                    (tree_height + 1, 1_i32),
-                ];
+
+                let canopy_layers: Vec<(usize, i32)> = match tree_biome {
+                    TerrainBiome::Taiga if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION => {
+                        vec![
+                            (tree_height - 3, 1),
+                            (tree_height - 2, 2),
+                            (tree_height - 1, 2),
+                            (tree_height, 1),
+                            (tree_height + 1, 0),
+                        ]
+                    }
+                    TerrainBiome::Savanna if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION => {
+                        vec![
+                            (tree_height - 1, 2),
+                            (tree_height, 3),
+                            (tree_height + 1, 2),
+                        ]
+                    }
+                    _ => vec![
+                        (tree_height - 1, 2),
+                        (tree_height, 2),
+                        (tree_height + 1, 1),
+                    ],
+                };
+
+                if tree_biome == TerrainBiome::Savanna
+                    && self.algorithm_version >= TERRAIN_ALGORITHM_VERSION
+                {
+                    let side = if hash & 1 == 0 { 1 } else { -1 };
+                    for (dx, dy) in [(side, tree_height - 1), (side * 2, tree_height)] {
+                        let Some(x) = tree_x.checked_add(dx) else {
+                            continue;
+                        };
+                        set_chunk_world_block(
+                            chunk,
+                            position,
+                            x,
+                            surface + dy,
+                            tree_z,
+                            log_block,
+                        );
+                    }
+                }
+
                 for (dy, radius) in canopy_layers {
                     let y = surface + dy;
                     for dz in -radius..=radius {
@@ -587,7 +627,14 @@ impl TerrainGenerator {
                             if ChunkPosition::from_block(x, z) == position
                                 && chunk.get_world(x, y, z).is_some_and(Block::is_air)
                             {
-                                set_chunk_world_block(chunk, position, x, y, z, Block::OAK_LEAVES);
+                                set_chunk_world_block(
+                                    chunk,
+                                    position,
+                                    x,
+                                    y,
+                                    z,
+                                    leaves_block,
+                                );
                             }
                         }
                     }
@@ -630,6 +677,16 @@ fn biome_from_hash_v6(hash: u64) -> TerrainBiome {
         9..=14 => TerrainBiome::Plains,
         15..=17 => TerrainBiome::Savanna,
         _ => TerrainBiome::Taiga,
+    }
+}
+
+fn tree_blocks_for_biome(biome: TerrainBiome) -> (Block, Block) {
+    match biome {
+        TerrainBiome::Taiga => (Block::SPRUCE_LOG, Block::SPRUCE_LEAVES),
+        TerrainBiome::Savanna => (Block::ACACIA_LOG, Block::ACACIA_LEAVES),
+        TerrainBiome::Plains | TerrainBiome::Forest | TerrainBiome::Desert => {
+            (Block::OAK_LOG, Block::OAK_LEAVES)
+        }
     }
 }
 
@@ -966,6 +1023,26 @@ mod tests {
                 assert_eq!(chunk.get(local_x, surface, local_z), Some(Block::GRASS));
             }
         }
+    }
+
+    #[test]
+    fn v6_tree_species_are_biome_specific_and_legacy_species_stay_oak() {
+        assert_eq!(
+            tree_blocks_for_biome(TerrainBiome::Taiga),
+            (Block::SPRUCE_LOG, Block::SPRUCE_LEAVES)
+        );
+        assert_eq!(
+            tree_blocks_for_biome(TerrainBiome::Savanna),
+            (Block::ACACIA_LOG, Block::ACACIA_LEAVES)
+        );
+        assert_eq!(
+            tree_blocks_for_biome(TerrainBiome::Forest),
+            (Block::OAK_LOG, Block::OAK_LEAVES)
+        );
+        assert_eq!(
+            tree_blocks_for_biome(TerrainBiome::Plains),
+            (Block::OAK_LOG, Block::OAK_LEAVES)
+        );
     }
 
     #[test]
