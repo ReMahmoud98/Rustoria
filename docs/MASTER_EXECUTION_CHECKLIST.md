@@ -1763,7 +1763,11 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added a bounded, checksummed RPRJ v1 codec for in-flight projectile state: stable archetype key, projectile ID, position, velocity, owner, age, and next-ID continuity.
 - [x] Restore resolves every archetype through the active built-in EntityRegistry and validates lengths, checksum, duplicate/zero IDs, finite vectors, world-height bounds, velocity bounds, owner encoding, lifetime, and next-ID monotonicity.
 - [x] Added round-trip and corruption-rejection regression tests; no existing player/world save version was changed.
-- [ ] Integrate the projectile payload into the versioned session bundle and native save/restore path; until then this codec is an isolated gameplay persistence primitive and active projectiles are not yet guaranteed to survive an application save/reopen.
-- [ ] Connect projectile item actions to atomic inventory consumption and invoke projectile stepping/snapshot publication from the authoritative native frame loop.
-- Implementation commits: `fa114e5fd3103f09ac885fcf03b9b08885c661d2`, `34e3a1d136fdede9b998f286a381751cbe7650e4`, `466f4e898315aa04deb1580db41f2252b464d75e`.
-- CI for the formatted implementation is pending; earlier attempts failed at rustfmt only and were corrected. Do not treat the Rust tests as passed until the latest run completes.
+- [x] Integrated the projectile payload into session bundle RSGS v4 and all atomic snapshot entry points, including the externally owned native-world content save path.
+- [x] Kept RSGS v1/v2/v3 and legacy player-only reads compatible; the legacy four-field decoder also accepts v4 while the extended decoder returns the projectile payload.
+- [x] Moved ProjectileManager ownership into GameSession. Both embedded-world and externally-owned-world fixed-step simulation paths now advance projectiles alongside entities; GameplayController delegates spawn, clear, and snapshot operations to the session-owned manager.
+- [x] Added a committed world save/load regression test proving an in-flight projectile survives a full snapshot commit and restore, plus v4 bundle round-trip coverage.
+- [ ] Add built-in projectile item definitions and connect selected-item use to atomic inventory consumption; the current base item catalogue does not yet define ammunition/throwables.
+- [ ] Expose projectile snapshots through the native session/render adapter so the renderer can display them without owning simulation state.
+- Key implementation commits: `814d243fcb8a1274e09d3d18fdf819ec83b44da0`, `5254781360382e4305605401eb7bfe2621d35d16`, `e19d94b1658d96636931d423bbc089b2937890d2`, `a30e78f864a70306bb0151f8a6cdc1c5cc41cf82`, `70de29957396e4b4d3cda6b4a54531791656fa03`, `c3a67e83df3ff61b014b99a11c58d4fd8918c958`.
+- CI Rust test/check/clippy passed on the integrated code at `c3a67e83df3ff61b014b99a11c58d4fd8918c958`; Android JVM and native ABI jobs were still running at documentation time. APK smoke remains skipped.
