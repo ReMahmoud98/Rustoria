@@ -765,7 +765,7 @@ impl TerrainRuntime {
         let added = self.enqueue_mesh_positions(positions);
         if let Some(position) = impact.changed_chunk {
             self.lighting_work_queue
-                .enqueue_with_neighbors(position, impact.neighbor_chunks_to_remesh);
+                .enqueue_edit_impact(position, impact.neighbor_chunks_to_remesh);
         }
         added
     }
@@ -1236,7 +1236,7 @@ mod tests {
         runtime.take_lighting_work(usize::MAX, &mut work);
         assert_eq!(runtime.pending_lighting_chunks(), 0);
 
-        let edit = runtime.set_block(1, 200, 1, Block::GLOWSTONE).unwrap();
+        let edit = runtime.set_block(1, 200, 1, Block::STONE).unwrap();
         assert!(matches!(
             edit.outcome,
             rustoria_world::BlockEditOutcome::Changed { .. }
