@@ -482,6 +482,12 @@ mod tests {
 
         // The canonical lower-ID endpoint is low_id, so Forward permits
         // low_id -> high_id even though connect() was called in reverse order.
+        network.request_transfer(low_id, high_id, 100, 1).unwrap();
+        let forward = network.tick();
+        assert_eq!(forward.transferred_mb, 100);
+        assert_eq!(network.tank(high_id).unwrap().amount_mb, 100);
+
+        // Reverse flow is now blocked until the valve is switched.
         network.request_transfer(high_id, low_id, 100, 1).unwrap();
         let blocked = network.tick();
         assert_eq!(blocked.transferred_mb, 0);
@@ -493,7 +499,7 @@ mod tests {
         network.request_transfer(high_id, low_id, 100, 1).unwrap();
         let flowing = network.tick();
         assert_eq!(flowing.transferred_mb, 100);
-        assert_eq!(network.tank(high_id).unwrap().amount_mb, 100);
+        assert_eq!(network.tank(high_id).unwrap().amount_mb, 0);
     }
 
     #[test]
