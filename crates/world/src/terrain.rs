@@ -310,7 +310,7 @@ impl TerrainGenerator {
                         };
                         chunk.set(local_x, y, local_z, block);
                     }
-                    if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION
+                    if self.algorithm_version >= EIGHTH_TERRAIN_ALGORITHM_VERSION
                         && surface < usize::from(SEA_LEVEL)
                     {
                         for water_y in surface + 1..=usize::from(SEA_LEVEL) {
@@ -645,7 +645,7 @@ impl TerrainGenerator {
                     continue;
                 }
                 let surface = usize::from(self.height_at(tree_x, tree_z));
-                if self.algorithm_version >= TERRAIN_ALGORITHM_VERSION
+                if self.algorithm_version >= EIGHTH_TERRAIN_ALGORITHM_VERSION
                     && surface <= usize::from(SEA_LEVEL) + 2
                 {
                     continue;
@@ -1006,6 +1006,7 @@ mod tests {
     fn terrain_v9_adds_deterministic_aquifers_without_changing_v8_caves() {
         let seed = 0x5255_5354_4F52_4941;
         let current = TerrainGenerator::new(seed);
+        let repeated = TerrainGenerator::new(seed);
         let previous = TerrainGenerator::with_config_and_version(
             seed,
             TerrainConfig::default(),
@@ -1044,7 +1045,7 @@ mod tests {
             candidate.expect("the fixed seed contains an underground aquifer cave");
         assert_eq!(
             current.aquifer_water_level(world_x, world_z),
-            current.aquifer_water_level(world_x, world_z)
+            repeated.aquifer_water_level(world_x, world_z)
         );
         let current_chunk = current.generate_chunk(position).unwrap();
         let previous_chunk = previous.generate_chunk(position).unwrap();
