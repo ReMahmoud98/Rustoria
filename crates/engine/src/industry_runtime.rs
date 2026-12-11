@@ -283,7 +283,10 @@ impl IndustrialSimulation {
         machine: MachineInstanceId,
         input: GeneratorOperatingInput,
     ) -> Result<(), IndustrialError> {
-        let instance = self.machines.get_mut(&machine).ok_or(IndustrialError::UnknownMachine)?;
+        let instance = self
+            .machines
+            .get_mut(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
         if generator_definition(instance.runtime.kind()).is_none() {
             return Err(IndustrialError::MachineHasNoPowerPort);
         }
