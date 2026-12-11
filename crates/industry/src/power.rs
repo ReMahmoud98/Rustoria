@@ -503,13 +503,15 @@ impl PowerGrid {
             .iter()
             .map(|source| (source.id, source.remaining))
             .collect();
-        let mut report = PowerTickReport::default();
-        report.generator_capacity_available = sources
-            .iter()
-            .filter(|source| source.kind == SourceKind::Generator)
-            .fold(0_u64, |total, source| {
-                total.saturating_add(source.remaining)
-            });
+        let mut report = PowerTickReport {
+            generator_capacity_available: sources
+                .iter()
+                .filter(|source| source.kind == SourceKind::Generator)
+                .fold(0_u64, |total, source| {
+                    total.saturating_add(source.remaining)
+                }),
+            ..PowerTickReport::default()
+        };
 
         for (_, consumer_id, demand) in consumers {
             report.active_consumers = report.active_consumers.saturating_add(1);
