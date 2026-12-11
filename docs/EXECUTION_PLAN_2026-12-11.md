@@ -144,3 +144,13 @@ Acceptance: release claims are backed by APK/emulator/device evidence on a recor
 - CI run [48808341469](https://github.com/ReMahmoud98/Rustoria/actions/runs/48808341469) passed on final code commit `2698780bf5c12d0a8dec52e6b5c2e18bbf6d7ddc`: formatting, workspace check, Clippy, all Rust tests, Android JVM/storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF verification. APK packaging was skipped.
 
 - Follow-up formatting correction: the first run on the unformatted helper stopped at `cargo fmt --check`; the helper was formatted in `2698780` and the complete CI matrix above passed on that corrected code commit.
+
+
+## Natural-spawn lighting integration — 2026-12-11
+
+- `NaturalSpawnCandidate::refresh_light_from_world` now replaces supplied light/residency hints with an authoritative `World::light_at_world` sample at the candidate voxel.
+- An unloaded chunk or chunk with invalid/uninitialized lighting is explicitly ineligible; it is not treated as a valid dark/bright sample. Valid samples use max(sky, block) light.
+- Added `GameSession::try_spawn_registered_natural_batch_in_world`, which refreshes only the bounded prefix covered by the attempt budget before invoking the existing registry-driven spawn policy. The legacy caller-sampled API remains available for compatibility/tests.
+- Added regression tests for unlit chunks, light invalidation after block edits, rebuilt dark light, and the world-backed gameplay-session path.
+- CI run [48811480791](https://github.com/ReMahmoud98/Rustoria/actions/runs/48811480791) passed on code commit `346c879405984f760f731f693b6b763a219bbdfb`: formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, Android instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF verification. APK packaging was skipped.
+- Remaining: automatic candidate discovery/biome-surface selection is not implemented; this batch wires authoritative light into the existing bounded candidate pipeline, not an autonomous spawn scheduler. The incremental lighting scheduler also remains open.
