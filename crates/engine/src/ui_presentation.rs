@@ -629,8 +629,7 @@ mod tests {
         assert_eq!(category, 0);
         assert_eq!(offset, 0);
         assert_eq!(page_size, ItemBrowserState::MAX_PAGE_SIZE);
-        let (_, _, next_offset, _) =
-            state.update(&normalized, None, 1, usize::MAX, usize::MAX);
+        let (_, _, next_offset, _) = state.update(&normalized, None, 1, usize::MAX, usize::MAX);
         assert_eq!(next_offset, ItemBrowserState::MAX_PAGE_SIZE);
     }
 
