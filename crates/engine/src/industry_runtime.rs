@@ -336,7 +336,10 @@ impl IndustrialSimulation {
         amount_mb: u32,
         priority: u8,
     ) -> Result<(), IndustrialError> {
-        let instance = self.machines.get(&pump).ok_or(IndustrialError::UnknownMachine)?;
+        let instance = self
+            .machines
+            .get(&pump)
+            .ok_or(IndustrialError::UnknownMachine)?;
         if instance.runtime.kind() != MachineKind::WaterPump || instance.power_node.is_none() {
             return Err(IndustrialError::InvalidPump);
         }
@@ -440,12 +443,16 @@ impl IndustrialSimulation {
                 unpowered_pumps = unpowered_pumps.saturating_add(1);
                 continue;
             }
-            if self.fluids.request_transfer(
-                order.source,
-                order.destination,
-                order.amount_mb,
-                order.priority,
-            ).is_ok() {
+            if self
+                .fluids
+                .request_transfer(
+                    order.source,
+                    order.destination,
+                    order.amount_mb,
+                    order.priority,
+                )
+                .is_ok()
+            {
                 powered_pumps = powered_pumps.saturating_add(1);
             }
         }
@@ -650,15 +657,17 @@ mod tests {
     #[test]
     fn water_pump_moves_fluid_only_when_its_power_demand_is_met() {
         let mut simulation = IndustrialSimulation::new();
-        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
         let pump = simulation.register_machine(MachineKind::WaterPump).unwrap();
-        simulation.connect_machines_power(wheel, pump, 100, 0).unwrap();
+        simulation
+            .connect_machines_power(wheel, pump, 100, 0)
+            .unwrap();
         let source = simulation
             .add_fluid_tank(500, Some(FluidKind::Water), 300, 300, 300)
             .unwrap();
-        let destination = simulation
-            .add_fluid_tank(500, None, 0, 300, 300)
-            .unwrap();
+        let destination = simulation.add_fluid_tank(500, None, 0, 300, 300).unwrap();
         simulation
             .fluid_network_mut()
             .connect(source, destination, 100)
@@ -671,7 +680,14 @@ mod tests {
         assert_eq!(report.powered_pumps, 1);
         assert_eq!(report.unpowered_pumps, 0);
         assert_eq!(report.fluids.transferred_mb, 100);
-        assert_eq!(simulation.fluid_network().tank(destination).unwrap().amount_mb, 100);
+        assert_eq!(
+            simulation
+                .fluid_network()
+                .tank(destination)
+                .unwrap()
+                .amount_mb,
+            100
+        );
     }
 
     #[test]
@@ -681,9 +697,7 @@ mod tests {
         let source = simulation
             .add_fluid_tank(500, Some(FluidKind::Diesel), 300, 300, 300)
             .unwrap();
-        let destination = simulation
-            .add_fluid_tank(500, None, 0, 300, 300)
-            .unwrap();
+        let destination = simulation.add_fluid_tank(500, None, 0, 300, 300).unwrap();
         simulation
             .fluid_network_mut()
             .connect(source, destination, 100)
@@ -696,7 +710,10 @@ mod tests {
         assert_eq!(report.powered_pumps, 0);
         assert_eq!(report.unpowered_pumps, 1);
         assert_eq!(report.fluids.transferred_mb, 0);
-        assert_eq!(simulation.fluid_network().tank(source).unwrap().amount_mb, 300);
+        assert_eq!(
+            simulation.fluid_network().tank(source).unwrap().amount_mb,
+            300
+        );
     }
 
     #[test]
