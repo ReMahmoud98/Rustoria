@@ -552,7 +552,7 @@ unsafe fn draw_target_outline(
             crate::PACKED_COLOR_COMPONENTS as i32,
             GL_UNSIGNED_BYTE,
             1,
-            PACKED_VERTEX_STRIDE as i32,
+            crate::PACKED_VERTEX_STRIDE as i32,
             crate::PACKED_COLOR_OFFSET as *const c_void,
         );
         glDisableVertexAttribArray(uv_location as u32);
