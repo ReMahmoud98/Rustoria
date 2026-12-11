@@ -2135,3 +2135,36 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [ ] Renderer vertex-light sampling/GLES shading and gameplay spawn integration remain open.
 - [x] Full CI run [48782589744](https://github.com/ReMahmoud98/Rustoria/actions/runs/48782589744) passed on code commit 8ec5b6afb124162e0f587a238e652a6b780ba210: formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, ARMv7/x86_64 native builds, and JNI/ELF checks succeeded.
 - [ ] APK packaging/smoke test was skipped; no emulator GLES or physical-device acceptance is claimed.
+
+
+## Reconciled execution plan — 2026-12-11
+
+- [x] Reconciled the live `main` branch: the supplied `55fd98da46bdfaa9994a4127e55a937d65ac4107` is an ancestor, not the current head.
+- [x] Confirmed latest mainline documentation head before this entry: `111886d5b6f780cfaa55c4fe005684225c8f9322`.
+- [x] Confirmed lighting integration code commit `8ec5b6afb124162e0f587a238e652a6b780ba210` and successful CI run [48782589744](https://github.com/ReMahmoud98/Rustoria/actions/runs/48782589744).
+- [x] Confirmed latest head CI run [48782840855](https://github.com/ReMahmoud98/Rustoria/actions/runs/48782840855) completed successfully for Rust tests, Android JVM tests, and ARMv7/x86_64 native ABI/JNI checks.
+- [x] Confirmed APK packaging was skipped; emulator GLES visuals and physical-device acceptance remain unverified.
+- [x] Added the detailed active worklist at `docs/EXECUTION_PLAN_2026-12-11.md`.
+
+### Next source batch — lighting validity, mesh shading, and remesh integration
+
+- [ ] Add explicit per-chunk lighting validity so an uninitialized chunk is not confused with a valid dark chunk.
+- [ ] Version numeric and stable-key chunk codecs together; retain all current legacy decoding paths and migrate old chunks safely.
+- [ ] Feed valid sky/block brightness into the existing greedy mesh path using the current 10-byte vertex layout; split greedy faces when brightness differs.
+- [ ] Apply atlas brightness in the existing Rust terrain fragment shader while preserving alpha cutout and untextured fallback.
+- [ ] Make explicit runtime lighting rebuild enqueue changed meshes and protect changed light revisions from eviction.
+- [ ] Add regression tests for dark/bright faces, greedy split behavior, old codec compatibility, atlas UVs, and unchanged packed stride.
+- [ ] Add a separate bounded incremental lighting scheduler for chunk insertion and block edits; never rebuild the whole loaded world in the render tick.
+- [ ] Run the full validation matrix only after this coherent source batch is implemented.
+
+### Following source batches
+
+- [ ] Extend the existing fixed-tick natural-spawn scheduler to authoritative block/sky light, caves, and aquatic candidates with deterministic region fairness and population caps.
+- [ ] Complete projectile collision, archetype-specific render geometry, impact effects/audio, ranged AI, and persistence.
+- [ ] Expand deterministic caves, ores, flowing fluids, structure interiors/loot/farms, and built-in content using existing versioned generation and stable registry systems.
+- [ ] Finish remaining declarative HUD/menu/touch integration, visible drag/drop/recipe-book interactions, and responsive/accessibility layout descriptors.
+- [ ] Replace the diagnostic Android home surface with complete create/open/resume/save/recover world lifecycle.
+- [ ] Expand entity/quest/projectile/structure/time save compatibility and interrupted-process/provider-failure coverage.
+- [ ] Run opt-in APK/emulator and physical constrained-ARMv7 acceptance, recording frame-time, PSS, GPU residency, save latency, and thermal results.
+
+The active detailed sequence, dependencies, and acceptance criteria are maintained in `docs/EXECUTION_PLAN_2026-12-11.md`. Older historical entries above remain historical evidence and must not override this latest reconciled state.
