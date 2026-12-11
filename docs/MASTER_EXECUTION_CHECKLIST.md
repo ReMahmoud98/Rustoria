@@ -2200,3 +2200,13 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - Regression coverage verifies sample values and that block edits invalidate samples until lighting is rebuilt.
 - Incremental dirty-light scheduling remains open; this API is a safe seam for subsequent natural-spawn and cave-condition integration, not a claim that spawning now consumes world light.
 - Code commits: `ac1416d`, `f22b1f4`, `8decada`, `6b1928b`. Final code commit: `2698780bf5c12d0a8dec52e6b5c2e18bbf6d7ddc`. CI: [48808341469](https://github.com/ReMahmoud98/Rustoria/actions/runs/48808341469) passed formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks. APK packaging was skipped. An earlier run stopped at rustfmt; the formatting fix is included in the validated final commit.
+
+
+## Natural-spawn lighting integration — 2026-12-11
+
+- [x] Added authoritative light refresh for natural-spawn candidates using loaded chunk state and persisted sky/block light.
+- [x] Added world-backed bounded natural-spawn batch API; caller-provided light hints are overwritten for the attempted candidate prefix.
+- [x] Added regression coverage for uninitialized lighting, post-edit invalidation, rebuilt dark cells, and gameplay-session integration.
+- [x] CI passed on `346c879405984f760f731f693b6b763a219bbdfb`: [run 48811480791](https://github.com/ReMahmoud98/Rustoria/actions/runs/48811480791). Rust format/check/Clippy/tests, Android JVM/storage tests, instrumentation-source compilation, ARMv7 and x86_64 native builds, and JNI/ELF verification all succeeded. APK packaging was skipped.
+- [ ] Build bounded deterministic candidate discovery using loaded chunk/surface/biome data; do not claim natural spawning is autonomous yet.
+- [ ] Implement automatic incremental lighting scheduling; the existing full rebuild remains explicit.
