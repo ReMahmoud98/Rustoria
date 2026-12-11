@@ -84,6 +84,15 @@ impl PowerTickReport {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BatteryPowerState {
+    pub capacity: u64,
+    pub stored: u64,
+    pub max_charge_per_tick: u32,
+    pub max_discharge_per_tick: u32,
+    pub discharge_enabled: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PowerGridError {
     NodeLimitReached,
     WireLimitReached,
@@ -280,6 +289,59 @@ impl PowerGrid {
                 *discharge_enabled = enabled;
                 Ok(())
             }
+            _ => Err(PowerGridError::WrongNodeKind),
+        }
+    }
+
+    pub fn set_battery_charge_limit(
+        &mut self,
+        id: PowerNodeId,
+        max_charge_per_tick: u32,
+    ) -> Result<(), PowerGridError> {
+        match self.nodes.get_mut(&id).ok_or(PowerGridError::UnknownNode)? {
+            PowerNodeKind::Battery {
+                max_charge_per_tick: current,
+                ..
+            } => {
+                *current = max_charge_per_tick;
+                Ok(())
+            }
+            _ => Err(PowerGridError::WrongNodeKind),
+        }
+    }
+
+    pub fn set_battery_discharge_limit(
+        &mut self,
+        id: PowerNodeId,
+        max_discharge_per_tick: u32,
+    ) -> Result<(), PowerGridError> {
+        match self.nodes.get_mut(&id).ok_or(PowerGridError::UnknownNode)? {
+            PowerNodeKind::Battery {
+                max_discharge_per_tick: current,
+                ..
+            } => {
+                *current = max_discharge_per_tick;
+                Ok(())
+            }
+            _ => Err(PowerGridError::WrongNodeKind),
+        }
+    }
+
+    pub fn battery_state(&self, id: PowerNodeId) -> Result<BatteryPowerState, PowerGridError> {
+        match self.nodes.get(&id).ok_or(PowerGridError::UnknownNode)? {
+            PowerNodeKind::Battery {
+                capacity,
+                stored,
+                max_charge_per_tick,
+                max_discharge_per_tick,
+                discharge_enabled,
+            } => Ok(BatteryPowerState {
+                capacity: *capacity,
+                stored: *stored,
+                max_charge_per_tick: *max_charge_per_tick,
+                max_discharge_per_tick: *max_discharge_per_tick,
+                discharge_enabled: *discharge_enabled,
+            }),
             _ => Err(PowerGridError::WrongNodeKind),
         }
     }
@@ -851,6 +913,34 @@ mod tests {
                 max_discharge_per_tick: 40,
                 discharge_enabled: true
             }
+        );
+    }
+
+    #[test]
+    fn battery_limits_and_discharge_switch_are_runtime_configurable() {
+        let mut grid = PowerGrid::new();
+        let battery = grid.add_battery(500, 100, 50, 40, true).unwrap();
+        grid.set_battery_charge_limit(battery, 25).unwrap();
+        grid.set_battery_discharge_limit(battery, 15).unwrap();
+        grid.set_battery_discharge(battery, false).unwrap();
+        assert_eq!(
+            grid.battery_state(battery).unwrap(),
+            BatteryPowerState {
+                capacity: 500,
+                stored: 100,
+                max_charge_per_tick: 25,
+                max_discharge_per_tick: 15,
+                discharge_enabled: false,
+            }
+        );
+        assert_eq!(
+            grid.set_battery_charge_limit(PowerNodeId(999), 1),
+            Err(PowerGridError::UnknownNode)
+        );
+        let generator = grid.add_generator(1).unwrap();
+        assert_eq!(
+            grid.set_battery_discharge_limit(generator, 1),
+            Err(PowerGridError::WrongNodeKind)
         );
     }
 
