@@ -39,6 +39,8 @@ The new crates/industry package is the home for the industrial simulation core. 
 
 The power-grid snapshot is currently an in-memory validated transfer object. It is not yet wired into world save files; persistence requires a deliberate versioned world-content migration and is a later integration task.
 
+The first compiled machine catalogue is also present: ore crusher, metal press, alloy smelter, coke kiln, steel furnace, water pump, wind rotor, water wheel, capacitor bank, and conveyor drive. Processor runtimes use fixed ticks and pause without consuming progress when inputs, output capacity, or required electricity are unavailable. Thermal coke processing is intentionally not electricity-dependent. The runtime signals a completed batch and waits for the existing gameplay inventory transaction to commit its output; it does not create a second inventory system.
+
 ## Logical constraints and acceptance rules
 
 - Ordinary game systems must not depend on the industrial crate.
@@ -53,6 +55,7 @@ The power-grid snapshot is currently an in-memory validated transfer object. It 
 ## Next implementation sequence
 
 ### Batch 2 — Industrial materials and machine catalogue
+- [x] Add the initial machine role catalogue and fixed-tick processing state with input/power/output gating.
 - Add built-in stable keys for copper wire, connectors, treated wood, steel, coils, capacitors, motors, machine casings, and engineer tools through existing registries.
 - Add machine definitions with input/output slot bounds, work cost, power demand, priority, operating state, heat/fuel requirements, and multiblock footprint.
 - Define the initial machine set: crusher, metal press, alloy furnace, coke oven, blast furnace, water wheel, wind rotor, generator, capacitor, and fluid pump.

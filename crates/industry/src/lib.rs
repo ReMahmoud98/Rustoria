@@ -4,7 +4,13 @@
 //! replacement for its exploration, building, farming, or combat loops.
 #![forbid(unsafe_code)]
 
+pub mod machines;
 pub mod power;
+
+pub use machines::{
+    machine_definition, MachineDefinition, MachineKind, MachineRole, MachineRuntime,
+    MachineStatus, MachineTickInput, MachineTickReport, MACHINE_DEFINITIONS,
+};
 
 pub use power::{
     PowerGrid, PowerGridError, PowerGridSnapshot, PowerNode, PowerNodeId, PowerNodeKind,

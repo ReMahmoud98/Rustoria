@@ -1,0 +1,372 @@
+//! Built-in machine catalogue and fixed-tick processing state.
+//!
+//! Definitions are compiled into Rustoria. This module deliberately does not
+//! own item stacks or inventories; those transactions stay with gameplay and
+//! the content registry.
+
+#![forbid(unsafe_code)]
+
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub enum MachineKind {
+    OreCrusher,
+    MetalPress,
+    AlloySmelter,
+    CokeKiln,
+    SteelFurnace,
+    WaterPump,
+    WindRotor,
+    WaterWheel,
+    CapacitorBank,
+    ConveyorDrive,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MachineRole {
+    Processor,
+    Generator,
+    Storage,
+    FluidHandling,
+    Transport,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MachineDefinition {
+    pub kind: MachineKind,
+    pub stable_key: &'static str,
+    pub role: MachineRole,
+    pub footprint: [u8; 3],
+    pub input_slots: u8,
+    pub output_slots: u8,
+    pub work_ticks_per_batch: u32,
+    pub power_demand_per_tick: u32,
+    pub power_priority: u8,
+}
+
+pub const MACHINE_DEFINITIONS: [MachineDefinition; 10] = [
+    MachineDefinition {
+        kind: MachineKind::OreCrusher,
+        stable_key: "rustoria:ore_crusher",
+        role: MachineRole::Processor,
+        footprint: [3, 2, 3],
+        input_slots: 2,
+        output_slots: 2,
+        work_ticks_per_batch: 80,
+        power_demand_per_tick: 12,
+        power_priority: 4,
+    },
+    MachineDefinition {
+        kind: MachineKind::MetalPress,
+        stable_key: "rustoria:metal_press",
+        role: MachineRole::Processor,
+        footprint: [3, 3, 2],
+        input_slots: 2,
+        output_slots: 1,
+        work_ticks_per_batch: 60,
+        power_demand_per_tick: 18,
+        power_priority: 5,
+    },
+    MachineDefinition {
+        kind: MachineKind::AlloySmelter,
+        stable_key: "rustoria:alloy_smelter",
+        role: MachineRole::Processor,
+        footprint: [3, 3, 3],
+        input_slots: 2,
+        output_slots: 1,
+        work_ticks_per_batch: 100,
+        power_demand_per_tick: 10,
+        power_priority: 5,
+    },
+    MachineDefinition {
+        kind: MachineKind::CokeKiln,
+        stable_key: "rustoria:coke_kiln",
+        role: MachineRole::Processor,
+        footprint: [3, 3, 3],
+        input_slots: 1,
+        output_slots: 2,
+        work_ticks_per_batch: 200,
+        power_demand_per_tick: 0,
+        power_priority: 2,
+    },
+    MachineDefinition {
+        kind: MachineKind::SteelFurnace,
+        stable_key: "rustoria:steel_furnace",
+        role: MachineRole::Processor,
+        footprint: [3, 3, 4],
+        input_slots: 2,
+        output_slots: 1,
+        work_ticks_per_batch: 160,
+        power_demand_per_tick: 16,
+        power_priority: 6,
+    },
+    MachineDefinition {
+        kind: MachineKind::WaterPump,
+        stable_key: "rustoria:water_pump",
+        role: MachineRole::FluidHandling,
+        footprint: [2, 2, 2],
+        input_slots: 0,
+        output_slots: 0,
+        work_ticks_per_batch: 0,
+        power_demand_per_tick: 8,
+        power_priority: 3,
+    },
+    MachineDefinition {
+        kind: MachineKind::WindRotor,
+        stable_key: "rustoria:wind_rotor",
+        role: MachineRole::Generator,
+        footprint: [5, 7, 5],
+        input_slots: 0,
+        output_slots: 0,
+        work_ticks_per_batch: 0,
+        power_demand_per_tick: 0,
+        power_priority: 0,
+    },
+    MachineDefinition {
+        kind: MachineKind::WaterWheel,
+        stable_key: "rustoria:water_wheel",
+        role: MachineRole::Generator,
+        footprint: [5, 4, 3],
+        input_slots: 0,
+        output_slots: 0,
+        work_ticks_per_batch: 0,
+        power_demand_per_tick: 0,
+        power_priority: 0,
+    },
+    MachineDefinition {
+        kind: MachineKind::CapacitorBank,
+        stable_key: "rustoria:capacitor_bank",
+        role: MachineRole::Storage,
+        footprint: [2, 2, 2],
+        input_slots: 0,
+        output_slots: 0,
+        work_ticks_per_batch: 0,
+        power_demand_per_tick: 0,
+        power_priority: 0,
+    },
+    MachineDefinition {
+        kind: MachineKind::ConveyorDrive,
+        stable_key: "rustoria:conveyor_drive",
+        role: MachineRole::Transport,
+        footprint: [1, 1, 1],
+        input_slots: 0,
+        output_slots: 0,
+        work_ticks_per_batch: 0,
+        power_demand_per_tick: 3,
+        power_priority: 2,
+    },
+];
+
+pub fn machine_definition(kind: MachineKind) -> &'static MachineDefinition {
+    MACHINE_DEFINITIONS
+        .iter()
+        .find(|definition| definition.kind == kind)
+        .expect("every built-in machine kind has one definition")
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MachineStatus {
+    Idle,
+    WaitingForInput,
+    WaitingForPower,
+    OutputBlocked,
+    Working,
+    OutputReady,
+    UnsupportedRole,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MachineTickInput {
+    pub has_required_inputs: bool,
+    pub has_output_space: bool,
+    pub has_power: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MachineTickReport {
+    pub status: MachineStatus,
+    pub progress_ticks: u32,
+    pub total_work_ticks: u32,
+    pub batch_completed: bool,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MachineRuntime {
+    kind: MachineKind,
+    progress_ticks: u32,
+    pending_output: bool,
+    completed_batches: u64,
+    status: MachineStatus,
+}
+
+impl MachineRuntime {
+    pub fn new(kind: MachineKind) -> Self {
+        Self {
+            kind,
+            progress_ticks: 0,
+            pending_output: false,
+            completed_batches: 0,
+            status: MachineStatus::Idle,
+        }
+    }
+
+    pub fn kind(&self) -> MachineKind {
+        self.kind
+    }
+
+    pub fn status(&self) -> MachineStatus {
+        self.status
+    }
+
+    pub fn progress_ticks(&self) -> u32 {
+        self.progress_ticks
+    }
+
+    pub fn completed_batches(&self) -> u64 {
+        self.completed_batches
+    }
+
+    /// Advances one fixed machine tick after the caller has checked inventory
+    /// availability and power allocation. Inputs are committed by the existing
+    /// gameplay inventory transaction only when batch_completed is returned.
+    pub fn tick(&mut self, input: MachineTickInput) -> MachineTickReport {
+        let definition = machine_definition(self.kind);
+        if definition.role != MachineRole::Processor {
+            self.status = MachineStatus::UnsupportedRole;
+            return self.report(false);
+        }
+        if self.pending_output {
+            self.status = MachineStatus::OutputReady;
+            return self.report(false);
+        }
+        if !input.has_required_inputs {
+            self.status = MachineStatus::WaitingForInput;
+            return self.report(false);
+        }
+        if !input.has_output_space {
+            self.status = MachineStatus::OutputBlocked;
+            return self.report(false);
+        }
+        if definition.power_demand_per_tick > 0 && !input.has_power {
+            self.status = MachineStatus::WaitingForPower;
+            return self.report(false);
+        }
+
+        self.progress_ticks = self.progress_ticks.saturating_add(1);
+        if self.progress_ticks >= definition.work_ticks_per_batch {
+            self.progress_ticks = 0;
+            self.pending_output = true;
+            self.completed_batches = self.completed_batches.saturating_add(1);
+            self.status = MachineStatus::OutputReady;
+            self.report(true)
+        } else {
+            self.status = MachineStatus::Working;
+            self.report(false)
+        }
+    }
+
+    /// Called only after the output inventory transaction has committed.
+    pub fn acknowledge_output(&mut self) -> bool {
+        if !self.pending_output {
+            return false;
+        }
+        self.pending_output = false;
+        self.status = MachineStatus::Idle;
+        true
+    }
+
+    fn report(&self, batch_completed: bool) -> MachineTickReport {
+        MachineTickReport {
+            status: self.status,
+            progress_ticks: self.progress_ticks,
+            total_work_ticks: machine_definition(self.kind).work_ticks_per_batch,
+            batch_completed,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn powered_input() -> MachineTickInput {
+        MachineTickInput {
+            has_required_inputs: true,
+            has_output_space: true,
+            has_power: true,
+        }
+    }
+
+    #[test]
+    fn catalogue_has_unique_stable_keys_and_valid_footprints() {
+        for (index, definition) in MACHINE_DEFINITIONS.iter().enumerate() {
+            assert!(definition.stable_key.starts_with("rustoria:"));
+            assert!(definition.footprint.iter().all(|dimension| *dimension > 0));
+            assert!(MACHINE_DEFINITIONS[index + 1..]
+                .iter()
+                .all(|other| other.stable_key != definition.stable_key));
+        }
+    }
+
+    #[test]
+    fn electrically_powered_machine_waits_without_power() {
+        let mut machine = MachineRuntime::new(MachineKind::OreCrusher);
+        let report = machine.tick(MachineTickInput {
+            has_required_inputs: true,
+            has_output_space: true,
+            has_power: false,
+        });
+        assert_eq!(report.status, MachineStatus::WaitingForPower);
+        assert_eq!(report.progress_ticks, 0);
+    }
+
+    #[test]
+    fn thermal_coke_kiln_can_run_without_electricity() {
+        let mut machine = MachineRuntime::new(MachineKind::CokeKiln);
+        let mut input = powered_input();
+        input.has_power = false;
+        let report = machine.tick(input);
+        assert_eq!(report.status, MachineStatus::Working);
+        assert_eq!(report.progress_ticks, 1);
+    }
+
+    #[test]
+    fn missing_inputs_and_full_output_pause_progress() {
+        let mut machine = MachineRuntime::new(MachineKind::MetalPress);
+        let no_inputs = machine.tick(MachineTickInput {
+            has_required_inputs: false,
+            has_output_space: true,
+            has_power: true,
+        });
+        assert_eq!(no_inputs.status, MachineStatus::WaitingForInput);
+        let no_space = machine.tick(MachineTickInput {
+            has_required_inputs: true,
+            has_output_space: false,
+            has_power: true,
+        });
+        assert_eq!(no_space.status, MachineStatus::OutputBlocked);
+        assert_eq!(machine.progress_ticks(), 0);
+    }
+
+    #[test]
+    fn completed_batch_waits_for_output_commit_before_restarting() {
+        let mut machine = MachineRuntime::new(MachineKind::MetalPress);
+        let mut completed = false;
+        for _ in 0..60 {
+            completed = machine.tick(powered_input()).batch_completed;
+        }
+        assert!(completed);
+        assert_eq!(machine.status(), MachineStatus::OutputReady);
+        assert_eq!(machine.completed_batches(), 1);
+        assert!(!machine.tick(powered_input()).batch_completed);
+        assert!(machine.acknowledge_output());
+        assert_eq!(machine.status(), MachineStatus::Idle);
+        assert_eq!(machine.tick(powered_input()).progress_ticks, 1);
+    }
+
+    #[test]
+    fn non_processor_machines_do_not_run_processing_work() {
+        let mut machine = MachineRuntime::new(MachineKind::WindRotor);
+        let report = machine.tick(powered_input());
+        assert_eq!(report.status, MachineStatus::UnsupportedRole);
+        assert_eq!(report.progress_ticks, 0);
+    }
+}
