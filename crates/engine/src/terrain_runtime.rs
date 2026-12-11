@@ -66,7 +66,7 @@ pub struct TerrainTickReport {
     pub loaded_chunks: usize,
     pub queued_meshes: usize,
     pub evicted_chunks: usize,
-    /// Dirty chunk positions waiting for an incremental lighting executor.
+    /// Dirty chunk positions still queued for incremental lighting.
     pub pending_lighting_chunks: usize,
     /// True when queue overflow requires an authoritative resident-world rescan.
     pub lighting_rescan_required: bool,
@@ -144,7 +144,7 @@ pub struct TerrainRuntime {
     streaming: ChunkStreamingManager,
     session: WorldSession,
     mesh_queue: MeshBuildQueue,
-    /// Coalesced dirty-light positions; propagation remains a separate bounded executor.
+    /// Coalesced dirty-light positions consumed by the bounded world lighting executor.
     lighting_work_queue: LightingWorkQueue,
     mesh_workers: MeshWorkerPool,
     mesh_jobs_in_flight: HashMap<ChunkPosition, u64>,
@@ -453,29 +453,6 @@ impl TerrainRuntime {
     /// Whether queue overflow requires a full authoritative resident-world rescan.
     pub fn lighting_rescan_required(&self) -> bool {
         self.lighting_work_queue.rescan_required()
-    }
-
-    /// Transfers at most `budget` dirty chunk positions to an incremental light
-    /// executor. Unfinished positions must be returned with
-    /// `requeue_lighting_work`; this method does not perform propagation itself.
-    pub fn take_lighting_work(&mut self, budget: usize, output: &mut Vec<ChunkPosition>) -> usize {
-        self.lighting_work_queue.drain_budget_into(budget, output)
-    }
-
-    /// Returns work that an incremental light executor could not finish.
-    pub fn requeue_lighting_work(
-        &mut self,
-        positions: impl IntoIterator<Item = ChunkPosition>,
-    ) -> usize {
-        let mut added = 0;
-        for position in positions {
-            if self.lighting_work_queue.enqueue(position)
-                == rustoria_world::LightingEnqueueResult::Enqueued
-            {
-                added += 1;
-            }
-        }
-        added
     }
 
     /// Returns the authoritative gameplay and persistence owner.
@@ -1294,7 +1271,7 @@ mod tests {
     }
 
     #[test]
-    fn lighting_queue_tracks_loaded_chunks_and_respects_take_budget() {
+    fn lighting_queue_tracks_every_restored_chunk_for_the_integrated_executor() {
         let mut runtime = TerrainRuntime::new(91, compact_config(), 4);
         let center = ChunkPosition::default();
         let mut world = World::new();
@@ -1304,12 +1281,9 @@ mod tests {
         runtime.restore_world(world, center).unwrap();
 
         assert_eq!(runtime.pending_lighting_chunks(), 3);
-        let mut work = Vec::new();
-        assert_eq!(runtime.take_lighting_work(1, &mut work), 1);
-        assert_eq!(work.len(), 1);
-        assert!(runtime.pending_lighting_chunks() > 0);
-
-        assert_eq!(runtime.requeue_lighting_work(work.iter().copied()), 1);
+        let report = runtime.tick(center);
+        assert!(report.lighting_processed_units <= LIGHTING_WORK_BUDGET_PER_TICK);
+        assert!(report.lighting_processed_units > 0);
         assert!(runtime.pending_lighting_chunks() > 0);
     }
 
@@ -1318,10 +1292,6 @@ mod tests {
         let mut runtime = TerrainRuntime::new(92, compact_config(), 4);
         let center = ChunkPosition::default();
         tick_until_chunk_loaded(&mut runtime, center, center);
-
-        let mut work = Vec::new();
-        runtime.take_lighting_work(usize::MAX, &mut work);
-        assert_eq!(runtime.pending_lighting_chunks(), 0);
 
         let edit = runtime.set_block(1, 200, 1, Block::STONE).unwrap();
         assert!(matches!(
