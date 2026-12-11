@@ -102,16 +102,21 @@ impl Chunk {
         &mut self.lighting
     }
 
-    pub(crate) fn replace_lighting(&mut self, lighting: ChunkLighting) -> bool {
-        if self.lighting == lighting {
-            return false;
-        }
+    /// Replaces derived lighting during a world-wide rebuild without publishing
+    /// intermediate revisions. The world commits one revision after propagation
+    /// has reached its final state.
+    pub(crate) fn replace_lighting_untracked(&mut self, lighting: ChunkLighting) {
         self.lighting = lighting;
-        self.revision = self.revision.wrapping_add(1);
-        true
     }
 
-    pub(crate) fn set_light_level(&mut self, sky: bool, index: usize, level: u8) -> bool {
+    /// Updates a derived light cell without exposing a transient rebuild state
+    /// as a persistable chunk revision.
+    pub(crate) fn set_light_level_untracked(
+        &mut self,
+        sky: bool,
+        index: usize,
+        level: u8,
+    ) -> bool {
         let channel = if sky {
             self.lighting.sky_mut()
         } else {
@@ -120,12 +125,12 @@ impl Chunk {
         if channel.get(index) == Some(level) {
             return false;
         }
-        if channel.set(index, level) {
-            self.revision = self.revision.wrapping_add(1);
-            true
-        } else {
-            false
-        }
+        channel.set(index, level)
+    }
+
+    /// Publishes one revision after a completed lighting rebuild changed data.
+    pub(crate) fn mark_lighting_changed(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
     }
 
     pub const fn allocated_lighting_bytes(&self) -> usize {
