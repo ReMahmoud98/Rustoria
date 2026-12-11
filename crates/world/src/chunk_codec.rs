@@ -3,14 +3,15 @@
 use crate::chunk::{Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
 use crate::Block;
 
-pub const CHUNK_FORMAT_VERSION: u16 = 3;
-pub const PREVIOUS_CHUNK_FORMAT_VERSION: u16 = 2;
+pub const CHUNK_FORMAT_VERSION: u16 = 4;
+pub const PREVIOUS_CHUNK_FORMAT_VERSION: u16 = 3;
+pub const PREVIOUS_LIGHT_CHUNK_FORMAT_VERSION: u16 = 2;
 pub const LEGACY_CHUNK_FORMAT_VERSION: u16 = 1;
 pub const LEGACY_CHUNK_HEIGHT: usize = 64;
 pub const CHUNK_HEADER_SIZE: usize = 18;
 pub const CHUNK_BLOCK_COUNT: usize = CHUNK_WIDTH * CHUNK_HEIGHT * CHUNK_DEPTH;
 pub const CHUNK_ENCODED_SIZE: usize =
-    CHUNK_HEADER_SIZE + CHUNK_BLOCK_COUNT * 2 + crate::PACKED_LIGHT_BYTES * 2;
+    CHUNK_HEADER_SIZE + CHUNK_BLOCK_COUNT * 2 + crate::PACKED_LIGHT_BYTES * 2 + 1;
 pub const PREVIOUS_CHUNK_ENCODED_SIZE: usize = CHUNK_HEADER_SIZE + CHUNK_BLOCK_COUNT * 2;
 pub const MAX_STABLE_CHUNK_ENCODED_SIZE: usize = 2 * 1024 * 1024;
 pub const LEGACY_CHUNK_BLOCK_COUNT: usize = CHUNK_WIDTH * LEGACY_CHUNK_HEIGHT * CHUNK_DEPTH;
@@ -18,7 +19,8 @@ pub const LEGACY_CHUNK_ENCODED_SIZE: usize = CHUNK_HEADER_SIZE + LEGACY_CHUNK_BL
 const CHUNK_MAGIC: &[u8; 4] = b"RSTC";
 const STABLE_CHUNK_MAGIC: &[u8; 4] = b"RSCK";
 const STABLE_CHUNK_VERSION: u16 = 2;
-const PREVIOUS_STABLE_CHUNK_VERSION: u16 = 1;
+const PREVIOUS_STABLE_CHUNK_VERSION: u16 = 2;
+const LEGACY_STABLE_CHUNK_VERSION: u16 = 1;
 const STABLE_CHUNK_HEADER_SIZE: usize = 20;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -168,23 +170,29 @@ impl Chunk {
             if count != CHUNK_BLOCK_COUNT {
                 return Err(ChunkCodecError::InvalidBlockCount);
             }
-            if version != STABLE_CHUNK_VERSION && version != PREVIOUS_STABLE_CHUNK_VERSION {
+            if version != STABLE_CHUNK_VERSION
+                && version != PREVIOUS_STABLE_CHUNK_VERSION
+                && version != LEGACY_STABLE_CHUNK_VERSION
+            {
                 return Err(ChunkCodecError::UnsupportedVersion);
             }
             validate_stable_chunk_envelope(bytes)?;
         } else {
             let expected = match version {
                 LEGACY_CHUNK_FORMAT_VERSION => LEGACY_CHUNK_BLOCK_COUNT,
-                PREVIOUS_CHUNK_FORMAT_VERSION | CHUNK_FORMAT_VERSION => CHUNK_BLOCK_COUNT,
+                PREVIOUS_LIGHT_CHUNK_FORMAT_VERSION
+                | PREVIOUS_CHUNK_FORMAT_VERSION
+                | CHUNK_FORMAT_VERSION => CHUNK_BLOCK_COUNT,
                 _ => return Err(ChunkCodecError::UnsupportedVersion),
             };
             let expected_length = CHUNK_HEADER_SIZE
                 + expected * 2
-                + if version == CHUNK_FORMAT_VERSION {
+                + if version >= PREVIOUS_CHUNK_FORMAT_VERSION {
                     crate::PACKED_LIGHT_BYTES * 2
                 } else {
                     0
-                };
+                }
+                + usize::from(version == CHUNK_FORMAT_VERSION);
             if count != expected || bytes.len() != expected_length {
                 return Err(if count != expected {
                     ChunkCodecError::InvalidBlockCount
@@ -210,6 +218,7 @@ impl Chunk {
         }
         bytes.extend_from_slice(self.lighting().sky().as_bytes());
         bytes.extend_from_slice(self.lighting().block().as_bytes());
+        bytes.push(u8::from(self.lighting_is_valid()));
 
         bytes
     }
@@ -226,7 +235,9 @@ impl Chunk {
         let version = u16::from_le_bytes([bytes[4], bytes[5]]);
         let expected_count = match version {
             LEGACY_CHUNK_FORMAT_VERSION => LEGACY_CHUNK_BLOCK_COUNT,
-            PREVIOUS_CHUNK_FORMAT_VERSION | CHUNK_FORMAT_VERSION => CHUNK_BLOCK_COUNT,
+            PREVIOUS_LIGHT_CHUNK_FORMAT_VERSION
+            | PREVIOUS_CHUNK_FORMAT_VERSION
+            | CHUNK_FORMAT_VERSION => CHUNK_BLOCK_COUNT,
             _ => return Err(ChunkCodecError::UnsupportedVersion),
         };
 
@@ -239,11 +250,12 @@ impl Chunk {
         }
         let expected_length = CHUNK_HEADER_SIZE
             + expected_count * 2
-            + if version == CHUNK_FORMAT_VERSION {
+            + if version >= PREVIOUS_CHUNK_FORMAT_VERSION {
                 crate::PACKED_LIGHT_BYTES * 2
             } else {
                 0
-            };
+            }
+            + usize::from(version == CHUNK_FORMAT_VERSION);
         if bytes.len() != expected_length {
             return Err(ChunkCodecError::InvalidLength);
         }
@@ -258,7 +270,7 @@ impl Chunk {
             blocks[index] = Block(u16::from_le_bytes([pair[0], pair[1]]));
         }
 
-        let lighting = if version == CHUNK_FORMAT_VERSION {
+        let lighting = if version >= PREVIOUS_CHUNK_FORMAT_VERSION {
             let light_start = CHUNK_HEADER_SIZE + expected_count * 2;
             let sky_end = light_start + crate::PACKED_LIGHT_BYTES;
             let block_end = sky_end + crate::PACKED_LIGHT_BYTES;
@@ -270,8 +282,18 @@ impl Chunk {
         } else {
             crate::ChunkLighting::default()
         };
-        Chunk::from_blocks_with_lighting(ChunkPosition { x, z }, blocks, lighting)
-            .ok_or(ChunkCodecError::InvalidBlockCount)
+        let lighting_valid = version == CHUNK_FORMAT_VERSION
+            && bytes[expected_length - 1] == 1;
+        if version == CHUNK_FORMAT_VERSION && bytes[expected_length - 1] > 1 {
+            return Err(ChunkCodecError::InvalidLength);
+        }
+        Chunk::from_blocks_with_lighting_validity(
+            ChunkPosition { x, z },
+            blocks,
+            lighting,
+            lighting_valid,
+        )
+        .ok_or(ChunkCodecError::InvalidBlockCount)
     }
 }
 
