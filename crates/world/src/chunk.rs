@@ -71,6 +71,7 @@ impl Chunk {
             position,
             blocks,
             lighting: ChunkLighting::default(),
+            lighting_valid: false,
             revision: 0,
             saved_revision: 0,
         })
