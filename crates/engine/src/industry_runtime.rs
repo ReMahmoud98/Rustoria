@@ -9,7 +9,8 @@ use rustoria_content_registry::ContentKey;
 use rustoria_industry::{
     generator_definition, machine_definition, machine_recipe, storage_definition,
     validate_machine_multiblock, BlockLookup, BlockPos, ConveyorBelt, ConveyorError, ConveyorStack,
-    FluidKind, FluidNetwork, FluidNetworkError, FluidTankId, FluidTickReport, HorizontalFacing,
+    FluidKind, FluidNetwork, FluidNetworkError, FluidTankId, FluidTickReport,
+    GeneratorOperatingInput, GeneratorTier, HorizontalFacing,
     MachineKind, MachineRuntime, MachineStatus, MachineTickInput, MultiblockError, PowerGrid,
     PowerGridError, PowerNodeId, PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS,
 };
@@ -126,6 +127,8 @@ struct MachineInstance {
     position: Option<BlockPos>,
     power_node: Option<PowerNodeId>,
     work_order: Option<MachineWorkOrder>,
+    generator_tier: GeneratorTier,
+    generator_input: GeneratorOperatingInput,
 }
 
 #[derive(Clone, Debug)]
@@ -248,9 +251,51 @@ impl IndustrialSimulation {
                 position,
                 power_node,
                 work_order: None,
+                generator_tier: GeneratorTier::Basic,
+                generator_input: GeneratorOperatingInput::default(),
             },
         );
         Ok(id)
+    }
+
+    /// Selects a built-in generator upgrade tier. Higher tiers increase the
+    /// rated output but do not bypass the generator's environmental input.
+    pub fn set_generator_tier(
+        &mut self,
+        machine: MachineInstanceId,
+        tier: GeneratorTier,
+    ) -> Result<(), IndustrialError> {
+        let instance = self.machines.get_mut(&machine).ok_or(IndustrialError::UnknownMachine)?;
+        if generator_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        instance.generator_tier = tier;
+        Ok(())
+    }
+
+    /// Supplies the sampled physical source condition for the next fixed tick.
+    /// Values are clamped to 1000 permille by the generator definition.
+    pub fn set_generator_operating_input(
+        &mut self,
+        machine: MachineInstanceId,
+        input: GeneratorOperatingInput,
+    ) -> Result<(), IndustrialError> {
+        let instance = self.machines.get_mut(&machine).ok_or(IndustrialError::UnknownMachine)?;
+        if generator_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        instance.generator_input = input;
+        Ok(())
+    }
+
+    pub fn generator_output_per_tick(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<u32, IndustrialError> {
+        let instance = self.machines.get(&machine).ok_or(IndustrialError::UnknownMachine)?;
+        let definition = generator_definition(instance.runtime.kind())
+            .ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        Ok(definition.output_for(instance.generator_tier, instance.generator_input))
     }
 
     pub fn machine_position(
@@ -661,6 +706,18 @@ impl IndustrialSimulation {
     /// gameplay fixed-step clock, never from render-frame frequency.
     pub fn tick(&mut self) -> IndustrialTickReport {
         self.tick = self.tick.saturating_add(1);
+        // Refresh every generator's available output from its selected tier
+        // and sampled source before power dispatch. No source means zero output.
+        for instance in self.machines.values() {
+            let Some(definition) = generator_definition(instance.runtime.kind()) else {
+                continue;
+            };
+            let Some(power_node) = instance.power_node else {
+                continue;
+            };
+            let output = definition.output_for(instance.generator_tier, instance.generator_input);
+            let _ = self.power.set_generator_output(power_node, output);
+        }
         let power_report = self.power.tick();
         let mut powered_pumps = 0_u16;
         let mut unpowered_pumps = 0_u16;
