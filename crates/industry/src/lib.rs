@@ -15,7 +15,8 @@ pub use conveyor::{
     MAX_CONVEYOR_STACK_SIZE,
 };
 pub use fluids::{
-    FluidKind, FluidNetwork, FluidNetworkError, FluidPipe, FluidTank, FluidTankId, FluidTickReport,
+    FluidFlowDirection, FluidKind, FluidNetwork, FluidNetworkError, FluidPipe, FluidTank,
+    FluidTankId, FluidTickReport,
     FluidTransferRequest, MAX_FLUID_PIPES, MAX_FLUID_REQUESTS_PER_TICK, MAX_FLUID_TANKS,
 };
 pub use machines::{
