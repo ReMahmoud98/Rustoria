@@ -5,7 +5,7 @@ use crate::Block;
 
 pub const CHUNK_FORMAT_VERSION: u16 = 4;
 pub const PREVIOUS_CHUNK_FORMAT_VERSION: u16 = 3;
-pub const PREVIOUS_LIGHT_CHUNK_FORMAT_VERSION: u16 = 2;
+pub const LEGACY_BLOCKS_CHUNK_FORMAT_VERSION: u16 = 2;
 pub const LEGACY_CHUNK_FORMAT_VERSION: u16 = 1;
 pub const LEGACY_CHUNK_HEIGHT: usize = 64;
 pub const CHUNK_HEADER_SIZE: usize = 18;
@@ -18,7 +18,7 @@ pub const LEGACY_CHUNK_BLOCK_COUNT: usize = CHUNK_WIDTH * LEGACY_CHUNK_HEIGHT * 
 pub const LEGACY_CHUNK_ENCODED_SIZE: usize = CHUNK_HEADER_SIZE + LEGACY_CHUNK_BLOCK_COUNT * 2;
 const CHUNK_MAGIC: &[u8; 4] = b"RSTC";
 const STABLE_CHUNK_MAGIC: &[u8; 4] = b"RSCK";
-const STABLE_CHUNK_VERSION: u16 = 2;
+const STABLE_CHUNK_VERSION: u16 = 3;
 const PREVIOUS_STABLE_CHUNK_VERSION: u16 = 2;
 const LEGACY_STABLE_CHUNK_VERSION: u16 = 1;
 const STABLE_CHUNK_HEADER_SIZE: usize = 20;
@@ -106,16 +106,18 @@ fn validate_stable_chunk_envelope(bytes: &[u8]) -> Result<(), ChunkCodecError> {
     let index_bytes = CHUNK_BLOCK_COUNT
         .checked_mul(2)
         .ok_or(ChunkCodecError::InvalidLength)?;
-    let light_bytes = if version == STABLE_CHUNK_VERSION {
+    let light_bytes = if version >= PREVIOUS_STABLE_CHUNK_VERSION {
         crate::PACKED_LIGHT_BYTES * 2
-    } else if version == PREVIOUS_STABLE_CHUNK_VERSION {
+    } else if version == LEGACY_STABLE_CHUNK_VERSION {
         0
     } else {
         return Err(ChunkCodecError::UnsupportedVersion);
     };
+    let validity_bytes = usize::from(version == STABLE_CHUNK_VERSION);
     if cursor
         .checked_add(index_bytes)
         .and_then(|end| end.checked_add(light_bytes))
+        .and_then(|end| end.checked_add(validity_bytes))
         != Some(payload_end)
     {
         return Err(ChunkCodecError::InvalidLength);
@@ -180,7 +182,7 @@ impl Chunk {
         } else {
             let expected = match version {
                 LEGACY_CHUNK_FORMAT_VERSION => LEGACY_CHUNK_BLOCK_COUNT,
-                PREVIOUS_LIGHT_CHUNK_FORMAT_VERSION
+                LEGACY_BLOCKS_CHUNK_FORMAT_VERSION
                 | PREVIOUS_CHUNK_FORMAT_VERSION
                 | CHUNK_FORMAT_VERSION => CHUNK_BLOCK_COUNT,
                 _ => return Err(ChunkCodecError::UnsupportedVersion),
@@ -235,7 +237,7 @@ impl Chunk {
         let version = u16::from_le_bytes([bytes[4], bytes[5]]);
         let expected_count = match version {
             LEGACY_CHUNK_FORMAT_VERSION => LEGACY_CHUNK_BLOCK_COUNT,
-            PREVIOUS_LIGHT_CHUNK_FORMAT_VERSION
+            LEGACY_BLOCKS_CHUNK_FORMAT_VERSION
             | PREVIOUS_CHUNK_FORMAT_VERSION
             | CHUNK_FORMAT_VERSION => CHUNK_BLOCK_COUNT,
             _ => return Err(ChunkCodecError::UnsupportedVersion),
@@ -315,14 +317,15 @@ mod tests {
     }
 
     #[test]
-    fn previous_numeric_v2_chunk_migrates_with_empty_light_channels() {
+    fn previous_numeric_v2_chunk_migrates_with_empty_light_channels_and_invalid_lighting() {
         let mut bytes = vec![0_u8; PREVIOUS_CHUNK_ENCODED_SIZE];
         bytes[0..4].copy_from_slice(CHUNK_MAGIC);
-        bytes[4..6].copy_from_slice(&PREVIOUS_CHUNK_FORMAT_VERSION.to_le_bytes());
+        bytes[4..6].copy_from_slice(&LEGACY_BLOCKS_CHUNK_FORMAT_VERSION.to_le_bytes());
         bytes[14..18].copy_from_slice(&(CHUNK_BLOCK_COUNT as u32).to_le_bytes());
         let decoded = Chunk::from_bytes(&bytes).expect("valid previous chunk");
         assert_eq!(decoded.lighting().sky().get(0), Some(0));
         assert_eq!(decoded.lighting().block().get(0), Some(0));
+        assert!(!decoded.lighting_is_valid());
         assert!(!decoded.is_dirty());
     }
 
