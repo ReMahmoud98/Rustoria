@@ -216,3 +216,14 @@ The shader/program interface, target-outline policy, HUD policy, and touch polic
 - [x] The first integrated CI attempt caught rustfmt differences; those formatting changes were applied.
 - [x] The next Clippy attempt identified an obsolete private constructor left unused after introducing the lighting-aware decoder; removed the obsolete constructor.
 - [ ] Full CI must be rechecked on the post-fix mainline head. Earlier failures were formatting/dead-code gates, not successful validation of the final integrated head.
+
+ 
+## Lighting solver increment — bounded per-chunk propagation (2026-12-11)
+
+- [x] Added caller-supplied per-block opacity/emission properties and a chunk-local block-light rebuild from emission sources.
+- [x] Added direct skylight column evaluation and six-direction diffusion with partial-opacity attenuation and opaque-cell blocking.
+- [x] The propagation queue tracks membership so each voxel has at most one live queue entry; temporary state is bounded by one chunk.
+- [x] Added regression tests covering source propagation, occlusion, stale-light clearing, partial-opacity skylight, and chunk-edge bounds.
+- [ ] Not yet connected to world-level scheduling or cross-chunk boundary exchange. No built-in block emission/opacity catalogue, renderer sampling, underground spawning, or gameplay-authoritative light is claimed.
+- [ ] New solver commits require a fresh full CI run; the green CI run recorded above applies to the preceding storage/codec commit only.
+- Source checkpoint before these documentation edits: f85dad890576a68d6762c5dd08bd464f44e6b2f0.
