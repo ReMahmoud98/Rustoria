@@ -135,6 +135,12 @@ pub struct IndustrialTickReport {
     pub unpowered_pumps: u16,
 }
 
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct StorageEnergyTotals {
+    pub charged: EnergyWattTicks,
+    pub discharged: EnergyWattTicks,
+}
+
 #[derive(Clone, Debug)]
 struct MachineInstance {
     runtime: MachineRuntime,
@@ -145,6 +151,7 @@ struct MachineInstance {
     generator_input: GeneratorOperatingInput,
     generator_enabled: bool,
     generator_energy_total: EnergyWattTicks,
+    storage_energy_totals: StorageEnergyTotals,
 }
 
 #[derive(Clone, Debug)]
@@ -272,6 +279,7 @@ impl IndustrialSimulation {
                 generator_input: GeneratorOperatingInput::default(),
                 generator_enabled: true,
                 generator_energy_total: EnergyWattTicks::ZERO,
+                storage_energy_totals: StorageEnergyTotals::default(),
             },
         );
         Ok(id)
@@ -324,6 +332,20 @@ impl IndustrialSimulation {
             return Err(IndustrialError::MachineHasNoPowerPort);
         }
         Ok(instance.generator_enabled)
+    }
+
+    pub fn storage_energy_totals(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<StorageEnergyTotals, IndustrialError> {
+        let instance = self
+            .machines
+            .get(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        if storage_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        Ok(instance.storage_energy_totals)
     }
 
     /// Adjusts the maximum charging rate of a built-in storage machine.
@@ -896,9 +918,21 @@ impl IndustrialSimulation {
         let power_report = self.power.tick();
         for instance in self.machines.values_mut() {
             if let Some(power_node) = instance.power_node {
-                instance.generator_energy_total = instance
-                    .generator_energy_total
-                    .saturating_add(EnergyWattTicks(self.power.generated_by(power_node)));
+                if generator_definition(instance.runtime.kind()).is_some() {
+                    instance.generator_energy_total = instance
+                        .generator_energy_total
+                        .saturating_add(EnergyWattTicks(self.power.generated_by(power_node)));
+                }
+                if storage_definition(instance.runtime.kind()).is_some() {
+                    instance.storage_energy_totals.charged = instance
+                        .storage_energy_totals
+                        .charged
+                        .saturating_add(EnergyWattTicks(self.power.battery_charged_by(power_node)));
+                    instance.storage_energy_totals.discharged = instance
+                        .storage_energy_totals
+                        .discharged
+                        .saturating_add(EnergyWattTicks(self.power.battery_discharged_by(power_node)));
+                }
             }
         }
         self.energy_totals.generated = self
@@ -1313,6 +1347,13 @@ mod tests {
         let enabled = simulation.tick();
         assert_eq!(enabled.power.battery_energy_discharged, 3);
         assert_eq!(simulation.storage_power_state(battery).unwrap().stored, 2);
+        assert_eq!(
+            simulation.storage_energy_totals(battery).unwrap(),
+            StorageEnergyTotals {
+                charged: EnergyWattTicks(5),
+                discharged: EnergyWattTicks(3),
+            }
+        );
     }
 
     #[test]
