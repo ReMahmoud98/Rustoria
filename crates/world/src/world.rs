@@ -104,7 +104,6 @@ pub struct WorldLightingReport {
     pub processed_chunk_passes: usize,
 }
 
-
 /// Result of one bounded incremental lighting step.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct WorldLightingStepReport {
@@ -645,7 +644,6 @@ impl World {
         }
     }
 
-
     /// Advances a full resident-world lighting rebuild by at most `budget`
     /// voxel scan/frontier units. Results remain private until every phase is
     /// complete and all captured chunk revisions still match.
@@ -973,12 +971,9 @@ impl World {
             }
         }
 
-        let finished = self
-            .incremental_lighting
-            .as_ref()
-            .is_some_and(|job| {
-                job.phase == IncrementalLightingPhase::BlockPropagation && job.frontier.is_empty()
-            });
+        let finished = self.incremental_lighting.as_ref().is_some_and(|job| {
+            job.phase == IncrementalLightingPhase::BlockPropagation && job.frontier.is_empty()
+        });
         if !finished {
             return WorldLightingStepReport {
                 processed_units,
@@ -1328,20 +1323,14 @@ mod tests {
         let mut world = World::new();
         world.insert_chunk(Chunk::new(position));
 
-        let first = world.step_incremental_lighting(
-            1,
-            LightBlockProperties::for_builtin_block,
-        );
+        let first = world.step_incremental_lighting(1, LightBlockProperties::for_builtin_block);
         assert_eq!(first.processed_units, 1);
         assert!(!first.complete);
 
         world
             .set_block(2, 100, 2, Block::GOLD_ORE)
             .expect("chunk remains loaded");
-        let stale = world.step_incremental_lighting(
-            32,
-            LightBlockProperties::for_builtin_block,
-        );
+        let stale = world.step_incremental_lighting(32, LightBlockProperties::for_builtin_block);
         assert!(stale.stale);
         assert!(!stale.complete);
     }
