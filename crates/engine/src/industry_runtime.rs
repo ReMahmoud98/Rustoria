@@ -141,6 +141,7 @@ struct MachineInstance {
     work_order: Option<MachineWorkOrder>,
     generator_tier: GeneratorTier,
     generator_input: GeneratorOperatingInput,
+    generator_enabled: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -266,6 +267,7 @@ impl IndustrialSimulation {
                 work_order: None,
                 generator_tier: GeneratorTier::Basic,
                 generator_input: GeneratorOperatingInput::default(),
+                generator_enabled: true,
             },
         );
         Ok(id)
@@ -287,6 +289,37 @@ impl IndustrialSimulation {
         }
         instance.generator_tier = tier;
         Ok(())
+    }
+
+    /// Starts or stops a built-in generator without changing its tier or source state.
+    pub fn set_generator_enabled(
+        &mut self,
+        machine: MachineInstanceId,
+        enabled: bool,
+    ) -> Result<(), IndustrialError> {
+        let instance = self
+            .machines
+            .get_mut(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        if generator_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        instance.generator_enabled = enabled;
+        Ok(())
+    }
+
+    pub fn generator_is_enabled(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<bool, IndustrialError> {
+        let instance = self
+            .machines
+            .get(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        if generator_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        Ok(instance.generator_enabled)
     }
 
     /// Supplies the sampled physical source condition for the next fixed tick.
@@ -327,7 +360,11 @@ impl IndustrialSimulation {
             .ok_or(IndustrialError::UnknownMachine)?;
         let definition = generator_definition(instance.runtime.kind())
             .ok_or(IndustrialError::MachineHasNoPowerPort)?;
-        Ok(definition.output_for(instance.generator_tier, instance.generator_input))
+        Ok(if instance.generator_enabled {
+            definition.output_for(instance.generator_tier, instance.generator_input)
+        } else {
+            0
+        })
     }
 
     pub fn machine_position(
@@ -751,7 +788,11 @@ impl IndustrialSimulation {
             let Some(power_node) = instance.power_node else {
                 continue;
             };
-            let output = definition.output_for(instance.generator_tier, instance.generator_input);
+            let output = if instance.generator_enabled {
+                definition.output_for(instance.generator_tier, instance.generator_input)
+            } else {
+                0
+            };
             let _ = self.power.set_generator_output(power_node, output);
         }
         let power_report = self.power.tick();
@@ -1180,6 +1221,61 @@ mod tests {
         let industrial = simulation.tick();
         assert_eq!(industrial.power.generator_energy, 12);
         assert_eq!(industrial.power.consumer_energy_received, 12);
+    }
+
+    #[test]
+    fn generator_can_be_stopped_and_restarted_without_losing_its_configuration() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let crusher = simulation
+            .register_machine_unchecked(MachineKind::OreCrusher)
+            .unwrap();
+        simulation
+            .set_generator_operating_input(
+                wheel,
+                GeneratorOperatingInput {
+                    water_flow_permille: 1_000,
+                    wind_strength_permille: 0,
+                },
+            )
+            .unwrap();
+        simulation
+            .set_generator_tier(wheel, GeneratorTier::Reinforced)
+            .unwrap();
+        simulation
+            .connect_machines_power(wheel, crusher, 100, 0)
+            .unwrap();
+        simulation
+            .set_machine_work_order(crusher, "rustoria:crush_iron_ore", true, true)
+            .unwrap();
+
+        assert!(simulation.generator_is_enabled(wheel).unwrap());
+        assert_eq!(simulation.generator_output_per_tick(wheel).unwrap(), 64);
+        simulation.set_generator_enabled(wheel, false).unwrap();
+        assert!(!simulation.generator_is_enabled(wheel).unwrap());
+        assert_eq!(simulation.generator_output_per_tick(wheel).unwrap(), 0);
+        assert_eq!(simulation.tick().power.generator_energy, 0);
+
+        simulation.set_generator_enabled(wheel, true).unwrap();
+        assert!(simulation.generator_is_enabled(wheel).unwrap());
+        assert_eq!(simulation.generator_output_per_tick(wheel).unwrap(), 64);
+        assert_eq!(simulation.tick().power.generator_energy, 12);
+    }
+
+    #[test]
+    fn generator_controls_reject_non_generators() {
+        let mut simulation = IndustrialSimulation::new();
+        let crusher = simulation
+            .register_machine_unchecked(MachineKind::OreCrusher)
+            .unwrap();
+        assert_eq!(
+            simulation.set_generator_enabled(crusher, false),
+            Err(IndustrialError::MachineHasNoPowerPort)
+        );
+        assert_eq!(
+            simulation.generator_is_enabled(crusher),
+            Err(IndustrialError::MachineHasNoPowerPort)
+        );
     }
 
     #[test]
