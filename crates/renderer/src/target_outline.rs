@@ -113,6 +113,22 @@ mod tests {
     }
 
     #[test]
+    fn every_outline_vertex_uses_the_same_color_and_untextured_sentinel() {
+        let outline = build_target_outline(-17, 90, 34).unwrap();
+        for vertex in outline.vertices.chunks_exact(TARGET_OUTLINE_VERTEX_STRIDE) {
+            assert_eq!(
+                &vertex[crate::PACKED_COLOR_OFFSET
+                    ..crate::PACKED_COLOR_OFFSET + TARGET_OUTLINE_COLOR.len()],
+                &TARGET_OUTLINE_COLOR
+            );
+            assert_eq!(
+                vertex[crate::PACKED_ATLAS_TILE_OFFSET],
+                TARGET_OUTLINE_ATLAS_TILE_SENTINEL
+            );
+        }
+    }
+
+    #[test]
     fn outline_uses_euclidean_chunk_coordinates_for_negative_world_positions() {
         let outline = build_target_outline(-1, 0, -17).unwrap();
         assert_eq!((outline.chunk_x, outline.chunk_z), (-1, -2));
