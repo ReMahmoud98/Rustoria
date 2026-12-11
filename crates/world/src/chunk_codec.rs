@@ -284,8 +284,7 @@ impl Chunk {
         } else {
             crate::ChunkLighting::default()
         };
-        let lighting_valid = version == CHUNK_FORMAT_VERSION
-            && bytes[expected_length - 1] == 1;
+        let lighting_valid = version == CHUNK_FORMAT_VERSION && bytes[expected_length - 1] == 1;
         if version == CHUNK_FORMAT_VERSION && bytes[expected_length - 1] > 1 {
             return Err(ChunkCodecError::InvalidLength);
         }
