@@ -16,9 +16,10 @@
 ## Current verified baseline and blockers
 
 - Branch inventory currently returns only `main`.
-- Latest inspected mainline baseline before this plan update: `c4af36513a7d4dad6c14bfa486c6dc92ff6cea14`; branch inventory still shows only `main`.
+- Latest observed main commit: `1d5f6b851d7a6808433453d8de9f82e5aba63068`; branch inventory still shows only `main`. Intervening battery/energy commits (`5a99f3a`, `b4642de`) were left untouched.
 - CI run `48833210580` (before the later battery API commits): formatting, workspace check, Clippy, Android JVM/instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks passed; 284 Rust tests passed and two world-lighting save-acknowledgement tests failed. Their test setup used `get_chunk_mut` for a persistence-only acknowledgement, despite the dedicated `mark_chunk_saved` API; the tests have now been corrected, but not rerun.
-- CI run `48833583629` is blocked by intervening battery/power changes outside this plan: formatting differences and an ARMv7 compile error for `rustoria_industry::BatteryPowerState` in `crates/engine/src/industry_runtime.rs`. That file and the energy/generator project are explicitly excluded and were not modified by this work. Android JVM tests passed in that run; other gated checks were skipped or failed before execution.
+- CI run `48833583629` was blocked by intervening battery/power changes outside this plan: formatting differences and an ARMv7 compile error for `rustoria_industry::BatteryPowerState` in `crates/engine/src/industry_runtime.rs`. The later mainline commits added the missing export and formatting, but this plan still does not touch the excluded power project. Android JVM tests passed in that run; other gated checks were skipped or failed before execution.
+- CI run `48834375878` was queued for the latest plan/doc state when last checked. It is not a validation result for the code changes in this batch.
 - APK packaging remains intentionally skipped.
 - Recent world-lighting work includes a bounded queue and incremental propagation integrated into `TerrainRuntime`; its full batch still needs a clean comprehensive validation run. Preserve it.
 - Existing shader contracts already cover terrain, dropped items, and villager models. Existing target-outline geometry/depth/line policies and HUD layout/style/action contracts must be extended, not recreated.
@@ -30,7 +31,7 @@
 - [x] Keep existing JNI-facing program result layouts stable while removing per-program duplicated compile/link/location lookup code.
 - [ ] Audit all built-in programs (terrain, dropped item, villager model) for complete source/interface contracts and stable sampler/uniform/attribute bindings.
 - [ ] Audit context-loss and shutdown paths for all program/texture/buffer handles; preserve one Rust deletion/policy owner and the active-EGL-thread requirement.
-- [ ] Complete target-outline render-policy coverage: packed sentinel, line color/width, depth compare, depth-state restoration, invalid-target behavior, and GLES error cleanup.
+- [x] Complete target-outline render-policy coverage: packed sentinel, line color/width, depth compare, depth-state restoration, invalid-target behavior, and GLES error cleanup.
 - [ ] Add source-level regression tests for every program contract and policy invariant. Device shader compilation/visual acceptance remains a separate opt-in/device gate.
 
 ## Batch 2 — HUD, inventory, crafting, item browser, pause
@@ -91,4 +92,4 @@
 
 ## Current next action
 
-Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 has moved item-browser navigation into Rust; next move pause/overlay and remaining HUD presentation decisions into the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement test setup has been corrected but awaits CI. Do not change the excluded battery/energy code to unblock the current unrelated CI compile failure.
+Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 has moved item-browser navigation into Rust; next move pause/overlay and remaining HUD presentation decisions into the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement tests now use the dedicated non-invalidating `mark_chunk_saved` API; this correction awaits CI. Do not change the excluded battery/energy code to unblock unrelated CI failures.
