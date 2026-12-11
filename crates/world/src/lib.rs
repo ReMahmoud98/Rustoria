@@ -50,13 +50,11 @@ pub use item::{
     item_definition, item_for_block, ItemDefinition, ItemId, ItemStack, ItemStackError,
     ITEM_DEFINITIONS,
 };
-pub use lighting_scheduler::{
-    LightingEnqueueResult, LightingWorkQueue, MAX_PENDING_LIGHT_CHUNKS,
-};
 pub use lighting::{
     rebuild_block_light, rebuild_sky_light, ChunkLighting, LightBlockProperties, PackedLightArray,
     PackedLightError, LIGHT_CELL_COUNT, LIGHT_LEVEL_MAX, PACKED_LIGHT_BYTES,
 };
+pub use lighting_scheduler::{LightingEnqueueResult, LightingWorkQueue, MAX_PENDING_LIGHT_CHUNKS};
 pub use manager::{
     ChunkLifecycle, ChunkStreamingManager, GenerationCancellationToken, GenerationJob, TrackedChunk,
 };
