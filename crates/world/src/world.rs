@@ -725,6 +725,110 @@ mod tests {
     use crate::CHUNK_WIDTH;
 
     #[test]
+    fn block_light_propagates_across_loaded_chunk_boundaries() {
+        let west_position = ChunkPosition { x: 0, z: 0 };
+        let east_position = ChunkPosition { x: 1, z: 0 };
+        let mut west = Chunk::new(west_position);
+        let east = Chunk::new(east_position);
+        assert!(west.set(CHUNK_WIDTH - 1, 80, 8, Block::GOLD_ORE));
+
+        let mut world = World::with_capacity(2);
+        world.insert_chunk(west);
+        world.insert_chunk(east);
+
+        let report = world.rebuild_lighting_with(|block| {
+            if block == Block::GOLD_ORE {
+                LightBlockProperties::new(15, 15)
+            } else if block.is_air() {
+                LightBlockProperties::AIR
+            } else {
+                LightBlockProperties::OPAQUE
+            }
+        });
+
+        let east = world.get_chunk(east_position).unwrap();
+        assert_eq!(east.lighting().block().get(light_index(0, 80, 8)), Some(14));
+        assert_eq!(east.lighting().block().get(light_index(1, 80, 8)), Some(13));
+        assert!(report.lit_block_cells >= 3);
+    }
+
+    #[test]
+    fn opaque_chunk_boundary_blocks_block_light() {
+        let west_position = ChunkPosition { x: 0, z: 0 };
+        let east_position = ChunkPosition { x: 1, z: 0 };
+        let mut west = Chunk::new(west_position);
+        let mut east = Chunk::new(east_position);
+        assert!(west.set(CHUNK_WIDTH - 1, 80, 8, Block::GOLD_ORE));
+        assert!(east.set(0, 80, 8, Block::STONE));
+
+        let mut world = World::with_capacity(2);
+        world.insert_chunk(west);
+        world.insert_chunk(east);
+        world.rebuild_lighting_with(|block| {
+            if block == Block::GOLD_ORE {
+                LightBlockProperties::new(15, 15)
+            } else if block.is_air() {
+                LightBlockProperties::AIR
+            } else {
+                LightBlockProperties::OPAQUE
+            }
+        });
+
+        let east = world.get_chunk(east_position).unwrap();
+        assert_eq!(east.lighting().block().get(light_index(0, 80, 8)), Some(0));
+        assert_eq!(east.lighting().block().get(light_index(1, 80, 8)), Some(0));
+    }
+
+    #[test]
+    fn skylight_diffuses_across_chunk_edge_below_an_opaque_roof() {
+        let west_position = ChunkPosition { x: 0, z: 0 };
+        let east_position = ChunkPosition { x: 1, z: 0 };
+        let west = Chunk::new(west_position);
+        let mut east = Chunk::new(east_position);
+        assert!(east.set(0, 100, 5, Block::STONE));
+
+        let mut world = World::with_capacity(2);
+        world.insert_chunk(west);
+        world.insert_chunk(east);
+        let report = world.rebuild_lighting();
+
+        let east = world.get_chunk(east_position).unwrap();
+        assert_eq!(east.lighting().sky().get(light_index(0, 99, 5)), Some(14));
+        assert!(report.lit_sky_cells > 0);
+    }
+
+    #[test]
+    fn rebuilding_lighting_clears_stale_emission_after_source_removal() {
+        let position = ChunkPosition::default();
+        let mut chunk = Chunk::new(position);
+        assert!(chunk.set(8, 80, 8, Block::GOLD_ORE));
+        let mut world = World::new();
+        world.insert_chunk(chunk);
+
+        let properties = |block| {
+            if block == Block::GOLD_ORE {
+                LightBlockProperties::new(15, 15)
+            } else if block.is_air() {
+                LightBlockProperties::AIR
+            } else {
+                LightBlockProperties::OPAQUE
+            }
+        };
+        world.rebuild_lighting_with(properties);
+        assert_eq!(
+            world.get_chunk(position).unwrap().lighting().block().get(light_index(9, 80, 8)),
+            Some(14)
+        );
+
+        world.set_block(8, 80, 8, Block::AIR).unwrap();
+        world.rebuild_lighting_with(properties);
+        assert_eq!(
+            world.get_chunk(position).unwrap().lighting().block().get(light_index(9, 80, 8)),
+            Some(0)
+        );
+    }
+
+    #[test]
     fn chunk_insert_and_remove_report_neighbor_mesh_work() {
         let mut world = World::new();
         let center = ChunkPosition { x: 0, z: 0 };
