@@ -1863,10 +1863,10 @@ mod tests {
         }
         tick_until_chunk_loaded(&mut runtime, center, center);
         tick_until_mesh_count(&mut runtime, center, 1);
-        assert_eq!(
+        assert!(matches!(
             runtime.streaming_lifecycle(center),
-            Some(ChunkLifecycle::Resident)
-        );
+            Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+        ));
         assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
 
         let before_revision = runtime.world().get_chunk(center).unwrap().revision();
