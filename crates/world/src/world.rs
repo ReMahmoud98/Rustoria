@@ -818,7 +818,12 @@ mod tests {
         world.set_block(8, 80, 8, Block::AIR).unwrap();
         world.rebuild_lighting_with(properties);
         assert_eq!(
-            world.get_chunk(position).unwrap().lighting().block().get(light_index(9, 80, 8)),
+            world
+                .get_chunk(position)
+                .unwrap()
+                .lighting()
+                .block()
+                .get(light_index(9, 80, 8)),
             Some(0)
         );
     }
