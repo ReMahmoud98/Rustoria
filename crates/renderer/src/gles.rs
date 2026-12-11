@@ -132,204 +132,146 @@ unsafe fn compile_shader(shader_type: u32, source: &str) -> Option<u32> {
     Some(shader)
 }
 
-/// Compiles and links the built-in terrain program and returns
+/// One successfully linked GLES program and the locations resolved from its Rust contract.
+struct LinkedShaderProgram {
+    program: i32,
+    attributes: Vec<i32>,
+    uniforms: Vec<i32>,
+}
+
+/// Compiles and links a built-in program exclusively from its Rust-owned contract.
+///
+/// The contract is validated before any GL allocation. Every required attribute
+/// must resolve to its declared fixed location and every required uniform must
+/// remain active after linking. This keeps program policy out of Android and
+/// prevents per-program JNI adapters from inventing interface lookups.
+fn link_shader_program(
+    contract: &super::shaders::ShaderProgramContract,
+) -> Option<LinkedShaderProgram> {
+    if !super::shaders::validate_shader_program_contract(contract) {
+        return None;
+    }
+    let attribute_names: Vec<CString> = contract
+        .attributes
+        .iter()
+        .map(|binding| CString::new(binding.name))
+        .collect::<Result<_, _>>()
+        .ok()?;
+    let uniform_names: Vec<CString> = contract
+        .uniforms
+        .iter()
+        .map(|name| CString::new(*name))
+        .collect::<Result<_, _>>()
+        .ok()?;
+
+    // SAFETY: callers reach this helper only through JNI on the active EGL/GLES
+    // owner thread. All strings and output vectors remain alive for each call.
+    unsafe {
+        let vertex = compile_shader(GL_VERTEX_SHADER, contract.vertex_source)?;
+        let fragment = match compile_shader(GL_FRAGMENT_SHADER, contract.fragment_source) {
+            Some(shader) => shader,
+            None => {
+                glDeleteShader(vertex);
+                return None;
+            }
+        };
+        let program = glCreateProgram();
+        if program == 0 {
+            glDeleteShader(vertex);
+            glDeleteShader(fragment);
+            return None;
+        }
+
+        glAttachShader(program, vertex);
+        glAttachShader(program, fragment);
+        if !bind_shader_attributes(program, contract.attributes) {
+            glDeleteProgram(program);
+            glDeleteShader(vertex);
+            glDeleteShader(fragment);
+            return None;
+        }
+        glLinkProgram(program);
+        glDeleteShader(vertex);
+        glDeleteShader(fragment);
+
+        let mut linked = 0;
+        glGetProgramiv(program, GL_LINK_STATUS, &mut linked);
+        if linked != 1 {
+            glDeleteProgram(program);
+            return None;
+        }
+
+        let mut attributes = Vec::with_capacity(contract.attributes.len());
+        for (binding, name) in contract.attributes.iter().zip(attribute_names.iter()) {
+            let location = glGetAttribLocation(program, name.as_ptr().cast::<i8>());
+            if location < 0 || u32::try_from(location).ok() != Some(binding.location) {
+                glDeleteProgram(program);
+                return None;
+            }
+            attributes.push(location);
+        }
+
+        let mut uniforms = Vec::with_capacity(contract.uniforms.len());
+        for name in &uniform_names {
+            let location = glGetUniformLocation(program, name.as_ptr().cast::<i8>());
+            if location < 0 {
+                glDeleteProgram(program);
+                return None;
+            }
+            uniforms.push(location);
+        }
+
+        let Ok(program) = i32::try_from(program) else {
+            glDeleteProgram(program as u32);
+            return None;
+        };
+        Some(LinkedShaderProgram {
+            program,
+            attributes,
+            uniforms,
+        })
+    }
+}
+
+/// Compiles the terrain program. Result order is
 /// [program, position, color, UV, atlas tile, MVP, chunk offset, atlas sampler].
 pub fn create_terrain_program() -> Option<[i32; 8]> {
-    let contract = &super::shaders::TERRAIN_PROGRAM_CONTRACT;
-    if !super::shaders::validate_shader_program_contract(contract) {
-        return None;
-    }
-    // SAFETY: this API is called by JNI only from the active Android GLES thread.
-    unsafe {
-        let vertex = compile_shader(GL_VERTEX_SHADER, contract.vertex_source)?;
-        let fragment = match compile_shader(GL_FRAGMENT_SHADER, contract.fragment_source) {
-            Some(shader) => shader,
-            None => {
-                glDeleteShader(vertex);
-                return None;
-            }
-        };
-
-        let position_name = CString::new(super::shaders::TERRAIN_POSITION_ATTRIBUTE).ok()?;
-        let color_name = CString::new(super::shaders::TERRAIN_COLOR_ATTRIBUTE).ok()?;
-        let uv_name = CString::new(super::shaders::TERRAIN_UV_ATTRIBUTE).ok()?;
-        let tile_name = CString::new(super::shaders::TERRAIN_ATLAS_TILE_ATTRIBUTE).ok()?;
-        let matrix_name = CString::new(super::shaders::TERRAIN_MVP_UNIFORM).ok()?;
-        let atlas_name = CString::new(super::shaders::TERRAIN_ATLAS_UNIFORM).ok()?;
-        let chunk_offset_name = CString::new(super::shaders::TERRAIN_CHUNK_OFFSET_UNIFORM).ok()?;
-
-        let program = glCreateProgram();
-        if program == 0 {
-            glDeleteShader(vertex);
-            glDeleteShader(fragment);
-            return None;
-        }
-
-        glAttachShader(program, vertex);
-        glAttachShader(program, fragment);
-        if !bind_shader_attributes(program, contract.attributes) {
-            glDeleteProgram(program);
-            glDeleteShader(vertex);
-            glDeleteShader(fragment);
-            return None;
-        }
-        glLinkProgram(program);
-        glDeleteShader(vertex);
-        glDeleteShader(fragment);
-
-        let mut linked = 0;
-        glGetProgramiv(program, GL_LINK_STATUS, &mut linked);
-        if linked != 1 {
-            glDeleteProgram(program);
-            return None;
-        }
-
-        let position = glGetAttribLocation(program, position_name.as_ptr().cast::<i8>());
-        let color = glGetAttribLocation(program, color_name.as_ptr().cast::<i8>());
-        let uv = glGetAttribLocation(program, uv_name.as_ptr().cast::<i8>());
-        let tile = glGetAttribLocation(program, tile_name.as_ptr().cast::<i8>());
-        let matrix = glGetUniformLocation(program, matrix_name.as_ptr().cast::<i8>());
-        let chunk_offset = glGetUniformLocation(program, chunk_offset_name.as_ptr().cast::<i8>());
-        let atlas = glGetUniformLocation(program, atlas_name.as_ptr().cast::<i8>());
-        if position < 0
-            || color < 0
-            || uv < 0
-            || tile < 0
-            || matrix < 0
-            || chunk_offset < 0
-            || atlas < 0
-        {
-            glDeleteProgram(program);
-            return None;
-        }
-
-        Some([
-            i32::try_from(program).ok()?,
-            position,
-            color,
-            uv,
-            tile,
-            matrix,
-            chunk_offset,
-            atlas,
-        ])
-    }
+    let linked = link_shader_program(&super::shaders::TERRAIN_PROGRAM_CONTRACT)?;
+    Some([
+        linked.program,
+        *linked.attributes.get(0)?,
+        *linked.attributes.get(1)?,
+        *linked.attributes.get(2)?,
+        *linked.attributes.get(3)?,
+        *linked.uniforms.get(0)?,
+        *linked.uniforms.get(1)?,
+        *linked.uniforms.get(2)?,
+    ])
 }
 
-/// Compiles the dedicated fixed-point dropped-item program on the active GLES thread.
+/// Compiles the dropped-item program. Result order is
+/// [program, position, UV, MVP, chunk offset, atlas sampler].
 pub fn create_dropped_item_program() -> Option<[i32; 6]> {
-    let contract = &super::shaders::DROPPED_ITEM_PROGRAM_CONTRACT;
-    if !super::shaders::validate_shader_program_contract(contract) {
-        return None;
-    }
-    unsafe {
-        let vertex = compile_shader(GL_VERTEX_SHADER, contract.vertex_source)?;
-        let fragment = match compile_shader(GL_FRAGMENT_SHADER, contract.fragment_source) {
-            Some(shader) => shader,
-            None => {
-                glDeleteShader(vertex);
-                return None;
-            }
-        };
-        let position_name = CString::new(super::shaders::TERRAIN_POSITION_ATTRIBUTE).ok()?;
-        let uv_name = CString::new(super::shaders::DROPPED_ITEM_UV_ATTRIBUTE).ok()?;
-        let matrix_name = CString::new(super::shaders::TERRAIN_MVP_UNIFORM).ok()?;
-        let offset_name = CString::new(super::shaders::TERRAIN_CHUNK_OFFSET_UNIFORM).ok()?;
-        let atlas_name = CString::new(super::shaders::DROPPED_ITEM_ATLAS_UNIFORM).ok()?;
-        let program = glCreateProgram();
-        if program == 0 {
-            glDeleteShader(vertex);
-            glDeleteShader(fragment);
-            return None;
-        }
-        glAttachShader(program, vertex);
-        glAttachShader(program, fragment);
-        if !bind_shader_attributes(program, contract.attributes) {
-            glDeleteProgram(program);
-            glDeleteShader(vertex);
-            glDeleteShader(fragment);
-            return None;
-        }
-        glLinkProgram(program);
-        glDeleteShader(vertex);
-        glDeleteShader(fragment);
-
-        let mut linked = 0;
-        glGetProgramiv(program, GL_LINK_STATUS, &mut linked);
-        if linked != 1 {
-            glDeleteProgram(program);
-            return None;
-        }
-        let position = glGetAttribLocation(program, position_name.as_ptr().cast::<i8>());
-        let uv = glGetAttribLocation(program, uv_name.as_ptr().cast::<i8>());
-        let matrix = glGetUniformLocation(program, matrix_name.as_ptr().cast::<i8>());
-        let offset = glGetUniformLocation(program, offset_name.as_ptr().cast::<i8>());
-        let atlas = glGetUniformLocation(program, atlas_name.as_ptr().cast::<i8>());
-        if position < 0 || uv < 0 || matrix < 0 || offset < 0 || atlas < 0 {
-            glDeleteProgram(program);
-            return None;
-        }
-        Some([
-            i32::try_from(program).ok()?,
-            position,
-            uv,
-            matrix,
-            offset,
-            atlas,
-        ])
-    }
+    let linked = link_shader_program(&super::shaders::DROPPED_ITEM_PROGRAM_CONTRACT)?;
+    Some([
+        linked.program,
+        *linked.attributes.get(0)?,
+        *linked.attributes.get(1)?,
+        *linked.uniforms.get(0)?,
+        *linked.uniforms.get(1)?,
+        *linked.uniforms.get(2)?,
+    ])
 }
 
-/// Compiles the solid-color villager model program on the active GLES thread.
+/// Compiles the villager-model program. Result order is [program, position, color, MVP].
 pub fn create_villager_model_program() -> Option<[i32; 4]> {
-    let contract = &super::shaders::VILLAGER_PROGRAM_CONTRACT;
-    if !super::shaders::validate_shader_program_contract(contract) {
-        return None;
-    }
-    unsafe {
-        let vertex = compile_shader(GL_VERTEX_SHADER, contract.vertex_source)?;
-        let fragment = match compile_shader(GL_FRAGMENT_SHADER, contract.fragment_source) {
-            Some(shader) => shader,
-            None => {
-                glDeleteShader(vertex);
-                return None;
-            }
-        };
-        let position_name = CString::new(super::shaders::TERRAIN_POSITION_ATTRIBUTE).ok()?;
-        let color_name = CString::new(super::shaders::TERRAIN_COLOR_ATTRIBUTE).ok()?;
-        let matrix_name = CString::new(super::shaders::TERRAIN_MVP_UNIFORM).ok()?;
-        let program = glCreateProgram();
-        if program == 0 {
-            glDeleteShader(vertex);
-            glDeleteShader(fragment);
-            return None;
-        }
-        glAttachShader(program, vertex);
-        glAttachShader(program, fragment);
-        if !bind_shader_attributes(program, contract.attributes) {
-            glDeleteProgram(program);
-            glDeleteShader(vertex);
-            glDeleteShader(fragment);
-            return None;
-        }
-        glLinkProgram(program);
-        glDeleteShader(vertex);
-        glDeleteShader(fragment);
-        let mut linked = 0;
-        glGetProgramiv(program, GL_LINK_STATUS, &mut linked);
-        if linked != 1 {
-            glDeleteProgram(program);
-            return None;
-        }
-        let position = glGetAttribLocation(program, position_name.as_ptr().cast::<i8>());
-        let color = glGetAttribLocation(program, color_name.as_ptr().cast::<i8>());
-        let matrix = glGetUniformLocation(program, matrix_name.as_ptr().cast::<i8>());
-        if position < 0 || color < 0 || matrix < 0 {
-            glDeleteProgram(program);
-            return None;
-        }
-        Some([i32::try_from(program).ok()?, position, color, matrix])
-    }
+    let linked = link_shader_program(&super::shaders::VILLAGER_PROGRAM_CONTRACT)?;
+    Some([
+        linked.program,
+        *linked.attributes.get(0)?,
+        *linked.attributes.get(1)?,
+        *linked.uniforms.first()?,
+    ])
 }
 
 /// Draws world-space villager model vertices from an interleaved XYZ/RGBA8 buffer.
