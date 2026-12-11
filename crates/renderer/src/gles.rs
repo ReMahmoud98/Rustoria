@@ -20,6 +20,8 @@ const GL_TRIANGLES: u32 = 0x0004;
 const GL_LINES: u32 = 0x0001;
 const GL_LEQUAL: u32 = 0x0203;
 const GL_LESS: u32 = 0x0201;
+const GL_DEPTH_FUNC: u32 = 0x0B74;
+const GL_LINE_WIDTH: u32 = 0x0B21;
 const GL_DEPTH_TEST: u32 = 0x0B71;
 const GL_COLOR_BUFFER_BIT: u32 = 0x4000;
 const GL_DEPTH_BUFFER_BIT: u32 = 0x0100;
@@ -70,6 +72,8 @@ extern "C" {
     fn glDeleteTextures(count: i32, textures: *const u32);
     fn glActiveTexture(texture: u32);
     fn glGetError() -> u32;
+    fn glGetIntegerv(pname: u32, params: *mut i32);
+    fn glGetFloatv(pname: u32, params: *mut f32);
     fn glUseProgram(program: u32);
     fn glUniformMatrix4fv(location: i32, count: i32, transpose: u8, value: *const f32);
     fn glEnableVertexAttribArray(index: u32);
@@ -487,6 +491,99 @@ pub fn clear_gl_errors() -> bool {
     false
 }
 
+/// Draws the optional target outline while restoring GLES depth/line state.
+#[allow(clippy::too_many_arguments)]
+unsafe fn draw_target_outline(
+    outline_buffer: i32,
+    outline: &crate::target_outline::TargetOutline,
+    position_location: i32,
+    color_location: i32,
+    uv_location: i32,
+    atlas_tile_location: i32,
+    chunk_offset_location: i32,
+) -> bool {
+    if outline_buffer <= 0
+        || position_location < 0
+        || color_location < 0
+        || uv_location < 0
+        || atlas_tile_location < 0
+        || chunk_offset_location < 0
+    {
+        return false;
+    }
+
+    // Capture the caller's state instead of assuming the world pass always
+    // entered with GL_LESS and a one-pixel line width.
+    let mut previous_depth_function = 0_i32;
+    let mut previous_line_width = 1.0_f32;
+    unsafe {
+        glGetIntegerv(GL_DEPTH_FUNC, &mut previous_depth_function);
+        glGetFloatv(GL_LINE_WIDTH, &mut previous_line_width);
+    }
+    if previous_depth_function <= 0
+        || !previous_line_width.is_finite()
+        || previous_line_width <= 0.0
+        || unsafe { glGetError() } != GL_NO_ERROR
+    {
+        return false;
+    }
+
+    let uploaded = update_array_buffer_sub_data(
+        outline_buffer,
+        outline.vertices.as_ptr().cast::<c_void>(),
+        outline.vertices.len(),
+    );
+    if !uploaded {
+        return false;
+    }
+
+    unsafe {
+        glBindBuffer(GL_ARRAY_BUFFER, outline_buffer as u32);
+        glVertexAttribPointer(
+            position_location as u32,
+            PACKED_POSITION_COMPONENTS as i32,
+            GL_UNSIGNED_SHORT,
+            0,
+            PACKED_VERTEX_STRIDE as i32,
+            PACKED_POSITION_OFFSET as *const c_void,
+        );
+        glVertexAttribPointer(
+            color_location as u32,
+            PACKED_COLOR_COMPONENTS as i32,
+            GL_UNSIGNED_BYTE,
+            1,
+            PACKED_VERTEX_STRIDE as i32,
+            PACKED_COLOR_OFFSET as *const c_void,
+        );
+        glDisableVertexAttribArray(uv_location as u32);
+        glDisableVertexAttribArray(atlas_tile_location as u32);
+        glVertexAttrib1f(atlas_tile_location as u32, 255.0);
+        glUniform2f(
+            chunk_offset_location,
+            outline.chunk_x as f32,
+            outline.chunk_z as f32,
+        );
+        glLineWidth(crate::target_outline::TARGET_OUTLINE_LINE_WIDTH);
+        match crate::target_outline::TARGET_OUTLINE_DEPTH_POLICY {
+            crate::target_outline::TargetOutlineDepthPolicy::LessOrEqual => {
+                glDepthFunc(GL_LEQUAL);
+            }
+        }
+        glDrawArrays(
+            GL_LINES,
+            0,
+            crate::target_outline::TARGET_OUTLINE_VERTEX_COUNT as i32,
+        );
+        let draw_ok = glGetError() == GL_NO_ERROR;
+
+        // Restore state even when the outline draw itself reports an error.
+        glLineWidth(previous_line_width);
+        glDepthFunc(previous_depth_function as u32);
+        let restore_ok = glGetError() == GL_NO_ERROR;
+        draw_ok && restore_ok
+    }
+}
+
 /// Executes a Rust-planned terrain draw list and optional target outline.
 /// All calls must run on the thread owning the current GLES context.
 #[allow(clippy::too_many_arguments)]
@@ -595,51 +692,17 @@ pub fn draw_terrain_commands(
         }
 
         let mut draw_calls = count;
-        if let (Some([block_x, block_y, block_z]), true) = (target, outline_buffer > 0) {
+        if let Some([block_x, block_y, block_z]) = target {
             if let Some(outline) = build_target_outline(block_x, block_y, block_z) {
-                if update_array_buffer_sub_data(
+                if draw_target_outline(
                     outline_buffer,
-                    outline.vertices.as_ptr().cast::<c_void>(),
-                    outline.vertices.len(),
+                    &outline,
+                    position_location,
+                    color_location,
+                    uv_location,
+                    atlas_tile_location,
+                    chunk_offset_location,
                 ) {
-                    glBindBuffer(GL_ARRAY_BUFFER, outline_buffer as u32);
-                    glVertexAttribPointer(
-                        position_location as u32,
-                        PACKED_POSITION_COMPONENTS as i32,
-                        GL_UNSIGNED_SHORT,
-                        0,
-                        PACKED_VERTEX_STRIDE as i32,
-                        PACKED_POSITION_OFFSET as *const c_void,
-                    );
-                    glVertexAttribPointer(
-                        color_location as u32,
-                        PACKED_COLOR_COMPONENTS as i32,
-                        GL_UNSIGNED_BYTE,
-                        1,
-                        PACKED_VERTEX_STRIDE as i32,
-                        PACKED_COLOR_OFFSET as *const c_void,
-                    );
-                    glDisableVertexAttribArray(atlas_tile_location as u32);
-                    glVertexAttrib1f(atlas_tile_location as u32, 255.0);
-                    glUniform2f(
-                        chunk_offset_location,
-                        outline.chunk_x as f32,
-                        outline.chunk_z as f32,
-                    );
-                    glLineWidth(crate::target_outline::TARGET_OUTLINE_LINE_WIDTH);
-                    match crate::target_outline::TARGET_OUTLINE_DEPTH_POLICY {
-                        crate::target_outline::TargetOutlineDepthPolicy::LessOrEqual => {
-                            glDepthFunc(GL_LEQUAL);
-                        }
-                    }
-                    glDrawArrays(
-                        GL_LINES,
-                        0,
-                        crate::target_outline::TARGET_OUTLINE_VERTEX_COUNT as i32,
-                    );
-                    if crate::target_outline::TARGET_OUTLINE_RESTORE_DEPTH_LESS {
-                        glDepthFunc(GL_LESS);
-                    }
                     draw_calls += 1;
                 }
             }
