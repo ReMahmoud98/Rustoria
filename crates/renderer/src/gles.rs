@@ -541,19 +541,19 @@ unsafe fn draw_target_outline(
         glBindBuffer(GL_ARRAY_BUFFER, outline_buffer as u32);
         glVertexAttribPointer(
             position_location as u32,
-            PACKED_POSITION_COMPONENTS as i32,
+            crate::PACKED_POSITION_COMPONENTS as i32,
             GL_UNSIGNED_SHORT,
             0,
-            PACKED_VERTEX_STRIDE as i32,
-            PACKED_POSITION_OFFSET as *const c_void,
+            crate::PACKED_VERTEX_STRIDE as i32,
+            crate::PACKED_POSITION_OFFSET as *const c_void,
         );
         glVertexAttribPointer(
             color_location as u32,
-            PACKED_COLOR_COMPONENTS as i32,
+            crate::PACKED_COLOR_COMPONENTS as i32,
             GL_UNSIGNED_BYTE,
             1,
             PACKED_VERTEX_STRIDE as i32,
-            PACKED_COLOR_OFFSET as *const c_void,
+            crate::PACKED_COLOR_OFFSET as *const c_void,
         );
         glDisableVertexAttribArray(uv_location as u32);
         glDisableVertexAttribArray(atlas_tile_location as u32);
