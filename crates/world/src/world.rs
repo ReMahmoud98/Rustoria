@@ -1269,7 +1269,7 @@ mod tests {
         let mut world = World::with_capacity(2);
         world.insert_chunk(west);
         world.insert_chunk(east);
-        let properties = |block| {
+        let properties = |block: Block| {
             if block == Block::GOLD_ORE {
                 LightBlockProperties::new(15, 15)
             } else if block.is_air() {
