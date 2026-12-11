@@ -23,8 +23,8 @@ pub mod terrain_runtime;
 pub mod ui_presentation;
 pub mod world_catalogue;
 pub use industry_runtime::{
-    ConveyorLaneId, ConveyorOutput, FluidPumpOrder, IndustrialError, IndustrialSimulation,
-    IndustrialTickReport, MachineCompletion, MachineInstanceId, MachineWorkOrder, PowerEndpoint,
+    ConveyorLaneId, ConveyorOutput, FluidPumpOrder, IndustrialEnergyTotals, IndustrialError,
+    IndustrialSimulation, IndustrialTickReport, MachineCompletion, MachineInstanceId, MachineWorkOrder, PowerEndpoint,
     PowerPoleId, MAX_CONVEYOR_LANES, MAX_INDUSTRIAL_MACHINES, MAX_PENDING_CONVEYOR_OUTPUTS,
     MAX_POWER_POLES, MAX_WIRE_SPAN_BLOCKS,
 };
