@@ -52,6 +52,7 @@ pub struct PowerWire {
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct PowerTickReport {
+    /// Energy transferred during this 1/20-second tick, in watt-tick units.
     pub generator_energy: u64,
     pub battery_energy_discharged: u64,
     pub consumer_energy_received: u64,
@@ -60,6 +61,26 @@ pub struct PowerTickReport {
     pub unmet_consumer_demand: u64,
     pub active_consumers: u16,
     pub overloaded_consumers: u16,
+}
+
+impl PowerTickReport {
+    /// Average generator output during this fixed tick. At 20 ticks/second,
+    /// one watt-tick of energy per tick is exactly one watt of average power.
+    pub fn generator_power_watts(&self) -> crate::units::PowerWatts {
+        crate::units::PowerWatts(self.generator_energy)
+    }
+
+    pub fn consumer_power_watts(&self) -> crate::units::PowerWatts {
+        crate::units::PowerWatts(self.consumer_energy_received)
+    }
+
+    pub fn generated_energy(&self) -> crate::units::EnergyWattTicks {
+        crate::units::EnergyWattTicks(self.generator_energy)
+    }
+
+    pub fn consumed_energy(&self) -> crate::units::EnergyWattTicks {
+        crate::units::EnergyWattTicks(self.consumer_energy_received)
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
