@@ -73,7 +73,9 @@ pub struct FluidNetwork {
 }
 
 impl FluidNetwork {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn add_tank(
         &mut self,
@@ -86,18 +88,28 @@ impl FluidNetwork {
         if self.tanks.len() >= MAX_FLUID_TANKS {
             return Err(FluidNetworkError::TankLimitReached);
         }
-        if amount_mb > capacity_mb || (amount_mb == 0 && fluid.is_some())
+        if amount_mb > capacity_mb
+            || (amount_mb == 0 && fluid.is_some())
             || (amount_mb > 0 && fluid.is_none())
         {
             return Err(FluidNetworkError::InvalidTankState);
         }
         let id = FluidTankId(self.next_tank_id);
-        self.next_tank_id = self.next_tank_id.checked_add(1)
+        self.next_tank_id = self
+            .next_tank_id
+            .checked_add(1)
             .ok_or(FluidNetworkError::TankLimitReached)?;
-        self.tanks.insert(id, FluidTank {
-            id, capacity_mb, amount_mb, fluid,
-            max_in_per_tick_mb, max_out_per_tick_mb,
-        });
+        self.tanks.insert(
+            id,
+            FluidTank {
+                id,
+                capacity_mb,
+                amount_mb,
+                fluid,
+                max_in_per_tick_mb,
+                max_out_per_tick_mb,
+            },
+        );
         Ok(id)
     }
 
@@ -120,9 +132,15 @@ impl FluidNetwork {
         if self.pipes.len() >= MAX_FLUID_PIPES {
             return Err(FluidNetworkError::PipeLimitReached);
         }
-        self.pipes.insert(key, FluidPipe {
-            a: key.0, b: key.1, capacity_per_tick_mb, enabled: true,
-        });
+        self.pipes.insert(
+            key,
+            FluidPipe {
+                a: key.0,
+                b: key.1,
+                capacity_per_tick_mb,
+                enabled: true,
+            },
+        );
         Ok(())
     }
 
@@ -132,8 +150,10 @@ impl FluidNetwork {
         b: FluidTankId,
         enabled: bool,
     ) -> Result<(), FluidNetworkError> {
-        self.pipes.get_mut(&ordered_pair(a, b))
-            .ok_or(FluidNetworkError::InvalidPipe)?.enabled = enabled;
+        self.pipes
+            .get_mut(&ordered_pair(a, b))
+            .ok_or(FluidNetworkError::InvalidPipe)?
+            .enabled = enabled;
         Ok(())
     }
 
@@ -153,7 +173,12 @@ impl FluidNetwork {
         if self.requests.len() >= MAX_FLUID_REQUESTS_PER_TICK {
             return Err(FluidNetworkError::RequestLimitReached);
         }
-        self.requests.push(FluidTransferRequest { source, destination, amount_mb, priority });
+        self.requests.push(FluidTransferRequest {
+            source,
+            destination,
+            amount_mb,
+            priority,
+        });
         Ok(())
     }
 
@@ -161,8 +186,12 @@ impl FluidNetwork {
         self.tanks.get(&id)
     }
 
-    pub fn pipe_count(&self) -> usize { self.pipes.len() }
-    pub fn tank_count(&self) -> usize { self.tanks.len() }
+    pub fn pipe_count(&self) -> usize {
+        self.pipes.len()
+    }
+    pub fn tank_count(&self) -> usize {
+        self.tanks.len()
+    }
 
     /// Resolves queued pump/pipe transfers in deterministic priority and ID
     /// order. Every tank and pipe has a shared per-tick flow budget.
@@ -170,37 +199,66 @@ impl FluidNetwork {
         let mut report = FluidTickReport::default();
         let mut requests = std::mem::take(&mut self.requests);
         requests.sort_by(|a, b| {
-            b.priority.cmp(&a.priority)
+            b.priority
+                .cmp(&a.priority)
                 .then_with(|| a.source.cmp(&b.source))
                 .then_with(|| a.destination.cmp(&b.destination))
         });
         let adjacency = self.adjacency();
-        let mut pipe_remaining: BTreeMap<_, _> = self.pipes.iter()
+        let mut pipe_remaining: BTreeMap<_, _> = self
+            .pipes
+            .iter()
             .filter(|(_, pipe)| pipe.enabled)
             .map(|(key, pipe)| (*key, pipe.capacity_per_tick_mb))
             .collect();
-        let mut tank_in_remaining: BTreeMap<_, _> = self.tanks.iter()
-            .map(|(id, tank)| (*id, tank.max_in_per_tick_mb)).collect();
-        let mut tank_out_remaining: BTreeMap<_, _> = self.tanks.iter()
-            .map(|(id, tank)| (*id, tank.max_out_per_tick_mb)).collect();
+        let mut tank_in_remaining: BTreeMap<_, _> = self
+            .tanks
+            .iter()
+            .map(|(id, tank)| (*id, tank.max_in_per_tick_mb))
+            .collect();
+        let mut tank_out_remaining: BTreeMap<_, _> = self
+            .tanks
+            .iter()
+            .map(|(id, tank)| (*id, tank.max_out_per_tick_mb))
+            .collect();
 
         for request in requests {
             let Some(path) = find_path(request.source, request.destination, &adjacency) else {
                 report.blocked_requests = report.blocked_requests.saturating_add(1);
                 continue;
             };
-            let source = self.tanks.get(&request.source).expect("validated request source");
-            let destination = self.tanks.get(&request.destination).expect("validated request destination");
-            if source.amount_mb == 0 || destination.fluid.is_some() && destination.fluid != source.fluid {
+            let source = self
+                .tanks
+                .get(&request.source)
+                .expect("validated request source");
+            let destination = self
+                .tanks
+                .get(&request.destination)
+                .expect("validated request destination");
+            if source.amount_mb == 0
+                || destination.fluid.is_some() && destination.fluid != source.fluid
+            {
                 report.blocked_requests = report.blocked_requests.saturating_add(1);
                 continue;
             }
-            let source_budget = tank_out_remaining.get(&request.source).copied().unwrap_or(0);
-            let destination_budget = tank_in_remaining.get(&request.destination).copied().unwrap_or(0);
-            let destination_room = destination.capacity_mb.saturating_sub(destination.amount_mb);
-            let pipe_budget = path.iter().map(|edge| pipe_remaining.get(edge).copied().unwrap_or(0))
-                .min().unwrap_or(0);
-            let amount = request.amount_mb
+            let source_budget = tank_out_remaining
+                .get(&request.source)
+                .copied()
+                .unwrap_or(0);
+            let destination_budget = tank_in_remaining
+                .get(&request.destination)
+                .copied()
+                .unwrap_or(0);
+            let destination_room = destination
+                .capacity_mb
+                .saturating_sub(destination.amount_mb);
+            let pipe_budget = path
+                .iter()
+                .map(|edge| pipe_remaining.get(edge).copied().unwrap_or(0))
+                .min()
+                .unwrap_or(0);
+            let amount = request
+                .amount_mb
                 .min(source.amount_mb)
                 .min(destination_room)
                 .min(source_budget)
@@ -213,11 +271,15 @@ impl FluidNetwork {
             let fluid = source.fluid;
             if let Some(source) = self.tanks.get_mut(&request.source) {
                 source.amount_mb -= amount;
-                if source.amount_mb == 0 { source.fluid = None; }
+                if source.amount_mb == 0 {
+                    source.fluid = None;
+                }
             }
             if let Some(destination) = self.tanks.get_mut(&request.destination) {
                 destination.amount_mb += amount;
-                if destination.fluid.is_none() { destination.fluid = fluid; }
+                if destination.fluid.is_none() {
+                    destination.fluid = fluid;
+                }
             }
             *tank_out_remaining.entry(request.source).or_default() -= amount;
             *tank_in_remaining.entry(request.destination).or_default() -= amount;
@@ -233,10 +295,12 @@ impl FluidNetwork {
     }
 
     fn adjacency(&self) -> BTreeMap<FluidTankId, Vec<(FluidTankId, (FluidTankId, FluidTankId))>> {
-        let mut adjacency: BTreeMap<_, Vec<_>> = self.tanks.keys()
-            .map(|id| (*id, Vec::new())).collect();
+        let mut adjacency: BTreeMap<_, Vec<_>> =
+            self.tanks.keys().map(|id| (*id, Vec::new())).collect();
         for (key, pipe) in &self.pipes {
-            if !pipe.enabled { continue; }
+            if !pipe.enabled {
+                continue;
+            }
             adjacency.entry(key.0).or_default().push((key.1, *key));
             adjacency.entry(key.1).or_default().push((key.0, *key));
         }
@@ -248,7 +312,11 @@ impl FluidNetwork {
 }
 
 fn ordered_pair(a: FluidTankId, b: FluidTankId) -> (FluidTankId, FluidTankId) {
-    if a <= b { (a, b) } else { (b, a) }
+    if a <= b {
+        (a, b)
+    } else {
+        (b, a)
+    }
 }
 
 fn find_path(
@@ -261,9 +329,13 @@ fn find_path(
     paths.insert(start, Vec::new());
     queue.push_back(start);
     while let Some(current) = queue.pop_front() {
-        if current == goal { return paths.remove(&goal); }
+        if current == goal {
+            return paths.remove(&goal);
+        }
         for (neighbor, edge) in adjacency.get(&current)? {
-            if paths.contains_key(neighbor) { continue; }
+            if paths.contains_key(neighbor) {
+                continue;
+            }
             let mut path = paths.get(&current)?.clone();
             path.push(*edge);
             paths.insert(*neighbor, path);
@@ -280,22 +352,33 @@ mod tests {
     #[test]
     fn transfer_moves_only_requested_fluid_and_respects_pipe_capacity() {
         let mut network = FluidNetwork::new();
-        let source = network.add_tank(1_000, Some(FluidKind::Water), 800, 800, 800).unwrap();
+        let source = network
+            .add_tank(1_000, Some(FluidKind::Water), 800, 800, 800)
+            .unwrap();
         let destination = network.add_tank(1_000, None, 0, 500, 500).unwrap();
         network.connect(source, destination, 300).unwrap();
-        network.request_transfer(source, destination, 700, 1).unwrap();
+        network
+            .request_transfer(source, destination, 700, 1)
+            .unwrap();
         let report = network.tick();
         assert_eq!(report.transferred_mb, 300);
         assert_eq!(network.tank(source).unwrap().amount_mb, 500);
         assert_eq!(network.tank(destination).unwrap().amount_mb, 300);
-        assert_eq!(network.tank(destination).unwrap().fluid, Some(FluidKind::Water));
+        assert_eq!(
+            network.tank(destination).unwrap().fluid,
+            Some(FluidKind::Water)
+        );
     }
 
     #[test]
     fn incompatible_fluids_never_mix() {
         let mut network = FluidNetwork::new();
-        let water = network.add_tank(500, Some(FluidKind::Water), 200, 200, 200).unwrap();
-        let oil = network.add_tank(500, Some(FluidKind::Oil), 100, 200, 200).unwrap();
+        let water = network
+            .add_tank(500, Some(FluidKind::Water), 200, 200, 200)
+            .unwrap();
+        let oil = network
+            .add_tank(500, Some(FluidKind::Oil), 100, 200, 200)
+            .unwrap();
         network.connect(water, oil, 200).unwrap();
         network.request_transfer(water, oil, 100, 1).unwrap();
         let report = network.tick();
@@ -308,7 +391,9 @@ mod tests {
     #[test]
     fn tank_flow_limits_are_shared_across_requests() {
         let mut network = FluidNetwork::new();
-        let source = network.add_tank(1_000, Some(FluidKind::Diesel), 500, 500, 100).unwrap();
+        let source = network
+            .add_tank(1_000, Some(FluidKind::Diesel), 500, 500, 100)
+            .unwrap();
         let first = network.add_tank(500, None, 0, 500, 500).unwrap();
         let second = network.add_tank(500, None, 0, 500, 500).unwrap();
         network.connect(source, first, 500).unwrap();
@@ -323,11 +408,17 @@ mod tests {
     #[test]
     fn disabled_pipe_blocks_transfer_without_destroying_topology() {
         let mut network = FluidNetwork::new();
-        let source = network.add_tank(500, Some(FluidKind::Lava), 200, 200, 200).unwrap();
+        let source = network
+            .add_tank(500, Some(FluidKind::Lava), 200, 200, 200)
+            .unwrap();
         let destination = network.add_tank(500, None, 0, 200, 200).unwrap();
         network.connect(source, destination, 200).unwrap();
-        network.set_pipe_enabled(source, destination, false).unwrap();
-        network.request_transfer(source, destination, 100, 1).unwrap();
+        network
+            .set_pipe_enabled(source, destination, false)
+            .unwrap();
+        network
+            .request_transfer(source, destination, 100, 1)
+            .unwrap();
         let report = network.tick();
         assert_eq!(report.transferred_mb, 0);
         assert_eq!(report.blocked_requests, 1);
@@ -337,7 +428,9 @@ mod tests {
     #[test]
     fn higher_priority_fluid_request_uses_shared_pipe_capacity_first() {
         let mut network = FluidNetwork::new();
-        let source = network.add_tank(1_000, Some(FluidKind::Water), 500, 500, 500).unwrap();
+        let source = network
+            .add_tank(1_000, Some(FluidKind::Water), 500, 500, 500)
+            .unwrap();
         let low = network.add_tank(500, None, 0, 500, 500).unwrap();
         let high = network.add_tank(500, None, 0, 500, 500).unwrap();
         network.connect(source, low, 100).unwrap();
@@ -353,12 +446,19 @@ mod tests {
     #[test]
     fn empty_tank_clears_fluid_identity() {
         let mut network = FluidNetwork::new();
-        let source = network.add_tank(100, Some(FluidKind::Steam), 50, 50, 50).unwrap();
+        let source = network
+            .add_tank(100, Some(FluidKind::Steam), 50, 50, 50)
+            .unwrap();
         let destination = network.add_tank(100, None, 0, 50, 50).unwrap();
         network.connect(source, destination, 50).unwrap();
-        network.request_transfer(source, destination, 50, 1).unwrap();
+        network
+            .request_transfer(source, destination, 50, 1)
+            .unwrap();
         network.tick();
         assert_eq!(network.tank(source).unwrap().fluid, None);
-        assert_eq!(network.tank(destination).unwrap().fluid, Some(FluidKind::Steam));
+        assert_eq!(
+            network.tank(destination).unwrap().fluid,
+            Some(FluidKind::Steam)
+        );
     }
 }
