@@ -44,6 +44,8 @@ The power-grid snapshot is currently an in-memory validated transfer object. It 
 
 The initial fluid network and conveyor-lane primitives are also present. Fluid tanks preserve fluid identity, enforce capacity and shared per-tick input/output/pipe flow limits, reject incompatible-fluid mixing, and resolve requests by priority with deterministic routing. Conveyor lanes use stable content keys, bounded stack counts, fixed-point positions, and spacing-aware movement; completed stacks are handed back to the caller for an inventory transaction.
 
+Directional pipe valves are now part of the fluid graph: each pipe can be bidirectional, forward-only, or reverse-only. Direction is defined against the canonical stable tank-ID order, so changing the order of API arguments cannot silently flip a valve. Disabled pipes remain in topology but carry no fluid; valve direction is enforced during deterministic path discovery, before any tank or pipe budget is consumed.
+
 The base-game content registry now includes stable built-in industrial block and item identities, atlas metadata, and starter crafting recipes for wiring, coils, casings, machine blocks, poles, pipes, and scaffolding. The content fingerprint schema has been advanced to version 17 so these built-in catalogue changes are distinguishable from older worlds.
 
 The machine catalogue now also describes starter generator output and capacitor-bank storage ratings. The first progression recipes avoid a power bootstrap deadlock: a non-electric coke kiln is craftable from ordinary stone and mined raw iron; its coke enables treated wood; raw copper becomes starter wire; and a water wheel can be built before powered ore processing. The steel furnace is fuel-driven rather than electricity-gated, while crusher, alloy smelter, and metal press remain electrical consumers.
@@ -74,9 +76,11 @@ The first compiled machine catalogue is also present: ore crusher, metal press, 
 
 ### Batch 3 — Industrial transport and fluids
 - [x] Implement bounded conveyor-lane movement with deterministic stack spacing and inventory handoff.
-- [x] Implement typed fluid tanks and pipe-network transfer with capacity, direction-independent routing, shared flow budgets, and fluid-identity safety.
-- Implement powered pumps, pressure head, valves, filters/splitters, and inventory endpoint adapters.
-- Define cross-chunk topology boundaries without loading unloaded chunks.
+- [x] Implement typed fluid tanks and pipe-network transfer with capacity, deterministic routing, shared flow budgets, and fluid-identity safety.
+- [x] Add directional pipe-valve policy (bidirectional/forward/reverse) with stable endpoint ordering and reverse-flow regression coverage.
+- [ ] Add pressure/head-aware transfer and explicit pump/valve operating states.
+- [ ] Add filter/splitter logistics and inventory endpoint adapters without duplicating gameplay inventories.
+- [ ] Define cross-chunk topology boundaries without loading unloaded chunks.
 
 ### Batch 4 — World and renderer integration
 - Allocate new stable built-in block identities without reusing frozen IDs.
@@ -94,3 +98,39 @@ The first compiled machine catalogue is also present: ore crusher, metal press, 
 - Add deterministic simulation, loss/capacity, starvation, snapshot, chunk-boundary, and save/reload tests.
 - Run the normal full CI after the planned large implementation batch, not after every small edit.
 - Follow with opt-in Android instrumentation and physical-device profiling before making device-performance claims.
+
+
+## Focused industrial execution checklist — 2026-12-11
+
+This checklist is the active scope for the industrial feature. Do not start renderer, HUD, general world-generation, launcher, creature, or other unrelated work while this scope is active. Existing systems must be extended in place; do not create parallel registries, inventories, simulation clocks, or save managers.
+
+### Phase I — Complete the physical factory loop
+- [x] Directional fluid valves with deterministic canonical endpoint semantics.
+- [ ] Replace free-running fixed generator output with source-aware generation: water availability/flow for water wheels, exposed wind sampling for rotors, and fuel/heat consumption for combustion generators.
+- [ ] Add explicit machine operating states and safe start/stop controls; preserve fixed-tick determinism and output-commit back-pressure.
+- [ ] Add physical wire/cable placement and removal against loaded world blocks, including chunk-boundary-safe topology invalidation and reconnection.
+- [ ] Add pipe placement/removal and directional valve block interaction using the existing world block registry.
+- [ ] Ensure multiblock structures are invalidated when any required part is changed or unloaded; never keep a machine running on a stale structure validation.
+
+### Phase II — Complete production and logistics
+- [ ] Make machine input/output operations consume and commit real gameplay inventory transactions; remove caller-supplied boolean inventory state as the long-term integration contract.
+- [ ] Add bounded fluid pressure/head, pump curves, pipe filters, splitters, and tank/pipe endpoint routing.
+- [ ] Add conveyor junctions, splitters, filters, buffers, and destination inventory handoff with deterministic fairness and bounded pending events.
+- [ ] Expand built-in production chains (treated wood, coke, alloys, steel, plates, wire, coils, motors, and machine components) while preserving the non-electric starter route.
+- [ ] Add machine heat/fuel states and thermal processing chains without making electricity mandatory for ordinary survival.
+
+### Phase III — Persistence and player-facing industrial interaction
+- [ ] Define a versioned, checksummed industrial snapshot for machine instances, work progress, power topology/storage, fluid tanks/pipes, conveyor stacks, and pending output acknowledgements.
+- [ ] Integrate that snapshot into the existing world save transaction; load old worlds with an empty industrial state and preserve unknown future records safely.
+- [ ] Add engineer-tool interactions for wiring, pipe/valve control, multiblock assembly, repair, and dismantling with rollback-safe world edits.
+- [ ] Add Rust-owned machine panels and network diagnostics; Android may only construct platform views and forward bounded events.
+- [ ] Add sound/animation event contracts sourced from Rust machine state.
+
+### Phase IV — Validation and performance gate
+- [ ] Add property/regression tests for energy conservation, per-wire capacity/loss, battery non-cycling, starvation, generator input depletion, valve direction, pressure, chunk boundaries, multiblock invalidation, and inventory rollback.
+- [ ] Add round-trip and corruption tests for the industrial snapshot and old-world compatibility.
+- [ ] Run one consolidated workspace/Clippy/test/Android ABI CI batch after the planned industrial implementation group; avoid repeated test runs between small edits.
+- [ ] Run opt-in Android instrumentation and physical-device profiling for a representative factory with bounded machines, cables, pipes, and conveyor loads.
+
+### Current known integration boundary
+The industry simulation and fixed-tick engine owner exist, but generator output is still a maximum-rate abstraction, machine work orders still receive boolean input/output availability, and industrial state is not yet persisted with world snapshots. These are the primary blockers to a fully playable factory loop; they take priority over adding many more machine names.
