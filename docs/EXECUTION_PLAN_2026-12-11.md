@@ -26,23 +26,23 @@ Do not create a parallel manager, registry, UI contract, GPU budget, save path, 
 
 - Latest code-bearing lighting integration: `8ec5b6afb124162e0f587a238e652a6b780ba210`.
 - Code CI: [48782589744](https://github.com/ReMahmoud98/Rustoria/actions/runs/48782589744) — success. Rust formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, ARMv7/x86_64 native builds, and JNI/ELF checks passed.
-- Latest main HEAD during reconciliation: `111886d5b6f780cfaa55c4fe005684225c8f9322`.
-- Latest HEAD CI: [48782840855](https://github.com/ReMahmoud98/Rustoria/actions/runs/48782840855) — success. Rust test job, Android JVM tests, and ARMv7/x86_64 native ABI/JNI checks passed.
+- Latest full CI before the valid-dark regression-only follow-up: [48805945701](https://github.com/ReMahmoud98/Rustoria/actions/runs/48805945701) — success on `8cad398a0657cdec5dc97c51712d34570d1ad155`. Rust format/check/Clippy/tests, Android JVM/storage tests, ARMv7/x86_64 native builds, and JNI/ELF checks passed.
+- Current code head at documentation refresh: `e82f3c51af00692df4dfc500d6cd1cb333010a68`; CI for this final regression-test addition is pending.
 - APK packaging was skipped. No connected emulator GLES execution, visual acceptance, or physical-device performance run is claimed.
 
 ## 3. Next implementation batches
 
 ### Batch 1 — Make lighting authoritative in rendered terrain
 
-Status: partially implemented foundation; renderer sampling and automatic bounded scheduling remain open.
+Status: authoritative validity, backward-compatible codecs, packed mesh brightness, shader shading, and explicit runtime remeshing are implemented. Automatic incremental scheduling remains open.
 
-- [ ] Define and persist an explicit per-chunk lighting-validity state. New/uninitialized chunks must retain the current neutral/full-bright preview behavior; valid dark chunks must render dark. Do not infer validity from all-zero light bytes.
-- [ ] Version both numeric and stable-key chunk codecs together for the validity state. Preserve all existing v1/v2/v3 numeric and v1/v2 stable decoding behavior; old records without light data migrate as uninitialized.
-- [ ] Extend the existing 10-byte mesh vertex contract without changing its stride: carry per-face light brightness in the existing color channel used for atlas vertices.
-- [ ] Make greedy-face merging compare both block/material identity and light value so faces with different illumination are never merged into one constant-brightness quad.
-- [ ] Update the existing Rust terrain fragment shader to multiply atlas RGB by the supplied brightness while preserving alpha cutout and the untextured sentinel path.
-- [ ] When the explicit TerrainRuntime lighting rebuild changes chunk revisions, enqueue affected chunks for bounded remeshing and protect unsaved lighting revisions from eviction.
-- [ ] Add regression tests for full sky, block-light falloff, darkness, face splits at light boundaries, unchanged rebuilds, atlas UV preservation, and unchanged packed stride.
+- [x] Define and persist explicit per-chunk lighting validity. Uninitialized chunks retain neutral/full-bright preview behavior; valid dark chunks render dark. Block edits invalidate the cached lighting state. Do not infer validity from all-zero light bytes.
+- [x] Version numeric RSTC to v4 and stable-key RSCK to v3. Preserve numeric v1/v2/v3 and stable v1/v2 decoding; every old record without a validity marker loads as uninitialized.
+- [x] Extend the existing 10-byte mesh vertex contract without changing its stride: per-face combined sky/block brightness occupies the existing blue color component for atlas-backed faces.
+- [x] Greedy-face merging compares block/material identity and light brightness, preventing differently lit faces from merging.
+- [x] Update the Rust terrain fragment shader to multiply atlas RGB by supplied brightness while preserving alpha cutout; untextured fallback colors are shaded on the CPU and the sentinel path remains intact.
+- [x] TerrainRuntime lighting rebuild enqueues only chunks whose final persisted light changed, and marks their revisions dirty so eviction is blocked until save acknowledgement.
+- [x] Add regression coverage for full skylight, block-light falloff/obstruction, valid darkness vs uninitialized state, face splits at light boundaries, idempotent multi-chunk rebuilds, atlas UVs, legacy codec migration, and unchanged packed stride.
 - [ ] Add a bounded incremental dirty-light scheduler for chunk insertion and block edits. It must cap chunk passes/voxel work per tick, coalesce repeated edits, invalidate loaded neighbors at boundaries, and never run a whole-world rebuild on the render thread.
 - [ ] Keep full rebuild as an explicit maintenance/recovery operation until incremental scheduling is proven equivalent.
 
