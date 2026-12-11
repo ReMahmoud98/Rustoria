@@ -7,7 +7,7 @@
 use crate::{
     Difficulty, GameMode, InventoryError, PlayerInventory, PlayerState, PlayerStateError,
     TerrainConfig, TerrainConfigError, TerrainGenerator, WorldRules, WorldRulesError,
-    FIFTH_TERRAIN_ALGORITHM_VERSION, FOURTH_TERRAIN_ALGORITHM_VERSION, LEGACY_PLAYER_STATE_SIZE,
+    EIGHTH_TERRAIN_ALGORITHM_VERSION, FIFTH_TERRAIN_ALGORITHM_VERSION,\n    FOURTH_TERRAIN_ALGORITHM_VERSION, LEGACY_PLAYER_STATE_SIZE,
     LEGACY_TERRAIN_ALGORITHM_VERSION, PLAYER_INVENTORY_SIZE, PLAYER_STATE_SIZE,
     PREVIOUS_PLAYER_STATE_SIZE, PREVIOUS_TERRAIN_ALGORITHM_VERSION,
     SEVENTH_TERRAIN_ALGORITHM_VERSION, SIXTH_TERRAIN_ALGORITHM_VERSION, TERRAIN_ALGORITHM_VERSION,
@@ -197,6 +197,7 @@ impl WorldMetadata {
             && terrain_version != FIFTH_TERRAIN_ALGORITHM_VERSION
             && terrain_version != SIXTH_TERRAIN_ALGORITHM_VERSION
             && terrain_version != SEVENTH_TERRAIN_ALGORITHM_VERSION
+            && terrain_version != EIGHTH_TERRAIN_ALGORITHM_VERSION
             && terrain_version != TERRAIN_ALGORITHM_VERSION
         {
             return Err(WorldMetadataError::UnsupportedTerrainAlgorithm {
@@ -355,12 +356,13 @@ mod tests {
     }
 
     #[test]
-    fn metadata_accepts_and_round_trips_terrain_v4_through_v8() {
+    fn metadata_accepts_and_round_trips_terrain_v4_through_v9() {
         for terrain_version in [
             FOURTH_TERRAIN_ALGORITHM_VERSION,
             FIFTH_TERRAIN_ALGORITHM_VERSION,
             SIXTH_TERRAIN_ALGORITHM_VERSION,
             SEVENTH_TERRAIN_ALGORITHM_VERSION,
+            EIGHTH_TERRAIN_ALGORITHM_VERSION,
             TERRAIN_ALGORITHM_VERSION,
         ] {
             let metadata = WorldMetadata::new_with_algorithm_version(
