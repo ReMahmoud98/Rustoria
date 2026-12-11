@@ -908,7 +908,7 @@ mod tests {
             .unwrap();
 
         let far_pole = simulation
-            .register_power_pole(BlockPos::new(20, 64, 0))
+            .register_power_pole(BlockPos::new(26, 64, 0))
             .unwrap();
         assert_eq!(
             simulation.connect_power_endpoints(
