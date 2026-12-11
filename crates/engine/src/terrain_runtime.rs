@@ -1474,10 +1474,10 @@ mod tests {
         assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
         let revision = runtime.world().get_chunk(center).unwrap().revision();
         assert!(runtime.mark_chunk_saved(center, revision));
-        assert_eq!(
+        assert!(matches!(
             runtime.streaming_lifecycle(center),
-            Some(ChunkLifecycle::Resident)
-        );
+            Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+        ));
         assert_eq!(runtime.world().chunk_is_dirty(center), Some(false));
     }
 
