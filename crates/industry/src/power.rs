@@ -507,7 +507,9 @@ impl PowerGrid {
         report.generator_capacity_available = sources
             .iter()
             .filter(|source| source.kind == SourceKind::Generator)
-            .fold(0_u64, |total, source| total.saturating_add(source.remaining));
+            .fold(0_u64, |total, source| {
+                total.saturating_add(source.remaining)
+            });
 
         for (_, consumer_id, demand) in consumers {
             report.active_consumers = report.active_consumers.saturating_add(1);
