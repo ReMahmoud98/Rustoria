@@ -1411,6 +1411,26 @@ mod tests {
     }
 
     #[test]
+    fn mutable_chunk_access_invalidates_an_in_flight_lighting_snapshot() {
+        let position = ChunkPosition::default();
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(position));
+
+        let first = world.step_incremental_lighting(1, LightBlockProperties::for_builtin_block);
+        assert_eq!(first.processed_units, 1);
+        assert!(!first.complete);
+
+        let chunk = world
+            .get_chunk_mut(position)
+            .expect("chunk remains loaded");
+        assert!(chunk.set(3, 90, 3, Block::GOLD_ORE));
+
+        let stale = world.step_incremental_lighting(32, LightBlockProperties::for_builtin_block);
+        assert!(stale.stale);
+        assert!(!stale.complete);
+    }
+
+    #[test]
     fn incremental_lighting_discards_jobs_when_chunk_revisions_change() {
         let position = ChunkPosition::default();
         let mut world = World::new();
