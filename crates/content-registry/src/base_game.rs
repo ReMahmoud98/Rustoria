@@ -349,173 +349,110 @@ fn register_industrial_crafting_recipes(
     registry: &mut ItemRegistry,
 ) -> Result<(), ItemRegistryError> {
     let recipes: [(&str, &[(&str, u16)], &str, u16); 18] = [
-        (
-            "recipe_copper_wire",
-            &[
-                ("raw_copper", 1),
-            ],
-            "copper_wire",
-            4,
-        ),
+        ("recipe_copper_wire", &[("raw_copper", 1)], "copper_wire", 4),
         (
             "recipe_copper_coil",
-            &[
-                ("copper_wire", 4),
-                ("raw_iron", 1),
-            ],
+            &[("copper_wire", 4), ("raw_iron", 1)],
             "copper_coil",
             1,
         ),
         (
             "recipe_treated_wood",
-            &[
-                ("planks", 4),
-                ("coke", 1),
-            ],
+            &[("planks", 4), ("coke", 1)],
             "treated_wood",
             4,
         ),
         (
             "recipe_machine_casing",
-            &[
-                ("raw_iron", 4),
-                ("treated_wood", 2),
-            ],
+            &[("raw_iron", 4), ("treated_wood", 2)],
             "machine_casing",
             1,
         ),
         (
             "recipe_capacitor",
-            &[
-                ("copper_coil", 1),
-                ("raw_iron", 1),
-            ],
+            &[("copper_coil", 1), ("raw_iron", 1)],
             "capacitor",
             1,
         ),
         (
             "recipe_electric_motor",
-            &[
-                ("copper_coil", 2),
-                ("raw_iron", 1),
-            ],
+            &[("copper_coil", 2), ("raw_iron", 1)],
             "electric_motor",
             1,
         ),
         (
             "recipe_engineer_hammer",
-            &[
-                ("iron_ingot", 2),
-                ("treated_wood", 2),
-            ],
+            &[("iron_ingot", 2), ("treated_wood", 2)],
             "engineer_hammer",
             1,
         ),
         (
             "recipe_ore_crusher",
-            &[
-                ("machine_casing", 4),
-                ("copper_coil", 1),
-            ],
+            &[("machine_casing", 4), ("copper_coil", 1)],
             "ore_crusher",
             1,
         ),
         (
             "recipe_metal_press",
-            &[
-                ("machine_casing", 4),
-                ("electric_motor", 1),
-                ("copper_coil", 1),
-            ],
+            &[("machine_casing", 4), ("electric_motor", 1), ("copper_coil", 1)],
             "metal_press",
             1,
         ),
         (
             "recipe_alloy_smelter",
-            &[
-                ("machine_casing", 4),
-                ("copper_coil", 2),
-                ("stone", 2),
-            ],
+            &[("machine_casing", 4), ("copper_coil", 2), ("stone", 2)],
             "alloy_smelter",
             1,
         ),
         (
             "recipe_coke_kiln",
-            &[
-                ("stone", 8),
-                ("raw_iron", 1),
-            ],
+            &[("stone", 8), ("raw_iron", 1)],
             "coke_kiln",
             1,
         ),
         (
             "recipe_steel_furnace",
-            &[
-                ("machine_casing", 4),
-                ("copper_coil", 1),
-                ("coke", 2),
-            ],
+            &[("machine_casing", 4), ("copper_coil", 1), ("coke", 2)],
             "steel_furnace",
             1,
         ),
         (
             "recipe_water_pump",
-            &[
-                ("machine_casing", 2),
-                ("copper_coil", 1),
-                ("raw_iron", 1),
-            ],
+            &[("machine_casing", 2), ("copper_coil", 1), ("raw_iron", 1)],
             "water_pump",
             1,
         ),
         (
             "recipe_wind_rotor",
-            &[
-                ("treated_wood", 4),
-                ("raw_iron", 2),
-                ("copper_coil", 1),
-            ],
+            &[("treated_wood", 4), ("raw_iron", 2), ("copper_coil", 1)],
             "wind_rotor",
             1,
         ),
         (
             "recipe_water_wheel",
-            &[
-                ("treated_wood", 4),
-                ("raw_iron", 2),
-            ],
+            &[("treated_wood", 4), ("raw_iron", 2)],
             "water_wheel",
             1,
         ),
         (
             "recipe_capacitor_bank",
-            &[
-                ("capacitor", 4),
-                ("machine_casing", 1),
-            ],
+            &[("capacitor", 4), ("machine_casing", 1)],
             "capacitor_bank",
             1,
         ),
         (
             "recipe_conveyor_belt",
-            &[
-                ("treated_wood", 3),
-                ("raw_iron", 2),
-                ("copper_wire", 1),
-            ],
+            &[("treated_wood", 3), ("raw_iron", 2), ("copper_wire", 1)],
             "conveyor_belt",
             1,
         ),
         (
             "recipe_steel_block",
-            &[
-                ("steel_ingot", 9),
-            ],
+            &[("steel_ingot", 9)],
             "steel_block",
             1,
         ),
-    ];
+    ];;
     for (recipe_name, ingredients, output, output_count) in recipes {
         registry.register_recipe(Recipe {
             key: key(recipe_name),
