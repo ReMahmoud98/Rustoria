@@ -2021,12 +2021,34 @@ mod tests {
         }
         tick_until_chunk_loaded(&mut runtime, center, center);
         tick_until_mesh_count(&mut runtime, center, 1);
+
+        // The automatic incremental solver may finish after the first mesh
+        // appears and correctly mark that mesh stale. Wait for the remesh to
+        // settle before exercising the explicit maintenance API.
+        let lifecycle_deadline =
+            std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while !matches!(
+            runtime.streaming_lifecycle(center),
+            Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+        ) && std::time::Instant::now() < lifecycle_deadline
+        {
+            runtime.tick(center);
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
         assert!(matches!(
             runtime.streaming_lifecycle(center),
             Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
         ));
-        assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
 
+        // Make lighting dirty after the automatic pass so this test verifies
+        // that the explicit rebuild still publishes a new authoritative result.
+        let current = runtime.world().get_block(1, 200, 1).unwrap();
+        let edited = if current == Block::AIR {
+            Block::STONE
+        } else {
+            Block::AIR
+        };
+        runtime.set_block(1, 200, 1, edited).unwrap();
         let before_revision = runtime.world().get_chunk(center).unwrap().revision();
         let report = runtime.rebuild_lighting().unwrap();
         assert!(report.changed_chunks > 0);
