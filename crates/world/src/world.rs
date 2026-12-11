@@ -85,7 +85,11 @@ pub struct WorldLightSample {
 
 impl WorldLightSample {
     pub const fn combined(self) -> u8 {
-        if self.sky > self.block { self.sky } else { self.block }
+        if self.sky > self.block {
+            self.sky
+        } else {
+            self.block
+        }
     }
 }
 
