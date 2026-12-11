@@ -345,10 +345,12 @@ fn register_industrial_blocks(registry: &mut BlockRegistry) -> Result<(), crate:
     Ok(())
 }
 
+type IndustrialRecipeDefinition = (&'static str, &'static [(&'static str, u16)], &'static str, u16);
+
 fn register_industrial_crafting_recipes(
     registry: &mut ItemRegistry,
 ) -> Result<(), ItemRegistryError> {
-    let recipes: [(&str, &[(&str, u16)], &str, u16); 18] = [
+    let recipes: [IndustrialRecipeDefinition; 18] = [
         ("recipe_copper_wire", &[("raw_copper", 1)], "copper_wire", 4),
         (
             "recipe_copper_coil",
