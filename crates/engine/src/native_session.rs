@@ -6,7 +6,8 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use crate::industry_runtime::IndustrialSimulation;
+use crate::industry_runtime::{IndustrialError, IndustrialSimulation, MachineInstanceId};
+use rustoria_industry::{BlockLookup, BlockPos, HorizontalFacing, MachineKind};
 use rustoria_content_registry::entities::SpawnGroup;
 use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS};
 use rustoria_content_registry::villages::{
@@ -118,6 +119,19 @@ pub struct NativeTerrainSession {
     active_structure_plan: Option<StructurePlacement>,
     natural_spawn_chunk_cursor: usize,
     industrial: IndustrialSimulation,
+}
+
+struct NativeIndustrialBlockLookup<'a> {
+    world: &'a World,
+    blocks: &'a BlockRegistry,
+}
+
+impl BlockLookup for NativeIndustrialBlockLookup<'_> {
+    fn block_key_at(&self, position: BlockPos) -> Option<&str> {
+        let y = usize::try_from(position.y).ok()?;
+        let block = self.world.get_block(position.x, y, position.z)?;
+        self.blocks.key_for(block).map(ContentKey::as_str)
+    }
 }
 
 /// Immutable gameplay snapshot captured on the native owner thread and committed by a worker.
@@ -1258,6 +1272,26 @@ impl NativeTerrainSession {
         self.last_gameplay_tick = report.tick_number;
         self.last_gameplay_hotbar = report.selected_hotbar;
         report
+    }
+
+    /// Registers an industrial machine against the currently loaded world.
+    /// Multiblock processors are rejected unless every required block is present.
+    pub fn register_industrial_machine(
+        &mut self,
+        kind: MachineKind,
+        origin: BlockPos,
+        facing: HorizontalFacing,
+    ) -> Result<MachineInstanceId, IndustrialError> {
+        if rustoria_industry::multiblock_definition(kind).is_some() {
+            let lookup = NativeIndustrialBlockLookup {
+                world: self.runtime.world(),
+                blocks: &self.content.blocks,
+            };
+            self.industrial
+                .register_machine_with_structure(kind, origin, facing, &lookup)
+        } else {
+            self.industrial.register_machine(kind)
+        }
     }
 
     /// Read-only access to the Rust-owned industrial simulation.
