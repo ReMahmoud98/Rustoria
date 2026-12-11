@@ -1335,10 +1335,10 @@ public final class GlesPreviewActivity extends Activity {
             return terrain == null ? -1 : terrain.craftingSelectionSlot();
         }
 
-        String[] itemBrowserPage(String query, int category, int offset, int pageSize) {
+        String[] itemBrowserPage(String query, int category, int navigation, int pageSize) {
             NativeTerrainBridge active = terrain;
             return active == null ? new String[0]
-                    : active.itemBrowserPage(query, category, offset, pageSize);
+                    : active.itemBrowserPage(query, category, navigation, pageSize);
         }
 
         String[] itemBrowserRecipes(String itemKey, int direction) {
