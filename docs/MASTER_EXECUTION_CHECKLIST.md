@@ -2185,3 +2185,10 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [ ] APK packaging, emulator GLES shader compile/visual output, and physical-device performance remain unverified.
 - [ ] Automatic incremental lighting scheduling on chunk insertion/block edits remains the next unfinished item in Batch 1. Full rebuild remains explicit maintenance work, not a per-frame operation.
 
+
+## Lighting-render validation follow-up
+
+- [x] Added explicit renderer coverage proving that an uninitialized chunk uses full-bright preview while a valid all-zero light field renders dark.
+- [x] Full CI [48806260877](https://github.com/ReMahmoud98/Rustoria/actions/runs/48806260877) passed on source commit e82f3c51af00692df4dfc500d6cd1cb333010a68: Rust formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, ARMv7/x86_64 native builds, and JNI/ELF checks.
+- [ ] APK packaging, live GLES shader compilation/visual acceptance, and physical-device performance remain unverified.
+
