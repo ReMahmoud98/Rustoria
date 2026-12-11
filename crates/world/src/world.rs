@@ -146,10 +146,11 @@ struct IncrementalLightingJob {
     cell_cursor: usize,
     frontier: VecDeque<LightFrontierNode>,
     queued: HashSet<LightFrontierNode>,
+    mutation_epoch: u64,
 }
 
 impl IncrementalLightingJob {
-    fn new(chunks: &HashMap<ChunkPosition, Chunk>) -> Self {
+    fn new(chunks: &HashMap<ChunkPosition, Chunk>, mutation_epoch: u64) -> Self {
         let mut positions: Vec<_> = chunks.keys().copied().collect();
         positions.sort_unstable_by_key(|position| (position.x, position.z));
         let revisions = positions
@@ -172,11 +173,12 @@ impl IncrementalLightingJob {
             cell_cursor: 0,
             frontier: VecDeque::new(),
             queued: HashSet::new(),
+            mutation_epoch,
         }
     }
 
-    fn matches_world(&self, chunks: &HashMap<ChunkPosition, Chunk>) -> bool {
-        if chunks.len() != self.positions.len() {
+    fn matches_world(&self, chunks: &HashMap<ChunkPosition, Chunk>, mutation_epoch: u64) -> bool {
+        if mutation_epoch != self.mutation_epoch || chunks.len() != self.positions.len() {
             return false;
         }
         self.revisions.iter().all(|(position, revision)| {
@@ -198,6 +200,7 @@ impl IncrementalLightingJob {
 pub struct World {
     chunks: HashMap<ChunkPosition, Chunk>,
     incremental_lighting: Option<IncrementalLightingJob>,
+    mutation_epoch: u64,
 }
 
 impl World {
@@ -210,6 +213,7 @@ impl World {
         Self {
             chunks: HashMap::with_capacity(max_chunks),
             incremental_lighting: None,
+            mutation_epoch: 0,
         }
     }
 
@@ -225,6 +229,7 @@ impl World {
     ) -> (Option<Chunk>, ChunkTopologyImpact) {
         let position = chunk.position();
         let previous = self.chunks.insert(position, chunk);
+        self.mutation_epoch = self.mutation_epoch.wrapping_add(1);
         let impact = ChunkTopologyImpact {
             chunk_to_build: Some(position),
             neighbors_to_remesh: self.loaded_horizontal_neighbors(position),
@@ -270,6 +275,9 @@ impl World {
         position: ChunkPosition,
     ) -> (Option<Chunk>, ChunkTopologyImpact) {
         let removed = self.chunks.remove(&position);
+        if removed.is_some() {
+            self.mutation_epoch = self.mutation_epoch.wrapping_add(1);
+        }
         let impact = if removed.is_some() {
             ChunkTopologyImpact {
                 chunk_to_build: None,
@@ -458,6 +466,7 @@ impl World {
 
         let changed = chunk.set_world(x, y, z, block);
         debug_assert!(changed, "validated world coordinates must fit the chunk");
+        self.mutation_epoch = self.mutation_epoch.wrapping_add(1);
         let revision = chunk.revision();
         let impact = if previous.is_air() != block.is_air() {
             self.mesh_invalidation_for(position, x, z)
@@ -550,6 +559,7 @@ impl World {
     where
         F: Fn(Block) -> LightBlockProperties + Copy,
     {
+        self.incremental_lighting = None;
         let positions = self.chunk_positions();
         // Keep the persisted baseline while the solver temporarily replaces
         // direct and propagated channels. Only the final result may advance a
@@ -664,13 +674,16 @@ impl World {
                     ..WorldLightingStepReport::default()
                 };
             }
-            self.incremental_lighting = Some(IncrementalLightingJob::new(&self.chunks));
+            self.incremental_lighting = Some(IncrementalLightingJob::new(
+                &self.chunks,
+                self.mutation_epoch,
+            ));
         }
 
         if !self
             .incremental_lighting
             .as_ref()
-            .is_some_and(|job| job.matches_world(&self.chunks))
+            .is_some_and(|job| job.matches_world(&self.chunks, self.mutation_epoch))
         {
             self.incremental_lighting = None;
             return WorldLightingStepReport {
@@ -977,7 +990,7 @@ impl World {
             .incremental_lighting
             .take()
             .expect("completed incremental lighting job exists");
-        if !job.matches_world(&self.chunks) {
+        if !job.matches_world(&self.chunks, self.mutation_epoch) {
             return WorldLightingStepReport {
                 processed_units,
                 stale: true,
