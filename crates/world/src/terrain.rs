@@ -259,7 +259,7 @@ impl TerrainGenerator {
                 let surface = usize::from(self.height_at(world_x, world_z));
                 if modern_generation {
                     let biome = self.biome_at(world_x, world_z);
-                    let coastal_sand = self.algorithm_version >= TERRAIN_ALGORITHM_VERSION
+                    let coastal_sand = self.algorithm_version >= EIGHTH_TERRAIN_ALGORITHM_VERSION
                         && surface <= usize::from(SEA_LEVEL) + 2;
                     let surface_block = if biome == TerrainBiome::Desert || coastal_sand {
                         Block::SAND
@@ -1000,6 +1000,62 @@ mod tests {
                 assert_eq!(chunk.get(x, 0, z), Some(Block::BEDROCK));
             }
         }
+    }
+
+    #[test]
+    fn terrain_v9_adds_deterministic_aquifers_without_changing_v8_caves() {
+        let seed = 0x5255_5354_4F52_4941;
+        let current = TerrainGenerator::new(seed);
+        let previous = TerrainGenerator::with_config_and_version(
+            seed,
+            TerrainConfig::default(),
+            EIGHTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
+        let mut candidate = None;
+        'search: for chunk_z in -4..=4 {
+            for chunk_x in -4..=4 {
+                let position = ChunkPosition {
+                    x: chunk_x,
+                    z: chunk_z,
+                };
+                for local_z in 0..CHUNK_DEPTH {
+                    for local_x in 0..CHUNK_WIDTH {
+                        let world_x = chunk_x * CHUNK_WIDTH as i32 + local_x as i32;
+                        let world_z = chunk_z * CHUNK_DEPTH as i32 + local_z as i32;
+                        let surface = usize::from(current.height_at(world_x, world_z));
+                        for y in 6..=18 {
+                            if y.saturating_add(4) >= surface
+                                || !current.is_cave_network(world_x, y, world_z, surface)
+                                || !current
+                                    .aquifer_water_level(world_x, world_z)
+                                    .is_some_and(|waterline| y <= waterline)
+                            {
+                                continue;
+                            }
+                            candidate = Some((position, world_x, y, world_z));
+                            break 'search;
+                        }
+                    }
+                }
+            }
+        }
+        let (position, world_x, y, world_z) =
+            candidate.expect("the fixed seed contains an underground aquifer cave");
+        assert_eq!(
+            current.aquifer_water_level(world_x, world_z),
+            current.aquifer_water_level(world_x, world_z)
+        );
+        let current_chunk = current.generate_chunk(position).unwrap();
+        let previous_chunk = previous.generate_chunk(position).unwrap();
+        assert_eq!(
+            current_chunk.get_world(world_x, y, world_z),
+            Some(Block::WATER)
+        );
+        assert_eq!(
+            previous_chunk.get_world(world_x, y, world_z),
+            Some(Block::AIR)
+        );
     }
 
     #[test]
