@@ -128,7 +128,6 @@ impl Chunk {
         }
     }
 
-
     pub const fn allocated_lighting_bytes(&self) -> usize {
         PACKED_LIGHT_BYTES * 2
     }
