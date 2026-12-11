@@ -129,20 +129,79 @@ const PRESS_INPUT: [MachineIngredient; 1] = [MachineIngredient {
     count: 1,
 }];
 
+/// Built-in generator technologies have three upgrade tiers. Output is
+/// measured in fixed-tick energy units; 20 ticks make one simulation second.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum GeneratorTier {
+    Basic,
+    Reinforced,
+    Industrial,
+}
+
+impl GeneratorTier {
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Basic => 0,
+            Self::Reinforced => 1,
+            Self::Industrial => 2,
+        }
+    }
+}
+
+/// Environmental input is normalized to 0..=1000 permille. A generator
+/// produces no energy when its physical source is absent.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct GeneratorOperatingInput {
+    pub water_flow_permille: u16,
+    pub wind_strength_permille: u16,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GeneratorDefinition {
     pub machine: MachineKind,
+    pub source: GeneratorSource,
+    pub output_by_tier_per_tick: [u32; 3],
     pub max_output_per_tick: u32,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum GeneratorSource {
+    WaterFlow,
+    Wind,
+}
+
+impl GeneratorDefinition {
+    pub fn output_for(
+        &self,
+        tier: GeneratorTier,
+        input: GeneratorOperatingInput,
+    ) -> u32 {
+        let source = match self.source {
+            GeneratorSource::WaterFlow => input.water_flow_permille,
+            GeneratorSource::Wind => input.wind_strength_permille,
+        };
+        if source == 0 {
+            return 0;
+        }
+        let source = u32::from(source.min(1_000));
+        let rated = self.output_by_tier_per_tick[tier.index()];
+        let scaled = u64::from(rated) * u64::from(source) / 1_000;
+        u32::try_from(scaled).unwrap_or(u32::MAX)
+    }
 }
 
 pub const GENERATOR_DEFINITIONS: [GeneratorDefinition; 2] = [
     GeneratorDefinition {
         machine: MachineKind::WaterWheel,
-        max_output_per_tick: 20,
+        source: GeneratorSource::WaterFlow,
+        output_by_tier_per_tick: [32, 64, 112],
+        max_output_per_tick: 112,
     },
     GeneratorDefinition {
         machine: MachineKind::WindRotor,
-        max_output_per_tick: 14,
+        source: GeneratorSource::Wind,
+        output_by_tier_per_tick: [24, 56, 104],
+        max_output_per_tick: 104,
     },
 ];
 
@@ -564,19 +623,23 @@ mod tests {
     }
 
     #[test]
-    fn starter_generators_and_storage_have_bounded_ratings() {
-        assert_eq!(
-            generator_definition(MachineKind::WaterWheel)
-                .unwrap()
-                .max_output_per_tick,
-            20
-        );
-        assert_eq!(
-            generator_definition(MachineKind::WindRotor)
-                .unwrap()
-                .max_output_per_tick,
-            14
-        );
+    fn generators_have_tiered_source_limited_ratings() {
+        let water = generator_definition(MachineKind::WaterWheel).unwrap();
+        assert_eq!(water.output_by_tier_per_tick, [32, 64, 112]);
+        assert_eq!(water.output_for(
+            GeneratorTier::Industrial,
+            GeneratorOperatingInput::default(),
+        ), 0);
+        assert_eq!(water.output_for(
+            GeneratorTier::Industrial,
+            GeneratorOperatingInput { water_flow_permille: 500, wind_strength_permille: 0 },
+        ), 56);
+        let wind = generator_definition(MachineKind::WindRotor).unwrap();
+        assert_eq!(wind.output_by_tier_per_tick, [24, 56, 104]);
+        assert_eq!(wind.output_for(
+            GeneratorTier::Reinforced,
+            GeneratorOperatingInput { water_flow_permille: 0, wind_strength_permille: 1_000 },
+        ), 56);
         assert!(generator_definition(MachineKind::OreCrusher).is_none());
         let storage = storage_definition(MachineKind::CapacitorBank).unwrap();
         assert_eq!(storage.capacity, 2_400);
