@@ -371,11 +371,55 @@ impl TerrainRuntime {
     pub fn rebuild_lighting(&mut self) -> Result<WorldLightingReport, WorldSessionError<()>> {
         static CONTENT: OnceLock<BaseGameContent> = OnceLock::new();
         let content = CONTENT.get_or_init(BaseGameContent::new);
-        self.session.rebuild_lighting_with(|block| {
+        // Capture revisions before the explicit maintenance operation so only
+        // chunks whose persisted light data actually changed are remeshed.
+        let previous_revisions: Vec<_> = self
+            .session
+            .world()
+            .chunk_positions()
+            .into_iter()
+            .filter_map(|position| {
+                self.session
+                    .world()
+                    .get_chunk(position)
+                    .map(|chunk| (position, chunk.revision()))
+            })
+            .collect();
+        let report = self.session.rebuild_lighting_with(|block| {
             content
                 .block_light_properties(block)
                 .unwrap_or(rustoria_world::LightBlockProperties::OPAQUE)
-        })
+        })?;
+
+        if report.changed_chunks > 0 {
+            let changed_positions: Vec<_> = previous_revisions
+                .into_iter()
+                .filter_map(|(position, revision)| {
+                    self.session
+                        .world()
+                        .get_chunk(position)
+                        .filter(|chunk| chunk.revision() != revision)
+                        .map(|_| position)
+                })
+                .collect();
+
+            // Lighting is part of the durable chunk snapshot. Protect changed
+            // chunks until their new revisions are saved, just like block edits.
+            for position in &changed_positions {
+                if matches!(
+                    self.streaming.lifecycle(*position),
+                    Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+                ) {
+                    let _ = self.streaming.mark_dirty(*position);
+                }
+            }
+            // Mesh workers consume immutable chunk copies. Enqueueing the
+            // changed chunks invalidates in-flight stale meshes via the
+            // existing mesh epoch and keeps rebuild work within the normal
+            // per-tick mesh budget.
+            self.enqueue_mesh_positions(changed_positions);
+        }
+        Ok(report)
     }
 
     /// Returns the authoritative gameplay and persistence owner.
@@ -1794,6 +1838,37 @@ mod tests {
             1,
             "the existing edited chunk must not be replaced by a generated chunk"
         );
+    }
+
+    
+    #[test]
+    fn explicit_lighting_rebuild_marks_chunks_dirty_and_queues_bounded_remeshing() {
+        let mut runtime = TerrainRuntime::new(123, compact_config(), 8);
+        let center = ChunkPosition::default();
+        for _ in 0..8 {
+            runtime.tick(center);
+        }
+        tick_until_chunk_loaded(&mut runtime, center, center);
+        tick_until_mesh_count(&mut runtime, center, 1);
+        assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Resident));
+        assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
+
+        let before_revision = runtime.world().get_chunk(center).unwrap().revision();
+        let report = runtime.rebuild_lighting().unwrap();
+        assert!(report.changed_chunks > 0);
+        assert!(runtime.world().get_chunk(center).unwrap().revision() > before_revision);
+        assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
+        assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Dirty));
+        assert!(runtime.mesh_queue.len() > 0);
+
+        // Once the light data is stable, rebuilding again is a no-op and does
+        // not manufacture another dirty revision or mesh invalidation.
+        let _ = runtime.mesh_queue.take_budget(usize::MAX);
+        let stable_revision = runtime.world().get_chunk(center).unwrap().revision();
+        let second = runtime.rebuild_lighting().unwrap();
+        assert_eq!(second.changed_chunks, 0);
+        assert_eq!(runtime.world().get_chunk(center).unwrap().revision(), stable_revision);
+        assert!(runtime.mesh_queue.is_empty());
     }
 
     #[test]
