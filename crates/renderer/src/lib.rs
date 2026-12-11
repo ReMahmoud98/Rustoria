@@ -544,7 +544,10 @@ fn build_chunk_mesh_greedy_inner(
                     }
 
                     let mut width = 1;
-                    while width < 255 && u + width < u_len && mask[v * u_len + u + width] == face_cell {
+                    while width < 255
+                        && u + width < u_len
+                        && mask[v * u_len + u + width] == face_cell
+                    {
                         width += 1;
                     }
 
