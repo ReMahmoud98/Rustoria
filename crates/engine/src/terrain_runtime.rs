@@ -1069,14 +1069,14 @@ impl TerrainRuntime {
         if !self.lighting_work_queue.is_empty() || self.lighting_work_queue.rescan_required() {
             static CONTENT: OnceLock<BaseGameContent> = OnceLock::new();
             let content = CONTENT.get_or_init(BaseGameContent::new);
-            if let Ok(report) = self.session.step_incremental_lighting(
-                LIGHTING_WORK_BUDGET_PER_TICK,
-                |block| {
-                    content
-                        .block_light_properties(block)
-                        .unwrap_or(rustoria_world::LightBlockProperties::OPAQUE)
-                },
-            ) {
+            if let Ok(report) =
+                self.session
+                    .step_incremental_lighting(LIGHTING_WORK_BUDGET_PER_TICK, |block| {
+                        content
+                            .block_light_properties(block)
+                            .unwrap_or(rustoria_world::LightBlockProperties::OPAQUE)
+                    })
+            {
                 lighting_processed_units = report.processed_units;
                 lighting_changed_chunks = report.changed_positions.len();
                 if report.complete {
