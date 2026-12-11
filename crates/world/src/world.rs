@@ -722,7 +722,8 @@ mod tests {
         let chunk = Chunk::new(position);
         let mut world = World::new();
         world.insert_chunk(chunk);
-        world.rebuild_lighting();
+        let first_report = world.rebuild_lighting();
+        assert_eq!(first_report.changed_chunks, 1);
         let first_revision = world.get_chunk(position).unwrap().revision();
         assert!(world.get_chunk(position).unwrap().is_dirty());
         let _ = world
@@ -731,7 +732,8 @@ mod tests {
             .mark_saved(first_revision);
         assert!(!world.get_chunk(position).unwrap().is_dirty());
 
-        world.rebuild_lighting();
+        let second_report = world.rebuild_lighting();
+        assert_eq!(second_report.changed_chunks, 0);
         assert_eq!(
             world.get_chunk(position).unwrap().revision(),
             first_revision
