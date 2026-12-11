@@ -1853,7 +1853,6 @@ mod tests {
         );
     }
 
-    
     #[test]
     fn explicit_lighting_rebuild_marks_chunks_dirty_and_queues_bounded_remeshing() {
         let mut runtime = TerrainRuntime::new(123, compact_config(), 8);
@@ -1863,7 +1862,10 @@ mod tests {
         }
         tick_until_chunk_loaded(&mut runtime, center, center);
         tick_until_mesh_count(&mut runtime, center, 1);
-        assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Resident));
+        assert_eq!(
+            runtime.streaming_lifecycle(center),
+            Some(ChunkLifecycle::Resident)
+        );
         assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
 
         let before_revision = runtime.world().get_chunk(center).unwrap().revision();
@@ -1871,7 +1873,10 @@ mod tests {
         assert!(report.changed_chunks > 0);
         assert!(runtime.world().get_chunk(center).unwrap().revision() > before_revision);
         assert_eq!(runtime.world().chunk_is_dirty(center), Some(true));
-        assert_eq!(runtime.streaming_lifecycle(center), Some(ChunkLifecycle::Dirty));
+        assert_eq!(
+            runtime.streaming_lifecycle(center),
+            Some(ChunkLifecycle::Dirty)
+        );
         assert!(runtime.mesh_queue.len() > 0);
 
         // Once the light data is stable, rebuilding again is a no-op and does
@@ -1880,7 +1885,10 @@ mod tests {
         let stable_revision = runtime.world().get_chunk(center).unwrap().revision();
         let second = runtime.rebuild_lighting().unwrap();
         assert_eq!(second.changed_chunks, 0);
-        assert_eq!(runtime.world().get_chunk(center).unwrap().revision(), stable_revision);
+        assert_eq!(
+            runtime.world().get_chunk(center).unwrap().revision(),
+            stable_revision
+        );
         assert!(runtime.mesh_queue.is_empty());
     }
 
