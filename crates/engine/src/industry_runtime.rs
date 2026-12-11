@@ -164,7 +164,7 @@ impl IndustrialSimulation {
 
     /// Registers a single-block machine. Multiblock machines must use
     /// register_machine_with_structure so incomplete builds cannot operate.
-    pub fn register_machine(
+    pub(crate) fn register_machine(
         &mut self,
         kind: MachineKind,
     ) -> Result<MachineInstanceId, IndustrialError> {
@@ -272,7 +272,7 @@ impl IndustrialSimulation {
             .ok_or(IndustrialError::UnknownMachine)
     }
 
-    pub fn connect_machines_power(
+    pub(crate) fn connect_machines_power(
         &mut self,
         a: MachineInstanceId,
         b: MachineInstanceId,
@@ -289,7 +289,7 @@ impl IndustrialSimulation {
         Ok(())
     }
 
-    pub fn register_power_pole(
+    pub(crate) fn register_power_pole(
         &mut self,
         position: BlockPos,
     ) -> Result<PowerPoleId, IndustrialError> {
@@ -323,7 +323,7 @@ impl IndustrialSimulation {
             .ok_or(IndustrialError::UnknownPowerPole)
     }
 
-    pub fn connect_power_endpoints(
+    pub(crate) fn connect_power_endpoints(
         &mut self,
         a: PowerEndpoint,
         b: PowerEndpoint,
@@ -339,7 +339,7 @@ impl IndustrialSimulation {
         )
     }
 
-    pub fn connect_power_endpoints_with_span(
+    pub(crate) fn connect_power_endpoints_with_span(
         &mut self,
         a: PowerEndpoint,
         b: PowerEndpoint,
@@ -400,7 +400,7 @@ impl IndustrialSimulation {
         }
     }
 
-    pub fn connect_power_poles(
+    pub(crate) fn connect_power_poles(
         &mut self,
         a: PowerPoleId,
         b: PowerPoleId,
@@ -421,7 +421,7 @@ impl IndustrialSimulation {
         Ok(())
     }
 
-    pub fn connect_machine_to_power_pole(
+    pub(crate) fn connect_machine_to_power_pole(
         &mut self,
         machine: MachineInstanceId,
         pole: PowerPoleId,
@@ -750,11 +750,11 @@ impl IndustrialSimulation {
 }
 
 fn within_wire_span(a: BlockPos, b: BlockPos, max_span_blocks: u16) -> bool {
-    let dx = i64::from(a.x) - i64::from(b.x);
-    let dy = i64::from(a.y) - i64::from(b.y);
-    let dz = i64::from(a.z) - i64::from(b.z);
+    let dx = i128::from(a.x) - i128::from(b.x);
+    let dy = i128::from(a.y) - i128::from(b.y);
+    let dz = i128::from(a.z) - i128::from(b.z);
     let distance_squared = dx * dx + dy * dy + dz * dz;
-    let max_span = i64::from(max_span_blocks);
+    let max_span = i128::from(max_span_blocks);
     distance_squared <= max_span * max_span
 }
 

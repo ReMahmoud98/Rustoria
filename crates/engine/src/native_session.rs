@@ -144,7 +144,7 @@ impl WireWorld for NativeIndustrialBlockLookup<'_> {
         };
         self.world
             .get_block(position.x, y, position.z)
-            .is_none_or(|block| block.is_solid())
+            .map_or(true, |block| block.is_solid())
     }
 }
 
@@ -1296,11 +1296,11 @@ impl NativeTerrainSession {
         origin: BlockPos,
         facing: HorizontalFacing,
     ) -> Result<MachineInstanceId, IndustrialError> {
+        let lookup = NativeIndustrialBlockLookup {
+            world: self.runtime.world(),
+            blocks: &self.content.blocks,
+        };
         if rustoria_industry::multiblock_definition(kind).is_some() {
-            let lookup = NativeIndustrialBlockLookup {
-                world: self.runtime.world(),
-                blocks: &self.content.blocks,
-            };
             self.industrial
                 .register_machine_with_structure(kind, origin, facing, &lookup)
         } else {
