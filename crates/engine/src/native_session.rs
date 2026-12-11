@@ -605,10 +605,10 @@ impl NativeTerrainSession {
         let (_, _, offset, _) =
             self.item_browser
                 .update(&query, Some(category), 0, page_size, probe.total_matches);
-        let page = self
-            .content
-            .item_browser
-            .search_page(&query, category_filter, offset, page_size);
+        let page =
+            self.content
+                .item_browser
+                .search_page(&query, category_filter, offset, page_size);
         let mut rows = Vec::with_capacity(page.entries.len() + 1);
         rows.push(format!(
             "META|{}|{}|{}",
