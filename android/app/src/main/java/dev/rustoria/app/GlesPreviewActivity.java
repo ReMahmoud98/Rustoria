@@ -52,9 +52,6 @@ public final class GlesPreviewActivity extends Activity {
     private LinearLayout villagerPanel;
     private TextView villagerPanelStatus;
     private TextView villagerQuestObjective;
-    private int itemBrowserCategory;
-    private int itemBrowserOffset;
-    private int itemBrowserTotal;
     private boolean framePumpActive;
     private final ByteBuffer touchPointerBuffer =
             ByteBuffer.allocateDirect(NativeTerrainBridge.MAX_TOUCH_POINTERS * 12).order(ByteOrder.nativeOrder());
@@ -600,8 +597,7 @@ public final class GlesPreviewActivity extends Activity {
         search.setGravity(Gravity.CENTER);
         search.setPadding(dp(12), 0, dp(12), 0);
         search.setOnClickListener(view -> {
-            itemBrowserOffset = 0;
-            refreshItemBrowser();
+            refreshItemBrowser(-1, -2);
         });
         searchRow.addView(search, new LinearLayout.LayoutParams(-2, dp(NativeTerrainBridge.HUD_ITEM_BROWSER_SEARCH_HEIGHT_DP)));
         itemBrowserPanel.addView(searchRow);
@@ -617,9 +613,7 @@ public final class GlesPreviewActivity extends Activity {
             tab.setGravity(Gravity.CENTER);
             tab.setPadding(dp(NativeTerrainBridge.HUD_ITEM_BROWSER_RESULT_PADDING_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_RESULT_PADDING_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_RESULT_PADDING_DP), dp(NativeTerrainBridge.HUD_ITEM_BROWSER_RESULT_PADDING_DP));
             tab.setOnClickListener(view -> {
-                itemBrowserCategory = category;
-                itemBrowserOffset = 0;
-                refreshItemBrowser();
+                refreshItemBrowser(category, -2);
             });
             categories.addView(tab, new LinearLayout.LayoutParams(0, dp(NativeTerrainBridge.HUD_ITEM_BROWSER_TAB_HEIGHT_DP), 1f));
         }
@@ -643,18 +637,14 @@ public final class GlesPreviewActivity extends Activity {
         previous.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         previous.setPadding(dp(12), dp(8), dp(12), dp(8));
         previous.setOnClickListener(view -> {
-            itemBrowserOffset = Math.max(0, itemBrowserOffset - 32);
-            refreshItemBrowser();
+            refreshItemBrowser(-1, -1);
         });
         TextView next = new TextView(this);
         next.setText(NativeTerrainBridge.HUD_STATIC_LABELS[16]);
         next.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
         next.setPadding(dp(12), dp(8), dp(12), dp(8));
         next.setOnClickListener(view -> {
-            if (itemBrowserOffset + 32 < itemBrowserTotal) {
-                itemBrowserOffset += 32;
-                refreshItemBrowser();
-            }
+            refreshItemBrowser(-1, 1);
         });
         paging.addView(previous, new LinearLayout.LayoutParams(0, -2, 1f));
         paging.addView(next, new LinearLayout.LayoutParams(0, -2, 1f));
@@ -662,8 +652,7 @@ public final class GlesPreviewActivity extends Activity {
         itemBrowserPanel.setVisibility(View.GONE);
         open.setOnClickListener(view -> {
             itemBrowserPanel.setVisibility(View.VISIBLE);
-            itemBrowserOffset = 0;
-            refreshItemBrowser();
+            refreshItemBrowser(-1, -2);
         });
     }
 
@@ -833,19 +822,19 @@ public final class GlesPreviewActivity extends Activity {
         });
     }
 
-    private void refreshItemBrowser() {
+    private void refreshItemBrowser(int category, int navigation) {
         if (renderer == null || itemBrowserResults == null) return;
         String query = itemBrowserQuery == null ? "" : itemBrowserQuery.getText().toString();
-        String[] rows = renderer.itemBrowserPage(query, itemBrowserCategory, itemBrowserOffset, 32);
+        String[] rows = renderer.itemBrowserPage(query, category, navigation, 32);
         itemBrowserResults.removeAllViews();
-        itemBrowserTotal = 0;
         if (rows.length == 0 || !rows[0].startsWith("META|")) {
             itemBrowserStatus.setText("World session is not ready yet.");
             return;
         }
         String[] metadata = rows[0].split("\\|", -1);
-        if (metadata.length == 4) itemBrowserTotal = Integer.parseInt(metadata[1]);
-        itemBrowserStatus.setText("" + itemBrowserTotal + " matches · page from " + itemBrowserOffset);
+        int total = metadata.length == 4 ? Integer.parseInt(metadata[1]) : 0;
+        int offset = metadata.length == 4 ? Integer.parseInt(metadata[2]) : 0;
+        itemBrowserStatus.setText(total + " matches · page from " + offset);
         for (int index = 1; index < rows.length; index++) {
             String[] fields = rows[index].split("\\|", -1);
             if (fields.length != 7 || !"ITEM".equals(fields[0])) continue;
