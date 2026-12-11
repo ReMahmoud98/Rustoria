@@ -7,8 +7,9 @@ use crate::{
     commit_snapshot, item_definition, item_for_block, load_snapshot_for_manifest, Block,
     BlockEditError, BlockEditOutcome, Chunk, ChunkPosition, CraftingError, GenerationWorldStorage,
     InventoryError, ItemId, ItemStack, PlayerInventory, SnapshotBuildError, SnapshotCommitError,
-    SnapshotLoadError, LightBlockProperties, World, WorldFile, WorldLightingReport, WorldManifest, WorldManifestError, WorldMetadata,
-    WorldPersistenceError, WorldRules, WorldSnapshot, WorldStorage, CHUNK_HEIGHT,
+    SnapshotLoadError, LightBlockProperties, World, WorldFile, WorldLightingReport, WorldManifest,
+    WorldManifestError, WorldMetadata, WorldPersistenceError, WorldRules, WorldSnapshot,
+    WorldStorage, CHUNK_HEIGHT,
     MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
 };
 
