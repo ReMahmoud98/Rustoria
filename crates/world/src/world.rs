@@ -233,6 +233,14 @@ impl World {
             chunk_to_build: Some(position),
             neighbors_to_remesh: self.loaded_horizontal_neighbors(position),
         };
+        if let Some(inserted) = self.chunks.get_mut(&position) {
+            inserted.invalidate_lighting();
+        }
+        for neighbor in impact.neighbors_to_remesh.into_iter().flatten() {
+            if let Some(chunk) = self.chunks.get_mut(&neighbor) {
+                chunk.invalidate_lighting();
+            }
+        }
         (previous, impact)
     }
 
@@ -278,17 +286,23 @@ impl World {
             self.mutation_epoch = self.mutation_epoch.wrapping_add(1);
         }
         let impact = if removed.is_some() {
-            ChunkTopologyImpact {
+            let impact = ChunkTopologyImpact {
                 chunk_to_build: None,
                 neighbors_to_remesh: self.loaded_horizontal_neighbors(position),
+            };
+            for neighbor in impact.neighbors_to_remesh.into_iter().flatten() {
+                if let Some(chunk) = self.chunks.get_mut(&neighbor) {
+                    chunk.invalidate_lighting();
+                }
             }
+            impact
         } else {
             ChunkTopologyImpact::default()
         };
         (removed, impact)
     }
 
-    fn loaded_horizontal_neighbors(&self, position: ChunkPosition) -> [Option<ChunkPosition>; 4] {
+    pub fn loaded_horizontal_neighbors(&self, position: ChunkPosition) -> [Option<ChunkPosition>; 4] {
         let candidates = [
             position
                 .x
@@ -475,6 +489,11 @@ impl World {
                 neighbor_chunks_to_remesh: [None, None],
             }
         };
+        for neighbor in self.loaded_horizontal_neighbors(position).into_iter().flatten() {
+            if let Some(chunk) = self.chunks.get_mut(&neighbor) {
+                chunk.invalidate_lighting();
+            }
+        }
         Ok(BlockEditResult {
             outcome: BlockEditOutcome::Changed {
                 previous,
