@@ -1464,7 +1464,10 @@ mod tests {
                 break;
             }
         }
-        assert!(completed, "persistence acknowledgement must not stale the job");
+        assert!(
+            completed,
+            "persistence acknowledgement must not stale the job"
+        );
         assert!(world.light_at_world(3, 90, 3).unwrap().block > 0);
     }
 
