@@ -10,9 +10,9 @@ use rustoria_industry::{
     generator_definition, machine_definition, machine_recipe, storage_definition,
     validate_machine_multiblock, BlockLookup, BlockPos, ConveyorBelt, ConveyorError, ConveyorStack,
     FluidKind, FluidNetwork, FluidNetworkError, FluidTankId, FluidTickReport,
-    GeneratorOperatingInput, GeneratorTier, HorizontalFacing,
-    MachineKind, MachineRuntime, MachineStatus, MachineTickInput, MultiblockError, PowerGrid,
-    PowerGridError, PowerNodeId, PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS,
+    GeneratorOperatingInput, GeneratorTier, HorizontalFacing, MachineKind, MachineRuntime,
+    MachineStatus, MachineTickInput, MultiblockError, PowerGrid, PowerGridError, PowerNodeId,
+    PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS,
 };
 
 pub const MAX_INDUSTRIAL_MACHINES: usize = 64;
@@ -265,7 +265,10 @@ impl IndustrialSimulation {
         machine: MachineInstanceId,
         tier: GeneratorTier,
     ) -> Result<(), IndustrialError> {
-        let instance = self.machines.get_mut(&machine).ok_or(IndustrialError::UnknownMachine)?;
+        let instance = self
+            .machines
+            .get_mut(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
         if generator_definition(instance.runtime.kind()).is_none() {
             return Err(IndustrialError::MachineHasNoPowerPort);
         }
@@ -292,7 +295,10 @@ impl IndustrialSimulation {
         &self,
         machine: MachineInstanceId,
     ) -> Result<u32, IndustrialError> {
-        let instance = self.machines.get(&machine).ok_or(IndustrialError::UnknownMachine)?;
+        let instance = self
+            .machines
+            .get(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
         let definition = generator_definition(instance.runtime.kind())
             .ok_or(IndustrialError::MachineHasNoPowerPort)?;
         Ok(definition.output_for(instance.generator_tier, instance.generator_input))
@@ -1099,9 +1105,7 @@ mod tests {
     #[test]
     fn wind_rotor_uses_wind_strength_and_reinforced_tier() {
         let mut simulation = IndustrialSimulation::new();
-        let rotor = simulation
-            .register_machine(MachineKind::WindRotor)
-            .unwrap();
+        let rotor = simulation.register_machine(MachineKind::WindRotor).unwrap();
         assert_eq!(simulation.generator_output_per_tick(rotor).unwrap(), 0);
         simulation
             .set_generator_operating_input(
