@@ -6,7 +6,7 @@ Industrial Engineering is a built-in, optional progression system inspired by th
 
 - Exploration, ordinary mining, farming, building, combat, and crafting remain fully playable without electricity.
 - Industrial machines provide alternate or more efficient workflows, not mandatory replacements for every base-game activity.
-- Industrial progression is paced by resources, construction space, machine setup, and maintenance rather than making power a universal tax.
+- Industrial progression is paced by resources, construction space, machine setup, and maintenance rather than making power a universal tax. Its opening tier is intentionally self-starting: a stone-and-raw-iron coke kiln produces coke, treated wood enables the first casing, and water wheels or wind rotors can generate power before electric ore processing is required.
 - The game remains a standalone Rustoria product. No mod loader, external executable content, or copied third-party code/assets are introduced.
 - Industrial state is authoritative in Rust and advances on fixed simulation ticks, never on render-frame frequency.
 
@@ -43,6 +43,8 @@ The power-grid snapshot is currently an in-memory validated transfer object. It 
 The initial fluid network and conveyor-lane primitives are also present. Fluid tanks preserve fluid identity, enforce capacity and shared per-tick input/output/pipe flow limits, reject incompatible-fluid mixing, and resolve requests by priority with deterministic routing. Conveyor lanes use stable content keys, bounded stack counts, fixed-point positions, and spacing-aware movement; completed stacks are handed back to the caller for an inventory transaction.
 
 The base-game content registry now includes stable built-in industrial block and item identities, atlas metadata, and starter crafting recipes for wiring, coils, casings, machine blocks, poles, pipes, and scaffolding. The content fingerprint schema has been advanced to version 17 so these built-in catalogue changes are distinguishable from older worlds.
+
+The machine catalogue now also describes starter generator output and capacitor-bank storage ratings. The first progression recipes avoid a power bootstrap deadlock: a non-electric coke kiln is craftable from ordinary stone and mined raw iron; its coke enables treated wood; raw copper becomes starter wire; and a water wheel can be built before powered ore processing. The steel furnace is fuel-driven rather than electricity-gated, while crusher, alloy smelter, and metal press remain electrical consumers.
 
 The first compiled machine catalogue is also present: ore crusher, metal press, alloy smelter, coke kiln, steel furnace, water pump, wind rotor, water wheel, capacitor bank, and conveyor drive. Processor runtimes use fixed ticks and pause without consuming progress when inputs, output capacity, or required electricity are unavailable. Thermal coke processing is intentionally not electricity-dependent. The runtime signals a completed batch and waits for the existing gameplay inventory transaction to commit its output; it does not create a second inventory system.
 

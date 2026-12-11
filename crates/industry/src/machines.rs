@@ -85,6 +85,50 @@ const STEEL_INPUT: [MachineIngredient; 2] = [
 ];
 const PRESS_INPUT: [MachineIngredient; 1] = [MachineIngredient { item_key: "rustoria:steel_ingot", count: 1 }];
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct GeneratorDefinition {
+    pub machine: MachineKind,
+    pub max_output_per_tick: u32,
+}
+
+pub const GENERATOR_DEFINITIONS: [GeneratorDefinition; 2] = [
+    GeneratorDefinition {
+        machine: MachineKind::WaterWheel,
+        max_output_per_tick: 20,
+    },
+    GeneratorDefinition {
+        machine: MachineKind::WindRotor,
+        max_output_per_tick: 14,
+    },
+];
+
+pub fn generator_definition(kind: MachineKind) -> Option<&'static GeneratorDefinition> {
+    GENERATOR_DEFINITIONS
+        .iter()
+        .find(|definition| definition.machine == kind)
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct StorageDefinition {
+    pub machine: MachineKind,
+    pub capacity: u64,
+    pub max_charge_per_tick: u32,
+    pub max_discharge_per_tick: u32,
+}
+
+pub const STORAGE_DEFINITIONS: [StorageDefinition; 1] = [StorageDefinition {
+    machine: MachineKind::CapacitorBank,
+    capacity: 2_400,
+    max_charge_per_tick: 24,
+    max_discharge_per_tick: 24,
+}];
+
+pub fn storage_definition(kind: MachineKind) -> Option<&'static StorageDefinition> {
+    STORAGE_DEFINITIONS
+        .iter()
+        .find(|definition| definition.machine == kind)
+}
+
 pub const MACHINE_RECIPES: [MachineRecipeDefinition; 10] = [
     MachineRecipeDefinition {
         key: "rustoria:crush_iron_ore",
@@ -225,7 +269,7 @@ pub const MACHINE_DEFINITIONS: [MachineDefinition; 10] = [
         input_slots: 2,
         output_slots: 1,
         work_ticks_per_batch: 160,
-        power_demand_per_tick: 16,
+        power_demand_per_tick: 0,
         power_priority: 6,
     },
     MachineDefinition {
@@ -470,6 +514,23 @@ mod tests {
                 ingredient.item_key.starts_with("rustoria:") && ingredient.count > 0
             }));
         }
+    }
+
+    #[test]
+    fn starter_generators_and_storage_have_bounded_ratings() {
+        assert_eq!(
+            generator_definition(MachineKind::WaterWheel).unwrap().max_output_per_tick,
+            20
+        );
+        assert_eq!(
+            generator_definition(MachineKind::WindRotor).unwrap().max_output_per_tick,
+            14
+        );
+        assert!(generator_definition(MachineKind::OreCrusher).is_none());
+        let storage = storage_definition(MachineKind::CapacitorBank).unwrap();
+        assert_eq!(storage.capacity, 2_400);
+        assert_eq!(storage.max_charge_per_tick, 24);
+        assert_eq!(storage.max_discharge_per_tick, 24);
     }
 
     #[test]
