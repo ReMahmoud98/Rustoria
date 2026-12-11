@@ -16,7 +16,7 @@
 ## Current verified baseline and blockers
 
 - Branch inventory currently returns only `main`.
-- Latest observed main commit: `1d5f6b851d7a6808433453d8de9f82e5aba63068`; branch inventory still shows only `main`. Intervening battery/energy commits (`5a99f3a`, `b4642de`) were left untouched.
+- Latest observed main commit before this plan refresh: `f327d377f1822200e055e89fc148c3b889f23cc2`; branch inventory still shows only `main`. Intervening battery/energy commits (`5a99f3a`, `b4642de`) were left untouched.
 - CI run `48833210580` (before the later battery API commits): formatting, workspace check, Clippy, Android JVM/instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks passed; 284 Rust tests passed and two world-lighting save-acknowledgement tests failed. Their test setup used `get_chunk_mut` for a persistence-only acknowledgement, despite the dedicated `mark_chunk_saved` API; the tests have now been corrected, but not rerun.
 - CI run `48833583629` was blocked by intervening battery/power changes outside this plan: formatting differences and an ARMv7 compile error for `rustoria_industry::BatteryPowerState` in `crates/engine/src/industry_runtime.rs`. The later mainline commits added the missing export and formatting, but this plan still does not touch the excluded power project. Android JVM tests passed in that run; other gated checks were skipped or failed before execution.
 - CI run `48834375878` was queued for the latest plan/doc state when last checked. It is not a validation result for the code changes in this batch.
@@ -37,7 +37,7 @@
 ## Batch 2 — HUD, inventory, crafting, item browser, pause
 
 - [ ] Audit every HUD panel/action against the existing `HudState`, `ui_presentation`, inventory, crafting, and content-registry APIs.
-- [x] Move item-browser category/page/query decisions into Rust; Java forwards search text and navigation intent. Remaining HUD panel/action state is still open.
+- [x] Move item-browser category/page/query/visibility decisions into Rust; Java forwards search text and navigation intent. Remaining HUD panel/action state is still open.
 - [ ] Keep all stack moves, splits, swaps, crafting output, recipe matching, and validation transactional in Rust.
 - [ ] Complete missing full inventory-slot migration without discarding legacy overflow metadata; preserve save compatibility.
 - [ ] Make pause/resume and overlay visibility derive only from Rust session state; prevent stale Java-side view state after lifecycle recreation.
@@ -92,4 +92,4 @@
 
 ## Current next action
 
-Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 has moved item-browser navigation into Rust; next move pause/overlay and remaining HUD presentation decisions into the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement tests now use the dedicated non-invalidating `mark_chunk_saved` API; this correction awaits CI. Do not change the excluded battery/energy code to unblock unrelated CI failures.
+Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 has moved item-browser navigation into Rust; next move pause/overlay and remaining HUD presentation decisions into the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement tests now use the dedicated non-invalidating `mark_chunk_saved` API, with an added regression for save acknowledgement during an in-flight incremental lighting job; these corrections await CI. Do not change the excluded battery/energy code to unblock unrelated CI failures.
