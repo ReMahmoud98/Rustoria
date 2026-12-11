@@ -451,3 +451,5 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Android retains only the EditText as a platform text-input control and renders the rows returned by Rust. It no longer stores duplicate category, page-offset, or result-count state.
 - Recipe search, registry filtering, and item identity remain in the existing Rust content registry; this change does not add a plugin/mod content path.
 - The new navigation policy tests are committed but have not yet been run in CI.
+- Item-browser overlay visibility is now part of Rust ItemBrowserState. Android open/close controls forward state changes through JNI and render the value read back from the native session; Java does not own a parallel visibility flag.
+- A Rust unit test covers the closed-by-default and open/close transitions.
