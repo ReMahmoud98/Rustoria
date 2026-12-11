@@ -129,8 +129,10 @@ impl LightingWorkQueue {
             return;
         }
         let covered_set: HashSet<_> = covered.iter().copied().collect();
-        self.pending.retain(|position| !covered_set.contains(position));
-        self.queued.retain(|position| !covered_set.contains(position));
+        self.pending
+            .retain(|position| !covered_set.contains(position));
+        self.queued
+            .retain(|position| !covered_set.contains(position));
         self.rescan_required = false;
     }
 
