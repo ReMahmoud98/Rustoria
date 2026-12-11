@@ -1199,7 +1199,7 @@ impl Drop for TerrainRuntime {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rustoria_world::{WorldFile, WorldMetadata, WorldSession};
+    use rustoria_world::{Chunk, World, WorldFile, WorldMetadata, WorldSession};
 
     fn compact_config() -> StreamingConfig {
         StreamingConfig {
@@ -1214,9 +1214,13 @@ mod tests {
     fn lighting_queue_tracks_loaded_chunks_and_respects_take_budget() {
         let mut runtime = TerrainRuntime::new(91, compact_config(), 4);
         let center = ChunkPosition::default();
-        tick_until_chunk_loaded(&mut runtime, center, center);
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(center));
+        world.insert_chunk(Chunk::new(ChunkPosition { x: 1, z: 0 }));
+        world.insert_chunk(Chunk::new(ChunkPosition { x: 0, z: 1 }));
+        runtime.restore_world(world, center).unwrap();
 
-        assert!(runtime.pending_lighting_chunks() > 0);
+        assert_eq!(runtime.pending_lighting_chunks(), 3);
         let mut work = Vec::new();
         assert_eq!(runtime.take_lighting_work(1, &mut work), 1);
         assert_eq!(work.len(), 1);
