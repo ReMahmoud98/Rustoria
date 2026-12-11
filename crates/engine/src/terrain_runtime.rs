@@ -1878,7 +1878,7 @@ mod tests {
             runtime.streaming_lifecycle(center),
             Some(ChunkLifecycle::Dirty)
         );
-        assert!(runtime.mesh_queue.len() > 0);
+        assert!(!runtime.mesh_queue.is_empty());
 
         // Once the light data is stable, rebuilding again is a no-op and does
         // not manufacture another dirty revision or mesh invalidation.
