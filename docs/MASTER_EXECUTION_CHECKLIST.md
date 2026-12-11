@@ -2113,8 +2113,25 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Added direct top-down sky-light rebuilding with partial-opacity attenuation, followed by bounded six-neighbor diffusion.
 - [x] Kept the flood-fill frontier bounded to at most one queued entry per voxel at a time; the solver does not allocate or retain world-sized state.
 - [x] Added regression tests for emission propagation, opaque obstruction with around-wall diffusion, stale-light removal, partial-opacity skylight, and chunk-edge bounds.
-- [ ] This increment is a reusable chunk-local solver only. World-wide scheduling, cross-chunk edge exchange/invalidation, built-in block opacity/emission registry data, renderer sampling, and spawn integration remain open.
+- [x] Follow-up completed below: loaded-world scheduling, cross-chunk exchange, and base-game block optical lookup. Renderer sampling and spawn integration remain open.
 - [x] Full CI run [48779925542](https://github.com/ReMahmoud98/Rustoria/actions/runs/48779925542) passed on source commit cb8afd611854b13b974418a18940f37b86edd655: formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, ARMv7 and x86_64 native builds, and JNI/ELF checks all succeeded.
 - [x] The first CI attempts caught formatting-only differences and one Clippy range-loop warning; each was corrected before the green run.
 - [ ] APK packaging/smoke test was skipped. No emulator GLES or physical-device acceptance is claimed.
 - Source commit validated by that run: cb8afd611854b13b974418a18940f37b86edd655.
+
+ 
+## World lighting integration — loaded chunks and runtime bridge (2026-12-11)
+
+- [x] Added deterministic world-level sky/block propagation across all currently loaded horizontal chunks; unloaded chunks are treated as absent.
+- [x] Added direct sky-column evaluation plus six-neighbor diffusion across chunk edges, with opacity attenuation and emission sources.
+- [x] Kept the voxel work frontier and membership bitmap bounded to one chunk at a time; only chunk coordinates are retained in the world scheduler.
+- [x] Added authoritative base-game optical lookup from BlockRegistry definitions: air opacity 0, water attenuation 2, leaves attenuation 1, opaque blocks 15, and registry luminance as emission.
+- [x] Added WorldLightingReport counters for lit cells, changed chunks, and processed chunk passes.
+- [x] Added change-aware light replacement: unchanged rebuilds do not advance chunk revisions or dirty clean chunks.
+- [x] Added persistence-aware WorldSession rebuild APIs; changed lighting marks the generation snapshot dirty.
+- [x] Added TerrainRuntime::rebuild_lighting using BaseGameContent's registered optical properties. It is an explicit operation rather than an unbounded per-frame task.
+- [x] Added regression tests for cross-chunk block light, opaque barriers, skylight diffusion across a chunk edge below a roof, source removal, unchanged rebuilds, and built-in block optics.
+- [ ] Automatic incremental scheduling on chunk insertion and block edits remains open. The runtime entry point is explicit until a bounded incremental scheduler is added.
+- [ ] Renderer vertex-light sampling/GLES shading and gameplay spawn integration remain open.
+- [x] Full CI run [48782589744](https://github.com/ReMahmoud98/Rustoria/actions/runs/48782589744) passed on code commit 8ec5b6afb124162e0f587a238e652a6b780ba210: formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, ARMv7/x86_64 native builds, and JNI/ELF checks succeeded.
+- [ ] APK packaging/smoke test was skipped; no emulator GLES or physical-device acceptance is claimed.
