@@ -2025,8 +2025,7 @@ mod tests {
         // The automatic incremental solver may finish after the first mesh
         // appears and correctly mark that mesh stale. Wait for the remesh to
         // settle before exercising the explicit maintenance API.
-        let lifecycle_deadline =
-            std::time::Instant::now() + std::time::Duration::from_secs(3);
+        let lifecycle_deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
         while !matches!(
             runtime.streaming_lifecycle(center),
             Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
