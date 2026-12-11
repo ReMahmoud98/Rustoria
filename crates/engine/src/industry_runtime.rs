@@ -999,6 +999,15 @@ mod tests {
         let wheel = simulation
             .register_machine(MachineKind::WaterWheel)
             .unwrap();
+        simulation
+            .set_generator_operating_input(
+                wheel,
+                GeneratorOperatingInput {
+                    water_flow_permille: 1_000,
+                    wind_strength_permille: 0,
+                },
+            )
+            .unwrap();
         let crusher = simulation
             .register_machine_unchecked(MachineKind::OreCrusher)
             .unwrap();
@@ -1048,10 +1057,82 @@ mod tests {
     }
 
     #[test]
+    fn generator_tier_and_environment_scale_actual_grid_supply() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        let crusher = simulation
+            .register_machine_unchecked(MachineKind::OreCrusher)
+            .unwrap();
+        simulation
+            .connect_machines_power(wheel, crusher, 200, 0)
+            .unwrap();
+
+        assert_eq!(simulation.generator_output_per_tick(wheel).unwrap(), 0);
+        simulation
+            .set_generator_operating_input(
+                wheel,
+                GeneratorOperatingInput {
+                    water_flow_permille: 500,
+                    wind_strength_permille: 0,
+                },
+            )
+            .unwrap();
+        assert_eq!(simulation.generator_output_per_tick(wheel).unwrap(), 16);
+        simulation
+            .set_machine_work_order(crusher, "rustoria:crush_iron_ore", true, true)
+            .unwrap();
+        let basic = simulation.tick();
+        assert_eq!(basic.power.generator_energy, 16);
+        assert_eq!(basic.power.consumer_energy_received, 12);
+
+        simulation
+            .set_generator_tier(wheel, GeneratorTier::Industrial)
+            .unwrap();
+        assert_eq!(simulation.generator_output_per_tick(wheel).unwrap(), 56);
+        let industrial = simulation.tick();
+        assert_eq!(industrial.power.generator_energy, 56);
+        assert_eq!(industrial.power.consumer_energy_received, 12);
+    }
+
+    #[test]
+    fn wind_rotor_uses_wind_strength_and_reinforced_tier() {
+        let mut simulation = IndustrialSimulation::new();
+        let rotor = simulation
+            .register_machine(MachineKind::WindRotor)
+            .unwrap();
+        assert_eq!(simulation.generator_output_per_tick(rotor).unwrap(), 0);
+        simulation
+            .set_generator_operating_input(
+                rotor,
+                GeneratorOperatingInput {
+                    water_flow_permille: 0,
+                    wind_strength_permille: 750,
+                },
+            )
+            .unwrap();
+        assert_eq!(simulation.generator_output_per_tick(rotor).unwrap(), 18);
+        simulation
+            .set_generator_tier(rotor, GeneratorTier::Reinforced)
+            .unwrap();
+        assert_eq!(simulation.generator_output_per_tick(rotor).unwrap(), 42);
+    }
+
+    #[test]
     fn water_wheel_powers_a_crusher_before_electric_processing() {
         let mut simulation = IndustrialSimulation::new();
         let wheel = simulation
             .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        simulation
+            .set_generator_operating_input(
+                wheel,
+                GeneratorOperatingInput {
+                    water_flow_permille: 1_000,
+                    wind_strength_permille: 0,
+                },
+            )
             .unwrap();
         let crusher = simulation
             .register_machine_unchecked(MachineKind::OreCrusher)
@@ -1107,6 +1188,15 @@ mod tests {
         let mut simulation = IndustrialSimulation::new();
         let wheel = simulation
             .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        simulation
+            .set_generator_operating_input(
+                wheel,
+                GeneratorOperatingInput {
+                    water_flow_permille: 1_000,
+                    wind_strength_permille: 0,
+                },
+            )
             .unwrap();
         let pump = simulation.register_machine(MachineKind::WaterPump).unwrap();
         simulation
@@ -1170,6 +1260,15 @@ mod tests {
         let wheel = simulation
             .register_machine(MachineKind::WaterWheel)
             .unwrap();
+        simulation
+            .set_generator_operating_input(
+                wheel,
+                GeneratorOperatingInput {
+                    water_flow_permille: 1_000,
+                    wind_strength_permille: 0,
+                },
+            )
+            .unwrap();
         let drive = simulation
             .register_machine(MachineKind::ConveyorDrive)
             .unwrap();
@@ -1193,6 +1292,15 @@ mod tests {
         let mut simulation = IndustrialSimulation::new();
         let wheel = simulation
             .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        simulation
+            .set_generator_operating_input(
+                wheel,
+                GeneratorOperatingInput {
+                    water_flow_permille: 1_000,
+                    wind_strength_permille: 0,
+                },
+            )
             .unwrap();
         let press = simulation
             .register_machine_unchecked(MachineKind::MetalPress)
