@@ -319,6 +319,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn built_in_water_attenuates_light_without_emitting() {
+        assert_eq!(
+            LightBlockProperties::for_builtin_block(crate::Block::WATER),
+            LightBlockProperties::new(2, 0)
+        );
+    }
+
+    #[test]
     fn block_light_rebuilds_from_emission_and_respects_opaque_blocks() {
         let mut light = PackedLightArray::default();
         let source = PackedLightArray::index(8, 100, 8).unwrap();
