@@ -120,6 +120,20 @@ impl LightingWorkQueue {
         self.rescan_required = false;
     }
 
+    /// Acknowledges the resident chunks covered by a completed authoritative
+    /// rebuild while preserving queued coordinates for chunks currently evicted.
+    /// A later insertion of an evicted chunk schedules it again before it can be
+    /// treated as valid by world-space light readers.
+    pub fn acknowledge_resident_rebuild(&mut self, covered: &[ChunkPosition]) {
+        if covered.is_empty() {
+            return;
+        }
+        let covered_set: HashSet<_> = covered.iter().copied().collect();
+        self.pending.retain(|position| !covered_set.contains(position));
+        self.queued.retain(|position| !covered_set.contains(position));
+        self.rescan_required = false;
+    }
+
     /// Clears queued work after the owner has completed an authoritative full
     /// rebuild. This is intentionally separate from acknowledging scan start.
     pub fn clear_after_full_rebuild(&mut self) {
@@ -183,6 +197,23 @@ mod tests {
         assert_eq!(queue.drain_budget_into(0, &mut output), 0);
         assert!(output.is_empty());
         assert_eq!(queue.len(), 7);
+    }
+
+    #[test]
+    fn resident_rebuild_acknowledges_only_covered_positions() {
+        let mut queue = LightingWorkQueue::new();
+        let a = chunk(1, 0);
+        let b = chunk(2, 0);
+        let evicted = chunk(99, 99);
+        queue.enqueue(a);
+        queue.enqueue(b);
+        queue.enqueue(evicted);
+
+        queue.acknowledge_resident_rebuild(&[a, b]);
+        assert_eq!(queue.len(), 1);
+        let mut output = Vec::new();
+        assert_eq!(queue.drain_budget_into(8, &mut output), 1);
+        assert_eq!(output, vec![evicted]);
     }
 
     #[test]
