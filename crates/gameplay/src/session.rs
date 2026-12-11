@@ -2177,6 +2177,36 @@ mod tests {
     }
 
     #[test]
+    fn world_backed_natural_spawn_batch_rejects_unlit_candidate_hints() {
+        let mut registry = EntityRegistry::new();
+        rustoria_content_registry::register_base_game_entities(&mut registry).unwrap();
+        let mut game = GameSession::new_without_world(Vec3::new(-4.0, 1.0, 8.0));
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(ChunkPosition::default()));
+        let mut candidates = [NaturalSpawnCandidate {
+            key: ContentKey::new("rustoria:cow").unwrap(),
+            position: Vec3::new(8.0, 100.0, 8.0),
+            light_level: 15,
+            chunk_loaded: true,
+        }];
+
+        let report = game
+            .try_spawn_registered_natural_batch_in_world(
+                &registry,
+                &mut candidates,
+                &world,
+                1,
+            )
+            .unwrap();
+
+        assert_eq!(report.attempted, 1);
+        assert_eq!(report.spawned, 0);
+        assert_eq!(candidates[0].light_level, 0);
+        assert!(!candidates[0].chunk_loaded);
+        assert!(game.entities().is_empty());
+    }
+
+    #[test]
     fn session_inventory_stack_operations_are_available_to_gameplay() {
         let content = rustoria_content_registry::BaseGameContent::new();
         let mut game = GameSession::new_without_world(Vec3::new(1.0, 2.0, 3.0));
