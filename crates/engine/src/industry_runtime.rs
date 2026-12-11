@@ -115,6 +115,8 @@ pub struct ConveyorOutput {
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct IndustrialEnergyTotals {
     pub generated: EnergyWattTicks,
+    pub available_generation: EnergyWattTicks,
+    pub curtailed_generation: EnergyWattTicks,
     pub delivered_to_consumers: EnergyWattTicks,
     pub battery_discharged: EnergyWattTicks,
     pub battery_charged: EnergyWattTicks,
@@ -134,6 +136,13 @@ pub struct IndustrialTickReport {
 }
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct GeneratorEnergyTotals {
+    pub available: EnergyWattTicks,
+    pub generated: EnergyWattTicks,
+    pub curtailed: EnergyWattTicks,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct StorageEnergyTotals {
     pub charged: EnergyWattTicks,
     pub discharged: EnergyWattTicks,
@@ -149,6 +158,8 @@ struct MachineInstance {
     generator_input: GeneratorOperatingInput,
     generator_enabled: bool,
     generator_energy_total: EnergyWattTicks,
+    generator_available_energy_total: EnergyWattTicks,
+    generator_curtailed_energy_total: EnergyWattTicks,
     storage_energy_totals: StorageEnergyTotals,
 }
 
@@ -277,6 +288,8 @@ impl IndustrialSimulation {
                 generator_input: GeneratorOperatingInput::default(),
                 generator_enabled: true,
                 generator_energy_total: EnergyWattTicks::ZERO,
+                generator_available_energy_total: EnergyWattTicks::ZERO,
+                generator_curtailed_energy_total: EnergyWattTicks::ZERO,
                 storage_energy_totals: StorageEnergyTotals::default(),
             },
         );
@@ -457,6 +470,25 @@ impl IndustrialSimulation {
             return Err(IndustrialError::MachineHasNoPowerPort);
         }
         Ok(instance.generator_energy_total)
+    }
+
+    /// Lifetime available, generated, and curtailed energy for this generator.
+    pub fn generator_energy_totals(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<GeneratorEnergyTotals, IndustrialError> {
+        let instance = self
+            .machines
+            .get(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        if generator_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        Ok(GeneratorEnergyTotals {
+            available: instance.generator_available_energy_total,
+            generated: instance.generator_energy_total,
+            curtailed: instance.generator_curtailed_energy_total,
+        })
     }
 
     /// Average generator output in physical watts (W).
@@ -917,10 +949,24 @@ impl IndustrialSimulation {
         let power_report = self.power.tick();
         for instance in self.machines.values_mut() {
             if let Some(power_node) = instance.power_node {
-                if generator_definition(instance.runtime.kind()).is_some() {
+                if let Some(definition) = generator_definition(instance.runtime.kind()) {
+                    let available = if instance.generator_enabled {
+                        definition.output_for(instance.generator_tier, instance.generator_input)
+                    } else {
+                        0
+                    };
+                    let generated = self.power.generated_by(power_node);
+                    let curtailed = u64::from(available).saturating_sub(generated);
                     instance.generator_energy_total = instance
                         .generator_energy_total
-                        .saturating_add(EnergyWattTicks(self.power.generated_by(power_node)));
+                        .saturating_add(EnergyWattTicks(generated));
+                    instance.generator_available_energy_total = instance
+                        .generator_available_energy_total
+                        .saturating_add(EnergyWattTicks(u64::from(available)));
+                    instance.generator_curtailed_energy_total = instance
+                        .generator_curtailed_energy_total
+                        .saturating_add(EnergyWattTicks(curtailed));
+                    let _ = definition;
                 }
                 if storage_definition(instance.runtime.kind()).is_some() {
                     instance.storage_energy_totals.charged = instance
@@ -940,6 +986,14 @@ impl IndustrialSimulation {
             .energy_totals
             .generated
             .saturating_add(EnergyWattTicks(power_report.generator_energy));
+        self.energy_totals.available_generation = self
+            .energy_totals
+            .available_generation
+            .saturating_add(EnergyWattTicks(power_report.generator_capacity_available));
+        self.energy_totals.curtailed_generation = self
+            .energy_totals
+            .curtailed_generation
+            .saturating_add(EnergyWattTicks(power_report.generator_energy_curtailed));
         self.energy_totals.delivered_to_consumers = self
             .energy_totals
             .delivered_to_consumers
@@ -1438,6 +1492,16 @@ mod tests {
         let basic = simulation.tick();
         assert_eq!(basic.power.generator_energy, 12);
         assert_eq!(basic.power.consumer_energy_received, 12);
+        assert_eq!(basic.power.generator_capacity_available, 16);
+        assert_eq!(basic.power.generator_energy_curtailed, 4);
+        assert_eq!(
+            simulation.generator_energy_totals(wheel).unwrap(),
+            GeneratorEnergyTotals {
+                available: EnergyWattTicks(16),
+                generated: EnergyWattTicks(12),
+                curtailed: EnergyWattTicks(4),
+            }
+        );
 
         simulation
             .set_generator_tier(wheel, GeneratorTier::Industrial)
@@ -1446,6 +1510,16 @@ mod tests {
         let industrial = simulation.tick();
         assert_eq!(industrial.power.generator_energy, 12);
         assert_eq!(industrial.power.consumer_energy_received, 12);
+        assert_eq!(industrial.power.generator_capacity_available, 56);
+        assert_eq!(industrial.power.generator_energy_curtailed, 44);
+        assert_eq!(
+            simulation.generator_energy_totals(wheel).unwrap(),
+            GeneratorEnergyTotals {
+                available: EnergyWattTicks(72),
+                generated: EnergyWattTicks(24),
+                curtailed: EnergyWattTicks(48),
+            }
+        );
     }
 
     #[test]
