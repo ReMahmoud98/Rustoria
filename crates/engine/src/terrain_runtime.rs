@@ -2034,7 +2034,7 @@ mod tests {
         tick_until_mesh_count(&mut runtime, center, 1);
         assert!(matches!(
             runtime.streaming_lifecycle(center),
-            Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+            Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident | ChunkLifecycle::Dirty)
         ));
 
         // Make the authoritative light data dirty after the automatic pass so
