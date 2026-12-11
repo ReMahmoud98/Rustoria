@@ -16,8 +16,8 @@ pub use conveyor::{
 };
 pub use fluids::{
     FluidFlowDirection, FluidKind, FluidNetwork, FluidNetworkError, FluidPipe, FluidTank,
-    FluidTankId, FluidTickReport,
-    FluidTransferRequest, MAX_FLUID_PIPES, MAX_FLUID_REQUESTS_PER_TICK, MAX_FLUID_TANKS,
+    FluidTankId, FluidTickReport, FluidTransferRequest, MAX_FLUID_PIPES,
+    MAX_FLUID_REQUESTS_PER_TICK, MAX_FLUID_TANKS,
 };
 pub use machines::{
     generator_definition, machine_definition, machine_recipe, storage_definition,
