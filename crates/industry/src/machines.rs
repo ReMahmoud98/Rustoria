@@ -42,7 +42,6 @@ pub struct MachineDefinition {
     pub power_priority: u8,
 }
 
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MachineIngredient {
     pub item_key: &'static str,
@@ -59,31 +58,76 @@ pub struct MachineRecipeDefinition {
     pub work_ticks: u32,
 }
 
-const CRUSH_IRON: [MachineIngredient; 1] = [MachineIngredient { item_key: "rustoria:raw_iron", count: 1 }];
-const CRUSH_COPPER: [MachineIngredient; 1] = [MachineIngredient { item_key: "rustoria:raw_copper", count: 1 }];
-const CRUSH_GOLD: [MachineIngredient; 1] = [MachineIngredient { item_key: "rustoria:raw_gold", count: 1 }];
-const COKE_INPUT: [MachineIngredient; 1] = [MachineIngredient { item_key: "rustoria:raw_coal", count: 1 }];
+const CRUSH_IRON: [MachineIngredient; 1] = [MachineIngredient {
+        item_key: "rustoria:raw_iron",
+        count: 1,
+    }];
+const CRUSH_COPPER: [MachineIngredient; 1] = [MachineIngredient {
+        item_key: "rustoria:raw_copper",
+        count: 1,
+    }];
+const CRUSH_GOLD: [MachineIngredient; 1] = [MachineIngredient {
+        item_key: "rustoria:raw_gold",
+        count: 1,
+    }];
+const COKE_INPUT: [MachineIngredient; 1] = [MachineIngredient {
+        item_key: "rustoria:raw_coal",
+        count: 1,
+    }];
 const IRON_SMELT: [MachineIngredient; 2] = [
-    MachineIngredient { item_key: "rustoria:crushed_iron_ore", count: 1 },
-    MachineIngredient { item_key: "rustoria:coke", count: 1 },
+    MachineIngredient {
+        item_key: "rustoria:crushed_iron_ore",
+        count: 1,
+    },
+    MachineIngredient {
+        item_key: "rustoria:coke",
+        count: 1,
+    },
 ];
 const COPPER_SMELT: [MachineIngredient; 2] = [
-    MachineIngredient { item_key: "rustoria:crushed_copper_ore", count: 1 },
-    MachineIngredient { item_key: "rustoria:coke", count: 1 },
+    MachineIngredient {
+        item_key: "rustoria:crushed_copper_ore",
+        count: 1,
+    },
+    MachineIngredient {
+        item_key: "rustoria:coke",
+        count: 1,
+    },
 ];
 const GOLD_SMELT: [MachineIngredient; 2] = [
-    MachineIngredient { item_key: "rustoria:crushed_gold_ore", count: 1 },
-    MachineIngredient { item_key: "rustoria:coke", count: 1 },
+    MachineIngredient {
+        item_key: "rustoria:crushed_gold_ore",
+        count: 1,
+    },
+    MachineIngredient {
+        item_key: "rustoria:coke",
+        count: 1,
+    },
 ];
 const ALLOY_INPUT: [MachineIngredient; 2] = [
-    MachineIngredient { item_key: "rustoria:copper_ingot", count: 1 },
-    MachineIngredient { item_key: "rustoria:iron_ingot", count: 1 },
+    MachineIngredient {
+        item_key: "rustoria:copper_ingot",
+        count: 1,
+    },
+    MachineIngredient {
+        item_key: "rustoria:iron_ingot",
+        count: 1,
+    },
 ];
 const STEEL_INPUT: [MachineIngredient; 2] = [
-    MachineIngredient { item_key: "rustoria:iron_ingot", count: 1 },
-    MachineIngredient { item_key: "rustoria:coke", count: 1 },
+    MachineIngredient {
+        item_key: "rustoria:iron_ingot",
+        count: 1,
+    },
+    MachineIngredient {
+        item_key: "rustoria:coke",
+        count: 1,
+    },
 ];
-const PRESS_INPUT: [MachineIngredient; 1] = [MachineIngredient { item_key: "rustoria:steel_ingot", count: 1 }];
+const PRESS_INPUT: [MachineIngredient; 1] = [MachineIngredient {
+        item_key: "rustoria:steel_ingot",
+        count: 1,
+    }];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GeneratorDefinition {
@@ -509,7 +553,10 @@ mod tests {
             assert!(recipe.output_item.starts_with("rustoria:"));
             assert!(recipe.output_count > 0);
             assert!(recipe.work_ticks > 0);
-            assert_eq!(machine_definition(recipe.machine).role, MachineRole::Processor);
+            assert_eq!(
+                machine_definition(recipe.machine).role,
+                MachineRole::Processor
+            );
             assert!(recipe.ingredients.iter().all(|ingredient| {
                 ingredient.item_key.starts_with("rustoria:") && ingredient.count > 0
             }));
@@ -519,11 +566,15 @@ mod tests {
     #[test]
     fn starter_generators_and_storage_have_bounded_ratings() {
         assert_eq!(
-            generator_definition(MachineKind::WaterWheel).unwrap().max_output_per_tick,
+            generator_definition(MachineKind::WaterWheel)
+                .unwrap()
+                .max_output_per_tick,
             20
         );
         assert_eq!(
-            generator_definition(MachineKind::WindRotor).unwrap().max_output_per_tick,
+            generator_definition(MachineKind::WindRotor)
+                .unwrap()
+                .max_output_per_tick,
             14
         );
         assert!(generator_definition(MachineKind::OreCrusher).is_none());
