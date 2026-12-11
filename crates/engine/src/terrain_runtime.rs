@@ -76,7 +76,7 @@ pub struct TerrainTickReport {
     pub lighting_changed_chunks: usize,
     /// True while a revision-safe lighting job still has unfinished work.
     pub lighting_in_progress: bool,
-    pub memory_bytes:
+    pub memory_bytes: usize,
     pub memory_budget_exceeded: bool,
 }
 
