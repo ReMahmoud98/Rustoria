@@ -1213,6 +1213,41 @@ mod tests {
         }
     }
 
+    #[test]
+    fn lighting_queue_tracks_loaded_chunks_and_respects_take_budget() {
+        let mut runtime = TerrainRuntime::new(91, compact_config(), 4);
+        let center = ChunkPosition::default();
+        tick_until_chunk_loaded(&mut runtime, center, center);
+
+        assert!(runtime.pending_lighting_chunks() > 0);
+        let mut work = Vec::new();
+        assert_eq!(runtime.take_lighting_work(1, &mut work), 1);
+        assert_eq!(work.len(), 1);
+        assert!(runtime.pending_lighting_chunks() > 0);
+
+        assert_eq!(runtime.requeue_lighting_work(work.iter().copied()), 1);
+        assert!(runtime.pending_lighting_chunks() > 0);
+    }
+
+    #[test]
+    fn successful_block_edit_schedules_lighting_and_full_rebuild_clears_queue() {
+        let mut runtime = TerrainRuntime::new(92, compact_config(), 4);
+        let center = ChunkPosition::default();
+        tick_until_chunk_loaded(&mut runtime, center, center);
+
+        let mut work = Vec::new();
+        runtime.take_lighting_work(usize::MAX, &mut work);
+        assert_eq!(runtime.pending_lighting_chunks(), 0);
+
+        let edit = runtime.set_block(1, 200, 1, Block::GLOWSTONE).unwrap();
+        assert!(matches!(edit.outcome, rustoria_world::BlockEditOutcome::Changed { .. }));
+        assert!(runtime.pending_lighting_chunks() > 0);
+
+        runtime.rebuild_lighting().unwrap();
+        assert_eq!(runtime.pending_lighting_chunks(), 0);
+        assert!(!runtime.lighting_rescan_required());
+    }
+
     fn tick_until_loaded_chunks(
         runtime: &mut TerrainRuntime,
         center: ChunkPosition,
