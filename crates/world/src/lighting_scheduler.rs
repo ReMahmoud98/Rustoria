@@ -102,11 +102,7 @@ impl LightingWorkQueue {
     /// Moves at most the requested budget into reusable caller-owned storage.
     /// Removing an item also clears its coalescing marker so a later edit can
     /// schedule it again while the current work item is being processed.
-    pub fn drain_budget_into(
-        &mut self,
-        budget: usize,
-        output: &mut Vec<ChunkPosition>,
-    ) -> usize {
+    pub fn drain_budget_into(&mut self, budget: usize, output: &mut Vec<ChunkPosition>) -> usize {
         output.clear();
         let count = budget.min(self.pending.len());
         for _ in 0..count {
@@ -145,7 +141,10 @@ mod tests {
     fn repeated_dirty_events_coalesce_without_changing_fifo_order() {
         let mut queue = LightingWorkQueue::new();
         assert_eq!(queue.enqueue(chunk(1, 2)), LightingEnqueueResult::Enqueued);
-        assert_eq!(queue.enqueue(chunk(1, 2)), LightingEnqueueResult::AlreadyQueued);
+        assert_eq!(
+            queue.enqueue(chunk(1, 2)),
+            LightingEnqueueResult::AlreadyQueued
+        );
         assert_eq!(queue.enqueue(chunk(-1, 0)), LightingEnqueueResult::Enqueued);
 
         let mut output = Vec::new();
@@ -165,10 +164,8 @@ mod tests {
             [Some(chunk(-1, 0)), Some(chunk(1, 0)), None, None],
         );
         assert_eq!(added, 3);
-        let edited = queue.enqueue_edit_impact(
-            chunk(0, 0),
-            [Some(chunk(1, 0)), Some(chunk(0, -1))],
-        );
+        let edited =
+            queue.enqueue_edit_impact(chunk(0, 0), [Some(chunk(1, 0)), Some(chunk(0, -1))]);
         assert_eq!(edited, 1);
         assert_eq!(queue.len(), 4);
     }
