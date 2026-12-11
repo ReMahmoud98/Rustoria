@@ -31,8 +31,10 @@ pub struct ConveyorBelt {
 
 impl ConveyorBelt {
     pub fn new(speed_milli_per_tick: u16, max_stacks: u8) -> Result<Self, ConveyorError> {
-        if speed_milli_per_tick == 0 || speed_milli_per_tick > CONVEYOR_END_POSITION
-            || max_stacks == 0 || usize::from(max_stacks) > MAX_CONVEYOR_STACKS
+        if speed_milli_per_tick == 0
+            || speed_milli_per_tick > CONVEYOR_END_POSITION
+            || max_stacks == 0
+            || usize::from(max_stacks) > MAX_CONVEYOR_STACKS
         {
             return Err(ConveyorError::InvalidConfiguration);
         }
@@ -51,17 +53,26 @@ impl ConveyorBelt {
         if self.stacks.len() >= usize::from(self.max_stacks) {
             return Err(ConveyorError::CapacityReached);
         }
-        if self.stacks.iter().any(|stack| stack.position_milli < self.spacing_milli) {
+        if self
+            .stacks
+            .iter()
+            .any(|stack| stack.position_milli < self.spacing_milli)
+        {
             return Err(ConveyorError::InputBlocked);
         }
-        self.stacks.push(ConveyorStack { item, count, position_milli: 0 });
+        self.stacks.push(ConveyorStack {
+            item,
+            count,
+            position_milli: 0,
+        });
         Ok(())
     }
 
     /// Advances the belt by one fixed tick and returns stacks that reached its
     /// output. The caller commits them to the destination inventory.
     pub fn tick(&mut self) -> Vec<ConveyorStack> {
-        self.stacks.sort_by(|a, b| b.position_milli.cmp(&a.position_milli));
+        self.stacks
+            .sort_by(|a, b| b.position_milli.cmp(&a.position_milli));
         let mut completed = Vec::new();
         let mut remaining = Vec::with_capacity(self.stacks.len());
         let mut previous_position = CONVEYOR_END_POSITION;
@@ -71,7 +82,8 @@ impl ConveyorBelt {
             } else {
                 previous_position.saturating_sub(self.spacing_milli)
             };
-            let target = stack.position_milli
+            let target = stack
+                .position_milli
                 .saturating_add(self.speed_milli_per_tick)
                 .min(limit);
             if target >= CONVEYOR_END_POSITION {
@@ -86,9 +98,15 @@ impl ConveyorBelt {
         completed
     }
 
-    pub fn stacks(&self) -> &[ConveyorStack] { &self.stacks }
-    pub fn len(&self) -> usize { self.stacks.len() }
-    pub fn is_empty(&self) -> bool { self.stacks.is_empty() }
+    pub fn stacks(&self) -> &[ConveyorStack] {
+        &self.stacks
+    }
+    pub fn len(&self) -> usize {
+        self.stacks.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.stacks.is_empty()
+    }
 }
 
 #[cfg(test)]
@@ -103,7 +121,9 @@ mod tests {
     fn conveyor_moves_stacks_in_order_and_emits_at_output() {
         let mut belt = ConveyorBelt::new(500, 4).unwrap();
         belt.enqueue(key("iron_ingot"), 4).unwrap();
-        for _ in 0..2 { assert!(belt.tick().is_empty()); }
+        for _ in 0..2 {
+            assert!(belt.tick().is_empty());
+        }
         assert_eq!(belt.len(), 0);
         // A 500-unit belt completes its first stack on the second tick.
     }
@@ -111,17 +131,28 @@ mod tests {
     #[test]
     fn conveyor_rejects_invalid_stack_counts_and_over_capacity() {
         let mut belt = ConveyorBelt::new(100, 1).unwrap();
-        assert_eq!(belt.enqueue(key("iron_ingot"), 0), Err(ConveyorError::InvalidStack));
+        assert_eq!(
+            belt.enqueue(key("iron_ingot"), 0),
+            Err(ConveyorError::InvalidStack)
+        );
         belt.enqueue(key("iron_ingot"), 1).unwrap();
-        assert_eq!(belt.enqueue(key("copper_ingot"), 1), Err(ConveyorError::CapacityReached));
+        assert_eq!(
+            belt.enqueue(key("copper_ingot"), 1),
+            Err(ConveyorError::CapacityReached)
+        );
     }
 
     #[test]
     fn conveyor_enforces_spacing_at_input() {
         let mut belt = ConveyorBelt::new(100, 4).unwrap();
         belt.enqueue(key("iron_ingot"), 1).unwrap();
-        assert_eq!(belt.enqueue(key("copper_ingot"), 1), Err(ConveyorError::InputBlocked));
-        for _ in 0..3 { belt.tick(); }
+        assert_eq!(
+            belt.enqueue(key("copper_ingot"), 1),
+            Err(ConveyorError::InputBlocked)
+        );
+        for _ in 0..3 {
+            belt.tick();
+        }
         assert!(belt.enqueue(key("copper_ingot"), 1).is_ok());
     }
 
