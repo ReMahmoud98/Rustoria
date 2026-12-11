@@ -429,7 +429,7 @@ impl World {
             .filter_map(|position| {
                 self.chunks
                     .get(position)
-                    .map(|chunk| (*position, chunk.lighting().clone()))
+                    .map(|chunk| (*position, (chunk.lighting().clone(), chunk.lighting_is_valid())))
             })
             .collect();
 
@@ -487,8 +487,8 @@ impl World {
             let Some(chunk) = self.chunks.get_mut(position) else {
                 continue;
             };
-            if chunk.lighting() != previous {
-                chunk.mark_lighting_changed();
+            if chunk.lighting() != &previous.0 || !previous.1 {
+                chunk.mark_lighting_rebuilt();
                 changed_positions.insert(*position);
             }
         }
