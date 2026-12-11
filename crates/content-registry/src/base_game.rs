@@ -55,6 +55,37 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         ("stick", "block_wood_side"),
         ("raw_coal", "block_coal_ore"),
         ("raw_iron", "block_iron_ore"),
+        ("copper_ingot", "item_copper_ingot"),
+        ("iron_ingot", "item_iron_ingot"),
+        ("gold_ingot", "item_gold_ingot"),
+        ("steel_ingot", "item_steel_ingot"),
+        ("industrial_alloy_ingot", "item_industrial_alloy_ingot"),
+        ("steel_plate", "item_steel_plate"),
+        ("copper_wire", "item_copper_wire"),
+        ("copper_coil", "item_copper_coil"),
+        ("capacitor", "item_capacitor"),
+        ("electric_motor", "item_electric_motor"),
+        ("engineer_hammer", "item_engineer_hammer"),
+        ("coke", "item_coke"),
+        ("crushed_iron_ore", "item_crushed_iron_ore"),
+        ("crushed_copper_ore", "item_crushed_copper_ore"),
+        ("crushed_gold_ore", "item_crushed_gold_ore"),
+        ("treated_wood", "block_treated_wood"),
+        ("steel_block", "block_steel_block"),
+        ("machine_casing", "block_machine_casing"),
+        ("ore_crusher", "block_ore_crusher"),
+        ("metal_press", "block_metal_press"),
+        ("alloy_smelter", "block_alloy_smelter"),
+        ("coke_kiln", "block_coke_kiln"),
+        ("steel_furnace", "block_steel_furnace"),
+        ("water_pump", "block_water_pump"),
+        ("wind_rotor", "block_wind_rotor"),
+        ("water_wheel", "block_water_wheel"),
+        ("capacitor_bank", "block_capacitor_bank"),
+        ("conveyor_belt", "block_conveyor_belt"),
+        ("power_pole", "block_power_pole"),
+        ("fluid_pipe", "block_fluid_pipe"),
+        ("steel_scaffold", "block_steel_scaffold"),
         ("wooden_pickaxe", "item_wooden_pickaxe"),
         ("stone_pickaxe", "item_stone_pickaxe"),
         ("iron_pickaxe", "item_iron_pickaxe"),
@@ -73,7 +104,7 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         registry.register_item(
             key(name),
             ItemDefinition {
-                max_stack: if name.ends_with("_pickaxe") { 1 } else { 64 },
+                max_stack: if name.ends_with("_pickaxe") || name == "engineer_hammer" { 1 } else { 64 },
                 texture_key: key(texture),
                 block_key: if matches!(
                     name,
@@ -83,6 +114,21 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
                         | "raw_iron"
                         | "raw_copper"
                         | "raw_gold"
+                        | "copper_ingot"
+                        | "iron_ingot"
+                        | "gold_ingot"
+                        | "steel_ingot"
+                        | "industrial_alloy_ingot"
+                        | "steel_plate"
+                        | "copper_wire"
+                        | "copper_coil"
+                        | "capacitor"
+                        | "electric_motor"
+                        | "engineer_hammer"
+                        | "coke"
+                        | "crushed_iron_ore"
+                        | "crushed_copper_ore"
+                        | "crushed_gold_ore"
                         | "apple"
                         | "bread"
                         | "arrow"
@@ -211,6 +257,8 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
         output_item: key("iron_pickaxe"),
         output_count: 1,
     })?;
+    register_industrial_crafting_recipes(registry)?;
+
     registry.register_block_drop(key("coal_ore"), key("raw_coal"))?;
     registry.register_block_drop(key("iron_ore"), key("raw_iron"))?;
     registry.register_block_drop(key("copper_ore"), key("raw_copper"))?;
@@ -265,6 +313,93 @@ pub fn register_base_game_items(registry: &mut ItemRegistry) -> Result<(), ItemR
             chance_permille: 750,
         },
     )?;
+    Ok(())
+}
+
+
+fn register_industrial_blocks(registry: &mut BlockRegistry) -> Result<(), crate::RegistryError> {
+    let definitions = [
+        ("treated_wood", Block::TREATED_WOOD),
+        ("steel_block", Block::STEEL_BLOCK),
+        ("machine_casing", Block::MACHINE_CASING),
+        ("ore_crusher", Block::ORE_CRUSHER),
+        ("metal_press", Block::METAL_PRESS),
+        ("alloy_smelter", Block::ALLOY_SMELTER),
+        ("coke_kiln", Block::COKE_KILN),
+        ("steel_furnace", Block::STEEL_FURNACE),
+        ("water_pump", Block::WATER_PUMP),
+        ("wind_rotor", Block::WIND_ROTOR),
+        ("water_wheel", Block::WATER_WHEEL),
+        ("capacitor_bank", Block::CAPACITOR_BANK),
+        ("conveyor_belt", Block::CONVEYOR_BELT),
+        ("power_pole", Block::POWER_POLE),
+        ("fluid_pipe", Block::FLUID_PIPE),
+        ("steel_scaffold", Block::STEEL_SCAFFOLD),
+    ];
+    for (name, runtime_id) in definitions {
+        registry.register_builtin_block(key(name), runtime_id, true, true, 0)?;
+    }
+    Ok(())
+}
+
+fn register_industrial_crafting_recipes(
+    registry: &mut ItemRegistry,
+) -> Result<(), ItemRegistryError> {
+    let recipes: [(&str, &[(&str, u16)], &str, u16); 18] = [
+        ("recipe_copper_wire", &[("copper_ingot", 1)], "copper_wire", 4),
+        ("recipe_copper_coil", &[("copper_wire", 4), ("iron_ingot", 1)], "copper_coil", 1),
+        ("recipe_treated_wood", &[("planks", 4), ("coke", 1)], "treated_wood", 4),
+        ("recipe_machine_casing", &[("steel_plate", 4), ("copper_wire", 2)], "machine_casing", 1),
+        ("recipe_capacitor", &[("copper_coil", 1), ("steel_plate", 1)], "capacitor", 1),
+        ("recipe_electric_motor", &[("copper_coil", 2), ("steel_plate", 2)], "electric_motor", 1),
+        ("recipe_engineer_hammer", &[("iron_ingot", 2), ("treated_wood", 2)], "engineer_hammer", 1),
+        ("recipe_ore_crusher", &[("machine_casing", 4), ("electric_motor", 1), ("copper_coil", 1)], "ore_crusher", 1),
+        ("recipe_metal_press", &[("machine_casing", 4), ("electric_motor", 1), ("steel_plate", 4)], "metal_press", 1),
+        ("recipe_alloy_smelter", &[("machine_casing", 4), ("copper_coil", 2), ("steel_plate", 2)], "alloy_smelter", 1),
+        ("recipe_coke_kiln", &[("treated_wood", 4), ("machine_casing", 2)], "coke_kiln", 1),
+        ("recipe_steel_furnace", &[("machine_casing", 4), ("electric_motor", 1), ("steel_plate", 2)], "steel_furnace", 1),
+        ("recipe_water_pump", &[("machine_casing", 2), ("copper_coil", 1), ("steel_plate", 1)], "water_pump", 1),
+        ("recipe_wind_rotor", &[("treated_wood", 4), ("steel_plate", 2), ("copper_coil", 1)], "wind_rotor", 1),
+        ("recipe_water_wheel", &[("treated_wood", 4), ("steel_plate", 2)], "water_wheel", 1),
+        ("recipe_capacitor_bank", &[("capacitor", 4), ("machine_casing", 1)], "capacitor_bank", 1),
+        ("recipe_conveyor_belt", &[("treated_wood", 3), ("steel_plate", 2), ("copper_wire", 1)], "conveyor_belt", 1),
+        ("recipe_steel_block", &[("steel_ingot", 9)], "steel_block", 1),
+    ];
+    for (recipe_name, ingredients, output, output_count) in recipes {
+        registry.register_recipe(Recipe {
+            key: key(recipe_name),
+            ingredients: ingredients
+                .iter()
+                .map(|(item, count)| RecipeIngredient {
+                    item: key(item),
+                    count: *count,
+                })
+                .collect(),
+            output_item: key(output),
+            output_count,
+        })?;
+    }
+    registry.register_recipe(Recipe {
+        key: key("recipe_power_pole"),
+        ingredients: vec![
+            RecipeIngredient { item: key("steel_ingot"), count: 2 },
+            RecipeIngredient { item: key("treated_wood"), count: 2 },
+        ],
+        output_item: key("power_pole"),
+        output_count: 2,
+    })?;
+    registry.register_recipe(Recipe {
+        key: key("recipe_fluid_pipe"),
+        ingredients: vec![RecipeIngredient { item: key("steel_plate"), count: 1 }],
+        output_item: key("fluid_pipe"),
+        output_count: 4,
+    })?;
+    registry.register_recipe(Recipe {
+        key: key("recipe_steel_scaffold"),
+        ingredients: vec![RecipeIngredient { item: key("steel_plate"), count: 4 }],
+        output_item: key("steel_scaffold"),
+        output_count: 4,
+    })?;
     Ok(())
 }
 
@@ -491,7 +626,9 @@ impl BaseGameContent {
         }
         let item_browser = ItemBrowser::build(&items);
 
-        let blocks = BlockRegistry::new();
+        let mut blocks = BlockRegistry::new();
+        register_industrial_blocks(&mut blocks)
+            .expect("compiled-in industrial blocks must use unique stable IDs");
         for (_, item) in items.items() {
             if let Some(block_key) = item.block_key.as_ref() {
                 assert!(
@@ -771,7 +908,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 16;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 17;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

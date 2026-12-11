@@ -18,8 +18,9 @@ pub use fluids::{
     FluidTransferRequest, MAX_FLUID_PIPES, MAX_FLUID_REQUESTS_PER_TICK, MAX_FLUID_TANKS,
 };
 pub use machines::{
-    machine_definition, MachineDefinition, MachineKind, MachineRole, MachineRuntime, MachineStatus,
-    MachineTickInput, MachineTickReport, MACHINE_DEFINITIONS,
+    machine_definition, machine_recipe, MachineDefinition, MachineIngredient, MachineKind,
+    MachineRecipeDefinition, MachineRole, MachineRuntime, MachineStatus, MachineTickInput,
+    MachineTickReport, MACHINE_DEFINITIONS, MACHINE_RECIPES,
 };
 
 pub use power::{

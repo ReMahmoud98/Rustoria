@@ -42,6 +42,136 @@ pub struct MachineDefinition {
     pub power_priority: u8,
 }
 
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MachineIngredient {
+    pub item_key: &'static str,
+    pub count: u16,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MachineRecipeDefinition {
+    pub key: &'static str,
+    pub machine: MachineKind,
+    pub ingredients: &'static [MachineIngredient],
+    pub output_item: &'static str,
+    pub output_count: u16,
+    pub work_ticks: u32,
+}
+
+const CRUSH_IRON: [MachineIngredient; 1] = [MachineIngredient { item_key: "rustoria:raw_iron", count: 1 }];
+const CRUSH_COPPER: [MachineIngredient; 1] = [MachineIngredient { item_key: "rustoria:raw_copper", count: 1 }];
+const CRUSH_GOLD: [MachineIngredient; 1] = [MachineIngredient { item_key: "rustoria:raw_gold", count: 1 }];
+const COKE_INPUT: [MachineIngredient; 1] = [MachineIngredient { item_key: "rustoria:raw_coal", count: 1 }];
+const IRON_SMELT: [MachineIngredient; 2] = [
+    MachineIngredient { item_key: "rustoria:crushed_iron_ore", count: 1 },
+    MachineIngredient { item_key: "rustoria:coke", count: 1 },
+];
+const COPPER_SMELT: [MachineIngredient; 2] = [
+    MachineIngredient { item_key: "rustoria:crushed_copper_ore", count: 1 },
+    MachineIngredient { item_key: "rustoria:coke", count: 1 },
+];
+const GOLD_SMELT: [MachineIngredient; 2] = [
+    MachineIngredient { item_key: "rustoria:crushed_gold_ore", count: 1 },
+    MachineIngredient { item_key: "rustoria:coke", count: 1 },
+];
+const ALLOY_INPUT: [MachineIngredient; 2] = [
+    MachineIngredient { item_key: "rustoria:copper_ingot", count: 1 },
+    MachineIngredient { item_key: "rustoria:iron_ingot", count: 1 },
+];
+const STEEL_INPUT: [MachineIngredient; 2] = [
+    MachineIngredient { item_key: "rustoria:iron_ingot", count: 1 },
+    MachineIngredient { item_key: "rustoria:coke", count: 1 },
+];
+const PRESS_INPUT: [MachineIngredient; 1] = [MachineIngredient { item_key: "rustoria:steel_ingot", count: 1 }];
+
+pub const MACHINE_RECIPES: [MachineRecipeDefinition; 10] = [
+    MachineRecipeDefinition {
+        key: "rustoria:crush_iron_ore",
+        machine: MachineKind::OreCrusher,
+        ingredients: &CRUSH_IRON,
+        output_item: "rustoria:crushed_iron_ore",
+        output_count: 2,
+        work_ticks: 80,
+    },
+    MachineRecipeDefinition {
+        key: "rustoria:crush_copper_ore",
+        machine: MachineKind::OreCrusher,
+        ingredients: &CRUSH_COPPER,
+        output_item: "rustoria:crushed_copper_ore",
+        output_count: 2,
+        work_ticks: 80,
+    },
+    MachineRecipeDefinition {
+        key: "rustoria:crush_gold_ore",
+        machine: MachineKind::OreCrusher,
+        ingredients: &CRUSH_GOLD,
+        output_item: "rustoria:crushed_gold_ore",
+        output_count: 2,
+        work_ticks: 100,
+    },
+    MachineRecipeDefinition {
+        key: "rustoria:make_coke",
+        machine: MachineKind::CokeKiln,
+        ingredients: &COKE_INPUT,
+        output_item: "rustoria:coke",
+        output_count: 1,
+        work_ticks: 200,
+    },
+    MachineRecipeDefinition {
+        key: "rustoria:smelt_iron",
+        machine: MachineKind::AlloySmelter,
+        ingredients: &IRON_SMELT,
+        output_item: "rustoria:iron_ingot",
+        output_count: 1,
+        work_ticks: 100,
+    },
+    MachineRecipeDefinition {
+        key: "rustoria:smelt_copper",
+        machine: MachineKind::AlloySmelter,
+        ingredients: &COPPER_SMELT,
+        output_item: "rustoria:copper_ingot",
+        output_count: 1,
+        work_ticks: 100,
+    },
+    MachineRecipeDefinition {
+        key: "rustoria:smelt_gold",
+        machine: MachineKind::AlloySmelter,
+        ingredients: &GOLD_SMELT,
+        output_item: "rustoria:gold_ingot",
+        output_count: 1,
+        work_ticks: 120,
+    },
+    MachineRecipeDefinition {
+        key: "rustoria:make_alloy",
+        machine: MachineKind::AlloySmelter,
+        ingredients: &ALLOY_INPUT,
+        output_item: "rustoria:industrial_alloy_ingot",
+        output_count: 1,
+        work_ticks: 140,
+    },
+    MachineRecipeDefinition {
+        key: "rustoria:make_steel",
+        machine: MachineKind::SteelFurnace,
+        ingredients: &STEEL_INPUT,
+        output_item: "rustoria:steel_ingot",
+        output_count: 1,
+        work_ticks: 160,
+    },
+    MachineRecipeDefinition {
+        key: "rustoria:press_steel_plate",
+        machine: MachineKind::MetalPress,
+        ingredients: &PRESS_INPUT,
+        output_item: "rustoria:steel_plate",
+        output_count: 2,
+        work_ticks: 60,
+    },
+];
+
+pub fn machine_recipe(key: &str) -> Option<&'static MachineRecipeDefinition> {
+    MACHINE_RECIPES.iter().find(|recipe| recipe.key == key)
+}
+
 pub const MACHINE_DEFINITIONS: [MachineDefinition; 10] = [
     MachineDefinition {
         kind: MachineKind::OreCrusher,
@@ -224,42 +354,62 @@ impl MachineRuntime {
         self.completed_batches
     }
 
-    /// Advances one fixed machine tick after the caller has checked inventory
-    /// availability and power allocation. Inputs are committed by the existing
-    /// gameplay inventory transaction only when batch_completed is returned.
+    /// Advances one fixed machine tick using its default processing duration.
     pub fn tick(&mut self, input: MachineTickInput) -> MachineTickReport {
-        let definition = machine_definition(self.kind);
-        if definition.role != MachineRole::Processor {
+        self.tick_with_work(input, machine_definition(self.kind).work_ticks_per_batch)
+    }
+
+    /// Advances a selected built-in machine recipe. Input consumption and
+    /// output insertion remain atomic operations owned by gameplay inventory.
+    pub fn tick_recipe(
+        &mut self,
+        recipe: &'static MachineRecipeDefinition,
+        input: MachineTickInput,
+    ) -> MachineTickReport {
+        if recipe.machine != self.kind || recipe.work_ticks == 0 {
             self.status = MachineStatus::UnsupportedRole;
-            return self.report(false);
+            return self.report(false, recipe.work_ticks);
+        }
+        self.tick_with_work(input, recipe.work_ticks)
+    }
+
+    fn tick_with_work(
+        &mut self,
+        input: MachineTickInput,
+        total_work_ticks: u32,
+    ) -> MachineTickReport {
+        let definition = machine_definition(self.kind);
+        if definition.role != MachineRole::Processor || total_work_ticks == 0 {
+            self.status = MachineStatus::UnsupportedRole;
+            return self.report(false, total_work_ticks);
         }
         if self.pending_output {
             self.status = MachineStatus::OutputReady;
-            return self.report(false);
+            return self.report(false, total_work_ticks);
         }
         if !input.has_required_inputs {
             self.status = MachineStatus::WaitingForInput;
-            return self.report(false);
+            return self.report(false, total_work_ticks);
         }
         if !input.has_output_space {
             self.status = MachineStatus::OutputBlocked;
-            return self.report(false);
+            return self.report(false, total_work_ticks);
         }
         if definition.power_demand_per_tick > 0 && !input.has_power {
             self.status = MachineStatus::WaitingForPower;
-            return self.report(false);
+            return self.report(false, total_work_ticks);
         }
 
         self.progress_ticks = self.progress_ticks.saturating_add(1);
-        if self.progress_ticks >= definition.work_ticks_per_batch {
+        if self.progress_ticks >= total_work_ticks {
             self.progress_ticks = 0;
             self.pending_output = true;
             self.completed_batches = self.completed_batches.saturating_add(1);
             self.status = MachineStatus::OutputReady;
-            self.report(true)
+            self.report(true, total_work_ticks)
         } else {
             self.status = MachineStatus::Working;
-            self.report(false)
+            self.report(false, total_work_ticks)
         }
     }
 
@@ -273,11 +423,11 @@ impl MachineRuntime {
         true
     }
 
-    fn report(&self, batch_completed: bool) -> MachineTickReport {
+    fn report(&self, batch_completed: bool, total_work_ticks: u32) -> MachineTickReport {
         MachineTickReport {
             status: self.status,
             progress_ticks: self.progress_ticks,
-            total_work_ticks: machine_definition(self.kind).work_ticks_per_batch,
+            total_work_ticks,
             batch_completed,
         }
     }
@@ -304,6 +454,32 @@ mod tests {
                 .iter()
                 .all(|other| other.stable_key != definition.stable_key));
         }
+    }
+
+    #[test]
+    fn machine_recipes_use_registered_style_stable_keys_and_valid_processors() {
+        let mut keys = std::collections::BTreeSet::new();
+        for recipe in MACHINE_RECIPES {
+            assert!(keys.insert(recipe.key));
+            assert!(recipe.key.starts_with("rustoria:"));
+            assert!(recipe.output_item.starts_with("rustoria:"));
+            assert!(recipe.output_count > 0);
+            assert!(recipe.work_ticks > 0);
+            assert_eq!(machine_definition(recipe.machine).role, MachineRole::Processor);
+            assert!(recipe.ingredients.iter().all(|ingredient| {
+                ingredient.item_key.starts_with("rustoria:") && ingredient.count > 0
+            }));
+        }
+    }
+
+    #[test]
+    fn selected_recipe_controls_machine_work_duration() {
+        let recipe = machine_recipe("rustoria:press_steel_plate").unwrap();
+        let mut machine = MachineRuntime::new(MachineKind::MetalPress);
+        for _ in 0..recipe.work_ticks - 1 {
+            assert!(!machine.tick_recipe(recipe, powered_input()).batch_completed);
+        }
+        assert!(machine.tick_recipe(recipe, powered_input()).batch_completed);
     }
 
     #[test]

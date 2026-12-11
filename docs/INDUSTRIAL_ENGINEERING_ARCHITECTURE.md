@@ -42,6 +42,8 @@ The power-grid snapshot is currently an in-memory validated transfer object. It 
 
 The initial fluid network and conveyor-lane primitives are also present. Fluid tanks preserve fluid identity, enforce capacity and shared per-tick input/output/pipe flow limits, reject incompatible-fluid mixing, and resolve requests by priority with deterministic routing. Conveyor lanes use stable content keys, bounded stack counts, fixed-point positions, and spacing-aware movement; completed stacks are handed back to the caller for an inventory transaction.
 
+The base-game content registry now includes stable built-in industrial block and item identities, atlas metadata, and starter crafting recipes for wiring, coils, casings, machine blocks, poles, pipes, and scaffolding. The content fingerprint schema has been advanced to version 17 so these built-in catalogue changes are distinguishable from older worlds.
+
 The first compiled machine catalogue is also present: ore crusher, metal press, alloy smelter, coke kiln, steel furnace, water pump, wind rotor, water wheel, capacitor bank, and conveyor drive. Processor runtimes use fixed ticks and pause without consuming progress when inputs, output capacity, or required electricity are unavailable. Thermal coke processing is intentionally not electricity-dependent. The runtime signals a completed batch and waits for the existing gameplay inventory transaction to commit its output; it does not create a second inventory system.
 
 ## Logical constraints and acceptance rules
@@ -59,8 +61,8 @@ The first compiled machine catalogue is also present: ore crusher, metal press, 
 
 ### Batch 2 — Industrial materials and machine catalogue
 - [x] Add the initial machine role catalogue and fixed-tick processing state with input/power/output gating.
-- Add built-in stable keys for copper wire, connectors, treated wood, steel, coils, capacitors, motors, machine casings, and engineer tools through existing registries.
-- Add machine definitions with input/output slot bounds, work cost, power demand, priority, operating state, heat/fuel requirements, and multiblock footprint.
+- [x] Add built-in stable keys for copper wire, connectors, treated wood, steel, coils, capacitors, motors, machine casings, machine blocks, pipes, poles, scaffolding, and engineer tools through existing registries.
+- [x] Add an initial stable machine recipe catalogue for ore crushing, coke production, metal smelting, steel production, and plate pressing.
 - Define the initial machine set: crusher, metal press, alloy furnace, coke oven, blast furnace, water wheel, wind rotor, generator, capacitor, and fluid pump.
 - Keep all machine recipes in the current content registry and all inventory transactions in the current gameplay owner.
 

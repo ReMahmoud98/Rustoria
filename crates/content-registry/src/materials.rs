@@ -135,6 +135,37 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
         "rustoria:item_arrow",
         "rustoria:item_snowball",
         "rustoria:item_egg",
+        "rustoria:block_treated_wood",
+        "rustoria:block_steel_block",
+        "rustoria:block_machine_casing",
+        "rustoria:block_ore_crusher",
+        "rustoria:block_metal_press",
+        "rustoria:block_alloy_smelter",
+        "rustoria:block_coke_kiln",
+        "rustoria:block_steel_furnace",
+        "rustoria:block_water_pump",
+        "rustoria:block_wind_rotor",
+        "rustoria:block_water_wheel",
+        "rustoria:block_capacitor_bank",
+        "rustoria:block_conveyor_belt",
+        "rustoria:block_power_pole",
+        "rustoria:block_fluid_pipe",
+        "rustoria:block_steel_scaffold",
+        "rustoria:item_copper_ingot",
+        "rustoria:item_iron_ingot",
+        "rustoria:item_gold_ingot",
+        "rustoria:item_steel_ingot",
+        "rustoria:item_industrial_alloy_ingot",
+        "rustoria:item_steel_plate",
+        "rustoria:item_copper_wire",
+        "rustoria:item_copper_coil",
+        "rustoria:item_capacitor",
+        "rustoria:item_electric_motor",
+        "rustoria:item_engineer_hammer",
+        "rustoria:item_coke",
+        "rustoria:item_crushed_iron_ore",
+        "rustoria:item_crushed_copper_ore",
+        "rustoria:item_crushed_gold_ore",
     ];
     for value in texture_keys {
         let key = ContentKey::new(value).map_err(|_| MaterialError::UnknownTexture)?;
@@ -299,6 +330,31 @@ pub fn register_base_materials(registry: &mut MaterialRegistry) -> Result<(), Ma
         ContentKey::new("rustoria:gold_ore").map_err(|_| MaterialError::UnknownTexture)?,
         BlockMaterial::uniform(gold_ore),
     )?;
+
+    for (block_name, texture_name) in [
+        ("treated_wood", "block_treated_wood"),
+        ("steel_block", "block_steel_block"),
+        ("machine_casing", "block_machine_casing"),
+        ("ore_crusher", "block_ore_crusher"),
+        ("metal_press", "block_metal_press"),
+        ("alloy_smelter", "block_alloy_smelter"),
+        ("coke_kiln", "block_coke_kiln"),
+        ("steel_furnace", "block_steel_furnace"),
+        ("water_pump", "block_water_pump"),
+        ("wind_rotor", "block_wind_rotor"),
+        ("water_wheel", "block_water_wheel"),
+        ("capacitor_bank", "block_capacitor_bank"),
+        ("conveyor_belt", "block_conveyor_belt"),
+        ("power_pole", "block_power_pole"),
+        ("fluid_pipe", "block_fluid_pipe"),
+        ("steel_scaffold", "block_steel_scaffold"),
+    ] {
+        let block_key = ContentKey::new(format!("rustoria:{block_name}"))
+            .map_err(|_| MaterialError::UnknownTexture)?;
+        let texture_key = ContentKey::new(format!("rustoria:{texture_name}"))
+            .map_err(|_| MaterialError::UnknownTexture)?;
+        registry.register_block_material(block_key, BlockMaterial::uniform(texture_key))?;
+    }
 
     registry.rebuild_atlas()
 }
