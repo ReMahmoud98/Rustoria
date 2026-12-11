@@ -2264,3 +2264,15 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - CI run [48818623534](https://github.com/ReMahmoud98/Rustoria/actions/runs/48818623534) on `24464b845af7942fc0d0dce6af0ee2d695f3fbfe`: formatting, workspace check, and Clippy passed.
 - Rust tests ran: 131 passed and 1 failed. All newly added TerrainRuntime lighting-queue tests passed. The sole failure is `industry_runtime::tests::physical_wire_connections_enforce_span_and_clearance` in the protected industrial workstream (`industry_runtime.rs:913`); it expected `WireSpanExceeded` but received `Ok(())`. This was not changed in the lighting work.
 - At the time of this note, Android JVM/storage and ARMv7/x86_64 native ABI jobs were still running; record their final result separately. APK packaging was skipped.
+
+
+## Incremental lighting executor — 2026-12-11
+
+- [x] Bounded per-tick world lighting work: 4,096 voxel scan/frontier units per TerrainRuntime tick.
+- [x] Direct sky, sky propagation, block emission, block propagation, loaded horizontal chunk boundaries, and darkness removal through fresh private working channels.
+- [x] Revision/world-epoch cancellation and atomic publication; stale or partial working channels are never exposed to light readers or persistence.
+- [x] Resident rebuild acknowledgement preserves evicted queue entries and does not spin when only evicted coordinates remain pending.
+- [x] Regression coverage added for propagation, source removal, topology invalidation, stale snapshots, queue retention, and runtime work budget.
+- [ ] Corrected final-batch CI validation pending. The first executor run had 132 passed / 1 failed (the explicit rebuild test setup); that setup was corrected.
+- [ ] Recent CI attempts were blocked at formatting by unrelated concurrent changes in crates/industry/lib.rs and crates/industry/machines.rs. No changes were made to those files or to protected industrial runtime code. Re-run workspace check, Clippy, and Rust tests after that workstream resolves formatting.
+- [ ] Android JVM/native ABI and full device/GLES acceptance still need final confirmation on the corrected final code; APK packaging remains skipped.
