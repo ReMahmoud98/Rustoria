@@ -6,7 +6,9 @@
 //! CPU results. GPU resources, persistence, and player input remain external.
 
 use std::collections::{HashMap, HashSet};
+use std::sync::OnceLock;
 
+use rustoria_content_registry::BaseGameContent;
 use rustoria_gameplay::{GameplayWorldAccess, GameplayWorldEditError};
 use rustoria_renderer::{
     ChunkMesh, MeshBuildQueue, Particle, ParticleSettings, ParticleSystem, ParticleTickReport,
@@ -14,7 +16,7 @@ use rustoria_renderer::{
 use rustoria_world::{
     Block, BlockEditError, BlockEditImpact, BlockEditResult, ChunkLifecycle, ChunkPosition,
     ChunkStreamingManager, ChunkTopologyImpact, GenerationJob, StreamingConfig, TerrainConfig,
-    TerrainConfigError, TerrainGenerationError, TerrainGenerator, World, WorldMetadata,
+    TerrainConfigError, TerrainGenerationError, TerrainGenerator, World, WorldLightingReport, WorldMetadata,
     WorldPersistenceError, WorldSession, WorldSessionError, WorldStorage,
 };
 
@@ -361,6 +363,19 @@ impl TerrainRuntime {
 
     pub fn world(&self) -> &World {
         self.session.world()
+    }
+
+    /// Rebuilds the current loaded world's lighting from the compiled base-game
+    /// block registry. The operation is explicit so callers can schedule it
+    /// outside latency-sensitive frame work.
+    pub fn rebuild_lighting(&mut self) -> Result<WorldLightingReport, WorldSessionError<()>> {
+        static CONTENT: OnceLock<BaseGameContent> = OnceLock::new();
+        let content = CONTENT.get_or_init(BaseGameContent::new);
+        self.session.rebuild_lighting_with(|block| {
+            content
+                .block_light_properties(block)
+                .unwrap_or(rustoria_world::LightBlockProperties::OPAQUE)
+        })
     }
 
     /// Returns the authoritative gameplay and persistence owner.
