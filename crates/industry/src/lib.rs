@@ -34,7 +34,8 @@ pub use multiblock::{
     WireWorld, MAX_MULTIBLOCK_DIMENSION, MAX_MULTIBLOCK_PARTS, MULTIBLOCK_DEFINITIONS,
 };
 pub use power::{
-    PowerGrid, PowerGridError, PowerGridSnapshot, PowerNode, PowerNodeId, PowerNodeKind,
+    BatteryPowerState, PowerGrid, PowerGridError, PowerGridSnapshot, PowerNode, PowerNodeId,
+    PowerNodeKind,
     PowerTickReport, PowerWire, MAX_POWER_NODES, MAX_POWER_WIRES, MAX_WIRE_LOSS_PERMILLE,
     POWER_TICKS_PER_SECOND,
 };
