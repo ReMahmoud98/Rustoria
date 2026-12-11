@@ -621,11 +621,24 @@ impl World {
     }
 
     /// Sum of reserved block-vector payloads; excludes HashMap, allocator,
-    /// chunk structs, and future mesh/GPU memory.
+    /// chunk structs, and mesh/GPU memory.
     pub fn allocated_block_bytes(&self) -> usize {
         self.chunks.values().fold(0usize, |total, chunk| {
             total.saturating_add(chunk.allocated_block_bytes())
         })
+    }
+
+    /// Sum of packed sky/block-light channel allocations for loaded chunks.
+    pub fn allocated_lighting_bytes(&self) -> usize {
+        self.chunks.values().fold(0usize, |total, chunk| {
+            total.saturating_add(chunk.allocated_lighting_bytes())
+        })
+    }
+
+    /// Total reserved block and lighting payload for loaded chunks.
+    pub fn allocated_chunk_payload_bytes(&self) -> usize {
+        self.allocated_block_bytes()
+            .saturating_add(self.allocated_lighting_bytes())
     }
 
     pub fn dirty_chunk_count(&self) -> usize {
@@ -916,9 +929,14 @@ mod tests {
         assert_eq!(world.get_block(15, 2, 0), Some(Block::STONE));
         assert_eq!(world.get_block(16, 2, 0), Some(Block::DIRT));
         assert_eq!(world.dirty_chunk_count(), 2);
+        let block_bytes =
+            2 * CHUNK_WIDTH * CHUNK_DEPTH * CHUNK_HEIGHT * std::mem::size_of::<Block>();
+        let lighting_bytes = 2 * 64 * 1024;
+        assert_eq!(world.allocated_block_bytes(), block_bytes);
+        assert_eq!(world.allocated_lighting_bytes(), lighting_bytes);
         assert_eq!(
-            world.allocated_block_bytes(),
-            2 * CHUNK_WIDTH * CHUNK_DEPTH * CHUNK_HEIGHT * std::mem::size_of::<Block>()
+            world.allocated_chunk_payload_bytes(),
+            block_bytes + lighting_bytes
         );
     }
 
