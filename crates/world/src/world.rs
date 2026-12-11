@@ -1178,9 +1178,37 @@ impl World {
 
     /// Sum of packed sky/block-light channel allocations for loaded chunks.
     pub fn allocated_lighting_bytes(&self) -> usize {
-        self.chunks.values().fold(0usize, |total, chunk| {
+        let chunk_bytes = self.chunks.values().fold(0usize, |total, chunk| {
             total.saturating_add(chunk.allocated_lighting_bytes())
-        })
+        });
+        let Some(job) = self.incremental_lighting.as_ref() else {
+            return chunk_bytes;
+        };
+        let working_bytes = job.working.values().fold(0usize, |total, lighting| {
+            total.saturating_add(lighting.allocated_bytes())
+        });
+        let frontier_bytes = job
+            .frontier
+            .capacity()
+            .saturating_mul(std::mem::size_of::<LightFrontierNode>())
+            .saturating_add(
+                job.queued
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<LightFrontierNode>()),
+            );
+        let snapshot_bytes = job
+            .positions
+            .capacity()
+            .saturating_mul(std::mem::size_of::<ChunkPosition>())
+            .saturating_add(
+                job.revisions
+                    .capacity()
+                    .saturating_mul(std::mem::size_of::<(ChunkPosition, u64)>()),
+            );
+        chunk_bytes
+            .saturating_add(working_bytes)
+            .saturating_add(frontier_bytes)
+            .saturating_add(snapshot_bytes)
     }
 
     /// Total reserved block and lighting payload for loaded chunks.
@@ -1323,6 +1351,7 @@ mod tests {
         world
             .set_block(15, 80, 8, Block::AIR)
             .expect("source chunk remains loaded");
+        assert_eq!(world.light_at_world(16, 80, 8), None);
         let mut removed_source = false;
         for _ in 0..256 {
             let report = world.step_incremental_lighting(8_192, properties);
@@ -1334,6 +1363,33 @@ mod tests {
         }
         assert!(removed_source, "source-removal rebuild should finish");
         assert_eq!(world.light_at_world(16, 80, 8).unwrap().block, 0);
+    }
+
+    #[test]
+    fn chunk_topology_changes_invalidate_neighbor_light_until_rebuilt() {
+        let west_position = ChunkPosition { x: 0, z: 0 };
+        let east_position = ChunkPosition { x: 1, z: 0 };
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(west_position));
+        world.rebuild_lighting();
+        assert!(world.light_at_world(15, 100, 8).is_some());
+
+        world.insert_chunk(Chunk::new(east_position));
+        assert_eq!(world.light_at_world(15, 100, 8), None);
+
+        let mut completed = false;
+        for _ in 0..128 {
+            let report = world.step_incremental_lighting(
+                8_192,
+                LightBlockProperties::for_builtin_block,
+            );
+            if report.complete {
+                completed = true;
+                break;
+            }
+        }
+        assert!(completed);
+        assert!(world.light_at_world(15, 100, 8).is_some());
     }
 
     #[test]
