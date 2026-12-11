@@ -6,11 +6,12 @@
 use std::collections::BTreeMap;
 
 use rustoria_content_registry::ContentKey;
+use rustoria_industry::power::BatteryPowerState;
 use rustoria_industry::{
     generator_definition, machine_definition, machine_recipe, storage_definition,
     validate_machine_multiblock, BlockLookup, BlockPos, ConveyorBelt, ConveyorError, ConveyorStack,
     EnergyWattTicks, FluidKind, FluidNetwork, FluidNetworkError, FluidTankId, FluidTickReport,
-    BatteryPowerState, GeneratorOperatingInput, GeneratorTier, HorizontalFacing, MachineKind,
+    GeneratorOperatingInput, GeneratorTier, HorizontalFacing, MachineKind,
     MachineRuntime, MachineStatus, MachineTickInput, MultiblockError, PowerGrid, PowerGridError,
     PowerNodeId,
     PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS,
@@ -338,7 +339,9 @@ impl IndustrialSimulation {
         if storage_definition(instance.runtime.kind()).is_none() {
             return Err(IndustrialError::MachineHasNoPowerPort);
         }
-        let node = instance.power_node.ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        let node = instance
+            .power_node
+            .ok_or(IndustrialError::MachineHasNoPowerPort)?;
         self.power.set_battery_charge_limit(node, max_charge_per_tick)?;
         Ok(())
     }
@@ -356,7 +359,9 @@ impl IndustrialSimulation {
         if storage_definition(instance.runtime.kind()).is_none() {
             return Err(IndustrialError::MachineHasNoPowerPort);
         }
-        let node = instance.power_node.ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        let node = instance
+            .power_node
+            .ok_or(IndustrialError::MachineHasNoPowerPort)?;
         self.power
             .set_battery_discharge_limit(node, max_discharge_per_tick)?;
         Ok(())
@@ -375,7 +380,9 @@ impl IndustrialSimulation {
         if storage_definition(instance.runtime.kind()).is_none() {
             return Err(IndustrialError::MachineHasNoPowerPort);
         }
-        let node = instance.power_node.ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        let node = instance
+            .power_node
+            .ok_or(IndustrialError::MachineHasNoPowerPort)?;
         self.power.set_battery_discharge(node, enabled)?;
         Ok(())
     }
@@ -392,7 +399,9 @@ impl IndustrialSimulation {
         if storage_definition(instance.runtime.kind()).is_none() {
             return Err(IndustrialError::MachineHasNoPowerPort);
         }
-        let node = instance.power_node.ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        let node = instance
+            .power_node
+            .ok_or(IndustrialError::MachineHasNoPowerPort)?;
         Ok(self.power.battery_state(node)?)
     }
 
