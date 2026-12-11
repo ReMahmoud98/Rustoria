@@ -168,3 +168,13 @@ Acceptance: release claims are backed by APK/emulator/device evidence on a recor
 - [ ] Add cross-chunk boundary propagation, darkness-removal correctness, save-revision protection, and natural-spawn scheduling integration.
 - [ ] Run the complete CI matrix on the integrated implementation. No test or CI success is claimed for this foundation commit yet.
 - Source commits: `dc62108`, `ca9aac4`, `d0315a5`.
+
+
+## Scheduler foundation CI result — 2026-12-11
+
+- CI run [48817230972](https://github.com/ReMahmoud98/Rustoria/actions/runs/48817230972) was started on the scheduler source changes.
+- The Rust job stopped at `cargo fmt --all -- --check` because the pre-existing, concurrently maintained `crates/engine/src/industry_runtime.rs` contains formatting differences.
+- The scheduler source and `crates/world/src/lib.rs` did not appear in the formatter diff on the corrected run.
+- Workspace check, Clippy, and Rust tests were skipped by the workflow after the formatting gate failed. Android JVM and ARMv7/x86_64 jobs were still running when this note was recorded; their final outcomes must be checked separately.
+- The industry file was intentionally not changed because it belongs to the protected industrial workstream.
+- This is not a passing CI result. Re-run the full matrix after the owner of the protected file has reconciled its formatting and after the scheduler is integrated with actual lighting work.
