@@ -1257,7 +1257,9 @@ mod tests {
     #[test]
     fn generator_can_be_stopped_and_restarted_without_losing_its_configuration() {
         let mut simulation = IndustrialSimulation::new();
-        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
         let crusher = simulation
             .register_machine_unchecked(MachineKind::OreCrusher)
             .unwrap();
