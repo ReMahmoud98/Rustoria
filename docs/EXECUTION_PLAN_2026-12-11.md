@@ -141,4 +141,6 @@ Acceptance: release claims are backed by APK/emulator/device evidence on a recor
 - `World::light_at_world` and the read-only `WorldSession::light_at_world` expose samples in world coordinates only when the target chunk is loaded, Y is in range, and the chunk lighting validity marker is set. Negative world coordinates use the existing chunk-coordinate mapping.
 - Added regression coverage for unloaded chunks, invalid/uninitialized lighting, out-of-range Y, negative coordinates, valid skylight, and invalidation after a block edit.
 - This is a read-only integration seam for natural-spawn sampling; it does not yet connect a spawn-candidate discovery pass or complete the incremental lighting scheduler.
-- CI for this code batch is pending at documentation update time; do not treat this entry as validated until the run for the final code commit completes.
+- CI run [48808341469](https://github.com/ReMahmoud98/Rustoria/actions/runs/48808341469) passed on final code commit `2698780bf5c12d0a8dec52e6b5c2e18bbf6d7ddc`: formatting, workspace check, Clippy, all Rust tests, Android JVM/storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF verification. APK packaging was skipped.
+
+- Follow-up formatting correction: the first run on the unformatted helper stopped at `cargo fmt --check`; the helper was formatted in `2698780` and the complete CI matrix above passed on that corrected code commit.
