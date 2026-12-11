@@ -24,7 +24,7 @@
 
 ## Batch 1 — Renderer program policy and target outline
 
-- [ ] Make GLES program creation consume the existing `ShaderProgramContract` generically: compile/link from contract sources, bind exactly its declared attributes, resolve exactly its declared uniforms, and reject any mismatch against fixed attribute locations.
+- [x] Make GLES program creation consume the existing `ShaderProgramContract` generically: compile/link from contract sources, bind exactly its declared attributes, resolve exactly its declared uniforms, and reject any mismatch against fixed attribute locations.
 - [ ] Keep existing JNI-facing program result layouts stable while removing per-program duplicated compile/link/location lookup code.
 - [ ] Audit all built-in programs (terrain, dropped item, villager model) for complete source/interface contracts and stable sampler/uniform/attribute bindings.
 - [ ] Audit context-loss and shutdown paths for all program/texture/buffer handles; preserve one Rust deletion/policy owner and the active-EGL-thread requirement.
@@ -89,4 +89,4 @@
 
 ## Current next action
 
-Start Batch 1 by generalizing the existing Rust GLES program linker around the already-present shader contracts, preserving the three existing JNI return layouts. Then continue through Batch 2 and Batch 3 before the next comprehensive validation checkpoint.
+Continue Batch 1 with a full audit of target-outline/GLES state cleanup and contract coverage, then move into the remaining HUD/item-browser state ownership in Batch 2. The generic linker change is committed but awaits the consolidated test checkpoint.
