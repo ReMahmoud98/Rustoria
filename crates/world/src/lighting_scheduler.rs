@@ -56,6 +56,15 @@ impl LightingWorkQueue {
         self.rescan_required
     }
 
+    /// Returns whether any queued coordinate currently belongs to a resident
+    /// chunk. Evicted coordinates stay queued but do not trigger empty rebuilds.
+    pub fn has_pending_matching<F>(&self, mut matches: F) -> bool
+    where
+        F: FnMut(ChunkPosition) -> bool,
+    {
+        self.pending.iter().copied().any(&mut matches)
+    }
+
     pub fn enqueue(&mut self, position: ChunkPosition) -> LightingEnqueueResult {
         if self.queued.contains(&position) {
             return LightingEnqueueResult::AlreadyQueued;
@@ -199,6 +208,15 @@ mod tests {
         assert_eq!(queue.drain_budget_into(0, &mut output), 0);
         assert!(output.is_empty());
         assert_eq!(queue.len(), 7);
+    }
+
+    #[test]
+    fn evicted_pending_positions_do_not_match_resident_work() {
+        let mut queue = LightingWorkQueue::new();
+        queue.enqueue(chunk(1, 0));
+        queue.enqueue(chunk(99, 99));
+        assert!(queue.has_pending_matching(|position| position == chunk(1, 0)));
+        assert!(!queue.has_pending_matching(|position| position == chunk(5, 5)));
     }
 
     #[test]
