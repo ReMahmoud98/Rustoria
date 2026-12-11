@@ -589,7 +589,6 @@ impl World {
             }
         }
 
-        properties; // Keep the generic contract explicit at this scheduling boundary.
         processed_passes
     }
 
@@ -795,7 +794,7 @@ mod tests {
         let mut world = World::new();
         world.insert_chunk(chunk);
 
-        let properties = |block| {
+        let properties = |block: Block| {
             if block == Block::GOLD_ORE {
                 LightBlockProperties::new(15, 15)
             } else if block.is_air() {
