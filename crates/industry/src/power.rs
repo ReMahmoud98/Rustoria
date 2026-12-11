@@ -541,11 +541,7 @@ impl PowerGrid {
     }
 
     fn adjacency(&self) -> PowerAdjacency {
-        let mut adjacency: PowerAdjacency = self
-            .nodes
-            .keys()
-            .map(|id| (*id, Vec::new()))
-            .collect();
+        let mut adjacency: PowerAdjacency = self.nodes.keys().map(|id| (*id, Vec::new())).collect();
         for (key, wire) in &self.wires {
             if !wire.enabled {
                 continue;

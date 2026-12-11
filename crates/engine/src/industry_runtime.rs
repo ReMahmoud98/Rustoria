@@ -7,10 +7,10 @@ use std::collections::BTreeMap;
 
 use rustoria_content_registry::ContentKey;
 use rustoria_industry::{
-    validate_machine_multiblock, BlockLookup, BlockPos, HorizontalFacing, MultiblockError,
-    generator_definition, machine_definition, machine_recipe, storage_definition, ConveyorBelt,
-    ConveyorError, ConveyorStack, FluidKind, FluidNetwork, FluidNetworkError, FluidTankId,
-    FluidTickReport, MachineKind, MachineRuntime, MachineStatus, MachineTickInput, PowerGrid,
+    generator_definition, machine_definition, machine_recipe, storage_definition,
+    validate_machine_multiblock, BlockLookup, BlockPos, ConveyorBelt, ConveyorError, ConveyorStack,
+    FluidKind, FluidNetwork, FluidNetworkError, FluidTankId, FluidTickReport, HorizontalFacing,
+    MachineKind, MachineRuntime, MachineStatus, MachineTickInput, MultiblockError, PowerGrid,
     PowerGridError, PowerNodeId, PowerTickReport, MAX_CONVEYOR_STACKS,
 };
 
@@ -459,10 +459,7 @@ mod tests {
         }
     }
 
-    fn complete_multiblock_world(
-        kind: MachineKind,
-        origin: BlockPos,
-    ) -> TestBlockWorld {
+    fn complete_multiblock_world(kind: MachineKind, origin: BlockPos) -> TestBlockWorld {
         let definition = rustoria_industry::multiblock_definition(kind).unwrap();
         let mut world = TestBlockWorld::default();
         for part in definition.parts {

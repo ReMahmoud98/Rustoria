@@ -7,7 +7,6 @@
 use std::collections::{HashMap, VecDeque};
 
 use crate::industry_runtime::{IndustrialError, IndustrialSimulation, MachineInstanceId};
-use rustoria_industry::{BlockLookup, BlockPos, HorizontalFacing, MachineKind};
 use rustoria_content_registry::entities::SpawnGroup;
 use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS};
 use rustoria_content_registry::villages::{
@@ -29,6 +28,7 @@ use rustoria_gameplay::{
     EntityId, EntityKind, EntitySpawnError, GameFrameInput, GameFrameReport, GameplayController,
     NaturalSpawnBatchReport, NaturalSpawnCandidate, SurvivalSnapshot, SurvivalState, Vec3,
 };
+use rustoria_industry::{BlockLookup, BlockPos, HorizontalFacing, MachineKind};
 use rustoria_world::{
     commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
     GenerationWorldStorage, PlayerMovementInput, PlayerMovementOutcome, SaveFinishOutcome, SaveJob,
