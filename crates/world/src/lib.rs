@@ -109,7 +109,7 @@ pub use transaction::{
 };
 pub use world::{
     BlockEditError, BlockEditImpact, BlockEditOutcome, BlockEditResult, BlockRaycastError,
-    BlockRaycastHit, ChunkTopologyImpact, World,
+    BlockRaycastHit, ChunkTopologyImpact, World, WorldLightingReport,
 };
 pub use world_rules::{
     Difficulty, DifficultyCapabilities, InvalidDifficulty, InvalidWorldLifeState, WorldLifeState,
