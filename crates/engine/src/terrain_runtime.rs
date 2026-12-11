@@ -1062,8 +1062,11 @@ impl TerrainRuntime {
         let mut lighting_processed_units = 0;
         let mut lighting_changed_chunks = 0;
         let mut lighting_in_progress = false;
+        let has_resident_lighting_work = self
+            .lighting_work_queue
+            .has_pending_matching(|position| self.session.world().get_chunk(position).is_some());
         if self.session.world().chunk_count() > 0
-            && (!self.lighting_work_queue.is_empty() || self.lighting_work_queue.rescan_required())
+            && (has_resident_lighting_work || self.lighting_work_queue.rescan_required())
         {
             static CONTENT: OnceLock<BaseGameContent> = OnceLock::new();
             let content = CONTENT.get_or_init(BaseGameContent::new);
