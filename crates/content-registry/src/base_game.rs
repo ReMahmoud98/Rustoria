@@ -394,7 +394,11 @@ fn register_industrial_crafting_recipes(
         ),
         (
             "recipe_metal_press",
-            &[("machine_casing", 4), ("electric_motor", 1), ("copper_coil", 1)],
+            &[
+                ("machine_casing", 4),
+                ("electric_motor", 1),
+                ("copper_coil", 1),
+            ],
             "metal_press",
             1,
         ),
@@ -452,7 +456,7 @@ fn register_industrial_crafting_recipes(
             "steel_block",
             1,
         ),
-    ];;
+    ];
     for (recipe_name, ingredients, output, output_count) in recipes {
         registry.register_recipe(Recipe {
             key: key(recipe_name),
