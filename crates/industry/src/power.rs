@@ -54,6 +54,10 @@ pub struct PowerWire {
 pub struct PowerTickReport {
     /// Energy transferred during this 1/20-second tick, in watt-tick units.
     pub generator_energy: u64,
+    /// Total generator output available before dispatch during this tick.
+    pub generator_capacity_available: u64,
+    /// Available generator output not consumed or stored during this tick.
+    pub generator_energy_curtailed: u64,
     pub battery_energy_discharged: u64,
     pub consumer_energy_received: u64,
     pub battery_energy_stored: u64,
@@ -500,6 +504,10 @@ impl PowerGrid {
             .map(|source| (source.id, source.remaining))
             .collect();
         let mut report = PowerTickReport::default();
+        report.generator_capacity_available = sources
+            .iter()
+            .filter(|source| source.kind == SourceKind::Generator)
+            .fold(0_u64, |total, source| total.saturating_add(source.remaining));
 
         for (_, consumer_id, demand) in consumers {
             report.active_consumers = report.active_consumers.saturating_add(1);
@@ -653,6 +661,9 @@ impl PowerGrid {
                 }
             }
         }
+        report.generator_energy_curtailed = report
+            .generator_capacity_available
+            .saturating_sub(report.generator_energy);
         report
     }
 
@@ -1043,5 +1054,18 @@ mod tests {
         assert_eq!(report.generator_energy, 0);
         assert_eq!(report.consumer_energy_received, 0);
         assert_eq!(report.unmet_consumer_demand, 50);
+    }
+
+    #[test]
+    fn unused_generator_capacity_is_reported_as_curtailed() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(100).unwrap();
+        let consumer = grid.add_consumer(35, 1).unwrap();
+        grid.connect(generator, consumer, 100, 0).unwrap();
+
+        let report = grid.tick();
+        assert_eq!(report.generator_capacity_available, 100);
+        assert_eq!(report.generator_energy, 35);
+        assert_eq!(report.generator_energy_curtailed, 65);
     }
 }
