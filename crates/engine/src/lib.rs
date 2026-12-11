@@ -25,7 +25,8 @@ pub mod world_catalogue;
 pub use industry_runtime::{
     ConveyorLaneId, ConveyorOutput, FluidPumpOrder, IndustrialEnergyTotals, IndustrialError,
     IndustrialSimulation, IndustrialTickReport, MachineCompletion, MachineInstanceId,
-    MachineWorkOrder, PowerEndpoint, PowerPoleId, MAX_CONVEYOR_LANES, MAX_INDUSTRIAL_MACHINES,
+    MachineWorkOrder, PowerEndpoint, PowerPoleId, StorageEnergyTotals, MAX_CONVEYOR_LANES,
+    MAX_INDUSTRIAL_MACHINES,
     MAX_PENDING_CONVEYOR_OUTPUTS, MAX_POWER_POLES, MAX_WIRE_SPAN_BLOCKS,
 };
 pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
