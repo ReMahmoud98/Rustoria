@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::{
-    Block, Chunk, ChunkPosition, LightBlockProperties, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH,
+    Block, Chunk, ChunkLighting, ChunkPosition, LightBlockProperties, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH,
     LIGHT_CELL_COUNT, LIGHT_LEVEL_MAX,
 };
 
@@ -435,13 +435,7 @@ impl World {
                 .map(properties)
                 .collect();
 
-            let chunk = self
-                .chunks
-                .get_mut(&position)
-                .expect("position snapshot contains only loaded chunks");
-            let lighting = chunk.lighting_mut();
-            let _ = lighting.sky_mut().fill(0);
-            let _ = lighting.block_mut().fill(0);
+            let mut lighting = ChunkLighting::default();
 
             // Direct skylight is evaluated top-down independently for each
             // loaded column. Horizontal propagation below fills shaded cells.
@@ -467,6 +461,10 @@ impl World {
                     let _ = lighting.block_mut().set(index, emission);
                 }
             }
+            self.chunks
+                .get_mut(&position)
+                .expect("position snapshot contains only loaded chunks")
+                .replace_lighting(lighting);
         }
 
         let sky_passes = self.propagate_world_light(true, properties);
@@ -569,13 +567,7 @@ impl World {
                     let Some(target_chunk) = self.chunks.get_mut(&target_position) else {
                         continue;
                     };
-                    let target_lighting = target_chunk.lighting_mut();
-                    let target_channel = if sky {
-                        target_lighting.sky_mut()
-                    } else {
-                        target_lighting.block_mut()
-                    };
-                    let _ = target_channel.set(target_index, candidate);
+                    let _ = target_chunk.set_light_level(sky, target_index, candidate);
 
                     if target_position == position {
                         if !queued[target_index] {
@@ -712,6 +704,27 @@ fn vertical_neighbor(
 mod tests {
     use super::*;
     use crate::CHUNK_WIDTH;
+
+    #[test]
+    fn unchanged_lighting_rebuild_does_not_dirty_a_clean_chunk() {
+        let position = ChunkPosition::default();
+        let mut chunk = Chunk::new(position);
+        assert!(chunk.mark_saved(chunk.revision()) == false);
+        let mut world = World::new();
+        world.insert_chunk(chunk);
+        world.rebuild_lighting();
+        let first_revision = world.get_chunk(position).unwrap().revision();
+        assert!(world.get_chunk(position).unwrap().is_dirty());
+        let _ = world
+            .get_chunk_mut(position)
+            .unwrap()
+            .mark_saved(first_revision);
+        assert!(!world.get_chunk(position).unwrap().is_dirty());
+
+        world.rebuild_lighting();
+        assert_eq!(world.get_chunk(position).unwrap().revision(), first_revision);
+        assert!(!world.get_chunk(position).unwrap().is_dirty());
+    }
 
     #[test]
     fn block_light_propagates_across_loaded_chunk_boundaries() {
