@@ -16,7 +16,7 @@
 ## Current verified baseline and blockers
 
 - Branch inventory currently returns only `main`.
-- Latest observed main commit before this plan refresh: `f327d377f1822200e055e89fc148c3b889f23cc2`; branch inventory still shows only `main`. Intervening battery/energy commits (`5a99f3a`, `b4642de`) were left untouched.
+- Latest observed main commit before this plan refresh: `9baebee923f44a6c7b8f533af2e89d764e2e2ad8`; branch inventory still shows only `main`. Intervening battery/energy commits (`5a99f3a`, `b4642de`) were left untouched.
 - CI run `48833210580` (before the later battery API commits): formatting, workspace check, Clippy, Android JVM/instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks passed; 284 Rust tests passed and two world-lighting save-acknowledgement tests failed. Their test setup used `get_chunk_mut` for a persistence-only acknowledgement, despite the dedicated `mark_chunk_saved` API; the tests have now been corrected, but not rerun.
 - CI run `48833583629` was blocked by intervening battery/power changes outside this plan: formatting differences and an ARMv7 compile error for `rustoria_industry::BatteryPowerState` in `crates/engine/src/industry_runtime.rs`. The later mainline commits added the missing export and formatting, but this plan still does not touch the excluded power project. Android JVM tests passed in that run; other gated checks were skipped or failed before execution.
 - CI run `48834375878` was queued for the latest plan/doc state when last checked. It is not a validation result for the code changes in this batch.
@@ -57,7 +57,7 @@
 - [ ] Connect authoritative sky/block light to cave/environment conditions and registered natural spawning.
 - [ ] Add bounded deterministic natural-spawn candidate discovery from resident chunks, biome, time, light, and entity population caps.
 - [ ] Integrate existing structure and village planners into normal generation with region ownership, overlap arbitration, idempotent chunk stamps, and persistent completion ledgers.
-- [ ] Extend terrain features (caves, ores, trees, water/coasts, biome transitions) through versioned deterministic algorithms; preserve old world-generation versions.
+- [ ] Extend terrain features (caves, ores, trees, water/coasts, biome transitions) through versioned deterministic algorithms; preserve old world-generation versions. A v9 aquifer pass is now added, while v1–v8 feature thresholds and metadata decoding are kept explicit.
 - [ ] Keep world/chunk residency, queues, mesh generation, and persistence bounded for ARMv7; do not silently discard authoritative chunks.
 
 ## Batch 5 — Entities, AI, combat, progression
@@ -92,4 +92,4 @@
 
 ## Current next action
 
-Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 has moved item-browser navigation into Rust; next move pause/overlay and remaining HUD presentation decisions into the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement tests now use the dedicated non-invalidating `mark_chunk_saved` API, with an added regression for save acknowledgement during an in-flight incremental lighting job; these corrections await CI. Do not change the excluded battery/energy code to unblock unrelated CI failures.
+Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 has moved item-browser navigation into Rust; next move pause/overlay and remaining HUD presentation decisions into the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement tests now use the dedicated non-invalidating `mark_chunk_saved` API, with an added regression for save acknowledgement during an in-flight incremental lighting job. Terrain v9 adds deterministic underground aquifer pockets and explicit v8 compatibility checks; all changes await CI. Do not change the excluded battery/energy code to unblock unrelated CI failures.
