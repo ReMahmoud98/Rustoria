@@ -12,8 +12,7 @@ use rustoria_industry::{
     ConveyorError, ConveyorStack, EnergyWattTicks, FluidKind, FluidNetwork, FluidNetworkError,
     FluidTankId, FluidTickReport, GeneratorOperatingInput, GeneratorTier, HorizontalFacing,
     MachineKind, MachineRuntime, MachineStatus, MachineTickInput, MultiblockError, PowerGrid,
-    PowerGridError, PowerNodeId,
-    PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS,
+    PowerGridError, PowerNodeId, PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS,
 };
 
 pub const MAX_INDUSTRIAL_MACHINES: usize = 64;
