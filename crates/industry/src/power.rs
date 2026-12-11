@@ -2,12 +2,16 @@
 //!
 //! The grid is an optional gameplay system: ordinary survival, crafting,
 //! farming, exploration, and combat never require electrical power.
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub const MAX_POWER_NODES: usize = 256;
 pub const MAX_POWER_WIRES: usize = 512;
 pub const MAX_WIRE_LOSS_PERMILLE: u16 = 500;
 pub const POWER_TICKS_PER_SECOND: u32 = 20;
+
+type PowerWireKey = (PowerNodeId, PowerNodeId);
+type PowerNeighbor = (PowerNodeId, PowerWireKey);
+type PowerAdjacency = BTreeMap<PowerNodeId, Vec<PowerNeighbor>>;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct PowerNodeId(pub u32);
@@ -340,6 +344,7 @@ impl PowerGrid {
     /// not affect production, dispatch, storage, or consumer priority.
     pub fn tick(&mut self) -> PowerTickReport {
         self.last_delivered.clear();
+        let adjacency = self.adjacency();
         let mut sources = Vec::new();
         let mut consumers = Vec::new();
         let mut batteries = Vec::new();
@@ -392,12 +397,14 @@ impl PowerGrid {
             report.active_consumers = report.active_consumers.saturating_add(1);
             let mut remaining_demand = demand;
             let mut consumer_received = 0_u64;
+            let parent_tree = shortest_path_tree(consumer_id, &adjacency);
+            let parent_tree = shortest_path_tree(battery_id, &adjacency);
             let mut candidates = Vec::new();
             for source in &sources {
                 if source_remaining.get(&source.id).copied().unwrap_or(0) == 0 {
                     continue;
                 }
-                if let Some(path) = self.find_path(source.id, consumer_id) {
+                if let Some(path) = reconstruct_path(consumer_id, source.id, &parent_tree) {
                     candidates.push((path.len(), source.id, path));
                 }
             }
@@ -475,7 +482,7 @@ impl PowerGrid {
                 if available == 0 {
                     continue;
                 }
-                if let Some(path) = self.find_path(source.id, battery_id) {
+                if let Some(path) = reconstruct_path(battery_id, source.id, &parent_tree) {
                     candidates.push((path.len(), source.id, path));
                 }
             }
@@ -533,55 +540,64 @@ impl PowerGrid {
         report
     }
 
-    fn find_path(
-        &self,
-        start: PowerNodeId,
-        goal: PowerNodeId,
-    ) -> Option<Vec<(PowerNodeId, PowerNodeId)>> {
-        if start == goal {
-            return Some(Vec::new());
-        }
-        let mut queue = VecDeque::new();
-        let mut parent: BTreeMap<PowerNodeId, (PowerNodeId, (PowerNodeId, PowerNodeId))> =
-            BTreeMap::new();
-        let mut visited = BTreeMap::new();
-        visited.insert(start, ());
-        queue.push_back(start);
-        while let Some(current) = queue.pop_front() {
-            let mut neighbors = Vec::new();
-            for (key, wire) in &self.wires {
-                if !wire.enabled {
-                    continue;
-                }
-                if key.0 == current {
-                    neighbors.push((key.1, *key));
-                } else if key.1 == current {
-                    neighbors.push((key.0, *key));
-                }
+    fn adjacency(&self) -> PowerAdjacency {
+        let mut adjacency: PowerAdjacency = self
+            .nodes
+            .keys()
+            .map(|id| (*id, Vec::new()))
+            .collect();
+        for (key, wire) in &self.wires {
+            if !wire.enabled {
+                continue;
             }
-            neighbors.sort_by_key(|entry| entry.0);
-            for (neighbor, edge) in neighbors {
-                if visited.contains_key(&neighbor) {
-                    continue;
-                }
-                visited.insert(neighbor, ());
-                parent.insert(neighbor, (current, edge));
-                if neighbor == goal {
-                    let mut path = Vec::new();
-                    let mut cursor = goal;
-                    while cursor != start {
-                        let (previous, edge) = *parent.get(&cursor)?;
-                        path.push(edge);
-                        cursor = previous;
-                    }
-                    path.reverse();
-                    return Some(path);
-                }
-                queue.push_back(neighbor);
-            }
+            adjacency.entry(key.0).or_default().push((key.1, *key));
+            adjacency.entry(key.1).or_default().push((key.0, *key));
         }
-        None
+        for neighbors in adjacency.values_mut() {
+            neighbors.sort_by_key(|neighbor| neighbor.0);
+        }
+        adjacency
     }
+}
+
+fn shortest_path_tree(
+    start: PowerNodeId,
+    adjacency: &PowerAdjacency,
+) -> BTreeMap<PowerNodeId, (PowerNodeId, PowerWireKey)> {
+    let mut queue = VecDeque::new();
+    let mut visited = BTreeSet::new();
+    let mut parent = BTreeMap::new();
+    visited.insert(start);
+    queue.push_back(start);
+    while let Some(current) = queue.pop_front() {
+        for (neighbor, edge) in adjacency.get(&current).into_iter().flatten() {
+            if !visited.insert(*neighbor) {
+                continue;
+            }
+            parent.insert(*neighbor, (current, *edge));
+            queue.push_back(*neighbor);
+        }
+    }
+    parent
+}
+
+fn reconstruct_path(
+    start: PowerNodeId,
+    goal: PowerNodeId,
+    parent: &BTreeMap<PowerNodeId, (PowerNodeId, PowerWireKey)>,
+) -> Option<Vec<PowerWireKey>> {
+    if start == goal {
+        return Some(Vec::new());
+    }
+    let mut path = Vec::new();
+    let mut cursor = goal;
+    while cursor != start {
+        let (previous, edge) = *parent.get(&cursor)?;
+        path.push(edge);
+        cursor = previous;
+    }
+    path.reverse();
+    Some(path)
 }
 
 fn ordered_pair(a: PowerNodeId, b: PowerNodeId) -> (PowerNodeId, PowerNodeId) {
@@ -773,6 +789,21 @@ mod tests {
                 discharge_enabled: true
             }
         );
+    }
+
+    #[test]
+    fn multi_segment_wire_losses_are_applied_in_path_order() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(100).unwrap();
+        let relay = grid.add_battery(100, 0, 0, 0, false).unwrap();
+        let consumer = grid.add_consumer(81, 1).unwrap();
+        grid.connect(generator, relay, 100, 100).unwrap();
+        grid.connect(relay, consumer, 100, 100).unwrap();
+
+        let report = grid.tick();
+        assert_eq!(report.generator_energy, 100);
+        assert_eq!(report.consumer_energy_received, 81);
+        assert_eq!(report.wire_energy_lost, 19);
     }
 
     #[test]
