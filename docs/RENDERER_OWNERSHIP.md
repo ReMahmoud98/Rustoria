@@ -427,3 +427,11 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Android continues to consume the existing dropped-item render batch and shared atlas; no second Java-owned projectile simulation or renderer was introduced.
 - The current adapter deliberately reuses the small item-cube geometry. Velocity-oriented arrow geometry, archetype-specific meshes, impact effects/audio, APK packaging, and on-device GLES acceptance remain open.
 - CI run [48545508555](https://github.com/ReMahmoud98/Rustoria/actions/runs/48545508555) passed the configured Rust, Android JVM, ARMv7/x86_64 native, and JNI/ELF checks. APK packaging was skipped.
+
+## Contract-driven built-in GLES program linking — 2026-12-11
+
+- [x] The active GLES-thread linker now consumes the existing Rust `ShaderProgramContract` for terrain, dropped-item, and villager programs.
+- [x] Attribute names and fixed locations are bound from the contract and checked against the linked program's resolved locations; every declared required uniform is resolved from the same contract and must remain active.
+- [x] The existing JNI result-array layouts and Java call sites are preserved; no Android shader/program policy or duplicate per-program symbol list was introduced.
+- [ ] Run formatting, workspace checks, Clippy, Rust tests, Android JVM/native ABI and JNI/ELF checks after the broader implementation batch. This code change has not yet been tested.
+- [ ] Actual GLES shader compilation/linking and visual output still require the opt-in emulator/device gate.
