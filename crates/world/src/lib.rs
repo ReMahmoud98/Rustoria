@@ -50,8 +50,8 @@ pub use item::{
     ITEM_DEFINITIONS,
 };
 pub use lighting::{
-    ChunkLighting, PackedLightArray, PackedLightError, LIGHT_CELL_COUNT, LIGHT_LEVEL_MAX,
-    PACKED_LIGHT_BYTES,
+    rebuild_block_light, rebuild_sky_light, ChunkLighting, LightBlockProperties,
+    PackedLightArray, PackedLightError, LIGHT_CELL_COUNT, LIGHT_LEVEL_MAX, PACKED_LIGHT_BYTES,
 };
 pub use manager::{
     ChunkLifecycle, ChunkStreamingManager, GenerationCancellationToken, GenerationJob, TrackedChunk,
