@@ -6,11 +6,10 @@
 use crate::{
     commit_snapshot, item_definition, item_for_block, load_snapshot_for_manifest, Block,
     BlockEditError, BlockEditOutcome, Chunk, ChunkPosition, CraftingError, GenerationWorldStorage,
-    InventoryError, ItemId, ItemStack, PlayerInventory, SnapshotBuildError, SnapshotCommitError,
-    SnapshotLoadError, LightBlockProperties, World, WorldFile, WorldLightingReport, WorldManifest,
+    InventoryError, ItemId, ItemStack, LightBlockProperties, PlayerInventory, SnapshotBuildError,
+    SnapshotCommitError, SnapshotLoadError, World, WorldFile, WorldLightingReport, WorldManifest,
     WorldManifestError, WorldMetadata, WorldPersistenceError, WorldRules, WorldSnapshot,
-    WorldStorage, CHUNK_HEIGHT,
-    MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
+    WorldStorage, CHUNK_HEIGHT, MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
 };
 
 /// Errors returned by manifest-first open and legacy import.
