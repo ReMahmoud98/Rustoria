@@ -33,7 +33,7 @@ use rustoria_world::{
     commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
     GenerationWorldStorage, PlayerMovementInput, PlayerMovementOutcome, SaveFinishOutcome, SaveJob,
     SaveQueueError, SaveReason, SaveRequestOutcome, SnapshotCommitError, StreamingConfig,
-    TerrainBiome, TerrainConfigError, TerrainGenerator, WorldManifest, WorldMetadata, WorldSaveKey,
+    TerrainBiome, TerrainConfigError, TerrainGenerator, World, WorldManifest, WorldMetadata, WorldSaveKey,
     WorldSaveQueue, WorldSaveSnapshot, WorldSession, WorldSessionError, WorldSnapshot,
 };
 
