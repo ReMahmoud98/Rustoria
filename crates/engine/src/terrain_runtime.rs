@@ -1028,6 +1028,7 @@ impl TerrainRuntime {
             if self.session.world().get_chunk(position).is_some() {
                 if self.streaming.complete_generation(&job) {
                     self.streaming.mark_resident(position);
+                    self.lighting_work_queue.enqueue(position);
                     if !self.meshes.contains_key(&position) {
                         self.enqueue_mesh_positions([position]);
                     }
@@ -1991,6 +1992,8 @@ mod tests {
             .unwrap();
         session.edit_block(1, 63, 1, Block::STONE).unwrap();
         let mut runtime = TerrainRuntime::from_session(session, compact_config(), 8);
+        let first_tick = runtime.tick(position);
+        assert!(first_tick.lighting_processed_units > 0);
 
         // Mesh construction runs on a bounded background worker. A fixed
         // number of yield-only iterations depends on runner scheduling and can
