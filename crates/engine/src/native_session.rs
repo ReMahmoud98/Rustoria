@@ -3185,7 +3185,7 @@ mod tests {
 
     #[test]
     fn item_browser_page_is_bounded_filtered_and_uses_stable_content_keys() {
-        let session = NativeTerrainSession::new(31);
+        let mut session = NativeTerrainSession::new(31);
         let rows = session.item_browser_page_rows("IRON", 1, 0, 1);
         assert_eq!(rows.len(), 2);
         assert_eq!(rows[0], "META|1|0|1");
@@ -3195,7 +3195,7 @@ mod tests {
         assert_eq!(invalid_category, vec!["META|0|0|0"]);
         let capped = session.item_browser_page_rows("", 0, 0, usize::MAX);
         assert!(capped.len() <= rustoria_content_registry::ITEM_BROWSER_MAX_PAGE_SIZE + 1);
-        assert_eq!(capped[0], "META|65|0|128");
+        assert_eq!(capped[0], "META|65|0|64");
     }
     #[test]
     fn native_session_generates_village_in_bounded_loaded_chunk_batches() {
