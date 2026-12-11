@@ -77,9 +77,9 @@ impl LightingWorkQueue {
         position: ChunkPosition,
         loaded_neighbors: [Option<ChunkPosition>; 4],
     ) -> usize {
-        let mut added = usize::from(self.enqueue(position) == LightingEnqueueResult::Enqueued);
+        let mut added = (self.enqueue(position) == LightingEnqueueResult::Enqueued) as usize;
         for neighbor in loaded_neighbors.into_iter().flatten() {
-            added += usize::from(self.enqueue(neighbor) == LightingEnqueueResult::Enqueued);
+            added += (self.enqueue(neighbor) == LightingEnqueueResult::Enqueued) as usize;
         }
         added
     }
@@ -92,9 +92,9 @@ impl LightingWorkQueue {
         position: ChunkPosition,
         loaded_neighbors: [Option<ChunkPosition>; 2],
     ) -> usize {
-        let mut added = usize::from(self.enqueue(position) == LightingEnqueueResult::Enqueued);
+        let mut added = (self.enqueue(position) == LightingEnqueueResult::Enqueued) as usize;
         for neighbor in loaded_neighbors.into_iter().flatten() {
-            added += usize::from(self.enqueue(neighbor) == LightingEnqueueResult::Enqueued);
+            added += (self.enqueue(neighbor) == LightingEnqueueResult::Enqueued) as usize;
         }
         added
     }
