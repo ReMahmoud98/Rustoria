@@ -145,6 +145,17 @@ impl Chunk {
         channel.set(index, level)
     }
 
+    /// Invalidates derived light when a neighboring chunk or block topology
+    /// changes. The validity bit is persisted, so advance the revision as well.
+    pub(crate) fn invalidate_lighting(&mut self) -> bool {
+        if !self.lighting_valid {
+            return false;
+        }
+        self.lighting_valid = false;
+        self.revision = self.revision.wrapping_add(1);
+        true
+    }
+
     /// Publishes one revision after a completed lighting rebuild changed data.
     pub(crate) fn mark_lighting_rebuilt(&mut self) {
         self.lighting_valid = true;
