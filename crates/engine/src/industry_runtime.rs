@@ -966,7 +966,6 @@ impl IndustrialSimulation {
                     instance.generator_curtailed_energy_total = instance
                         .generator_curtailed_energy_total
                         .saturating_add(EnergyWattTicks(curtailed));
-                    let _ = definition;
                 }
                 if storage_definition(instance.runtime.kind()).is_some() {
                     instance.storage_energy_totals.charged = instance
@@ -1451,6 +1450,8 @@ mod tests {
 
         let totals = simulation.energy_totals();
         assert_eq!(totals.generated.as_watt_ticks(), 16);
+        assert_eq!(totals.available_generation.as_watt_ticks(), 64);
+        assert_eq!(totals.curtailed_generation.as_watt_ticks(), 48);
         assert_eq!(
             simulation
                 .generator_energy_total(generator)
