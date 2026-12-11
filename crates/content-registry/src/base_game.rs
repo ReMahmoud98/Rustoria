@@ -345,7 +345,12 @@ fn register_industrial_blocks(registry: &mut BlockRegistry) -> Result<(), crate:
     Ok(())
 }
 
-type IndustrialRecipeDefinition = (&'static str, &'static [(&'static str, u16)], &'static str, u16);
+type IndustrialRecipeDefinition = (
+    &'static str,
+    &'static [(&'static str, u16)],
+    &'static str,
+    u16,
+);
 
 fn register_industrial_crafting_recipes(
     registry: &mut ItemRegistry,
