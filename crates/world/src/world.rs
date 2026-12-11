@@ -1432,6 +1432,35 @@ mod tests {
     }
 
     #[test]
+    fn save_acknowledgement_does_not_invalidate_incremental_lighting_snapshot() {
+        let position = ChunkPosition::default();
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(position));
+        world
+            .set_block(3, 90, 3, Block::GOLD_ORE)
+            .expect("chunk remains loaded");
+        let revision = world.get_chunk(position).unwrap().revision();
+
+        let first = world.step_incremental_lighting(1, LightBlockProperties::for_builtin_block);
+        assert_eq!(first.processed_units, 1);
+        assert!(!first.complete);
+        assert!(world.mark_chunk_saved(position, revision));
+
+        let mut completed = false;
+        for _ in 0..256 {
+            let report =
+                world.step_incremental_lighting(8_192, LightBlockProperties::for_builtin_block);
+            assert!(!report.stale);
+            if report.complete {
+                completed = true;
+                break;
+            }
+        }
+        assert!(completed, "persistence acknowledgement must not stale the job");
+        assert!(world.light_at_world(3, 90, 3).unwrap().block > 0);
+    }
+
+    #[test]
     fn incremental_lighting_discards_jobs_when_chunk_revisions_change() {
         let position = ChunkPosition::default();
         let mut world = World::new();
