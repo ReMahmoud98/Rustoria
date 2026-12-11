@@ -162,6 +162,73 @@ pub const HUD_STYLE_METRICS: [i32; 24] = [
     24,                    // crosshair text
 ];
 
+/// Persistent Rust-owned navigation state for the built-in item browser.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct ItemBrowserState {
+    query: String,
+    category: u8,
+    offset: usize,
+    page_size: usize,
+}
+
+impl ItemBrowserState {
+    pub const MAX_QUERY_CHARS: usize = 96;
+    pub const MAX_PAGE_SIZE: usize = 64;
+
+    /// Applies UI intent and clamps the current page against the latest result count.
+    /// Category -1 preserves the current category; -2 navigation resets to page zero.
+    pub fn update(
+        &mut self,
+        query: &str,
+        category: Option<u8>,
+        navigation: i32,
+        page_size: usize,
+        total_matches: usize,
+    ) -> (String, u8, usize, usize) {
+        let normalized_query: String = query.chars().take(Self::MAX_QUERY_CHARS).collect();
+        let mut changed = normalized_query != self.query;
+        if changed {
+            self.query = normalized_query;
+        }
+        if let Some(category) = category.filter(|value| *value <= 3) {
+            if self.category != category {
+                self.category = category;
+                changed = true;
+            }
+        }
+        let page_size = page_size.clamp(1, Self::MAX_PAGE_SIZE);
+        if self.page_size != page_size {
+            self.page_size = page_size;
+            changed = true;
+        }
+        if changed || navigation == -2 {
+            self.offset = 0;
+        } else {
+            match navigation {
+                -1 => self.offset = self.offset.saturating_sub(page_size),
+                1 => self.offset = self.offset.saturating_add(page_size),
+                _ => {}
+            }
+        }
+        let last_page = total_matches
+            .saturating_sub(1)
+            .checked_div(page_size)
+            .unwrap_or(0)
+            .saturating_mul(page_size);
+        self.offset = self.offset.min(last_page);
+        (
+            self.query.clone(),
+            self.category,
+            self.offset,
+            self.page_size,
+        )
+    }
+
+    pub fn reset(&mut self) {
+        self.offset = 0;
+    }
+}
+
 /// Rust-owned two-tap inventory selection policy. Android only forwards slot taps.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct InventorySelection {
