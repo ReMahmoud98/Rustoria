@@ -771,12 +771,10 @@ impl TerrainRuntime {
             .chain(impact.neighbors_to_remesh.into_iter().flatten());
         let added = self.enqueue_mesh_positions(positions);
         if let Some(position) = impact.chunk_to_build {
-            if matches!(
-                self.streaming.lifecycle(position),
-                Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
-            ) {
-                let _ = self.streaming.mark_dirty(position);
-            }
+            self.lighting_work_queue.enqueue_with_neighbors(
+                position,
+                impact.neighbors_to_remesh,
+            );
         }
         for position in impact.neighbors_to_remesh.into_iter().flatten() {
             if matches!(
