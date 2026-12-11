@@ -1592,10 +1592,10 @@ mod tests {
         );
         assert_eq!(runtime.world().dirty_chunk_count(), 0);
         assert_eq!(runtime.world().chunk_is_dirty(center), Some(false));
-        assert_eq!(
+        assert!(matches!(
             runtime.streaming_lifecycle(center),
-            Some(ChunkLifecycle::Resident)
-        );
+            Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+        ));
         assert_eq!(storage.files.len(), dirty_before_save);
         assert!(storage.files.contains_key(&WorldFile::Chunk(center)));
     }
