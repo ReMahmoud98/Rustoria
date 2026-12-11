@@ -82,12 +82,6 @@ pub struct WorldLightingReport {
     pub processed_chunk_passes: usize,
 }
 
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-struct LightNode {
-    chunk: ChunkPosition,
-    index: usize,
-}
-
 /// Owns loaded chunks. It does not perform generation, saving, or eviction.
 #[derive(Debug, Default)]
 pub struct World {
@@ -424,7 +418,7 @@ impl World {
         F: Fn(Block) -> LightBlockProperties + Copy,
     {
         let positions = self.chunk_positions();
-        for position in positions.iter().copied() {
+        for position in &positions {
             let block_properties: Vec<_> = self
                 .chunks
                 .get(&position)
@@ -708,7 +702,7 @@ mod tests {
     #[test]
     fn unchanged_lighting_rebuild_does_not_dirty_a_clean_chunk() {
         let position = ChunkPosition::default();
-        let mut chunk = Chunk::new(position);
+        let chunk = Chunk::new(position);
         let mut world = World::new();
         world.insert_chunk(chunk);
         world.rebuild_lighting();
