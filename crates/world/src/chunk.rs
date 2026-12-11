@@ -133,12 +133,7 @@ impl Chunk {
 
     /// Updates a derived light cell without exposing a transient rebuild state
     /// as a persistable chunk revision.
-    pub(crate) fn set_light_level_untracked(
-        &mut self,
-        sky: bool,
-        index: usize,
-        level: u8,
-    ) -> bool {
+    pub(crate) fn set_light_level_untracked(&mut self, sky: bool, index: usize, level: u8) -> bool {
         let channel = if sky {
             self.lighting.sky_mut()
         } else {
