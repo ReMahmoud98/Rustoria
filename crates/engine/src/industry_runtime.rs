@@ -9,7 +9,7 @@ use rustoria_content_registry::ContentKey;
 use rustoria_industry::{
     generator_definition, machine_definition, machine_recipe, storage_definition,
     validate_machine_multiblock, BlockLookup, BlockPos, ConveyorBelt, ConveyorError, ConveyorStack,
-    FluidKind, FluidNetwork, FluidNetworkError, FluidTankId, FluidTickReport,
+    EnergyWattTicks, FluidKind, FluidNetwork, FluidNetworkError, FluidTankId, FluidTickReport,
     GeneratorOperatingInput, GeneratorTier, HorizontalFacing, MachineKind, MachineRuntime,
     MachineStatus, MachineTickInput, MultiblockError, PowerGrid, PowerGridError, PowerNodeId,
     PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS,
@@ -110,10 +110,22 @@ pub struct ConveyorOutput {
     pub stack: ConveyorStack,
 }
 
+/// Lifetime energy totals for this industrial simulation, accumulated in
+/// exact fixed-tick units and convertible to Wh/kWh for display.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct IndustrialEnergyTotals {
+    pub generated: EnergyWattTicks,
+    pub delivered_to_consumers: EnergyWattTicks,
+    pub battery_discharged: EnergyWattTicks,
+    pub battery_charged: EnergyWattTicks,
+    pub wire_losses: EnergyWattTicks,
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct IndustrialTickReport {
     pub tick: u64,
     pub power: PowerTickReport,
+    pub energy_totals: IndustrialEnergyTotals,
     pub fluids: FluidTickReport,
     pub completed_machine_batches: u16,
     pub conveyor_outputs_this_tick: u16,
@@ -157,6 +169,7 @@ pub struct IndustrialSimulation {
     next_conveyor_id: u32,
     next_power_pole_id: u32,
     tick: u64,
+    energy_totals: IndustrialEnergyTotals,
 }
 
 impl IndustrialSimulation {
@@ -721,6 +734,10 @@ impl IndustrialSimulation {
         self.tick
     }
 
+    pub fn energy_totals(&self) -> IndustrialEnergyTotals {
+        self.energy_totals
+    }
+
     /// Advances all industrial systems once. Called only from the authoritative
     /// gameplay fixed-step clock, never from render-frame frequency.
     pub fn tick(&mut self) -> IndustrialTickReport {
@@ -738,6 +755,27 @@ impl IndustrialSimulation {
             let _ = self.power.set_generator_output(power_node, output);
         }
         let power_report = self.power.tick();
+        self.energy_totals.generated = self
+            .energy_totals
+            .generated
+            .saturating_add(EnergyWattTicks(power_report.generator_energy));
+        self.energy_totals.delivered_to_consumers = self
+            .energy_totals
+            .delivered_to_consumers
+            .saturating_add(EnergyWattTicks(power_report.consumer_energy_received));
+        self.energy_totals.battery_discharged = self
+            .energy_totals
+            .battery_discharged
+            .saturating_add(EnergyWattTicks(power_report.battery_energy_discharged));
+        self.energy_totals.battery_charged = self
+            .energy_totals
+            .battery_charged
+            .saturating_add(EnergyWattTicks(power_report.battery_energy_stored));
+        self.energy_totals.wire_losses = self
+            .energy_totals
+            .wire_losses
+            .saturating_add(EnergyWattTicks(power_report.wire_energy_lost));
+        let energy_totals = self.energy_totals;
         let mut powered_pumps = 0_u16;
         let mut unpowered_pumps = 0_u16;
         for (pump_id, order) in &self.fluid_pumps {
@@ -834,6 +872,7 @@ impl IndustrialSimulation {
         IndustrialTickReport {
             tick: self.tick,
             power: power_report,
+            energy_totals,
             fluids: fluid_report,
             completed_machine_batches,
             conveyor_outputs_this_tick,
@@ -1073,6 +1112,27 @@ mod tests {
             simulation.register_power_pole(position),
             Err(IndustrialError::DuplicatePowerPolePosition)
         );
+    }
+
+    #[test]
+    fn industrial_energy_totals_accumulate_across_fixed_ticks() {
+        let mut simulation = IndustrialSimulation::new();
+        let generator = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        simulation
+            .set_generator_operating_input(
+                generator,
+                GeneratorOperatingInput {
+                    water_flow_permille: 1_000,
+                    wind_strength_permille: 0,
+                },
+            )
+            .unwrap();
+        simulation.tick();
+        simulation.tick();
+
+        let totals = simulation.energy_totals();
+        assert_eq!(totals.generated.as_watt_ticks(), 64);
+        assert_eq!(totals.generated.as_watt_hours(), 64.0 / 72_000.0);
     }
 
     #[test]
