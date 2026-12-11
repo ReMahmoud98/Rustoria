@@ -26,8 +26,7 @@ pub use industry_runtime::{
     ConveyorLaneId, ConveyorOutput, FluidPumpOrder, IndustrialEnergyTotals, IndustrialError,
     IndustrialSimulation, IndustrialTickReport, MachineCompletion, MachineInstanceId,
     MachineWorkOrder, PowerEndpoint, PowerPoleId, MAX_CONVEYOR_LANES, MAX_INDUSTRIAL_MACHINES,
-    MAX_PENDING_CONVEYOR_OUTPUTS,
-    MAX_POWER_POLES, MAX_WIRE_SPAN_BLOCKS,
+    MAX_PENDING_CONVEYOR_OUTPUTS, MAX_POWER_POLES, MAX_WIRE_SPAN_BLOCKS,
 };
 pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
 pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
