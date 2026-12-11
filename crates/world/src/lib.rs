@@ -10,6 +10,7 @@ pub mod game_mode;
 pub mod inventory;
 pub mod item;
 pub mod lighting;
+pub mod lighting_scheduler;
 pub mod manager;
 pub mod manifest;
 pub mod metadata;
@@ -48,6 +49,9 @@ pub use inventory::{
 pub use item::{
     item_definition, item_for_block, ItemDefinition, ItemId, ItemStack, ItemStackError,
     ITEM_DEFINITIONS,
+};
+pub use lighting_scheduler::{
+    LightingEnqueueResult, LightingWorkQueue, MAX_PENDING_LIGHT_CHUNKS,
 };
 pub use lighting::{
     rebuild_block_light, rebuild_sky_light, ChunkLighting, LightBlockProperties, PackedLightArray,
