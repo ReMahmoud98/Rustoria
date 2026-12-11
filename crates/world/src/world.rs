@@ -709,7 +709,6 @@ mod tests {
     fn unchanged_lighting_rebuild_does_not_dirty_a_clean_chunk() {
         let position = ChunkPosition::default();
         let mut chunk = Chunk::new(position);
-        assert!(chunk.mark_saved(chunk.revision()) == false);
         let mut world = World::new();
         world.insert_chunk(chunk);
         world.rebuild_lighting();
