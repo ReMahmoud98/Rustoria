@@ -26,8 +26,8 @@ Do not create a parallel manager, registry, UI contract, GPU budget, save path, 
 
 - Latest code-bearing lighting integration: `8ec5b6afb124162e0f587a238e652a6b780ba210`.
 - Code CI: [48782589744](https://github.com/ReMahmoud98/Rustoria/actions/runs/48782589744) — success. Rust formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, ARMv7/x86_64 native builds, and JNI/ELF checks passed.
-- Latest full CI before the valid-dark regression-only follow-up: [48805945701](https://github.com/ReMahmoud98/Rustoria/actions/runs/48805945701) — success on `8cad398a0657cdec5dc97c51712d34570d1ad155`. Rust format/check/Clippy/tests, Android JVM/storage tests, ARMv7/x86_64 native builds, and JNI/ELF checks passed.
-- Current code head at documentation refresh: `e82f3c51af00692df4dfc500d6cd1cb333010a68`; CI for this final regression-test addition is pending.
+- Latest source CI: [48806260877](https://github.com/ReMahmoud98/Rustoria/actions/runs/48806260877) — success on `e82f3c51af00692df4dfc500d6cd1cb333010a68`, including the valid-dark vs uninitialized-light regression. Rust format/check/Clippy/tests, Android JVM/storage tests, ARMv7/x86_64 native builds, and JNI/ELF checks passed.
+- Documentation reconciliation commits followed the validated source head; current main HEAD is `cd268b61028138e00c03e9f17c99f8802d3a049b`.
 - APK packaging was skipped. No connected emulator GLES execution, visual acceptance, or physical-device performance run is claimed.
 
 ## 3. Next implementation batches
