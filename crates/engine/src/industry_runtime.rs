@@ -10,8 +10,9 @@ use rustoria_industry::{
     generator_definition, machine_definition, machine_recipe, storage_definition,
     validate_machine_multiblock, BlockLookup, BlockPos, ConveyorBelt, ConveyorError, ConveyorStack,
     EnergyWattTicks, FluidKind, FluidNetwork, FluidNetworkError, FluidTankId, FluidTickReport,
-    GeneratorOperatingInput, GeneratorTier, HorizontalFacing, MachineKind, MachineRuntime,
-    MachineStatus, MachineTickInput, MultiblockError, PowerGrid, PowerGridError, PowerNodeId,
+    BatteryPowerState, GeneratorOperatingInput, GeneratorTier, HorizontalFacing, MachineKind,
+    MachineRuntime, MachineStatus, MachineTickInput, MultiblockError, PowerGrid, PowerGridError,
+    PowerNodeId,
     PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS,
 };
 
@@ -322,6 +323,77 @@ impl IndustrialSimulation {
             return Err(IndustrialError::MachineHasNoPowerPort);
         }
         Ok(instance.generator_enabled)
+    }
+
+    /// Adjusts the maximum charging rate of a built-in storage machine.
+    pub fn set_storage_charge_limit(
+        &mut self,
+        machine: MachineInstanceId,
+        max_charge_per_tick: u32,
+    ) -> Result<(), IndustrialError> {
+        let instance = self
+            .machines
+            .get(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        if storage_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        let node = instance.power_node.ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        self.power.set_battery_charge_limit(node, max_charge_per_tick)?;
+        Ok(())
+    }
+
+    /// Adjusts the maximum discharge rate of a built-in storage machine.
+    pub fn set_storage_discharge_limit(
+        &mut self,
+        machine: MachineInstanceId,
+        max_discharge_per_tick: u32,
+    ) -> Result<(), IndustrialError> {
+        let instance = self
+            .machines
+            .get(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        if storage_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        let node = instance.power_node.ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        self.power
+            .set_battery_discharge_limit(node, max_discharge_per_tick)?;
+        Ok(())
+    }
+
+    /// Enables or disables battery contribution to consumer supply.
+    pub fn set_storage_discharge_enabled(
+        &mut self,
+        machine: MachineInstanceId,
+        enabled: bool,
+    ) -> Result<(), IndustrialError> {
+        let instance = self
+            .machines
+            .get(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        if storage_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        let node = instance.power_node.ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        self.power.set_battery_discharge(node, enabled)?;
+        Ok(())
+    }
+
+    /// Returns the live capacity, stored energy, rate limits, and discharge state.
+    pub fn storage_power_state(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<BatteryPowerState, IndustrialError> {
+        let instance = self
+            .machines
+            .get(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        if storage_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        let node = instance.power_node.ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        Ok(self.power.battery_state(node)?)
     }
 
     /// Supplies the sampled physical source condition for the next fixed tick.
@@ -1176,6 +1248,77 @@ mod tests {
         assert_eq!(
             simulation.register_power_pole(position),
             Err(IndustrialError::DuplicatePowerPolePosition)
+        );
+    }
+
+    #[test]
+    fn storage_controls_limit_charging_and_gate_discharge() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        let battery = simulation
+            .register_machine(MachineKind::CapacitorBank)
+            .unwrap();
+        let pump = simulation.register_machine(MachineKind::WaterPump).unwrap();
+        simulation
+            .set_generator_operating_input(
+                wheel,
+                GeneratorOperatingInput {
+                    water_flow_permille: 1_000,
+                    wind_strength_permille: 0,
+                },
+            )
+            .unwrap();
+        simulation.set_storage_charge_limit(battery, 5).unwrap();
+        simulation.set_storage_discharge_limit(battery, 3).unwrap();
+        simulation
+            .connect_machines_power(wheel, battery, 100, 0)
+            .unwrap();
+        simulation.tick();
+        assert_eq!(simulation.storage_power_state(battery).unwrap().stored, 5);
+        assert_eq!(
+            simulation
+                .storage_power_state(battery)
+                .unwrap()
+                .max_charge_per_tick,
+            5
+        );
+
+        simulation
+            .connect_machines_power(battery, pump, 100, 0)
+            .unwrap();
+        simulation
+            .set_generator_operating_input(wheel, GeneratorOperatingInput::default())
+            .unwrap();
+        simulation
+            .set_storage_discharge_enabled(battery, false)
+            .unwrap();
+        let disabled = simulation.tick();
+        assert_eq!(disabled.power.battery_energy_discharged, 0);
+        assert_eq!(simulation.storage_power_state(battery).unwrap().stored, 5);
+
+        simulation
+            .set_storage_discharge_enabled(battery, true)
+            .unwrap();
+        let enabled = simulation.tick();
+        assert_eq!(enabled.power.battery_energy_discharged, 3);
+        assert_eq!(simulation.storage_power_state(battery).unwrap().stored, 2);
+    }
+
+    #[test]
+    fn storage_controls_reject_non_storage_machines() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        assert_eq!(
+            simulation.set_storage_charge_limit(wheel, 1),
+            Err(IndustrialError::MachineHasNoPowerPort)
+        );
+        assert_eq!(
+            simulation.storage_power_state(wheel),
+            Err(IndustrialError::MachineHasNoPowerPort)
         );
     }
 
