@@ -2024,31 +2024,18 @@ mod tests {
     fn explicit_lighting_rebuild_marks_chunks_dirty_and_queues_bounded_remeshing() {
         let mut runtime = TerrainRuntime::new(123, compact_config(), 8);
         let center = ChunkPosition::default();
-        for _ in 0..8 {
-            runtime.tick(center);
-        }
-        tick_until_chunk_loaded(&mut runtime, center, center);
+        let mut world = World::new();
+        world.insert_chunk(rustoria_world::Chunk::new(center));
+        world.rebuild_lighting();
+        runtime.restore_world(world, center).unwrap();
         tick_until_mesh_count(&mut runtime, center, 1);
-
-        // The automatic incremental solver may finish after the first mesh
-        // appears and correctly mark that mesh stale. Wait for the remesh to
-        // settle before exercising the explicit maintenance API.
-        let lifecycle_deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
-        while !matches!(
-            runtime.streaming_lifecycle(center),
-            Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
-        ) && std::time::Instant::now() < lifecycle_deadline
-        {
-            runtime.tick(center);
-            std::thread::sleep(std::time::Duration::from_millis(1));
-        }
         assert!(matches!(
             runtime.streaming_lifecycle(center),
             Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
         ));
 
-        // Make lighting dirty after the automatic pass so this test verifies
-        // that the explicit rebuild still publishes a new authoritative result.
+        // Make the authoritative light data dirty after the automatic pass so
+        // this test verifies the explicit maintenance API publishes a new result.
         let current = runtime.world().get_block(1, 200, 1).unwrap();
         let edited = if current == Block::AIR {
             Block::STONE
