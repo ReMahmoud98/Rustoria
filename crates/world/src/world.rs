@@ -104,10 +104,100 @@ pub struct WorldLightingReport {
     pub processed_chunk_passes: usize,
 }
 
+
+/// Result of one bounded incremental lighting step.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct WorldLightingStepReport {
+    /// Number of voxel scan or propagation-frontier units consumed.
+    pub processed_units: usize,
+    /// True only after every resident chunk has been rebuilt and published.
+    pub complete: bool,
+    /// The job was invalidated by a chunk insertion/removal or block revision change.
+    pub stale: bool,
+    /// Chunks whose authoritative persisted light changed at commit.
+    pub changed_positions: Vec<ChunkPosition>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum IncrementalLightingPhase {
+    SkyDirect,
+    SkySeedScan,
+    SkyPropagation,
+    BlockEmission,
+    BlockPropagation,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+struct LightFrontierNode {
+    position: ChunkPosition,
+    index: usize,
+}
+
+#[derive(Debug)]
+struct IncrementalLightingJob {
+    positions: Vec<ChunkPosition>,
+    revisions: Vec<(ChunkPosition, u64)>,
+    working: HashMap<ChunkPosition, ChunkLighting>,
+    phase: IncrementalLightingPhase,
+    chunk_cursor: usize,
+    column_cursor: usize,
+    y_cursor: usize,
+    sky_level: u8,
+    cell_cursor: usize,
+    frontier: VecDeque<LightFrontierNode>,
+    queued: HashSet<LightFrontierNode>,
+}
+
+impl IncrementalLightingJob {
+    fn new(chunks: &HashMap<ChunkPosition, Chunk>) -> Self {
+        let mut positions: Vec<_> = chunks.keys().copied().collect();
+        positions.sort_unstable_by_key(|position| (position.x, position.z));
+        let revisions = positions
+            .iter()
+            .filter_map(|position| {
+                chunks
+                    .get(position)
+                    .map(|chunk| (*position, chunk.revision()))
+            })
+            .collect();
+        Self {
+            positions,
+            revisions,
+            working: HashMap::new(),
+            phase: IncrementalLightingPhase::SkyDirect,
+            chunk_cursor: 0,
+            column_cursor: 0,
+            y_cursor: 0,
+            sky_level: LIGHT_LEVEL_MAX,
+            cell_cursor: 0,
+            frontier: VecDeque::new(),
+            queued: HashSet::new(),
+        }
+    }
+
+    fn matches_world(&self, chunks: &HashMap<ChunkPosition, Chunk>) -> bool {
+        if chunks.len() != self.positions.len() {
+            return false;
+        }
+        self.revisions.iter().all(|(position, revision)| {
+            chunks
+                .get(position)
+                .is_some_and(|chunk| chunk.revision() == *revision)
+        })
+    }
+
+    fn queue(&mut self, node: LightFrontierNode) {
+        if self.queued.insert(node) {
+            self.frontier.push_back(node);
+        }
+    }
+}
+
 /// Owns loaded chunks. It does not perform generation, saving, or eviction.
 #[derive(Debug, Default)]
 pub struct World {
     chunks: HashMap<ChunkPosition, Chunk>,
+    incremental_lighting: Option<IncrementalLightingJob>,
 }
 
 impl World {
@@ -119,6 +209,7 @@ impl World {
     pub fn with_capacity(max_chunks: usize) -> Self {
         Self {
             chunks: HashMap::with_capacity(max_chunks),
+            incremental_lighting: None,
         }
     }
 
@@ -541,6 +632,379 @@ impl World {
             lit_block_cells: self.count_lit_world_cells(false),
             changed_chunks: changed_positions.len(),
             processed_chunk_passes: sky_passes.saturating_add(block_passes),
+        }
+    }
+
+
+    /// Advances a full resident-world lighting rebuild by at most `budget`
+    /// voxel scan/frontier units. Results remain private until every phase is
+    /// complete and all captured chunk revisions still match.
+    ///
+    /// The working channels start dark, so source removal and newly placed
+    /// occluders remove stale light naturally. Propagation crosses loaded
+    /// horizontal chunk boundaries. A stale job is discarded without
+    /// publishing partial data; the caller keeps its dirty-chunk queue and
+    /// starts a fresh snapshot on the next step.
+    pub fn step_incremental_lighting<F>(
+        &mut self,
+        budget: usize,
+        properties: F,
+    ) -> WorldLightingStepReport
+    where
+        F: Fn(Block) -> LightBlockProperties + Copy,
+    {
+        if budget == 0 {
+            return WorldLightingStepReport::default();
+        }
+
+        if self.incremental_lighting.is_none() {
+            if self.chunks.is_empty() {
+                return WorldLightingStepReport {
+                    complete: true,
+                    ..WorldLightingStepReport::default()
+                };
+            }
+            self.incremental_lighting = Some(IncrementalLightingJob::new(&self.chunks));
+        }
+
+        if !self
+            .incremental_lighting
+            .as_ref()
+            .is_some_and(|job| job.matches_world(&self.chunks))
+        {
+            self.incremental_lighting = None;
+            return WorldLightingStepReport {
+                stale: true,
+                ..WorldLightingStepReport::default()
+            };
+        }
+
+        let mut processed_units = 0;
+        while processed_units < budget {
+            let phase = self
+                .incremental_lighting
+                .as_ref()
+                .expect("incremental lighting job is initialized")
+                .phase;
+
+            match phase {
+                IncrementalLightingPhase::SkyDirect => {
+                    let (position, index, opacity, finished) = {
+                        let job = self
+                            .incremental_lighting
+                            .as_mut()
+                            .expect("incremental lighting job is initialized");
+                        if job.chunk_cursor >= job.positions.len() {
+                            job.phase = IncrementalLightingPhase::SkySeedScan;
+                            job.chunk_cursor = 0;
+                            job.cell_cursor = 0;
+                            continue;
+                        }
+                        let position = job.positions[job.chunk_cursor];
+                        let x = job.column_cursor % CHUNK_WIDTH;
+                        let z = job.column_cursor / CHUNK_WIDTH;
+                        let y = CHUNK_HEIGHT - 1 - job.y_cursor;
+                        let index = light_index(x, y, z);
+                        let opacity = self
+                            .chunks
+                            .get(&position)
+                            .and_then(|chunk| chunk.blocks().get(index))
+                            .copied()
+                            .map(properties)
+                            .unwrap_or(LightBlockProperties::OPAQUE)
+                            .opacity
+                            .min(LIGHT_LEVEL_MAX);
+                        let level = if opacity >= LIGHT_LEVEL_MAX {
+                            job.sky_level = 0;
+                            0
+                        } else {
+                            job.sky_level = job.sky_level.saturating_sub(opacity);
+                            job.sky_level
+                        };
+                        let working = job.working.entry(position).or_default();
+                        let _ = working.sky_mut().set(index, level);
+
+                        job.y_cursor += 1;
+                        let mut finished = false;
+                        if job.y_cursor == CHUNK_HEIGHT {
+                            job.y_cursor = 0;
+                            job.sky_level = LIGHT_LEVEL_MAX;
+                            job.column_cursor += 1;
+                            if job.column_cursor == CHUNK_WIDTH * CHUNK_DEPTH {
+                                job.column_cursor = 0;
+                                job.chunk_cursor += 1;
+                                finished = job.chunk_cursor == job.positions.len();
+                            }
+                        }
+                        (position, index, opacity, finished)
+                    };
+                    let _ = (position, index, opacity, finished);
+                    processed_units += 1;
+                }
+                IncrementalLightingPhase::SkySeedScan => {
+                    let (position, index, x, y, z) = {
+                        let job = self
+                            .incremental_lighting
+                            .as_mut()
+                            .expect("incremental lighting job is initialized");
+                        if job.chunk_cursor >= job.positions.len() {
+                            job.phase = IncrementalLightingPhase::SkyPropagation;
+                            continue;
+                        }
+                        let position = job.positions[job.chunk_cursor];
+                        let index = job.cell_cursor;
+                        let x = index % CHUNK_WIDTH;
+                        let z = (index / CHUNK_WIDTH) % CHUNK_DEPTH;
+                        let y = index / (CHUNK_WIDTH * CHUNK_DEPTH);
+                        job.cell_cursor += 1;
+                        if job.cell_cursor == LIGHT_CELL_COUNT {
+                            job.cell_cursor = 0;
+                            job.chunk_cursor += 1;
+                        }
+                        (position, index, x, y, z)
+                    };
+                    let current = self
+                        .incremental_lighting
+                        .as_ref()
+                        .and_then(|job| job.working.get(&position))
+                        .and_then(|lighting| lighting.sky().get(index))
+                        .unwrap_or(0);
+                    if current > 1 {
+                        let neighbors = [
+                            horizontal_neighbor(position, x, y, z, -1, 0),
+                            horizontal_neighbor(position, x, y, z, 1, 0),
+                            vertical_neighbor(position, x, y, z, -1),
+                            vertical_neighbor(position, x, y, z, 1),
+                            horizontal_neighbor(position, x, y, z, 0, -1),
+                            horizontal_neighbor(position, x, y, z, 0, 1),
+                        ];
+                        let mut can_spread = false;
+                        for (target_position, target_index, target_x, target_y, target_z) in
+                            neighbors.into_iter().flatten()
+                        {
+                            let Some(target_chunk) = self.chunks.get(&target_position) else {
+                                continue;
+                            };
+                            let target_block = target_chunk
+                                .get(target_x, target_y, target_z)
+                                .unwrap_or(Block::AIR);
+                            let opacity = properties(target_block).opacity.min(LIGHT_LEVEL_MAX);
+                            if opacity >= LIGHT_LEVEL_MAX {
+                                continue;
+                            }
+                            let candidate = current.saturating_sub(opacity.max(1));
+                            let target = self
+                                .incremental_lighting
+                                .as_ref()
+                                .and_then(|job| job.working.get(&target_position))
+                                .and_then(|lighting| lighting.sky().get(target_index))
+                                .unwrap_or(0);
+                            if candidate > target {
+                                can_spread = true;
+                                break;
+                            }
+                        }
+                        if can_spread {
+                            self.incremental_lighting
+                                .as_mut()
+                                .expect("incremental lighting job is initialized")
+                                .queue(LightFrontierNode { position, index });
+                        }
+                    }
+                    processed_units += 1;
+                }
+                IncrementalLightingPhase::SkyPropagation
+                | IncrementalLightingPhase::BlockPropagation => {
+                    let sky = phase == IncrementalLightingPhase::SkyPropagation;
+                    let node = self
+                        .incremental_lighting
+                        .as_mut()
+                        .expect("incremental lighting job is initialized")
+                        .frontier
+                        .pop_front();
+                    let Some(node) = node else {
+                        let job = self
+                            .incremental_lighting
+                            .as_mut()
+                            .expect("incremental lighting job is initialized");
+                        job.queued.clear();
+                        if sky {
+                            job.phase = IncrementalLightingPhase::BlockEmission;
+                            job.chunk_cursor = 0;
+                            job.cell_cursor = 0;
+                        } else {
+                            break;
+                        }
+                        continue;
+                    };
+                    let current = self
+                        .incremental_lighting
+                        .as_ref()
+                        .and_then(|job| job.working.get(&node.position))
+                        .and_then(|lighting| {
+                            if sky {
+                                lighting.sky().get(node.index)
+                            } else {
+                                lighting.block().get(node.index)
+                            }
+                        })
+                        .unwrap_or(0);
+                    if current > 1 {
+                        let x = node.index % CHUNK_WIDTH;
+                        let z = (node.index / CHUNK_WIDTH) % CHUNK_DEPTH;
+                        let y = node.index / (CHUNK_WIDTH * CHUNK_DEPTH);
+                        let neighbors = [
+                            horizontal_neighbor(node.position, x, y, z, -1, 0),
+                            horizontal_neighbor(node.position, x, y, z, 1, 0),
+                            vertical_neighbor(node.position, x, y, z, -1),
+                            vertical_neighbor(node.position, x, y, z, 1),
+                            horizontal_neighbor(node.position, x, y, z, 0, -1),
+                            horizontal_neighbor(node.position, x, y, z, 0, 1),
+                        ];
+                        for (target_position, target_index, target_x, target_y, target_z) in
+                            neighbors.into_iter().flatten()
+                        {
+                            let Some(target_chunk) = self.chunks.get(&target_position) else {
+                                continue;
+                            };
+                            let target_block = target_chunk
+                                .get(target_x, target_y, target_z)
+                                .unwrap_or(Block::AIR);
+                            let opacity = properties(target_block).opacity.min(LIGHT_LEVEL_MAX);
+                            if opacity >= LIGHT_LEVEL_MAX {
+                                continue;
+                            }
+                            let candidate = current.saturating_sub(opacity.max(1));
+                            let target = self
+                                .incremental_lighting
+                                .as_ref()
+                                .and_then(|job| job.working.get(&target_position))
+                                .and_then(|lighting| {
+                                    if sky {
+                                        lighting.sky().get(target_index)
+                                    } else {
+                                        lighting.block().get(target_index)
+                                    }
+                                })
+                                .unwrap_or(0);
+                            if candidate <= target {
+                                continue;
+                            }
+                            let job = self
+                                .incremental_lighting
+                                .as_mut()
+                                .expect("incremental lighting job is initialized");
+                            let target_lighting = job.working.entry(target_position).or_default();
+                            let channel = if sky {
+                                target_lighting.sky_mut()
+                            } else {
+                                target_lighting.block_mut()
+                            };
+                            if channel.set(target_index, candidate) {
+                                job.queue(LightFrontierNode {
+                                    position: target_position,
+                                    index: target_index,
+                                });
+                            }
+                        }
+                    }
+                    self.incremental_lighting
+                        .as_mut()
+                        .expect("incremental lighting job is initialized")
+                        .queued
+                        .remove(&node);
+                    processed_units += 1;
+                }
+                IncrementalLightingPhase::BlockEmission => {
+                    let (position, index, finished) = {
+                        let job = self
+                            .incremental_lighting
+                            .as_mut()
+                            .expect("incremental lighting job is initialized");
+                        if job.chunk_cursor >= job.positions.len() {
+                            job.phase = IncrementalLightingPhase::BlockPropagation;
+                            continue;
+                        }
+                        let position = job.positions[job.chunk_cursor];
+                        let index = job.cell_cursor;
+                        job.cell_cursor += 1;
+                        let mut finished = false;
+                        if job.cell_cursor == LIGHT_CELL_COUNT {
+                            job.cell_cursor = 0;
+                            job.chunk_cursor += 1;
+                            finished = job.chunk_cursor == job.positions.len();
+                        }
+                        (position, index, finished)
+                    };
+                    let emission = self
+                        .chunks
+                        .get(&position)
+                        .and_then(|chunk| chunk.blocks().get(index))
+                        .copied()
+                        .map(properties)
+                        .unwrap_or(LightBlockProperties::OPAQUE)
+                        .emission
+                        .min(LIGHT_LEVEL_MAX);
+                    if emission > 0 {
+                        let job = self
+                            .incremental_lighting
+                            .as_mut()
+                            .expect("incremental lighting job is initialized");
+                        let lighting = job.working.entry(position).or_default();
+                        let _ = lighting.block_mut().set(index, emission);
+                        job.queue(LightFrontierNode { position, index });
+                    }
+                    let _ = finished;
+                    processed_units += 1;
+                }
+            }
+        }
+
+        let finished = self
+            .incremental_lighting
+            .as_ref()
+            .is_some_and(|job| {
+                job.phase == IncrementalLightingPhase::BlockPropagation && job.frontier.is_empty()
+            });
+        if !finished {
+            return WorldLightingStepReport {
+                processed_units,
+                ..WorldLightingStepReport::default()
+            };
+        }
+
+        let job = self
+            .incremental_lighting
+            .take()
+            .expect("completed incremental lighting job exists");
+        if !job.matches_world(&self.chunks) {
+            return WorldLightingStepReport {
+                processed_units,
+                stale: true,
+                ..WorldLightingStepReport::default()
+            };
+        }
+
+        let mut changed_positions = Vec::new();
+        for position in job.positions {
+            let Some(chunk) = self.chunks.get_mut(&position) else {
+                continue;
+            };
+            let Some(lighting) = job.working.get(&position) else {
+                continue;
+            };
+            if chunk.lighting() != lighting || !chunk.lighting_is_valid() {
+                chunk.replace_lighting_untracked(lighting.clone());
+                chunk.mark_lighting_rebuilt();
+                changed_positions.push(position);
+            }
+        }
+
+        WorldLightingStepReport {
+            processed_units,
+            complete: true,
+            stale: false,
+            changed_positions,
         }
     }
 
