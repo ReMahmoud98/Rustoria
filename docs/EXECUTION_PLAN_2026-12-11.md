@@ -133,3 +133,12 @@ Acceptance: release claims are backed by APK/emulator/device evidence on a recor
 - Run opt-in APK/emulator tests only at meaningful Android/GLES/storage integration boundaries.
 - Update this plan and the master checklist with exact commit SHA, test commands/results, CI run URL, and skipped device gates.
 - Never mark a task complete because a file or API exists; completion requires authoritative Rust ownership, real integration, regression coverage, and the relevant validation gate.
+
+
+## Authoritative light sampling API — 2026-12-11
+
+- Added `WorldLightSample` with separate sky/block channels and a combined-light helper.
+- `World::light_at_world` and the read-only `WorldSession::light_at_world` expose samples in world coordinates only when the target chunk is loaded, Y is in range, and the chunk lighting validity marker is set. Negative world coordinates use the existing chunk-coordinate mapping.
+- Added regression coverage for unloaded chunks, invalid/uninitialized lighting, out-of-range Y, negative coordinates, valid skylight, and invalidation after a block edit.
+- This is a read-only integration seam for natural-spawn sampling; it does not yet connect a spawn-candidate discovery pass or complete the incremental lighting scheduler.
+- CI for this code batch is pending at documentation update time; do not treat this entry as validated until the run for the final code commit completes.
