@@ -449,6 +449,71 @@ impl IndustrialSimulation {
 mod tests {
     use super::*;
 
+    #[derive(Default)]
+    struct TestBlockWorld(std::collections::BTreeMap<BlockPos, &'static str>);
+
+    impl BlockLookup for TestBlockWorld {
+        fn block_key_at(&self, position: BlockPos) -> Option<&str> {
+            self.0.get(&position).copied()
+        }
+    }
+
+    fn complete_multiblock_world(
+        kind: MachineKind,
+        origin: BlockPos,
+    ) -> TestBlockWorld {
+        let definition = rustoria_industry::multiblock_definition(kind).unwrap();
+        let mut world = TestBlockWorld::default();
+        for part in definition.parts {
+            world.0.insert(
+                BlockPos::new(
+                    origin.x + i32::from(part.offset[0]),
+                    origin.y + i32::from(part.offset[1]),
+                    origin.z + i32::from(part.offset[2]),
+                ),
+                part.block_key,
+            );
+        }
+        world
+    }
+
+    #[test]
+    fn multiblock_machines_cannot_register_without_validated_world_parts() {
+        let mut simulation = IndustrialSimulation::new();
+        assert_eq!(
+            simulation.register_machine(MachineKind::OreCrusher),
+            Err(IndustrialError::RequiresMultiblockValidation)
+        );
+
+        let origin = BlockPos::new(10, 40, -5);
+        let world = complete_multiblock_world(MachineKind::OreCrusher, origin);
+        assert!(simulation
+            .register_machine_with_structure(
+                MachineKind::OreCrusher,
+                origin,
+                HorizontalFacing::North,
+                &world,
+            )
+            .is_ok());
+    }
+
+    #[test]
+    fn incomplete_multiblock_is_rejected_before_machine_registration() {
+        let mut simulation = IndustrialSimulation::new();
+        let origin = BlockPos::new(0, 30, 0);
+        let mut world = complete_multiblock_world(MachineKind::CokeKiln, origin);
+        world.0.remove(&BlockPos::new(-1, 30, 0));
+        assert!(matches!(
+            simulation.register_machine_with_structure(
+                MachineKind::CokeKiln,
+                origin,
+                HorizontalFacing::North,
+                &world,
+            ),
+            Err(IndustrialError::InvalidStructure(_))
+        ));
+    }
+
     #[test]
     fn water_wheel_powers_a_crusher_before_electric_processing() {
         let mut simulation = IndustrialSimulation::new();
@@ -456,7 +521,7 @@ mod tests {
             .register_machine(MachineKind::WaterWheel)
             .unwrap();
         let crusher = simulation
-            .register_machine(MachineKind::OreCrusher)
+            .register_machine_unchecked(MachineKind::OreCrusher)
             .unwrap();
         simulation
             .connect_machines_power(wheel, crusher, 100, 0)
@@ -535,7 +600,7 @@ mod tests {
             .register_machine(MachineKind::WaterWheel)
             .unwrap();
         let press = simulation
-            .register_machine(MachineKind::MetalPress)
+            .register_machine_unchecked(MachineKind::MetalPress)
             .unwrap();
         simulation
             .connect_machines_power(wheel, press, 100, 0)
