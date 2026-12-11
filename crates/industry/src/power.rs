@@ -118,6 +118,8 @@ pub struct PowerGrid {
     next_node_id: u32,
     last_delivered: BTreeMap<PowerNodeId, u64>,
     last_generated: BTreeMap<PowerNodeId, u64>,
+    last_battery_charged: BTreeMap<PowerNodeId, u64>,
+    last_battery_discharged: BTreeMap<PowerNodeId, u64>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -369,6 +371,14 @@ impl PowerGrid {
         self.last_generated.get(&id).copied().unwrap_or(0)
     }
 
+    pub fn battery_charged_by(&self, id: PowerNodeId) -> u64 {
+        self.last_battery_charged.get(&id).copied().unwrap_or(0)
+    }
+
+    pub fn battery_discharged_by(&self, id: PowerNodeId) -> u64 {
+        self.last_battery_discharged.get(&id).copied().unwrap_or(0)
+    }
+
     pub fn snapshot(&self) -> PowerGridSnapshot {
         PowerGridSnapshot {
             nodes: self
@@ -440,6 +450,8 @@ impl PowerGrid {
     pub fn tick(&mut self) -> PowerTickReport {
         self.last_delivered.clear();
         self.last_generated.clear();
+        self.last_battery_charged.clear();
+        self.last_battery_discharged.clear();
         let adjacency = self.adjacency();
         let mut sources = Vec::new();
         let mut consumers = Vec::new();
@@ -540,7 +552,9 @@ impl PowerGrid {
                     }
                     Some(SourceKind::Battery) => {
                         report.battery_energy_discharged =
-                            report.battery_energy_discharged.saturating_add(send)
+                            report.battery_energy_discharged.saturating_add(send);
+                        let discharged = self.last_battery_discharged.entry(source_id).or_default();
+                        *discharged = discharged.saturating_add(send);
                     }
                     None => {}
                 }
@@ -612,6 +626,8 @@ impl PowerGrid {
                     .saturating_add(send.saturating_sub(delivered));
             }
             if charged > 0 {
+                let charged_total = self.last_battery_charged.entry(battery_id).or_default();
+                *charged_total = charged_total.saturating_add(charged);
                 if let Some(PowerNodeKind::Battery { stored, .. }) = self.nodes.get_mut(&battery_id)
                 {
                     *stored = stored.saturating_add(charged).min(capacity);
