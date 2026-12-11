@@ -258,14 +258,17 @@ impl IndustrialSimulation {
         let power_node = self.power.add_junction()?;
         let id = PowerPoleId(self.next_power_pole_id);
         self.next_power_pole_id = self.next_power_pole_id.saturating_add(1);
-        self.power_poles.insert(id, PowerPoleInstance { position, power_node });
+        self.power_poles.insert(
+            id,
+            PowerPoleInstance {
+                position,
+                power_node,
+            },
+        );
         Ok(id)
     }
 
-    pub fn power_pole_position(
-        &self,
-        pole: PowerPoleId,
-    ) -> Result<BlockPos, IndustrialError> {
+    pub fn power_pole_position(&self, pole: PowerPoleId) -> Result<BlockPos, IndustrialError> {
         self.power_poles
             .get(&pole)
             .map(|instance| instance.position)
@@ -690,7 +693,9 @@ mod tests {
     #[test]
     fn power_poles_extend_a_grid_without_becoming_consumers() {
         let mut simulation = IndustrialSimulation::new();
-        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
         let crusher = simulation
             .register_machine_unchecked(MachineKind::OreCrusher)
             .unwrap();
@@ -703,7 +708,9 @@ mod tests {
         simulation
             .connect_machine_to_power_pole(wheel, first, 100, 0)
             .unwrap();
-        simulation.connect_power_poles(first, second, 100, 0).unwrap();
+        simulation
+            .connect_power_poles(first, second, 100, 0)
+            .unwrap();
         simulation
             .connect_machine_to_power_pole(crusher, second, 100, 0)
             .unwrap();
@@ -714,7 +721,10 @@ mod tests {
         let report = simulation.tick();
         assert_eq!(report.power.consumer_energy_received, 12);
         assert_eq!(
-            simulation.machine_runtime(crusher).unwrap().progress_ticks(),
+            simulation
+                .machine_runtime(crusher)
+                .unwrap()
+                .progress_ticks(),
             1
         );
         assert_eq!(
