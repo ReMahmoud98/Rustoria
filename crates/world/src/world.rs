@@ -302,7 +302,10 @@ impl World {
         (removed, impact)
     }
 
-    pub fn loaded_horizontal_neighbors(&self, position: ChunkPosition) -> [Option<ChunkPosition>; 4] {
+    pub fn loaded_horizontal_neighbors(
+        &self,
+        position: ChunkPosition,
+    ) -> [Option<ChunkPosition>; 4] {
         let candidates = [
             position
                 .x
@@ -489,7 +492,11 @@ impl World {
                 neighbor_chunks_to_remesh: [None, None],
             }
         };
-        for neighbor in self.loaded_horizontal_neighbors(position).into_iter().flatten() {
+        for neighbor in self
+            .loaded_horizontal_neighbors(position)
+            .into_iter()
+            .flatten()
+        {
             if let Some(chunk) = self.chunks.get_mut(&neighbor) {
                 chunk.invalidate_lighting();
             }
@@ -1379,10 +1386,8 @@ mod tests {
 
         let mut completed = false;
         for _ in 0..128 {
-            let report = world.step_incremental_lighting(
-                8_192,
-                LightBlockProperties::for_builtin_block,
-            );
+            let report =
+                world.step_incremental_lighting(8_192, LightBlockProperties::for_builtin_block);
             if report.complete {
                 completed = true;
                 break;
