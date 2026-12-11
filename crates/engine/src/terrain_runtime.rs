@@ -772,8 +772,17 @@ impl TerrainRuntime {
             .chain(impact.neighbor_chunks_to_remesh.into_iter().flatten());
         let added = self.enqueue_mesh_positions(positions);
         if let Some(position) = impact.changed_chunk {
+            let lighting_neighbors = self.session.world().loaded_horizontal_neighbors(position);
+            for neighbor in lighting_neighbors.into_iter().flatten() {
+                if matches!(
+                    self.streaming.lifecycle(neighbor),
+                    Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+                ) {
+                    let _ = self.streaming.mark_dirty(neighbor);
+                }
+            }
             self.lighting_work_queue
-                .enqueue_edit_impact(position, impact.neighbor_chunks_to_remesh);
+                .enqueue_with_neighbors(position, lighting_neighbors);
         }
         added
     }
@@ -785,12 +794,21 @@ impl TerrainRuntime {
             .chain(impact.neighbors_to_remesh.into_iter().flatten());
         let added = self.enqueue_mesh_positions(positions);
         if let Some(position) = impact.chunk_to_build {
-            self.lighting_work_queue
-                .enqueue_with_neighbors(position, impact.neighbors_to_remesh);
-        } else {
-            for position in impact.neighbors_to_remesh.into_iter().flatten() {
-                self.lighting_work_queue.enqueue(position);
+            if matches!(
+                self.streaming.lifecycle(position),
+                Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+            ) {
+                let _ = self.streaming.mark_dirty(position);
             }
+        }
+        for position in impact.neighbors_to_remesh.into_iter().flatten() {
+            if matches!(
+                self.streaming.lifecycle(position),
+                Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+            ) {
+                let _ = self.streaming.mark_dirty(position);
+            }
+            self.lighting_work_queue.enqueue(position);
         }
         added
     }
