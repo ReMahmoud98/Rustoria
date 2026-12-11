@@ -48,6 +48,8 @@ The base-game content registry now includes stable built-in industrial block and
 
 The machine catalogue now also describes starter generator output and capacitor-bank storage ratings. The first progression recipes avoid a power bootstrap deadlock: a non-electric coke kiln is craftable from ordinary stone and mined raw iron; its coke enables treated wood; raw copper becomes starter wire; and a water wheel can be built before powered ore processing. The steel furnace is fuel-driven rather than electricity-gated, while crusher, alloy smelter, and metal press remain electrical consumers.
 
+The first multiblock validator is also present for the ore crusher, metal press, alloy smelter, coke kiln, and steel furnace. It checks stable block keys, part uniqueness, bounded dimensions, controller placement, and horizontal rotation before the engine accepts a multiblock machine. Single-block generators and storage machines remain independent of these structures.
+
 The first compiled machine catalogue is also present: ore crusher, metal press, alloy smelter, coke kiln, steel furnace, water pump, wind rotor, water wheel, capacitor bank, and conveyor drive. Processor runtimes use fixed ticks and pause without consuming progress when inputs, output capacity, or required electricity are unavailable. Thermal coke processing is intentionally not electricity-dependent. The runtime signals a completed batch and waits for the existing gameplay inventory transaction to commit its output; it does not create a second inventory system.
 
 ## Logical constraints and acceptance rules
@@ -79,7 +81,8 @@ The first compiled machine catalogue is also present: ore crusher, metal press, 
 ### Batch 4 — World and renderer integration
 - Allocate new stable built-in block identities without reusing frozen IDs.
 - Add industrial block/material metadata and original texture/audio asset placeholders through the existing pipeline.
-- Add multiblock validation and world edit invalidation using the existing world/session APIs.
+- [x] Add deterministic multiblock patterns and validation for the initial processing machines.
+- Integrate multiblock validation with live world edits and invalidate/revalidate structures through the existing world/session APIs.
 - Reuse current packed mesh, draw planner, target outline, light, and GPU ownership contracts.
 
 ### Batch 5 — Gameplay and persistence integration

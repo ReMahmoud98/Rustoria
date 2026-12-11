@@ -30,6 +30,8 @@ pub enum IndustrialError {
     UnknownMachine,
     UnknownConveyor,
     InvalidRecipe,
+    RequiresMultiblockValidation,
+    InvalidStructure(MultiblockError),
     MachineHasNoPowerPort,
     MachineIsNotConveyorDrive,
     Power(PowerGridError),
@@ -116,8 +118,31 @@ impl IndustrialSimulation {
         Self::default()
     }
 
-    /// Registers a machine and its matching generator, battery, or consumer node.
+    /// Registers a single-block machine. Multiblock machines must use
+    /// register_machine_with_structure so incomplete builds cannot operate.
     pub fn register_machine(
+        &mut self,
+        kind: MachineKind,
+    ) -> Result<MachineInstanceId, IndustrialError> {
+        if rustoria_industry::multiblock_definition(kind).is_some() {
+            return Err(IndustrialError::RequiresMultiblockValidation);
+        }
+        self.register_machine_unchecked(kind)
+    }
+
+    pub fn register_machine_with_structure<L: BlockLookup + ?Sized>(
+        &mut self,
+        kind: MachineKind,
+        origin: BlockPos,
+        facing: HorizontalFacing,
+        world: &L,
+    ) -> Result<MachineInstanceId, IndustrialError> {
+        validate_machine_multiblock(kind, origin, facing, world)
+            .map_err(IndustrialError::InvalidStructure)?;
+        self.register_machine_unchecked(kind)
+    }
+
+    fn register_machine_unchecked(
         &mut self,
         kind: MachineKind,
     ) -> Result<MachineInstanceId, IndustrialError> {

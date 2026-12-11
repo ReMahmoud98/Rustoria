@@ -7,6 +7,7 @@
 pub mod conveyor;
 pub mod fluids;
 pub mod machines;
+pub mod multiblock;
 pub mod power;
 
 pub use conveyor::{
@@ -25,6 +26,12 @@ pub use machines::{
     MACHINE_RECIPES, STORAGE_DEFINITIONS,
 };
 
+pub use multiblock::{
+    multiblock_definition, validate_machine_multiblock, validate_multiblock, BlockLookup,
+    BlockPos, HorizontalFacing, MultiblockDefinition, MultiblockError, MultiblockPart,
+    ValidatedMultiblock, MULTIBLOCK_DEFINITIONS, MAX_MULTIBLOCK_DIMENSION,
+    MAX_MULTIBLOCK_PARTS,
+};
 pub use power::{
     PowerGrid, PowerGridError, PowerGridSnapshot, PowerNode, PowerNodeId, PowerNodeKind,
     PowerTickReport, PowerWire, MAX_POWER_NODES, MAX_POWER_WIRES, MAX_WIRE_LOSS_PERMILLE,
