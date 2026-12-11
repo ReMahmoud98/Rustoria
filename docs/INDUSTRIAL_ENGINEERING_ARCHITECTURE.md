@@ -1,0 +1,80 @@
+# Rustoria Industrial Engineering — architecture and first implementation batch
+
+## Product contract
+
+Industrial Engineering is a built-in, optional progression system inspired by the physical, multiblock, hands-on factory philosophy of Immersive Engineering. It expands Rustoria; it does not replace the survival sandbox.
+
+- Exploration, ordinary mining, farming, building, combat, and crafting remain fully playable without electricity.
+- Industrial machines provide alternate or more efficient workflows, not mandatory replacements for every base-game activity.
+- Industrial progression is paced by resources, construction space, machine setup, and maintenance rather than making power a universal tax.
+- The game remains a standalone Rustoria product. No mod loader, external executable content, or copied third-party code/assets are introduced.
+- Industrial state is authoritative in Rust and advances on fixed simulation ticks, never on render-frame frequency.
+
+## System boundaries
+
+The built-in industrial feature is planned as cooperating Rust systems:
+
+1. Power: generators, consumers, batteries, wires, distribution, losses, capacity, priorities, and load shedding.
+2. Machines: typed machine definitions, multiblock validation, work progress, input/output inventories, heat/fuel and operating states.
+3. Logistics: item conveyors, splitters, filters, buffers, and bounded item movement.
+4. Fluids: tanks, pipes, pumps, valves, pressure/flow limits, and bounded transfer.
+5. Resources: ore processing, alloys, steel, coke, treated materials, and optional oil/petroleum progression.
+6. Presentation: machine state, network diagnostics, wire overlays, gauges, sound and animation contracts.
+7. Persistence: versioned stable-key machine/network records integrated into the existing world snapshot protocol.
+
+The systems must reuse the existing world, content registry, gameplay inventory/crafting, renderer contracts, fixed-step clock, and world save ownership. No parallel block registry, item registry, inventory, save manager, or renderer resource budget is permitted.
+
+## First batch delivered in source
+
+The new crates/industry package is the home for the industrial simulation core. It currently provides a deterministic bounded electrical graph:
+
+- Stable per-grid node identities and deterministic topology.
+- Generator, consumer, and battery nodes.
+- Bidirectional wire topology with explicit per-tick capacity and permille loss.
+- Fixed-tick dispatch with high-priority consumer service before lower-priority loads.
+- Battery discharge only when explicitly enabled; surplus generator output can charge storage.
+- Disconnected/disabled lines do not silently supply loads.
+- Bounded node/wire counts, validated snapshots, and explicit tick accounting.
+- No wall-clock dependency, floating-point energy arithmetic, background threads, or per-frame work.
+
+The power-grid snapshot is currently an in-memory validated transfer object. It is not yet wired into world save files; persistence requires a deliberate versioned world-content migration and is a later integration task.
+
+## Logical constraints and acceptance rules
+
+- Ordinary game systems must not depend on the industrial crate.
+- Power consumers can be prioritized; non-critical loads can be shed when supply is constrained.
+- Generator output is a maximum available rate, not free energy: concrete generators must later consume their own fuel/water/wind/heat inputs through machine definitions.
+- Batteries are not allowed to charge from other batteries in the same tick; this prevents storage cycling.
+- Wire capacity is enforced per tick on each segment and losses are applied segment-by-segment.
+- Simulation order is deterministic by priority, shortest available path, then stable node ID.
+- Work per tick is bounded by hard topology caps; later machine/fluid/conveyor schedulers must have independent budgets.
+- No claim of gameplay rendering, placed machine blocks, recipes, save migration, or Android device validation is made by this first batch.
+
+## Next implementation sequence
+
+### Batch 2 — Industrial materials and machine catalogue
+- Add built-in stable keys for copper wire, connectors, treated wood, steel, coils, capacitors, motors, machine casings, and engineer tools through existing registries.
+- Add machine definitions with input/output slot bounds, work cost, power demand, priority, operating state, heat/fuel requirements, and multiblock footprint.
+- Define the initial machine set: crusher, metal press, alloy furnace, coke oven, blast furnace, water wheel, wind rotor, generator, capacitor, and fluid pump.
+- Keep all machine recipes in the current content registry and all inventory transactions in the current gameplay owner.
+
+### Batch 3 — Industrial transport and fluids
+- Implement bounded conveyor movement, deterministic item routing, filters/splitters, and inventory endpoint adapters.
+- Implement tank/pipe/pump/valve flow with capacity, direction, pressure head, and leak-free deterministic transfers.
+- Define cross-chunk topology boundaries without loading unloaded chunks.
+
+### Batch 4 — World and renderer integration
+- Allocate new stable built-in block identities without reusing frozen IDs.
+- Add industrial block/material metadata and original texture/audio asset placeholders through the existing pipeline.
+- Add multiblock validation and world edit invalidation using the existing world/session APIs.
+- Reuse current packed mesh, draw planner, target outline, light, and GPU ownership contracts.
+
+### Batch 5 — Gameplay and persistence integration
+- Add player engineer tool interactions, machine UI state, crafting/repair workflows, and optional industrial progression.
+- Add a versioned world snapshot extension for machines, networks, inventories, and fluids with bounded decode limits.
+- Preserve old worlds and unknown content safely; no destructive fallback or silent data loss.
+
+### Batch 6 — Validation and optimization
+- Add deterministic simulation, loss/capacity, starvation, snapshot, chunk-boundary, and save/reload tests.
+- Run the normal full CI after the planned large implementation batch, not after every small edit.
+- Follow with opt-in Android instrumentation and physical-device profiling before making device-performance claims.

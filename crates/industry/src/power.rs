@@ -1,0 +1,528 @@
+//! Deterministic, bounded electrical-grid simulation for built-in industry.
+//!
+//! The grid is an optional gameplay system: ordinary survival, crafting,
+//! farming, exploration, and combat never require electrical power.
+use std::collections::{BTreeMap, VecDeque};
+
+pub const MAX_POWER_NODES: usize = 256;
+pub const MAX_POWER_WIRES: usize = 512;
+pub const MAX_WIRE_LOSS_PERMILLE: u16 = 500;
+pub const POWER_TICKS_PER_SECOND: u32 = 20;
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct PowerNodeId(pub u32);
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum PowerNodeKind {
+    Generator { max_output_per_tick: u32 },
+    Consumer { demand_per_tick: u32, priority: u8 },
+    Battery {
+        capacity: u64,
+        stored: u64,
+        max_charge_per_tick: u32,
+        max_discharge_per_tick: u32,
+        discharge_enabled: bool,
+    },
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PowerNode { pub id: PowerNodeId, pub kind: PowerNodeKind }
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PowerWire {
+    pub a: PowerNodeId,
+    pub b: PowerNodeId,
+    pub capacity_per_tick: u32,
+    pub loss_permille: u16,
+    pub enabled: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PowerTickReport {
+    pub generator_energy: u64,
+    pub battery_energy_discharged: u64,
+    pub consumer_energy_received: u64,
+    pub battery_energy_stored: u64,
+    pub wire_energy_lost: u64,
+    pub unmet_consumer_demand: u64,
+    pub active_consumers: u16,
+    pub overloaded_consumers: u16,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PowerGridError {
+    NodeLimitReached, WireLimitReached, DuplicateNode, UnknownNode,
+    InvalidWire, DuplicateWire, InvalidBatteryState, WrongNodeKind, InvalidSnapshot,
+}
+
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct PowerGridSnapshot { pub nodes: Vec<PowerNode>, pub wires: Vec<PowerWire> }
+
+#[derive(Clone, Debug, Default)]
+pub struct PowerGrid {
+    nodes: BTreeMap<PowerNodeId, PowerNodeKind>,
+    wires: BTreeMap<(PowerNodeId, PowerNodeId), PowerWire>,
+    next_node_id: u32,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum SourceKind { Generator, Battery }
+
+#[derive(Clone, Copy, Debug)]
+struct Source { id: PowerNodeId, remaining: u64, kind: SourceKind }
+
+impl PowerGrid {
+    pub fn new() -> Self { Self::default() }
+
+    pub fn add_generator(&mut self, max_output_per_tick: u32) -> Result<PowerNodeId, PowerGridError> {
+        self.add_node(PowerNodeKind::Generator { max_output_per_tick })
+    }
+
+    pub fn add_consumer(&mut self, demand_per_tick: u32, priority: u8) -> Result<PowerNodeId, PowerGridError> {
+        self.add_node(PowerNodeKind::Consumer { demand_per_tick, priority })
+    }
+
+    pub fn add_battery(
+        &mut self, capacity: u64, stored: u64, max_charge_per_tick: u32,
+        max_discharge_per_tick: u32, discharge_enabled: bool,
+    ) -> Result<PowerNodeId, PowerGridError> {
+        if stored > capacity { return Err(PowerGridError::InvalidBatteryState); }
+        self.add_node(PowerNodeKind::Battery {
+            capacity, stored, max_charge_per_tick, max_discharge_per_tick, discharge_enabled,
+        })
+    }
+
+    fn add_node(&mut self, kind: PowerNodeKind) -> Result<PowerNodeId, PowerGridError> {
+        if self.nodes.len() >= MAX_POWER_NODES { return Err(PowerGridError::NodeLimitReached); }
+        let id = PowerNodeId(self.next_node_id);
+        self.next_node_id = self.next_node_id.checked_add(1).ok_or(PowerGridError::NodeLimitReached)?;
+        self.nodes.insert(id, kind);
+        Ok(id)
+    }
+
+    pub fn connect(
+        &mut self, a: PowerNodeId, b: PowerNodeId,
+        capacity_per_tick: u32, loss_permille: u16,
+    ) -> Result<(), PowerGridError> {
+        if a == b || capacity_per_tick == 0 || loss_permille > MAX_WIRE_LOSS_PERMILLE {
+            return Err(PowerGridError::InvalidWire);
+        }
+        if !self.nodes.contains_key(&a) || !self.nodes.contains_key(&b) {
+            return Err(PowerGridError::UnknownNode);
+        }
+        let key = ordered_pair(a, b);
+        if self.wires.contains_key(&key) { return Err(PowerGridError::DuplicateWire); }
+        if self.wires.len() >= MAX_POWER_WIRES { return Err(PowerGridError::WireLimitReached); }
+        self.wires.insert(key, PowerWire {
+            a: key.0, b: key.1, capacity_per_tick, loss_permille, enabled: true,
+        });
+        Ok(())
+    }
+
+    pub fn set_wire_enabled(&mut self, a: PowerNodeId, b: PowerNodeId, enabled: bool) -> Result<(), PowerGridError> {
+        self.wires.get_mut(&ordered_pair(a, b)).ok_or(PowerGridError::InvalidWire)?.enabled = enabled;
+        Ok(())
+    }
+
+    pub fn set_generator_output(&mut self, id: PowerNodeId, output: u32) -> Result<(), PowerGridError> {
+        match self.nodes.get_mut(&id).ok_or(PowerGridError::UnknownNode)? {
+            PowerNodeKind::Generator { max_output_per_tick } => { *max_output_per_tick = output; Ok(()) }
+            _ => Err(PowerGridError::WrongNodeKind),
+        }
+    }
+
+    pub fn set_consumer_demand(&mut self, id: PowerNodeId, demand: u32, priority: u8) -> Result<(), PowerGridError> {
+        match self.nodes.get_mut(&id).ok_or(PowerGridError::UnknownNode)? {
+            PowerNodeKind::Consumer { demand_per_tick, priority: current } => {
+                *demand_per_tick = demand; *current = priority; Ok(())
+            }
+            _ => Err(PowerGridError::WrongNodeKind),
+        }
+    }
+
+    pub fn set_battery_discharge(&mut self, id: PowerNodeId, enabled: bool) -> Result<(), PowerGridError> {
+        match self.nodes.get_mut(&id).ok_or(PowerGridError::UnknownNode)? {
+            PowerNodeKind::Battery { discharge_enabled, .. } => { *discharge_enabled = enabled; Ok(()) }
+            _ => Err(PowerGridError::WrongNodeKind),
+        }
+    }
+
+    pub fn node(&self, id: PowerNodeId) -> Option<PowerNode> {
+        self.nodes.get(&id).cloned().map(|kind| PowerNode { id, kind })
+    }
+    pub fn node_count(&self) -> usize { self.nodes.len() }
+    pub fn wire_count(&self) -> usize { self.wires.len() }
+
+    pub fn snapshot(&self) -> PowerGridSnapshot {
+        PowerGridSnapshot {
+            nodes: self.nodes.iter().map(|(id, kind)| PowerNode { id: *id, kind: kind.clone() }).collect(),
+            wires: self.wires.values().copied().collect(),
+        }
+    }
+
+    pub fn from_snapshot(snapshot: PowerGridSnapshot) -> Result<Self, PowerGridError> {
+        if snapshot.nodes.len() > MAX_POWER_NODES || snapshot.wires.len() > MAX_POWER_WIRES {
+            return Err(PowerGridError::InvalidSnapshot);
+        }
+        let mut grid = Self::new();
+        for node in snapshot.nodes {
+            if let PowerNodeKind::Battery { capacity, stored, .. } = &node.kind {
+                if stored > capacity { return Err(PowerGridError::InvalidSnapshot); }
+            }
+            let next_id = node.id.0.checked_add(1).ok_or(PowerGridError::InvalidSnapshot)?;
+            if grid.nodes.insert(node.id, node.kind).is_some() {
+                return Err(PowerGridError::InvalidSnapshot);
+            }
+            grid.next_node_id = grid.next_node_id.max(next_id);
+        }
+        for wire in snapshot.wires {
+            if wire.a == wire.b || wire.capacity_per_tick == 0
+                || wire.loss_permille > MAX_WIRE_LOSS_PERMILLE
+                || !grid.nodes.contains_key(&wire.a) || !grid.nodes.contains_key(&wire.b)
+            { return Err(PowerGridError::InvalidSnapshot); }
+            let key = ordered_pair(wire.a, wire.b);
+            if grid.wires.insert(key, PowerWire { a: key.0, b: key.1, ..wire }).is_some() {
+                return Err(PowerGridError::InvalidSnapshot);
+            }
+        }
+        Ok(grid)
+    }
+
+    /// Advances one fixed industrial simulation tick. Rendering frequency does
+    /// not affect production, dispatch, storage, or consumer priority.
+    pub fn tick(&mut self) -> PowerTickReport {
+        let mut sources = Vec::new();
+        let mut consumers = Vec::new();
+        let mut batteries = Vec::new();
+        for (id, kind) in &self.nodes {
+            match kind {
+                PowerNodeKind::Generator { max_output_per_tick } if *max_output_per_tick > 0 =>
+                    sources.push(Source { id: *id, remaining: u64::from(*max_output_per_tick), kind: SourceKind::Generator }),
+                PowerNodeKind::Consumer { demand_per_tick, priority } if *demand_per_tick > 0 =>
+                    consumers.push((*priority, *id, u64::from(*demand_per_tick))),
+                PowerNodeKind::Battery { stored, max_discharge_per_tick, discharge_enabled: true, .. }
+                    if *stored > 0 && *max_discharge_per_tick > 0 =>
+                    sources.push(Source { id: *id, remaining: (*stored).min(u64::from(*max_discharge_per_tick)), kind: SourceKind::Battery }),
+                PowerNodeKind::Battery { .. } => batteries.push(*id),
+                _ => {}
+            }
+        }
+        consumers.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        sources.sort_by_key(|source| source.id);
+        batteries.sort();
+
+        let mut edge_remaining: BTreeMap<_, _> = self.wires.iter()
+            .filter(|(_, wire)| wire.enabled)
+            .map(|(key, wire)| (*key, u64::from(wire.capacity_per_tick))).collect();
+        let mut source_remaining: BTreeMap<_, _> =
+            sources.iter().map(|source| (source.id, source.remaining)).collect();
+        let mut report = PowerTickReport::default();
+
+        for (_, consumer_id, demand) in consumers {
+            report.active_consumers = report.active_consumers.saturating_add(1);
+            let mut remaining_demand = demand;
+            let mut candidates = Vec::new();
+            for source in &sources {
+                if source_remaining.get(&source.id).copied().unwrap_or(0) == 0 { continue; }
+                if let Some(path) = self.find_path(source.id, consumer_id) {
+                    candidates.push((path.len(), source.id, path));
+                }
+            }
+            candidates.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+            for (_, source_id, path) in candidates {
+                if remaining_demand == 0 { break; }
+                let available = source_remaining.get(&source_id).copied().unwrap_or(0);
+                let max_send = max_send_for_path(available, &path, &edge_remaining, &self.wires);
+                if max_send == 0 { continue; }
+                let send = minimum_send_for_delivery(max_send, remaining_demand, &path, &self.wires)
+                    .unwrap_or(max_send);
+                let delivered = apply_path(send, &path, &self.wires, &mut edge_remaining);
+                if delivered == 0 { continue; }
+                *source_remaining.entry(source_id).or_default() -= send;
+                remaining_demand = remaining_demand.saturating_sub(delivered);
+                report.consumer_energy_received = report.consumer_energy_received.saturating_add(delivered);
+                report.wire_energy_lost = report.wire_energy_lost.saturating_add(send.saturating_sub(delivered));
+                match sources.iter().find(|source| source.id == source_id).map(|source| source.kind) {
+                    Some(SourceKind::Generator) => report.generator_energy = report.generator_energy.saturating_add(send),
+                    Some(SourceKind::Battery) => report.battery_energy_discharged = report.battery_energy_discharged.saturating_add(send),
+                    None => {}
+                }
+            }
+            if remaining_demand > 0 {
+                report.unmet_consumer_demand = report.unmet_consumer_demand.saturating_add(remaining_demand);
+                report.overloaded_consumers = report.overloaded_consumers.saturating_add(1);
+            }
+        }
+
+        // Charge storage only from unused generator output; batteries cannot
+        // charge one another or create a same-tick storage-cycling loop.
+        for battery_id in batteries {
+            let (capacity, stored, max_charge) = match self.nodes.get(&battery_id) {
+                Some(PowerNodeKind::Battery { capacity, stored, max_charge_per_tick, .. }) =>
+                    (*capacity, *stored, *max_charge_per_tick),
+                _ => continue,
+            };
+            let mut room = capacity.saturating_sub(stored).min(u64::from(max_charge));
+            if room == 0 { continue; }
+            let mut candidates = Vec::new();
+            for source in &sources {
+                if source.kind != SourceKind::Generator { continue; }
+                let available = source_remaining.get(&source.id).copied().unwrap_or(0);
+                if available == 0 { continue; }
+                if let Some(path) = self.find_path(source.id, battery_id) {
+                    candidates.push((path.len(), source.id, path));
+                }
+            }
+            candidates.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+            let mut charged = 0_u64;
+            for (_, source_id, path) in candidates {
+                if room == 0 { break; }
+                let available = source_remaining.get(&source_id).copied().unwrap_or(0);
+                let max_send = max_send_for_path(available, &path, &edge_remaining, &self.wires);
+                if max_send == 0 { continue; }
+                let send = minimum_send_for_delivery(max_send, room, &path, &self.wires).unwrap_or(max_send);
+                let delivered = apply_path(send, &path, &self.wires, &mut edge_remaining);
+                if delivered == 0 { continue; }
+                *source_remaining.entry(source_id).or_default() -= send;
+                room = room.saturating_sub(delivered);
+                charged = charged.saturating_add(delivered);
+                report.generator_energy = report.generator_energy.saturating_add(send);
+                report.wire_energy_lost = report.wire_energy_lost.saturating_add(send.saturating_sub(delivered));
+            }
+            if charged > 0 {
+                if let Some(PowerNodeKind::Battery { stored, .. }) = self.nodes.get_mut(&battery_id) {
+                    *stored = stored.saturating_add(charged).min(capacity);
+                }
+                report.battery_energy_stored = report.battery_energy_stored.saturating_add(charged);
+            }
+        }
+
+        for source in sources.iter().filter(|source| source.kind == SourceKind::Battery) {
+            let used = source.remaining.saturating_sub(source_remaining.get(&source.id).copied().unwrap_or(source.remaining));
+            if used > 0 {
+                if let Some(PowerNodeKind::Battery { stored, .. }) = self.nodes.get_mut(&source.id) {
+                    *stored = stored.saturating_sub(used);
+                }
+            }
+        }
+        report
+    }
+
+    fn find_path(&self, start: PowerNodeId, goal: PowerNodeId) -> Option<Vec<(PowerNodeId, PowerNodeId)>> {
+        if start == goal { return Some(Vec::new()); }
+        let mut queue = VecDeque::new();
+        let mut parent: BTreeMap<PowerNodeId, (PowerNodeId, (PowerNodeId, PowerNodeId))> = BTreeMap::new();
+        let mut visited = BTreeMap::new();
+        visited.insert(start, ());
+        queue.push_back(start);
+        while let Some(current) = queue.pop_front() {
+            let mut neighbors = Vec::new();
+            for (key, wire) in &self.wires {
+                if !wire.enabled { continue; }
+                if key.0 == current { neighbors.push((key.1, *key)); }
+                else if key.1 == current { neighbors.push((key.0, *key)); }
+            }
+            neighbors.sort_by_key(|entry| entry.0);
+            for (neighbor, edge) in neighbors {
+                if visited.contains_key(&neighbor) { continue; }
+                visited.insert(neighbor, ());
+                parent.insert(neighbor, (current, edge));
+                if neighbor == goal {
+                    let mut path = Vec::new();
+                    let mut cursor = goal;
+                    while cursor != start {
+                        let (previous, edge) = *parent.get(&cursor)?;
+                        path.push(edge);
+                        cursor = previous;
+                    }
+                    path.reverse();
+                    return Some(path);
+                }
+                queue.push_back(neighbor);
+            }
+        }
+        None
+    }
+}
+
+fn ordered_pair(a: PowerNodeId, b: PowerNodeId) -> (PowerNodeId, PowerNodeId) {
+    if a <= b { (a, b) } else { (b, a) }
+}
+
+fn path_fits(
+    sent: u64, path: &[(PowerNodeId, PowerNodeId)],
+    remaining: &BTreeMap<(PowerNodeId, PowerNodeId), u64>,
+    wires: &BTreeMap<(PowerNodeId, PowerNodeId), PowerWire>,
+) -> bool {
+    let mut flow = sent;
+    for edge in path {
+        if flow > remaining.get(edge).copied().unwrap_or(0) { return false; }
+        let Some(wire) = wires.get(edge) else { return false };
+        flow = flow.saturating_mul(1_000 - u64::from(wire.loss_permille)) / 1_000;
+    }
+    true
+}
+
+fn max_send_for_path(
+    available: u64, path: &[(PowerNodeId, PowerNodeId)],
+    remaining: &BTreeMap<(PowerNodeId, PowerNodeId), u64>,
+    wires: &BTreeMap<(PowerNodeId, PowerNodeId), PowerWire>,
+) -> u64 {
+    let mut low = 0_u64;
+    let mut high = available;
+    while low < high {
+        let mid = low + (high - low + 1) / 2;
+        if path_fits(mid, path, remaining, wires) { low = mid; } else { high = mid - 1; }
+    }
+    low
+}
+
+fn minimum_send_for_delivery(
+    max_send: u64, wanted: u64, path: &[(PowerNodeId, PowerNodeId)],
+    wires: &BTreeMap<(PowerNodeId, PowerNodeId), PowerWire>,
+) -> Option<u64> {
+    let delivered = |sent: u64| {
+        let mut flow = sent;
+        for edge in path {
+            let wire = wires.get(edge)?;
+            flow = flow.saturating_mul(1_000 - u64::from(wire.loss_permille)) / 1_000;
+        }
+        Some(flow)
+    };
+    if delivered(max_send)? < wanted { return None; }
+    let mut low = 1_u64;
+    let mut high = max_send;
+    while low < high {
+        let mid = low + (high - low) / 2;
+        if delivered(mid)? >= wanted { high = mid; } else { low = mid + 1; }
+    }
+    Some(low)
+}
+
+fn apply_path(
+    sent: u64, path: &[(PowerNodeId, PowerNodeId)],
+    wires: &BTreeMap<(PowerNodeId, PowerNodeId), PowerWire>,
+    remaining: &mut BTreeMap<(PowerNodeId, PowerNodeId), u64>,
+) -> u64 {
+    let mut flow = sent;
+    for edge in path {
+        if let Some(capacity) = remaining.get_mut(edge) { *capacity = capacity.saturating_sub(flow); }
+        if let Some(wire) = wires.get(edge) {
+            flow = flow.saturating_mul(1_000 - u64::from(wire.loss_permille)) / 1_000;
+        } else { return 0; }
+    }
+    flow
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn generator_supplies_connected_consumer() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(120).unwrap();
+        let consumer = grid.add_consumer(80, 1).unwrap();
+        grid.connect(generator, consumer, 100, 0).unwrap();
+        let report = grid.tick();
+        assert_eq!(report.generator_energy, 80);
+        assert_eq!(report.consumer_energy_received, 80);
+        assert_eq!(report.unmet_consumer_demand, 0);
+    }
+
+    #[test]
+    fn high_priority_consumers_are_served_first() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(100).unwrap();
+        let low = grid.add_consumer(80, 1).unwrap();
+        let high = grid.add_consumer(80, 9).unwrap();
+        grid.connect(generator, low, 100, 0).unwrap();
+        grid.connect(generator, high, 100, 0).unwrap();
+        let report = grid.tick();
+        assert_eq!(report.consumer_energy_received, 100);
+        assert_eq!(report.unmet_consumer_demand, 60);
+        assert_eq!(report.overloaded_consumers, 1);
+        assert_eq!(grid.node(high).unwrap().kind, PowerNodeKind::Consumer { demand_per_tick: 80, priority: 9 });
+        assert_eq!(grid.node(low).unwrap().kind, PowerNodeKind::Consumer { demand_per_tick: 80, priority: 1 });
+    }
+
+    #[test]
+    fn wire_loss_is_applied_per_segment() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(100).unwrap();
+        let consumer = grid.add_consumer(80, 1).unwrap();
+        grid.connect(generator, consumer, 100, 100).unwrap();
+        let report = grid.tick();
+        assert_eq!(report.generator_energy, 89);
+        assert_eq!(report.consumer_energy_received, 80);
+        assert_eq!(report.wire_energy_lost, 9);
+    }
+
+    #[test]
+    fn battery_charges_from_surplus_then_discharges_when_enabled() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(100).unwrap();
+        let battery = grid.add_battery(500, 0, 50, 40, true).unwrap();
+        let consumer = grid.add_consumer(70, 1).unwrap();
+        grid.connect(generator, battery, 100, 0).unwrap();
+        grid.connect(generator, consumer, 100, 0).unwrap();
+        let charged = grid.tick();
+        assert_eq!(charged.battery_energy_stored, 30);
+        assert_eq!(grid.node(battery).unwrap().kind, PowerNodeKind::Battery {
+            capacity: 500, stored: 30, max_charge_per_tick: 50, max_discharge_per_tick: 40, discharge_enabled: true
+        });
+        grid.set_generator_output(generator, 0).unwrap();
+        let discharged = grid.tick();
+        assert_eq!(discharged.battery_energy_discharged, 30);
+        assert_eq!(discharged.consumer_energy_received, 30);
+        assert_eq!(discharged.unmet_consumer_demand, 40);
+        assert_eq!(grid.node(battery).unwrap().kind, PowerNodeKind::Battery {
+            capacity: 500, stored: 0, max_charge_per_tick: 50, max_discharge_per_tick: 40, discharge_enabled: true
+        });
+    }
+
+    #[test]
+    fn disabled_wire_disconnects_network_without_deleting_it() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(100).unwrap();
+        let consumer = grid.add_consumer(50, 1).unwrap();
+        grid.connect(generator, consumer, 100, 0).unwrap();
+        grid.set_wire_enabled(generator, consumer, false).unwrap();
+        let report = grid.tick();
+        assert_eq!(report.consumer_energy_received, 0);
+        assert_eq!(report.unmet_consumer_demand, 50);
+        assert_eq!(grid.wire_count(), 1);
+    }
+
+    #[test]
+    fn snapshot_round_trip_preserves_topology_and_storage() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(75).unwrap();
+        let battery = grid.add_battery(300, 125, 20, 30, false).unwrap();
+        grid.connect(generator, battery, 60, 25).unwrap();
+        let restored = PowerGrid::from_snapshot(grid.snapshot()).unwrap();
+        assert_eq!(restored.snapshot(), grid.snapshot());
+    }
+
+    #[test]
+    fn malformed_battery_snapshot_is_rejected() {
+        let snapshot = PowerGridSnapshot {
+            nodes: vec![PowerNode { id: PowerNodeId(0), kind: PowerNodeKind::Battery {
+                capacity: 10, stored: 11, max_charge_per_tick: 1, max_discharge_per_tick: 1, discharge_enabled: true,
+            }}],
+            wires: Vec::new(),
+        };
+        assert!(matches!(PowerGrid::from_snapshot(snapshot), Err(PowerGridError::InvalidSnapshot)));
+    }
+
+    #[test]
+    fn disconnected_consumer_does_not_consume_generator_output() {
+        let mut grid = PowerGrid::new();
+        let _generator = grid.add_generator(100).unwrap();
+        let _consumer = grid.add_consumer(50, 1).unwrap();
+        let report = grid.tick();
+        assert_eq!(report.generator_energy, 0);
+        assert_eq!(report.consumer_energy_received, 0);
+        assert_eq!(report.unmet_consumer_demand, 50);
+    }
+}

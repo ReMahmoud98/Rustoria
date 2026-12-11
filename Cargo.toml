@@ -6,6 +6,7 @@ members = [
     "crates/renderer",
     "crates/gameplay",
     "crates/content-registry",
+    "crates/industry",
 ]
 
 [workspace.package]
@@ -18,6 +19,7 @@ rustoria-world = { path = "crates/world" }
 rustoria-renderer = { path = "crates/renderer" }
 rustoria-gameplay = { path = "crates/gameplay" }
 rustoria-content-registry = { path = "crates/content-registry" }
+rustoria-industry = { path = "crates/industry" }
 
 # Keep the Android native engine optimized and small on memory-constrained
 # devices. Thin LTO improves cross-crate hot paths without the peak build-memory

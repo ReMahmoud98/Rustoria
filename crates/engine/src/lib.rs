@@ -8,6 +8,7 @@ pub use frame_budget::{FrameBudgetController, FrameWorkBudget};
 pub use frame_metrics::{FrameMetrics, FrameTimeWindow};
 pub use rustoria_renderer as renderer;
 pub use rustoria_world as world;
+pub use rustoria_industry as industry;
 
 pub mod app_shell;
 pub mod frame_budget;

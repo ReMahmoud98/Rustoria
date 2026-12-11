@@ -13,3 +13,4 @@ rustoria-world.workspace = true
 rustoria-renderer.workspace = true
 rustoria-gameplay.workspace = true
 rustoria-content-registry.workspace = true
+rustoria-industry.workspace = true
