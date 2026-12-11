@@ -42,7 +42,7 @@ use rustoria_world::{
 
 use crate::ui_presentation::{
     villager_activity_label, villager_profession_label, CraftingSelection, InventorySelection,
-    InventoryTap,
+    InventoryTap, ItemBrowserState,
 };
 use crate::{
     FrameBudgetController, FrameMetrics, FrameTimeWindow, FrameWorkBudget, PerformanceSettings,
@@ -116,6 +116,7 @@ pub struct NativeTerrainSession {
     hud_actions: HudActionState,
     inventory_selection: InventorySelection,
     crafting_selection: CraftingSelection,
+    item_browser: ItemBrowserState,
     active_village_region: Option<(i64, i64)>,
     active_village_plan: Option<VillagePlacementPlan>,
     active_structure_region: Option<(i64, i64)>,
@@ -328,6 +329,7 @@ impl NativeTerrainSession {
             hud_actions: HudActionState::default(),
             inventory_selection: InventorySelection::default(),
             crafting_selection: CraftingSelection::default(),
+            item_browser: ItemBrowserState::default(),
             active_village_region: None,
             active_village_plan: None,
             active_structure_region: None,
@@ -567,12 +569,28 @@ impl NativeTerrainSession {
     /// Category values are 0=all, 1=blocks, 2=tools, 3=items. This is a read-only
     /// presentation feed; it never exposes mutable registry state to Android.
     pub fn item_browser_page_rows(
-        &self,
+        &mut self,
         query: &str,
-        category: u8,
-        offset: usize,
+        category: i32,
+        navigation: i32,
         page_size: usize,
     ) -> Vec<String> {
+        let requested_category = match category {
+            -1 => None,
+            0..=3 => Some(category as u8),
+            _ => return vec!["META|0|0|0".to_owned()],
+        };
+        let normalized_query: String = query
+            .chars()
+            .take(ItemBrowserState::MAX_QUERY_CHARS)
+            .collect();
+        let (query, category, _, page_size) = self.item_browser.update(
+            &normalized_query,
+            requested_category,
+            navigation,
+            page_size,
+            usize::MAX,
+        );
         let category_filter = match category {
             0 => None,
             1 => Some(rustoria_content_registry::ItemBrowserCategory::Blocks),
@@ -580,10 +598,17 @@ impl NativeTerrainSession {
             3 => Some(rustoria_content_registry::ItemBrowserCategory::Items),
             _ => return vec!["META|0|0|0".to_owned()],
         };
+        let probe = self
+            .content
+            .item_browser
+            .search_page(&query, category_filter, 0, page_size);
+        let (_, _, offset, _) =
+            self.item_browser
+                .update(&query, Some(category), 0, page_size, probe.total_matches);
         let page = self
             .content
             .item_browser
-            .search_page(query, category_filter, offset, page_size);
+            .search_page(&query, category_filter, offset, page_size);
         let mut rows = Vec::with_capacity(page.entries.len() + 1);
         rows.push(format!(
             "META|{}|{}|{}",
