@@ -401,9 +401,10 @@ impl TerrainRuntime {
                 .unwrap_or(rustoria_world::LightBlockProperties::OPAQUE)
         })?;
 
-        // This explicit operation is the authoritative recovery path. Only a
-        // completed full rebuild may clear pending incremental work/overflow.
-        self.lighting_work_queue.clear_after_full_rebuild();
+        // Do not clear the queue here: it may also contain positions for
+        // chunks evicted from the resident world. A loaded-world rebuild cannot
+        // prove those persisted chunks were covered. The incremental executor
+        // can cheaply skip positions whose lighting is already valid.
 
         if report.changed_chunks > 0 {
             let changed_positions: Vec<_> = previous_revisions
@@ -1240,8 +1241,9 @@ mod tests {
         assert!(runtime.pending_lighting_chunks() > 0);
 
         runtime.rebuild_lighting().unwrap();
-        assert_eq!(runtime.pending_lighting_chunks(), 0);
-        assert!(!runtime.lighting_rescan_required());
+        // Full rebuild covers loaded chunks but must not discard queued work
+        // for positions that may have been evicted before the rebuild.
+        assert!(runtime.pending_lighting_chunks() > 0);
     }
 
     fn tick_until_loaded_chunks(
