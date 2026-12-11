@@ -1264,6 +1264,89 @@ mod tests {
     use crate::CHUNK_WIDTH;
 
     #[test]
+    fn incremental_lighting_obeys_budget_and_propagates_across_chunk_edges() {
+        let west_position = ChunkPosition { x: 0, z: 0 };
+        let east_position = ChunkPosition { x: 1, z: 0 };
+        let mut west = Chunk::new(west_position);
+        let east = Chunk::new(east_position);
+        assert!(west.set(CHUNK_WIDTH - 1, 80, 8, Block::GOLD_ORE));
+
+        let mut world = World::with_capacity(2);
+        world.insert_chunk(west);
+        world.insert_chunk(east);
+        let properties = |block| {
+            if block == Block::GOLD_ORE {
+                LightBlockProperties::new(15, 15)
+            } else if block.is_air() {
+                LightBlockProperties::AIR
+            } else {
+                LightBlockProperties::OPAQUE
+            }
+        };
+
+        let mut total_units = 0;
+        let mut completed = false;
+        for _ in 0..256 {
+            let report = world.step_incremental_lighting(8_192, properties);
+            assert!(report.processed_units <= 8_192);
+            assert!(!report.stale);
+            total_units += report.processed_units;
+            if report.complete {
+                completed = true;
+                assert_eq!(report.changed_positions.len(), 2);
+                break;
+            }
+        }
+
+        assert!(completed, "bounded lighting job should eventually finish");
+        assert!(total_units > 2 * LIGHT_CELL_COUNT);
+        let east_sample = world.light_at_world(16, 80, 8).unwrap();
+        assert_eq!(east_sample.block, 14);
+        assert_eq!(world.light_at_world(17, 80, 8).unwrap().block, 13);
+
+        // Re-running after removing the source rebuilds from a clean working
+        // state, so old block light is removed instead of lingering.
+        world
+            .set_block(15, 80, 8, Block::AIR)
+            .expect("source chunk remains loaded");
+        let mut removed_source = false;
+        for _ in 0..256 {
+            let report = world.step_incremental_lighting(8_192, properties);
+            assert!(report.processed_units <= 8_192);
+            if report.complete {
+                removed_source = true;
+                break;
+            }
+        }
+        assert!(removed_source, "source-removal rebuild should finish");
+        assert_eq!(world.light_at_world(16, 80, 8).unwrap().block, 0);
+    }
+
+    #[test]
+    fn incremental_lighting_discards_jobs_when_chunk_revisions_change() {
+        let position = ChunkPosition::default();
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(position));
+
+        let first = world.step_incremental_lighting(
+            1,
+            LightBlockProperties::for_builtin_block,
+        );
+        assert_eq!(first.processed_units, 1);
+        assert!(!first.complete);
+
+        world
+            .set_block(2, 100, 2, Block::GOLD_ORE)
+            .expect("chunk remains loaded");
+        let stale = world.step_incremental_lighting(
+            32,
+            LightBlockProperties::for_builtin_block,
+        );
+        assert!(stale.stale);
+        assert!(!stale.complete);
+    }
+
+    #[test]
     fn unchanged_lighting_rebuild_does_not_dirty_a_clean_chunk() {
         let position = ChunkPosition::default();
         let chunk = Chunk::new(position);
