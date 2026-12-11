@@ -726,10 +726,10 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return rows == null ? new String[0] : rows;
     }
 
-    public synchronized String[] itemBrowserPage(String query, int category, int offset, int pageSize) {
+    public synchronized String[] itemBrowserPage(String query, int category, int navigation, int pageSize) {
         requireOwnerThread();
         String[] rows = nativeItemBrowserPage(requireHandle(), query == null ? "" : query,
-                category, offset, pageSize);
+                category, navigation, pageSize);
         return rows == null ? new String[0] : rows;
     }
 
@@ -1030,7 +1030,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
             float lookDx, float lookDy, boolean jumpTap, int hotbarSlot,
             float deltaSeconds, java.nio.ByteBuffer stateOutput);
     private static native int[] nativeCraftingState(long handle);
-    private static native String[] nativeItemBrowserPage(long handle, String query, int category, int offset, int pageSize);
+    private static native String[] nativeItemBrowserPage(long handle, String query, int category, int navigation, int pageSize);
     private static native String[] nativeItemBrowserRecipes(long handle, String itemKey, int direction);
     private static native int nativeMoveInventoryToCrafting(long handle, int inventorySlot, int gridSlot, int amount);
     private static native int nativeMoveInventoryToCraftingAll(long handle, int inventorySlot, int gridSlot);
