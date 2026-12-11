@@ -635,8 +635,8 @@ mod tests {
     fn base_game_items_and_recipes_are_registered_deterministically() {
         let mut registry = ItemRegistry::new();
         register_base_game_items(&mut registry).unwrap();
-        assert_eq!(registry.item_count(), 34);
-        assert_eq!(registry.recipe_count(), 7);
+        assert_eq!(registry.item_count(), 65);
+        assert_eq!(registry.recipe_count(), 28);
         assert!(registry.recipe(&key("recipe_planks_from_log")).is_some());
         assert!(registry.recipe(&key("recipe_sticks_from_planks")).is_some());
         assert!(registry.recipe(&key("recipe_wooden_pickaxe")).is_some());
@@ -870,7 +870,8 @@ mod catalogue_tests {
         }
         assert_eq!(content.item_atlas_region(0), None);
         assert!(content.item_atlas_region(27).is_some());
-        assert_eq!(content.item_atlas_region(35), None);
+        assert!(content.item_atlas_region(35).is_some());
+        assert_eq!(content.item_atlas_region(66), None);
     }
 
     fn stable_key_texture_key(item_key: &str) -> &'static str {
@@ -1004,14 +1005,14 @@ mod catalogue_tests {
         assert_eq!(content.adventure.boss_count(), 4);
         assert_eq!(content.adventure.monster_encounter_count(), 8);
         assert_eq!(content.item_browser.len(), content.items.item_count());
-        assert_eq!(content.blocks.len(), 17);
-        assert_eq!(content.materials.texture_count(), 33);
-        assert_eq!(content.materials.material_count(), 16);
+        assert_eq!(content.blocks.len(), 33);
+        assert_eq!(content.materials.texture_count(), 64);
+        assert_eq!(content.materials.material_count(), 32);
         assert!(content
             .block_face_atlas_material(Block::WATER, BlockFace::Top)
             .is_some());
-        assert_eq!(content.items.item_count(), 34);
-        assert_eq!(content.items.recipe_count(), 7);
+        assert_eq!(content.items.item_count(), 65);
+        assert_eq!(content.items.recipe_count(), 28);
         for (_, item) in content.items.items() {
             assert!(content.materials.atlas_region(&item.texture_key).is_some());
         }
@@ -1019,7 +1020,7 @@ mod catalogue_tests {
 }
 
 /// Version of the canonical built-in content schema included in fingerprints.
-pub const BASE_GAME_CONTENT_VERSION: u16 = 17;
+pub const BASE_GAME_CONTENT_VERSION: u16 = 18;
 
 /// Deterministic fingerprint of the complete built-in content catalogue.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
