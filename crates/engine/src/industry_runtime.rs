@@ -1118,6 +1118,7 @@ mod tests {
     fn industrial_energy_totals_accumulate_across_fixed_ticks() {
         let mut simulation = IndustrialSimulation::new();
         let generator = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let pump = simulation.register_machine(MachineKind::WaterPump).unwrap();
         simulation
             .set_generator_operating_input(
                 generator,
@@ -1127,12 +1128,16 @@ mod tests {
                 },
             )
             .unwrap();
+        simulation
+            .connect_machines_power(generator, pump, 32, 0)
+            .unwrap();
         simulation.tick();
         simulation.tick();
 
         let totals = simulation.energy_totals();
-        assert_eq!(totals.generated.as_watt_ticks(), 64);
-        assert_eq!(totals.generated.as_watt_hours(), 64.0 / 72_000.0);
+        assert_eq!(totals.generated.as_watt_ticks(), 16);
+        assert_eq!(totals.delivered_to_consumers.as_watt_ticks(), 16);
+        assert!((totals.generated.as_watt_hours() - 16.0 / 72_000.0).abs() < f64::EPSILON);
     }
 
     #[test]
