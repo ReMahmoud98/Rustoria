@@ -148,3 +148,8 @@ Generator output is measured in physical watts (W), not arbitrary energy-per-sec
 | Wind rotor | 24 W | 56 W | 104 W |
 
 For example, an Industrial water wheel operating continuously at its rated 112 W for one hour supplies 112 Wh (0.112 kWh) before network losses. A 1 kW consumer running for one hour uses 1 kWh. Source strength scales the rated watts linearly with integer arithmetic. Tier upgrades never bypass wire capacity, consumer priority, or line loss. Battery capacity and all per-tick transfer budgets use watt-tick units; convert them to Wh/kWh for player-facing displays. The world/environment sampler that supplies real flow and wind measurements remains a required integration task; current engine API accepts those bounded samples from its authoritative caller.
+
+
+## Physical electrical metering — 2026-12-11
+
+The engine's industrial simulation now maintains lifetime energy totals across fixed ticks: generator energy entering the grid, energy delivered to consumers, battery discharge, battery charge, and wire losses. Values are accumulated as integer watt-ticks (one watt for 1/20 second) and exposed through `IndustrialEnergyTotals`; callers can convert totals to Wh/kWh using the shared `EnergyWattTicks` type. Per-tick power reports remain available for instantaneous/average W and kW display. These counters are simulation-session totals only; persistence and resettable billing/period meters remain part of the versioned industrial save and player-facing diagnostics work.
