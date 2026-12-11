@@ -154,7 +154,6 @@ impl ChunkLighting {
     }
 }
 
-
 /// Per-block optical properties consumed by the chunk light solvers.
 /// Opacity and emission are both clamped to the supported 0..=15 light range.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -323,7 +322,10 @@ mod tests {
         });
         assert!(lit > 1);
         assert_eq!(light.get(source), Some(15));
-        assert_eq!(light.get(PackedLightArray::index(8, 100, 9).unwrap()), Some(14));
+        assert_eq!(
+            light.get(PackedLightArray::index(8, 100, 9).unwrap()),
+            Some(14)
+        );
         assert_eq!(light.get(wall), Some(0));
         assert_eq!(light.get(beyond_wall), Some(11));
     }
@@ -339,7 +341,12 @@ mod tests {
                 LightBlockProperties::AIR
             }
         });
-        assert!(light.get(PackedLightArray::index(5, 40, 4).unwrap()).unwrap() > 0);
+        assert!(
+            light
+                .get(PackedLightArray::index(5, 40, 4).unwrap())
+                .unwrap()
+                > 0
+        );
         assert_eq!(
             rebuild_block_light(&mut light, |_| LightBlockProperties::AIR),
             0
@@ -353,9 +360,7 @@ mod tests {
         let leaves = PackedLightArray::index(3, 200, 3).unwrap();
         let open_air = PackedLightArray::index(4, 100, 3).unwrap();
         let under_leaves = PackedLightArray::index(3, 199, 3).unwrap();
-        let lit = rebuild_sky_light(&mut light, |index| {
-            if index == leaves { 2 } else { 0 }
-        });
+        let lit = rebuild_sky_light(&mut light, |index| if index == leaves { 2 } else { 0 });
         assert!(lit > 0);
         assert_eq!(light.get(open_air), Some(15));
         assert_eq!(light.get(leaves), Some(13));
@@ -374,7 +379,10 @@ mod tests {
             }
         });
         assert_eq!(light.get(source), Some(1));
-        assert_eq!(light.get(PackedLightArray::index(15, 255, 15).unwrap()), Some(0));
+        assert_eq!(
+            light.get(PackedLightArray::index(15, 255, 15).unwrap()),
+            Some(0)
+        );
     }
 
     #[test]
