@@ -1655,7 +1655,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeItemBrows
     handle: jni::sys::jlong,
     query: JString<'local>,
     category: jint,
-    offset: jint,
+    navigation: jint,
     page_size: jint,
 ) -> jobjectArray {
     if query.is_null() {
@@ -1668,14 +1668,13 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeItemBrows
     let Some(pointer) = native_session_ptr(handle) else {
         return std::ptr::null_mut();
     };
-    let Ok(session) = (unsafe { &*pointer }).lock() else {
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
         return std::ptr::null_mut();
     };
-    let category = u8::try_from(category).unwrap_or(u8::MAX);
     let rows = session.item_browser_page_rows(
         &query,
         category,
-        usize::try_from(offset.max(0)).unwrap_or(0),
+        navigation,
         usize::try_from(page_size.max(1)).unwrap_or(1),
     );
     let Ok(output) = env.new_object_array(rows.len() as jint, "java/lang/String", JObject::null())
