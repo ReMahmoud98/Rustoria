@@ -2168,3 +2168,20 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [ ] Run opt-in APK/emulator and physical constrained-ARMv7 acceptance, recording frame-time, PSS, GPU residency, save latency, and thermal results.
 
 The active detailed sequence, dependencies, and acceptance criteria are maintained in `docs/EXECUTION_PLAN_2026-12-11.md`. Older historical entries above remain historical evidence and must not override this latest reconciled state.
+
+
+## Authoritative lighting rendering and codec-validity batch — 2026-12-11
+
+- [x] Fixed world-light rebuild idempotency: transient direct-light resets and propagation no longer publish intermediate chunk revisions. The world compares final channels and validity against the prior state, then advances each changed chunk revision once.
+- [x] Added explicit Chunk::lighting_is_valid; new chunks and legacy decoded records are uninitialized, block edits invalidate lighting, and a completed rebuild publishes valid lighting.
+- [x] Numeric RSTC v4 persists the validity marker. Numeric v1 (64-high), v2 (256-high/no light), and v3 (light channels/no validity) remain decodable; v1-v3 load with invalid lighting.
+- [x] Stable RSCK v3 persists the validity marker. Stable v1 (no light) and v2 (light channels/no validity) remain decodable; both load with invalid lighting.
+- [x] Greedy meshing now samples valid combined sky/block brightness per face, includes brightness in merge equality, and preserves neutral/full-bright preview for uninitialized chunks.
+- [x] Existing 10-byte packed vertex ABI remains unchanged. Atlas-backed faces carry brightness in the blue color byte; untextured fallback colors are CPU-shaded.
+- [x] Rust terrain fragment shader multiplies atlas RGB by packed brightness and retains alpha cutout behavior.
+- [x] TerrainRuntime lighting rebuild continues to use the existing bounded mesh queue and protects changed chunks from eviction until their light revision is saved.
+- [x] Added tests for multi-chunk idempotent lighting, legacy numeric/stable migration, block-edit invalidation, valid darkness, brightness-driven greedy splits, shader brightness use, atlas UV behavior, and packed stride.
+- [x] Full CI [48805945701](https://github.com/ReMahmoud98/Rustoria/actions/runs/48805945701) passed on `8cad398a0657cdec5dc97c51712d34570d1ad155`: formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, ARMv7/x86_64 native builds, and JNI/ELF checks.
+- [ ] APK packaging, emulator GLES shader compile/visual output, and physical-device performance remain unverified.
+- [ ] Automatic incremental lighting scheduling on chunk insertion/block edits remains the next unfinished item in Batch 1. Full rebuild remains explicit maintenance work, not a per-frame operation.
+
