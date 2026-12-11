@@ -173,7 +173,11 @@ pub enum GeneratorSource {
 
 impl GeneratorDefinition {
     /// Returns average electrical output in watts (W).
-    pub fn output_watts_for(&self, tier: GeneratorTier, input: GeneratorOperatingInput) -> crate::units::PowerWatts {
+    pub fn output_watts_for(
+        &self,
+        tier: GeneratorTier,
+        input: GeneratorOperatingInput,
+    ) -> crate::units::PowerWatts {
         crate::units::PowerWatts(u64::from(self.output_for(tier, input)))
     }
 
