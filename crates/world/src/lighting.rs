@@ -304,7 +304,6 @@ fn count_lit_cells(light: &PackedLightArray) -> usize {
 mod tests {
     use super::*;
 
-
     #[test]
     fn block_light_rebuilds_from_emission_and_respects_opaque_blocks() {
         let mut light = PackedLightArray::default();
