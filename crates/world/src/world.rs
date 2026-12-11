@@ -837,6 +837,11 @@ impl World {
                         }
                         continue;
                     };
+                    self.incremental_lighting
+                        .as_mut()
+                        .expect("incremental lighting job is initialized")
+                        .queued
+                        .remove(&node);
                     let current = self
                         .incremental_lighting
                         .as_ref()
@@ -908,11 +913,6 @@ impl World {
                             }
                         }
                     }
-                    self.incremental_lighting
-                        .as_mut()
-                        .expect("incremental lighting job is initialized")
-                        .queued
-                        .remove(&node);
                     processed_units += 1;
                 }
                 IncrementalLightingPhase::BlockEmission => {
