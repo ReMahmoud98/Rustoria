@@ -16,16 +16,18 @@
 ## Current verified baseline and blockers
 
 - Branch inventory currently returns only `main`.
-- Latest observed main commit: `9ba1b96dd05fcf0430b8b17bfaf02648ee2d8f97`.
-- CI run `48831574714`: formatting, workspace check, Clippy, Android JVM/instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks passed; Rust unit tests failed. The failing test is in the excluded industrial wire/power area. The APK job was skipped.
+- Latest inspected mainline baseline before this plan update: `c4af36513a7d4dad6c14bfa486c6dc92ff6cea14`; branch inventory still shows only `main`.
+- CI run `48833210580` (before the later battery API commits): formatting, workspace check, Clippy, Android JVM/instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks passed; 284 Rust tests passed and two world-lighting save-acknowledgement tests failed. Their test setup used `get_chunk_mut` for a persistence-only acknowledgement, despite the dedicated `mark_chunk_saved` API; the tests have now been corrected, but not rerun.
+- CI run `48833583629` is blocked by intervening battery/power changes outside this plan: formatting differences and an ARMv7 compile error for `rustoria_industry::BatteryPowerState` in `crates/engine/src/industry_runtime.rs`. That file and the energy/generator project are explicitly excluded and were not modified by this work. Android JVM tests passed in that run; other gated checks were skipped or failed before execution.
+- APK packaging remains intentionally skipped.
 - Recent world-lighting work includes a bounded queue and incremental propagation integrated into `TerrainRuntime`; its full batch still needs a clean comprehensive validation run. Preserve it.
 - Existing shader contracts already cover terrain, dropped items, and villager models. Existing target-outline geometry/depth/line policies and HUD layout/style/action contracts must be extended, not recreated.
-- Existing Rust UI/session logic already owns inventory/crafting transactions, HUD flags, item browser queries, villager interaction rows, touch mapping, and most display labels. Java remains the native-view/event adapter, but still contains some transient view gesture bookkeeping and item-browser presentation state.
+- Existing Rust UI/session logic owns inventory/crafting transactions, HUD flags, item-browser search and recipe data, villager interaction rows, touch mapping, and most display labels. The item-browser category, bounded query, page size, and page navigation state have now been moved into Rust; Java only forwards query text and button intent.
 
 ## Batch 1 — Renderer program policy and target outline
 
 - [x] Make GLES program creation consume the existing `ShaderProgramContract` generically: compile/link from contract sources, bind exactly its declared attributes, resolve exactly its declared uniforms, and reject any mismatch against fixed attribute locations.
-- [ ] Keep existing JNI-facing program result layouts stable while removing per-program duplicated compile/link/location lookup code.
+- [x] Keep existing JNI-facing program result layouts stable while removing per-program duplicated compile/link/location lookup code.
 - [ ] Audit all built-in programs (terrain, dropped item, villager model) for complete source/interface contracts and stable sampler/uniform/attribute bindings.
 - [ ] Audit context-loss and shutdown paths for all program/texture/buffer handles; preserve one Rust deletion/policy owner and the active-EGL-thread requirement.
 - [ ] Complete target-outline render-policy coverage: packed sentinel, line color/width, depth compare, depth-state restoration, invalid-target behavior, and GLES error cleanup.
@@ -34,7 +36,7 @@
 ## Batch 2 — HUD, inventory, crafting, item browser, pause
 
 - [ ] Audit every HUD panel/action against the existing `HudState`, `ui_presentation`, inventory, crafting, and content-registry APIs.
-- [ ] Move remaining gameplay-facing panel/action state and item-browser category/page/query decisions into Rust; Java should forward intent and render returned state only.
+- [x] Move item-browser category/page/query decisions into Rust; Java forwards search text and navigation intent. Remaining HUD panel/action state is still open.
 - [ ] Keep all stack moves, splits, swaps, crafting output, recipe matching, and validation transactional in Rust.
 - [ ] Complete missing full inventory-slot migration without discarding legacy overflow metadata; preserve save compatibility.
 - [ ] Make pause/resume and overlay visibility derive only from Rust session state; prevent stale Java-side view state after lifecycle recreation.
@@ -89,4 +91,4 @@
 
 ## Current next action
 
-Continue Batch 1 with a full audit of target-outline/GLES state cleanup and contract coverage, then move into the remaining HUD/item-browser state ownership in Batch 2. The generic linker change is committed but awaits the consolidated test checkpoint.
+Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 has moved item-browser navigation into Rust; next move pause/overlay and remaining HUD presentation decisions into the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement test setup has been corrected but awaits CI. Do not change the excluded battery/energy code to unblock the current unrelated CI compile failure.
