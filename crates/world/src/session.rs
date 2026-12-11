@@ -406,10 +406,7 @@ impl WorldSession {
     /// The generation snapshot remains dirty so a later manifest commit still
     /// captures the complete authoritative world and gameplay metadata.
     pub fn mark_chunk_saved(&mut self, position: ChunkPosition, revision: u64) -> bool {
-        let Some(chunk) = self.world.get_chunk_mut(position) else {
-            return false;
-        };
-        chunk.mark_saved(revision)
+        self.world.mark_chunk_saved(position, revision)
     }
 
     /// Compatibility path for existing per-file storage integrations.
@@ -986,9 +983,7 @@ impl WorldSession {
         }
         for (position, revision) in &saved.chunk_revisions {
             if *revision > 0 {
-                if let Some(chunk) = self.world.get_chunk_mut(*position) {
-                    let _ = chunk.mark_saved(*revision);
-                }
+                let _ = self.world.mark_chunk_saved(*position, *revision);
             }
         }
         self.committed_generation = saved.generation;
