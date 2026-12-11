@@ -438,7 +438,24 @@ mod tests {
         let decoded = decode_stable_chunk(&bytes, &registry).unwrap();
         assert_eq!(decoded.lighting().sky().get(123), Some(15));
         assert_eq!(decoded.lighting().block().get(123), Some(9));
+        assert!(decoded.lighting_is_valid());
         assert!(!decoded.is_dirty());
+    }
+
+    #[test]
+    fn stable_v2_light_channels_migrate_as_uninitialized() {
+        let registry = BlockRegistry::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        chunk.lighting_mut().sky_mut().set(7, 14);
+        let mut bytes = encode_stable_chunk(&chunk, &registry).unwrap();
+        bytes.remove(bytes.len() - CHECKSUM_SIZE - 1);
+        bytes[4..6].copy_from_slice(&PREVIOUS_STABLE_CHUNK_VERSION.to_le_bytes());
+        let checksum = checksum32(&bytes[..bytes.len() - CHECKSUM_SIZE]);
+        let checksum_start = bytes.len() - CHECKSUM_SIZE;
+        bytes[checksum_start..].copy_from_slice(&checksum.to_le_bytes());
+        let decoded = decode_stable_chunk(&bytes, &registry).unwrap();
+        assert_eq!(decoded.lighting().sky().get(7), Some(14));
+        assert!(!decoded.lighting_is_valid());
     }
 
     #[test]
