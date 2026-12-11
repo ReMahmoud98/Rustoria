@@ -2247,9 +2247,11 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [x] Include pending lighting queue depth and overflow/rescan state in `TerrainTickReport`.
 - [x] Expose bounded work extraction and explicit requeue APIs for a future incremental executor.
 - [x] Preserve queued coordinates across streaming eviction/reload; a resident-only full rebuild must not clear work for possibly evicted chunks.
+- [x] Integrate the solver into `TerrainRuntime::tick` with a 4,096-unit budget and enqueue generated, restored, and existing session chunks when they become resident.
+- [x] Invalidate in-flight light snapshots on topology changes and all mutable chunk access; keep save acknowledgements separate from geometry mutation.
 - [x] Add runtime tests for queue budget/requeue behavior and edit scheduling.
-- [ ] Implement actual incremental sky/block propagation, cross-chunk continuation, darkness removal, and revision-safe publication. Queue integration alone does not execute lighting.
-- [ ] Re-run the complete CI matrix and record the final result. Do not change protected industrial files to bypass formatting or validation.
+- [x] Implement actual incremental sky/block propagation, cross-chunk continuation, darkness removal, and revision-safe publication with an atomic completed-snapshot commit.
+- [ ] Re-run the complete CI matrix and record the final result. The current run is blocked at formatting by the separately maintained industrial files; do not change protected industrial files to bypass formatting or validation.
 - Source commits: `21f0a5b` (runtime queue integration), `ae3b14c` (tests), `bde2c27` (preserve evicted work), `214757a` (type/test fixes), and `27df4b6` (deterministic queue-budget test). Formatting follow-ups: `7501e38`, `4b25a3c`.
 
 ## Lighting queue integration validation snapshot — 2026-12-11
