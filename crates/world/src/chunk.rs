@@ -35,6 +35,7 @@ pub struct Chunk {
     position: ChunkPosition,
     blocks: Vec<Block>,
     lighting: ChunkLighting,
+    lighting_valid: bool,
     revision: u64,
     saved_revision: u64,
 }
@@ -45,6 +46,7 @@ impl Chunk {
             position,
             blocks: vec![Block::AIR; BLOCK_COUNT],
             lighting: ChunkLighting::default(),
+            lighting_valid: false,
             revision: 0,
             saved_revision: 0,
         }
@@ -80,6 +82,18 @@ impl Chunk {
         blocks: Vec<Block>,
         lighting: ChunkLighting,
     ) -> Option<Self> {
+        Self::from_blocks_with_lighting_validity(position, blocks, lighting, true)
+    }
+
+    /// Reconstructs a chunk while preserving whether decoded light data is
+    /// authoritative. Legacy records without a validity marker remain unlit
+    /// until the world lighting solver rebuilds them.
+    pub fn from_blocks_with_lighting_validity(
+        position: ChunkPosition,
+        blocks: Vec<Block>,
+        lighting: ChunkLighting,
+        lighting_valid: bool,
+    ) -> Option<Self> {
         if blocks.len() != BLOCK_COUNT {
             return None;
         }
@@ -87,6 +101,7 @@ impl Chunk {
             position,
             blocks,
             lighting,
+            lighting_valid,
             revision: 0,
             saved_revision: 0,
         })
@@ -96,9 +111,15 @@ impl Chunk {
         &self.lighting
     }
 
-    /// Mutating light data marks the chunk dirty so it is included in persistence.
+    pub const fn lighting_is_valid(&self) -> bool {
+        self.lighting_valid
+    }
+
+    /// Mutating light data marks the chunk dirty and explicitly validates the
+    /// supplied channels.
     pub fn lighting_mut(&mut self) -> &mut ChunkLighting {
         self.revision = self.revision.wrapping_add(1);
+        self.lighting_valid = true;
         &mut self.lighting
     }
 
@@ -129,7 +150,8 @@ impl Chunk {
     }
 
     /// Publishes one revision after a completed lighting rebuild changed data.
-    pub(crate) fn mark_lighting_changed(&mut self) {
+    pub(crate) fn mark_lighting_rebuilt(&mut self) {
+        self.lighting_valid = true;
         self.revision = self.revision.wrapping_add(1);
     }
 
@@ -189,6 +211,7 @@ impl Chunk {
         if let Some(index) = Self::index(x, y, z) {
             if self.blocks[index] != block {
                 self.blocks[index] = block;
+                self.lighting_valid = false;
                 self.revision = self.revision.wrapping_add(1);
             }
             true
