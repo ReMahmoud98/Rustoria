@@ -837,6 +837,16 @@ mod tests {
     }
 
     #[test]
+    fn uninitialized_and_valid_dark_chunks_have_distinct_preview_brightness() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert_eq!(face_brightness(&chunk, [0, 0, 0]), u8::MAX);
+        chunk.lighting_mut().sky_mut().fill(0);
+        chunk.lighting_mut().block_mut().fill(0);
+        assert!(chunk.lighting_is_valid());
+        assert_eq!(face_brightness(&chunk, [0, 0, 0]), 0);
+    }
+
+    #[test]
     fn valid_face_light_is_packed_and_splits_greedy_merges() {
         let mut chunk = Chunk::new(ChunkPosition::default());
         assert!(chunk.set(4, 80, 6, Block::STONE));
