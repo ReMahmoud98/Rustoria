@@ -1647,6 +1647,42 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCraftingS
     output.into_raw()
 }
 
+/// Updates the Rust-owned built-in item-browser overlay visibility.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSetItemBrowserOpen(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    open: jni::sys::jboolean,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session.set_item_browser_open(open != 0);
+    1
+}
+
+/// Reads the authoritative Rust-owned item-browser overlay visibility.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeItemBrowserIsOpen(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if session.item_browser_is_open() { 1 } else { 0 }
+}
+
 /// Returns one bounded page from the built-in Rust-owned item and recipe browser.
 #[cfg(target_os = "android")]
 #[no_mangle]
