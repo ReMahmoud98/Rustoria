@@ -114,7 +114,8 @@ impl From<BlockEditError> for TerrainEditError {
 
 const MOBILE_MESH_WORKERS: usize = 2;
 const MOBILE_MESH_QUEUE_CAPACITY: usize = 8;
-// One chunk reserves 128 KiB of u16 block data plus 64 KiB of packed sky/block light.\nconst ESTIMATED_CHUNK_PAYLOAD_BYTES: usize = 192 * 1024;
+// One chunk reserves 128 KiB of u16 block data plus 64 KiB of packed sky/block light.
+const ESTIMATED_CHUNK_PAYLOAD_BYTES: usize = 192 * 1024;
 const ESTIMATED_MESH_RESULT_BYTES: usize = 8 * 1024 * 1024;
 /// Maximum expanded XYZ/RGB mesh payload transferred for one chunk.
 pub const MAX_PACKED_MESH_BYTES_PER_CHUNK: usize =
