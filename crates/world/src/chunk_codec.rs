@@ -313,6 +313,7 @@ mod tests {
         let decoded = Chunk::from_bytes(&bytes).expect("valid light-bearing chunk");
         assert_eq!(decoded.lighting().sky().get(17), Some(13));
         assert_eq!(decoded.lighting().block().get(17), Some(6));
+        assert!(decoded.lighting_is_valid());
         assert!(!decoded.is_dirty());
     }
 
@@ -327,6 +328,18 @@ mod tests {
         assert_eq!(decoded.lighting().block().get(0), Some(0));
         assert!(!decoded.lighting_is_valid());
         assert!(!decoded.is_dirty());
+    }
+
+    #[test]
+    fn numeric_v3_light_channels_migrate_as_uninitialized() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        chunk.lighting_mut().sky_mut().set(31, 12);
+        let mut bytes = chunk.to_bytes();
+        bytes.pop();
+        bytes[4..6].copy_from_slice(&PREVIOUS_CHUNK_FORMAT_VERSION.to_le_bytes());
+        let decoded = Chunk::from_bytes(&bytes).expect("valid v3 light-bearing chunk");
+        assert_eq!(decoded.lighting().sky().get(31), Some(12));
+        assert!(!decoded.lighting_is_valid());
     }
 
     #[test]
