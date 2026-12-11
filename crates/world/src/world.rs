@@ -1459,10 +1459,7 @@ mod tests {
         assert_eq!(first_report.changed_chunks, 1);
         let first_revision = world.get_chunk(position).unwrap().revision();
         assert!(world.get_chunk(position).unwrap().is_dirty());
-        let _ = world
-            .get_chunk_mut(position)
-            .unwrap()
-            .mark_saved(first_revision);
+        assert!(world.mark_chunk_saved(position, first_revision));
         assert!(!world.get_chunk(position).unwrap().is_dirty());
 
         let second_report = world.rebuild_lighting();
@@ -1502,10 +1499,7 @@ mod tests {
             })
             .collect();
         for (position, revision) in &saved_revisions {
-            assert!(world
-                .get_chunk_mut(*position)
-                .unwrap()
-                .mark_saved(*revision));
+            assert!(world.mark_chunk_saved(*position, *revision));
         }
 
         let second = world.rebuild_lighting();
