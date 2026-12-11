@@ -48,7 +48,7 @@ Directional pipe valves are now part of the fluid graph: each pipe can be bidire
 
 The base-game content registry now includes stable built-in industrial block and item identities, atlas metadata, and starter crafting recipes for wiring, coils, casings, machine blocks, poles, pipes, and scaffolding. The content fingerprint schema has been advanced to version 17 so these built-in catalogue changes are distinguishable from older worlds.
 
-The machine catalogue now also describes starter generator output and capacitor-bank storage ratings. The first progression recipes avoid a power bootstrap deadlock: a non-electric coke kiln is craftable from ordinary stone and mined raw iron; its coke enables treated wood; raw copper becomes starter wire; and a water wheel can be built before powered ore processing. The steel furnace is fuel-driven rather than electricity-gated, while crusher, alloy smelter, and metal press remain electrical consumers.
+The machine catalogue now describes three generator upgrade tiers and capacitor-bank storage ratings. Water wheels are rated at 32/64/112 energy units per tick (Basic/Reinforced/Industrial), while wind rotors are rated at 24/56/104 per tick. These are substantially higher than the original starter ratings, but are only available at full source strength; actual output is scaled by sampled water-flow or wind-strength permille, and zero source input means zero generation. The engine refreshes generator output before each fixed power-dispatch tick, so machines cannot draw power from an inactive wheel or rotor. The first progression recipes avoid a power bootstrap deadlock: a non-electric coke kiln is craftable from ordinary stone and mined raw iron; its coke enables treated wood; raw copper becomes starter wire; and a water wheel can be built before powered ore processing. The steel furnace is fuel-driven rather than electricity-gated, while crusher, alloy smelter, and metal press remain electrical consumers.
 
 The first multiblock validator is also present for the ore crusher, metal press, alloy smelter, coke kiln, and steel furnace. It checks stable block keys, part uniqueness, bounded dimensions, controller placement, and horizontal rotation before the engine accepts a multiblock machine. NativeTerrainSession now adapts its loaded Rust world and stable block registry into this validator; structures touching unloaded chunks are not accepted until those chunks are resident. Single-block generators and storage machines remain independent of these structures.
 
@@ -106,7 +106,9 @@ This checklist is the active scope for the industrial feature. Do not start rend
 
 ### Phase I — Complete the physical factory loop
 - [x] Directional fluid valves with deterministic canonical endpoint semantics.
-- [ ] Replace free-running fixed generator output with source-aware generation: water availability/flow for water wheels, exposed wind sampling for rotors, and fuel/heat consumption for combustion generators.
+- [x] Replace free-running fixed generator output with source-aware water-flow and wind-strength scaling; inactive sources generate zero power.
+- [x] Add Basic/Reinforced/Industrial generator tiers with higher water-wheel and wind-rotor ratings and deterministic fixed-tick dispatch.
+- [ ] Add source-aware combustion, steam, and geothermal generator families with fuel/heat/pressure consumption.
 - [ ] Add explicit machine operating states and safe start/stop controls; preserve fixed-tick determinism and output-commit back-pressure.
 - [ ] Add physical wire/cable placement and removal against loaded world blocks, including chunk-boundary-safe topology invalidation and reconnection.
 - [ ] Add pipe placement/removal and directional valve block interaction using the existing world block registry.
@@ -134,3 +136,15 @@ This checklist is the active scope for the industrial feature. Do not start rend
 
 ### Current known integration boundary
 The industry simulation and fixed-tick engine owner exist, but generator output is still a maximum-rate abstraction, machine work orders still receive boolean input/output availability, and industrial state is not yet persisted with world snapshots. These are the primary blockers to a fully playable factory loop; they take priority over adding many more machine names.
+
+
+## Generator tier and source-input contract — 2026-12-11
+
+Generator output is no longer treated as a free-running constant in the engine owner. Each registered water wheel or wind rotor has a built-in tier and a bounded source sample (0..=1000 permille). The engine computes the available output immediately before the power grid tick and updates the existing generator node; a zero sample disables generation for that tick. Tier ratings are:
+
+| Generator | Basic | Reinforced | Industrial |
+|---|---:|---:|---:|
+| Water wheel | 32/tick | 64/tick | 112/tick |
+| Wind rotor | 24/tick | 56/tick | 104/tick |
+
+At 20 fixed ticks per second, Industrial water-wheel rating is 2,240 energy units/second and Industrial wind-rotor rating is 2,080 units/second before network limits/losses. Source strength scales the rating linearly with integer arithmetic. Tier upgrades never bypass wire capacity, consumer priority, or line loss. The world/environment sampler that supplies real flow and wind measurements remains a required integration task; current engine API accepts those bounded samples from its authoritative caller.
