@@ -14,8 +14,9 @@ use rustoria_world::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
-pub const STABLE_CHUNK_VERSION: u16 = 2;
-pub const PREVIOUS_STABLE_CHUNK_VERSION: u16 = 1;
+pub const STABLE_CHUNK_VERSION: u16 = 3;
+pub const PREVIOUS_STABLE_CHUNK_VERSION: u16 = 2;
+pub const LEGACY_STABLE_CHUNK_VERSION: u16 = 1;
 pub const MAX_STABLE_WORLD_SNAPSHOT_CHUNK_BYTES: usize = MAX_SNAPSHOT_TOTAL_CHUNK_BYTES;
 pub const STABLE_CHUNK_BLOCK_COUNT: usize = CHUNK_WIDTH * CHUNK_HEIGHT * CHUNK_DEPTH;
 const MAGIC: &[u8; 4] = b"RSCK";
@@ -207,6 +208,7 @@ fn encode_stable_chunk_with(
 
     bytes.extend_from_slice(chunk.lighting().sky().as_bytes());
     bytes.extend_from_slice(chunk.lighting().block().as_bytes());
+    bytes.push(u8::from(chunk.lighting_is_valid()));
 
     let checksum = checksum32(&bytes);
     bytes.extend_from_slice(&checksum.to_le_bytes());
@@ -232,7 +234,10 @@ pub fn decode_stable_chunk(
         return Err(StableChunkError::InvalidMagic);
     }
     let version = u16::from_le_bytes([bytes[4], bytes[5]]);
-    if version != STABLE_CHUNK_VERSION && version != PREVIOUS_STABLE_CHUNK_VERSION {
+    if version != STABLE_CHUNK_VERSION
+        && version != PREVIOUS_STABLE_CHUNK_VERSION
+        && version != LEGACY_STABLE_CHUNK_VERSION
+    {
         return Err(StableChunkError::UnsupportedVersion);
     }
 
@@ -302,14 +307,16 @@ pub fn decode_stable_chunk(
     let expected_indices_size = block_count
         .checked_mul(2)
         .ok_or(StableChunkError::InvalidLength)?;
-    let light_bytes = if version == STABLE_CHUNK_VERSION {
+    let light_bytes = if version >= PREVIOUS_STABLE_CHUNK_VERSION {
         PACKED_LIGHT_BYTES * 2
     } else {
         0
     };
+    let validity_bytes = usize::from(version == STABLE_CHUNK_VERSION);
     if cursor
         .checked_add(expected_indices_size)
         .and_then(|end| end.checked_add(light_bytes))
+        .and_then(|end| end.checked_add(validity_bytes))
         != Some(payload_end)
     {
         return Err(StableChunkError::InvalidLength);
@@ -328,17 +335,28 @@ pub fn decode_stable_chunk(
         blocks.push(definition.runtime_id);
     }
 
-    let lighting = if version == STABLE_CHUNK_VERSION {
+    let has_light_channels = version >= PREVIOUS_STABLE_CHUNK_VERSION;
+    let lighting = if has_light_channels {
         let sky_end = indices_end + PACKED_LIGHT_BYTES;
+        let block_end = sky_end + PACKED_LIGHT_BYTES;
         let sky = PackedLightArray::from_bytes(bytes[indices_end..sky_end].to_vec())
             .map_err(|_| StableChunkError::InvalidLength)?;
-        let block = PackedLightArray::from_bytes(bytes[sky_end..payload_end].to_vec())
+        let block = PackedLightArray::from_bytes(bytes[sky_end..block_end].to_vec())
             .map_err(|_| StableChunkError::InvalidLength)?;
         ChunkLighting::from_channels(sky, block)
     } else {
         ChunkLighting::default()
     };
-    Chunk::from_blocks_with_lighting(position, blocks, lighting)
+    let lighting_valid = if version == STABLE_CHUNK_VERSION {
+        let marker = bytes[payload_end - 1];
+        if marker > 1 {
+            return Err(StableChunkError::InvalidLength);
+        }
+        marker == 1
+    } else {
+        false
+    };
+    Chunk::from_blocks_with_lighting_validity(position, blocks, lighting, lighting_valid)
         .ok_or(StableChunkError::InvalidBlockCount)
 }
 
