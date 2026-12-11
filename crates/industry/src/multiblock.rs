@@ -68,6 +68,11 @@ pub trait BlockLookup {
     fn block_key_at(&self, position: BlockPos) -> Option<&str>;
 }
 
+/// Extends block lookup with the collision query used for overhead power wires.
+pub trait WireWorld: BlockLookup {
+    fn blocks_wire(&self, position: BlockPos) -> bool;
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MultiblockError {
     InvalidDefinition,

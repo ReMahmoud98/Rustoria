@@ -7,7 +7,7 @@
 use std::collections::{HashMap, VecDeque};
 
 use crate::industry_runtime::{
-    IndustrialError, IndustrialSimulation, MachineInstanceId, PowerPoleId,
+    IndustrialError, IndustrialSimulation, MachineInstanceId, PowerEndpoint, PowerPoleId,
 };
 use rustoria_content_registry::entities::SpawnGroup;
 use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS};
@@ -30,7 +30,7 @@ use rustoria_gameplay::{
     EntityId, EntityKind, EntitySpawnError, GameFrameInput, GameFrameReport, GameplayController,
     NaturalSpawnBatchReport, NaturalSpawnCandidate, SurvivalSnapshot, SurvivalState, Vec3,
 };
-use rustoria_industry::{BlockLookup, BlockPos, HorizontalFacing, MachineKind};
+use rustoria_industry::{BlockLookup, BlockPos, HorizontalFacing, MachineKind, WireWorld};
 use rustoria_world::{
     commit_next_snapshot, commit_snapshot, Block, BlockEditResult, ChunkPosition,
     GenerationWorldStorage, PlayerMovementInput, PlayerMovementOutcome, SaveFinishOutcome, SaveJob,
@@ -134,6 +134,17 @@ impl BlockLookup for NativeIndustrialBlockLookup<'_> {
         let y = usize::try_from(position.y).ok()?;
         let block = self.world.get_block(position.x, y, position.z)?;
         self.blocks.key_for(block).map(ContentKey::as_str)
+    }
+}
+
+impl WireWorld for NativeIndustrialBlockLookup<'_> {
+    fn blocks_wire(&self, position: BlockPos) -> bool {
+        let Ok(y) = usize::try_from(position.y) else {
+            return true;
+        };
+        self.world
+            .get_block(position.x, y, position.z)
+            .is_none_or(|block| block.is_solid())
     }
 }
 
@@ -1293,8 +1304,29 @@ impl NativeTerrainSession {
             self.industrial
                 .register_machine_with_structure(kind, origin, facing, &lookup)
         } else {
-            self.industrial.register_machine(kind)
+            self.industrial.register_machine_at(kind, origin, &lookup)
         }
+    }
+
+    /// Connects two positioned power endpoints after checking range and block clearance.
+    pub fn connect_industrial_wire(
+        &mut self,
+        a: PowerEndpoint,
+        b: PowerEndpoint,
+        capacity_per_tick: u32,
+        loss_permille: u16,
+    ) -> Result<(), IndustrialError> {
+        let lookup = NativeIndustrialBlockLookup {
+            world: self.runtime.world(),
+            blocks: &self.content.blocks,
+        };
+        self.industrial.connect_power_endpoints_in_world(
+            a,
+            b,
+            capacity_per_tick,
+            loss_permille,
+            &lookup,
+        )
     }
 
     /// Registers a power pole only when the corresponding stable block is present.
