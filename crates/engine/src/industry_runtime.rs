@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use rustoria_content_registry::ContentKey;
 use rustoria_industry::{
+    validate_machine_multiblock, BlockLookup, BlockPos, HorizontalFacing, MultiblockError,
     generator_definition, machine_definition, machine_recipe, storage_definition, ConveyorBelt,
     ConveyorError, ConveyorStack, FluidKind, FluidNetwork, FluidNetworkError, FluidTankId,
     FluidTickReport, MachineKind, MachineRuntime, MachineStatus, MachineTickInput, PowerGrid,

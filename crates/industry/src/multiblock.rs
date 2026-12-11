@@ -309,7 +309,10 @@ mod tests {
             assert!(!definition.parts.is_empty());
             assert!(definition.parts.len() <= MAX_MULTIBLOCK_PARTS);
             let mut offsets = BTreeSet::new();
-            assert!(definition.parts.iter().all(|part| offsets.insert(part.offset)));
+            assert!(definition
+                .parts
+                .iter()
+                .all(|part| offsets.insert(part.offset)));
             assert_eq!(
                 definition
                     .parts
@@ -329,8 +332,8 @@ mod tests {
         let definition = multiblock_definition(MachineKind::CokeKiln).unwrap();
         let origin = BlockPos::new(12, 64, -8);
         let world = filled_world(definition, origin, HorizontalFacing::North);
-        let validated = validate_multiblock(definition, origin, HorizontalFacing::North, &world)
-            .unwrap();
+        let validated =
+            validate_multiblock(definition, origin, HorizontalFacing::North, &world).unwrap();
         assert_eq!(validated.machine, MachineKind::CokeKiln);
         assert_eq!(validated.controller_position, origin);
         assert_eq!(validated.occupied_parts.len(), 9);
@@ -356,8 +359,8 @@ mod tests {
         let definition = multiblock_definition(MachineKind::CokeKiln).unwrap();
         let origin = BlockPos::new(4, 30, 9);
         let world = filled_world(definition, origin, HorizontalFacing::East);
-        let validated = validate_multiblock(definition, origin, HorizontalFacing::East, &world)
-            .unwrap();
+        let validated =
+            validate_multiblock(definition, origin, HorizontalFacing::East, &world).unwrap();
         assert!(validated.occupied_parts.contains(&BlockPos::new(4, 30, 10)));
         assert_eq!(validated.controller_position, origin);
     }
