@@ -1681,7 +1681,11 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeItemBrows
     let Ok(session) = (unsafe { &*pointer }).lock() else {
         return 0;
     };
-    if session.item_browser_is_open() { 1 } else { 0 }
+    if session.item_browser_is_open() {
+        1
+    } else {
+        0
+    }
 }
 
 /// Returns one bounded page from the built-in Rust-owned item and recipe browser.
