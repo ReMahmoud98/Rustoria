@@ -154,3 +154,17 @@ Acceptance: release claims are backed by APK/emulator/device evidence on a recor
 - Added regression tests for unlit chunks, light invalidation after block edits, rebuilt dark light, and the world-backed gameplay-session path.
 - CI run [48811480791](https://github.com/ReMahmoud98/Rustoria/actions/runs/48811480791) passed on code commit `346c879405984f760f731f693b6b763a219bbdfb`: formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, Android instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF verification. APK packaging was skipped.
 - Remaining: automatic candidate discovery/biome-surface selection is not implemented; this batch wires authoritative light into the existing bounded candidate pipeline, not an autonomous spawn scheduler. The incremental lighting scheduler also remains open.
+
+
+## Incremental lighting scheduler foundation — 2026-12-11
+
+- [x] Added the standalone bounded FIFO/coalescing queue primitive in `crates/world/src/lighting_scheduler.rs`.
+- [x] Added explicit dirty-chunk enqueue APIs for chunk topology impacts and block-edit neighbor impacts.
+- [x] Added a hard pending-work cap (4,096 distinct chunks) with a latched rescan-required signal; overflow is never silently discarded.
+- [x] Added bounded caller-owned draining and separate rescan-start/full-rebuild acknowledgements.
+- [x] Added unit coverage for duplicate coalescing, FIFO order, topology/edit overlap, drain budgets, and overflow signaling.
+- [ ] Integrate the queue into `TerrainRuntime`: enqueue on chunk insertion/removal and successful block edits, preserve dirty work through streaming eviction/reload, and expose bounded tick reports.
+- [ ] Implement actual bounded light propagation work units. The queue is scheduling infrastructure only; it does not yet calculate or publish lighting and does not replace the explicit full rebuild.
+- [ ] Add cross-chunk boundary propagation, darkness-removal correctness, save-revision protection, and natural-spawn scheduling integration.
+- [ ] Run the complete CI matrix on the integrated implementation. No test or CI success is claimed for this foundation commit yet.
+- Source commits: `dc62108`, `ca9aac4`, `d0315a5`.
