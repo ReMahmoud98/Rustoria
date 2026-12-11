@@ -771,10 +771,12 @@ impl TerrainRuntime {
             .chain(impact.neighbors_to_remesh.into_iter().flatten());
         let added = self.enqueue_mesh_positions(positions);
         if let Some(position) = impact.chunk_to_build {
-            self.lighting_work_queue.enqueue_with_neighbors(
-                position,
-                impact.neighbors_to_remesh,
-            );
+            self.lighting_work_queue
+                .enqueue_with_neighbors(position, impact.neighbors_to_remesh);
+        } else {
+            for position in impact.neighbors_to_remesh.into_iter().flatten() {
+                self.lighting_work_queue.enqueue(position);
+            }
         }
         for position in impact.neighbors_to_remesh.into_iter().flatten() {
             if matches!(
@@ -783,7 +785,6 @@ impl TerrainRuntime {
             ) {
                 let _ = self.streaming.mark_dirty(position);
             }
-            self.lighting_work_queue.enqueue(position);
         }
         added
     }
