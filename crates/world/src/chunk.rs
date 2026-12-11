@@ -102,6 +102,33 @@ impl Chunk {
         &mut self.lighting
     }
 
+    pub(crate) fn replace_lighting(&mut self, lighting: ChunkLighting) -> bool {
+        if self.lighting == lighting {
+            return false;
+        }
+        self.lighting = lighting;
+        self.revision = self.revision.wrapping_add(1);
+        true
+    }
+
+    pub(crate) fn set_light_level(&mut self, sky: bool, index: usize, level: u8) -> bool {
+        let channel = if sky {
+            self.lighting.sky_mut()
+        } else {
+            self.lighting.block_mut()
+        };
+        if channel.get(index) == Some(level) {
+            return false;
+        }
+        if channel.set(index, level) {
+            self.revision = self.revision.wrapping_add(1);
+            true
+        } else {
+            false
+        }
+    }
+
+
     pub const fn allocated_lighting_bytes(&self) -> usize {
         PACKED_LIGHT_BYTES * 2
     }
