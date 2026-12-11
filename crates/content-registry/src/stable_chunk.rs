@@ -409,17 +409,18 @@ mod tests {
     }
 
     #[test]
-    fn previous_stable_v1_chunk_migrates_with_empty_light_channels() {
+    fn legacy_stable_v1_chunk_migrates_with_empty_light_channels_and_invalid_lighting() {
         let registry = BlockRegistry::new();
         let chunk = Chunk::new(ChunkPosition::default());
         let mut bytes = encode_stable_chunk(&chunk, &registry).unwrap();
-        bytes.truncate(bytes.len() - PACKED_LIGHT_BYTES * 2 - CHECKSUM_SIZE);
-        bytes[4..6].copy_from_slice(&PREVIOUS_STABLE_CHUNK_VERSION.to_le_bytes());
+        bytes.truncate(bytes.len() - PACKED_LIGHT_BYTES * 2 - 1 - CHECKSUM_SIZE);
+        bytes[4..6].copy_from_slice(&LEGACY_STABLE_CHUNK_VERSION.to_le_bytes());
         let checksum = checksum32(&bytes);
         bytes.extend_from_slice(&checksum.to_le_bytes());
         let decoded = decode_stable_chunk(&bytes, &registry).unwrap();
         assert_eq!(decoded.lighting().sky().get(0), Some(0));
         assert_eq!(decoded.lighting().block().get(0), Some(0));
+        assert!(!decoded.lighting_is_valid());
         assert!(!decoded.is_dirty());
     }
 
