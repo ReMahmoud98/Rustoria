@@ -588,7 +588,10 @@ fn build_chunk_mesh_greedy_inner(
                         // Atlas UVs repeat once per block. Capped greedy extents
                         // keep both block-local coordinates representable in u8.
                         let color = if atlas_tile_index == NO_ATLAS_TILE {
-                            fallback_color
+                            fallback_color.map(|channel| {
+                                ((u16::from(channel) * u16::from(face_cell.brightness) + 127) / 255)
+                                    as u8
+                            })
                         } else {
                             [
                                 (position[face.u_axis] - origin[face.u_axis]) as u8,
