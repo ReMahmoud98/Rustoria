@@ -579,7 +579,10 @@ public final class GlesPreviewActivity extends Activity {
         close.setText(NativeTerrainBridge.HUD_STATIC_LABELS[8]);
         close.setTextColor(NativeTerrainBridge.HUD_COLOR_ACTION_ACCENT);
         close.setPadding(dp(10), dp(6), dp(10), dp(6));
-        close.setOnClickListener(view -> itemBrowserPanel.setVisibility(View.GONE));
+        close.setOnClickListener(view -> {
+            target.setItemBrowserOpen(false);
+            refreshItemBrowser(-1, 0);
+        });
         heading.addView(close);
         itemBrowserPanel.addView(heading);
 
@@ -651,7 +654,7 @@ public final class GlesPreviewActivity extends Activity {
         itemBrowserPanel.addView(paging);
         itemBrowserPanel.setVisibility(View.GONE);
         open.setOnClickListener(view -> {
-            itemBrowserPanel.setVisibility(View.VISIBLE);
+            target.setItemBrowserOpen(true);
             refreshItemBrowser(-1, -2);
         });
     }
@@ -824,6 +827,9 @@ public final class GlesPreviewActivity extends Activity {
 
     private void refreshItemBrowser(int category, int navigation) {
         if (renderer == null || itemBrowserResults == null) return;
+        boolean open = renderer.itemBrowserIsOpen();
+        itemBrowserPanel.setVisibility(open ? View.VISIBLE : View.GONE);
+        if (!open) return;
         String query = itemBrowserQuery == null ? "" : itemBrowserQuery.getText().toString();
         String[] rows = renderer.itemBrowserPage(query, category, navigation, 32);
         itemBrowserResults.removeAllViews();
@@ -1333,6 +1339,16 @@ public final class GlesPreviewActivity extends Activity {
 
         int craftingSelectionSlot() {
             return terrain == null ? -1 : terrain.craftingSelectionSlot();
+        }
+
+        boolean setItemBrowserOpen(boolean open) {
+            NativeTerrainBridge active = terrain;
+            return active != null && active.setItemBrowserOpen(open);
+        }
+
+        boolean itemBrowserIsOpen() {
+            NativeTerrainBridge active = terrain;
+            return active != null && active.itemBrowserIsOpen();
         }
 
         String[] itemBrowserPage(String query, int category, int navigation, int pageSize) {
