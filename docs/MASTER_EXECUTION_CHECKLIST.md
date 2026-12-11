@@ -2218,3 +2218,15 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [x] Resolved strict Clippy findings in industry code: keyed descending conveyor ordering, named fluid adjacency aliases, and integer ceiling division.
 - [x] Revalidated the complete current mainline matrix on `41cb82c2e97d3783c214e7b14d940c0188f96c06`: [CI run 48812646187](https://github.com/ReMahmoud98/Rustoria/actions/runs/48812646187) succeeded for format, workspace check, Clippy, Rust tests, Android JVM/storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF verification. APK packaging was skipped.
 - Current verified mainline HEAD at this checkpoint: `41cb82c2e97d3783c214e7b14d940c0188f96c06`.
+
+
+## Incremental lighting scheduler foundation — 2026-12-11
+
+- [x] Added a bounded, coalescing FIFO scheduler primitive for dirty chunk lighting work.
+- [x] Added topology/edit-impact enqueue helpers, bounded draining, and explicit overflow-to-rescan signaling.
+- [x] Added scheduler unit tests for coalescing, FIFO ordering, overlap, work budgets, and overflow behavior.
+- [ ] Wire scheduler into world chunk insertion/removal and TerrainRuntime block-edit paths.
+- [ ] Implement bounded actual light propagation and safe cross-chunk/darkness invalidation.
+- [ ] Connect automatic natural spawning to authoritative light after scheduled lighting is available.
+- [ ] Validate the complete implementation through CI; current scheduler commits have not yet been validated by CI.
+- Source commits: `dc62108`, `ca9aac4`, `d0315a5`; documentation update: `2eb62be`.
