@@ -2240,3 +2240,14 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - Workspace check, Clippy, and Rust tests were skipped by the workflow after the formatting gate failed. Android JVM and ARMv7/x86_64 jobs were still running when this note was recorded; their final outcomes must be checked separately.
 - The industry file was intentionally not changed because it belongs to the protected industrial workstream.
 - This is not a passing CI result. Re-run the full matrix after the owner of the protected file has reconciled its formatting and after the scheduler is integrated with actual lighting work.
+
+## TerrainRuntime lighting queue integration — 2026-12-11
+
+- [x] Connect generated/restored chunk topology and successful block-edit impacts to the bounded `LightingWorkQueue`.
+- [x] Include pending lighting queue depth and overflow/rescan state in `TerrainTickReport`.
+- [x] Expose bounded work extraction and explicit requeue APIs for a future incremental executor.
+- [x] Preserve queued coordinates across streaming eviction/reload; a resident-only full rebuild must not clear work for possibly evicted chunks.
+- [x] Add runtime tests for queue budget/requeue behavior and edit scheduling.
+- [ ] Implement actual incremental sky/block propagation, cross-chunk continuation, darkness removal, and revision-safe publication. Queue integration alone does not execute lighting.
+- [ ] Re-run the complete CI matrix and record the final result. Do not change protected industrial files to bypass formatting or validation.
+- Source commit: `21f0a5b`; formatting follow-up: `7501e38`; lifecycle tests: `ae3b14c`; queue-preservation correction: `bde2c27`.
