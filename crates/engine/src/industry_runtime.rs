@@ -11,8 +11,7 @@ use rustoria_industry::{
     validate_machine_multiblock, BlockLookup, BlockPos, ConveyorBelt, ConveyorError, ConveyorStack,
     FluidKind, FluidNetwork, FluidNetworkError, FluidTankId, FluidTickReport, HorizontalFacing,
     MachineKind, MachineRuntime, MachineStatus, MachineTickInput, MultiblockError, PowerGrid,
-    WireWorld,
-    PowerGridError, PowerNodeId, PowerTickReport, MAX_CONVEYOR_STACKS,
+    PowerGridError, PowerNodeId, PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS,
 };
 
 pub const MAX_INDUSTRIAL_MACHINES: usize = 64;
@@ -355,7 +354,8 @@ impl IndustrialSimulation {
         if !within_wire_span(a_position, b_position, max_span_blocks) {
             return Err(IndustrialError::WireSpanExceeded);
         }
-        self.power.connect(a_node, b_node, capacity_per_tick, loss_permille)?;
+        self.power
+            .connect(a_node, b_node, capacity_per_tick, loss_permille)?;
         Ok(())
     }
 
@@ -378,7 +378,8 @@ impl IndustrialSimulation {
         if !wire_line_is_clear(a_position, b_position, world) {
             return Err(IndustrialError::WireObstructed);
         }
-        self.power.connect(a_node, b_node, capacity_per_tick, loss_permille)?;
+        self.power
+            .connect(a_node, b_node, capacity_per_tick, loss_permille)?;
         Ok(())
     }
 
@@ -388,13 +389,23 @@ impl IndustrialSimulation {
     ) -> Result<(PowerNodeId, BlockPos), IndustrialError> {
         match endpoint {
             PowerEndpoint::Machine(machine) => {
-                let instance = self.machines.get(&machine).ok_or(IndustrialError::UnknownMachine)?;
-                let node = instance.power_node.ok_or(IndustrialError::MachineHasNoPowerPort)?;
-                let position = instance.position.ok_or(IndustrialError::EndpointHasNoPosition)?;
+                let instance = self
+                    .machines
+                    .get(&machine)
+                    .ok_or(IndustrialError::UnknownMachine)?;
+                let node = instance
+                    .power_node
+                    .ok_or(IndustrialError::MachineHasNoPowerPort)?;
+                let position = instance
+                    .position
+                    .ok_or(IndustrialError::EndpointHasNoPosition)?;
                 Ok((node, position))
             }
             PowerEndpoint::Pole(pole) => {
-                let instance = self.power_poles.get(&pole).ok_or(IndustrialError::UnknownPowerPole)?;
+                let instance = self
+                    .power_poles
+                    .get(&pole)
+                    .ok_or(IndustrialError::UnknownPowerPole)?;
                 Ok((instance.power_node, instance.position))
             }
         }
@@ -758,11 +769,7 @@ fn within_wire_span(a: BlockPos, b: BlockPos, max_span_blocks: u16) -> bool {
     distance_squared <= max_span * max_span
 }
 
-fn wire_line_is_clear<W: WireWorld + ?Sized>(
-    a: BlockPos,
-    b: BlockPos,
-    world: &W,
-) -> bool {
+fn wire_line_is_clear<W: WireWorld + ?Sized>(a: BlockPos, b: BlockPos, world: &W) -> bool {
     let dx = b.x - a.x;
     let dy = b.y - a.y;
     let dz = b.z - a.z;
@@ -917,11 +924,7 @@ mod tests {
             .register_machine_at(MachineKind::WaterWheel, position, &world)
             .is_ok());
         assert_eq!(
-            simulation.register_machine_at(
-                MachineKind::WindRotor,
-                position,
-                &world,
-            ),
+            simulation.register_machine_at(MachineKind::WindRotor, position, &world,),
             Err(IndustrialError::InvalidMachinePlacement)
         );
     }
