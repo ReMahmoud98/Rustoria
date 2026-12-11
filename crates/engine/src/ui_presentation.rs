@@ -587,6 +587,54 @@ mod tests {
     }
 
     #[test]
+    fn item_browser_navigation_is_rust_owned_and_clamped_to_available_pages() {
+        let mut state = ItemBrowserState::default();
+        assert_eq!(
+            state.update("ore", Some(1), -2, 32, 70),
+            ("ore".to_owned(), 1, 0, 32)
+        );
+        assert_eq!(
+            state.update("ore", None, 1, 32, 70),
+            ("ore".to_owned(), 1, 32, 32)
+        );
+        assert_eq!(
+            state.update("ore", None, 1, 32, 70),
+            ("ore".to_owned(), 1, 64, 32)
+        );
+        assert_eq!(
+            state.update("ore", None, 1, 32, 70),
+            ("ore".to_owned(), 1, 64, 32)
+        );
+        assert_eq!(
+            state.update("ore", None, -1, 32, 70),
+            ("ore".to_owned(), 1, 32, 32)
+        );
+        assert_eq!(
+            state.update("stone", None, 0, 32, 12),
+            ("stone".to_owned(), 1, 0, 32)
+        );
+        assert_eq!(
+            state.update("stone", Some(3), 0, 32, 12),
+            ("stone".to_owned(), 3, 0, 32)
+        );
+    }
+
+    #[test]
+    fn item_browser_limits_query_and_page_size_without_overflow() {
+        let mut state = ItemBrowserState::default();
+        let query = "x".repeat(ItemBrowserState::MAX_QUERY_CHARS + 20);
+        let (normalized, category, offset, page_size) =
+            state.update(&query, Some(0), -2, usize::MAX, usize::MAX);
+        assert_eq!(normalized.len(), ItemBrowserState::MAX_QUERY_CHARS);
+        assert_eq!(category, 0);
+        assert_eq!(offset, 0);
+        assert_eq!(page_size, ItemBrowserState::MAX_PAGE_SIZE);
+        let (_, _, next_offset, _) =
+            state.update(&normalized, None, 1, usize::MAX, usize::MAX);
+        assert_eq!(next_offset, usize::MAX - (usize::MAX % ItemBrowserState::MAX_PAGE_SIZE));
+    }
+
+    #[test]
     fn presentation_rejects_truncated_state_buffers() {
         assert!(format_hud_labels(&[0; 8]).is_none());
         assert!(format_crafting_labels(&[0; 8]).is_none());
