@@ -245,6 +245,15 @@ mod tests {
     }
 
     #[test]
+    fn block_edits_invalidate_previously_valid_lighting() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        chunk.lighting_mut().sky_mut().set(0, 15);
+        assert!(chunk.lighting_is_valid());
+        assert!(chunk.set(0, 1, 0, Block::STONE));
+        assert!(!chunk.lighting_is_valid());
+    }
+
+    #[test]
     fn edits_increment_revision_only_when_block_changes() {
         let mut chunk = Chunk::new(ChunkPosition::default());
         assert_eq!(chunk.revision(), 0);
