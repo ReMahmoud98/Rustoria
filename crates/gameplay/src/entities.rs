@@ -938,10 +938,20 @@ impl EntityManager {
         attempt_budget: usize,
     ) -> Result<NaturalSpawnBatchReport, EntitySpawnError> {
         let mut report = NaturalSpawnBatchReport::default();
-        for candidate in candidates.iter().take(attempt_budget) {
+        let candidate_count = candidates.len().min(attempt_budget);
+        if candidates.is_empty() || candidate_count == 0 {
+            return Ok(report);
+        }
+
+        // Rotate the starting point on every fixed simulation tick. A stable
+        // prefix must not monopolize the bounded attempt budget when the
+        // caller supplies candidates in chunk order.
+        let start = (self.simulation_tick % candidates.len() as u64) as usize;
+        for offset in 0..candidate_count {
             if report.spawned >= MAX_NATURAL_SPAWNS_PER_BATCH {
                 break;
             }
+            let candidate = &candidates[(start + offset) % candidates.len()];
             report.attempted += 1;
             if self
                 .try_spawn_natural_registered(
@@ -1799,6 +1809,75 @@ mod tests {
             .try_spawn_natural_batch(&registry, &candidates, player(), Difficulty::Normal, 0)
             .unwrap();
         assert_eq!(idle, NaturalSpawnBatchReport::default());
+    }
+
+    #[test]
+    fn natural_spawn_batch_rotates_candidates_between_simulation_ticks() {
+        let mut registry = EntityRegistry::new();
+        for name in ["cow", "sheep", "pig", "chicken"] {
+            let key = ContentKey::new(format!("rustoria:{name}")).unwrap();
+            registry
+                .register_entity(
+                    key.clone(),
+                    rustoria_content_registry::entities::EntityDefinition {
+                        class: rustoria_content_registry::entities::EntityClass::Passive,
+                        spawn_group: rustoria_content_registry::entities::SpawnGroup::Animal,
+                        width: 0.6,
+                        height: 1.0,
+                        max_health: 10,
+                        movement_speed: 0.25,
+                        attack_damage: 0,
+                    },
+                )
+                .unwrap();
+            registry
+                .register_ai_definition(
+                    key,
+                    EntityAiDefinition {
+                        natural_spawn_min_light: 9,
+                        natural_spawn_max_light: 15,
+                        natural_spawn_weight_permille: 1_000,
+                        ..EntityAiDefinition::default()
+                    },
+                )
+                .unwrap();
+        }
+        let candidates = [
+            ("cow", Vec3::new(20.0, 1.0, 8.0)),
+            ("sheep", Vec3::new(8.0, 1.0, 20.0)),
+            ("pig", Vec3::new(20.0, 1.0, 20.0)),
+            ("chicken", Vec3::new(0.0, 1.0, 20.0)),
+        ]
+        .into_iter()
+        .map(|(name, position)| NaturalSpawnCandidate {
+            key: ContentKey::new(format!("rustoria:{name}")).unwrap(),
+            position,
+            light_level: 15,
+            chunk_loaded: true,
+        })
+        .collect::<Vec<_>>();
+        let mut manager = EntityManager::new(321);
+
+        let first = manager
+            .try_spawn_natural_batch(&registry, &candidates, player(), Difficulty::Normal, 1)
+            .unwrap();
+        assert_eq!(first.attempted, 1);
+        assert_eq!(first.spawned, 1);
+        assert_eq!(
+            manager.snapshots().next().unwrap().kind,
+            EntityKind::Cow
+        );
+
+        // Advancing one fixed step advances the deterministic candidate window.
+        manager.tick(&flat_world(), player(), Difficulty::Normal, ENTITY_STEP_SECONDS);
+        let second = manager
+            .try_spawn_natural_batch(&registry, &candidates, player(), Difficulty::Normal, 1)
+            .unwrap();
+        assert_eq!(second.attempted, 1);
+        assert_eq!(second.spawned, 1);
+        assert!(manager
+            .snapshots()
+            .any(|entity| entity.kind == EntityKind::Sheep));
     }
 
     #[test]
