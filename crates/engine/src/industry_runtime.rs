@@ -1117,7 +1117,9 @@ mod tests {
     #[test]
     fn industrial_energy_totals_accumulate_across_fixed_ticks() {
         let mut simulation = IndustrialSimulation::new();
-        let generator = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let generator = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
         let pump = simulation.register_machine(MachineKind::WaterPump).unwrap();
         simulation
             .set_generator_operating_input(
