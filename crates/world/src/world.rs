@@ -1420,9 +1420,7 @@ mod tests {
         assert_eq!(first.processed_units, 1);
         assert!(!first.complete);
 
-        let chunk = world
-            .get_chunk_mut(position)
-            .expect("chunk remains loaded");
+        let chunk = world.get_chunk_mut(position).expect("chunk remains loaded");
         assert!(chunk.set(3, 90, 3, Block::GOLD_ORE));
 
         let stale = world.step_incremental_lighting(32, LightBlockProperties::for_builtin_block);
