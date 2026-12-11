@@ -9,6 +9,7 @@ pub mod fluids;
 pub mod machines;
 pub mod multiblock;
 pub mod power;
+pub mod units;
 
 pub use conveyor::{
     ConveyorBelt, ConveyorError, ConveyorStack, CONVEYOR_END_POSITION, MAX_CONVEYOR_STACKS,
@@ -32,6 +33,7 @@ pub use multiblock::{
     HorizontalFacing, MultiblockDefinition, MultiblockError, MultiblockPart, ValidatedMultiblock,
     WireWorld, MAX_MULTIBLOCK_DIMENSION, MAX_MULTIBLOCK_PARTS, MULTIBLOCK_DEFINITIONS,
 };
+pub use units::{EnergyWattTicks, PowerWatts};
 pub use power::{
     PowerGrid, PowerGridError, PowerGridSnapshot, PowerNode, PowerNodeId, PowerNodeKind,
     PowerTickReport, PowerWire, MAX_POWER_NODES, MAX_POWER_WIRES, MAX_WIRE_LOSS_PERMILLE,
