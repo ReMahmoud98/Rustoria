@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::{
-    Block, Chunk, ChunkPosition, LightBlockProperties, LIGHT_CELL_COUNT, LIGHT_LEVEL_MAX,
-    CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH,
+    Block, Chunk, ChunkPosition, LightBlockProperties, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH,
+    LIGHT_CELL_COUNT, LIGHT_LEVEL_MAX,
 };
 
 /// Result of attempting to edit a block in a loaded chunk.
@@ -554,11 +554,7 @@ impl World {
                     }
                     let candidate = current.saturating_sub(opacity.max(1));
                     let current_target = if sky {
-                        target_chunk
-                            .lighting()
-                            .sky()
-                            .get(target_index)
-                            .unwrap_or(0)
+                        target_chunk.lighting().sky().get(target_index).unwrap_or(0)
                     } else {
                         target_chunk
                             .lighting()
@@ -710,13 +706,7 @@ fn vertical_neighbor(
         1 if y + 1 < CHUNK_HEIGHT => y + 1,
         _ => return None,
     };
-    Some((
-        position,
-        light_index(x, target_y, z),
-        x,
-        target_y,
-        z,
-    ))
+    Some((position, light_index(x, target_y, z), x, target_y, z))
 }
 
 #[cfg(test)]
@@ -816,7 +806,12 @@ mod tests {
         };
         world.rebuild_lighting_with(properties);
         assert_eq!(
-            world.get_chunk(position).unwrap().lighting().block().get(light_index(9, 80, 8)),
+            world
+                .get_chunk(position)
+                .unwrap()
+                .lighting()
+                .block()
+                .get(light_index(9, 80, 8)),
             Some(14)
         );
 
