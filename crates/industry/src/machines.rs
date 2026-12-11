@@ -225,9 +225,10 @@ pub struct StorageDefinition {
 
 pub const STORAGE_DEFINITIONS: [StorageDefinition; 1] = [StorageDefinition {
     machine: MachineKind::CapacitorBank,
-    capacity: 2_400,
-    max_charge_per_tick: 24,
-    max_discharge_per_tick: 24,
+    // 2.4 kWh = 2,400 Wh * 72,000 watt-ticks per Wh at 20 Hz.
+    capacity: 172_800_000,
+    max_charge_per_tick: 2_400,
+    max_discharge_per_tick: 2_400,
 }];
 
 pub fn storage_definition(kind: MachineKind) -> Option<&'static StorageDefinition> {
@@ -661,9 +662,9 @@ mod tests {
         );
         assert!(generator_definition(MachineKind::OreCrusher).is_none());
         let storage = storage_definition(MachineKind::CapacitorBank).unwrap();
-        assert_eq!(storage.capacity, 2_400);
-        assert_eq!(storage.max_charge_per_tick, 24);
-        assert_eq!(storage.max_discharge_per_tick, 24);
+        assert_eq!(storage.capacity, 172_800_000);
+        assert_eq!(storage.max_charge_per_tick, 2_400);
+        assert_eq!(storage.max_discharge_per_tick, 2_400);
     }
 
     #[test]
