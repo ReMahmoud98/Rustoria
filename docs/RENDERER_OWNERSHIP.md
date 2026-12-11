@@ -435,3 +435,19 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - [x] The existing JNI result-array layouts and Java call sites are preserved; no Android shader/program policy or duplicate per-program symbol list was introduced.
 - [ ] Run formatting, workspace checks, Clippy, Rust tests, Android JVM/native ABI and JNI/ELF checks after the broader implementation batch. This code change has not yet been tested.
 - [ ] Actual GLES shader compilation/linking and visual output still require the opt-in emulator/device gate.
+
+## Target-outline GLES state restoration — 2026-12-11
+
+- The outline draw still consumes the existing Rust-built packed 24-vertex geometry and its established untextured atlas sentinel.
+- Rust now snapshots the active GLES depth comparison and line width before the outline pass, applies the Rust-owned LessOrEqual outline policy, and restores the exact prior values after the draw even when the draw reports a GLES error.
+- The outline upload/draw remains on the current EGL owner thread. The existing terrain draw cleanup disables the attribute arrays and unbinds the array buffer after the optional outline pass.
+- Invalid target coordinates continue to produce no outline; no Android-side outline geometry or rendering policy was added.
+- The GLES change has not yet been validated by a device/emulator draw.
+
+## Built-in item-browser navigation ownership — 2026-12-11
+
+- Rust ItemBrowserState now owns the normalized search query (96-character cap), category, page size (1–64), page offset, previous/next navigation, and last-page clamping.
+- JNI receives category changes and navigation intent rather than an Android-owned offset. The native session resolves the current page and emits the same stable META|total|offset|page_size and item-row records.
+- Android retains only the EditText as a platform text-input control and renders the rows returned by Rust. It no longer stores duplicate category, page-offset, or result-count state.
+- Recipe search, registry filtering, and item identity remain in the existing Rust content registry; this change does not add a plugin/mod content path.
+- The new navigation policy tests are committed but have not yet been run in CI.
