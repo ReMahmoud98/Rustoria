@@ -251,10 +251,10 @@ where
     // temporary frontier to one byte-index per voxel plus the membership map.
     let mut queue = VecDeque::with_capacity(LIGHT_CELL_COUNT.min(4096));
     let mut queued = vec![false; LIGHT_CELL_COUNT];
-    for index in 0..LIGHT_CELL_COUNT {
+    for (index, is_queued) in queued.iter_mut().enumerate() {
         if light.get(index).unwrap_or(0) > 0 {
             queue.push_back(index);
-            queued[index] = true;
+            *is_queued = true;
         }
     }
 
