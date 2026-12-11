@@ -2250,4 +2250,11 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [x] Add runtime tests for queue budget/requeue behavior and edit scheduling.
 - [ ] Implement actual incremental sky/block propagation, cross-chunk continuation, darkness removal, and revision-safe publication. Queue integration alone does not execute lighting.
 - [ ] Re-run the complete CI matrix and record the final result. Do not change protected industrial files to bypass formatting or validation.
-- Source commit: `21f0a5b`; formatting follow-up: `7501e38`; lifecycle tests: `ae3b14c`; queue-preservation correction: `bde2c27`.
+- Source commits: `21f0a5b` (runtime queue integration), `ae3b14c` (tests), `bde2c27` (preserve evicted work), `214757a` (type/test fixes), and `27df4b6` (deterministic queue-budget test). Formatting follow-ups: `7501e38`, `4b25a3c`.
+
+## Lighting queue integration validation snapshot — 2026-12-11
+
+- CI run [48818251565](https://github.com/ReMahmoud98/Rustoria/actions/runs/48818251565) on `214757acad35ad91116b0d64d6cf08cca738be9d`: formatting and workspace check passed; Android JVM/storage tests and ARMv7/x86_64 native ABI builds passed.
+- Clippy failed only on dead-code warnings in the protected `crates/engine/src/industry_runtime.rs` methods. That file belongs to the separate industrial workstream and was not changed here.
+- Rust unit tests were skipped by the workflow after the Clippy gate failed. No test-suite pass is claimed. The follow-up `27df4b6` makes the queue-budget runtime test deterministic and has its own CI run pending.
+- APK packaging remains skipped; no emulator/GLES visual acceptance or physical-device performance run is claimed.
