@@ -78,6 +78,8 @@ pub enum BlockRaycastError {
 pub struct WorldLightingReport {
     pub lit_sky_cells: usize,
     pub lit_block_cells: usize,
+    /// Number of chunks whose persisted lighting changed during this rebuild.
+    pub changed_chunks: usize,
     /// Number of chunk work passes performed across both light channels.
     pub processed_chunk_passes: usize,
 }
@@ -418,6 +420,7 @@ impl World {
         F: Fn(Block) -> LightBlockProperties + Copy,
     {
         let positions = self.chunk_positions();
+        let mut changed_positions = HashSet::new();
         for position in &positions {
             let block_properties: Vec<_> = self
                 .chunks
@@ -455,22 +458,33 @@ impl World {
                     let _ = lighting.block_mut().set(index, emission);
                 }
             }
-            self.chunks
+            if self
+                .chunks
                 .get_mut(position)
                 .expect("position snapshot contains only loaded chunks")
-                .replace_lighting(lighting);
+                .replace_lighting(lighting)
+            {
+                changed_positions.insert(*position);
+            }
         }
 
-        let sky_passes = self.propagate_world_light(true, properties);
-        let block_passes = self.propagate_world_light(false, properties);
+        let (sky_passes, sky_changed) = self.propagate_world_light(true, properties);
+        let (block_passes, block_changed) = self.propagate_world_light(false, properties);
+        changed_positions.extend(sky_changed);
+        changed_positions.extend(block_changed);
         WorldLightingReport {
             lit_sky_cells: self.count_lit_world_cells(true),
             lit_block_cells: self.count_lit_world_cells(false),
+            changed_chunks: changed_positions.len(),
             processed_chunk_passes: sky_passes.saturating_add(block_passes),
         }
     }
 
-    fn propagate_world_light<F>(&mut self, sky: bool, properties: F) -> usize
+    fn propagate_world_light<F>(
+        &mut self,
+        sky: bool,
+        properties: F,
+    ) -> (usize, HashSet<ChunkPosition>)
     where
         F: Fn(Block) -> LightBlockProperties + Copy,
     {
@@ -478,6 +492,7 @@ impl World {
         let mut pending: VecDeque<_> = initial_positions.iter().copied().collect();
         let mut scheduled: HashSet<_> = initial_positions.into_iter().collect();
         let mut processed_passes = 0usize;
+        let mut changed_positions = HashSet::new();
 
         while let Some(position) = pending.pop_front() {
             scheduled.remove(&position);
@@ -561,7 +576,9 @@ impl World {
                     let Some(target_chunk) = self.chunks.get_mut(&target_position) else {
                         continue;
                     };
-                    let _ = target_chunk.set_light_level(sky, target_index, candidate);
+                    if target_chunk.set_light_level(sky, target_index, candidate) {
+                        changed_positions.insert(target_position);
+                    }
 
                     if target_position == position {
                         if !queued[target_index] {
@@ -575,7 +592,7 @@ impl World {
             }
         }
 
-        processed_passes
+        (processed_passes, changed_positions)
     }
 
     fn count_lit_world_cells(&self, sky: bool) -> usize {
