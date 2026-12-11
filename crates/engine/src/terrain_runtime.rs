@@ -114,7 +114,7 @@ impl From<BlockEditError> for TerrainEditError {
 
 const MOBILE_MESH_WORKERS: usize = 2;
 const MOBILE_MESH_QUEUE_CAPACITY: usize = 8;
-const ESTIMATED_CHUNK_PAYLOAD_BYTES: usize = 128 * 1024;
+// One chunk reserves 128 KiB of u16 block data plus 64 KiB of packed sky/block light.\nconst ESTIMATED_CHUNK_PAYLOAD_BYTES: usize = 192 * 1024;
 const ESTIMATED_MESH_RESULT_BYTES: usize = 8 * 1024 * 1024;
 /// Maximum expanded XYZ/RGB mesh payload transferred for one chunk.
 pub const MAX_PACKED_MESH_BYTES_PER_CHUNK: usize =
@@ -652,7 +652,7 @@ impl TerrainRuntime {
     /// Reports CPU payload capacities and conservative worker estimates.
     /// Runtime scratch, allocator/map overhead, and GPU copies are excluded.
     pub fn memory_stats(&self) -> TerrainMemoryStats {
-        let chunk_payload_bytes = self.session.world().allocated_block_bytes();
+        let chunk_payload_bytes = self.session.world().allocated_chunk_payload_bytes();
         let mesh_payload_bytes = self.meshes.values().fold(0usize, |total, mesh| {
             total.saturating_add(mesh.allocated_bytes())
         });
@@ -1645,6 +1645,19 @@ mod tests {
                 + stats.particle_payload_bytes
                 + stats.worker_payload_bytes
         );
+    }
+
+    #[test]
+    fn memory_stats_include_packed_sky_and_block_light_channels() {
+        let mut runtime = TerrainRuntime::new(11, compact_config(), 0);
+        runtime
+            .session_mut()
+            .insert_chunk(rustoria_world::Chunk::new(ChunkPosition::default()))
+            .unwrap();
+
+        let stats = runtime.memory_stats();
+        assert_eq!(stats.chunk_payload_bytes, 192 * 1024);
+        assert_eq!(stats.loaded_chunks, 1);
     }
 
     #[test]
