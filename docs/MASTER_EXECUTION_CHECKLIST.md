@@ -2210,3 +2210,11 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [x] CI passed on `346c879405984f760f731f693b6b763a219bbdfb`: [run 48811480791](https://github.com/ReMahmoud98/Rustoria/actions/runs/48811480791). Rust format/check/Clippy/tests, Android JVM/storage tests, instrumentation-source compilation, ARMv7 and x86_64 native builds, and JNI/ELF verification all succeeded. APK packaging was skipped.
 - [ ] Build bounded deterministic candidate discovery using loaded chunk/surface/biome data; do not claim natural spawning is autonomous yet.
 - [ ] Implement automatic incremental lighting scheduling; the existing full rebuild remains explicit.
+
+
+## Mainline CI recovery — 2026-12-11
+
+- [x] Resolved workspace formatting failures across the newly added industry power, conveyor, and fluid modules and their exports.
+- [x] Resolved strict Clippy findings in industry code: keyed descending conveyor ordering, named fluid adjacency aliases, and integer ceiling division.
+- [x] Revalidated the complete current mainline matrix on `41cb82c2e97d3783c214e7b14d940c0188f96c06`: [CI run 48812646187](https://github.com/ReMahmoud98/Rustoria/actions/runs/48812646187) succeeded for format, workspace check, Clippy, Rust tests, Android JVM/storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF verification. APK packaging was skipped.
+- Current verified mainline HEAD at this checkpoint: `41cb82c2e97d3783c214e7b14d940c0188f96c06`.
