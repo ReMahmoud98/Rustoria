@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use crate::{
-    Block, Chunk, ChunkLighting, ChunkPosition, LightBlockProperties, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH,
-    LIGHT_CELL_COUNT, LIGHT_LEVEL_MAX,
+    Block, Chunk, ChunkLighting, ChunkPosition, LightBlockProperties, CHUNK_DEPTH, CHUNK_HEIGHT,
+    CHUNK_WIDTH, LIGHT_CELL_COUNT, LIGHT_LEVEL_MAX,
 };
 
 /// Result of attempting to edit a block in a loaded chunk.
@@ -721,7 +721,10 @@ mod tests {
         assert!(!world.get_chunk(position).unwrap().is_dirty());
 
         world.rebuild_lighting();
-        assert_eq!(world.get_chunk(position).unwrap().revision(), first_revision);
+        assert_eq!(
+            world.get_chunk(position).unwrap().revision(),
+            first_revision
+        );
         assert!(!world.get_chunk(position).unwrap().is_dirty());
     }
 
