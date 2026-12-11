@@ -163,6 +163,7 @@ impl IndustrialSimulation {
 
     /// Registers a single-block machine. Multiblock machines must use
     /// register_machine_with_structure so incomplete builds cannot operate.
+    #[cfg(test)]
     pub(crate) fn register_machine(
         &mut self,
         kind: MachineKind,
@@ -200,6 +201,7 @@ impl IndustrialSimulation {
         self.register_machine_unchecked_at(kind, Some(position))
     }
 
+    #[cfg(test)]
     fn register_machine_unchecked(
         &mut self,
         kind: MachineKind,
@@ -271,6 +273,7 @@ impl IndustrialSimulation {
             .ok_or(IndustrialError::UnknownMachine)
     }
 
+    #[cfg(test)]
     pub(crate) fn connect_machines_power(
         &mut self,
         a: MachineInstanceId,
@@ -322,6 +325,7 @@ impl IndustrialSimulation {
             .ok_or(IndustrialError::UnknownPowerPole)
     }
 
+    #[cfg(test)]
     pub(crate) fn connect_power_endpoints(
         &mut self,
         a: PowerEndpoint,
@@ -338,6 +342,7 @@ impl IndustrialSimulation {
         )
     }
 
+    #[cfg(test)]
     pub(crate) fn connect_power_endpoints_with_span(
         &mut self,
         a: PowerEndpoint,
@@ -411,6 +416,7 @@ impl IndustrialSimulation {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn connect_power_poles(
         &mut self,
         a: PowerPoleId,
@@ -432,6 +438,7 @@ impl IndustrialSimulation {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(crate) fn connect_machine_to_power_pole(
         &mut self,
         machine: MachineInstanceId,
