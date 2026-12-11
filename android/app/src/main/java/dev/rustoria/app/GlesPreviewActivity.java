@@ -152,7 +152,7 @@ public final class GlesPreviewActivity extends Activity {
         hotbarContainer = addHotbarControls(root, renderer);
         addInventoryPanel(root);
         addPausePanel(root);
-        addItemBrowserPanel(root);
+        addItemBrowserPanel(root, renderer);
         addVillagerPanel(root, renderer);
         addCrosshair(root);
         setContentView(root);
@@ -545,7 +545,7 @@ public final class GlesPreviewActivity extends Activity {
         pausePanel.setVisibility(View.GONE);
     }
 
-    private void addItemBrowserPanel(FrameLayout root) {
+    private void addItemBrowserPanel(FrameLayout root, TerrainRenderer target) {
         TextView open = new TextView(this);
         open.setText(NativeTerrainBridge.HUD_STATIC_LABELS[6]);
         open.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
@@ -1339,11 +1339,6 @@ public final class GlesPreviewActivity extends Activity {
 
         int craftingSelectionSlot() {
             return terrain == null ? -1 : terrain.craftingSelectionSlot();
-        }
-
-        boolean setItemBrowserOpen(boolean open) {
-            NativeTerrainBridge active = terrain;
-            return active != null && active.setItemBrowserOpen(open);
         }
 
         boolean setItemBrowserOpen(boolean open) {
