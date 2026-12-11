@@ -173,10 +173,12 @@ pub fn save_chunk<S: WorldStorage>(
         .write_atomic(WorldFile::Chunk(position), &bytes)
         .map_err(WorldPersistenceError::Storage)?;
 
-    if let Some(current) = world.get_chunk_mut(position) {
-        if saved_revision > 0 && current.is_dirty() {
-            let _ = current.mark_saved(saved_revision);
-        }
+    let should_acknowledge = saved_revision > 0
+        && world
+            .get_chunk(position)
+            .is_some_and(|current| current.is_dirty());
+    if should_acknowledge {
+        let _ = world.mark_chunk_saved(position, saved_revision);
     }
     Ok(())
 }
