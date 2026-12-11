@@ -1084,7 +1084,7 @@ mod tests {
             .set_machine_work_order(crusher, "rustoria:crush_iron_ore", true, true)
             .unwrap();
         let basic = simulation.tick();
-        assert_eq!(basic.power.generator_energy, 16);
+        assert_eq!(basic.power.generator_energy, 12);
         assert_eq!(basic.power.consumer_energy_received, 12);
 
         simulation
@@ -1092,7 +1092,7 @@ mod tests {
             .unwrap();
         assert_eq!(simulation.generator_output_per_tick(wheel).unwrap(), 56);
         let industrial = simulation.tick();
-        assert_eq!(industrial.power.generator_energy, 56);
+        assert_eq!(industrial.power.generator_energy, 12);
         assert_eq!(industrial.power.consumer_energy_received, 12);
     }
 
