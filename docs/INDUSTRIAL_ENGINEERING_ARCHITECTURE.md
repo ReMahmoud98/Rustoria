@@ -38,7 +38,7 @@ The new crates/industry package is the home for the industrial simulation core. 
 - Bounded node/wire counts, validated snapshots, and explicit tick accounting.
 - No wall-clock dependency, floating-point energy arithmetic, background threads, or per-frame work.
 
-The engine now owns an IndustrialSimulation alongside its authoritative native world session. It advances only by the gameplay controller's fixed-step tick delta; paused frames and render-frame frequency do not advance industrial work. Registered generators, storage units, consumers, fluid requests, machine work orders, and powered conveyor drives are coordinated by that owner. Machine outputs and conveyor arrivals are returned as bounded events for the existing gameplay inventory transaction to commit.
+The engine now owns an IndustrialSimulation alongside its authoritative native world session. It advances only by the gameplay controller's fixed-step tick delta; paused frames and render-frame frequency do not advance industrial work. Registered generators, storage units, consumers, fluid requests, machine work orders, powered conveyor drives, and water pumps gated by their allocated electricity are coordinated by that owner. Machine outputs and conveyor arrivals are returned as bounded events for the existing gameplay inventory transaction to commit.
 
 The power-grid snapshot is currently an in-memory validated transfer object. It is not yet wired into world save files; persistence requires a deliberate versioned world-content migration and is a later integration task. The native session currently initializes an empty industrial simulation on load, so machine/network persistence is explicitly not claimed by this batch.
 
