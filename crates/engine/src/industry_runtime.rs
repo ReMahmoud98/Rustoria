@@ -9,8 +9,8 @@ use rustoria_content_registry::ContentKey;
 use rustoria_industry::{
     generator_definition, machine_definition, machine_recipe, storage_definition, ConveyorBelt,
     ConveyorError, ConveyorStack, FluidKind, FluidNetwork, FluidNetworkError, FluidTankId,
-    MachineKind, MachineRuntime, MachineTickInput, PowerGrid, PowerGridError, PowerNodeId,
-    PowerTickReport, FluidTickReport, MAX_CONVEYOR_STACKS, MachineStatus,
+    FluidTickReport, MachineKind, MachineRuntime, MachineStatus, MachineTickInput, PowerGrid,
+    PowerGridError, PowerNodeId, PowerTickReport, MAX_CONVEYOR_STACKS,
 };
 
 pub const MAX_INDUSTRIAL_MACHINES: usize = 64;
@@ -127,8 +127,7 @@ impl IndustrialSimulation {
         let definition = machine_definition(kind);
         let power_node = match definition.role {
             rustoria_industry::MachineRole::Generator => {
-                let generator =
-                    generator_definition(kind).ok_or(IndustrialError::InvalidRecipe)?;
+                let generator = generator_definition(kind).ok_or(IndustrialError::InvalidRecipe)?;
                 Some(self.power.add_generator(generator.max_output_per_tick)?)
             }
             rustoria_industry::MachineRole::Storage => {
@@ -141,10 +140,10 @@ impl IndustrialSimulation {
                     true,
                 )?)
             }
-            _ if definition.power_demand_per_tick > 0 => Some(self.power.add_consumer(
-                definition.power_demand_per_tick,
-                definition.power_priority,
-            )?),
+            _ if definition.power_demand_per_tick > 0 => Some(
+                self.power
+                    .add_consumer(definition.power_demand_per_tick, definition.power_priority)?,
+            ),
             _ => None,
         };
         let id = MachineInstanceId(self.next_machine_id);
@@ -362,8 +361,7 @@ impl IndustrialSimulation {
                 true
             } else {
                 instance.power_node.is_some_and(|node| {
-                    self.power.delivered_to(node)
-                        >= u64::from(definition.power_demand_per_tick)
+                    self.power.delivered_to(node) >= u64::from(definition.power_demand_per_tick)
                 })
             };
             let report = instance.runtime.tick_recipe(
@@ -397,8 +395,9 @@ impl IndustrialSimulation {
                         machine_definition(MachineKind::ConveyorDrive).power_demand_per_tick,
                     )
             });
-            if !powered || self.pending_conveyor_outputs.len() + lane.belt.len()
-                > MAX_PENDING_CONVEYOR_OUTPUTS
+            if !powered
+                || self.pending_conveyor_outputs.len() + lane.belt.len()
+                    > MAX_PENDING_CONVEYOR_OUTPUTS
             {
                 continue;
             }
@@ -428,8 +427,12 @@ mod tests {
     #[test]
     fn water_wheel_powers_a_crusher_before_electric_processing() {
         let mut simulation = IndustrialSimulation::new();
-        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
-        let crusher = simulation.register_machine(MachineKind::OreCrusher).unwrap();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        let crusher = simulation
+            .register_machine(MachineKind::OreCrusher)
+            .unwrap();
         simulation
             .connect_machines_power(wheel, crusher, 100, 0)
             .unwrap();
@@ -440,7 +443,10 @@ mod tests {
         let report = simulation.tick();
         assert_eq!(report.power.consumer_energy_received, 12);
         assert_eq!(
-            simulation.machine_runtime(crusher).unwrap().progress_ticks(),
+            simulation
+                .machine_runtime(crusher)
+                .unwrap()
+                .progress_ticks(),
             1
         );
     }
@@ -448,8 +454,12 @@ mod tests {
     #[test]
     fn disconnected_power_pauses_machine_progress() {
         let mut simulation = IndustrialSimulation::new();
-        let _wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
-        let crusher = simulation.register_machine(MachineKind::OreCrusher).unwrap();
+        let _wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        let crusher = simulation
+            .register_machine(MachineKind::OreCrusher)
+            .unwrap();
         simulation
             .set_machine_work_order(crusher, "rustoria:crush_iron_ore", true, true)
             .unwrap();
@@ -461,7 +471,10 @@ mod tests {
             MachineStatus::WaitingForPower
         );
         assert_eq!(
-            simulation.machine_runtime(crusher).unwrap().progress_ticks(),
+            simulation
+                .machine_runtime(crusher)
+                .unwrap()
+                .progress_ticks(),
             0
         );
     }
@@ -469,18 +482,18 @@ mod tests {
     #[test]
     fn conveyor_drive_requires_power_and_hands_items_to_gameplay() {
         let mut simulation = IndustrialSimulation::new();
-        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
-        let drive = simulation.register_machine(MachineKind::ConveyorDrive).unwrap();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        let drive = simulation
+            .register_machine(MachineKind::ConveyorDrive)
+            .unwrap();
         simulation
             .connect_machines_power(wheel, drive, 100, 0)
             .unwrap();
         let lane = simulation.add_conveyor_lane(drive, 1_000, 4).unwrap();
         simulation
-            .enqueue_conveyor(
-                lane,
-                ContentKey::new("rustoria:iron_ingot").unwrap(),
-                3,
-            )
+            .enqueue_conveyor(lane, ContentKey::new("rustoria:iron_ingot").unwrap(), 3)
             .unwrap();
 
         let report = simulation.tick();
@@ -493,8 +506,12 @@ mod tests {
     #[test]
     fn completed_machine_output_waits_for_inventory_commit() {
         let mut simulation = IndustrialSimulation::new();
-        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
-        let press = simulation.register_machine(MachineKind::MetalPress).unwrap();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        let press = simulation
+            .register_machine(MachineKind::MetalPress)
+            .unwrap();
         simulation
             .connect_machines_power(wheel, press, 100, 0)
             .unwrap();
