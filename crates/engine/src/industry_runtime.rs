@@ -291,6 +291,16 @@ impl IndustrialSimulation {
         Ok(())
     }
 
+    /// Average generator output in physical watts (W).
+    pub fn generator_output_watts(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<rustoria_industry::PowerWatts, IndustrialError> {
+        self.generator_output_per_tick(machine)
+            .map(|watts| rustoria_industry::PowerWatts(u64::from(watts)))
+    }
+
+    /// Fixed-tick output budget; numerically equal to watts at 20 Hz.
     pub fn generator_output_per_tick(
         &self,
         machine: MachineInstanceId,
