@@ -59,21 +59,21 @@ pub struct MachineRecipeDefinition {
 }
 
 const CRUSH_IRON: [MachineIngredient; 1] = [MachineIngredient {
-        item_key: "rustoria:raw_iron",
-        count: 1,
-    }];
+    item_key: "rustoria:raw_iron",
+    count: 1,
+}];
 const CRUSH_COPPER: [MachineIngredient; 1] = [MachineIngredient {
-        item_key: "rustoria:raw_copper",
-        count: 1,
-    }];
+    item_key: "rustoria:raw_copper",
+    count: 1,
+}];
 const CRUSH_GOLD: [MachineIngredient; 1] = [MachineIngredient {
-        item_key: "rustoria:raw_gold",
-        count: 1,
-    }];
+    item_key: "rustoria:raw_gold",
+    count: 1,
+}];
 const COKE_INPUT: [MachineIngredient; 1] = [MachineIngredient {
-        item_key: "rustoria:raw_coal",
-        count: 1,
-    }];
+    item_key: "rustoria:raw_coal",
+    count: 1,
+}];
 const IRON_SMELT: [MachineIngredient; 2] = [
     MachineIngredient {
         item_key: "rustoria:crushed_iron_ore",
