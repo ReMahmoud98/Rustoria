@@ -81,6 +81,7 @@ pub struct PowerGrid {
     nodes: BTreeMap<PowerNodeId, PowerNodeKind>,
     wires: BTreeMap<(PowerNodeId, PowerNodeId), PowerWire>,
     next_node_id: u32,
+    last_delivered: BTreeMap<PowerNodeId, u64>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -264,6 +265,11 @@ impl PowerGrid {
         self.wires.len()
     }
 
+    /// Amount delivered to a consumer during the most recent fixed simulation tick.
+    pub fn delivered_to(&self, id: PowerNodeId) -> u64 {
+        self.last_delivered.get(&id).copied().unwrap_or(0)
+    }
+
     pub fn snapshot(&self) -> PowerGridSnapshot {
         PowerGridSnapshot {
             nodes: self
@@ -333,6 +339,7 @@ impl PowerGrid {
     /// Advances one fixed industrial simulation tick. Rendering frequency does
     /// not affect production, dispatch, storage, or consumer priority.
     pub fn tick(&mut self) -> PowerTickReport {
+        self.last_delivered.clear();
         let mut sources = Vec::new();
         let mut consumers = Vec::new();
         let mut batteries = Vec::new();
@@ -384,6 +391,7 @@ impl PowerGrid {
         for (_, consumer_id, demand) in consumers {
             report.active_consumers = report.active_consumers.saturating_add(1);
             let mut remaining_demand = demand;
+            let mut consumer_received = 0_u64;
             let mut candidates = Vec::new();
             for source in &sources {
                 if source_remaining.get(&source.id).copied().unwrap_or(0) == 0 {
@@ -414,6 +422,7 @@ impl PowerGrid {
                 remaining_demand = remaining_demand.saturating_sub(delivered);
                 report.consumer_energy_received =
                     report.consumer_energy_received.saturating_add(delivered);
+                consumer_received = consumer_received.saturating_add(delivered);
                 report.wire_energy_lost = report
                     .wire_energy_lost
                     .saturating_add(send.saturating_sub(delivered));
@@ -432,6 +441,7 @@ impl PowerGrid {
                     None => {}
                 }
             }
+            self.last_delivered.insert(consumer_id, consumer_received);
             if remaining_demand > 0 {
                 report.unmet_consumer_demand = report
                     .unmet_consumer_demand
@@ -698,6 +708,8 @@ mod tests {
         assert_eq!(report.consumer_energy_received, 100);
         assert_eq!(report.unmet_consumer_demand, 60);
         assert_eq!(report.overloaded_consumers, 1);
+        assert_eq!(grid.delivered_to(high), 80);
+        assert_eq!(grid.delivered_to(low), 20);
         assert_eq!(
             grid.node(high).unwrap().kind,
             PowerNodeKind::Consumer {

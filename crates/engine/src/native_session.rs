@@ -6,6 +6,7 @@
 
 use std::collections::{HashMap, VecDeque};
 
+use crate::industry_runtime::IndustrialSimulation;
 use rustoria_content_registry::entities::SpawnGroup;
 use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS};
 use rustoria_content_registry::villages::{
@@ -116,6 +117,7 @@ pub struct NativeTerrainSession {
     active_structure_region: Option<(i64, i64)>,
     active_structure_plan: Option<StructurePlacement>,
     natural_spawn_chunk_cursor: usize,
+    industrial: IndustrialSimulation,
 }
 
 /// Immutable gameplay snapshot captured on the native owner thread and committed by a worker.
@@ -303,6 +305,7 @@ impl NativeTerrainSession {
             active_structure_region: None,
             active_structure_plan: None,
             natural_spawn_chunk_cursor: 0,
+            industrial: IndustrialSimulation::new(),
         }
     }
 
@@ -1222,6 +1225,9 @@ impl NativeTerrainSession {
         );
         if report.world_input_enabled && report.simulation_advanced {
             let simulated_ticks = report.tick_number.saturating_sub(self.last_gameplay_tick);
+            for _ in 0..simulated_ticks {
+                self.industrial.tick();
+            }
             let simulated_seconds =
                 simulated_ticks as f32 * rustoria_gameplay::SIMULATION_STEP_SECONDS;
             let _ = self
@@ -1252,6 +1258,16 @@ impl NativeTerrainSession {
         self.last_gameplay_tick = report.tick_number;
         self.last_gameplay_hotbar = report.selected_hotbar;
         report
+    }
+
+    /// Read-only access to the Rust-owned industrial simulation.
+    pub fn industrial(&self) -> &IndustrialSimulation {
+        &self.industrial
+    }
+
+    /// Controlled access to industrial machines, power, fluids, and conveyors.
+    pub fn industrial_mut(&mut self) -> &mut IndustrialSimulation {
+        &mut self.industrial
     }
 
     /// Maps raw Android pointer samples into normalized gameplay movement/look/jump intent.

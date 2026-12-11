@@ -1,0 +1,516 @@
+//! Fixed-tick owner for Rustoria's built-in industrial simulation.
+//!
+//! Power, fluids, machines, and conveyor lanes are coordinated here. Player
+//! inventory commits remain owned by the existing gameplay/content systems.
+
+use std::collections::BTreeMap;
+
+use rustoria_content_registry::ContentKey;
+use rustoria_industry::{
+    generator_definition, machine_definition, machine_recipe, storage_definition, ConveyorBelt,
+    ConveyorError, ConveyorStack, FluidKind, FluidNetwork, FluidNetworkError, FluidTankId,
+    MachineKind, MachineRuntime, MachineTickInput, PowerGrid, PowerGridError, PowerNodeId,
+    PowerTickReport, FluidTickReport, MAX_CONVEYOR_STACKS, MachineStatus,
+};
+
+pub const MAX_INDUSTRIAL_MACHINES: usize = 64;
+pub const MAX_CONVEYOR_LANES: usize = 16;
+pub const MAX_PENDING_CONVEYOR_OUTPUTS: usize = MAX_CONVEYOR_LANES * MAX_CONVEYOR_STACKS;
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct MachineInstanceId(pub u32);
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct ConveyorLaneId(pub u32);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum IndustrialError {
+    MachineLimitReached,
+    ConveyorLimitReached,
+    UnknownMachine,
+    UnknownConveyor,
+    InvalidRecipe,
+    MachineHasNoPowerPort,
+    MachineIsNotConveyorDrive,
+    Power(PowerGridError),
+    Fluid(FluidNetworkError),
+    Conveyor(ConveyorError),
+}
+
+impl From<PowerGridError> for IndustrialError {
+    fn from(error: PowerGridError) -> Self {
+        Self::Power(error)
+    }
+}
+
+impl From<FluidNetworkError> for IndustrialError {
+    fn from(error: FluidNetworkError) -> Self {
+        Self::Fluid(error)
+    }
+}
+
+impl From<ConveyorError> for IndustrialError {
+    fn from(error: ConveyorError) -> Self {
+        Self::Conveyor(error)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MachineWorkOrder {
+    pub recipe_key: &'static str,
+    pub has_required_inputs: bool,
+    pub has_output_space: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MachineCompletion {
+    pub machine: MachineInstanceId,
+    pub recipe_key: &'static str,
+    pub output_item: &'static str,
+    pub output_count: u16,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ConveyorOutput {
+    pub lane: ConveyorLaneId,
+    pub stack: ConveyorStack,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct IndustrialTickReport {
+    pub tick: u64,
+    pub power: PowerTickReport,
+    pub fluids: FluidTickReport,
+    pub completed_machine_batches: u16,
+    pub conveyor_outputs_this_tick: u16,
+}
+
+#[derive(Clone, Debug)]
+struct MachineInstance {
+    runtime: MachineRuntime,
+    power_node: Option<PowerNodeId>,
+    work_order: Option<MachineWorkOrder>,
+}
+
+#[derive(Clone, Debug)]
+struct ConveyorLane {
+    drive: MachineInstanceId,
+    belt: ConveyorBelt,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct IndustrialSimulation {
+    power: PowerGrid,
+    fluids: FluidNetwork,
+    machines: BTreeMap<MachineInstanceId, MachineInstance>,
+    conveyors: BTreeMap<ConveyorLaneId, ConveyorLane>,
+    pending_machine_completions: Vec<MachineCompletion>,
+    pending_conveyor_outputs: Vec<ConveyorOutput>,
+    next_machine_id: u32,
+    next_conveyor_id: u32,
+    tick: u64,
+}
+
+impl IndustrialSimulation {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Registers a machine and its matching generator, battery, or consumer node.
+    pub fn register_machine(
+        &mut self,
+        kind: MachineKind,
+    ) -> Result<MachineInstanceId, IndustrialError> {
+        if self.machines.len() >= MAX_INDUSTRIAL_MACHINES {
+            return Err(IndustrialError::MachineLimitReached);
+        }
+        let definition = machine_definition(kind);
+        let power_node = match definition.role {
+            rustoria_industry::MachineRole::Generator => {
+                let generator =
+                    generator_definition(kind).ok_or(IndustrialError::InvalidRecipe)?;
+                Some(self.power.add_generator(generator.max_output_per_tick)?)
+            }
+            rustoria_industry::MachineRole::Storage => {
+                let storage = storage_definition(kind).ok_or(IndustrialError::InvalidRecipe)?;
+                Some(self.power.add_battery(
+                    storage.capacity,
+                    0,
+                    storage.max_charge_per_tick,
+                    storage.max_discharge_per_tick,
+                    true,
+                )?)
+            }
+            _ if definition.power_demand_per_tick > 0 => Some(self.power.add_consumer(
+                definition.power_demand_per_tick,
+                definition.power_priority,
+            )?),
+            _ => None,
+        };
+        let id = MachineInstanceId(self.next_machine_id);
+        self.next_machine_id = self.next_machine_id.saturating_add(1);
+        self.machines.insert(
+            id,
+            MachineInstance {
+                runtime: MachineRuntime::new(kind),
+                power_node,
+                work_order: None,
+            },
+        );
+        Ok(id)
+    }
+
+    pub fn machine_power_node(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<Option<PowerNodeId>, IndustrialError> {
+        self.machines
+            .get(&machine)
+            .map(|instance| instance.power_node)
+            .ok_or(IndustrialError::UnknownMachine)
+    }
+
+    pub fn connect_machines_power(
+        &mut self,
+        a: MachineInstanceId,
+        b: MachineInstanceId,
+        capacity_per_tick: u32,
+        loss_permille: u16,
+    ) -> Result<(), IndustrialError> {
+        let a = self
+            .machine_power_node(a)?
+            .ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        let b = self
+            .machine_power_node(b)?
+            .ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        self.power.connect(a, b, capacity_per_tick, loss_permille)?;
+        Ok(())
+    }
+
+    pub fn power_grid(&self) -> &PowerGrid {
+        &self.power
+    }
+
+    pub fn power_grid_mut(&mut self) -> &mut PowerGrid {
+        &mut self.power
+    }
+
+    pub fn set_machine_work_order(
+        &mut self,
+        machine: MachineInstanceId,
+        recipe_key: &'static str,
+        has_required_inputs: bool,
+        has_output_space: bool,
+    ) -> Result<(), IndustrialError> {
+        let instance = self
+            .machines
+            .get_mut(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        let recipe = machine_recipe(recipe_key).ok_or(IndustrialError::InvalidRecipe)?;
+        if recipe.machine != instance.runtime.kind()
+            || instance.runtime.status() == MachineStatus::OutputReady
+            || instance
+                .work_order
+                .is_some_and(|current| current.recipe_key != recipe_key)
+                && instance.runtime.progress_ticks() > 0
+        {
+            return Err(IndustrialError::InvalidRecipe);
+        }
+        instance.work_order = Some(MachineWorkOrder {
+            recipe_key,
+            has_required_inputs,
+            has_output_space,
+        });
+        Ok(())
+    }
+
+    pub fn update_machine_inventory_state(
+        &mut self,
+        machine: MachineInstanceId,
+        has_required_inputs: bool,
+        has_output_space: bool,
+    ) -> Result<(), IndustrialError> {
+        let instance = self
+            .machines
+            .get_mut(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        let order = instance
+            .work_order
+            .as_mut()
+            .ok_or(IndustrialError::InvalidRecipe)?;
+        order.has_required_inputs = has_required_inputs;
+        order.has_output_space = has_output_space;
+        Ok(())
+    }
+
+    pub fn machine_runtime(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<&MachineRuntime, IndustrialError> {
+        self.machines
+            .get(&machine)
+            .map(|instance| &instance.runtime)
+            .ok_or(IndustrialError::UnknownMachine)
+    }
+
+    /// Confirms that the gameplay inventory has committed a completed output.
+    pub fn acknowledge_machine_output(
+        &mut self,
+        machine: MachineInstanceId,
+    ) -> Result<bool, IndustrialError> {
+        let instance = self
+            .machines
+            .get_mut(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        Ok(instance.runtime.acknowledge_output())
+    }
+
+    pub fn fluid_network(&self) -> &FluidNetwork {
+        &self.fluids
+    }
+
+    pub fn fluid_network_mut(&mut self) -> &mut FluidNetwork {
+        &mut self.fluids
+    }
+
+    pub fn add_fluid_tank(
+        &mut self,
+        capacity_mb: u32,
+        fluid: Option<FluidKind>,
+        amount_mb: u32,
+        max_in_per_tick_mb: u32,
+        max_out_per_tick_mb: u32,
+    ) -> Result<FluidTankId, IndustrialError> {
+        Ok(self.fluids.add_tank(
+            capacity_mb,
+            fluid,
+            amount_mb,
+            max_in_per_tick_mb,
+            max_out_per_tick_mb,
+        )?)
+    }
+
+    pub fn add_conveyor_lane(
+        &mut self,
+        drive: MachineInstanceId,
+        speed_milli_per_tick: u16,
+        max_stacks: u8,
+    ) -> Result<ConveyorLaneId, IndustrialError> {
+        if self.conveyors.len() >= MAX_CONVEYOR_LANES {
+            return Err(IndustrialError::ConveyorLimitReached);
+        }
+        let drive_instance = self
+            .machines
+            .get(&drive)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        if drive_instance.runtime.kind() != MachineKind::ConveyorDrive
+            || drive_instance.power_node.is_none()
+        {
+            return Err(IndustrialError::MachineIsNotConveyorDrive);
+        }
+        let belt = ConveyorBelt::new(speed_milli_per_tick, max_stacks)?;
+        let id = ConveyorLaneId(self.next_conveyor_id);
+        self.next_conveyor_id = self.next_conveyor_id.saturating_add(1);
+        self.conveyors.insert(id, ConveyorLane { drive, belt });
+        Ok(id)
+    }
+
+    pub fn enqueue_conveyor(
+        &mut self,
+        lane: ConveyorLaneId,
+        item: ContentKey,
+        count: u16,
+    ) -> Result<(), IndustrialError> {
+        let lane = self
+            .conveyors
+            .get_mut(&lane)
+            .ok_or(IndustrialError::UnknownConveyor)?;
+        lane.belt.enqueue(item, count)?;
+        Ok(())
+    }
+
+    pub fn drain_machine_completions(&mut self) -> Vec<MachineCompletion> {
+        std::mem::take(&mut self.pending_machine_completions)
+    }
+
+    pub fn drain_conveyor_outputs(&mut self) -> Vec<ConveyorOutput> {
+        std::mem::take(&mut self.pending_conveyor_outputs)
+    }
+
+    pub fn tick_number(&self) -> u64 {
+        self.tick
+    }
+
+    /// Advances all industrial systems once. Called only from the authoritative
+    /// gameplay fixed-step clock, never from render-frame frequency.
+    pub fn tick(&mut self) -> IndustrialTickReport {
+        self.tick = self.tick.saturating_add(1);
+        let power_report = self.power.tick();
+        let fluid_report = self.fluids.tick();
+        let mut completed_machine_batches = 0_u16;
+
+        for (machine_id, instance) in &mut self.machines {
+            let Some(order) = instance.work_order else {
+                continue;
+            };
+            let Some(recipe) = machine_recipe(order.recipe_key) else {
+                instance.work_order = None;
+                continue;
+            };
+            let definition = machine_definition(instance.runtime.kind());
+            let has_power = if definition.power_demand_per_tick == 0 {
+                true
+            } else {
+                instance.power_node.is_some_and(|node| {
+                    self.power.delivered_to(node)
+                        >= u64::from(definition.power_demand_per_tick)
+                })
+            };
+            let report = instance.runtime.tick_recipe(
+                recipe,
+                MachineTickInput {
+                    has_required_inputs: order.has_required_inputs,
+                    has_output_space: order.has_output_space,
+                    has_power,
+                },
+            );
+            if report.batch_completed {
+                self.pending_machine_completions.push(MachineCompletion {
+                    machine: *machine_id,
+                    recipe_key: recipe.key,
+                    output_item: recipe.output_item,
+                    output_count: recipe.output_count,
+                });
+                instance.work_order = None;
+                completed_machine_batches = completed_machine_batches.saturating_add(1);
+            }
+        }
+
+        let mut conveyor_outputs_this_tick = 0_u16;
+        for (lane_id, lane) in &mut self.conveyors {
+            let Some(drive) = self.machines.get(&lane.drive) else {
+                continue;
+            };
+            let powered = drive.power_node.is_some_and(|node| {
+                self.power.delivered_to(node)
+                    >= u64::from(
+                        machine_definition(MachineKind::ConveyorDrive).power_demand_per_tick,
+                    )
+            });
+            if !powered || self.pending_conveyor_outputs.len() + lane.belt.len()
+                > MAX_PENDING_CONVEYOR_OUTPUTS
+            {
+                continue;
+            }
+            for stack in lane.belt.tick() {
+                self.pending_conveyor_outputs.push(ConveyorOutput {
+                    lane: *lane_id,
+                    stack,
+                });
+                conveyor_outputs_this_tick = conveyor_outputs_this_tick.saturating_add(1);
+            }
+        }
+
+        IndustrialTickReport {
+            tick: self.tick,
+            power: power_report,
+            fluids: fluid_report,
+            completed_machine_batches,
+            conveyor_outputs_this_tick,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn water_wheel_powers_a_crusher_before_electric_processing() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let crusher = simulation.register_machine(MachineKind::OreCrusher).unwrap();
+        simulation
+            .connect_machines_power(wheel, crusher, 100, 0)
+            .unwrap();
+        simulation
+            .set_machine_work_order(crusher, "rustoria:crush_iron_ore", true, true)
+            .unwrap();
+
+        let report = simulation.tick();
+        assert_eq!(report.power.consumer_energy_received, 12);
+        assert_eq!(
+            simulation.machine_runtime(crusher).unwrap().progress_ticks(),
+            1
+        );
+    }
+
+    #[test]
+    fn disconnected_power_pauses_machine_progress() {
+        let mut simulation = IndustrialSimulation::new();
+        let _wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let crusher = simulation.register_machine(MachineKind::OreCrusher).unwrap();
+        simulation
+            .set_machine_work_order(crusher, "rustoria:crush_iron_ore", true, true)
+            .unwrap();
+
+        let report = simulation.tick();
+        assert_eq!(report.power.consumer_energy_received, 0);
+        assert_eq!(
+            simulation.machine_runtime(crusher).unwrap().status(),
+            MachineStatus::WaitingForPower
+        );
+        assert_eq!(
+            simulation.machine_runtime(crusher).unwrap().progress_ticks(),
+            0
+        );
+    }
+
+    #[test]
+    fn conveyor_drive_requires_power_and_hands_items_to_gameplay() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let drive = simulation.register_machine(MachineKind::ConveyorDrive).unwrap();
+        simulation
+            .connect_machines_power(wheel, drive, 100, 0)
+            .unwrap();
+        let lane = simulation.add_conveyor_lane(drive, 1_000, 4).unwrap();
+        simulation
+            .enqueue_conveyor(
+                lane,
+                ContentKey::new("rustoria:iron_ingot").unwrap(),
+                3,
+            )
+            .unwrap();
+
+        let report = simulation.tick();
+        assert_eq!(report.conveyor_outputs_this_tick, 1);
+        let output = simulation.drain_conveyor_outputs();
+        assert_eq!(output.len(), 1);
+        assert_eq!(output[0].stack.count, 3);
+    }
+
+    #[test]
+    fn completed_machine_output_waits_for_inventory_commit() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let press = simulation.register_machine(MachineKind::MetalPress).unwrap();
+        simulation
+            .connect_machines_power(wheel, press, 100, 0)
+            .unwrap();
+        simulation
+            .set_machine_work_order(press, "rustoria:press_steel_plate", true, true)
+            .unwrap();
+
+        let mut completed = false;
+        for _ in 0..60 {
+            completed |= simulation.tick().completed_machine_batches > 0;
+        }
+        assert!(completed);
+        let completions = simulation.drain_machine_completions();
+        assert_eq!(completions.len(), 1);
+        assert_eq!(completions[0].output_item, "rustoria:steel_plate");
+        assert_eq!(completions[0].output_count, 2);
+        assert!(simulation.acknowledge_machine_output(press).unwrap());
+    }
+}

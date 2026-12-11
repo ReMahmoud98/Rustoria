@@ -38,7 +38,9 @@ The new crates/industry package is the home for the industrial simulation core. 
 - Bounded node/wire counts, validated snapshots, and explicit tick accounting.
 - No wall-clock dependency, floating-point energy arithmetic, background threads, or per-frame work.
 
-The power-grid snapshot is currently an in-memory validated transfer object. It is not yet wired into world save files; persistence requires a deliberate versioned world-content migration and is a later integration task.
+The engine now owns an IndustrialSimulation alongside its authoritative native world session. It advances only by the gameplay controller's fixed-step tick delta; paused frames and render-frame frequency do not advance industrial work. Registered generators, storage units, consumers, fluid requests, machine work orders, and powered conveyor drives are coordinated by that owner. Machine outputs and conveyor arrivals are returned as bounded events for the existing gameplay inventory transaction to commit.
+
+The power-grid snapshot is currently an in-memory validated transfer object. It is not yet wired into world save files; persistence requires a deliberate versioned world-content migration and is a later integration task. The native session currently initializes an empty industrial simulation on load, so machine/network persistence is explicitly not claimed by this batch.
 
 The initial fluid network and conveyor-lane primitives are also present. Fluid tanks preserve fluid identity, enforce capacity and shared per-tick input/output/pipe flow limits, reject incompatible-fluid mixing, and resolve requests by priority with deterministic routing. Conveyor lanes use stable content keys, bounded stack counts, fixed-point positions, and spacing-aware movement; completed stacks are handed back to the caller for an inventory transaction.
 
