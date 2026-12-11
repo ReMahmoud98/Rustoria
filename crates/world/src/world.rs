@@ -73,6 +73,22 @@ pub enum BlockRaycastError {
     InvalidMaximumDistance,
 }
 
+/// Authoritative light sample at a loaded world-space voxel.
+///
+/// Samples are available only after the owning chunk has completed a lighting
+/// rebuild; callers must not mistake uninitialized preview lighting for darkness.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct WorldLightSample {
+    pub sky: u8,
+    pub block: u8,
+}
+
+impl WorldLightSample {
+    pub const fn combined(self) -> u8 {
+        if self.sky > self.block { self.sky } else { self.block }
+    }
+}
+
 /// Summary of one complete lighting rebuild over the currently loaded chunks.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct WorldLightingReport {
@@ -127,6 +143,26 @@ impl World {
 
     pub fn get_chunk_mut(&mut self, position: ChunkPosition) -> Option<&mut Chunk> {
         self.chunks.get_mut(&position)
+    }
+
+    /// Reads persisted sky/block light at world coordinates.
+    /// Returns None for unloaded chunks, out-of-range Y, or chunks whose light
+    /// has not yet been authoritatively rebuilt.
+    pub fn light_at_world(&self, x: i32, y: usize, z: i32) -> Option<WorldLightSample> {
+        if y >= CHUNK_HEIGHT {
+            return None;
+        }
+        let position = ChunkPosition::from_block(x, z);
+        let chunk = self.chunks.get(&position)?;
+        if !chunk.lighting_is_valid() {
+            return None;
+        }
+        let (local_x, local_z) = ChunkPosition::local_block(x, z);
+        let index = light_index(local_x, y, local_z);
+        Some(WorldLightSample {
+            sky: chunk.lighting().sky().get(index)?,
+            block: chunk.lighting().block().get(index)?,
+        })
     }
 
     pub fn remove_chunk(&mut self, position: ChunkPosition) -> Option<Chunk> {
