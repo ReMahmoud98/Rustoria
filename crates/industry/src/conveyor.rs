@@ -72,7 +72,7 @@ impl ConveyorBelt {
     /// output. The caller commits them to the destination inventory.
     pub fn tick(&mut self) -> Vec<ConveyorStack> {
         self.stacks
-            .sort_by(|a, b| b.position_milli.cmp(&a.position_milli));
+            .sort_by_key(|stack| std::cmp::Reverse(stack.position_milli));
         let mut completed = Vec::new();
         let mut remaining = Vec::with_capacity(self.stacks.len());
         let mut previous_position = CONVEYOR_END_POSITION;
