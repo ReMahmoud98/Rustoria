@@ -1,0 +1,135 @@
+# Rustoria execution plan — 2026-12-11
+
+Repository: `ReMahmoud98/Rustoria`  
+Only permitted branch: `main`  
+Reconciled source baseline: `8ec5b6afb124162e0f587a238e652a6b780ba210`  
+Latest mainline documentation head at reconciliation: `111886d5b6f780cfaa55c4fe005684225c8f9322`
+
+This plan is the active forward worklist. It supersedes stale historical status statements where later entries in the master checklist document completed work. It does not treat an API, source file, or host test as proof of Android visual/runtime acceptance.
+
+## 1. Verified baseline — preserve and extend
+
+The following systems already exist and must not be rebuilt:
+
+- Rust workspace: `world`, `gameplay`, `content-registry`, `renderer`, and `engine`.
+- Chunk/world generation, versioned terrain algorithms through v8, biome/ore/water generation, chunk streaming, bounded generation/mesh worker pools, and resident-chunk memory limits.
+- Generation-scoped world/player persistence, manifest-last commits, legacy import, checksummed chunk codecs, atomic replacement/recovery, storage policy, bounded generation cleanup, and Android SAF primitive adapter.
+- Stable namespaced content keys, built-in block/item/recipe/tool/drop registries, atlas/material metadata, item browser data, and stable inventory/player payloads.
+- GPU residency accounting, reservation/replacement/retirement, LRU eviction, bounded draw planning, frustum culling, 10-byte packed terrain/outline vertices, camera math, and Rust-owned GLES execution.
+- Rust-owned terrain/dropped-item/villager shader sources and program contracts, target-outline geometry and depth/line policy, HUD palette/typography/layout/labels, inventory/crafting/pause state, and touch gesture/action policy.
+- Villager/entity/session foundations, deterministic structure/village planning and stamping, projectile manager/input foundation, and bounded natural-spawn scheduling integrated into fixed simulation ticks.
+- Packed sky/block-light storage is part of Chunk and both legacy-numeric and stable-key chunk persistence. World-level light propagation crosses loaded chunk boundaries, resolves base-game opacity/emission from the registry, tracks revisions, and is exposed through WorldSession/TerrainRuntime.
+
+Do not create a parallel manager, registry, UI contract, GPU budget, save path, or JNI bridge where an existing owner already exists.
+
+## 2. Validation snapshot
+
+- Latest code-bearing lighting integration: `8ec5b6afb124162e0f587a238e652a6b780ba210`.
+- Code CI: [48782589744](https://github.com/ReMahmoud98/Rustoria/actions/runs/48782589744) — success. Rust formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, ARMv7/x86_64 native builds, and JNI/ELF checks passed.
+- Latest main HEAD during reconciliation: `111886d5b6f780cfaa55c4fe005684225c8f9322`.
+- Latest HEAD CI: [48782840855](https://github.com/ReMahmoud98/Rustoria/actions/runs/48782840855) — success. Rust test job, Android JVM tests, and ARMv7/x86_64 native ABI/JNI checks passed.
+- APK packaging was skipped. No connected emulator GLES execution, visual acceptance, or physical-device performance run is claimed.
+
+## 3. Next implementation batches
+
+### Batch 1 — Make lighting authoritative in rendered terrain
+
+Status: partially implemented foundation; renderer sampling and automatic bounded scheduling remain open.
+
+- [ ] Define and persist an explicit per-chunk lighting-validity state. New/uninitialized chunks must retain the current neutral/full-bright preview behavior; valid dark chunks must render dark. Do not infer validity from all-zero light bytes.
+- [ ] Version both numeric and stable-key chunk codecs together for the validity state. Preserve all existing v1/v2/v3 numeric and v1/v2 stable decoding behavior; old records without light data migrate as uninitialized.
+- [ ] Extend the existing 10-byte mesh vertex contract without changing its stride: carry per-face light brightness in the existing color channel used for atlas vertices.
+- [ ] Make greedy-face merging compare both block/material identity and light value so faces with different illumination are never merged into one constant-brightness quad.
+- [ ] Update the existing Rust terrain fragment shader to multiply atlas RGB by the supplied brightness while preserving alpha cutout and the untextured sentinel path.
+- [ ] When the explicit TerrainRuntime lighting rebuild changes chunk revisions, enqueue affected chunks for bounded remeshing and protect unsaved lighting revisions from eviction.
+- [ ] Add regression tests for full sky, block-light falloff, darkness, face splits at light boundaries, unchanged rebuilds, atlas UV preservation, and unchanged packed stride.
+- [ ] Add a bounded incremental dirty-light scheduler for chunk insertion and block edits. It must cap chunk passes/voxel work per tick, coalesce repeated edits, invalidate loaded neighbors at boundaries, and never run a whole-world rebuild on the render thread.
+- [ ] Keep full rebuild as an explicit maintenance/recovery operation until incremental scheduling is proven equivalent.
+
+Acceptance: valid lighting affects terrain visuals through the existing Rust mesh/shader path; old saves remain readable; no per-frame unbounded work; GPU budgets and 10-byte vertex ABI remain unchanged.
+
+### Batch 2 — Connect lighting to natural spawning and finish creature simulation
+
+- [ ] Extend the existing EntityManager natural-spawn pass to use authoritative sky/block light, including cave/underground conditions.
+- [ ] Add aquatic spawn candidates only where loaded water volume, biome, depth, player distance, and population budgets all qualify.
+- [ ] Keep deterministic candidate hashing, resident-chunk-only sampling, the fixed-tick cadence, attempt caps, same-species spacing, and the global entity cap.
+- [ ] Add per-region fairness so frequently visited chunks do not starve other eligible loaded chunks.
+- [ ] Audit every registered archetype for spawn conditions, movement medium, navigation, target selection, damage, cooldowns, retaliation, drops, despawn, and save/restore.
+- [ ] Complete missing special/boss behavior and hostile-vs-hostile/villager target rules in the existing AI/session owners.
+- [ ] Add tests for torch-lit caves, unlit caves, chunk-edge light changes, aquatic candidates, unloaded chunks, pause/resume, deterministic order, caps, and save/reload.
+
+Acceptance: natural spawning uses persisted authoritative world lighting and remains deterministic, bounded, and duplicate-safe.
+
+### Batch 3 — Complete projectile and combat loop
+
+- [ ] Complete block/player/creature/villager projectile collision and deterministic impact reporting.
+- [ ] Add archetype-specific projectile geometry instead of the generic dropped-item cube.
+- [ ] Add bounded impact particles, sound events, cooldowns, and resource limits.
+- [ ] Connect hostile ranged attacks to the existing fixed-step AI and projectile managers.
+- [ ] Verify ammunition consumption, owner immunity, impact idempotency, chunk unload/reload, and projectile persistence.
+
+Acceptance: player and creature ranged combat run through the normal Rust simulation/input path with atomic inventory and save behavior.
+
+### Batch 4 — World generation, fluids, structures, and content depth
+
+- [ ] Preserve every shipped terrain algorithm version; new generation behavior requires a new explicit version.
+- [ ] Expand deterministic caves/underground regions and ore depth bands using negative-coordinate-safe, chunk-order-independent ownership.
+- [ ] Implement flowing fluids with bounded per-tick work, source/flow state, cross-chunk queues, and versioned persistence.
+- [ ] Add buckets and fluid interactions only with complete registry, inventory, crafting, and save integration.
+- [ ] Expand existing structure/village planners with interiors, farms, landmarks, loot containers, and retry-safe chunk stamping.
+- [ ] Add built-in blocks/items/tools/recipes through stable namespaced IDs; never reorder frozen IDs or replace existing registries.
+- [ ] Add deterministic boundary, obstruction, retry, region-transition, and save/reload tests.
+
+Acceptance: generation remains deterministic across chunk order and reload, does not overwrite player edits, and respects streaming/edit budgets.
+
+### Batch 5 — Finish HUD, inventory, crafting, menus, and touch
+
+- [ ] Audit all remaining Android view constants, action enablement, selection/focus/drag behavior, and strings against the existing Rust presentation contract.
+- [ ] Add any missing declarative Rust descriptors for settings, world creation, recovery, and villager actions without duplicating current HUD contracts.
+- [ ] Complete inventory/crafting drag-drop and recipe-book/item-browser visible interaction wiring.
+- [ ] Add aspect-ratio, screen-inset, density, accessibility, and touch-target layout variants in Rust; Java may perform dp-to-pixel conversion and create native Views.
+- [ ] Add multi-touch, pointer cancellation, drag/drop, orientation, pause-during-save, and crafting atomicity instrumentation.
+
+Acceptance: Android forwards platform events and renders Rust-described state; it does not decide game/UI policy.
+
+### Batch 6 — Finish Android launcher and world lifecycle
+
+- [ ] Replace the diagnostic-first home screen with create/list/open/resume-last-played/rename/delete/recover flows.
+- [ ] Keep catalogue sorting, world-ID policy, creation defaults, last-played policy, and error classification in Rust.
+- [ ] Keep SAF grants, document enumeration, ContentResolver operations, Activity lifecycle, EGL context ownership, native Views, and MotionEvent collection in the minimal Android adapter.
+- [ ] Add bounded progress/cancellation and explicit loading/error/recovery states.
+- [ ] Connect selected worlds to one authoritative Rust session; do not create parallel render-only or save-only copies.
+- [ ] Add first-run, revoked-grant, storage-full, corrupt-manifest, interrupted-write, provider-failure, and process-restart coverage.
+
+Acceptance: a player can create, enter, save, close, reopen, resume, rename, delete, and recover a world through the actual Android application.
+
+### Batch 7 — Save compatibility and long-session reliability
+
+- [ ] Expand end-to-end snapshots to entities, villagers, quests, projectiles, structures, world time/rules, inventory, and player state.
+- [ ] Require a versioned codec, checksum/bounds, migration, and rollback/fail-closed behavior for every persisted field.
+- [ ] Exercise process death at every atomic publication stage; preserve the last known-good generation.
+- [ ] Add bounded dirty-state coalescing and save scheduling for paused gameplay mutations.
+- [ ] Verify storage quotas and provider failures without deleting the last readable generation.
+
+Acceptance: repeated save/reopen and interrupted saves preserve a coherent world without silent data loss or unbounded queues.
+
+### Batch 8 — Performance and release acceptance
+
+- [ ] Keep APK packaging and connected emulator instrumentation as explicit opt-in release gates.
+- [ ] Verify install/launch, JNI load, world create/open/save/reopen, touch, pause/resume, EGL context loss, shader compile/link, and GLES output.
+- [ ] Measure frame time, process PSS, GPU residency, streaming queue depth, save latency, thermal throttling, and long-session stability.
+- [ ] Run physical constrained ARMv7 hardware and x86_64 emulator acceptance; record device, Android version, ABI, commit, metrics, and failures.
+- [ ] Tune only measured bottlenecks while preserving allocation, upload, and per-frame work bounds.
+- [ ] Publish a truthful supported-device matrix.
+
+Acceptance: release claims are backed by APK/emulator/device evidence on a recorded commit, not cross-compilation alone.
+
+## 4. Batch cadence and branch safety
+
+- Work only on `main`; do not create, switch to, or update any other branch.
+- Before each source batch, inspect current HEAD, pending CI, relevant Rust/Java adapters, save codecs, and ownership docs.
+- Implement a coherent group of related changes and regression tests before running the full matrix. Do not run the full matrix after every small edit.
+- At the end of each batch, run formatting, workspace check, Clippy with warnings denied, all Rust tests, Android JVM/instrumentation-source checks, ARMv7/x86_64 native builds, and JNI/ELF export checks.
+- Run opt-in APK/emulator tests only at meaningful Android/GLES/storage integration boundaries.
+- Update this plan and the master checklist with exact commit SHA, test commands/results, CI run URL, and skipped device gates.
+- Never mark a task complete because a file or API exists; completion requires authoritative Rust ownership, real integration, regression coverage, and the relevant validation gate.
