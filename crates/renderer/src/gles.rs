@@ -577,8 +577,10 @@ unsafe fn draw_target_outline(
         let draw_ok = glGetError() == GL_NO_ERROR;
 
         // Restore state even when the outline draw itself reports an error.
-        glLineWidth(previous_line_width);
-        glDepthFunc(previous_depth_function as u32);
+        if crate::target_outline::TARGET_OUTLINE_RESTORE_DEPTH_STATE {
+            glLineWidth(previous_line_width);
+            glDepthFunc(previous_depth_function as u32);
+        }
         let restore_ok = glGetError() == GL_NO_ERROR;
         draw_ok && restore_ok
     }
