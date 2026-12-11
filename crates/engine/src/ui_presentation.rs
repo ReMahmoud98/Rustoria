@@ -169,11 +169,20 @@ pub struct ItemBrowserState {
     category: u8,
     offset: usize,
     page_size: usize,
+    open: bool,
 }
 
 impl ItemBrowserState {
     pub const MAX_QUERY_CHARS: usize = 96;
     pub const MAX_PAGE_SIZE: usize = 64;
+
+    pub fn set_open(&mut self, open: bool) {
+        self.open = open;
+    }
+
+    pub const fn is_open(&self) -> bool {
+        self.open
+    }
 
     /// Applies UI intent and clamps the current page against the latest result count.
     /// Category -1 preserves the current category; -2 navigation resets to page zero.
@@ -631,6 +640,16 @@ mod tests {
         assert_eq!(page_size, ItemBrowserState::MAX_PAGE_SIZE);
         let (_, _, next_offset, _) = state.update(&normalized, None, 1, usize::MAX, usize::MAX);
         assert_eq!(next_offset, ItemBrowserState::MAX_PAGE_SIZE);
+    }
+
+    #[test]
+    fn item_browser_open_state_is_owned_by_rust_and_defaults_closed() {
+        let mut state = ItemBrowserState::default();
+        assert!(!state.is_open());
+        state.set_open(true);
+        assert!(state.is_open());
+        state.set_open(false);
+        assert!(!state.is_open());
     }
 
     #[test]
