@@ -6,6 +6,11 @@ pub const MAX_FLUID_TANKS: usize = 256;
 pub const MAX_FLUID_PIPES: usize = 512;
 pub const MAX_FLUID_REQUESTS_PER_TICK: usize = 256;
 
+/// Bounded adjacency index shared by the deterministic fluid traversal.
+type FluidEdge = (FluidTankId, FluidTankId);
+type FluidNeighbor = (FluidTankId, FluidEdge);
+type FluidAdjacency = BTreeMap<FluidTankId, Vec<FluidNeighbor>>;
+
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum FluidKind {
     Water,
@@ -294,7 +299,7 @@ impl FluidNetwork {
         report
     }
 
-    fn adjacency(&self) -> BTreeMap<FluidTankId, Vec<(FluidTankId, (FluidTankId, FluidTankId))>> {
+    fn adjacency(&self) -> FluidAdjacency {
         let mut adjacency: BTreeMap<_, Vec<_>> =
             self.tanks.keys().map(|id| (*id, Vec::new())).collect();
         for (key, pipe) in &self.pipes {
@@ -322,7 +327,7 @@ fn ordered_pair(a: FluidTankId, b: FluidTankId) -> (FluidTankId, FluidTankId) {
 fn find_path(
     start: FluidTankId,
     goal: FluidTankId,
-    adjacency: &BTreeMap<FluidTankId, Vec<(FluidTankId, (FluidTankId, FluidTankId))>>,
+    adjacency: &FluidAdjacency,
 ) -> Option<Vec<(FluidTankId, FluidTankId)>> {
     let mut queue = VecDeque::new();
     let mut paths = BTreeMap::new();
