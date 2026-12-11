@@ -1440,16 +1440,24 @@ mod tests {
             .set_block(3, 90, 3, Block::GOLD_ORE)
             .expect("chunk remains loaded");
         let revision = world.get_chunk(position).unwrap().revision();
+        let properties = |block: Block| {
+            if block == Block::GOLD_ORE {
+                LightBlockProperties::new(15, 15)
+            } else if block.is_air() {
+                LightBlockProperties::AIR
+            } else {
+                LightBlockProperties::OPAQUE
+            }
+        };
 
-        let first = world.step_incremental_lighting(1, LightBlockProperties::for_builtin_block);
+        let first = world.step_incremental_lighting(1, properties);
         assert_eq!(first.processed_units, 1);
         assert!(!first.complete);
         assert!(world.mark_chunk_saved(position, revision));
 
         let mut completed = false;
         for _ in 0..256 {
-            let report =
-                world.step_incremental_lighting(8_192, LightBlockProperties::for_builtin_block);
+            let report = world.step_incremental_lighting(8_192, properties);
             assert!(!report.stale);
             if report.complete {
                 completed = true;
