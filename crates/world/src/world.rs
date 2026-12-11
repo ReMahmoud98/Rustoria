@@ -1180,6 +1180,30 @@ mod tests {
     }
 
     #[test]
+    fn authoritative_world_light_sampling_respects_validity_and_negative_coordinates() {
+        let position = ChunkPosition { x: -1, z: 0 };
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(position));
+
+        assert_eq!(world.light_at_world(-1, 100, 0), None);
+        assert_eq!(world.light_at_world(-17, 100, 0), None);
+        assert_eq!(world.light_at_world(-1, CHUNK_HEIGHT, 0), None);
+
+        world.rebuild_lighting();
+        let sample = world.light_at_world(-1, 100, 0).unwrap();
+        assert_eq!(sample.sky, LIGHT_LEVEL_MAX);
+        assert_eq!(sample.block, 0);
+        assert_eq!(sample.combined(), LIGHT_LEVEL_MAX);
+
+        world.set_block(-1, 100, 0, Block::STONE).unwrap();
+        assert_eq!(world.light_at_world(-1, 100, 0), None);
+        world.rebuild_lighting();
+        let dark = world.light_at_world(-1, 100, 0).unwrap();
+        assert_eq!(dark.sky, 0);
+        assert_eq!(dark.combined(), 0);
+    }
+
+    #[test]
     fn raycast_finds_first_solid_voxel_and_previous_air_cell() {
         let mut world = World::new();
         let mut chunk = Chunk::new(ChunkPosition::default());
