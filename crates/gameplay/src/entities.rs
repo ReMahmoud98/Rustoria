@@ -436,6 +436,30 @@ pub struct NaturalSpawnCandidate {
     pub chunk_loaded: bool,
 }
 
+impl NaturalSpawnCandidate {
+    /// Replaces caller-provided light/residency hints with an authoritative
+    /// sample from the currently loaded world. Unloaded or not-yet-lit chunks
+    /// are ineligible instead of being treated as bright or dark by guesswork.
+    pub fn refresh_light_from_world(&mut self, world: &World) {
+        if !valid_position(self.position) {
+            self.light_level = 0;
+            self.chunk_loaded = false;
+            return;
+        }
+
+        let x = self.position.x.floor() as i32;
+        let y = self.position.y.floor() as usize;
+        let z = self.position.z.floor() as i32;
+        if let Some(sample) = world.light_at_world(x, y, z) {
+            self.light_level = sample.combined();
+            self.chunk_loaded = true;
+        } else {
+            self.light_level = 0;
+            self.chunk_loaded = false;
+        }
+    }
+}
+
 /// Work performed by one bounded natural-spawn candidate batch.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct NaturalSpawnBatchReport {
@@ -1715,6 +1739,38 @@ mod tests {
 
     fn player() -> PlayerState {
         PlayerState::spawn(Vec3::new(8.0, 1.0, 8.0))
+    }
+
+    #[test]
+    fn natural_spawn_candidate_uses_only_authoritative_world_light() {
+        let key = ContentKey::new("rustoria:cow").unwrap();
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(ChunkPosition::default()));
+        let mut candidate = NaturalSpawnCandidate {
+            key,
+            position: Vec3::new(8.0, 100.0, 8.0),
+            light_level: 15,
+            chunk_loaded: true,
+        };
+
+        candidate.refresh_light_from_world(&world);
+        assert_eq!(candidate.light_level, 0);
+        assert!(!candidate.chunk_loaded);
+
+        world.rebuild_lighting();
+        candidate.refresh_light_from_world(&world);
+        assert_eq!(candidate.light_level, 15);
+        assert!(candidate.chunk_loaded);
+
+        world.set_block(8, 100, 8, Block::STONE).unwrap();
+        candidate.refresh_light_from_world(&world);
+        assert_eq!(candidate.light_level, 0);
+        assert!(!candidate.chunk_loaded);
+
+        world.rebuild_lighting();
+        candidate.refresh_light_from_world(&world);
+        assert_eq!(candidate.light_level, 0);
+        assert!(candidate.chunk_loaded);
     }
 
     #[test]
