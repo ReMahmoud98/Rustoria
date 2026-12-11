@@ -121,11 +121,11 @@ mod tests {
     fn conveyor_moves_stacks_in_order_and_emits_at_output() {
         let mut belt = ConveyorBelt::new(500, 4).unwrap();
         belt.enqueue(key("iron_ingot"), 4).unwrap();
-        for _ in 0..2 {
-            assert!(belt.tick().is_empty());
-        }
-        assert_eq!(belt.len(), 0);
-        // A 500-unit belt completes its first stack on the second tick.
+        assert!(belt.tick().is_empty());
+        let completed = belt.tick();
+        assert_eq!(completed.len(), 1);
+        assert_eq!(completed[0].count, 4);
+        assert!(belt.is_empty());
     }
 
     #[test]
