@@ -2104,3 +2104,15 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] The first integrated CI attempt caught rustfmt differences; those formatting changes were applied.
 - [x] The next Clippy attempt identified an obsolete private constructor left unused after introducing the lighting-aware decoder; removed the obsolete constructor.
 - [ ] Full CI must be rechecked on the post-fix mainline head. Earlier failures were formatting/dead-code gates, not successful validation of the final integrated head.
+
+ 
+## Lighting solver increment — bounded per-chunk propagation (2026-12-11)
+
+- [x] Added LightBlockProperties as a compact caller-supplied opacity/emission contract; values are clamped to the 4-bit light range.
+- [x] Added deterministic per-chunk block-light rebuilding from emission sources, including attenuation and opaque-cell blocking.
+- [x] Added direct top-down sky-light rebuilding with partial-opacity attenuation, followed by bounded six-neighbor diffusion.
+- [x] Kept the flood-fill frontier bounded to at most one queued entry per voxel at a time; the solver does not allocate or retain world-sized state.
+- [x] Added regression tests for emission propagation, opaque obstruction with around-wall diffusion, stale-light removal, partial-opacity skylight, and chunk-edge bounds.
+- [ ] This increment is a reusable chunk-local solver only. World-wide scheduling, cross-chunk edge exchange/invalidation, built-in block opacity/emission registry data, renderer sampling, and spawn integration remain open.
+- [ ] Full CI for the new solver commits is pending; the previously recorded green run validates the preceding storage/codec checkpoint only.
+- Current mainline source commit before documentation updates: f85dad890576a68d6762c5dd08bd464f44e6b2f0.
