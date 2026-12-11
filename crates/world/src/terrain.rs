@@ -1396,7 +1396,12 @@ mod tests {
             SEVENTH_TERRAIN_ALGORITHM_VERSION,
         )
         .unwrap();
-        let v8 = TerrainGenerator::new(0x5255_5354_4F52_4941);
+        let v8 = TerrainGenerator::with_config_and_version(
+            0x5255_5354_4F52_4941,
+            TerrainConfig::default(),
+            EIGHTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
         let mut found_water = false;
         let mut found_shore = false;
         for chunk_z in -4..=4 {
@@ -1443,7 +1448,12 @@ mod tests {
 
     #[test]
     fn terrain_v8_water_is_stable_across_negative_chunk_boundaries() {
-        let generator = TerrainGenerator::new(0xA11C_E5EA_2026);
+        let generator = TerrainGenerator::with_config_and_version(
+            0xA11C_E5EA_2026,
+            TerrainConfig::default(),
+            EIGHTH_TERRAIN_ALGORITHM_VERSION,
+        )
+        .unwrap();
         let west = generator
             .generate_chunk(ChunkPosition { x: -1, z: 0 })
             .unwrap();
