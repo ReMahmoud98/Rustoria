@@ -18,6 +18,7 @@ The built-in industrial feature is planned as cooperating Rust systems:
 2. Machines: typed machine definitions, multiblock validation, work progress, input/output inventories, heat/fuel and operating states.
 3. Logistics: item conveyors, splitters, filters, buffers, and bounded item movement.
 4. Fluids: tanks, pipes, pumps, valves, pressure/flow limits, and bounded transfer.
+5. Transport: powered conveyor drives, bounded belt lanes, stable item identities, and inventory handoff.
 5. Resources: ore processing, alloys, steel, coke, treated materials, and optional oil/petroleum progression.
 6. Presentation: machine state, network diagnostics, wire overlays, gauges, sound and animation contracts.
 7. Persistence: versioned stable-key machine/network records integrated into the existing world snapshot protocol.
@@ -38,6 +39,8 @@ The new crates/industry package is the home for the industrial simulation core. 
 - No wall-clock dependency, floating-point energy arithmetic, background threads, or per-frame work.
 
 The power-grid snapshot is currently an in-memory validated transfer object. It is not yet wired into world save files; persistence requires a deliberate versioned world-content migration and is a later integration task.
+
+The initial fluid network and conveyor-lane primitives are also present. Fluid tanks preserve fluid identity, enforce capacity and shared per-tick input/output/pipe flow limits, reject incompatible-fluid mixing, and resolve requests by priority with deterministic routing. Conveyor lanes use stable content keys, bounded stack counts, fixed-point positions, and spacing-aware movement; completed stacks are handed back to the caller for an inventory transaction.
 
 The first compiled machine catalogue is also present: ore crusher, metal press, alloy smelter, coke kiln, steel furnace, water pump, wind rotor, water wheel, capacitor bank, and conveyor drive. Processor runtimes use fixed ticks and pause without consuming progress when inputs, output capacity, or required electricity are unavailable. Thermal coke processing is intentionally not electricity-dependent. The runtime signals a completed batch and waits for the existing gameplay inventory transaction to commit its output; it does not create a second inventory system.
 
@@ -62,8 +65,9 @@ The first compiled machine catalogue is also present: ore crusher, metal press, 
 - Keep all machine recipes in the current content registry and all inventory transactions in the current gameplay owner.
 
 ### Batch 3 — Industrial transport and fluids
-- Implement bounded conveyor movement, deterministic item routing, filters/splitters, and inventory endpoint adapters.
-- Implement tank/pipe/pump/valve flow with capacity, direction, pressure head, and leak-free deterministic transfers.
+- [x] Implement bounded conveyor-lane movement with deterministic stack spacing and inventory handoff.
+- [x] Implement typed fluid tanks and pipe-network transfer with capacity, direction-independent routing, shared flow budgets, and fluid-identity safety.
+- Implement powered pumps, pressure head, valves, filters/splitters, and inventory endpoint adapters.
 - Define cross-chunk topology boundaries without loading unloaded chunks.
 
 ### Batch 4 — World and renderer integration
