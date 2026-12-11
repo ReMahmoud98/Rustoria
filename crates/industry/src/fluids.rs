@@ -21,6 +21,17 @@ pub enum FluidKind {
     Diesel,
 }
 
+/// Allowed direction for flow through a pipe or manually operated valve.
+/// Forward and Reverse are relative to the pipe's canonical (lower-ID) `a`
+/// endpoint and canonical (higher-ID) `b` endpoint.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum FluidFlowDirection {
+    #[default]
+    Bidirectional,
+    Forward,
+    Reverse,
+}
+
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct FluidTankId(pub u32);
 
@@ -40,6 +51,7 @@ pub struct FluidPipe {
     pub b: FluidTankId,
     pub capacity_per_tick_mb: u32,
     pub enabled: bool,
+    pub flow_direction: FluidFlowDirection,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -144,6 +156,7 @@ impl FluidNetwork {
                 b: key.1,
                 capacity_per_tick_mb,
                 enabled: true,
+                flow_direction: FluidFlowDirection::Bidirectional,
             },
         );
         Ok(())
@@ -159,6 +172,21 @@ impl FluidNetwork {
             .get_mut(&ordered_pair(a, b))
             .ok_or(FluidNetworkError::InvalidPipe)?
             .enabled = enabled;
+        Ok(())
+    }
+
+    /// Sets a pipe's valve direction. Direction is relative to the canonical
+    /// endpoint order, so the same setting is stable regardless of call order.
+    pub fn set_pipe_flow_direction(
+        &mut self,
+        a: FluidTankId,
+        b: FluidTankId,
+        direction: FluidFlowDirection,
+    ) -> Result<(), FluidNetworkError> {
+        self.pipes
+            .get_mut(&ordered_pair(a, b))
+            .ok_or(FluidNetworkError::InvalidPipe)?
+            .flow_direction = direction;
         Ok(())
     }
 
@@ -306,8 +334,18 @@ impl FluidNetwork {
             if !pipe.enabled {
                 continue;
             }
-            adjacency.entry(key.0).or_default().push((key.1, *key));
-            adjacency.entry(key.1).or_default().push((key.0, *key));
+            match pipe.flow_direction {
+                FluidFlowDirection::Bidirectional => {
+                    adjacency.entry(key.0).or_default().push((key.1, *key));
+                    adjacency.entry(key.1).or_default().push((key.0, *key));
+                }
+                FluidFlowDirection::Forward => {
+                    adjacency.entry(key.0).or_default().push((key.1, *key));
+                }
+                FluidFlowDirection::Reverse => {
+                    adjacency.entry(key.1).or_default().push((key.0, *key));
+                }
+            }
         }
         for neighbors in adjacency.values_mut() {
             neighbors.sort_by_key(|neighbor| neighbor.0);
@@ -428,6 +466,34 @@ mod tests {
         assert_eq!(report.transferred_mb, 0);
         assert_eq!(report.blocked_requests, 1);
         assert_eq!(network.pipe_count(), 1);
+    }
+
+    #[test]
+    fn valve_direction_blocks_reverse_flow_and_can_be_reversed() {
+        let mut network = FluidNetwork::new();
+        let low_id = network
+            .add_tank(500, Some(FluidKind::Water), 300, 300, 300)
+            .unwrap();
+        let high_id = network.add_tank(500, None, 0, 300, 300).unwrap();
+        network.connect(high_id, low_id, 200).unwrap();
+        network
+            .set_pipe_flow_direction(high_id, low_id, FluidFlowDirection::Forward)
+            .unwrap();
+
+        // The canonical lower-ID endpoint is low_id, so Forward permits
+        // low_id -> high_id even though connect() was called in reverse order.
+        network.request_transfer(high_id, low_id, 100, 1).unwrap();
+        let blocked = network.tick();
+        assert_eq!(blocked.transferred_mb, 0);
+        assert_eq!(blocked.blocked_requests, 1);
+
+        network
+            .set_pipe_flow_direction(high_id, low_id, FluidFlowDirection::Reverse)
+            .unwrap();
+        network.request_transfer(high_id, low_id, 100, 1).unwrap();
+        let flowing = network.tick();
+        assert_eq!(flowing.transferred_mb, 100);
+        assert_eq!(network.tank(high_id).unwrap().amount_mb, 100);
     }
 
     #[test]
