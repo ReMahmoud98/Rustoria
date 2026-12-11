@@ -2114,5 +2114,7 @@ A failed or skipped gate must remain explicitly marked as failed or unverified. 
 - [x] Kept the flood-fill frontier bounded to at most one queued entry per voxel at a time; the solver does not allocate or retain world-sized state.
 - [x] Added regression tests for emission propagation, opaque obstruction with around-wall diffusion, stale-light removal, partial-opacity skylight, and chunk-edge bounds.
 - [ ] This increment is a reusable chunk-local solver only. World-wide scheduling, cross-chunk edge exchange/invalidation, built-in block opacity/emission registry data, renderer sampling, and spawn integration remain open.
-- [ ] Full CI for the new solver commits is pending; the previously recorded green run validates the preceding storage/codec checkpoint only.
-- Current mainline source commit before documentation updates: f85dad890576a68d6762c5dd08bd464f44e6b2f0.
+- [x] Full CI run [48779925542](https://github.com/ReMahmoud98/Rustoria/actions/runs/48779925542) passed on source commit cb8afd611854b13b974418a18940f37b86edd655: formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, ARMv7 and x86_64 native builds, and JNI/ELF checks all succeeded.
+- [x] The first CI attempts caught formatting-only differences and one Clippy range-loop warning; each was corrected before the green run.
+- [ ] APK packaging/smoke test was skipped. No emulator GLES or physical-device acceptance is claimed.
+- Source commit validated by that run: cb8afd611854b13b974418a18940f37b86edd655.
