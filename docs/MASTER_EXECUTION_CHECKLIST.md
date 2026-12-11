@@ -2192,3 +2192,11 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [x] Full CI [48806260877](https://github.com/ReMahmoud98/Rustoria/actions/runs/48806260877) passed on source commit e82f3c51af00692df4dfc500d6cd1cb333010a68: Rust formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, ARMv7/x86_64 native builds, and JNI/ELF checks.
 - [ ] APK packaging, live GLES shader compilation/visual acceptance, and physical-device performance remain unverified.
 
+
+
+## Authoritative light sampling API — 2026-12-11
+
+- Added a read-only world/session API for querying valid sky and block light at world-space voxel coordinates. Invalid/uninitialized lighting, unloaded chunks, and out-of-range Y return no sample; negative chunk coordinates are covered.
+- Regression coverage verifies sample values and that block edits invalidate samples until lighting is rebuilt.
+- Incremental dirty-light scheduling remains open; this API is a safe seam for subsequent natural-spawn and cave-condition integration, not a claim that spawning now consumes world light.
+- Code commits: `ac1416d`, `f22b1f4`, `8decada`, `6b1928b`. CI run for final code commit: [48808243268](https://github.com/ReMahmoud98/Rustoria/actions/runs/48808243268), pending at this checkpoint.
