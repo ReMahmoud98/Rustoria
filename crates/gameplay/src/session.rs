@@ -919,6 +919,22 @@ impl GameSession {
         )
     }
 
+    /// Engine integration path: refreshes light and loaded-chunk state from
+    /// the authoritative streamed world before evaluating each bounded spawn
+    /// candidate. Caller-supplied light hints are never trusted on this path.
+    pub fn try_spawn_registered_natural_batch_in_world(
+        &mut self,
+        registry: &EntityRegistry,
+        candidates: &mut [NaturalSpawnCandidate],
+        world: &World,
+        attempt_budget: usize,
+    ) -> Result<NaturalSpawnBatchReport, EntitySpawnError> {
+        for candidate in candidates.iter_mut().take(attempt_budget) {
+            candidate.refresh_light_from_world(world);
+        }
+        self.try_spawn_registered_natural_batch(registry, candidates, attempt_budget)
+    }
+
     pub fn try_spawn_natural_entity(
         &mut self,
         kind: EntityKind,
