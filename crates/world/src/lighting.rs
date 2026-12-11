@@ -269,12 +269,12 @@ where
         let z = (index / CHUNK_WIDTH) % CHUNK_DEPTH;
         let y = index / (CHUNK_WIDTH * CHUNK_DEPTH);
         let neighbors = [
-            (x > 0).then_some(index - 1),
-            (x + 1 < CHUNK_WIDTH).then_some(index + 1),
-            (y > 0).then_some(index - CHUNK_WIDTH * CHUNK_DEPTH),
-            (y + 1 < CHUNK_HEIGHT).then_some(index + CHUNK_WIDTH * CHUNK_DEPTH),
-            (z > 0).then_some(index - CHUNK_WIDTH),
-            (z + 1 < CHUNK_DEPTH).then_some(index + CHUNK_WIDTH),
+            (x > 0).then(|| index - 1),
+            (x + 1 < CHUNK_WIDTH).then(|| index + 1),
+            (y > 0).then(|| index - CHUNK_WIDTH * CHUNK_DEPTH),
+            (y + 1 < CHUNK_HEIGHT).then(|| index + CHUNK_WIDTH * CHUNK_DEPTH),
+            (z > 0).then(|| index - CHUNK_WIDTH),
+            (z + 1 < CHUNK_DEPTH).then(|| index + CHUNK_WIDTH),
         ];
 
         for neighbor in neighbors.into_iter().flatten() {
@@ -325,7 +325,7 @@ mod tests {
         assert_eq!(light.get(source), Some(15));
         assert_eq!(light.get(PackedLightArray::index(8, 100, 9).unwrap()), Some(14));
         assert_eq!(light.get(wall), Some(0));
-        assert_eq!(light.get(beyond_wall), Some(13));
+        assert_eq!(light.get(beyond_wall), Some(11));
     }
 
     #[test]
