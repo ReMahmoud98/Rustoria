@@ -225,5 +225,7 @@ The shader/program interface, target-outline policy, HUD policy, and touch polic
 - [x] The propagation queue tracks membership so each voxel has at most one live queue entry; temporary state is bounded by one chunk.
 - [x] Added regression tests covering source propagation, occlusion, stale-light clearing, partial-opacity skylight, and chunk-edge bounds.
 - [ ] Not yet connected to world-level scheduling or cross-chunk boundary exchange. No built-in block emission/opacity catalogue, renderer sampling, underground spawning, or gameplay-authoritative light is claimed.
-- [ ] New solver commits require a fresh full CI run; the green CI run recorded above applies to the preceding storage/codec commit only.
-- Source checkpoint before these documentation edits: f85dad890576a68d6762c5dd08bd464f44e6b2f0.
+- [x] Full CI run [48779925542](https://github.com/ReMahmoud98/Rustoria/actions/runs/48779925542) passed on source commit cb8afd611854b13b974418a18940f37b86edd655: formatting, workspace check, Clippy, Rust tests, Android JVM/storage tests, ARMv7/x86_64 native builds, and JNI/ELF checks succeeded.
+- [x] Earlier formatting and Clippy findings were corrected and the final source checkpoint passed all enabled checks.
+- [ ] APK packaging/smoke test was skipped; no GLES emulator or physical-device validation is claimed.
+- Source commit validated by that run: cb8afd611854b13b974418a18940f37b86edd655.
