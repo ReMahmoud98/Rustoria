@@ -108,6 +108,7 @@ pub struct PowerGrid {
     wires: BTreeMap<(PowerNodeId, PowerNodeId), PowerWire>,
     next_node_id: u32,
     last_delivered: BTreeMap<PowerNodeId, u64>,
+    last_generated: BTreeMap<PowerNodeId, u64>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -301,6 +302,11 @@ impl PowerGrid {
         self.last_delivered.get(&id).copied().unwrap_or(0)
     }
 
+    /// Energy supplied by one generator during the most recent fixed tick.
+    pub fn generated_by(&self, id: PowerNodeId) -> u64 {
+        self.last_generated.get(&id).copied().unwrap_or(0)
+    }
+
     pub fn snapshot(&self) -> PowerGridSnapshot {
         PowerGridSnapshot {
             nodes: self
@@ -371,6 +377,7 @@ impl PowerGrid {
     /// not affect production, dispatch, storage, or consumer priority.
     pub fn tick(&mut self) -> PowerTickReport {
         self.last_delivered.clear();
+        self.last_generated.clear();
         let adjacency = self.adjacency();
         let mut sources = Vec::new();
         let mut consumers = Vec::new();
@@ -465,7 +472,9 @@ impl PowerGrid {
                     .map(|source| source.kind)
                 {
                     Some(SourceKind::Generator) => {
-                        report.generator_energy = report.generator_energy.saturating_add(send)
+                        report.generator_energy = report.generator_energy.saturating_add(send);
+                        let generated = self.last_generated.entry(source_id).or_default();
+                        *generated = generated.saturating_add(send);
                     }
                     Some(SourceKind::Battery) => {
                         report.battery_energy_discharged =
@@ -534,6 +543,8 @@ impl PowerGrid {
                 room = room.saturating_sub(delivered);
                 charged = charged.saturating_add(delivered);
                 report.generator_energy = report.generator_energy.saturating_add(send);
+                let generated = self.last_generated.entry(source_id).or_default();
+                *generated = generated.saturating_add(send);
                 report.wire_energy_lost = report
                     .wire_energy_lost
                     .saturating_add(send.saturating_sub(delivered));
@@ -733,6 +744,32 @@ mod tests {
         assert_eq!(report.generator_energy, 80);
         assert_eq!(report.consumer_energy_received, 80);
         assert_eq!(report.unmet_consumer_demand, 0);
+    }
+
+    #[test]
+    fn per_generator_meter_tracks_consumer_dispatch_and_battery_charging() {
+        let mut grid = PowerGrid::new();
+        let first = grid.add_generator(40).unwrap();
+        let second = grid.add_generator(60).unwrap();
+        let consumer = grid.add_consumer(70, 1).unwrap();
+        let battery = grid.add_battery(100, 0, 20, 0, false).unwrap();
+        grid.connect(first, consumer, 100, 0).unwrap();
+        grid.connect(second, consumer, 100, 0).unwrap();
+        grid.connect(second, battery, 100, 0).unwrap();
+
+        let report = grid.tick();
+        assert_eq!(report.generator_energy, 90);
+        assert_eq!(report.consumer_energy_received, 70);
+        assert_eq!(report.battery_energy_stored, 20);
+        assert_eq!(grid.generated_by(first), 40);
+        assert_eq!(grid.generated_by(second), 50);
+        assert_eq!(grid.generated_by(first) + grid.generated_by(second), report.generator_energy);
+
+        grid.set_generator_output(first, 0).unwrap();
+        grid.set_generator_output(second, 0).unwrap();
+        grid.tick();
+        assert_eq!(grid.generated_by(first), 0);
+        assert_eq!(grid.generated_by(second), 0);
     }
 
     #[test]
