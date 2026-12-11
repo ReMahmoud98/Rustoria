@@ -1227,7 +1227,7 @@ mod tests {
     }
 
     #[test]
-    fn successful_block_edit_schedules_lighting_and_full_rebuild_clears_queue() {
+    fn successful_block_edit_schedules_lighting_and_resident_rebuild_preserves_queue() {
         let mut runtime = TerrainRuntime::new(92, compact_config(), 4);
         let center = ChunkPosition::default();
         tick_until_chunk_loaded(&mut runtime, center, center);
