@@ -16,7 +16,8 @@ use rustoria_renderer::{
 use rustoria_world::{
     Block, BlockEditError, BlockEditImpact, BlockEditResult, ChunkLifecycle, ChunkPosition,
     ChunkStreamingManager, ChunkTopologyImpact, GenerationJob, StreamingConfig, TerrainConfig,
-    TerrainConfigError, TerrainGenerationError, TerrainGenerator, World, WorldLightingReport,
+    LightingWorkQueue, TerrainConfigError, TerrainGenerationError, TerrainGenerator, World,
+    WorldLightingReport,
     WorldMetadata, WorldPersistenceError, WorldSession, WorldSessionError, WorldStorage,
 };
 
@@ -63,6 +64,10 @@ pub struct TerrainTickReport {
     pub loaded_chunks: usize,
     pub queued_meshes: usize,
     pub evicted_chunks: usize,
+    /// Dirty chunk positions waiting for an incremental lighting executor.
+    pub pending_lighting_chunks: usize,
+    /// True when queue overflow requires an authoritative resident-world rescan.
+    pub lighting_rescan_required: bool,
     pub memory_bytes: usize,
     pub memory_budget_exceeded: bool,
 }
@@ -131,6 +136,8 @@ pub struct TerrainRuntime {
     streaming: ChunkStreamingManager,
     session: WorldSession,
     mesh_queue: MeshBuildQueue,
+    /// Coalesced dirty-light positions; propagation remains a separate bounded executor.
+    lighting_work_queue: LightingWorkQueue,
     mesh_workers: MeshWorkerPool,
     mesh_jobs_in_flight: HashMap<ChunkPosition, u64>,
     generation_result_scratch: Vec<GenerationWorkerResult>,
@@ -201,6 +208,7 @@ impl TerrainRuntime {
             streaming: ChunkStreamingManager::new(config),
             session,
             mesh_queue: MeshBuildQueue::new(mesh_capacity),
+            lighting_work_queue: LightingWorkQueue::new(),
             // Two workers limit CPU contention and cloned chunk memory on ARMv7.
             mesh_workers: MeshWorkerPool::new(
                 MOBILE_MESH_WORKERS.min(MAX_MESH_WORKERS),
@@ -260,6 +268,7 @@ impl TerrainRuntime {
             }
             self.bump_mesh_epoch(position);
             self.mesh_queue.enqueue(position);
+            self.lighting_work_queue.enqueue(position);
         }
         Ok(())
     }
@@ -392,6 +401,10 @@ impl TerrainRuntime {
                 .unwrap_or(rustoria_world::LightBlockProperties::OPAQUE)
         })?;
 
+        // This explicit operation is the authoritative recovery path. Only a
+        // completed full rebuild may clear pending incremental work/overflow.
+        self.lighting_work_queue.clear_after_full_rebuild();
+
         if report.changed_chunks > 0 {
             let changed_positions: Vec<_> = previous_revisions
                 .into_iter()
@@ -421,6 +434,39 @@ impl TerrainRuntime {
             self.enqueue_mesh_positions(changed_positions);
         }
         Ok(report)
+    }
+
+    /// Number of coalesced chunk positions awaiting incremental light work.
+    pub fn pending_lighting_chunks(&self) -> usize {
+        self.lighting_work_queue.len()
+    }
+
+    /// Whether queue overflow requires a full authoritative resident-world rescan.
+    pub fn lighting_rescan_required(&self) -> bool {
+        self.lighting_work_queue.rescan_required()
+    }
+
+    /// Transfers at most `budget` dirty chunk positions to an incremental light
+    /// executor. Unfinished positions must be returned with
+    /// `requeue_lighting_work`; this method does not perform propagation itself.
+    pub fn take_lighting_work(&mut self, budget: usize, output: &mut Vec<ChunkPosition>) -> usize {
+        self.lighting_work_queue.drain_budget_into(budget, output)
+    }
+
+    /// Returns work that an incremental light executor could not finish.
+    pub fn requeue_lighting_work(
+        &mut self,
+        positions: impl IntoIterator<Item = ChunkPosition>,
+    ) -> usize {
+        let mut added = 0;
+        for position in positions {
+            if self.lighting_work_queue.enqueue(position)
+                == rustoria_world::LightingEnqueueResult::Enqueued
+            {
+                added += 1;
+            }
+        }
+        added
     }
 
     /// Returns the authoritative gameplay and persistence owner.
@@ -715,7 +761,14 @@ impl TerrainRuntime {
             .changed_chunk
             .into_iter()
             .chain(impact.neighbor_chunks_to_remesh.into_iter().flatten());
-        self.enqueue_mesh_positions(positions)
+        let added = self.enqueue_mesh_positions(positions);
+        if let Some(position) = impact.changed_chunk {
+            self.lighting_work_queue.enqueue_with_neighbors(
+                position,
+                impact.neighbor_chunks_to_remesh,
+            );
+        }
+        added
     }
 
     fn enqueue_topology_impact(&mut self, impact: ChunkTopologyImpact) -> usize {
@@ -723,7 +776,18 @@ impl TerrainRuntime {
             .chunk_to_build
             .into_iter()
             .chain(impact.neighbors_to_remesh.into_iter().flatten());
-        self.enqueue_mesh_positions(positions)
+        let added = self.enqueue_mesh_positions(positions);
+        if let Some(position) = impact.chunk_to_build {
+            self.lighting_work_queue.enqueue_with_neighbors(
+                position,
+                impact.neighbors_to_remesh,
+            );
+        } else {
+            for position in impact.neighbors_to_remesh.into_iter().flatten() {
+                self.lighting_work_queue.enqueue(position);
+            }
+        }
+        added
     }
 
     /// Releases clean chunks that have left the complete view + preload window.
@@ -1095,6 +1159,8 @@ impl TerrainRuntime {
                     .saturating_sub(self.full_mesh_rescan_cursor),
             ),
             evicted_chunks,
+            pending_lighting_chunks: self.lighting_work_queue.len(),
+            lighting_rescan_required: self.lighting_work_queue.rescan_required(),
             memory_bytes: memory.total_payload_bytes,
             memory_budget_exceeded: memory.total_payload_bytes > self.memory_budget_bytes,
         }
