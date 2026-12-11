@@ -13,7 +13,9 @@ pub const FOURTH_TERRAIN_ALGORITHM_VERSION: u16 = 4;
 pub const FIFTH_TERRAIN_ALGORITHM_VERSION: u16 = 5;
 pub const SIXTH_TERRAIN_ALGORITHM_VERSION: u16 = 6;
 pub const SEVENTH_TERRAIN_ALGORITHM_VERSION: u16 = 7;
-pub const TERRAIN_ALGORITHM_VERSION: u16 = 8;
+pub const EIGHTH_TERRAIN_ALGORITHM_VERSION: u16 = 8;
+pub const NINTH_TERRAIN_ALGORITHM_VERSION: u16 = 9;
+pub const TERRAIN_ALGORITHM_VERSION: u16 = NINTH_TERRAIN_ALGORITHM_VERSION;
 /// Fixed water plane for the first deterministic lake/basin pass.
 pub const SEA_LEVEL: u8 = 20;
 
@@ -66,7 +68,7 @@ pub enum TerrainGenerationError {
 /// Version 5 expands underground chambers into larger, overlapping cave systems.
 /// Version 6 adds Savanna/Taiga regions while preserving v1–v5 saves.
 /// Version 7 adds spruce/acacia trees and expanded ore deposits.
-/// Version 8 adds deterministic water basins and sandy shoreline transitions.
+/// Version 8 adds deterministic water basins and sandy shoreline transitions.\n/// Version 9 adds deterministic underground aquifer pockets without changing v1–v8 saves.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct TerrainGenerator {
     seed: u64,
@@ -283,7 +285,15 @@ impl TerrainGenerator {
                                     self.is_cave(world_x, y, world_z, surface)
                                 };
                             if is_cave {
-                                Block::AIR
+                                if self.algorithm_version >= NINTH_TERRAIN_ALGORITHM_VERSION
+                                    && self
+                                        .aquifer_water_level(world_x, world_z)
+                                        .is_some_and(|water_level| y <= water_level)
+                                {
+                                    Block::WATER
+                                } else {
+                                    Block::AIR
+                                }
                             } else {
                                 let ore = if self.algorithm_version
                                     >= SEVENTH_TERRAIN_ALGORITHM_VERSION
@@ -439,6 +449,23 @@ impl TerrainGenerator {
         let radius = 3 + ((hash >> 32) % 3) as i64;
         // A slightly flattened vertical profile creates walkable chambers.
         dx * dx + 2 * dy * dy + dz * dz <= radius * radius
+    }
+
+    /// Returns the waterline for a deterministic 16x16 underground aquifer cell.
+    /// The decision uses absolute horizontal coordinates, so adjacent chunks agree.
+    fn aquifer_water_level(&self, world_x: i32, world_z: i32) -> Option<usize> {
+        let cell_x = world_x.div_euclid(16);
+        let cell_z = world_z.div_euclid(16);
+        let hash = splitmix64(
+            self.seed
+                ^ (cell_x as u64).wrapping_mul(0x9E37_79B1_85EB_CA87)
+                ^ (cell_z as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
+                ^ 0xA91F_2026_0009_0010,
+        );
+        if hash % 17 != 0 {
+            return None;
+        }
+        Some(6 + ((hash >> 32) % 13) as usize)
     }
 
     /// Places sparse, deterministic ore clusters in 4x4x4 world cells.
