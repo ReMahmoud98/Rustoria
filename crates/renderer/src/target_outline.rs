@@ -18,7 +18,7 @@ pub enum TargetOutlineDepthPolicy {
 
 pub const TARGET_OUTLINE_DEPTH_POLICY: TargetOutlineDepthPolicy =
     TargetOutlineDepthPolicy::LessOrEqual;
-pub const TARGET_OUTLINE_RESTORE_DEPTH_LESS: bool = true;
+pub const TARGET_OUTLINE_RESTORE_DEPTH_STATE: bool = true;
 
 const CORNERS: [[u16; 3]; 8] = [
     [0, 0, 0],
@@ -141,7 +141,7 @@ mod tests {
             TARGET_OUTLINE_DEPTH_POLICY,
             TargetOutlineDepthPolicy::LessOrEqual
         );
-        assert_restore_depth_policy(TARGET_OUTLINE_RESTORE_DEPTH_LESS);
+        assert_restore_depth_policy(TARGET_OUTLINE_RESTORE_DEPTH_STATE);
     }
 
     #[test]
