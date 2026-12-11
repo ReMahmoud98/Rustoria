@@ -7,7 +7,7 @@ use crate::{
     commit_snapshot, item_definition, item_for_block, load_snapshot_for_manifest, Block,
     BlockEditError, BlockEditOutcome, Chunk, ChunkPosition, CraftingError, GenerationWorldStorage,
     InventoryError, ItemId, ItemStack, PlayerInventory, SnapshotBuildError, SnapshotCommitError,
-    SnapshotLoadError, World, WorldFile, WorldManifest, WorldManifestError, WorldMetadata,
+    SnapshotLoadError, LightBlockProperties, World, WorldFile, WorldLightingReport, WorldManifest, WorldManifestError, WorldMetadata,
     WorldPersistenceError, WorldRules, WorldSnapshot, WorldStorage, CHUNK_HEIGHT,
     MAX_SNAPSHOT_CHUNKS, MAX_WORLD_GENERATION,
 };
@@ -347,6 +347,30 @@ impl WorldSession {
 
     pub fn world(&self) -> &World {
         &self.world
+    }
+
+    /// Rebuilds the loaded world's built-in light model and marks the
+    /// generation snapshot dirty only when persisted light data changed.
+    pub fn rebuild_lighting(&mut self) -> Result<WorldLightingReport, WorldSessionError<()>> {
+        self.rebuild_lighting_with(LightBlockProperties::for_builtin_block)
+    }
+
+    /// Registry-aware lighting entry point for engine/content integration.
+    pub fn rebuild_lighting_with<F>(
+        &mut self,
+        properties: F,
+    ) -> Result<WorldLightingReport, WorldSessionError<()>>
+    where
+        F: Fn(Block) -> LightBlockProperties + Copy,
+    {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        let report = self.world.rebuild_lighting_with(properties);
+        if report.changed_chunks > 0 {
+            self.mark_snapshot_dirty();
+        }
+        Ok(report)
     }
 
     pub fn dirty_chunk_count(&self) -> usize {
