@@ -248,8 +248,21 @@ impl World {
         self.chunks.get(&position)
     }
 
+    /// Returns mutable chunk access while invalidating any in-flight lighting
+    /// snapshot. Callers that only acknowledge persistence should use
+    /// `mark_chunk_saved` instead, which does not mutate world geometry.
     pub fn get_chunk_mut(&mut self, position: ChunkPosition) -> Option<&mut Chunk> {
-        self.chunks.get_mut(&position)
+        self.mutation_epoch = self.mutation_epoch.wrapping_add(1);
+        let chunk = self.chunks.get_mut(&position)?;
+        chunk.invalidate_lighting();
+        Some(chunk)
+    }
+
+    /// Acknowledges a durable chunk write without invalidating derived lighting.
+    pub fn mark_chunk_saved(&mut self, position: ChunkPosition, revision: u64) -> bool {
+        self.chunks
+            .get_mut(&position)
+            .is_some_and(|chunk| chunk.mark_saved(revision))
     }
 
     /// Reads persisted sky/block light at world coordinates.
