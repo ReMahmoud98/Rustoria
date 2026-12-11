@@ -125,9 +125,9 @@ const STEEL_INPUT: [MachineIngredient; 2] = [
     },
 ];
 const PRESS_INPUT: [MachineIngredient; 1] = [MachineIngredient {
-        item_key: "rustoria:steel_ingot",
-        count: 1,
-    }];
+    item_key: "rustoria:steel_ingot",
+    count: 1,
+}];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct GeneratorDefinition {
