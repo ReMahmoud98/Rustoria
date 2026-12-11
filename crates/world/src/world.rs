@@ -1,8 +1,11 @@
 //! In-memory chunk storage and world-coordinate block access.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 
-use crate::{Block, Chunk, ChunkPosition, CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH};
+use crate::{
+    Block, Chunk, ChunkPosition, LightBlockProperties, LIGHT_CELL_COUNT, LIGHT_LEVEL_MAX,
+    CHUNK_DEPTH, CHUNK_HEIGHT, CHUNK_WIDTH,
+};
 
 /// Result of attempting to edit a block in a loaded chunk.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -68,6 +71,21 @@ pub enum BlockRaycastError {
     NonFiniteDirection,
     ZeroDirection,
     InvalidMaximumDistance,
+}
+
+/// Summary of one complete lighting rebuild over the currently loaded chunks.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct WorldLightingReport {
+    pub lit_sky_cells: usize,
+    pub lit_block_cells: usize,
+    /// Number of chunk work passes performed across both light channels.
+    pub processed_chunk_passes: usize,
+}
+
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+struct LightNode {
+    chunk: ChunkPosition,
+    index: usize,
 }
 
 /// Owns loaded chunks. It does not perform generation, saving, or eviction.
@@ -390,6 +408,211 @@ impl World {
         positions.extend(self.chunks.keys().copied());
     }
 
+    /// Rebuilds sky and block lighting for every currently loaded chunk.
+    /// Built-in leaves and water attenuate light; unknown block IDs are opaque.
+    pub fn rebuild_lighting(&mut self) -> WorldLightingReport {
+        self.rebuild_lighting_with(LightBlockProperties::for_builtin_block)
+    }
+
+    /// Rebuilds lighting using caller-supplied optical properties, allowing the
+    /// content registry to remain the authority for custom block definitions.
+    ///
+    /// Propagation crosses loaded horizontal chunk boundaries. Unloaded chunks
+    /// are treated as absent, so their light is neither fabricated nor cached.
+    pub fn rebuild_lighting_with<F>(&mut self, properties: F) -> WorldLightingReport
+    where
+        F: Fn(Block) -> LightBlockProperties + Copy,
+    {
+        let positions = self.chunk_positions();
+        for position in positions.iter().copied() {
+            let block_properties: Vec<_> = self
+                .chunks
+                .get(&position)
+                .expect("position snapshot contains only loaded chunks")
+                .blocks()
+                .iter()
+                .copied()
+                .map(properties)
+                .collect();
+
+            let chunk = self
+                .chunks
+                .get_mut(&position)
+                .expect("position snapshot contains only loaded chunks");
+            let lighting = chunk.lighting_mut();
+            let _ = lighting.sky_mut().fill(0);
+            let _ = lighting.block_mut().fill(0);
+
+            // Direct skylight is evaluated top-down independently for each
+            // loaded column. Horizontal propagation below fills shaded cells.
+            for z in 0..CHUNK_DEPTH {
+                for x in 0..CHUNK_WIDTH {
+                    let mut level = LIGHT_LEVEL_MAX;
+                    for y in (0..CHUNK_HEIGHT).rev() {
+                        let index = light_index(x, y, z);
+                        let opacity = block_properties[index].opacity.min(LIGHT_LEVEL_MAX);
+                        if opacity >= LIGHT_LEVEL_MAX {
+                            level = 0;
+                        } else if opacity > 0 {
+                            level = level.saturating_sub(opacity);
+                        }
+                        let _ = lighting.sky_mut().set(index, level);
+                    }
+                }
+            }
+
+            for (index, block_properties) in block_properties.iter().enumerate() {
+                let emission = block_properties.emission.min(LIGHT_LEVEL_MAX);
+                if emission > 0 {
+                    let _ = lighting.block_mut().set(index, emission);
+                }
+            }
+        }
+
+        let sky_passes = self.propagate_world_light(true, properties);
+        let block_passes = self.propagate_world_light(false, properties);
+        WorldLightingReport {
+            lit_sky_cells: self.count_lit_world_cells(true),
+            lit_block_cells: self.count_lit_world_cells(false),
+            processed_chunk_passes: sky_passes.saturating_add(block_passes),
+        }
+    }
+
+    fn propagate_world_light<F>(&mut self, sky: bool, properties: F) -> usize
+    where
+        F: Fn(Block) -> LightBlockProperties + Copy,
+    {
+        let initial_positions = self.chunk_positions();
+        let mut pending: VecDeque<_> = initial_positions.iter().copied().collect();
+        let mut scheduled: HashSet<_> = initial_positions.into_iter().collect();
+        let mut processed_passes = 0usize;
+
+        while let Some(position) = pending.pop_front() {
+            scheduled.remove(&position);
+            let Some(chunk) = self.chunks.get(&position) else {
+                continue;
+            };
+
+            // Work on one chunk at a time. This bounds the voxel frontier and
+            // membership bitmap independently of the total loaded-world size.
+            let mut queue = VecDeque::with_capacity(LIGHT_CELL_COUNT.min(4096));
+            let mut queued = vec![false; LIGHT_CELL_COUNT];
+            let channel = if sky {
+                chunk.lighting().sky()
+            } else {
+                chunk.lighting().block()
+            };
+            for (index, is_queued) in queued.iter_mut().enumerate() {
+                if channel.get(index).unwrap_or(0) > 0 {
+                    queue.push_back(index);
+                    *is_queued = true;
+                }
+            }
+            processed_passes = processed_passes.saturating_add(1);
+
+            while let Some(index) = queue.pop_front() {
+                queued[index] = false;
+                let current = self
+                    .chunks
+                    .get(&position)
+                    .map(|chunk| {
+                        if sky {
+                            chunk.lighting().sky().get(index).unwrap_or(0)
+                        } else {
+                            chunk.lighting().block().get(index).unwrap_or(0)
+                        }
+                    })
+                    .unwrap_or(0);
+                if current <= 1 {
+                    continue;
+                }
+
+                let x = index % CHUNK_WIDTH;
+                let z = (index / CHUNK_WIDTH) % CHUNK_DEPTH;
+                let y = index / (CHUNK_WIDTH * CHUNK_DEPTH);
+                let neighbors = [
+                    horizontal_neighbor(position, x, y, z, -1, 0),
+                    horizontal_neighbor(position, x, y, z, 1, 0),
+                    vertical_neighbor(position, x, y, z, -1),
+                    vertical_neighbor(position, x, y, z, 1),
+                    horizontal_neighbor(position, x, y, z, 0, -1),
+                    horizontal_neighbor(position, x, y, z, 0, 1),
+                ];
+
+                for (target_position, target_index, target_x, target_y, target_z) in
+                    neighbors.into_iter().flatten()
+                {
+                    let Some(target_chunk) = self.chunks.get(&target_position) else {
+                        continue;
+                    };
+                    let Some(target_block) = target_chunk.get(target_x, target_y, target_z) else {
+                        continue;
+                    };
+                    let opacity = properties(target_block).opacity.min(LIGHT_LEVEL_MAX);
+                    if opacity >= LIGHT_LEVEL_MAX {
+                        continue;
+                    }
+                    let candidate = current.saturating_sub(opacity.max(1));
+                    let current_target = if sky {
+                        target_chunk
+                            .lighting()
+                            .sky()
+                            .get(target_index)
+                            .unwrap_or(0)
+                    } else {
+                        target_chunk
+                            .lighting()
+                            .block()
+                            .get(target_index)
+                            .unwrap_or(0)
+                    };
+                    if candidate <= current_target {
+                        continue;
+                    }
+
+                    let Some(target_chunk) = self.chunks.get_mut(&target_position) else {
+                        continue;
+                    };
+                    let target_lighting = target_chunk.lighting_mut();
+                    let target_channel = if sky {
+                        target_lighting.sky_mut()
+                    } else {
+                        target_lighting.block_mut()
+                    };
+                    let _ = target_channel.set(target_index, candidate);
+
+                    if target_position == position {
+                        if !queued[target_index] {
+                            queue.push_back(target_index);
+                            queued[target_index] = true;
+                        }
+                    } else if scheduled.insert(target_position) {
+                        pending.push_back(target_position);
+                    }
+                }
+            }
+        }
+
+        properties; // Keep the generic contract explicit at this scheduling boundary.
+        processed_passes
+    }
+
+    fn count_lit_world_cells(&self, sky: bool) -> usize {
+        self.chunks
+            .values()
+            .map(|chunk| {
+                let channel = if sky {
+                    chunk.lighting().sky()
+                } else {
+                    chunk.lighting().block()
+                };
+                (0..LIGHT_CELL_COUNT)
+                    .filter(|index| channel.get(*index).is_some_and(|level| level > 0))
+                    .count()
+            })
+            .sum()
+    }
+
     pub fn chunk_count(&self) -> usize {
         self.chunks.len()
     }
@@ -413,6 +636,87 @@ impl World {
             .filter(|chunk| chunk.is_dirty())
             .count()
     }
+}
+
+fn light_index(x: usize, y: usize, z: usize) -> usize {
+    (y * CHUNK_DEPTH + z) * CHUNK_WIDTH + x
+}
+
+fn horizontal_neighbor(
+    position: ChunkPosition,
+    x: usize,
+    y: usize,
+    z: usize,
+    dx: i32,
+    dz: i32,
+) -> Option<(ChunkPosition, usize, usize, usize, usize)> {
+    let (target_position, target_x, target_z) = match (dx, dz) {
+        (-1, 0) if x == 0 => (
+            ChunkPosition {
+                x: position.x.checked_sub(1)?,
+                z: position.z,
+            },
+            CHUNK_WIDTH - 1,
+            z,
+        ),
+        (1, 0) if x + 1 == CHUNK_WIDTH => (
+            ChunkPosition {
+                x: position.x.checked_add(1)?,
+                z: position.z,
+            },
+            0,
+            z,
+        ),
+        (0, -1) if z == 0 => (
+            ChunkPosition {
+                x: position.x,
+                z: position.z.checked_sub(1)?,
+            },
+            x,
+            CHUNK_DEPTH - 1,
+        ),
+        (0, 1) if z + 1 == CHUNK_DEPTH => (
+            ChunkPosition {
+                x: position.x,
+                z: position.z.checked_add(1)?,
+            },
+            x,
+            0,
+        ),
+        (-1, 0) => (position, x - 1, z),
+        (1, 0) => (position, x + 1, z),
+        (0, -1) => (position, x, z - 1),
+        (0, 1) => (position, x, z + 1),
+        _ => return None,
+    };
+    Some((
+        target_position,
+        light_index(target_x, y, target_z),
+        target_x,
+        y,
+        target_z,
+    ))
+}
+
+fn vertical_neighbor(
+    position: ChunkPosition,
+    x: usize,
+    y: usize,
+    z: usize,
+    dy: i32,
+) -> Option<(ChunkPosition, usize, usize, usize, usize)> {
+    let target_y = match dy {
+        -1 if y > 0 => y - 1,
+        1 if y + 1 < CHUNK_HEIGHT => y + 1,
+        _ => return None,
+    };
+    Some((
+        position,
+        light_index(x, target_y, z),
+        x,
+        target_y,
+        z,
+    ))
 }
 
 #[cfg(test)]
