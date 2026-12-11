@@ -35,8 +35,7 @@ pub use multiblock::{
 };
 pub use power::{
     BatteryPowerState, PowerGrid, PowerGridError, PowerGridSnapshot, PowerNode, PowerNodeId,
-    PowerNodeKind,
-    PowerTickReport, PowerWire, MAX_POWER_NODES, MAX_POWER_WIRES, MAX_WIRE_LOSS_PERMILLE,
-    POWER_TICKS_PER_SECOND,
+    PowerNodeKind, PowerTickReport, PowerWire, MAX_POWER_NODES, MAX_POWER_WIRES,
+    MAX_WIRE_LOSS_PERMILLE, POWER_TICKS_PER_SECOND,
 };
 pub use units::{EnergyWattTicks, PowerWatts};
