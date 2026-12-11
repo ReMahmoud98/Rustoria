@@ -181,3 +181,18 @@ Acceptance: release claims are backed by APK/emulator/device evidence on a recor
 - Workspace check, Clippy, and Rust tests were skipped by the workflow after the formatting gate failed. Android JVM and ARMv7/x86_64 jobs were still running when this note was recorded; their final outcomes must be checked separately.
 - The industry file was intentionally not changed because it belongs to the protected industrial workstream.
 - This is not a passing CI result. Re-run the full matrix after the owner of the protected file has reconciled its formatting and after the scheduler is integrated with actual lighting work.
+
+
+## Incremental lighting executor implementation — 2026-12-11
+
+- [x] Added a budgeted world-owned executor that advances direct-sky scans, sky propagation, block-emission scans, and block-light propagation across ticks.
+- [x] Propagation crosses loaded horizontal chunk boundaries; source removal and newly opaque blocks are handled by rebuilding private working channels from a dark baseline before publication.
+- [x] Captured chunk revisions plus a world mutation epoch. Any block edit, chunk insertion/removal, or revision change invalidates the in-flight snapshot; no partial/stale light data is published.
+- [x] Publish all covered resident chunks atomically at job completion and expose processed-unit, changed-chunk, stale, completion, and covered-position reporting.
+- [x] Integrated a fixed 4,096 voxel scan/frontier-unit budget per TerrainRuntime tick; natural-spawn sampling continues to reject chunks until their lighting validity marker is authoritative.
+- [x] Keep queued coordinates for evicted chunks after a resident rebuild and avoid repeatedly rebuilding when the queue contains only evicted coordinates. A later chunk insertion makes its retained work eligible again.
+- [x] Added world tests for cross-chunk propagation, source removal, topology invalidation, stale snapshot cancellation, and queue acknowledgement that preserves evicted positions; added a runtime per-tick budget test.
+- [ ] Validation of the corrected final batch remains pending. The earlier run 48828691135 reached Rust tests and reported 132 passed / 1 failed; the one failure was the existing explicit-lighting runtime test whose setup assumed no automatic lighting remesh. That test was updated to wait for the remesh and force a fresh edit before exercising the explicit rebuild.
+- [ ] Subsequent runs were blocked at cargo fmt --check by formatting differences in the concurrently maintained crates/industry/src/lib.rs and crates/industry/src/machines.rs. These files are outside this lighting change and were not modified here. Workspace check, Clippy, and Rust tests did not run on those blocked attempts.
+- [ ] Re-run the full CI matrix after the concurrent industry workstream has reconciled its formatting. APK packaging and device/GLES acceptance remain separate gates.
+- Implementation commits include c94fa64, 04e3b52, 3b40456, d82c97d, 73742ce, b5dad67, 2b2d4b1, 6322fe9, 6578ea0, and e45c087.
