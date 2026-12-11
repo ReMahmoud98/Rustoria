@@ -1261,6 +1261,21 @@ mod tests {
     }
 
     #[test]
+    fn terrain_tick_runs_incremental_lighting_with_a_hard_work_budget() {
+        let mut runtime = TerrainRuntime::new(93, compact_config(), 4);
+        let center = ChunkPosition::default();
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(center));
+        runtime.restore_world(world, center).unwrap();
+
+        let report = runtime.tick(center);
+        assert!(report.lighting_processed_units <= LIGHTING_WORK_BUDGET_PER_TICK);
+        assert!(report.lighting_processed_units > 0);
+        assert!(report.lighting_in_progress);
+        assert_eq!(report.pending_lighting_chunks, 1);
+    }
+
+    #[test]
     fn lighting_queue_tracks_loaded_chunks_and_respects_take_budget() {
         let mut runtime = TerrainRuntime::new(91, compact_config(), 4);
         let center = ChunkPosition::default();
