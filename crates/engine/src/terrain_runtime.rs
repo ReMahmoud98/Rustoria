@@ -328,6 +328,7 @@ impl TerrainRuntime {
             }
             runtime.bump_mesh_epoch(position);
             runtime.mesh_queue.enqueue(position);
+            runtime.lighting_work_queue.enqueue(position);
         }
         Ok(runtime)
     }
