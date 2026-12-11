@@ -230,7 +230,9 @@ void main() {
         vec2 texel = tileOrigin + fract(vBlockUv) * 16.0 + vec2(0.5);
         vec4 sampleColor = texture2D(uAtlas, texel / 256.0);
         if (sampleColor.a < 0.5) discard;
-        gl_FragColor = vec4(sampleColor.rgb, 1.0);
+        // The packed blue color component carries combined sky/block
+        // brightness for atlas-backed faces without growing the 10-byte ABI.
+        gl_FragColor = vec4(sampleColor.rgb * vColor.b, 1.0);
     }
 }
 "#;
