@@ -21,11 +21,10 @@ pub use fluids::{
 };
 pub use machines::{
     generator_definition, machine_definition, machine_recipe, storage_definition,
-    GeneratorDefinition, GeneratorOperatingInput, GeneratorSource, GeneratorTier, MachineDefinition,
-    MachineIngredient, MachineKind,
-    MachineRecipeDefinition, MachineRole, MachineRuntime, MachineStatus, MachineTickInput,
-    MachineTickReport, StorageDefinition, GENERATOR_DEFINITIONS, MACHINE_DEFINITIONS,
-    MACHINE_RECIPES, STORAGE_DEFINITIONS,
+    GeneratorDefinition, GeneratorOperatingInput, GeneratorSource, GeneratorTier,
+    MachineDefinition, MachineIngredient, MachineKind, MachineRecipeDefinition, MachineRole,
+    MachineRuntime, MachineStatus, MachineTickInput, MachineTickReport, StorageDefinition,
+    GENERATOR_DEFINITIONS, MACHINE_DEFINITIONS, MACHINE_RECIPES, STORAGE_DEFINITIONS,
 };
 
 pub use multiblock::{
