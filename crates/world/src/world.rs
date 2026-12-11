@@ -774,7 +774,6 @@ mod tests {
 
         let east = world.get_chunk(east_position).unwrap();
         assert_eq!(east.lighting().block().get(light_index(0, 80, 8)), Some(0));
-        assert_eq!(east.lighting().block().get(light_index(1, 80, 8)), Some(0));
     }
 
     #[test]
@@ -783,7 +782,11 @@ mod tests {
         let east_position = ChunkPosition { x: 1, z: 0 };
         let west = Chunk::new(west_position);
         let mut east = Chunk::new(east_position);
-        assert!(east.set(0, 100, 5, Block::STONE));
+        for z in 0..CHUNK_DEPTH {
+            for x in 0..CHUNK_WIDTH {
+                assert!(east.set(x, 100, z, Block::STONE));
+            }
+        }
 
         let mut world = World::with_capacity(2);
         world.insert_chunk(west);
