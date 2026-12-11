@@ -562,6 +562,15 @@ impl NativeTerrainSession {
         self.runtime.session_mut().set_player_state(player)
     }
 
+    /// Opens or closes the built-in item browser without duplicating overlay state in Android.
+    pub fn set_item_browser_open(&mut self, open: bool) {
+        self.item_browser.set_open(open);
+    }
+
+    pub const fn item_browser_is_open(&self) -> bool {
+        self.item_browser.is_open()
+    }
+
     /// Returns a bounded, stable-key item-browser page for the built-in catalogue.
     ///
     /// The first row is META|total_matches|offset|page_size. Remaining rows are
