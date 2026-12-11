@@ -163,6 +163,20 @@ pub struct LightBlockProperties {
 }
 
 impl LightBlockProperties {
+    /// Conservative optical defaults for the built-in world block IDs.
+    /// Unknown IDs are treated as opaque until their content definition supplies
+    /// explicit optical properties through World::rebuild_lighting_with.
+    pub const fn for_builtin_block(block: crate::Block) -> Self {
+        match block {
+            crate::Block::AIR => Self::new(0, 0),
+            crate::Block::WATER => Self::new(2, 0),
+            crate::Block::OAK_LEAVES
+            | crate::Block::SPRUCE_LEAVES
+            | crate::Block::ACACIA_LEAVES => Self::new(1, 0),
+            _ => Self::new(LIGHT_LEVEL_MAX, 0),
+        }
+    }
+
     pub const AIR: Self = Self {
         opacity: 0,
         emission: 0,
