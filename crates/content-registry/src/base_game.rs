@@ -583,6 +583,28 @@ mod catalogue_tests {
     use super::*;
 
     #[test]
+    fn base_game_block_optics_match_registered_transparency_and_emission() {
+        let content = BaseGameContent::new();
+        assert_eq!(
+            content.block_light_properties(Block::AIR),
+            Some(LightBlockProperties::new(0, 0))
+        );
+        assert_eq!(
+            content.block_light_properties(Block::WATER),
+            Some(LightBlockProperties::new(2, 0))
+        );
+        assert_eq!(
+            content.block_light_properties(Block::OAK_LEAVES),
+            Some(LightBlockProperties::new(1, 0))
+        );
+        assert_eq!(
+            content.block_light_properties(Block::STONE),
+            Some(LightBlockProperties::OPAQUE)
+        );
+        assert_eq!(content.block_light_properties(Block(60_000)), None);
+    }
+
+    #[test]
     fn presentation_indices_resolve_to_their_registered_atlas_tiles() {
         let content = BaseGameContent::new();
         for (offset, stable_key) in crate::items::BASE_PRESENTATION_ITEM_KEYS.iter().enumerate() {
