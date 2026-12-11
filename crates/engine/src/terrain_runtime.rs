@@ -1062,7 +1062,9 @@ impl TerrainRuntime {
         let mut lighting_processed_units = 0;
         let mut lighting_changed_chunks = 0;
         let mut lighting_in_progress = false;
-        if !self.lighting_work_queue.is_empty() || self.lighting_work_queue.rescan_required() {
+        if self.session.world().chunk_count() > 0
+            && (!self.lighting_work_queue.is_empty() || self.lighting_work_queue.rescan_required())
+        {
             static CONTENT: OnceLock<BaseGameContent> = OnceLock::new();
             let content = CONTENT.get_or_init(BaseGameContent::new);
             if let Ok(report) =
@@ -1077,8 +1079,10 @@ impl TerrainRuntime {
                 lighting_changed_chunks = report.changed_positions.len();
                 if report.complete {
                     // The solver committed only after validating every captured
-                    // chunk revision and the complete resident topology.
-                    self.lighting_work_queue.clear_after_full_rebuild();
+                    // chunk revision and the complete resident topology. Acknowledge
+                    // only covered resident coordinates; evicted work remains queued.
+                    self.lighting_work_queue
+                        .acknowledge_resident_rebuild(&report.covered_positions);
                     for position in &report.changed_positions {
                         if matches!(
                             self.streaming.lifecycle(*position),
