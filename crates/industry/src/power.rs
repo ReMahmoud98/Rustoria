@@ -763,7 +763,10 @@ mod tests {
         assert_eq!(report.battery_energy_stored, 20);
         assert_eq!(grid.generated_by(first), 40);
         assert_eq!(grid.generated_by(second), 50);
-        assert_eq!(grid.generated_by(first) + grid.generated_by(second), report.generator_energy);
+        assert_eq!(
+            grid.generated_by(first) + grid.generated_by(second),
+            report.generator_energy
+        );
 
         grid.set_generator_output(first, 0).unwrap();
         grid.set_generator_output(second, 0).unwrap();
