@@ -29,8 +29,7 @@ pub use machines::{
 pub use multiblock::{
     multiblock_definition, validate_machine_multiblock, validate_multiblock, BlockLookup, BlockPos,
     HorizontalFacing, MultiblockDefinition, MultiblockError, MultiblockPart, ValidatedMultiblock,
-    WireWorld,
-    MAX_MULTIBLOCK_DIMENSION, MAX_MULTIBLOCK_PARTS, MULTIBLOCK_DEFINITIONS,
+    WireWorld, MAX_MULTIBLOCK_DIMENSION, MAX_MULTIBLOCK_PARTS, MULTIBLOCK_DEFINITIONS,
 };
 pub use power::{
     PowerGrid, PowerGridError, PowerGridSnapshot, PowerNode, PowerNodeId, PowerNodeKind,

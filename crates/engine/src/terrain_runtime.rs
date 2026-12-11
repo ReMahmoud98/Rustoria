@@ -1237,7 +1237,10 @@ mod tests {
         assert_eq!(runtime.pending_lighting_chunks(), 0);
 
         let edit = runtime.set_block(1, 200, 1, Block::GLOWSTONE).unwrap();
-        assert!(matches!(edit.outcome, rustoria_world::BlockEditOutcome::Changed { .. }));
+        assert!(matches!(
+            edit.outcome,
+            rustoria_world::BlockEditOutcome::Changed { .. }
+        ));
         assert!(runtime.pending_lighting_chunks() > 0);
 
         runtime.rebuild_lighting().unwrap();
