@@ -171,11 +171,7 @@ pub enum GeneratorSource {
 }
 
 impl GeneratorDefinition {
-    pub fn output_for(
-        &self,
-        tier: GeneratorTier,
-        input: GeneratorOperatingInput,
-    ) -> u32 {
+    pub fn output_for(&self, tier: GeneratorTier, input: GeneratorOperatingInput) -> u32 {
         let source = match self.source {
             GeneratorSource::WaterFlow => input.water_flow_permille,
             GeneratorSource::Wind => input.wind_strength_permille,
@@ -626,20 +622,35 @@ mod tests {
     fn generators_have_tiered_source_limited_ratings() {
         let water = generator_definition(MachineKind::WaterWheel).unwrap();
         assert_eq!(water.output_by_tier_per_tick, [32, 64, 112]);
-        assert_eq!(water.output_for(
-            GeneratorTier::Industrial,
-            GeneratorOperatingInput::default(),
-        ), 0);
-        assert_eq!(water.output_for(
-            GeneratorTier::Industrial,
-            GeneratorOperatingInput { water_flow_permille: 500, wind_strength_permille: 0 },
-        ), 56);
+        assert_eq!(
+            water.output_for(
+                GeneratorTier::Industrial,
+                GeneratorOperatingInput::default(),
+            ),
+            0
+        );
+        assert_eq!(
+            water.output_for(
+                GeneratorTier::Industrial,
+                GeneratorOperatingInput {
+                    water_flow_permille: 500,
+                    wind_strength_permille: 0,
+                },
+            ),
+            56
+        );
         let wind = generator_definition(MachineKind::WindRotor).unwrap();
         assert_eq!(wind.output_by_tier_per_tick, [24, 56, 104]);
-        assert_eq!(wind.output_for(
-            GeneratorTier::Reinforced,
-            GeneratorOperatingInput { water_flow_permille: 0, wind_strength_permille: 1_000 },
-        ), 56);
+        assert_eq!(
+            wind.output_for(
+                GeneratorTier::Reinforced,
+                GeneratorOperatingInput {
+                    water_flow_permille: 0,
+                    wind_strength_permille: 1_000,
+                },
+            ),
+            56
+        );
         assert!(generator_definition(MachineKind::OreCrusher).is_none());
         let storage = storage_definition(MachineKind::CapacitorBank).unwrap();
         assert_eq!(storage.capacity, 2_400);
