@@ -19,7 +19,7 @@ use crate::materials::{register_base_materials, AtlasRegion, BlockFace, Material
 use crate::villages::{base_game_village_registry, VillageRegistry};
 use crate::BlockRegistry;
 use crate::ContentKey;
-use rustoria_world::Block;
+use rustoria_world::{Block, LightBlockProperties};
 
 /// Resolves built-in throwable/ammunition items to their authoritative projectile archetype.
 pub fn base_game_projectile_for_item(item: &ContentKey) -> Option<ContentKey> {
@@ -524,6 +524,24 @@ impl BaseGameContent {
     /// Resolves one built-in block face to its canonical atlas tile and render class.
     /// This is metadata only: chunk meshing and GLES submission consume it in a
     /// later renderer integration step. Unknown blocks fail closed.
+    /// Resolves the authoritative opacity and emission of a built-in block.
+    /// Air is fully transparent, water and leaves attenuate, and opaque blocks
+    /// stop incoming light. Unknown runtime IDs fail closed.
+    pub fn block_light_properties(&self, block: Block) -> Option<LightBlockProperties> {
+        let key = self.blocks.key_for(block)?;
+        let definition = self.blocks.get(key)?;
+        let opacity = if block == Block::AIR {
+            0
+        } else if block == Block::WATER {
+            2
+        } else if definition.opaque {
+            15
+        } else {
+            1
+        };
+        Some(LightBlockProperties::new(opacity, definition.luminance))
+    }
+
     pub fn block_face_atlas_material(
         &self,
         block: Block,
