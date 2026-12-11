@@ -1346,6 +1346,11 @@ public final class GlesPreviewActivity extends Activity {
             return active != null && active.setItemBrowserOpen(open);
         }
 
+        boolean setItemBrowserOpen(boolean open) {
+            NativeTerrainBridge active = terrain;
+            return active != null && active.setItemBrowserOpen(open);
+        }
+
         boolean itemBrowserIsOpen() {
             NativeTerrainBridge active = terrain;
             return active != null && active.itemBrowserIsOpen();
