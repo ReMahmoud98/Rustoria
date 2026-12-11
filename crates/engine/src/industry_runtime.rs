@@ -142,6 +142,7 @@ struct MachineInstance {
     generator_tier: GeneratorTier,
     generator_input: GeneratorOperatingInput,
     generator_enabled: bool,
+    generator_energy_total: EnergyWattTicks,
 }
 
 #[derive(Clone, Debug)]
@@ -268,6 +269,7 @@ impl IndustrialSimulation {
                 generator_tier: GeneratorTier::Basic,
                 generator_input: GeneratorOperatingInput::default(),
                 generator_enabled: true,
+                generator_energy_total: EnergyWattTicks::ZERO,
             },
         );
         Ok(id)
@@ -338,6 +340,21 @@ impl IndustrialSimulation {
         }
         instance.generator_input = input;
         Ok(())
+    }
+
+    /// Lifetime energy supplied by this generator, in exact watt-tick units.
+    pub fn generator_energy_total(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<EnergyWattTicks, IndustrialError> {
+        let instance = self
+            .machines
+            .get(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        if generator_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        Ok(instance.generator_energy_total)
     }
 
     /// Average generator output in physical watts (W).
@@ -796,6 +813,13 @@ impl IndustrialSimulation {
             let _ = self.power.set_generator_output(power_node, output);
         }
         let power_report = self.power.tick();
+        for instance in self.machines.values_mut() {
+            if let Some(power_node) = instance.power_node {
+                instance.generator_energy_total = instance
+                    .generator_energy_total
+                    .saturating_add(EnergyWattTicks(self.power.generated_by(power_node)));
+            }
+        }
         self.energy_totals.generated = self
             .energy_totals
             .generated
@@ -1179,6 +1203,13 @@ mod tests {
 
         let totals = simulation.energy_totals();
         assert_eq!(totals.generated.as_watt_ticks(), 16);
+        assert_eq!(
+            simulation
+                .generator_energy_total(generator)
+                .unwrap()
+                .as_watt_ticks(),
+            16
+        );
         assert_eq!(totals.delivered_to_consumers.as_watt_ticks(), 16);
         assert!((totals.generated.as_watt_hours() - 16.0 / 72_000.0).abs() < f64::EPSILON);
     }
