@@ -12,8 +12,8 @@ pub mod power;
 pub use conveyor::{ConveyorBelt, ConveyorError, ConveyorStack, CONVEYOR_END_POSITION, MAX_CONVEYOR_STACKS, MAX_CONVEYOR_STACK_SIZE};
 pub use fluids::{FluidKind, FluidNetwork, FluidNetworkError, FluidPipe, FluidTank, FluidTankId, FluidTickReport, FluidTransferRequest, MAX_FLUID_PIPES, MAX_FLUID_REQUESTS_PER_TICK, MAX_FLUID_TANKS};
 pub use machines::{
-    machine_definition, MachineDefinition, MachineKind, MachineRole, MachineRuntime,
-    MachineStatus, MachineTickInput, MachineTickReport, MACHINE_DEFINITIONS,
+    machine_definition, MachineDefinition, MachineKind, MachineRole, MachineRuntime, MachineStatus,
+    MachineTickInput, MachineTickReport, MACHINE_DEFINITIONS,
 };
 
 pub use power::{
