@@ -2191,12 +2191,7 @@ mod tests {
         }];
 
         let report = game
-            .try_spawn_registered_natural_batch_in_world(
-                &registry,
-                &mut candidates,
-                &world,
-                1,
-            )
+            .try_spawn_registered_natural_batch_in_world(&registry, &mut candidates, &world, 1)
             .unwrap();
 
         assert_eq!(report.attempted, 1);
