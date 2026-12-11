@@ -6,14 +6,13 @@
 use std::collections::BTreeMap;
 
 use rustoria_content_registry::ContentKey;
-use rustoria_industry::power::BatteryPowerState;
 use rustoria_industry::{
     generator_definition, machine_definition, machine_recipe, storage_definition,
-    validate_machine_multiblock, BlockLookup, BlockPos, ConveyorBelt, ConveyorError, ConveyorStack,
-    EnergyWattTicks, FluidKind, FluidNetwork, FluidNetworkError, FluidTankId, FluidTickReport,
-    GeneratorOperatingInput, GeneratorTier, HorizontalFacing, MachineKind,
-    MachineRuntime, MachineStatus, MachineTickInput, MultiblockError, PowerGrid, PowerGridError,
-    PowerNodeId,
+    validate_machine_multiblock, BatteryPowerState, BlockLookup, BlockPos, ConveyorBelt,
+    ConveyorError, ConveyorStack, EnergyWattTicks, FluidKind, FluidNetwork, FluidNetworkError,
+    FluidTankId, FluidTickReport, GeneratorOperatingInput, GeneratorTier, HorizontalFacing,
+    MachineKind, MachineRuntime, MachineStatus, MachineTickInput, MultiblockError, PowerGrid,
+    PowerGridError, PowerNodeId,
     PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS,
 };
 
@@ -364,7 +363,8 @@ impl IndustrialSimulation {
         let node = instance
             .power_node
             .ok_or(IndustrialError::MachineHasNoPowerPort)?;
-        self.power.set_battery_charge_limit(node, max_charge_per_tick)?;
+        self.power
+            .set_battery_charge_limit(node, max_charge_per_tick)?;
         Ok(())
     }
 
@@ -931,7 +931,9 @@ impl IndustrialSimulation {
                     instance.storage_energy_totals.discharged = instance
                         .storage_energy_totals
                         .discharged
-                        .saturating_add(EnergyWattTicks(self.power.battery_discharged_by(power_node)));
+                        .saturating_add(EnergyWattTicks(
+                            self.power.battery_discharged_by(power_node),
+                        ));
                 }
             }
         }
