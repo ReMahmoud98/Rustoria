@@ -34,7 +34,7 @@ Do not create a parallel manager, registry, UI contract, GPU budget, save path, 
 
 ### Batch 1 — Make lighting authoritative in rendered terrain
 
-Status: authoritative validity, backward-compatible codecs, packed mesh brightness, shader shading, and explicit runtime remeshing are implemented. Automatic incremental scheduling remains open.
+Status: authoritative validity, backward-compatible codecs, packed mesh brightness, shader shading, explicit runtime remeshing, and TerrainRuntime queue ownership are implemented. Actual incremental light propagation and darkness removal remain open.
 
 - [x] Define and persist explicit per-chunk lighting validity. Uninitialized chunks retain neutral/full-bright preview behavior; valid dark chunks render dark. Block edits invalidate the cached lighting state. Do not infer validity from all-zero light bytes.
 - [x] Version numeric RSTC to v4 and stable-key RSCK to v3. Preserve numeric v1/v2/v3 and stable v1/v2 decoding; every old record without a validity marker loads as uninitialized.
@@ -43,7 +43,10 @@ Status: authoritative validity, backward-compatible codecs, packed mesh brightne
 - [x] Update the Rust terrain fragment shader to multiply atlas RGB by supplied brightness while preserving alpha cutout; untextured fallback colors are shaded on the CPU and the sentinel path remains intact.
 - [x] TerrainRuntime lighting rebuild enqueues only chunks whose final persisted light changed, and marks their revisions dirty so eviction is blocked until save acknowledgement.
 - [x] Add regression coverage for full skylight, block-light falloff/obstruction, valid darkness vs uninitialized state, face splits at light boundaries, idempotent multi-chunk rebuilds, atlas UVs, legacy codec migration, and unchanged packed stride.
-- [ ] Add a bounded incremental dirty-light scheduler for chunk insertion and block edits. It must cap chunk passes/voxel work per tick, coalesce repeated edits, invalidate loaded neighbors at boundaries, and never run a whole-world rebuild on the render thread.
+- [x] Connect the bounded coalescing lighting queue to restored/generated chunk insertion, successful block edits, and loaded topology neighbors; expose pending-work and overflow state in the terrain tick report.
+- [x] Preserve queued positions across streaming eviction/reload and do not clear them after a resident-only full rebuild, which cannot prove evicted positions were covered.
+- [x] Expose budget-limited work extraction and explicit requeue APIs so an incremental executor cannot silently lose unfinished chunk tasks.
+- [ ] Implement the bounded incremental executor: cap chunk passes and voxel work per tick, propagate across loaded chunk boundaries, remove stale light on obstruction/source changes, and publish revision-safe results.
 - [ ] Keep full rebuild as an explicit maintenance/recovery operation until incremental scheduling is proven equivalent.
 
 Acceptance: valid lighting affects terrain visuals through the existing Rust mesh/shader path; old saves remain readable; no per-frame unbounded work; GPU budgets and 10-byte vertex ABI remain unchanged.
