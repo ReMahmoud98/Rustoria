@@ -255,6 +255,12 @@ mod tests {
     }
 
     #[test]
+    fn terrain_fragment_shader_multiplies_atlas_color_by_packed_brightness() {
+        assert!(TERRAIN_FRAGMENT_SHADER.contains("sampleColor.rgb * vColor.b"));
+        assert!(TERRAIN_FRAGMENT_SHADER.contains("if (sampleColor.a < 0.5) discard;"));
+    }
+
+    #[test]
     fn built_in_shader_program_contracts_have_unique_valid_bindings() {
         for contract in [
             &TERRAIN_PROGRAM_CONTRACT,
