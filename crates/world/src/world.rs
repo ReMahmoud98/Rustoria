@@ -115,6 +115,8 @@ pub struct WorldLightingStepReport {
     pub stale: bool,
     /// Chunks whose authoritative persisted light changed at commit.
     pub changed_positions: Vec<ChunkPosition>,
+    /// Every resident chunk included in the completed, revision-checked snapshot.
+    pub covered_positions: Vec<ChunkPosition>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1033,17 +1035,17 @@ impl World {
         }
 
         let mut changed_positions = Vec::new();
-        for position in job.positions {
-            let Some(chunk) = self.chunks.get_mut(&position) else {
+        for position in &job.positions {
+            let Some(chunk) = self.chunks.get_mut(position) else {
                 continue;
             };
-            let Some(lighting) = job.working.get(&position) else {
+            let Some(lighting) = job.working.get(position) else {
                 continue;
             };
             if chunk.lighting() != lighting || !chunk.lighting_is_valid() {
                 chunk.replace_lighting_untracked(lighting.clone());
                 chunk.mark_lighting_rebuilt();
-                changed_positions.push(position);
+                changed_positions.push(*position);
             }
         }
 
@@ -1052,6 +1054,7 @@ impl World {
             complete: true,
             stale: false,
             changed_positions,
+            covered_positions: job.positions,
         }
     }
 
