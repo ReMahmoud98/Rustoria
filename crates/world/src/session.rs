@@ -378,6 +378,26 @@ impl WorldSession {
         Ok(report)
     }
 
+    /// Advances revision-safe incremental lighting without exposing partial
+    /// channels to readers or persistence.
+    pub fn step_incremental_lighting<F>(
+        &mut self,
+        budget: usize,
+        properties: F,
+    ) -> Result<crate::WorldLightingStepReport, WorldSessionError<()>>
+    where
+        F: Fn(Block) -> LightBlockProperties + Copy,
+    {
+        if self.closed {
+            return Err(WorldSessionError::Closed);
+        }
+        let report = self.world.step_incremental_lighting(budget, properties);
+        if report.complete && !report.changed_positions.is_empty() {
+            self.mark_snapshot_dirty();
+        }
+        Ok(report)
+    }
+
     pub fn dirty_chunk_count(&self) -> usize {
         self.world.dirty_chunk_count()
     }
