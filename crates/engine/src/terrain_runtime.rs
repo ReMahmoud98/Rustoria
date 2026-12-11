@@ -21,6 +21,8 @@ use rustoria_world::{
     WorldStorage,
 };
 
+const LIGHTING_WORK_BUDGET_PER_TICK: usize = 4_096;
+
 use crate::{
     generation_worker_pool::{
         GenerationWorkerPool, GenerationWorkerResult, MAX_GENERATION_WORKERS,
@@ -68,7 +70,13 @@ pub struct TerrainTickReport {
     pub pending_lighting_chunks: usize,
     /// True when queue overflow requires an authoritative resident-world rescan.
     pub lighting_rescan_required: bool,
-    pub memory_bytes: usize,
+    /// Voxel scan/frontier units consumed by the incremental light solver this tick.
+    pub lighting_processed_units: usize,
+    /// Chunks whose authoritative lighting was published this tick.
+    pub lighting_changed_chunks: usize,
+    /// True while a revision-safe lighting job still has unfinished work.
+    pub lighting_in_progress: bool,
+    pub memory_bytes:
     pub memory_budget_exceeded: bool,
 }
 
@@ -1055,6 +1063,45 @@ impl TerrainRuntime {
         }
         self.generation_job_scratch.clear();
 
+        let mut lighting_processed_units = 0;
+        let mut lighting_changed_chunks = 0;
+        let mut lighting_in_progress = false;
+        if !self.lighting_work_queue.is_empty() || self.lighting_work_queue.rescan_required() {
+            static CONTENT: OnceLock<BaseGameContent> = OnceLock::new();
+            let content = CONTENT.get_or_init(BaseGameContent::new);
+            if let Ok(report) = self.session.step_incremental_lighting(
+                LIGHTING_WORK_BUDGET_PER_TICK,
+                |block| {
+                    content
+                        .block_light_properties(block)
+                        .unwrap_or(rustoria_world::LightBlockProperties::OPAQUE)
+                },
+            ) {
+                lighting_processed_units = report.processed_units;
+                lighting_changed_chunks = report.changed_positions.len();
+                if report.complete {
+                    // The solver committed only after validating every captured
+                    // chunk revision and the complete resident topology.
+                    self.lighting_work_queue.clear_after_full_rebuild();
+                    for position in &report.changed_positions {
+                        if matches!(
+                            self.streaming.lifecycle(*position),
+                            Some(ChunkLifecycle::Ready | ChunkLifecycle::Resident)
+                        ) {
+                            let _ = self.streaming.mark_dirty(*position);
+                        }
+                    }
+                    self.enqueue_mesh_positions(report.changed_positions);
+                } else {
+                    // Stale snapshots are discarded by WorldSession; queued dirty
+                    // positions remain latched and a fresh snapshot starts next tick.
+                    lighting_in_progress = !report.stale;
+                }
+            } else {
+                lighting_in_progress = true;
+            }
+        }
+
         // Commit only completed results whose target and neighbor revisions still
         // match the live world. A stale result is discarded and queued again.
         self.mesh_workers
@@ -1158,6 +1205,9 @@ impl TerrainRuntime {
             evicted_chunks,
             pending_lighting_chunks: self.lighting_work_queue.len(),
             lighting_rescan_required: self.lighting_work_queue.rescan_required(),
+            lighting_processed_units,
+            lighting_changed_chunks,
+            lighting_in_progress,
             memory_bytes: memory.total_payload_bytes,
             memory_budget_exceeded: memory.total_payload_bytes > self.memory_budget_bytes,
         }
