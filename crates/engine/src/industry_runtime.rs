@@ -626,7 +626,7 @@ mod tests {
             .register_machine(MachineKind::WaterWheel)
             .unwrap();
         let crusher = simulation
-            .register_machine(MachineKind::OreCrusher)
+            .register_machine_unchecked(MachineKind::OreCrusher)
             .unwrap();
         simulation
             .set_machine_work_order(crusher, "rustoria:crush_iron_ore", true, true)
