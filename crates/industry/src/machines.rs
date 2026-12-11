@@ -129,8 +129,9 @@ const PRESS_INPUT: [MachineIngredient; 1] = [MachineIngredient {
     count: 1,
 }];
 
-/// Built-in generator technologies have three upgrade tiers. Output is
-/// measured in fixed-tick energy units; 20 ticks make one simulation second.
+/// Built-in generator technologies have three upgrade tiers. Ratings are in
+/// watts (W); at 20 fixed ticks per second, the numeric per-tick budget equals
+/// the average watts delivered during that tick.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GeneratorTier {
     Basic,
@@ -149,7 +150,7 @@ impl GeneratorTier {
 }
 
 /// Environmental input is normalized to 0..=1000 permille. A generator
-/// produces no energy when its physical source is absent.
+/// produces no power when its physical source is absent.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct GeneratorOperatingInput {
     pub water_flow_permille: u16,
@@ -171,6 +172,13 @@ pub enum GeneratorSource {
 }
 
 impl GeneratorDefinition {
+    /// Returns average electrical output in watts (W).
+    pub fn output_watts_for(&self, tier: GeneratorTier, input: GeneratorOperatingInput) -> crate::units::PowerWatts {
+        crate::units::PowerWatts(u64::from(self.output_for(tier, input)))
+    }
+
+    /// Returns the fixed-tick power budget. Numerically this is also watts
+    /// because the simulation advances at exactly 20 ticks per second.
     pub fn output_for(&self, tier: GeneratorTier, input: GeneratorOperatingInput) -> u32 {
         let source = match self.source {
             GeneratorSource::WaterFlow => input.water_flow_permille,
