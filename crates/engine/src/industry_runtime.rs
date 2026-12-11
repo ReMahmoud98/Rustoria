@@ -35,6 +35,8 @@ pub enum IndustrialError {
     InvalidStructure(MultiblockError),
     MachineHasNoPowerPort,
     MachineIsNotConveyorDrive,
+    InvalidPump,
+    InvalidFluidPumpOrder,
     Power(PowerGridError),
     Fluid(FluidNetworkError),
     Conveyor(ConveyorError),
@@ -66,6 +68,14 @@ pub struct MachineWorkOrder {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FluidPumpOrder {
+    pub source: FluidTankId,
+    pub destination: FluidTankId,
+    pub amount_mb: u32,
+    pub priority: u8,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct MachineCompletion {
     pub machine: MachineInstanceId,
     pub recipe_key: &'static str,
@@ -86,6 +96,8 @@ pub struct IndustrialTickReport {
     pub fluids: FluidTickReport,
     pub completed_machine_batches: u16,
     pub conveyor_outputs_this_tick: u16,
+    pub powered_pumps: u16,
+    pub unpowered_pumps: u16,
 }
 
 #[derive(Clone, Debug)]
@@ -107,6 +119,7 @@ pub struct IndustrialSimulation {
     fluids: FluidNetwork,
     machines: BTreeMap<MachineInstanceId, MachineInstance>,
     conveyors: BTreeMap<ConveyorLaneId, ConveyorLane>,
+    fluid_pumps: BTreeMap<MachineInstanceId, FluidPumpOrder>,
     pending_machine_completions: Vec<MachineCompletion>,
     pending_conveyor_outputs: Vec<ConveyorOutput>,
     next_machine_id: u32,
@@ -315,6 +328,47 @@ impl IndustrialSimulation {
         )?)
     }
 
+    pub fn set_fluid_pump_order(
+        &mut self,
+        pump: MachineInstanceId,
+        source: FluidTankId,
+        destination: FluidTankId,
+        amount_mb: u32,
+        priority: u8,
+    ) -> Result<(), IndustrialError> {
+        let instance = self.machines.get(&pump).ok_or(IndustrialError::UnknownMachine)?;
+        if instance.runtime.kind() != MachineKind::WaterPump || instance.power_node.is_none() {
+            return Err(IndustrialError::InvalidPump);
+        }
+        if source == destination
+            || amount_mb == 0
+            || self.fluids.tank(source).is_none()
+            || self.fluids.tank(destination).is_none()
+        {
+            return Err(IndustrialError::InvalidFluidPumpOrder);
+        }
+        self.fluid_pumps.insert(
+            pump,
+            FluidPumpOrder {
+                source,
+                destination,
+                amount_mb,
+                priority,
+            },
+        );
+        Ok(())
+    }
+
+    pub fn clear_fluid_pump_order(
+        &mut self,
+        pump: MachineInstanceId,
+    ) -> Result<bool, IndustrialError> {
+        if !self.machines.contains_key(&pump) {
+            return Err(IndustrialError::UnknownMachine);
+        }
+        Ok(self.fluid_pumps.remove(&pump).is_some())
+    }
+
     pub fn add_conveyor_lane(
         &mut self,
         drive: MachineInstanceId,
@@ -371,6 +425,30 @@ impl IndustrialSimulation {
     pub fn tick(&mut self) -> IndustrialTickReport {
         self.tick = self.tick.saturating_add(1);
         let power_report = self.power.tick();
+        let mut powered_pumps = 0_u16;
+        let mut unpowered_pumps = 0_u16;
+        for (pump_id, order) in &self.fluid_pumps {
+            let Some(pump) = self.machines.get(pump_id) else {
+                continue;
+            };
+            let Some(power_node) = pump.power_node else {
+                unpowered_pumps = unpowered_pumps.saturating_add(1);
+                continue;
+            };
+            let required_power = machine_definition(MachineKind::WaterPump).power_demand_per_tick;
+            if self.power.delivered_to(power_node) < u64::from(required_power) {
+                unpowered_pumps = unpowered_pumps.saturating_add(1);
+                continue;
+            }
+            if self.fluids.request_transfer(
+                order.source,
+                order.destination,
+                order.amount_mb,
+                order.priority,
+            ).is_ok() {
+                powered_pumps = powered_pumps.saturating_add(1);
+            }
+        }
         let fluid_report = self.fluids.tick();
         let mut completed_machine_batches = 0_u16;
 
@@ -442,6 +520,8 @@ impl IndustrialSimulation {
             fluids: fluid_report,
             completed_machine_batches,
             conveyor_outputs_this_tick,
+            powered_pumps,
+            unpowered_pumps,
         }
     }
 }
@@ -565,6 +645,58 @@ mod tests {
                 .progress_ticks(),
             0
         );
+    }
+
+    #[test]
+    fn water_pump_moves_fluid_only_when_its_power_demand_is_met() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let pump = simulation.register_machine(MachineKind::WaterPump).unwrap();
+        simulation.connect_machines_power(wheel, pump, 100, 0).unwrap();
+        let source = simulation
+            .add_fluid_tank(500, Some(FluidKind::Water), 300, 300, 300)
+            .unwrap();
+        let destination = simulation
+            .add_fluid_tank(500, None, 0, 300, 300)
+            .unwrap();
+        simulation
+            .fluid_network_mut()
+            .connect(source, destination, 100)
+            .unwrap();
+        simulation
+            .set_fluid_pump_order(pump, source, destination, 100, 2)
+            .unwrap();
+
+        let report = simulation.tick();
+        assert_eq!(report.powered_pumps, 1);
+        assert_eq!(report.unpowered_pumps, 0);
+        assert_eq!(report.fluids.transferred_mb, 100);
+        assert_eq!(simulation.fluid_network().tank(destination).unwrap().amount_mb, 100);
+    }
+
+    #[test]
+    fn disconnected_water_pump_does_not_move_fluid() {
+        let mut simulation = IndustrialSimulation::new();
+        let pump = simulation.register_machine(MachineKind::WaterPump).unwrap();
+        let source = simulation
+            .add_fluid_tank(500, Some(FluidKind::Diesel), 300, 300, 300)
+            .unwrap();
+        let destination = simulation
+            .add_fluid_tank(500, None, 0, 300, 300)
+            .unwrap();
+        simulation
+            .fluid_network_mut()
+            .connect(source, destination, 100)
+            .unwrap();
+        simulation
+            .set_fluid_pump_order(pump, source, destination, 100, 2)
+            .unwrap();
+
+        let report = simulation.tick();
+        assert_eq!(report.powered_pumps, 0);
+        assert_eq!(report.unpowered_pumps, 1);
+        assert_eq!(report.fluids.transferred_mb, 0);
+        assert_eq!(simulation.fluid_network().tank(source).unwrap().amount_mb, 300);
     }
 
     #[test]
