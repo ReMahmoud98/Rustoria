@@ -373,6 +373,33 @@ const GREEDY_FACES: [FaceSpec; 6] = [
     },
 ];
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct FaceMaskCell {
+    block: Block,
+    brightness: u8,
+}
+
+impl FaceMaskCell {
+    const EMPTY: Self = Self {
+        block: Block::AIR,
+        brightness: 0,
+    };
+}
+
+fn face_brightness(chunk: &Chunk, position: [usize; 3]) -> u8 {
+    if !chunk.lighting_is_valid() {
+        return u8::MAX;
+    }
+    let Some(index) =
+        rustoria_world::PackedLightArray::index(position[0], position[1], position[2])
+    else {
+        return u8::MAX;
+    };
+    let sky = chunk.lighting().sky().get(index).unwrap_or(0);
+    let block = chunk.lighting().block().get(index).unwrap_or(0);
+    sky.max(block).saturating_mul(17)
+}
+
 fn axis_size(axis: usize) -> usize {
     match axis {
         0 => CHUNK_WIDTH,
@@ -452,7 +479,7 @@ fn build_chunk_mesh_greedy_inner(
 
     // The largest face plane is 16 × 256 cells. Reuse one scratch mask
     // across all six directions instead of allocating a Vec for every face.
-    let mut mask = vec![Block::AIR; CHUNK_WIDTH * CHUNK_HEIGHT];
+    let mut mask = vec![FaceMaskCell::EMPTY; CHUNK_WIDTH * CHUNK_HEIGHT];
 
     for face in GREEDY_FACES {
         if cancellation.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
@@ -467,7 +494,7 @@ fn build_chunk_mesh_greedy_inner(
             if cancellation.is_some_and(|flag| flag.load(Ordering::Relaxed)) {
                 return None;
             }
-            mask[..mask_len].fill(Block::AIR);
+            mask[..mask_len].fill(FaceMaskCell::EMPTY);
             for v in 0..v_len {
                 for u in 0..u_len {
                     let mut p = [0usize; 3];
@@ -497,7 +524,10 @@ fn build_chunk_mesh_greedy_inner(
                         block_at_axes(chunk, neighbor).is_air()
                     };
                     if neighbor_is_air {
-                        mask[v * u_len + u] = block;
+                        mask[v * u_len + u] = FaceMaskCell {
+                            block,
+                            brightness: face_brightness(chunk, p),
+                        };
                     }
                 }
             }
@@ -506,21 +536,22 @@ fn build_chunk_mesh_greedy_inner(
             while v < v_len {
                 let mut u = 0;
                 while u < u_len {
-                    let block = mask[v * u_len + u];
+                    let face_cell = mask[v * u_len + u];
+                    let block = face_cell.block;
                     if block.is_air() {
                         u += 1;
                         continue;
                     }
 
                     let mut width = 1;
-                    while width < 255 && u + width < u_len && mask[v * u_len + u + width] == block {
+                    while width < 255 && u + width < u_len && mask[v * u_len + u + width] == face_cell {
                         width += 1;
                     }
 
                     let mut height = 1;
                     'height: while height < 255 && v + height < v_len {
                         for offset in 0..width {
-                            if mask[(v + height) * u_len + u + offset] != block {
+                            if mask[(v + height) * u_len + u + offset] != face_cell {
                                 break 'height;
                             }
                         }
@@ -562,7 +593,7 @@ fn build_chunk_mesh_greedy_inner(
                             [
                                 (position[face.u_axis] - origin[face.u_axis]) as u8,
                                 (position[face.v_axis] - origin[face.v_axis]) as u8,
-                                u8::MAX,
+                                face_cell.brightness,
                             ]
                         };
                         mesh.vertices.push(PackedMeshVertex {
@@ -577,7 +608,7 @@ fn build_chunk_mesh_greedy_inner(
 
                     for clear_v in 0..height {
                         for clear_u in 0..width {
-                            mask[(v + clear_v) * u_len + u + clear_u] = Block::AIR;
+                            mask[(v + clear_v) * u_len + u + clear_u] = FaceMaskCell::EMPTY;
                         }
                     }
                     u += width;
@@ -797,6 +828,34 @@ mod tests {
             &cancelled,
         )
         .is_none());
+    }
+
+    #[test]
+    fn valid_face_light_is_packed_and_splits_greedy_merges() {
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        assert!(chunk.set(4, 80, 6, Block::STONE));
+        assert!(chunk.set(5, 80, 6, Block::STONE));
+        let before = build_chunk_mesh_greedy_with_materials(
+            &chunk,
+            ChunkNeighbors::default(),
+            |_block, _face| Some(7),
+        );
+        assert_eq!(before.face_count(), 6);
+
+        let first = rustoria_world::PackedLightArray::index(4, 80, 6).unwrap();
+        let second = rustoria_world::PackedLightArray::index(5, 80, 6).unwrap();
+        chunk.lighting_mut().sky_mut().set(first, 15);
+        chunk.lighting_mut().sky_mut().set(second, 7);
+        let after = build_chunk_mesh_greedy_with_materials(
+            &chunk,
+            ChunkNeighbors::default(),
+            |_block, _face| Some(7),
+        );
+
+        assert!(after.face_count() > before.face_count());
+        assert!(after.vertices.iter().any(|vertex| vertex.color[2] == 255));
+        assert!(after.vertices.iter().any(|vertex| vertex.color[2] == 119));
+        assert_eq!(PACKED_VERTEX_STRIDE, 10);
     }
 
     #[test]
