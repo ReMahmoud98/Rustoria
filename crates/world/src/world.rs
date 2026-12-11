@@ -427,9 +427,12 @@ impl World {
         let previous_lighting: HashMap<_, _> = positions
             .iter()
             .filter_map(|position| {
-                self.chunks
-                    .get(position)
-                    .map(|chunk| (*position, (chunk.lighting().clone(), chunk.lighting_is_valid())))
+                self.chunks.get(position).map(|chunk| {
+                    (
+                        *position,
+                        (chunk.lighting().clone(), chunk.lighting_is_valid()),
+                    )
+                })
             })
             .collect();
 
@@ -579,7 +582,11 @@ impl World {
                     let current_target = if sky {
                         target_chunk.lighting().sky().get(target_index).unwrap_or(0)
                     } else {
-                        target_chunk.lighting().block().get(target_index).unwrap_or(0)
+                        target_chunk
+                            .lighting()
+                            .block()
+                            .get(target_index)
+                            .unwrap_or(0)
                     };
                     if candidate <= current_target {
                         continue;
