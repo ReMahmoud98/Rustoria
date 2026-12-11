@@ -421,7 +421,7 @@ impl World {
         for position in &positions {
             let block_properties: Vec<_> = self
                 .chunks
-                .get(&position)
+                .get(position)
                 .expect("position snapshot contains only loaded chunks")
                 .blocks()
                 .iter()
@@ -456,7 +456,7 @@ impl World {
                 }
             }
             self.chunks
-                .get_mut(&position)
+                .get_mut(position)
                 .expect("position snapshot contains only loaded chunks")
                 .replace_lighting(lighting);
         }
