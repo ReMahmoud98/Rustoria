@@ -1863,13 +1863,15 @@ mod tests {
             .unwrap();
         assert_eq!(first.attempted, 1);
         assert_eq!(first.spawned, 1);
-        assert_eq!(
-            manager.snapshots().next().unwrap().kind,
-            EntityKind::Cow
-        );
+        assert_eq!(manager.snapshots().next().unwrap().kind, EntityKind::Cow);
 
         // Advancing one fixed step advances the deterministic candidate window.
-        manager.tick(&flat_world(), player(), Difficulty::Normal, ENTITY_STEP_SECONDS);
+        manager.tick(
+            &flat_world(),
+            player(),
+            Difficulty::Normal,
+            ENTITY_STEP_SECONDS,
+        );
         let second = manager
             .try_spawn_natural_batch(&registry, &candidates, player(), Difficulty::Normal, 1)
             .unwrap();
