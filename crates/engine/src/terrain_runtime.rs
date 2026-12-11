@@ -15,10 +15,10 @@ use rustoria_renderer::{
 };
 use rustoria_world::{
     Block, BlockEditError, BlockEditImpact, BlockEditResult, ChunkLifecycle, ChunkPosition,
-    ChunkStreamingManager, ChunkTopologyImpact, GenerationJob, StreamingConfig, TerrainConfig,
-    LightingWorkQueue, TerrainConfigError, TerrainGenerationError, TerrainGenerator, World,
-    WorldLightingReport,
-    WorldMetadata, WorldPersistenceError, WorldSession, WorldSessionError, WorldStorage,
+    ChunkStreamingManager, ChunkTopologyImpact, GenerationJob, LightingWorkQueue, StreamingConfig,
+    TerrainConfig, TerrainConfigError, TerrainGenerationError, TerrainGenerator, World,
+    WorldLightingReport, WorldMetadata, WorldPersistenceError, WorldSession, WorldSessionError,
+    WorldStorage,
 };
 
 use crate::{
@@ -763,10 +763,8 @@ impl TerrainRuntime {
             .chain(impact.neighbor_chunks_to_remesh.into_iter().flatten());
         let added = self.enqueue_mesh_positions(positions);
         if let Some(position) = impact.changed_chunk {
-            self.lighting_work_queue.enqueue_with_neighbors(
-                position,
-                impact.neighbor_chunks_to_remesh,
-            );
+            self.lighting_work_queue
+                .enqueue_with_neighbors(position, impact.neighbor_chunks_to_remesh);
         }
         added
     }
@@ -778,10 +776,8 @@ impl TerrainRuntime {
             .chain(impact.neighbors_to_remesh.into_iter().flatten());
         let added = self.enqueue_mesh_positions(positions);
         if let Some(position) = impact.chunk_to_build {
-            self.lighting_work_queue.enqueue_with_neighbors(
-                position,
-                impact.neighbors_to_remesh,
-            );
+            self.lighting_work_queue
+                .enqueue_with_neighbors(position, impact.neighbors_to_remesh);
         } else {
             for position in impact.neighbors_to_remesh.into_iter().flatten() {
                 self.lighting_work_queue.enqueue(position);
