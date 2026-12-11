@@ -2258,3 +2258,9 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - Clippy failed only on dead-code warnings in the protected `crates/engine/src/industry_runtime.rs` methods. That file belongs to the separate industrial workstream and was not changed here.
 - Rust unit tests were skipped by the workflow after the Clippy gate failed. No test-suite pass is claimed. The follow-up `27df4b6` makes the queue-budget runtime test deterministic and has its own CI run pending.
 - APK packaging remains skipped; no emulator/GLES visual acceptance or physical-device performance run is claimed.
+
+## Mainline validation after deterministic lighting queue tests — 2026-12-11
+
+- CI run [48818623534](https://github.com/ReMahmoud98/Rustoria/actions/runs/48818623534) on `24464b845af7942fc0d0dce6af0ee2d695f3fbfe`: formatting, workspace check, and Clippy passed.
+- Rust tests ran: 131 passed and 1 failed. All newly added TerrainRuntime lighting-queue tests passed. The sole failure is `industry_runtime::tests::physical_wire_connections_enforce_span_and_clearance` in the protected industrial workstream (`industry_runtime.rs:913`); it expected `WireSpanExceeded` but received `Ok(())`. This was not changed in the lighting work.
+- At the time of this note, Android JVM/storage and ARMv7/x86_64 native ABI jobs were still running; record their final result separately. APK packaging was skipped.
