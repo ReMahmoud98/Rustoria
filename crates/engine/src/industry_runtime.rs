@@ -16,6 +16,7 @@ use rustoria_industry::{
 
 pub const MAX_INDUSTRIAL_MACHINES: usize = 64;
 pub const MAX_CONVEYOR_LANES: usize = 16;
+pub const MAX_POWER_POLES: usize = 128;
 pub const MAX_PENDING_CONVEYOR_OUTPUTS: usize = MAX_CONVEYOR_LANES * MAX_CONVEYOR_STACKS;
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
@@ -23,6 +24,9 @@ pub struct MachineInstanceId(pub u32);
 
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ConveyorLaneId(pub u32);
+
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+pub struct PowerPoleId(pub u32);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum IndustrialError {
@@ -37,6 +41,10 @@ pub enum IndustrialError {
     MachineIsNotConveyorDrive,
     InvalidPump,
     InvalidFluidPumpOrder,
+    PowerPoleLimitReached,
+    DuplicatePowerPolePosition,
+    UnknownPowerPole,
+    InvalidPowerPolePlacement,
     Power(PowerGridError),
     Fluid(FluidNetworkError),
     Conveyor(ConveyorError),
@@ -113,17 +121,25 @@ struct ConveyorLane {
     belt: ConveyorBelt,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct PowerPoleInstance {
+    position: BlockPos,
+    power_node: PowerNodeId,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct IndustrialSimulation {
     power: PowerGrid,
     fluids: FluidNetwork,
     machines: BTreeMap<MachineInstanceId, MachineInstance>,
     conveyors: BTreeMap<ConveyorLaneId, ConveyorLane>,
+    power_poles: BTreeMap<PowerPoleId, PowerPoleInstance>,
     fluid_pumps: BTreeMap<MachineInstanceId, FluidPumpOrder>,
     pending_machine_completions: Vec<MachineCompletion>,
     pending_conveyor_outputs: Vec<ConveyorOutput>,
     next_machine_id: u32,
     next_conveyor_id: u32,
+    next_power_pole_id: u32,
     tick: u64,
 }
 
@@ -222,6 +238,78 @@ impl IndustrialSimulation {
             .machine_power_node(b)?
             .ok_or(IndustrialError::MachineHasNoPowerPort)?;
         self.power.connect(a, b, capacity_per_tick, loss_permille)?;
+        Ok(())
+    }
+
+    pub fn register_power_pole(
+        &mut self,
+        position: BlockPos,
+    ) -> Result<PowerPoleId, IndustrialError> {
+        if self.power_poles.len() >= MAX_POWER_POLES {
+            return Err(IndustrialError::PowerPoleLimitReached);
+        }
+        if self
+            .power_poles
+            .values()
+            .any(|pole| pole.position == position)
+        {
+            return Err(IndustrialError::DuplicatePowerPolePosition);
+        }
+        let power_node = self.power.add_junction()?;
+        let id = PowerPoleId(self.next_power_pole_id);
+        self.next_power_pole_id = self.next_power_pole_id.saturating_add(1);
+        self.power_poles.insert(id, PowerPoleInstance { position, power_node });
+        Ok(id)
+    }
+
+    pub fn power_pole_position(
+        &self,
+        pole: PowerPoleId,
+    ) -> Result<BlockPos, IndustrialError> {
+        self.power_poles
+            .get(&pole)
+            .map(|instance| instance.position)
+            .ok_or(IndustrialError::UnknownPowerPole)
+    }
+
+    pub fn connect_power_poles(
+        &mut self,
+        a: PowerPoleId,
+        b: PowerPoleId,
+        capacity_per_tick: u32,
+        loss_permille: u16,
+    ) -> Result<(), IndustrialError> {
+        let a = self
+            .power_poles
+            .get(&a)
+            .ok_or(IndustrialError::UnknownPowerPole)?
+            .power_node;
+        let b = self
+            .power_poles
+            .get(&b)
+            .ok_or(IndustrialError::UnknownPowerPole)?
+            .power_node;
+        self.power.connect(a, b, capacity_per_tick, loss_permille)?;
+        Ok(())
+    }
+
+    pub fn connect_machine_to_power_pole(
+        &mut self,
+        machine: MachineInstanceId,
+        pole: PowerPoleId,
+        capacity_per_tick: u32,
+        loss_permille: u16,
+    ) -> Result<(), IndustrialError> {
+        let machine_node = self
+            .machine_power_node(machine)?
+            .ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        let pole_node = self
+            .power_poles
+            .get(&pole)
+            .ok_or(IndustrialError::UnknownPowerPole)?
+            .power_node;
+        self.power
+            .connect(machine_node, pole_node, capacity_per_tick, loss_permille)?;
         Ok(())
     }
 
@@ -597,6 +685,53 @@ mod tests {
             ),
             Err(IndustrialError::InvalidStructure(_))
         ));
+    }
+
+    #[test]
+    fn power_poles_extend_a_grid_without_becoming_consumers() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let crusher = simulation
+            .register_machine_unchecked(MachineKind::OreCrusher)
+            .unwrap();
+        let first = simulation
+            .register_power_pole(BlockPos::new(2, 64, 0))
+            .unwrap();
+        let second = simulation
+            .register_power_pole(BlockPos::new(8, 64, 0))
+            .unwrap();
+        simulation
+            .connect_machine_to_power_pole(wheel, first, 100, 0)
+            .unwrap();
+        simulation.connect_power_poles(first, second, 100, 0).unwrap();
+        simulation
+            .connect_machine_to_power_pole(crusher, second, 100, 0)
+            .unwrap();
+        simulation
+            .set_machine_work_order(crusher, "rustoria:crush_iron_ore", true, true)
+            .unwrap();
+
+        let report = simulation.tick();
+        assert_eq!(report.power.consumer_energy_received, 12);
+        assert_eq!(
+            simulation.machine_runtime(crusher).unwrap().progress_ticks(),
+            1
+        );
+        assert_eq!(
+            simulation.power_pole_position(second).unwrap(),
+            BlockPos::new(8, 64, 0)
+        );
+    }
+
+    #[test]
+    fn duplicate_power_pole_positions_are_rejected() {
+        let mut simulation = IndustrialSimulation::new();
+        let position = BlockPos::new(0, 64, 0);
+        simulation.register_power_pole(position).unwrap();
+        assert_eq!(
+            simulation.register_power_pole(position),
+            Err(IndustrialError::DuplicatePowerPolePosition)
+        );
     }
 
     #[test]

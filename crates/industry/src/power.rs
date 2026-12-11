@@ -25,6 +25,7 @@ pub enum PowerNodeKind {
         demand_per_tick: u32,
         priority: u8,
     },
+    Junction,
     Battery {
         capacity: u64,
         stored: u64,
@@ -113,6 +114,11 @@ impl PowerGrid {
         self.add_node(PowerNodeKind::Generator {
             max_output_per_tick,
         })
+    }
+
+    /// Adds a passive distribution junction, suitable for a power pole.
+    pub fn add_junction(&mut self) -> Result<PowerNodeId, PowerGridError> {
+        self.add_node(PowerNodeKind::Junction)
     }
 
     pub fn add_consumer(
@@ -785,6 +791,21 @@ mod tests {
                 discharge_enabled: true
             }
         );
+    }
+
+    #[test]
+    fn passive_junction_relays_energy_without_consuming_it() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(100).unwrap();
+        let pole = grid.add_junction().unwrap();
+        let consumer = grid.add_consumer(60, 1).unwrap();
+        grid.connect(generator, pole, 100, 0).unwrap();
+        grid.connect(pole, consumer, 100, 0).unwrap();
+
+        let report = grid.tick();
+        assert_eq!(report.generator_energy, 60);
+        assert_eq!(report.consumer_energy_received, 60);
+        assert_eq!(grid.node(pole).unwrap().kind, PowerNodeKind::Junction);
     }
 
     #[test]

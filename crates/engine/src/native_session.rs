@@ -6,7 +6,9 @@
 
 use std::collections::{HashMap, VecDeque};
 
-use crate::industry_runtime::{IndustrialError, IndustrialSimulation, MachineInstanceId};
+use crate::industry_runtime::{
+    IndustrialError, IndustrialSimulation, MachineInstanceId, PowerPoleId,
+};
 use rustoria_content_registry::entities::SpawnGroup;
 use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS};
 use rustoria_content_registry::villages::{
@@ -1293,6 +1295,21 @@ impl NativeTerrainSession {
         } else {
             self.industrial.register_machine(kind)
         }
+    }
+
+    /// Registers a power pole only when the corresponding stable block is present.
+    pub fn register_power_pole_at(
+        &mut self,
+        position: BlockPos,
+    ) -> Result<PowerPoleId, IndustrialError> {
+        let lookup = NativeIndustrialBlockLookup {
+            world: self.runtime.world(),
+            blocks: &self.content.blocks,
+        };
+        if lookup.block_key_at(position) != Some("rustoria:power_pole") {
+            return Err(IndustrialError::InvalidPowerPolePlacement);
+        }
+        self.industrial.register_power_pole(position)
     }
 
     /// Read-only access to the Rust-owned industrial simulation.
