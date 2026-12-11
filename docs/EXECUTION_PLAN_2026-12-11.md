@@ -166,10 +166,11 @@ Acceptance: release claims are backed by APK/emulator/device evidence on a recor
 - [x] Added a hard pending-work cap (4,096 distinct chunks) with a latched rescan-required signal; overflow is never silently discarded.
 - [x] Added bounded caller-owned draining and separate rescan-start/full-rebuild acknowledgements.
 - [x] Added unit coverage for duplicate coalescing, FIFO order, topology/edit overlap, drain budgets, and overflow signaling.
-- [ ] Integrate the queue into `TerrainRuntime`: enqueue on chunk insertion/removal and successful block edits, preserve dirty work through streaming eviction/reload, and expose bounded tick reports.
-- [ ] Implement actual bounded light propagation work units. The queue is scheduling infrastructure only; it does not yet calculate or publish lighting and does not replace the explicit full rebuild.
-- [ ] Add cross-chunk boundary propagation, darkness-removal correctness, save-revision protection, and natural-spawn scheduling integration.
-- [ ] Run the complete CI matrix on the integrated implementation. No test or CI success is claimed for this foundation commit yet.
+- [x] Integrate the queue into `TerrainRuntime`: enqueue on generated/restored/session-resident chunks and successful block edits; preserve evicted coordinates until a completed resident snapshot explicitly acknowledges coverage; expose bounded tick reports.
+- [x] Implement a budgeted incremental executor in `World`: direct sky scan, sky seed scan, sky frontier propagation, block-emission scan, and block frontier propagation. Working light remains private until the complete revision-checked snapshot can be published atomically.
+- [x] Add cross-chunk horizontal propagation, darkness removal by rebuilding from empty working channels, stale-job cancellation on world/topology/direct mutable access, and durable chunk/snapshot revision updates.
+- [x] Account for in-flight lighting buffers/frontier/snapshot capacity in world lighting memory statistics.
+- [ ] Run the complete CI matrix on the integrated implementation. The current Rust gate is blocked by formatting differences in the separately maintained industrial files; do not modify those files from this workstream.
 - Source commits: `dc62108`, `ca9aac4`, `d0315a5`.
 
 
@@ -196,3 +197,16 @@ Acceptance: release claims are backed by APK/emulator/device evidence on a recor
 - [ ] Subsequent runs were blocked at cargo fmt --check by formatting differences in the concurrently maintained crates/industry/src/lib.rs and crates/industry/src/machines.rs. These files are outside this lighting change and were not modified here. Workspace check, Clippy, and Rust tests did not run on those blocked attempts.
 - [ ] Re-run the full CI matrix after the concurrent industry workstream has reconciled its formatting. APK packaging and device/GLES acceptance remain separate gates.
 - Implementation commits include c94fa64, 04e3b52, 3b40456, d82c97d, 73742ce, b5dad67, 2b2d4b1, 6322fe9, 6578ea0, and e45c087.
+
+
+## Incremental lighting executor integration — 2026-12-11
+
+- `World::step_incremental_lighting` now performs bounded voxel/frontier work per call. `TerrainRuntime::tick` caps this at 4,096 work units and reports processed units, changed chunks, and whether work remains.
+- The solver snapshots chunk revisions and a world mutation epoch. Any topology change, `World::set_block`, or direct mutable chunk access invalidates the job. No partial light channels are published; stale work is discarded and restarted from a fresh snapshot.
+- Sky and block light propagate across loaded horizontal chunk edges. Starting each working snapshot from empty channels removes obsolete light after source removal or newly placed occluders.
+- Only completed snapshots publish. Changed chunks advance durable revisions, are marked dirty for save, and invalidate/rebuild their meshes. `WorldSession` marks the complete world snapshot dirty only after successful publication.
+- `LightingWorkQueue::acknowledge_resident_rebuild` removes only positions included in the completed snapshot; pending coordinates for evicted chunks remain queued. Restored chunks, generated chunks, and existing session chunks becoming resident all schedule lighting.
+- Persistence acknowledgements now use `World::mark_chunk_saved`, avoiding accidental lighting invalidation when a save merely acknowledges a revision.
+- Regression coverage includes budget enforcement, cross-chunk propagation, source-removal darkness, topology invalidation, direct mutable-access cancellation, runtime tick budgeting, and session-chunk scheduling.
+- CI run [48829385509](https://github.com/ReMahmoud98/Rustoria/actions/runs/48829385509) reached the formatting gate but failed only on formatter diffs in `crates/engine/src/industry_runtime.rs` and `crates/industry/src/*`, which belong to the protected industrial workstream. Workspace check, Clippy, and Rust tests were skipped by that gate. Android JVM and native ABI jobs were still running at the time of inspection; APK packaging was skipped. No full CI pass is claimed for this integration.
+- The latest code work is on `main`; do not modify the protected industrial files to clear this gate.
