@@ -140,11 +140,11 @@ The industry simulation and fixed-tick engine owner exist, but generator output 
 
 ## Generator tier and source-input contract — 2026-12-11
 
-Generator output is no longer treated as a free-running constant in the engine owner. Each registered water wheel or wind rotor has a built-in tier and a bounded source sample (0..=1000 permille). The engine computes the available output immediately before the power grid tick and updates the existing generator node; a zero sample disables generation for that tick. Tier ratings are:
+Generator output is measured in physical watts (W), not arbitrary energy-per-second labels. The simulation advances at 20 fixed ticks per second. Internally, one integer energy unit is one watt supplied for one fixed tick (1/20 second), so the per-tick integer budget has the same numeric value as average watts for that tick. Integer arithmetic remains deterministic; UI/reporting converts accumulated watt-ticks to joules, Wh, and kWh.
 
 | Generator | Basic | Reinforced | Industrial |
 |---|---:|---:|---:|
-| Water wheel | 32/tick | 64/tick | 112/tick |
-| Wind rotor | 24/tick | 56/tick | 104/tick |
+| Water wheel | 32 W | 64 W | 112 W |
+| Wind rotor | 24 W | 56 W | 104 W |
 
-At 20 fixed ticks per second, Industrial water-wheel rating is 2,240 energy units/second and Industrial wind-rotor rating is 2,080 units/second before network limits/losses. Source strength scales the rating linearly with integer arithmetic. Tier upgrades never bypass wire capacity, consumer priority, or line loss. The world/environment sampler that supplies real flow and wind measurements remains a required integration task; current engine API accepts those bounded samples from its authoritative caller.
+For example, an Industrial water wheel operating continuously at its rated 112 W for one hour supplies 112 Wh (0.112 kWh) before network losses. A 1 kW consumer running for one hour uses 1 kWh. Source strength scales the rated watts linearly with integer arithmetic. Tier upgrades never bypass wire capacity, consumer priority, or line loss. Battery capacity and all per-tick transfer budgets use watt-tick units; convert them to Wh/kWh for player-facing displays. The world/environment sampler that supplies real flow and wind measurements remains a required integration task; current engine API accepts those bounded samples from its authoritative caller.
