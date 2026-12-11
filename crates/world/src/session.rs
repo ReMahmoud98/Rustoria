@@ -349,6 +349,11 @@ impl WorldSession {
         &self.world
     }
 
+    /// Reads authoritative light without exposing mutable world ownership.
+    pub fn light_at_world(&self, x: i32, y: usize, z: i32) -> Option<crate::WorldLightSample> {
+        self.world.light_at_world(x, y, z)
+    }
+
     /// Rebuilds the loaded world's built-in light model and marks the
     /// generation snapshot dirty only when persisted light data changed.
     pub fn rebuild_lighting(&mut self) -> Result<WorldLightingReport, WorldSessionError<()>> {
