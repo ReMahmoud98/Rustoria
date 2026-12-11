@@ -420,7 +420,19 @@ impl World {
         F: Fn(Block) -> LightBlockProperties + Copy,
     {
         let positions = self.chunk_positions();
-        let mut changed_positions = HashSet::new();
+        // Keep the persisted baseline while the solver temporarily replaces
+        // direct and propagated channels. Only the final result may advance a
+        // chunk revision; otherwise every rebuild of a shaded world dirties
+        // chunks even when the resulting lighting is byte-for-byte identical.
+        let previous_lighting: HashMap<_, _> = positions
+            .iter()
+            .filter_map(|position| {
+                self.chunks
+                    .get(position)
+                    .map(|chunk| (*position, chunk.lighting().clone()))
+            })
+            .collect();
+
         for position in &positions {
             let block_properties: Vec<_> = self
                 .chunks
@@ -458,20 +470,29 @@ impl World {
                     let _ = lighting.block_mut().set(index, emission);
                 }
             }
-            if self
-                .chunks
+            self.chunks
                 .get_mut(position)
                 .expect("position snapshot contains only loaded chunks")
-                .replace_lighting(lighting)
-            {
+                .replace_lighting_untracked(lighting);
+        }
+
+        let sky_passes = self.propagate_world_light(true, properties);
+        let block_passes = self.propagate_world_light(false, properties);
+
+        let mut changed_positions = HashSet::new();
+        for position in &positions {
+            let Some(previous) = previous_lighting.get(position) else {
+                continue;
+            };
+            let Some(chunk) = self.chunks.get_mut(position) else {
+                continue;
+            };
+            if chunk.lighting() != previous {
+                chunk.mark_lighting_changed();
                 changed_positions.insert(*position);
             }
         }
 
-        let (sky_passes, sky_changed) = self.propagate_world_light(true, properties);
-        let (block_passes, block_changed) = self.propagate_world_light(false, properties);
-        changed_positions.extend(sky_changed);
-        changed_positions.extend(block_changed);
         WorldLightingReport {
             lit_sky_cells: self.count_lit_world_cells(true),
             lit_block_cells: self.count_lit_world_cells(false),
@@ -480,11 +501,7 @@ impl World {
         }
     }
 
-    fn propagate_world_light<F>(
-        &mut self,
-        sky: bool,
-        properties: F,
-    ) -> (usize, HashSet<ChunkPosition>)
+    fn propagate_world_light<F>(&mut self, sky: bool, properties: F) -> usize
     where
         F: Fn(Block) -> LightBlockProperties + Copy,
     {
@@ -492,7 +509,6 @@ impl World {
         let mut pending: VecDeque<_> = initial_positions.iter().copied().collect();
         let mut scheduled: HashSet<_> = initial_positions.into_iter().collect();
         let mut processed_passes = 0usize;
-        let mut changed_positions = HashSet::new();
 
         while let Some(position) = pending.pop_front() {
             scheduled.remove(&position);
@@ -500,8 +516,8 @@ impl World {
                 continue;
             };
 
-            // Work on one chunk at a time. This bounds the voxel frontier and
-            // membership bitmap independently of the total loaded-world size.
+            // Work on one chunk at a time. This bounds the voxel frontier to
+            // one chunk independently of the total loaded-world size.
             let mut queue = VecDeque::with_capacity(LIGHT_CELL_COUNT.min(4096));
             let mut queued = vec![false; LIGHT_CELL_COUNT];
             let channel = if sky {
@@ -563,11 +579,7 @@ impl World {
                     let current_target = if sky {
                         target_chunk.lighting().sky().get(target_index).unwrap_or(0)
                     } else {
-                        target_chunk
-                            .lighting()
-                            .block()
-                            .get(target_index)
-                            .unwrap_or(0)
+                        target_chunk.lighting().block().get(target_index).unwrap_or(0)
                     };
                     if candidate <= current_target {
                         continue;
@@ -576,23 +588,21 @@ impl World {
                     let Some(target_chunk) = self.chunks.get_mut(&target_position) else {
                         continue;
                     };
-                    if target_chunk.set_light_level(sky, target_index, candidate) {
-                        changed_positions.insert(target_position);
-                    }
-
-                    if target_position == position {
-                        if !queued[target_index] {
-                            queue.push_back(target_index);
-                            queued[target_index] = true;
+                    if target_chunk.set_light_level_untracked(sky, target_index, candidate) {
+                        if target_position == position {
+                            if !queued[target_index] {
+                                queue.push_back(target_index);
+                                queued[target_index] = true;
+                            }
+                        } else if scheduled.insert(target_position) {
+                            pending.push_back(target_position);
                         }
-                    } else if scheduled.insert(target_position) {
-                        pending.push_back(target_position);
                     }
                 }
             }
         }
 
-        (processed_passes, changed_positions)
+        processed_passes
     }
 
     fn count_lit_world_cells(&self, sky: bool) -> usize {
@@ -752,6 +762,49 @@ mod tests {
             first_revision
         );
         assert!(!world.get_chunk(position).unwrap().is_dirty());
+    }
+
+    #[test]
+    fn unchanged_multichunk_lighting_rebuild_does_not_publish_transient_changes() {
+        let west_position = ChunkPosition { x: 0, z: 0 };
+        let east_position = ChunkPosition { x: 1, z: 0 };
+        let mut west = Chunk::new(west_position);
+        let mut east = Chunk::new(east_position);
+        for z in 0..CHUNK_DEPTH {
+            for x in 0..CHUNK_WIDTH {
+                assert!(west.set(x, 100, z, Block::STONE));
+                assert!(east.set(x, 100, z, Block::STONE));
+            }
+        }
+
+        let mut world = World::with_capacity(2);
+        world.insert_chunk(west);
+        world.insert_chunk(east);
+        let first = world.rebuild_lighting();
+        assert_eq!(first.changed_chunks, 2);
+
+        let saved_revisions: Vec<_> = world
+            .chunk_positions()
+            .into_iter()
+            .map(|position| {
+                let chunk = world.get_chunk(position).unwrap();
+                (position, chunk.revision())
+            })
+            .collect();
+        for (position, revision) in &saved_revisions {
+            assert!(world
+                .get_chunk_mut(*position)
+                .unwrap()
+                .mark_saved(*revision));
+        }
+
+        let second = world.rebuild_lighting();
+        assert_eq!(second.changed_chunks, 0);
+        for (position, revision) in saved_revisions {
+            let chunk = world.get_chunk(position).unwrap();
+            assert_eq!(chunk.revision(), revision);
+            assert!(!chunk.is_dirty());
+        }
     }
 
     #[test]
