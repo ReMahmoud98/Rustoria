@@ -1487,6 +1487,12 @@ fn tick_entity(
             | EntityKind::EnderDragon
             | EntityKind::Wither
     );
+    let water_surface = if entity.kind == EntityKind::Squid {
+        squid_water_surface(world, entity.position)
+    } else {
+        None
+    };
+    let swimming = water_surface.is_some();
 
     if entity.kind == EntityKind::Villager {
         if let Some(target) = entity.navigation_target {
@@ -1568,7 +1574,11 @@ fn tick_entity(
     let speed = entity.move_speed;
     entity.velocity.x = desired[0] * speed;
     entity.velocity.z = desired[1] * speed;
-    if flying {
+    if let Some(surface_y) = water_surface {
+        let target_y = surface_y - 0.8;
+        desired_vertical = ((target_y - entity.position.y) * 0.75).clamp(-1.0, 1.0);
+    }
+    if flying || swimming {
         entity.velocity.y = desired_vertical * speed;
     } else {
         entity.velocity.y -= ENTITY_GRAVITY * dt;
@@ -1664,6 +1674,24 @@ fn tick_entity(
         }
     }
     0
+}
+
+fn squid_water_surface(world: &World, position: Vec3) -> Option<f32> {
+    if !valid_position(position) {
+        return None;
+    }
+    let x = position.x.floor() as i32;
+    let z = position.z.floor() as i32;
+    let mut top = position.y.floor() as usize;
+    if world.get_block(x, top, z) != Some(Block::WATER) {
+        return None;
+    }
+    while top + 1 < CHUNK_HEIGHT
+        && world.get_block(x, top + 1, z) == Some(Block::WATER)
+    {
+        top += 1;
+    }
+    Some(top as f32 + 1.0)
 }
 
 fn entity_collides(world: &World, width: f32, height: f32, x: f32, feet_y: f32, z: f32) -> bool {
@@ -1813,6 +1841,36 @@ mod tests {
         candidate.refresh_light_from_world_at_time(&world, false);
         assert!(candidate.chunk_loaded);
         assert_eq!(candidate.light_level, 6);
+    }
+
+    #[test]
+    fn squid_swims_toward_the_water_surface_instead_of_sinking() {
+        let mut world = World::new();
+        let mut chunk = Chunk::new(ChunkPosition::default());
+        for z in 0..16 {
+            for x in 0..16 {
+                for y in 10..=12 {
+                    chunk.set(x, y, z, Block::WATER);
+                }
+            }
+        }
+        world.insert_chunk(chunk);
+
+        let mut manager = EntityManager::new(912);
+        manager
+            .spawn(EntityKind::Squid, Vec3::new(8.5, 10.0, 8.5))
+            .unwrap();
+        let distant_player = PlayerState::spawn(Vec3::new(30.0, 1.0, 30.0));
+        for _ in 0..20 {
+            manager.tick(&world, distant_player, Difficulty::Normal, 0.25);
+        }
+
+        let squid = manager.snapshots().next().expect("squid remains alive");
+        assert!(
+            (10.0..13.0).contains(&squid.position.y),
+            "squid should remain within the water column, got {}",
+            squid.position.y
+        );
     }
 
     #[test]
