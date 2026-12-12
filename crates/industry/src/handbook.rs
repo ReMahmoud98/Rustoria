@@ -63,6 +63,25 @@ pub enum HandbookError {
     InvalidLayer,
 }
 
+/// How a machine's construction is represented in the engineering handbook.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HandbookBuildKind {
+    /// Exact block-by-block pattern checked by the multiblock validator.
+    ValidatedMultiblock,
+    /// A single registered controller block; no surrounding casing is required.
+    SingleBlock,
+    /// A larger assembly footprint whose exact component pattern is not yet validated.
+    AssemblyFootprint,
+}
+
+/// Build summary shown before the layer diagrams in a machine's book page.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct HandbookBuildGuide {
+    pub footprint: [u8; 3],
+    pub kind: HandbookBuildKind,
+    pub instructions: &'static str,
+}
+
 /// Platform-neutral navigation state for the in-game engineering book.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct HandbookState {
@@ -309,6 +328,51 @@ pub fn handbook_entry(machine: MachineKind) -> Option<&'static HandbookEntry> {
     ENTRIES.iter().find(|entry| entry.machine == machine)
 }
 
+/// Returns the construction summary for every catalogue machine.
+///
+/// A footprint is not presented as an exact block recipe unless the same
+/// structure is registered with the multiblock validator.
+pub fn handbook_build_guide(machine: MachineKind) -> Option<HandbookBuildGuide> {
+    let entry = handbook_entry(machine)?;
+    let definition = machine_definition(machine);
+    let kind = if multiblock_definition(machine).is_some() {
+        HandbookBuildKind::ValidatedMultiblock
+    } else if definition.footprint == [1, 1, 1] {
+        HandbookBuildKind::SingleBlock
+    } else {
+        HandbookBuildKind::AssemblyFootprint
+    };
+    Some(HandbookBuildGuide {
+        footprint: definition.footprint,
+        kind,
+        instructions: entry.construction_notes,
+    })
+}
+
+/// Returns a construction layer rotated to match the machine's facing.
+///
+/// Coordinates remain centered around the controller and are sorted
+/// north-to-south then west-to-east for predictable UI rendering.
+pub fn handbook_layer_facing(
+    machine: MachineKind,
+    y: u8,
+    facing: crate::HorizontalFacing,
+) -> Result<Vec<HandbookCell>, HandbookError> {
+    let mut cells = handbook_layer(machine, y)?;
+    for cell in &mut cells {
+        let (x, z) = match facing {
+            crate::HorizontalFacing::North => (cell.x, cell.z),
+            crate::HorizontalFacing::East => (-cell.z, cell.x),
+            crate::HorizontalFacing::South => (-cell.x, -cell.z),
+            crate::HorizontalFacing::West => (cell.z, -cell.x),
+        };
+        cell.x = x;
+        cell.z = z;
+    }
+    cells.sort_by_key(|cell| (cell.z, cell.x));
+    Ok(cells)
+}
+
 /// Returns the multiblock definition used by the handbook's layer diagrams.
 pub fn handbook_structure(machine: MachineKind) -> Option<&'static MultiblockDefinition> {
     multiblock_definition(machine)
@@ -464,6 +528,42 @@ mod tests {
             handbook_layer(MachineKind::WaterWheel, 0),
             Err(HandbookError::UnknownMachine)
         );
+    }
+
+    #[test]
+    fn handbook_build_guides_distinguish_validated_patterns_from_footprints() {
+        let crusher = handbook_build_guide(MachineKind::OreCrusher).unwrap();
+        assert_eq!(crusher.footprint, [3, 2, 3]);
+        assert_eq!(crusher.kind, HandbookBuildKind::ValidatedMultiblock);
+
+        let pump = handbook_build_guide(MachineKind::WaterPump).unwrap();
+        assert_eq!(pump.footprint, [2, 2, 2]);
+        assert_eq!(pump.kind, HandbookBuildKind::AssemblyFootprint);
+
+        let drive = handbook_build_guide(MachineKind::ConveyorDrive).unwrap();
+        assert_eq!(drive.kind, HandbookBuildKind::SingleBlock);
+    }
+
+    #[test]
+    fn handbook_layer_rotation_preserves_cells_and_controller() {
+        let north = handbook_layer_facing(
+            MachineKind::OreCrusher,
+            0,
+            crate::HorizontalFacing::North,
+        )
+        .unwrap();
+        let east = handbook_layer_facing(
+            MachineKind::OreCrusher,
+            0,
+            crate::HorizontalFacing::East,
+        )
+        .unwrap();
+        assert_eq!(north.len(), east.len());
+        assert_eq!(
+            north.iter().filter(|cell| cell.is_controller).count(),
+            east.iter().filter(|cell| cell.is_controller).count()
+        );
+        assert!(east.iter().any(|cell| cell.is_controller && cell.x == 0 && cell.z == 0));
     }
 
     #[test]
