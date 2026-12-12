@@ -2418,6 +2418,39 @@ mod tests {
     }
 
     #[test]
+    fn lifecycle_touch_reset_clears_pointer_ownership_and_held_hud_actions() {
+        let mut native = NativeTerrainSession::new(89);
+        let movement_pointer = [TouchPointerSample {
+            id: 7,
+            x: 12.0,
+            y: 40.0,
+        }];
+        native.map_touch_event(0, 7, 1_000.0, 1.0, &movement_pointer);
+        let moved_pointer = [TouchPointerSample {
+            id: 7,
+            x: 100.0,
+            y: 40.0,
+        }];
+        let moving = native.map_touch_event(2, -1, 1_000.0, 1.0, &moved_pointer);
+        assert!(moving[0] > 0.0);
+
+        assert!(native.set_hud_action_state(0, true));
+        assert!(native.set_hud_action_state(3, true));
+        native.reset_touch_gesture();
+
+        assert_eq!(
+            native.map_touch_event(2, -1, 1_000.0, 1.0, &moved_pointer),
+            [0.0; 5],
+            "a pointer held before lifecycle cancellation must not retain movement",
+        );
+        assert_eq!(
+            native.hud_actions.take_frame(),
+            Default::default(),
+            "held and one-shot HUD actions must be cleared together",
+        );
+    }
+
+    #[test]
     fn automatic_spawn_biome_policy_keeps_specialized_archetypes_in_valid_regions() {
         assert!(natural_spawn_allowed_in_biome(
             "rustoria:husk",
