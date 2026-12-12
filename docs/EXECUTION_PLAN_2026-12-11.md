@@ -307,3 +307,12 @@ Implement each batch as one coherent source change with regression coverage, the
 - [ ] Follow up on the rare capacity-exhaustion case: projectile damage is committed even if the bounded dropped-item manager cannot accept the generated drop batch. The drop batch itself is staged to avoid partial stack publication.
 - The work reuses the existing projectile manager, session, and drop registry; no parallel combat or loot subsystem was introduced.
 - No industrial energy or machine source files were modified.
+
+
+## Projectile drop capacity transaction — 2026-12-12
+
+- [x] Stage projectile manager, entity manager, and dropped-item manager together before publishing a projectile tick that may defeat a creature.
+- [x] If any registered drop cannot fit, discard the staged tick: the projectile remains live, the creature remains unchanged, and no partial drop stack is published. The hit is retried on a later simulation step after item capacity becomes available.
+- [x] Add regression coverage that fills the bounded dropped-item manager, proves the lethal arrow hit is deferred without state mutation, frees one stack slot, and proves the next attempt defeats the cow and publishes raw beef.
+- [ ] Run consolidated Rust and Android CI for this source batch; APK packaging and physical-device gameplay remain separate release gates.
+- No files under crates/industry/**, crates/engine/src/industry_runtime.rs, or industrial energy/machine systems were modified.
