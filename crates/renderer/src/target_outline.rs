@@ -152,7 +152,10 @@ mod tests {
                     base[1] + corner[1],
                     base[2] + corner[2],
                 ];
-                assert_eq!(actual, expected, "edge {edge_index}, endpoint {endpoint_index}");
+                assert_eq!(
+                    actual, expected,
+                    "edge {edge_index}, endpoint {endpoint_index}"
+                );
             }
         }
     }
