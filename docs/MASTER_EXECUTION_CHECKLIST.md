@@ -2314,3 +2314,18 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [x] Corrected the formatting diffs reported in the new renderer shader/outline tests.
 - [ ] The current mainline still requires a fresh complete CI result. Earlier runs stopped at global formatting in `crates/industry/src/machines.rs`; this protected file was not modified.
 - Formatting commits: `43f92300bfca66fd3ee973461901a4d556bb39fa`, `4b9c4134cc2207cc301938e5dd59d141d0fd9d19`, `18ef540403c513d6ce666077f6406ded8104b17d`.
+
+
+## Active 36-slot inventory migration — 2026-12-12
+
+- [x] Content inventory runtime capacity is 36 slots; hotbar remains 9.
+- [x] Stable item inventory RITM v3 encodes 36 slots and per-slot durability.
+- [x] Legacy RITM v1/v2 27-slot payloads remain readable and restore into a 36-slot runtime with empty appended slots.
+- [x] Legacy block-only player-save conversion copies the original 27 slots and initializes slots 27–35 empty.
+- [x] WorldMetadata migration consumes all 36 existing legacy slots.
+- [x] Rust HUD presentation and inventory selection use the 36-slot content inventory.
+- [x] JNI gameplay limits and frame-state layout are sized from the Rust 36-slot constant; Android derives buffer and progress/durability offsets from that same limit.
+- [x] Regression tests added for old payload compatibility, slot 35 migration/selection, and new slot 35 persistence.
+- [ ] Full CI validation is pending. Do not claim completion until Rust formatting/check/Clippy/tests and Android ABI/JNI checks pass.
+- [ ] Physical Android panel/layout and save/reopen validation remain required.
+- No industry/energy source files were modified.
