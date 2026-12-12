@@ -411,6 +411,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn cached_adjacency_tracks_pipe_enable_and_valve_direction_changes() {
+        let mut network = FluidNetwork::new();
+        let source = network
+            .add_tank(500, Some(FluidKind::Water), 300, 300, 300)
+            .unwrap();
+        let destination = network.add_tank(500, None, 0, 300, 300).unwrap();
+        network.connect(source, destination, 200).unwrap();
+        assert!(network.adjacency_cache.is_none());
+
+        network.request_transfer(source, destination, 100, 1).unwrap();
+        assert_eq!(network.tick().transferred_mb, 100);
+        assert!(network.adjacency_cache.is_some());
+
+        network.set_pipe_enabled(source, destination, false).unwrap();
+        assert!(network.adjacency_cache.is_none());
+        network.request_transfer(source, destination, 100, 1).unwrap();
+        assert_eq!(network.tick().transferred_mb, 0);
+
+        network.set_pipe_enabled(source, destination, true).unwrap();
+        network.set_pipe_flow_direction(
+            source,
+            destination,
+            FluidFlowDirection::Reverse,
+        ).unwrap();
+        assert!(network.adjacency_cache.is_none());
+        network.request_transfer(source, destination, 100, 1).unwrap();
+        assert_eq!(network.tick().transferred_mb, 0);
+    }
+
+    #[test]
     fn transfer_moves_only_requested_fluid_and_respects_pipe_capacity() {
         let mut network = FluidNetwork::new();
         let source = network
