@@ -13,7 +13,8 @@ pub mod power;
 pub mod units;
 
 pub use conveyor::{
-    ConveyorBelt, ConveyorError, ConveyorStack, CONVEYOR_END_POSITION, MAX_CONVEYOR_STACKS,
+    ConveyorBelt, ConveyorBeltSnapshot, ConveyorError, ConveyorStack, CONVEYOR_END_POSITION,
+    MAX_CONVEYOR_STACKS,
     MAX_CONVEYOR_STACK_SIZE,
 };
 pub use fluids::{
