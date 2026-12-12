@@ -70,6 +70,13 @@ pub use rustoria_renderer::{
 };
 const MAX_PENDING_GPU_REMOVALS: usize = MAX_GPU_RESIDENT_CHUNKS;
 
+/// One endpoint of a user-initiated inventory drag transaction.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InventoryDragEndpoint {
+    Inventory(usize),
+    Crafting(usize),
+}
+
 /// Immutable payload and scheduler ticket for one background save.
 #[derive(Debug)]
 pub struct NativeSaveTicket {
@@ -1698,6 +1705,31 @@ impl NativeTerrainSession {
         changed
     }
 
+    /// Applies one drag/drop between inventory and crafting cells.
+    /// Stack validation, mutation, revision tracking, and selection cleanup stay in Rust.
+    pub fn apply_inventory_drag(
+        &mut self,
+        source: InventoryDragEndpoint,
+        destination: InventoryDragEndpoint,
+    ) -> bool {
+        let changed = match (source, destination) {
+            (InventoryDragEndpoint::Inventory(from), InventoryDragEndpoint::Inventory(to)) => {
+                self.move_inventory_stack(from, to) > 0
+            }
+            (InventoryDragEndpoint::Inventory(from), InventoryDragEndpoint::Crafting(to)) => {
+                self.move_inventory_to_crafting_all(from, to)
+            }
+            (InventoryDragEndpoint::Crafting(from), InventoryDragEndpoint::Inventory(to)) => {
+                self.move_crafting_to_inventory(from, to)
+            }
+            (InventoryDragEndpoint::Crafting(_), InventoryDragEndpoint::Crafting(_)) => false,
+        };
+        if changed {
+            self.clear_inventory_selection();
+        }
+        changed
+    }
+
     pub fn move_inventory_stack(&mut self, from: usize, to: usize) -> u16 {
         let moved = self
             .gameplay
@@ -3009,6 +3041,70 @@ mod tests {
             .content_inventory()
             .expect("content inventory remains authoritative");
         assert_eq!(inventory.slot(1).unwrap().count, 4);
+    }
+
+    #[test]
+    fn inventory_drag_routes_all_supported_endpoints_through_rust_transactions() {
+        let mut native = NativeTerrainSession::new(58);
+        let key = ContentKey::new("rustoria:log").unwrap();
+        let mut slots = std::array::from_fn(|_| None);
+        slots[35] = Some(CraftingStack {
+            item: key,
+            count: 4,
+        });
+        let inventory = ContentInventory::from_snapshot(slots, 0, &native.content.items).unwrap();
+        native
+            .gameplay
+            .session_mut()
+            .restore_content_inventory(inventory);
+
+        assert_eq!(
+            native.apply_inventory_drag(
+                InventoryDragEndpoint::Inventory(35),
+                InventoryDragEndpoint::Inventory(0),
+            ),
+            true
+        );
+        assert_eq!(
+            native
+                .gameplay
+                .session()
+                .content_inventory()
+                .unwrap()
+                .slot(0)
+                .unwrap()
+                .count,
+            4
+        );
+
+        assert_eq!(
+            native.apply_inventory_drag(
+                InventoryDragEndpoint::Inventory(0),
+                InventoryDragEndpoint::Crafting(0),
+            ),
+            true
+        );
+        assert_eq!(native.crafting_state()[1], 4);
+
+        assert_eq!(
+            native.apply_inventory_drag(
+                InventoryDragEndpoint::Crafting(0),
+                InventoryDragEndpoint::Inventory(35),
+            ),
+            true
+        );
+        let inventory = native.gameplay.session().content_inventory().unwrap();
+        assert_eq!(inventory.slot(35).unwrap().count, 4);
+        assert!(inventory.slot(0).is_none());
+
+        assert!(!native.apply_inventory_drag(
+            InventoryDragEndpoint::Crafting(0),
+            InventoryDragEndpoint::Crafting(1),
+        ));
+        assert!(!native.apply_inventory_drag(
+            InventoryDragEndpoint::Inventory(CRAFTING_INVENTORY_SLOTS),
+            InventoryDragEndpoint::Inventory(0),
+        ));
     }
 
     #[test]
