@@ -117,6 +117,7 @@ pub struct NativeTerrainSession {
     inventory_selection: InventorySelection,
     crafting_selection: CraftingSelection,
     item_browser: ItemBrowserState,
+    villager_panel_open: bool,
     active_village_region: Option<(i64, i64)>,
     active_village_plan: Option<VillagePlacementPlan>,
     active_structure_region: Option<(i64, i64)>,
@@ -330,6 +331,7 @@ impl NativeTerrainSession {
             inventory_selection: InventorySelection::default(),
             crafting_selection: CraftingSelection::default(),
             item_browser: ItemBrowserState::default(),
+            villager_panel_open: false,
             active_village_region: None,
             active_village_plan: None,
             active_structure_region: None,
@@ -569,6 +571,15 @@ impl NativeTerrainSession {
 
     pub const fn item_browser_is_open(&self) -> bool {
         self.item_browser.is_open()
+    }
+
+    /// Opens or closes the villager interaction overlay without Android-owned state.
+    pub fn set_villager_panel_open(&mut self, open: bool) {
+        self.villager_panel_open = open;
+    }
+
+    pub const fn villager_panel_is_open(&self) -> bool {
+        self.villager_panel_open
     }
 
     /// Returns a bounded, stable-key item-browser page for the built-in catalogue.
@@ -2395,6 +2406,16 @@ fn pack_villager_appearance(appearance: VillagerAppearance) -> i64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn villager_panel_visibility_is_owned_by_native_session_and_defaults_closed() {
+        let mut native = NativeTerrainSession::new(90);
+        assert!(!native.villager_panel_is_open());
+        native.set_villager_panel_open(true);
+        assert!(native.villager_panel_is_open());
+        native.set_villager_panel_open(false);
+        assert!(!native.villager_panel_is_open());
+    }
 
     #[test]
     fn automatic_spawn_biome_policy_keeps_specialized_archetypes_in_valid_regions() {
