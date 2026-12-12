@@ -324,6 +324,7 @@ impl NativeTerrainSession {
             pending_gpu_removals: VecDeque::with_capacity(MAX_PENDING_GPU_REMOVALS),
             frame_budget: FrameBudgetController::default(),
             frame_metrics: FrameTimeWindow::default(),
+            last_streaming_tick_nanos: 0,
             // Each native session currently owns one world. The app-level
             // storage executor serializes commits across sessions.
             save_queue: WorldSaveQueue::new(1),
