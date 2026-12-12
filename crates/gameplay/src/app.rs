@@ -108,6 +108,18 @@ impl GameplayController {
         self.hud
     }
 
+    /// Clears transient inventory UI and held gameplay actions without changing pause state.
+    pub fn reset_transient_ui_state(&mut self) {
+        if !self.hud.pause_open {
+            self.hud.close_overlay();
+        }
+        self.mine_was_down = false;
+        self.place_was_down = false;
+        self.mine_entity_action_consumed = false;
+        self.mining_target = None;
+        self.mining_progress = 0.0;
+    }
+
     pub fn set_touch_settings(&mut self, settings: TouchSettings) {
         self.touch_settings = settings.validate();
     }
@@ -940,6 +952,32 @@ mod tests {
         assert!(opened.hud.inventory_open);
         assert!(!opened.world_input_enabled);
         assert!(!opened.simulation_advanced);
+    }
+
+    #[test]
+    fn transient_ui_reset_closes_inventory_and_preserves_pause_state() {
+        let mut controller = GameplayController::new(make_session(false));
+        controller.frame(
+            GameFrameInput {
+                inventory_pressed: true,
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        assert!(controller.hud().inventory_open);
+        controller.reset_transient_ui_state();
+        assert!(!controller.hud().inventory_open);
+        assert!(!controller.hud().pause_open);
+
+        controller.frame(
+            GameFrameInput {
+                pause_pressed: true,
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        controller.reset_transient_ui_state();
+        assert!(controller.hud().pause_open);
     }
 
     #[test]
