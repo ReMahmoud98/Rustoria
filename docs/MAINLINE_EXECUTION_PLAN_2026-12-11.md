@@ -93,6 +93,16 @@
 - [ ] Run opt-in emulator SAF/GLES tests and package an APK only after the source/ABI checks pass and packaging is the next agreed gate.
 - [ ] Measure real ARMv7 device frame-time percentiles, process PSS, GPU memory, thermal behavior, touch latency, and long-session save/reopen reliability.
 
+## Renderer shader and target-outline hardening — 2026-12-12
+
+- [x] Strengthened `ShaderProgramContract` validation to require actual GLSL attribute/uniform declarations for all built-in terrain, dropped-item, and villager program contracts.
+- [x] Added regression coverage proving that a varying or ordinary symbol reference cannot satisfy an attribute/uniform contract.
+- [x] Added target-outline geometry coverage for all twelve edges and both endpoints, including negative chunk coordinates.
+- [ ] Run formatting, workspace check, Clippy, and Rust tests on these commits. Do not change the excluded industry/energy files to clear the global formatting gate.
+- [ ] Complete the remaining source audit of program/texture/buffer context-loss and shutdown paths; device GLES compilation/visual acceptance remains a separate gate.
+- Source commits: `3b13832d2541ee79bfd0af64c9ead759f2dcfba1` and `e5dc8fb1a15548f7312616f0f9720ed614c6b2ae`.
+- CI run `48974623692` checked an earlier HEAD and stopped at `cargo fmt` in `crates/industry/src/machines.rs`; workspace check, Clippy, and Rust tests were skipped. This is not validation of the renderer changes.
+
 ## Current next action
 
 Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 now has Rust-owned item-browser and villager-panel visibility; next audit pause/inventory lifecycle and remaining HUD presentation decisions in the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement tests now use the dedicated non-invalidating `mark_chunk_saved` API, with an added regression for save acknowledgement during an in-flight incremental lighting job. Terrain v9 adds deterministic underground aquifer pockets and explicit v8 metadata/shoreline compatibility checks; built-in water light attenuation has a regression test. The formatting fixes and new tests await a fresh CI result. Do not change the excluded battery/energy code to unblock unrelated CI failures.
