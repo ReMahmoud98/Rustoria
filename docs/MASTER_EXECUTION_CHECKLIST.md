@@ -2305,7 +2305,7 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [ ] Keep the older block-only stable codec backward compatible.
 - [ ] Derive Android view counts, HUD snapshot offsets, and durability offsets from Rust-owned constants.
 - [ ] Add save/reopen, stack transaction, crafting, and UI coverage for all 36 slots.
-- [ ] Finish pause/inventory/item-browser/villager overlay lifecycle synchronization and clear stale selection/input state.
+- [x] Finish pause/inventory/item-browser/villager overlay lifecycle synchronization and clear stale selection/input state.
 - All of this work remains outside the protected industry/energy scope.
 
 
@@ -2339,3 +2339,16 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - Formatting differences are confined to protected files under `crates/industry/src/`; do not edit them in this workstream.
 - [ ] Rerun full Rust validation after the industry-file owner resolves formatting.
 - [ ] Verify 36-slot inventory layout and save/reopen on a physical Android device.
+
+
+## Transient gameplay overlay lifecycle — 2026-12-12
+
+- [x] Make the Rust-owned item browser and villager panels mutually exclusive; opening either clears stale inventory/crafting slot selection.
+- [x] Add one Rust session reset operation that closes transient panels, clears both slot selections, resets pointer ownership, and releases held/one-shot HUD actions while preserving inventory contents and the persistent pause state.
+- [x] Expose the reset through the existing JNI owner and call it from the GL-thread pause/close cleanup path.
+- [x] Hide transient Android panels immediately during Activity pause and synchronize item-browser visibility from the authoritative Rust state on HUD updates.
+- [x] Keep the item-browser and villager Android views mutually exclusive when either is opened.
+- [x] Added Rust regression coverage for overlay exclusivity and lifecycle reset of selection/input state.
+- Source commits: `0d19be5` (Rust overlay policy/reset and tests), `d962016` (JNI reset entry point), `4a0c552` (Java bridge), `4ea57ba` and `964d415` (Android lifecycle/view synchronization).
+- [ ] Full CI validation is pending. The last observed mainline CI run stopped at formatting in protected industrial files; those files were not changed in this batch. Do not claim Rust tests, Android ABI, or UI/device acceptance until a new run completes.
+- [ ] Validate pause/resume, overlay exclusivity, slot selection clearing, and touch cancellation on an Android emulator/device.
