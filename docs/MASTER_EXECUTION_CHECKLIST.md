@@ -2392,5 +2392,6 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [x] Bat/squid registry light windows are explicit and covered by tests.
 - [x] Squid now receives water-surface buoyancy through the existing fixed-step entity movement path rather than being spawned into water with ordinary gravity.
 - [x] Regression tests cover authoritative light selection, cave/water candidate geometry, spawn registry policy, and aquatic movement.
-- [ ] Consolidated final CI on the latest commit is pending; do not mark the batch validated until all configured non-opt-in jobs complete successfully.
+- [x] CI run [48983352601](https://github.com/ReMahmoud98/Rustoria/actions/runs/48983352601) passed on source commit `4a9132e8f4fecadf877df64a7bd193e96df4d856`: Rust format/check/Clippy/tests, Android JVM/storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and ELF/JNI checks.
+- APK packaging and emulator/physical-device acceptance were not run; those remain separate release gates.
 - No industrial energy or machine source files were modified.

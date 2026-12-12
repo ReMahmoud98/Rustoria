@@ -289,7 +289,8 @@ Implement each batch as one coherent source change with regression coverage, the
 - [x] Give bat and squid their environment-appropriate registered spawn-light windows.
 - [x] Add squid buoyancy toward the local water surface using the existing entity simulation/collision path.
 - [x] Add regression coverage for day/night light sampling, cave candidate geometry, aquatic water-volume checks, registered spawn windows, and squid buoyancy.
-- [ ] Verify the consolidated final commit through Rust formatting/check/Clippy/tests and Android JVM/native ABI CI; no physical-device or visual acceptance is implied.
+- [x] CI run [48983352601](https://github.com/ReMahmoud98/Rustoria/actions/runs/48983352601) passed on source commit `4a9132e8f4fecadf877df64a7bd193e96df4d856`: Rust formatting, workspace check, scoped Clippy, all workspace tests, Android JVM/storage tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and ELF/JNI export verification.
+- APK packaging was skipped; emulator gameplay/GLES and physical-device aquatic/cave behavior remain unverified.
 - The implementation extends the existing EntityManager, EntityRegistry, and NativeTerrainSession; it does not add a second entity manager or a separate spawn subsystem.
 - No files under crates/industry/**, crates/engine/src/industry_runtime.rs, or the industrial energy/machine workstream were modified.
 - Source commits: cf69b0f (light-aware surface/cave/aquatic candidate selection), d5fa5af (squid buoyancy), c7d37e2 (formatting), and b0262db (single-candidate light validation).
