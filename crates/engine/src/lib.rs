@@ -1512,6 +1512,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
     center_z: jint,
     frame_interval_ns: jni::sys::jlong,
     target_frame_ns: jni::sys::jlong,
+    now_ns: jni::sys::jlong,
 ) -> jint {
     let Some(pointer) = native_session_ptr(handle) else {
         return 0;
@@ -1519,11 +1520,12 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeTick(
     let Ok(mut session) = (unsafe { &*pointer }).lock() else {
         return 0;
     };
-    session.tick_with_frame_interval(
+    session.tick_with_frame_clock(
         ChunkPosition {
             x: center_x,
             z: center_z,
         },
+        now_ns.max(0) as u64,
         frame_interval_ns.max(0) as u64,
         target_frame_ns.max(0) as u64,
     ) as jint
