@@ -2415,12 +2415,14 @@ mod tests {
 
         let mut world = WorldSession::create(WorldMetadata::default_for_seed(510));
         world.set_inventory(legacy_inventory).unwrap();
-        let native = NativeTerrainSession::from_session(world).unwrap();
+        let mut native = NativeTerrainSession::from_session(world).unwrap();
 
         let inventory = native.gameplay.session().content_inventory().unwrap();
         let restored = inventory.slot(35).expect("legacy slot 35 must be migrated");
         assert_eq!(restored.item.as_str(), "rustoria:apple");
         assert_eq!(restored.count, 4);
+        assert_eq!(native.tap_inventory_slot(35), 35);
+        assert_eq!(native.inventory_selection_slot(), 35);
     }
 
     #[test]
