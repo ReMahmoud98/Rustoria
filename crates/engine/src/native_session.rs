@@ -3753,5 +3753,4 @@ mod tests {
         );
         assert!(native.tick_with_frame_clock(center, 1_033_000_000, 16_000_000, 16_000_000) >= 0);
     }
-
 }
