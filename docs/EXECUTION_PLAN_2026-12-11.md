@@ -278,3 +278,18 @@ Verified starting point: `main` at `3db9bae88a2980b3d86a7f27a804738abee3c2c1`. W
 ### Batch cadence
 
 Implement each batch as one coherent source change with regression coverage, then run the agreed consolidated checks. Do not run the full matrix after individual edits. A batch is not complete until its tests actually execute; skipped checks remain explicitly open.
+
+
+## Natural-spawn environment pass — 2026-12-12
+
+- [x] Replace caller-trusted natural-spawn light hints with owner-thread samples from authoritative sky/block channels.
+- [x] Apply day/night policy by suppressing sky light at night while retaining block-emitted light.
+- [x] Add bounded, deterministic dark-cave candidate discovery for bats using resident chunks only, clear volume, a nearby roof, and authoritative light.
+- [x] Add bounded, deterministic aquatic candidate discovery for squid in two-block resident water columns, including generated basins and aquifers.
+- [x] Give bat and squid their environment-appropriate registered spawn-light windows.
+- [x] Add squid buoyancy toward the local water surface using the existing entity simulation/collision path.
+- [x] Add regression coverage for day/night light sampling, cave candidate geometry, aquatic water-volume checks, registered spawn windows, and squid buoyancy.
+- [ ] Verify the consolidated final commit through Rust formatting/check/Clippy/tests and Android JVM/native ABI CI; no physical-device or visual acceptance is implied.
+- The implementation extends the existing EntityManager, EntityRegistry, and NativeTerrainSession; it does not add a second entity manager or a separate spawn subsystem.
+- No files under crates/industry/**, crates/engine/src/industry_runtime.rs, or the industrial energy/machine workstream were modified.
+- Source commits: cf69b0f (light-aware surface/cave/aquatic candidate selection), d5fa5af (squid buoyancy), c7d37e2 (formatting), and b0262db (single-candidate light validation).

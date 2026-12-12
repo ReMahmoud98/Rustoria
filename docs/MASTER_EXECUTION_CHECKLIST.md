@@ -2381,3 +2381,16 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [ ] Connect the existing asynchronous save worker to pause/close/world lifecycle.
 - [ ] Continue world-generation, entity/AI/combat, materials/lighting/audio, launcher, and constrained-device performance batches in the order recorded in `docs/EXECUTION_PLAN_2026-12-11.md`.
 - No industrial energy/machine source file was modified by this checkpoint.
+
+
+## Natural-spawn environment pass — 2026-12-12
+
+- [x] Natural-spawn candidates are revalidated against resident chunks and authoritative sky/block light on the Rust owner thread.
+- [x] Daytime sky light and nighttime block light are handled separately; the saved sky channel is no longer treated as permanent nighttime brightness.
+- [x] Bounded deterministic cave spawning is enabled for bats in dark, enclosed resident air pockets.
+- [x] Bounded deterministic aquatic spawning is enabled for squid only when a two-voxel water volume exists in the resident chunk.
+- [x] Bat/squid registry light windows are explicit and covered by tests.
+- [x] Squid now receives water-surface buoyancy through the existing fixed-step entity movement path rather than being spawned into water with ordinary gravity.
+- [x] Regression tests cover authoritative light selection, cave/water candidate geometry, spawn registry policy, and aquatic movement.
+- [ ] Consolidated final CI on the latest commit is pending; do not mark the batch validated until all configured non-opt-in jobs complete successfully.
+- No industrial energy or machine source files were modified.
