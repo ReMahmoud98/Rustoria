@@ -900,8 +900,8 @@ public final class GlesPreviewActivity extends Activity {
         String[] labels = NativeTerrainBridge.formatHudLabels(state);
         int[] metadata = NativeTerrainBridge.hudMetadata(state);
         int selected = metadata[0];
-        int progress = state.length > 2 * NativeTerrainBridge.INVENTORY_SLOTS + 2
-                ? state[2 * NativeTerrainBridge.INVENTORY_SLOTS + 2] : 0;
+        int progressOffset = 2 * NativeTerrainBridge.INVENTORY_SLOTS + 2;
+        int progress = state.length > progressOffset ? state[progressOffset] : 0;
         int durabilityOffset = 2 * NativeTerrainBridge.INVENTORY_SLOTS + 3;
         if (state.length >= durabilityOffset + NativeTerrainBridge.INVENTORY_SLOTS) {
             for (int slot = 0; slot < NativeTerrainBridge.INVENTORY_SLOTS; slot++) {
@@ -1931,10 +1931,10 @@ public final class GlesPreviewActivity extends Activity {
                 values[2 + slot * 2] = (int) state.getFloat(sourceOffset + Float.BYTES);
             }
             values[1 + 2 * slots] = (int) state.getFloat(11 * Float.BYTES);
-            values[2 * slots + 2] = Math.round(state.getFloat(67 * Float.BYTES) * 100f);
+            values[2 * slots + 2] = Math.round(state.getFloat((13 + 2 * slots) * Float.BYTES) * 100f);
             for (int slot = 0; slot < slots; slot++) {
                 values[2 * slots + 3 + slot] =
-                        (int) state.getFloat((68 + slot) * Float.BYTES);
+                        (int) state.getFloat((14 + 2 * slots + slot) * Float.BYTES);
             }
             return values;
         }
