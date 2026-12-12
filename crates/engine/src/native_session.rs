@@ -1471,6 +1471,21 @@ impl NativeTerrainSession {
         &self.industrial
     }
 
+    /// Captures the aggregate industrial state for the world-save coordinator.
+    pub fn industrial_snapshot(&self) -> crate::IndustrialSimulationSnapshot {
+        self.industrial.snapshot()
+    }
+
+    /// Restores an already decoded and validated aggregate industrial snapshot.
+    pub fn restore_industrial_snapshot(
+        &mut self,
+        snapshot: crate::IndustrialSimulationSnapshot,
+    ) -> Result<(), IndustrialError> {
+        self.industrial = IndustrialSimulation::from_snapshot(snapshot)?;
+        self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
+        Ok(())
+    }
+
     /// Controlled access to industrial machines, power, fluids, and conveyors.
     pub fn industrial_mut(&mut self) -> &mut IndustrialSimulation {
         &mut self.industrial
