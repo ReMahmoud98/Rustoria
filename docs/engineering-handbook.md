@@ -1,0 +1,164 @@
+# Rustoria Engineering Handbook
+
+This document defines the player-facing handbook content and the data contract used by the in-game book UI.
+
+The design goal is an original Rustoria engineering reference: browsable machine pages, clear operating instructions, power requirements, recipe lists, and exact layer-by-layer construction diagrams. It takes inspiration from the usability of in-game engineering manuals, without copying another game's text or artwork.
+
+## In-game book structure
+
+The handbook API lives in `rustoria-industry::handbook`:
+
+- `handbook_entries()`: ordered catalogue of all machine pages.
+- `handbook_entry(machine)`: page metadata, description, operating notes, power notes, and construction notes.
+- `handbook_recipes(machine)`: recipes listed on that machine's page.
+- `handbook_structure(machine)`: exact multiblock definition, when one exists.
+- `handbook_layer(machine, y)`: complete horizontal grid for one layer, including empty cells and the controller marker.
+
+The in-game UI should present these as:
+
+1. **Index** — categories for processing, generation, storage, fluid handling, and logistics.
+2. **Machine page** — title, short purpose, operating instructions, inputs/outputs, power use, and related recipes.
+3. **Construction page** — footprint, required component counts, and one grid per vertical layer.
+4. **Power page** — generator rating, battery capacity, consumer demand, and network concepts.
+5. **Logistics page** — conveyor behavior, fluid transport, and practical connection notes.
+
+The handbook is data-driven. Construction grids are derived from the same multiblock definitions used by structure validation, so the book cannot quietly drift away from the actual build rules.
+
+## Construction diagram legend
+
+- `K` — machine controller block.
+- `C` — `rustoria:machine_casing`.
+- `S` — `rustoria:steel_block`.
+- `T` — `rustoria:stone`.
+- `.` — empty cell.
+- Rows are north-to-south; columns are west-to-east.
+- Layer 0 is the bottom layer. The controller is marked with `K`.
+
+## Ore Crusher — 3×2×3
+
+Purpose: crush raw iron, copper, and gold ore into two crushed ore items per batch.
+
+Power: 12 units/tick by default.
+
+Bottom layer (Y=0):
+
+```text
+. C .
+C K C
+. C .
+```
+
+Top layer (Y=1):
+
+```text
+. C .
+C . C
+. C .
+```
+
+## Metal Press — 3×2×3
+
+Purpose: press steel ingots into two steel plates.
+
+Power: 18 units/tick by default.
+
+Bottom layer (Y=0):
+
+```text
+. C .
+C K C
+. C .
+```
+
+Top layer (Y=1):
+
+```text
+. C .
+S . S
+. C .
+```
+
+## Alloy Smelter — 3×2×3
+
+Purpose: smelt prepared ores and combine copper and iron into industrial alloy.
+
+Power: 10 units/tick by default.
+
+Bottom layer (Y=0):
+
+```text
+. C .
+C K C
+. C .
+```
+
+Top layer (Y=1):
+
+```text
+. S .
+S . S
+. S .
+```
+
+## Coke Kiln — 3×2×3
+
+Purpose: convert raw coal into coke without electrical power.
+
+Bottom layer (Y=0):
+
+```text
+. T .
+T K T
+. T .
+```
+
+Top layer (Y=1):
+
+```text
+. T .
+T . T
+. T .
+```
+
+## Steel Furnace — 3×3×3
+
+Purpose: produce steel from iron ingots and coke.
+
+Power: no electrical demand in the current catalogue.
+
+Bottom layer (Y=0):
+
+```text
+. C .
+C K C
+. C .
+```
+
+Middle layer (Y=1):
+
+```text
+. S .
+S . S
+. S .
+```
+
+Top layer (Y=2):
+
+```text
+. . .
+C . C
+. . .
+```
+
+## Machines without a multiblock diagram yet
+
+The current handbook also documents the Water Pump, Wind Rotor, Water Wheel, Capacitor Bank, and Conveyor Drive. Their pages include their current footprint, purpose, operation, and power behavior. They are explicitly marked as having no block-by-block multiblock layout in the current catalogue; the handbook must not invent construction patterns.
+
+## Follow-up UI work
+
+- Add an in-game book item and a dedicated handbook screen.
+- Add category navigation, page navigation, and a search/filter field.
+- Render construction grids from `HandbookCell`, with layer selection and facing rotation.
+- Add recipe ingredient/output panels and links between related machine pages.
+- Add power diagrams showing generators, wires, junctions, consumers, and batteries.
+- Keep the book versioned with the machine catalogue and test that every machine has exactly one page.
