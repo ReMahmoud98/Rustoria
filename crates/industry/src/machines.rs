@@ -634,7 +634,10 @@ impl MachineRuntime {
             .max()
             .unwrap_or(definition.work_ticks_per_batch);
         let invalid_non_processor_status = definition.role != MachineRole::Processor
-            && !matches!(snapshot.status, MachineStatus::Idle | MachineStatus::UnsupportedRole);
+            && !matches!(
+                snapshot.status,
+                MachineStatus::Idle | MachineStatus::UnsupportedRole
+            );
         if snapshot.progress_ticks > maximum_recipe_ticks
             || (snapshot.pending_output
                 && (snapshot.progress_ticks != 0
@@ -670,8 +673,8 @@ impl MachineRuntime {
         recipe: &'static MachineRecipeDefinition,
         input: MachineTickInput,
     ) -> MachineTickReport {
-        let is_registered_recipe = machine_recipe(recipe.key)
-            .is_some_and(|registered| std::ptr::eq(registered, recipe));
+        let is_registered_recipe =
+            machine_recipe(recipe.key).is_some_and(|registered| std::ptr::eq(registered, recipe));
         if !is_registered_recipe || recipe.machine != self.kind || recipe.work_ticks == 0 {
             self.status = MachineStatus::UnsupportedRole;
             return self.report(false, recipe.work_ticks);
