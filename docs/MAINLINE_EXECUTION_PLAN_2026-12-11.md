@@ -47,6 +47,33 @@
 - [ ] Keep Android native view construction and density conversion as platform adapters; source colors, labels, layout metrics, typography, and interaction policy from Rust contracts.
 - [ ] Add integration coverage for open/close, pause/resume, selection, drag/drop, crafting, save while paused, and restored HUD state.
 
+## Batch 2A — Complete the 36-slot inventory migration
+
+The legacy world/player metadata already stores 36 slots, while the active Rust content inventory and stable item payload currently expose 27. The remaining nine legacy slots must become live inventory slots without changing the frozen hotbar or losing old saves.
+
+- [ ] Expand the existing Rust gameplay and content inventory owners to 36 slots; keep the hotbar at nine.
+- [ ] Introduce a new stable item-inventory payload version with an explicit 36-slot count.
+- [ ] Keep decoding the existing 27-slot stable payload versions; migrate them into a 36-slot runtime inventory with the added slots empty.
+- [ ] Keep the older block-only stable inventory codec readable as-is; do not silently reinterpret its slot count.
+- [ ] Migrate all 36 legacy metadata slots into the active stable content inventory. Do not drop or overwrite the final nine legacy slots.
+- [ ] Recalculate payload size limits and validate every JNI snapshot/label/durability offset from the Rust-owned slot count.
+- [ ] Ensure Android inventory construction naturally displays all 36 slots using Rust-provided limits; no Java hard-coded slot count.
+- [ ] Add regression coverage for legacy 36-slot migration, old 27-slot payload decode, new 36-slot encode/decode, durability round-trip, and save/reopen.
+- [ ] Verify inventory tap selection, swap, split, crafting transfer, and output remain transactional across all slots.
+
+Acceptance: a 36-slot active inventory with a nine-slot hotbar, no data loss for legacy slots 27–35, backward-readable old stable saves, and Rust-owned inventory/selection policy.
+
+## Batch 2B — Finish pause and overlay lifecycle ownership
+
+- [ ] Audit pause, inventory, item-browser, villager, and crafting overlay state against the existing Rust session owners.
+- [ ] Ensure every open/close transition is an intent sent to Rust and every Android visibility update is read back from Rust.
+- [ ] Clear inventory/crafting selections and held HUD actions on overlay close, pointer cancellation, Activity pause, and session replacement.
+- [ ] Prevent stale Java view state after EGL recreation, Activity recreation, or world-session replacement.
+- [ ] Add regression coverage for pause/resume while inventory is open, save while paused, overlay close/reopen, and lifecycle cancellation.
+- [ ] Keep native Android view creation, density conversion, and platform callbacks in Java; keep gameplay decisions and presentation metadata in Rust.
+
+Acceptance: Android views render the latest Rust session state and never become a second authoritative HUD/inventory/pause state store.
+
 ## Batch 3 — Touch and control policy
 
 - [ ] Audit raw MotionEvent forwarding, pointer ownership, gesture cancellation, HUD press/release, look sensitivity, movement-zone geometry, and touch-to-action mapping.
