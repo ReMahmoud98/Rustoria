@@ -407,7 +407,7 @@ impl IndustrialSimulation {
         let mut conveyors = BTreeMap::new();
         let mut max_conveyor = None;
         for v in s.conveyors {
-            if machines.get(&v.drive).is_none_or(|m| {
+            if machines.get(&v.drive).map_or(true, |m| {
                 m.runtime.kind() != MachineKind::ConveyorDrive || m.power_node.is_none()
             }) {
                 return Err(IndustrialError::InvalidSnapshot);
@@ -464,7 +464,7 @@ impl IndustrialSimulation {
 
         let mut fluid_pumps = BTreeMap::new();
         for (id, order) in s.fluid_pumps {
-            if machines.get(&id).is_none_or(|m| {
+            if machines.get(&id).map_or(true, |m| {
                 m.runtime.kind() != MachineKind::WaterPump || m.power_node.is_none()
             }) || order.source == order.destination
                 || order.amount_mb == 0
