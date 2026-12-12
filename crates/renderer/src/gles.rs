@@ -390,13 +390,15 @@ pub fn delete_item_atlas_texture(texture: i32) -> bool {
 
 /// Deletes a linked terrain program on the current GLES context thread.
 pub fn delete_terrain_program(program: i32) -> bool {
-    if program <= 0 {
+    if program <= 0 || !clear_gl_errors() {
         return false;
     }
     // SAFETY: the caller supplies a program created by this renderer and
     // invokes deletion on the thread owning its current GLES context.
-    unsafe { glDeleteProgram(program as u32) };
-    true
+    unsafe {
+        glDeleteProgram(program as u32);
+        glGetError() == GL_NO_ERROR
+    }
 }
 
 /// Generates and allocates one dynamic array buffer. If allocation fails after
