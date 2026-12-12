@@ -72,7 +72,8 @@ impl ConveyorBelt {
             || snapshot.speed_milli_per_tick > CONVEYOR_END_POSITION
             || snapshot.max_stacks == 0
             || usize::from(snapshot.max_stacks) > MAX_CONVEYOR_STACKS
-            || snapshot.spacing_milli != CONVEYOR_END_POSITION / (u16::from(snapshot.max_stacks) + 1)
+            || snapshot.spacing_milli
+                != CONVEYOR_END_POSITION / (u16::from(snapshot.max_stacks) + 1)
             || snapshot.stacks.len() > usize::from(snapshot.max_stacks)
         {
             return Err(ConveyorError::InvalidConfiguration);
