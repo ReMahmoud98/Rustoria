@@ -1445,6 +1445,7 @@ impl NativeTerrainSession {
         self.item_browser.set_open(false);
         self.villager_panel_open = false;
         self.clear_inventory_selection();
+        self.gameplay.reset_transient_ui_state();
         self.reset_touch_gesture();
     }
 
