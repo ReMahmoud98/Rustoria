@@ -22,14 +22,12 @@ pub use fluids::{
     MAX_FLUID_REQUESTS_PER_TICK, MAX_FLUID_TANKS,
 };
 pub use handbook::{
-    handbook_build_guide, handbook_machine_page, handbook_power_diagram,
-    handbook_catalogue_is_complete, handbook_entries, handbook_entry,
-    handbook_layer_facing, handbook_layer,
+    handbook_build_guide, handbook_catalogue_is_complete, handbook_entries, handbook_entry,
+    handbook_layer, handbook_layer_facing, handbook_machine_page, handbook_power_diagram,
     handbook_recipe, handbook_recipes, handbook_structure, handbook_topic, handbook_topics,
     HandbookBuildGuide, HandbookBuildKind, HandbookCategory, HandbookCell, HandbookEntry,
     HandbookError, HandbookMachinePage, HandbookPowerConnection, HandbookPowerDiagram,
-    HandbookPowerNode, HandbookPowerNodeKind, HandbookState, HandbookTopic,
-    HandbookTopicEntry,
+    HandbookPowerNode, HandbookPowerNodeKind, HandbookState, HandbookTopic, HandbookTopicEntry,
 };
 pub use machines::{
     generator_definition, machine_definition, machine_recipe, machine_recipes, storage_definition,
