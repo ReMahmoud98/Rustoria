@@ -315,9 +315,9 @@ impl GameplayController {
             interaction,
             selected_hotbar: self.session.inventory().selected_hotbar(),
             inventory: self.session.inventory().snapshot_slots(),
-            item_inventory: [(0, 0); INVENTORY_SLOTS],
+            item_inventory: [(0, 0); rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS],
             item_inventory_valid: false,
-            item_durability: [0; INVENTORY_SLOTS],
+            item_durability: [0; rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS],
             mining_progress: 0.0,
         }
     }
