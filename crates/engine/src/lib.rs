@@ -1327,7 +1327,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayU
 ) -> jintArray {
     let values = [
         rustoria_gameplay::inventory::HOTBAR_SLOTS as jint,
-        rustoria_gameplay::inventory::INVENTORY_SLOTS as jint,
+        rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS as jint,
         rustoria_content_registry::items::CRAFTING_GRID_SLOTS as jint,
         rustoria_gameplay::controls::CRAFTING_GRID_COLUMNS as jint,
         rustoria_gameplay::controls::MAX_TOUCH_POINTERS as jint,
@@ -1511,7 +1511,8 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
     delta_seconds: jfloat,
     state_output: JObject,
 ) -> jint {
-    const STATE_FLOATS: usize = 95;
+    const INVENTORY_SLOTS: usize = rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS;
+    const STATE_FLOATS: usize = 14 + 3 * INVENTORY_SLOTS;
     const STATE_BYTES: usize = STATE_FLOATS * std::mem::size_of::<f32>();
     let Some(pointer) = native_session_ptr(handle) else {
         return 0;
@@ -1614,9 +1615,9 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeGameplayF
         values[offset] = *item_index as f32;
         values[offset + 1] = *count as f32;
     }
-    values[67] = report.mining_progress.clamp(0.0, 1.0);
+    values[13 + 2 * INVENTORY_SLOTS] = report.mining_progress.clamp(0.0, 1.0);
     for (slot, durability) in report.item_durability.iter().enumerate() {
-        values[68 + slot] = *durability as f32;
+        values[14 + 2 * INVENTORY_SLOTS + slot] = *durability as f32;
     }
     let output =
         unsafe { std::slice::from_raw_parts_mut(output_address as *mut f32, STATE_FLOATS) };
@@ -3149,7 +3150,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeHudMetada
     if state.is_null() {
         return std::ptr::null_mut();
     }
-    let required = rustoria_gameplay::inventory::INVENTORY_SLOTS * 2 + 2;
+    let required = rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS * 2 + 2;
     if env.get_array_length(&state).unwrap_or(0) < required as jint {
         return std::ptr::null_mut();
     }
@@ -3202,7 +3203,7 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeFormatHud
     if state.is_null() {
         return std::ptr::null_mut();
     }
-    let required = rustoria_gameplay::inventory::INVENTORY_SLOTS * 2 + 2;
+    let required = rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS * 2 + 2;
     if env.get_array_length(&state).unwrap_or(0) < required as jint {
         return std::ptr::null_mut();
     }
