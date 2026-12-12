@@ -1180,13 +1180,9 @@ impl NativeTerrainSession {
                         .is_some_and(Block::is_air)
                 });
                 if clear && sky_exposed {
-                    if let Some(light_level) = sample_natural_spawn_light(
-                        world,
-                        world_x,
-                        spawn_y,
-                        world_z,
-                        daytime,
-                    ) {
+                    if let Some(light_level) =
+                        sample_natural_spawn_light(world, world_x, spawn_y, world_z, daytime)
+                    {
                         let group = if light_level >= 9 {
                             Some(SpawnGroup::Animal)
                         } else if light_level <= 7 {
@@ -2493,16 +2489,15 @@ fn find_cave_spawn_candidate(
     surface_y: usize,
     daytime: bool,
 ) -> Option<(usize, u8)> {
-    let upper = surface_y.saturating_sub(2).min(rustoria_world::CHUNK_HEIGHT - 3);
+    let upper = surface_y
+        .saturating_sub(2)
+        .min(rustoria_world::CHUNK_HEIGHT - 3);
     if upper <= 4 {
         return None;
     }
     for y in (4..upper).rev() {
-        let clear = (0..3).all(|height| {
-            world
-                .get_block(x, y + height, z)
-                .is_some_and(Block::is_air)
-        });
+        let clear =
+            (0..3).all(|height| world.get_block(x, y + height, z).is_some_and(Block::is_air));
         if !clear {
             continue;
         }
@@ -2773,7 +2768,10 @@ mod tests {
         world.insert_chunk(chunk);
 
         assert_eq!(find_aquatic_spawn_y(&world, 8, 8, 17), Some(10));
-        world.get_chunk_mut(ChunkPosition::default()).unwrap().set(8, 11, 8, Block::AIR);
+        world
+            .get_chunk_mut(ChunkPosition::default())
+            .unwrap()
+            .set(8, 11, 8, Block::AIR);
         assert_eq!(find_aquatic_spawn_y(&world, 8, 8, 17), None);
     }
 

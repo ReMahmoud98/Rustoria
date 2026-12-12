@@ -1686,9 +1686,7 @@ fn squid_water_surface(world: &World, position: Vec3) -> Option<f32> {
     if world.get_block(x, top, z) != Some(Block::WATER) {
         return None;
     }
-    while top + 1 < CHUNK_HEIGHT
-        && world.get_block(x, top + 1, z) == Some(Block::WATER)
-    {
+    while top + 1 < CHUNK_HEIGHT && world.get_block(x, top + 1, z) == Some(Block::WATER) {
         top += 1;
     }
     Some(top as f32 + 1.0)
