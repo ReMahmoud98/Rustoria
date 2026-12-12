@@ -19,6 +19,7 @@ pub enum ConveyorError {
     InvalidStack,
     CapacityReached,
     InputBlocked,
+    InvalidSnapshot,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -27,6 +28,15 @@ pub struct ConveyorBelt {
     max_stacks: u8,
     spacing_milli: u16,
     stacks: Vec<ConveyorStack>,
+}
+
+/// Deterministic save representation for one bounded conveyor lane.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ConveyorBeltSnapshot {
+    pub speed_milli_per_tick: u16,
+    pub max_stacks: u8,
+    pub spacing_milli: u16,
+    pub stacks: Vec<ConveyorStack>,
 }
 
 impl ConveyorBelt {
@@ -43,6 +53,52 @@ impl ConveyorBelt {
             max_stacks,
             spacing_milli: CONVEYOR_END_POSITION / (u16::from(max_stacks) + 1),
             stacks: Vec::new(),
+        })
+    }
+
+    pub fn snapshot(&self) -> ConveyorBeltSnapshot {
+        let mut stacks = self.stacks.clone();
+        stacks.sort_by_key(|stack| std::cmp::Reverse(stack.position_milli));
+        ConveyorBeltSnapshot {
+            speed_milli_per_tick: self.speed_milli_per_tick,
+            max_stacks: self.max_stacks,
+            spacing_milli: self.spacing_milli,
+            stacks,
+        }
+    }
+
+    pub fn from_snapshot(snapshot: ConveyorBeltSnapshot) -> Result<Self, ConveyorError> {
+        if snapshot.speed_milli_per_tick == 0
+            || snapshot.speed_milli_per_tick > CONVEYOR_END_POSITION
+            || snapshot.max_stacks == 0
+            || usize::from(snapshot.max_stacks) > MAX_CONVEYOR_STACKS
+            || snapshot.spacing_milli != CONVEYOR_END_POSITION / (u16::from(snapshot.max_stacks) + 1)
+            || snapshot.stacks.len() > usize::from(snapshot.max_stacks)
+        {
+            return Err(ConveyorError::InvalidConfiguration);
+        }
+
+        let mut stacks = snapshot.stacks;
+        stacks.sort_by_key(|stack| std::cmp::Reverse(stack.position_milli));
+        let mut previous = None;
+        for stack in &stacks {
+            if stack.count == 0
+                || stack.count > MAX_CONVEYOR_STACK_SIZE
+                || stack.position_milli >= CONVEYOR_END_POSITION
+                || previous.is_some_and(|position: u16| {
+                    position.saturating_sub(stack.position_milli) < snapshot.spacing_milli
+                })
+            {
+                return Err(ConveyorError::InvalidSnapshot);
+            }
+            previous = Some(stack.position_milli);
+        }
+
+        Ok(Self {
+            speed_milli_per_tick: snapshot.speed_milli_per_tick,
+            max_stacks: snapshot.max_stacks,
+            spacing_milli: snapshot.spacing_milli,
+            stacks,
         })
     }
 
@@ -115,6 +171,38 @@ mod tests {
 
     fn key(name: &str) -> ContentKey {
         ContentKey::new(format!("rustoria:{name}")).unwrap()
+    }
+
+    #[test]
+    fn conveyor_snapshot_round_trip_preserves_order_and_lane_configuration() {
+        let mut belt = ConveyorBelt::new(75, 4).unwrap();
+        belt.enqueue(key("rustoria:iron_ingot"), 12).unwrap();
+        belt.tick();
+        belt.enqueue(key("rustoria:copper_ingot"), 8).unwrap();
+
+        let restored = ConveyorBelt::from_snapshot(belt.snapshot()).unwrap();
+        assert_eq!(restored.snapshot(), belt.snapshot());
+        assert_eq!(restored.len(), belt.len());
+        assert_eq!(restored.stacks(), belt.stacks());
+    }
+
+    #[test]
+    fn conveyor_snapshot_rejects_invalid_positions_and_spacing() {
+        let mut belt = ConveyorBelt::new(50, 4).unwrap();
+        belt.enqueue(key("rustoria:iron_ingot"), 1).unwrap();
+        let mut snapshot = belt.snapshot();
+        snapshot.stacks[0].position_milli = CONVEYOR_END_POSITION;
+        assert_eq!(
+            ConveyorBelt::from_snapshot(snapshot).unwrap_err(),
+            ConveyorError::InvalidSnapshot
+        );
+
+        let mut snapshot = belt.snapshot();
+        snapshot.spacing_milli = 1;
+        assert_eq!(
+            ConveyorBelt::from_snapshot(snapshot).unwrap_err(),
+            ConveyorError::InvalidConfiguration
+        );
     }
 
     #[test]
