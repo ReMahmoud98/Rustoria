@@ -420,21 +420,25 @@ mod tests {
         network.connect(source, destination, 200).unwrap();
         assert!(network.adjacency_cache.is_none());
 
-        network.request_transfer(source, destination, 100, 1).unwrap();
+        network
+            .request_transfer(source, destination, 100, 1)
+            .unwrap();
         assert_eq!(network.tick().transferred_mb, 100);
         assert!(network.adjacency_cache.is_some());
 
-        network.set_pipe_enabled(source, destination, false).unwrap();
+        network
+            .set_pipe_enabled(source, destination, false)
+            .unwrap();
         assert!(network.adjacency_cache.is_none());
-        network.request_transfer(source, destination, 100, 1).unwrap();
+        network
+            .request_transfer(source, destination, 100, 1)
+            .unwrap();
         assert_eq!(network.tick().transferred_mb, 0);
 
         network.set_pipe_enabled(source, destination, true).unwrap();
-        network.set_pipe_flow_direction(
-            source,
-            destination,
-            FluidFlowDirection::Reverse,
-        ).unwrap();
+        network
+            .set_pipe_flow_direction(source, destination, FluidFlowDirection::Reverse)
+            .unwrap();
         assert!(network.adjacency_cache.is_none());
         network.request_transfer(source, destination, 100, 1).unwrap();
         assert_eq!(network.tick().transferred_mb, 0);
