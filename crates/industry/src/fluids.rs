@@ -79,6 +79,7 @@ pub enum FluidNetworkError {
     InvalidPipe,
     DuplicatePipe,
     InvalidRequest,
+    InvalidSnapshot,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -91,9 +92,74 @@ pub struct FluidNetwork {
     adjacency_cache: Option<FluidAdjacency>,
 }
 
+/// Version-independent, deterministic save representation for a fluid network.
+/// Queued transfer requests and cached adjacency are intentionally transient.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct FluidNetworkSnapshot {
+    pub tanks: Vec<FluidTank>,
+    pub pipes: Vec<FluidPipe>,
+    pub next_tank_id: u32,
+}
+
 impl FluidNetwork {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Captures the authoritative tank/pipe state in stable ID order.
+    /// Pending requests are per-tick commands and are deliberately not saved.
+    pub fn snapshot(&self) -> FluidNetworkSnapshot {
+        FluidNetworkSnapshot {
+            tanks: self.tanks.values().cloned().collect(),
+            pipes: self.pipes.values().copied().collect(),
+            next_tank_id: self.next_tank_id,
+        }
+    }
+
+    /// Restores a bounded fluid network and rebuilds its transient topology cache lazily.
+    pub fn from_snapshot(snapshot: FluidNetworkSnapshot) -> Result<Self, FluidNetworkError> {
+        if snapshot.tanks.len() > MAX_FLUID_TANKS
+            || snapshot.pipes.len() > MAX_FLUID_PIPES
+        {
+            return Err(FluidNetworkError::InvalidSnapshot);
+        }
+
+        let mut tanks = BTreeMap::new();
+        let mut maximum_id = None;
+        for tank in snapshot.tanks {
+            if tank.amount_mb > tank.capacity_mb
+                || (tank.amount_mb == 0 && tank.fluid.is_some())
+                || (tank.amount_mb > 0 && tank.fluid.is_none())
+                || tanks.insert(tank.id, tank.clone()).is_some()
+            {
+                return Err(FluidNetworkError::InvalidSnapshot);
+            }
+            maximum_id = Some(maximum_id.map_or(tank.id.0, |value: u32| value.max(tank.id.0)));
+        }
+
+        if maximum_id.is_some_and(|maximum| snapshot.next_tank_id <= maximum) {
+            return Err(FluidNetworkError::InvalidSnapshot);
+        }
+
+        let mut pipes = BTreeMap::new();
+        for pipe in snapshot.pipes {
+            if pipe.a >= pipe.b
+                || pipe.capacity_per_tick_mb == 0
+                || !tanks.contains_key(&pipe.a)
+                || !tanks.contains_key(&pipe.b)
+                || pipes.insert((pipe.a, pipe.b), pipe).is_some()
+            {
+                return Err(FluidNetworkError::InvalidSnapshot);
+            }
+        }
+
+        Ok(Self {
+            tanks,
+            pipes,
+            requests: Vec::new(),
+            next_tank_id: snapshot.next_tank_id,
+            adjacency_cache: None,
+        })
     }
 
     pub fn add_tank(
@@ -409,6 +475,104 @@ fn find_path(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snapshot_round_trip_preserves_tanks_pipes_valves_and_next_id() {
+        let mut network = FluidNetwork::new();
+        let source = network
+            .add_tank(800, Some(FluidKind::Water), 500, 300, 250)
+            .unwrap();
+        let destination = network.add_tank(900, None, 0, 400, 350).unwrap();
+        network.connect(source, destination, 200).unwrap();
+        network
+            .set_pipe_flow_direction(source, destination, FluidFlowDirection::Forward)
+            .unwrap();
+        network.set_pipe_enabled(source, destination, false).unwrap();
+
+        let restored = FluidNetwork::from_snapshot(network.snapshot()).unwrap();
+        assert_eq!(restored.tank_count(), 2);
+        assert_eq!(restored.pipe_count(), 1);
+        assert_eq!(restored.tank(source), network.tank(source));
+        assert_eq!(restored.tank(destination), network.tank(destination));
+        assert_eq!(restored.snapshot(), network.snapshot());
+        assert!(restored.adjacency_cache.is_none());
+
+        let next = FluidNetwork::from_snapshot(restored.snapshot())
+            .unwrap()
+            .add_tank(100, None, 0, 10, 10)
+            .unwrap();
+        assert_eq!(next, FluidTankId(2));
+    }
+
+    #[test]
+    fn snapshot_rejects_invalid_tank_state_duplicate_ids_and_bad_pipes() {
+        let invalid_tank = FluidNetworkSnapshot {
+            tanks: vec![FluidTank {
+                id: FluidTankId(0),
+                capacity_mb: 10,
+                amount_mb: 11,
+                fluid: Some(FluidKind::Water),
+                max_in_per_tick_mb: 10,
+                max_out_per_tick_mb: 10,
+            }],
+            pipes: Vec::new(),
+            next_tank_id: 1,
+        };
+        assert_eq!(
+            FluidNetwork::from_snapshot(invalid_tank).unwrap_err(),
+            FluidNetworkError::InvalidSnapshot
+        );
+
+        let duplicate_ids = FluidNetworkSnapshot {
+            tanks: vec![
+                FluidTank {
+                    id: FluidTankId(0),
+                    capacity_mb: 10,
+                    amount_mb: 0,
+                    fluid: None,
+                    max_in_per_tick_mb: 10,
+                    max_out_per_tick_mb: 10,
+                },
+                FluidTank {
+                    id: FluidTankId(0),
+                    capacity_mb: 10,
+                    amount_mb: 0,
+                    fluid: None,
+                    max_in_per_tick_mb: 10,
+                    max_out_per_tick_mb: 10,
+                },
+            ],
+            pipes: Vec::new(),
+            next_tank_id: 1,
+        };
+        assert_eq!(
+            FluidNetwork::from_snapshot(duplicate_ids).unwrap_err(),
+            FluidNetworkError::InvalidSnapshot
+        );
+
+        let missing_endpoint = FluidNetworkSnapshot {
+            tanks: vec![FluidTank {
+                id: FluidTankId(0),
+                capacity_mb: 10,
+                amount_mb: 0,
+                fluid: None,
+                max_in_per_tick_mb: 10,
+                max_out_per_tick_mb: 10,
+            }],
+            pipes: vec![FluidPipe {
+                a: FluidTankId(0),
+                b: FluidTankId(1),
+                capacity_per_tick_mb: 5,
+                enabled: true,
+                flow_direction: FluidFlowDirection::Bidirectional,
+            }],
+            next_tank_id: 1,
+        };
+        assert_eq!(
+            FluidNetwork::from_snapshot(missing_endpoint).unwrap_err(),
+            FluidNetworkError::InvalidSnapshot
+        );
+    }
 
     #[test]
     fn cached_adjacency_tracks_pipe_enable_and_valve_direction_changes() {
