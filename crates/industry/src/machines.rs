@@ -328,6 +328,17 @@ pub fn machine_recipe(key: &str) -> Option<&'static MachineRecipeDefinition> {
     MACHINE_RECIPES.iter().find(|recipe| recipe.key == key)
 }
 
+/// Iterates the built-in recipes supported by a specific machine.
+///
+/// The returned definitions are static catalogue data, so callers can build
+/// machine selection screens and automation planners without copying recipes
+/// or depending on the order of the global recipe catalogue.
+pub fn machine_recipes(kind: MachineKind) -> impl Iterator<Item = &'static MachineRecipeDefinition> {
+    MACHINE_RECIPES
+        .iter()
+        .filter(move |recipe| recipe.machine == kind)
+}
+
 pub const MACHINE_DEFINITIONS: [MachineDefinition; 10] = [
     MachineDefinition {
         kind: MachineKind::OreCrusher,
@@ -669,6 +680,22 @@ mod tests {
         assert_eq!(storage.capacity, 172_800_000);
         assert_eq!(storage.max_charge_per_tick, 2_400);
         assert_eq!(storage.max_discharge_per_tick, 2_400);
+    }
+
+    #[test]
+    fn machine_recipe_catalogue_can_be_queried_by_machine() {
+        let crusher_recipes: Vec<_> = machine_recipes(MachineKind::OreCrusher).collect();
+        assert_eq!(crusher_recipes.len(), 3);
+        assert!(crusher_recipes
+            .iter()
+            .all(|recipe| recipe.machine == MachineKind::OreCrusher));
+        assert_eq!(
+            machine_recipes(MachineKind::MetalPress)
+                .map(|recipe| recipe.key)
+                .collect::<Vec<_>>(),
+            vec!["rustoria:press_steel_plate"]
+        );
+        assert_eq!(machine_recipes(MachineKind::WaterWheel).count(), 0);
     }
 
     #[test]
