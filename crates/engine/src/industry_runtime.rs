@@ -157,6 +157,7 @@ struct MachineInstance {
     generator_tier: GeneratorTier,
     generator_input: GeneratorOperatingInput,
     generator_enabled: bool,
+    generator_output_limit_per_tick: u32,
     generator_energy_total: EnergyWattTicks,
     generator_available_energy_total: EnergyWattTicks,
     generator_curtailed_energy_total: EnergyWattTicks,
@@ -287,6 +288,7 @@ impl IndustrialSimulation {
                 generator_tier: GeneratorTier::Basic,
                 generator_input: GeneratorOperatingInput::default(),
                 generator_enabled: true,
+                generator_output_limit_per_tick: generator.max_output_per_tick,
                 generator_energy_total: EnergyWattTicks::ZERO,
                 generator_available_energy_total: EnergyWattTicks::ZERO,
                 generator_curtailed_energy_total: EnergyWattTicks::ZERO,
@@ -312,6 +314,39 @@ impl IndustrialSimulation {
         }
         instance.generator_tier = tier;
         Ok(())
+    }
+
+    /// Caps generator output in watts for each fixed tick. Zero pauses production
+    /// without changing the enabled state, tier, or sampled environmental input.
+    pub fn set_generator_output_limit(
+        &mut self,
+        machine: MachineInstanceId,
+        max_output_per_tick: u32,
+    ) -> Result<(), IndustrialError> {
+        let instance = self
+            .machines
+            .get_mut(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        if generator_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        instance.generator_output_limit_per_tick = max_output_per_tick;
+        Ok(())
+    }
+
+    /// Returns the configured output ceiling for a built-in generator.
+    pub fn generator_output_limit(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<u32, IndustrialError> {
+        let instance = self
+            .machines
+            .get(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        if generator_definition(instance.runtime.kind()).is_none() {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        Ok(instance.generator_output_limit_per_tick)
     }
 
     /// Starts or stops a built-in generator without changing its tier or source state.
@@ -512,7 +547,9 @@ impl IndustrialSimulation {
         let definition = generator_definition(instance.runtime.kind())
             .ok_or(IndustrialError::MachineHasNoPowerPort)?;
         Ok(if instance.generator_enabled {
-            definition.output_for(instance.generator_tier, instance.generator_input)
+            definition
+                .output_for(instance.generator_tier, instance.generator_input)
+                .min(instance.generator_output_limit_per_tick)
         } else {
             0
         })
@@ -940,7 +977,9 @@ impl IndustrialSimulation {
                 continue;
             };
             let output = if instance.generator_enabled {
-                definition.output_for(instance.generator_tier, instance.generator_input)
+                definition
+                    .output_for(instance.generator_tier, instance.generator_input)
+                    .min(instance.generator_output_limit_per_tick)
             } else {
                 0
             };
@@ -951,7 +990,9 @@ impl IndustrialSimulation {
             if let Some(power_node) = instance.power_node {
                 if let Some(definition) = generator_definition(instance.runtime.kind()) {
                     let available = if instance.generator_enabled {
-                        definition.output_for(instance.generator_tier, instance.generator_input)
+                        definition
+                            .output_for(instance.generator_tier, instance.generator_input)
+                            .min(instance.generator_output_limit_per_tick)
                     } else {
                         0
                     };
@@ -1565,6 +1606,46 @@ mod tests {
     }
 
     #[test]
+    fn generator_output_limit_caps_production_without_changing_source_input() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        let crusher = simulation
+            .register_machine_unchecked(MachineKind::OreCrusher)
+            .unwrap();
+        simulation
+            .set_generator_operating_input(
+                wheel,
+                GeneratorOperatingInput {
+                    water_flow_permille: 1_000,
+                    wind_strength_permille: 0,
+                },
+            )
+            .unwrap();
+        simulation
+            .connect_machines_power(wheel, crusher, 100, 0)
+            .unwrap();
+        simulation
+            .set_machine_work_order(crusher, "rustoria:crush_iron_ore", true, true)
+            .unwrap();
+
+        assert_eq!(simulation.generator_output_limit(wheel).unwrap(), 112);
+        simulation.set_generator_output_limit(wheel, 8).unwrap();
+        assert_eq!(simulation.generator_output_per_tick(wheel).unwrap(), 8);
+        let report = simulation.tick();
+        assert_eq!(report.power.generator_capacity_available, 8);
+        assert_eq!(report.power.generator_energy, 8);
+        assert_eq!(report.power.generator_energy_curtailed, 0);
+        assert_eq!(report.power.consumer_energy_received, 8);
+        assert_eq!(report.power.unmet_consumer_demand, 4);
+
+        simulation.set_generator_output_limit(wheel, 0).unwrap();
+        assert_eq!(simulation.generator_output_per_tick(wheel).unwrap(), 0);
+        assert_eq!(simulation.tick().power.generator_energy, 0);
+    }
+
+    #[test]
     fn generator_controls_reject_non_generators() {
         let mut simulation = IndustrialSimulation::new();
         let crusher = simulation
@@ -1576,6 +1657,14 @@ mod tests {
         );
         assert_eq!(
             simulation.generator_is_enabled(crusher),
+            Err(IndustrialError::MachineHasNoPowerPort)
+        );
+        assert_eq!(
+            simulation.set_generator_output_limit(crusher, 10),
+            Err(IndustrialError::MachineHasNoPowerPort)
+        );
+        assert_eq!(
+            simulation.generator_output_limit(crusher),
             Err(IndustrialError::MachineHasNoPowerPort)
         );
     }
