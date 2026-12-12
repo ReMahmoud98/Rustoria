@@ -2447,3 +2447,27 @@ The active project scope includes every maintained source area in this repositor
 - [ ] Re-run and confirm the full SAF instrumentation suite, APK verification/signature, and artifact upload. No success is claimed for these fixes until CI reports it.
 - Fluid snapshot commits: `acb69872f4d79b63673a55daaaae612571864161`, `746ec719e2662f16618e72caf69809f65c511b68`.
 - SAF test commits: `7ccddb854b854c1b70c3060826493443463ab0f6`, `63c4bcfb7115bb6e9b66f4c5585efe9fa0be9dbb`.
+
+
+## 2026-12-12 — Industrial state snapshot foundations
+
+- [x] `FluidNetworkSnapshot`: deterministic tank/pipe capture, validated restore, next-ID continuity, and explicit exclusion of per-tick queued requests and derived adjacency cache.
+- [x] `MachineRuntimeSnapshot`: capture/restore of progress, pending output, completion count, and status with invariant checks.
+- [x] Machine recipe identity is checked against the built-in static catalogue before work advances; an arbitrary external static recipe with matching machine kind cannot run.
+- [x] `ConveyorBeltSnapshot`: stable stack ordering and validation of speed, lane capacity, spacing, stack count, and positions.
+- [x] Exported fluid, machine-runtime, and conveyor snapshot types from `rustoria_industry`.
+- [ ] These component snapshots are not yet connected to `IndustrialSimulation` and the authoritative world save manifest. Do not claim industrial save/reopen completion until the aggregate snapshot and storage transaction are integrated.
+- [ ] Add aggregate restore validation for machine IDs, power node references, power poles, conveyor drives, pump tank references, pending completions, pending conveyor outputs, and energy totals.
+- [ ] Validate machine/conveyor snapshots with the full Rust test matrix on the latest head.
+
+## 2026-12-12 — Full-workspace CI expansion
+
+- [x] Updated `.github/workflows/ci.yml` so `cargo fmt --all -- --check` and `cargo clippy --workspace --all-targets -- -D warnings` include the industry crate and `crates/engine/src/industry_runtime.rs`. The previous permanent exclusions are removed.
+- [x] Corrected rustfmt differences reported by the newly expanded check in `fluids.rs`, `handbook.rs`, `machines.rs`, `power.rs`, `conveyor.rs`, and industry crate exports.
+- [ ] Confirm the newest complete CI run after all formatting fixes. Earlier expanded runs correctly failed on formatting before reaching workspace check/Clippy/tests; they are not passes.
+
+## Android SAF follow-up
+
+- [x] Corrected the catalogue test fixture to use its `primary:` document ID instead of the DocumentsUI root label ID.
+- [x] Updated the picker integration test to navigate Home → navigation drawer → Storage → Choose storage folder.
+- [ ] The SAF emulator test and final APK verification/upload remain pending until the workflow completes successfully.
