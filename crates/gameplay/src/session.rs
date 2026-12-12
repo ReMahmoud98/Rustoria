@@ -1347,8 +1347,7 @@ impl GameSession {
         result
     }
 
-    /// Advances projectiles and publishes deterministic creature drops for lethal hits.
-    pub fn advance_projectiles_with_drops(
+    fn tick_projectiles_with_drops_inner(
         &mut self,
         world: &World,
         delta_seconds: f32,
@@ -1371,6 +1370,17 @@ impl GameSession {
                 }
             }
         }
+        result
+    }
+
+    /// Advances projectiles and publishes deterministic creature drops for lethal hits.
+    pub fn advance_projectiles_with_drops(
+        &mut self,
+        world: &World,
+        delta_seconds: f32,
+        items: &ItemRegistry,
+    ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
+        let result = self.tick_projectiles_with_drops_inner(world, delta_seconds, items);
         if result.0.player_damage > 0 {
             self.survival
                 .apply_damage(result.0.player_damage.min(u16::from(u8::MAX)) as u8);
@@ -1815,10 +1825,17 @@ impl GameSession {
                     .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
             self.dropped_items.tick(world, SIMULATION_STEP_SECONDS);
             let projectile_report = if let Some(items) = items {
-                self.advance_projectiles_with_drops(world, SIMULATION_STEP_SECONDS, items)
+                self.tick_projectiles_with_drops_inner(world, SIMULATION_STEP_SECONDS, items)
                     .0
             } else {
-                self.advance_projectiles(world, SIMULATION_STEP_SECONDS).0
+                self.projectiles
+                    .tick_with_player(
+                        world,
+                        &mut self.entities,
+                        self.player,
+                        SIMULATION_STEP_SECONDS,
+                    )
+                    .0
             };
             self.collect_boss_encounter_events();
             let total_player_damage = entity_report
