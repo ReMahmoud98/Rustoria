@@ -124,16 +124,44 @@ pub struct HandbookPowerDiagram {
 }
 
 const POWER_DIAGRAM_NODES: [HandbookPowerNode; 4] = [
-    HandbookPowerNode { id: "generator", kind: HandbookPowerNodeKind::Generator, label: "Generator" },
-    HandbookPowerNode { id: "junction", kind: HandbookPowerNodeKind::Junction, label: "Power Pole / Junction" },
-    HandbookPowerNode { id: "consumer", kind: HandbookPowerNodeKind::Consumer, label: "Machine / Consumer" },
-    HandbookPowerNode { id: "battery", kind: HandbookPowerNodeKind::Battery, label: "Capacitor Bank" },
+    HandbookPowerNode {
+        id: "generator",
+        kind: HandbookPowerNodeKind::Generator,
+        label: "Generator",
+    },
+    HandbookPowerNode {
+        id: "junction",
+        kind: HandbookPowerNodeKind::Junction,
+        label: "Power Pole / Junction",
+    },
+    HandbookPowerNode {
+        id: "consumer",
+        kind: HandbookPowerNodeKind::Consumer,
+        label: "Machine / Consumer",
+    },
+    HandbookPowerNode {
+        id: "battery",
+        kind: HandbookPowerNodeKind::Battery,
+        label: "Capacitor Bank",
+    },
 ];
 
 const POWER_DIAGRAM_CONNECTIONS: [HandbookPowerConnection; 3] = [
-    HandbookPowerConnection { from: "generator", to: "junction", label: "Generation" },
-    HandbookPowerConnection { from: "junction", to: "consumer", label: "Prioritized supply" },
-    HandbookPowerConnection { from: "junction", to: "battery", label: "Charge / discharge" },
+    HandbookPowerConnection {
+        from: "generator",
+        to: "junction",
+        label: "Generation",
+    },
+    HandbookPowerConnection {
+        from: "junction",
+        to: "consumer",
+        label: "Prioritized supply",
+    },
+    HandbookPowerConnection {
+        from: "junction",
+        to: "battery",
+        label: "Charge / discharge",
+    },
 ];
 
 const POWER_DIAGRAM: HandbookPowerDiagram = HandbookPowerDiagram {
@@ -629,8 +657,14 @@ mod tests {
         let diagram = handbook_power_diagram();
         assert_eq!(diagram.nodes.len(), 4);
         assert_eq!(diagram.connections.len(), 3);
-        assert!(diagram.nodes.iter().any(|node| node.kind == HandbookPowerNodeKind::Generator));
-        assert!(diagram.nodes.iter().any(|node| node.kind == HandbookPowerNodeKind::Battery));
+        assert!(diagram
+            .nodes
+            .iter()
+            .any(|node| node.kind == HandbookPowerNodeKind::Generator));
+        assert!(diagram
+            .nodes
+            .iter()
+            .any(|node| node.kind == HandbookPowerNodeKind::Battery));
         assert!(diagram.connections.iter().all(|connection| {
             diagram.nodes.iter().any(|node| node.id == connection.from)
                 && diagram.nodes.iter().any(|node| node.id == connection.to)
@@ -696,7 +730,9 @@ mod tests {
             north.iter().filter(|cell| cell.is_controller).count(),
             east.iter().filter(|cell| cell.is_controller).count()
         );
-        assert!(east.iter().any(|cell| cell.is_controller && cell.x == 0 && cell.z == 0));
+        assert!(east
+            .iter()
+            .any(|cell| cell.is_controller && cell.x == 0 && cell.z == 0));
     }
 
     #[test]
