@@ -9,7 +9,7 @@ use crate::{
     PlayerState, Vec3,
 };
 use rustoria_content_registry::{
-    items::{ContentInventory, ItemRegistry},
+    items::{ContentInventory, ItemRegistry, CRAFTING_INVENTORY_SLOTS},
     stable_inventory::{StableBlockInventory, StableInventoryError, StableItemInventory},
     BlockRegistry, LEGACY_EXTERNAL_BLOCK_ID_START,
 };
@@ -502,10 +502,10 @@ impl ContentPlayerSave {
         blocks: &BlockRegistry,
         items: &ItemRegistry,
     ) -> Result<Self, PlayerSaveError> {
-        let slots = legacy
-            .inventory
-            .snapshot_slots()
-            .map(|stack| (stack.block, stack.count));
+        let mut slots = [(Block::AIR, 0); CRAFTING_INVENTORY_SLOTS];
+        for (index, stack) in legacy.inventory.snapshot_slots().into_iter().enumerate() {
+            slots[index] = (stack.block, stack.count);
+        }
         let inventory = ContentInventory::from_block_slots(
             slots,
             legacy.inventory.selected_hotbar(),
@@ -820,34 +820,41 @@ mod tests {
         .encode()
         .unwrap();
 
-        // Recreate the previous RPLY v4 / RITM v1 payload shape.
-        let stable_len_offset = HEADER_SIZE + PLAYER_SIZE;
-        let stable_len =
-            u16::from_le_bytes([encoded[stable_len_offset], encoded[stable_len_offset + 1]])
-                as usize;
-        let stable_start = stable_len_offset + 2;
-        let stable_end = stable_start + stable_len;
-        let mut legacy = encoded;
-        legacy.drain(stable_end - 4 - STABLE_INVENTORY_SLOTS * 2..stable_end - 4);
-        let legacy_stable_len = stable_len - STABLE_INVENTORY_SLOTS * 2;
-        legacy[stable_len_offset..stable_len_offset + 2]
-            .copy_from_slice(&(legacy_stable_len as u16).to_le_bytes());
-        legacy[stable_start + 4..stable_start + 6].copy_from_slice(&1u16.to_le_bytes());
-        let inner_checksum_offset = stable_start + legacy_stable_len - 4;
-        let inner_checksum = checksum32(&legacy[stable_start..inner_checksum_offset]);
-        legacy[inner_checksum_offset..inner_checksum_offset + 4]
-            .copy_from_slice(&inner_checksum.to_le_bytes());
-        legacy[4..6].copy_from_slice(&4u16.to_le_bytes());
-        let declared = legacy.len() as u32;
+        // Recreate the original 27-slot RPLY v4 / RITM v1 payload.
+        let stable = {
+            let mut bytes = Vec::new();
+            bytes.extend_from_slice(b"RITM");
+            bytes.extend_from_slice(&1_u16.to_le_bytes());
+            bytes.push(STABLE_INVENTORY_SLOTS as u8);
+            bytes.push(0);
+            let key = b"rustoria:iron_pickaxe";
+            bytes.push(1);
+            bytes.extend_from_slice(&1_u16.to_le_bytes());
+            bytes.push(key.len() as u8);
+            bytes.extend_from_slice(key);
+            bytes.extend(std::iter::repeat(0).take(STABLE_INVENTORY_SLOTS - 1));
+            let checksum = checksum32(&bytes);
+            bytes.extend_from_slice(&checksum.to_le_bytes());
+            bytes
+        };
+
+        let mut legacy = Vec::new();
+        legacy.extend_from_slice(MAGIC);
+        legacy.extend_from_slice(&4_u16.to_le_bytes());
+        legacy.extend_from_slice(&0_u32.to_le_bytes());
+        legacy.extend_from_slice(&encoded[HEADER_SIZE..HEADER_SIZE + PLAYER_SIZE]);
+        legacy.extend_from_slice(&(stable.len() as u16).to_le_bytes());
+        legacy.extend_from_slice(&stable);
+        let declared = (legacy.len() + 4) as u32;
         legacy[6..10].copy_from_slice(&declared.to_le_bytes());
-        let outer_checksum_offset = legacy.len() - 4;
-        let outer_checksum = checksum32(&legacy[..outer_checksum_offset]);
-        legacy[outer_checksum_offset..].copy_from_slice(&outer_checksum.to_le_bytes());
+        let checksum = checksum32(&legacy);
+        legacy.extend_from_slice(&checksum.to_le_bytes());
 
         let restored = ContentPlayerSave::decode(&legacy, &content.items).unwrap();
         assert_eq!(restored.inventory.tool_durability(0), Some(250));
+        assert_eq!(restored.inventory.slot(0).unwrap().item.as_str(), "rustoria:iron_pickaxe");
+        assert!(restored.inventory.slot(STABLE_INVENTORY_SLOTS).is_none());
     }
-
     #[test]
     fn content_player_save_rejects_unknown_items_and_checksum_damage() {
         let content = rustoria_content_registry::BaseGameContent::new();
