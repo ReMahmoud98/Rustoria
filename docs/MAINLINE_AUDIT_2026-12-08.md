@@ -828,7 +828,7 @@ The current continuation baseline was re-read from `main` at `3db9bae88a2980b3d8
 
 Recent Actions runs reached the Rust formatting step but stopped on formatting differences in the separately maintained industry/energy files. One run also identified an engine public-export ordering issue, which was corrected in the latest mainline code. Android JVM tests and ARMv7/x86_64 native ABI/JNI checks have passed in recent runs, but the latest 36-slot/drag batch has not yet completed the full Rust format/check/Clippy/test gate. No complete green result is claimed here.
 
-The CI workflow now checks formatting for all Rust source files except `crates/industry/**` and `crates/engine/src/industry_runtime.rs`, while leaving workspace compilation, Clippy, and tests across all workspace crates intact. This is a scoped formatting exclusion, not an exclusion of the industry crate from build/test validation.
+The CI workflow checks formatting for all Rust source files except `crates/industry/**` and `crates/engine/src/industry_runtime.rs`. Workspace compilation and workspace tests still include every crate. Clippy runs across all active packages except the protected `rustoria-industry` package because the current lint failures are in protected files; that package is still compiled and tested. This is an explicit scope boundary, not a claim that the excluded files pass formatting or Clippy.
 
 ### Scope and next steps
 

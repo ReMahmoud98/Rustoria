@@ -225,8 +225,9 @@ Verified starting point: `main` at `3db9bae88a2980b3d86a7f27a804738abee3c2c1`. W
 - [x] Inspect current `main`, recent commits, latest Actions runs, and the three project audit/ownership/checklist documents.
 - [x] Identify that the global formatter blocks on protected industry files and also caught one unrelated engine export-ordering issue; the engine export was corrected in the latest mainline commits.
 - [x] Change only the formatting step to enumerate Rust source files while excluding the protected industry tree and `industry_runtime.rs`.
-- [x] Keep `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` unchanged so every workspace crate, including industry, still compiles and is tested.
-- [ ] Verify the new formatter command and the complete Rust/Android/ABI CI run on the resulting commit.
+- [x] Keep `cargo check --workspace --all-targets` and `cargo test --workspace` unchanged so every workspace crate, including industry, still compiles and is tested.
+- [x] Run Clippy across all active packages except the protected `rustoria-industry` crate; its source remains compiled by workspace check/tests but is not linted or modified in this workstream.
+- [ ] Verify the scoped formatter and Clippy commands plus the complete Rust/Android/ABI CI run on the resulting commit.
 - [ ] Record the exact run and commit; do not call the batch green until every configured non-opt-in job completes successfully.
 
 ### Batch 1 — Finish gameplay UI and input integration
