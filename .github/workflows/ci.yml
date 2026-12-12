@@ -28,7 +28,7 @@ jobs:
       - name: Check workspace
         run: cargo check --workspace --all-targets
       - name: Run Clippy (outside protected industry crate)
-        run: cargo clippy --workspace --exclude rustoria-industry --all-targets -- -D warnings
+        run: cargo clippy --workspace --exclude rustoria-industry --all-targets --no-deps -- -D warnings
       - name: Run tests
         run: cargo test --workspace
 

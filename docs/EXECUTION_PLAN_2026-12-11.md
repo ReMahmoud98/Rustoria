@@ -226,7 +226,7 @@ Verified starting point: `main` at `3db9bae88a2980b3d86a7f27a804738abee3c2c1`. W
 - [x] Identify that the global formatter blocks on protected industry files and also caught one unrelated engine export-ordering issue; the engine export was corrected in the latest mainline commits.
 - [x] Change only the formatting step to enumerate Rust source files while excluding the protected industry tree and `industry_runtime.rs`.
 - [x] Keep `cargo check --workspace --all-targets` and `cargo test --workspace` unchanged so every workspace crate, including industry, still compiles and is tested.
-- [x] Run Clippy across all active packages except the protected `rustoria-industry` crate; its source remains compiled by workspace check/tests but is not linted or modified in this workstream.
+- [x] Run Clippy across all active packages except the protected `rustoria-industry` crate, using `--no-deps` so it is not linted transitively as an engine path dependency; workspace check/tests still compile and exercise it.
 - [ ] Verify the scoped formatter and Clippy commands plus the complete Rust/Android/ABI CI run on the resulting commit.
 - [ ] Record the exact run and commit; do not call the batch green until every configured non-opt-in job completes successfully.
 
