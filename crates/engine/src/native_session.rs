@@ -3058,13 +3058,10 @@ mod tests {
             .session_mut()
             .restore_content_inventory(inventory);
 
-        assert_eq!(
-            native.apply_inventory_drag(
-                InventoryDragEndpoint::Inventory(35),
-                InventoryDragEndpoint::Inventory(0),
-            ),
-            true
-        );
+        assert!(native.apply_inventory_drag(
+            InventoryDragEndpoint::Inventory(35),
+            InventoryDragEndpoint::Inventory(0),
+        ));
         assert_eq!(
             native
                 .gameplay
@@ -3077,22 +3074,16 @@ mod tests {
             4
         );
 
-        assert_eq!(
-            native.apply_inventory_drag(
-                InventoryDragEndpoint::Inventory(0),
-                InventoryDragEndpoint::Crafting(0),
-            ),
-            true
-        );
+        assert!(native.apply_inventory_drag(
+            InventoryDragEndpoint::Inventory(0),
+            InventoryDragEndpoint::Crafting(0),
+        ));
         assert_eq!(native.crafting_state()[1], 4);
 
-        assert_eq!(
-            native.apply_inventory_drag(
-                InventoryDragEndpoint::Crafting(0),
-                InventoryDragEndpoint::Inventory(35),
-            ),
-            true
-        );
+        assert!(native.apply_inventory_drag(
+            InventoryDragEndpoint::Crafting(0),
+            InventoryDragEndpoint::Inventory(35),
+        ));
         let inventory = native.gameplay.session().content_inventory().unwrap();
         assert_eq!(inventory.slot(35).unwrap().count, 4);
         assert!(inventory.slot(0).is_none());
