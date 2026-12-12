@@ -2278,3 +2278,13 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [ ] Corrected final-batch CI validation pending. The first executor run had 132 passed / 1 failed (the explicit rebuild test setup); that setup was corrected.
 - [ ] Recent CI attempts were blocked at formatting by unrelated concurrent changes in crates/industry/lib.rs and crates/industry/machines.rs. No changes were made to those files or to protected industrial runtime code. Re-run workspace check, Clippy, and Rust tests after that workstream resolves formatting.
 - [ ] Android JVM/native ABI and full device/GLES acceptance still need final confirmation on the corrected final code; APK packaging remains skipped.
+
+
+## Renderer contract hardening — 2026-12-12
+
+- [x] `crates/renderer/src/shaders.rs` now verifies actual GLSL `attribute` and `uniform` declarations before a program contract is accepted.
+- [x] Added malformed-contract regression coverage for symbols that appear only as varyings rather than declared attributes/uniforms.
+- [x] `crates/renderer/src/target_outline.rs` now has a geometry regression covering all twelve edge segments and their two endpoints.
+- [ ] Validation of these commits is pending. CI run `48974623692` stopped at global formatting because `crates/industry/src/machines.rs` is not formatted; workspace check, Clippy, and Rust tests did not run. The protected industry/energy files were not changed.
+- Source commits: `3b13832d2541ee79bfd0af64c9ead759f2dcfba1`, `e5dc8fb1a15548f7312616f0f9720ed614c6b2ae`.
+- Next: complete the renderer context-loss/shutdown source audit, then continue the existing Rust HUD/pause and touch migration without duplicating existing UI/session/input owners.
