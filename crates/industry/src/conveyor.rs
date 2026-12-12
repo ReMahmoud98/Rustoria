@@ -176,7 +176,7 @@ mod tests {
 
     #[test]
     fn conveyor_snapshot_round_trip_preserves_order_and_lane_configuration() {
-        let mut belt = ConveyorBelt::new(75, 4).unwrap();
+        let mut belt = ConveyorBelt::new(250, 4).unwrap();
         belt.enqueue(key("rustoria:iron_ingot"), 12).unwrap();
         belt.tick();
         belt.enqueue(key("rustoria:copper_ingot"), 8).unwrap();
