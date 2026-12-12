@@ -7,7 +7,7 @@
 
 use crate::{PlayerState, Vec3};
 use rustoria_content_registry::{ContentKey, EntityAiDefinition, EntityRegistry};
-use rustoria_world::{Difficulty, World, CHUNK_HEIGHT};
+use rustoria_world::{Block, Difficulty, World, CHUNK_HEIGHT};
 
 pub const MAX_LIVE_ENTITIES: usize = 64;
 /// At most two ambient creatures may be inserted by one bounded spawn pass.
