@@ -1806,6 +1806,20 @@ mod tests {
                 is_fully_powered: false,
             }
         );
+
+        simulation.set_generator_output_limit(wheel, 6).unwrap();
+        simulation.tick();
+
+        assert_eq!(
+            simulation.machine_power_state(high_priority).unwrap(),
+            MachinePowerState {
+                demand_per_tick: 12,
+                priority: 10,
+                received_last_tick: 6,
+                unmet_last_tick: 6,
+                is_fully_powered: false,
+            }
+        );
     }
 
     #[test]
