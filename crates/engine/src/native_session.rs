@@ -564,9 +564,24 @@ impl NativeTerrainSession {
         self.runtime.session_mut().set_player_state(player)
     }
 
+    /// Prepares an exclusive transient overlay, rejecting opens while paused.
+    fn prepare_transient_overlay(&mut self) -> bool {
+        if self.gameplay.hud().pause_open {
+            self.item_browser.set_open(false);
+            self.villager_panel_open = false;
+            self.clear_inventory_selection();
+            return false;
+        }
+        self.gameplay.reset_transient_ui_state();
+        true
+    }
+
     /// Opens or closes the built-in item browser without duplicating overlay state in Android.
     pub fn set_item_browser_open(&mut self, open: bool) {
         if open {
+            if !self.prepare_transient_overlay() {
+                return;
+            }
             self.villager_panel_open = false;
             self.clear_inventory_selection();
         }
@@ -580,6 +595,9 @@ impl NativeTerrainSession {
     /// Opens or closes the villager interaction overlay without Android-owned state.
     pub fn set_villager_panel_open(&mut self, open: bool) {
         if open {
+            if !self.prepare_transient_overlay() {
+                return;
+            }
             self.item_browser.set_open(false);
             self.clear_inventory_selection();
         }
@@ -2478,6 +2496,47 @@ mod tests {
         assert_eq!(native.inventory_selection_slot(), -1);
         assert_eq!(native.crafting_selection_slot(), -1);
         assert_eq!(native.hud_actions.take_frame(), Default::default());
+    }
+
+    #[test]
+    fn transient_overlays_close_inventory_and_cannot_open_over_pause() {
+        let mut native = NativeTerrainSession::new(92);
+        native.gameplay.frame(
+            GameFrameInput {
+                inventory_pressed: true,
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        assert!(native.gameplay.hud().inventory_open);
+        native.set_item_browser_open(true);
+        assert!(!native.gameplay.hud().inventory_open);
+        assert!(native.item_browser_is_open());
+
+        native.gameplay.frame(
+            GameFrameInput {
+                inventory_pressed: true,
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        assert!(native.gameplay.hud().inventory_open);
+        native.set_villager_panel_open(true);
+        assert!(!native.gameplay.hud().inventory_open);
+        assert!(!native.item_browser_is_open());
+        assert!(native.villager_panel_is_open());
+
+        native.gameplay.frame(
+            GameFrameInput {
+                pause_pressed: true,
+                ..GameFrameInput::default()
+            },
+            0.0,
+        );
+        native.set_item_browser_open(true);
+        assert!(native.gameplay.hud().pause_open);
+        assert!(!native.item_browser_is_open());
+        assert!(!native.villager_panel_is_open());
     }
 
     #[test]
