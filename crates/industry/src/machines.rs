@@ -491,7 +491,7 @@ pub fn validate_machine_catalogue() -> Vec<MachineCatalogueIssue> {
         {
             issues.push(MachineCatalogueIssue::DuplicateMachineKey(definition.kind));
         }
-        if definition.footprint.iter().any(|dimension| *dimension == 0) {
+        if definition.footprint.contains(&0) {
             issues.push(MachineCatalogueIssue::InvalidFootprint(definition.kind));
         }
         match definition.role {
