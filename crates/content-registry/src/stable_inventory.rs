@@ -619,11 +619,7 @@ mod tests {
                 }
             }
         }
-        for durability in stable
-            .tool_durability
-            .iter()
-            .take(STABLE_INVENTORY_SLOTS)
-        {
+        for durability in stable.tool_durability.iter().take(STABLE_INVENTORY_SLOTS) {
             legacy.extend_from_slice(&durability.to_le_bytes());
         }
         let checksum = checksum32(&legacy);
@@ -632,7 +628,11 @@ mod tests {
         let decoded = StableItemInventory::decode(&legacy, &content.items).unwrap();
         let restored = decoded.to_inventory(&content.items).unwrap();
         assert_eq!(
-            restored.slot(STABLE_INVENTORY_SLOTS - 1).unwrap().item.as_str(),
+            restored
+                .slot(STABLE_INVENTORY_SLOTS - 1)
+                .unwrap()
+                .item
+                .as_str(),
             "rustoria:iron_pickaxe"
         );
         assert_eq!(
