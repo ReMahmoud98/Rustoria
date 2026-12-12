@@ -923,6 +923,7 @@ public final class GlesPreviewActivity extends Activity {
         boolean crosshairVisible = metadata[3] != 0;
         boolean hotbarVisible = metadata[4] != 0;
         boolean villagerPanelOpen = renderer != null && renderer.villagerPanelIsOpen();
+        boolean itemBrowserOpen = renderer != null && renderer.itemBrowserIsOpen();
         int selectedInventorySlot = renderer == null || !inventoryOpen
                 ? -1 : renderer.inventorySelectionSlot();
         if (!inventoryOpen && renderer != null) renderer.clearInventorySelection();
@@ -944,6 +945,9 @@ public final class GlesPreviewActivity extends Activity {
             pausePanel.setVisibility(paused ? View.VISIBLE : View.GONE);
             if (villagerPanel != null) {
                 villagerPanel.setVisibility(villagerPanelOpen ? View.VISIBLE : View.GONE);
+            }
+            if (itemBrowserPanel != null) {
+                itemBrowserPanel.setVisibility(itemBrowserOpen ? View.VISIBLE : View.GONE);
             }
             crosshair.setVisibility(crosshairVisible ? View.VISIBLE : View.GONE);
         });
@@ -995,6 +999,8 @@ public final class GlesPreviewActivity extends Activity {
     protected void onPause() {
         framePumpActive = false;
         Choreographer.getInstance().removeFrameCallback(framePump);
+        if (itemBrowserPanel != null) itemBrowserPanel.setVisibility(View.GONE);
+        if (villagerPanel != null) villagerPanel.setVisibility(View.GONE);
         if (surface != null) {
             if (renderer != null) {
                 boolean closeRenderer = isFinishing() || isChangingConfigurations();
@@ -1456,7 +1462,7 @@ public final class GlesPreviewActivity extends Activity {
             pendingLookDxMilli.set(0);
             pendingLookDyMilli.set(0);
             jumpPressed.set(false);
-            terrain.cancelTouchGesture();
+            terrain.resetTransientUiState();
             pendingHotbarSlot.set(-1);
         }
 
