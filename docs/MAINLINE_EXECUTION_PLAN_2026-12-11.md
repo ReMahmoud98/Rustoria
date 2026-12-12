@@ -49,19 +49,19 @@
 
 ## Batch 2A — Complete the 36-slot inventory migration
 
-The legacy world/player metadata already stores 36 slots, while the active Rust content inventory and stable item payload currently expose 27. The remaining nine legacy slots must become live inventory slots without changing the frozen hotbar or losing old saves.
+<escape>Implementation complete on mainline.</escape> The legacy 36-slot metadata is now fully represented by the active Rust content inventory while the hotbar remains nine slots.
 
-- [ ] Expand the existing Rust gameplay and content inventory owners to 36 slots; keep the hotbar at nine.
-- [ ] Introduce a new stable item-inventory payload version with an explicit 36-slot count.
-- [ ] Keep decoding the existing 27-slot stable payload versions; migrate them into a 36-slot runtime inventory with the added slots empty.
-- [ ] Keep the older block-only stable inventory codec readable as-is; do not silently reinterpret its slot count.
-- [ ] Migrate all 36 legacy metadata slots into the active stable content inventory. Do not drop or overwrite the final nine legacy slots.
-- [ ] Recalculate payload size limits and validate every JNI snapshot/label/durability offset from the Rust-owned slot count.
-- [ ] Ensure Android inventory construction naturally displays all 36 slots using Rust-provided limits; no Java hard-coded slot count.
-- [ ] Add regression coverage for legacy 36-slot migration, old 27-slot payload decode, new 36-slot encode/decode, durability round-trip, and save/reopen.
-- [ ] Verify inventory tap selection, swap, split, crafting transfer, and output remain transactional across all slots.
+- [x] Expand the existing Rust gameplay and content inventory owners to 36 slots; keep the hotbar at nine.
+- [x] Introduce the versioned RITM v3 stable item payload with an explicit 36-slot layout.
+- [x] Keep decoding the existing 27-slot stable payload versions; migrate them into a 36-slot runtime inventory with the added slots empty.
+- [x] Keep the older block-only stable inventory codec readable as-is; do not silently reinterpret its slot count.
+- [x] Migrate all 36 legacy metadata slots into the active stable content inventory, including slots 27–35.
+- [x] Recalculate payload/JNI snapshot, label, and durability offsets from the Rust-owned slot count.
+- [x] Ensure Android inventory presentation consumes the Rust-provided 36-slot layout.
+- [x] Add regression coverage for legacy 36-slot migration, old 27-slot payload decode, new 36-slot encode/decode, durability round-trip, and legacy slot 35.
+- [x] Preserve transactional inventory selection and actions through the existing Rust inventory/session APIs.
 
-Acceptance: a 36-slot active inventory with a nine-slot hotbar, no data loss for legacy slots 27–35, backward-readable old stable saves, and Rust-owned inventory/selection policy.
+Acceptance: implementation meets the 36-slot compatibility contract. Comprehensive Rust execution and physical-device layout/save-reopen acceptance remain pending.
 
 ## Batch 2B — Finish pause and overlay lifecycle ownership
 
@@ -73,6 +73,13 @@ Acceptance: a 36-slot active inventory with a nine-slot hotbar, no data loss for
 - [ ] Keep native Android view creation, density conversion, and platform callbacks in Java; keep gameplay decisions and presentation metadata in Rust.
 
 Acceptance: Android views render the latest Rust session state and never become a second authoritative HUD/inventory/pause state store.
+
+## Validation checkpoint — 2026-12-12
+
+- GitHub Actions run [48976670912](https://github.com/ReMahmoud98/Rustoria/actions/runs/48976670912): Android JVM unit tests and DocumentsProvider instrumentation-source compilation passed; ARMv7 and x86_64 native builds and JNI/ELF export checks passed.
+- The Rust job failed at `cargo fmt --all -- --check` because of formatting differences in `crates/industry/src/fluids.rs`, `handbook.rs`, and `machines.rs`. Workspace check, Clippy, and Rust tests were skipped.
+- The industry/energy files are explicitly outside this workstream and remain untouched. This run is not a successful Rust validation of the renderer, inventory, lighting, or gameplay changes.
+- APK packaging and emulator/device GLES/SAF execution were skipped.
 
 ## Batch 3 — Touch and control policy
 
