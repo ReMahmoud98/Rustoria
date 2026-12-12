@@ -15,11 +15,13 @@
 
 ## Current verified baseline and blockers
 
-- Branch inventory currently returns only `main`.
-- Latest observed main commit before this plan refresh: `e8b211efce4335d90f1833acd83136b29f7f7535`; branch inventory still shows only `main`. Intervening battery/energy commits (`5a99f3a`, `b4642de`) were left untouched.
+- Branch inventory includes pre-existing `main`, `fix/saf-instrumentation-format-bounds`, and `rustoria/continuous-world-performance`; this workstream modifies `main` only and creates/updates no other branch.
+- Latest main source commit in this batch: `7f18ebbb263f0690ad9ef7ffe713757459976040`. The intervening generator/industry commits `508a196` and `58ab452` were preserved and not edited; this workstream does not expand the energy/generator project.
 - CI run `48833210580` (before the later battery API commits): formatting, workspace check, Clippy, Android JVM/instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks passed; 284 Rust tests passed and two world-lighting save-acknowledgement tests failed. Their test setup used `get_chunk_mut` for a persistence-only acknowledgement, despite the dedicated `mark_chunk_saved` API; the tests have now been corrected, but not rerun.
 - CI run `48833583629` was blocked by intervening battery/power changes outside this plan: formatting differences and an ARMv7 compile error for `rustoria_industry::BatteryPowerState` in `crates/engine/src/industry_runtime.rs`. The later mainline commits added the missing export and formatting, but this plan still does not touch the excluded power project. Android JVM tests passed in that run; other gated checks were skipped or failed before execution.
-- CI run `48835613409` completed Android JVM storage tests, Android DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks successfully. Its Rust job stopped at formatting differences in `crates/world/src/lib.rs` and `crates/world/src/metadata.rs`; both files were corrected afterward. Rust workspace check, Clippy, and unit tests were skipped in that run. No CI result for the formatting fixes or subsequent aquifer/water tests is available yet.
+- CI run `48835613409` completed Android JVM storage tests, Android DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and JNI/ELF checks successfully. Its Rust job stopped at formatting differences in `crates/world/src/lib.rs` and `crates/world/src/metadata.rs`; both files were corrected afterward.
+- CI run `48972562661` passed formatting and Android JVM/native ABI checks, but `cargo check --workspace --all-targets` found an ambiguous integer type in the v9 aquifer regression loop (`crates/world/src/terrain.rs`). The test range is now explicitly `usize` in commit `a93e5ff5a526d3e9c7e743f96d01697c43d4fcc5`.
+- The follow-up Rust-owned villager overlay visibility work is in commits `626592a`, `428b78a`, `5f244bd`, and `7f18ebb`: native session state, JNI accessors, Java bridge, and panel rendering now read/write the same Rust-owned boolean. A default-closed/open/close regression test was added. CI run `48972810464` is still in progress on source commit `7f18ebbb263f0690ad9ef7ffe713757459976040`; no pass is claimed until it completes.
 - APK packaging remains intentionally skipped.
 - Recent world-lighting work includes a bounded queue and incremental propagation integrated into `TerrainRuntime`; its full batch still needs a clean comprehensive validation run. Preserve it.
 - Existing shader contracts already cover terrain, dropped items, and villager models. Existing target-outline geometry/depth/line policies and HUD layout/style/action contracts must be extended, not recreated.
@@ -37,7 +39,8 @@
 ## Batch 2 — HUD, inventory, crafting, item browser, pause
 
 - [ ] Audit every HUD panel/action against the existing `HudState`, `ui_presentation`, inventory, crafting, and content-registry APIs.
-- [x] Move item-browser category/page/query/visibility decisions into Rust; Java forwards search text and navigation intent. Remaining HUD panel/action state is still open.
+- [x] Move item-browser category/page/query/visibility decisions into Rust; Java forwards search text and navigation intent.
+- [x] Move villager-panel open/close visibility into the native Rust session; Java forwards intent and renders the queried state.
 - [ ] Keep all stack moves, splits, swaps, crafting output, recipe matching, and validation transactional in Rust.
 - [ ] Complete missing full inventory-slot migration without discarding legacy overflow metadata; preserve save compatibility.
 - [ ] Make pause/resume and overlay visibility derive only from Rust session state; prevent stale Java-side view state after lifecycle recreation.
@@ -92,4 +95,18 @@
 
 ## Current next action
 
-Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 has moved item-browser navigation into Rust; next move pause/overlay and remaining HUD presentation decisions into the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement tests now use the dedicated non-invalidating `mark_chunk_saved` API, with an added regression for save acknowledgement during an in-flight incremental lighting job. Terrain v9 adds deterministic underground aquifer pockets and explicit v8 metadata/shoreline compatibility checks; built-in water light attenuation has a regression test. The formatting fixes and new tests await a fresh CI result. Do not change the excluded battery/energy code to unblock unrelated CI failures.
+Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 now has Rust-owned item-browser and villager-panel visibility; next audit pause/inventory lifecycle and remaining HUD presentation decisions in the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement tests now use the dedicated non-invalidating `mark_chunk_saved` API, with an added regression for save acknowledgement during an in-flight incremental lighting job. Terrain v9 adds deterministic underground aquifer pockets and explicit v8 metadata/shoreline compatibility checks; built-in water light attenuation has a regression test. The formatting fixes and new tests await a fresh CI result. Do not change the excluded battery/energy code to unblock unrelated CI failures.
+
+
+## Rust-owned villager overlay visibility — 2026-12-12
+
+- [x] Added `villager_panel_open` to `NativeTerrainSession`, defaulting closed, with explicit set/read methods.
+- [x] Exposed open/read through JNI and the existing `NativeTerrainBridge` / `TerrainRenderer` adapters; no new session, manager, or persistence format was introduced.
+- [x] The villager panel open and close controls now forward intent to Rust; `publishHudState` reads the Rust value and applies Android View visibility.
+- [x] Added a native-session regression test for closed-by-default and open/close transitions.
+- [ ] Validate this batch with the in-progress CI run `48972810464`; no Rust or Android pass is claimed yet. APK packaging and live GLES/device acceptance remain skipped.
+
+## Aquifer regression compile correction — 2026-12-12
+
+- [x] Corrected the v9 aquifer test depth range to `6_usize..=18`, resolving the ambiguous integer type reported by `cargo check` in CI run `48972562661`.
+- [ ] Confirm the correction in a completed CI run; do not treat the earlier failed workspace check as validation.
