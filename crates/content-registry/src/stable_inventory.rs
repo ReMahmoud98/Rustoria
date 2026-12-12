@@ -162,12 +162,7 @@ impl StableBlockInventory {
         if version != STABLE_INVENTORY_VERSION {
             return Err(StableInventoryError::UnsupportedVersion);
         }
-        let slot_count = match version {
-            STABLE_INVENTORY_VERSION | LEGACY_STABLE_ITEM_INVENTORY_VERSION => STABLE_INVENTORY_SLOTS,
-            STABLE_ITEM_INVENTORY_VERSION => STABLE_ITEM_INVENTORY_SLOTS,
-            _ => return Err(StableInventoryError::UnsupportedVersion),
-        };
-        if bytes[6] as usize != slot_count {
+        if bytes[6] as usize != STABLE_INVENTORY_SLOTS {
             return Err(StableInventoryError::InvalidSlotCount);
         }
         if bytes[7] >= 9 {
@@ -323,10 +318,20 @@ impl StableItemInventory {
             return Err(StableInventoryError::InvalidMagic);
         }
         let version = u16::from_le_bytes([bytes[4], bytes[5]]);
-        if version != STABLE_INVENTORY_VERSION && version != STABLE_ITEM_INVENTORY_VERSION {
+        if version != STABLE_INVENTORY_VERSION
+            && version != LEGACY_STABLE_ITEM_INVENTORY_VERSION
+            && version != STABLE_ITEM_INVENTORY_VERSION
+        {
             return Err(StableInventoryError::UnsupportedVersion);
         }
-        if bytes[6] as usize != STABLE_INVENTORY_SLOTS {
+        let slot_count = match version {
+            STABLE_INVENTORY_VERSION | LEGACY_STABLE_ITEM_INVENTORY_VERSION => {
+                STABLE_INVENTORY_SLOTS
+            }
+            STABLE_ITEM_INVENTORY_VERSION => STABLE_ITEM_INVENTORY_SLOTS,
+            _ => return Err(StableInventoryError::UnsupportedVersion),
+        };
+        if bytes[6] as usize != slot_count {
             return Err(StableInventoryError::InvalidSlotCount);
         }
         if bytes[7] >= 9 {
@@ -348,7 +353,7 @@ impl StableItemInventory {
             selected_hotbar: bytes[7],
         };
         let mut cursor = HEADER_SIZE;
-        for slot in &mut result.slots {
+        for slot in result.slots.iter_mut().take(slot_count) {
             let present = *bytes
                 .get(cursor)
                 .ok_or(StableInventoryError::InvalidLength)?;
