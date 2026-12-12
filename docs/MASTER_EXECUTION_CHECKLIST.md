@@ -2423,3 +2423,27 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - The current forward queue, source-audit coverage limits, verified CI state, preserved subsystem inventory, and ordered implementation batches are maintained in [`docs/MAINLINE_EXECUTION_BACKLOG_2026-12-12.md`](MAINLINE_EXECUTION_BACKLOG_2026-12-12.md).
 - This backlog supplements the historical checklist; it does not mark unverified device behavior or incomplete integration as complete.
 - The first gate is a complete tracked-file inventory and file-by-file source audit before the next large implementation batch.
+
+
+## 2026-12-12 — Full-repository scope reaffirmed
+
+The active project scope includes every maintained source area in this repository, including `crates/industry`, `crates/engine/src/industry_runtime.rs`, energy generation/storage, power grids, fluid networks, machines, conveyors, multiblock construction, and their handbook/UI/save integration. Earlier workstream notes that excluded industry/energy are historical and are superseded by this decision. Do not mass-edit unrelated files; inspect each area, preserve existing behavior, and implement only justified changes.
+
+- [x] Add deterministic bounded `FluidNetworkSnapshot` capture/restore with validation for tank state, duplicate IDs, pipe endpoints, canonical pipe ordering, and ID allocator continuity.
+- [x] Re-export the fluid snapshot API from `rustoria_industry`.
+- [ ] Integrate fluid network snapshots into the authoritative industrial/world persistence path, with versioned compatibility and interrupted-save tests.
+- [ ] Audit and complete save/restore for machine runtime progress, pending output, power-grid topology/storage, conveyor positions/stacks, pump orders, and industrial energy totals.
+- [ ] Audit machine recipes, input/output transactions, multiblock registration, power dispatch, generator tiers, battery policy, and handbook truthfulness against the actual playable world systems.
+- [ ] Wire industry machines, wires, pipes, conveyor lanes, pumps, and storage to world block placement/removal and player inventory transactions; reject phantom/unbuilt machine instances.
+- [ ] Complete in-game machine interaction screens and Rust-owned machine/energy/fluid presentation.
+- [ ] Run industry crate tests and full workspace tests after a coherent batch; then validate ARMv7/x86_64 and Android persistence.
+
+## 2026-12-12 — CI checkpoint and SAF regression repair
+
+- Workflow `48994231760`: Rust formatting, workspace check, Clippy, and Rust tests completed successfully; Android JVM tests, ARMv7/x86_64 native builds, JNI/ELF checks, and debug APK assembly completed successfully.
+- The same workflow failed in the Android SAF DocumentsProvider instrumentation stage. Logs show the world-catalogue fixture used the provider's picker root ID instead of its `primary:` document ID, and the picker test looked for the storage action on the home screen even though it is now under the Storage navigation section.
+- [x] Corrected `WorldCatalogueInstrumentedTest` to use `ROOT_DOCUMENT_ID` for the selected tree/document URI.
+- [x] Corrected `WorldDocumentStorageInstrumentedTest` to open the navigation drawer, select Storage, and then select the storage folder.
+- [ ] Re-run and confirm the full SAF instrumentation suite, APK verification/signature, and artifact upload. No success is claimed for these fixes until CI reports it.
+- Fluid snapshot commits: `acb69872f4d79b63673a55daaaae612571864161`, `746ec719e2662f16618e72caf69809f65c511b68`.
+- SAF test commits: `7ccddb854b854c1b70c3060826493443463ab0f6`, `63c4bcfb7115bb6e9b66f4c5585efe9fa0be9dbb`.
