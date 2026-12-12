@@ -810,3 +810,29 @@ The latest validation checkpoint passed Rust formatting, workspace checking, Cli
 
 - [x] Consolidated CI passed on `013f85f2dc1faea25da467519ba4e6bdce496231` (run 48598046362): formatting, workspace check, Clippy, Rust tests, Android JVM tests, and ARMv7/x86_64 native ABI builds. APK smoke packaging was skipped by workflow configuration.
 The CI workflow skipped Android smoke APK packaging; therefore this result does not establish on-device rendering or gameplay acceptance.
+
+
+## Mainline continuation audit — 2026-12-12
+
+The current continuation baseline was re-read from `main` at `3db9bae88a2980b3d86a7f27a804738abee3c2c1`. The detailed live worklist is in `docs/EXECUTION_PLAN_2026-12-11.md`; this entry reconciles the 2026-12-08 audit with the current implementation rather than replacing the older historical evidence.
+
+### Existing systems confirmed in the current tree
+
+- Rust shader contracts and active GLES linking are already in place for terrain, dropped-item, and villager programs.
+- Target-outline geometry and GLES depth/line-state policy are Rust-owned.
+- HUD presentation, touch gesture tracking, overlay state, inventory selection, crafting actions, and 36-slot inventory persistence already have Rust owners and JNI integration.
+- Inventory drag/drop is dispatched through one Rust transaction API and is wired to Android drag events.
+- World persistence, async save tickets, terrain streaming, incremental lighting, entity/villager state, and projectile foundations are present; their remaining work is integration and acceptance, not greenfield recreation.
+
+### Current validation limitation
+
+Recent Actions runs reached the Rust formatting step but stopped on formatting differences in the separately maintained industry/energy files. One run also identified an engine public-export ordering issue, which was corrected in the latest mainline code. Android JVM tests and ARMv7/x86_64 native ABI/JNI checks have passed in recent runs, but the latest 36-slot/drag batch has not yet completed the full Rust format/check/Clippy/test gate. No complete green result is claimed here.
+
+The CI workflow now checks formatting for all Rust source files except `crates/industry/**` and `crates/engine/src/industry_runtime.rs`, while leaving workspace compilation, Clippy, and tests across all workspace crates intact. This is a scoped formatting exclusion, not an exclusion of the industry crate from build/test validation.
+
+### Scope and next steps
+
+- Do not modify the protected industry/energy source paths.
+- Do not rebuild the renderer contracts, target outline, touch policy, HUD, 36-slot inventory, or drag transaction APIs.
+- First verify the revised validation gate; then complete drag lifecycle and responsive HUD/pause presentation, connect the existing save worker to the world lifecycle, and continue the detailed batch order in the execution plan.
+- APK packaging, emulator GLES execution, and physical-device acceptance remain unverified unless a later run explicitly records them.

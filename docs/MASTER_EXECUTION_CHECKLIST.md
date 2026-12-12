@@ -2367,3 +2367,17 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [ ] Full Rust validation remains blocked at the global formatting gate. Runs `48981193560` and `48981395513` stop at `cargo fmt --check` on protected `crates/industry/src/fluids.rs`, `handbook.rs`, and `machines.rs`; the first also reported the engine export ordering, corrected later in `4c1d014`. Workspace check, Clippy, and Rust tests have not run for this batch. Android JVM and native ABI/JNI checks passed in run `48981193560`; APK packaging was skipped. A later Android check in run `48981395513` was still running when this note was updated.
 - [ ] Verify multi-touch cancellation and drag/drop behavior on Android emulator/device, including failed drops and Activity pause during a drag.
 - Next: inspect and harden inventory drag cancellation/visual reset on Android lifecycle transitions, then continue connecting the authoritative world save worker to real world-list/pause/close UI without blocking the GL thread.
+
+
+## Mainline continuation checkpoint — 2026-12-12
+
+- Verified current baseline at mainline commit `3db9bae88a2980b3d86a7f27a804738abee3c2c1`; branch policy remains `main` only.
+- [x] Read and reconcile `MAINLINE_AUDIT_2026-12-08.md`, this checklist, and `RENDERER_OWNERSHIP.md` against the current tree and Actions history.
+- [x] Confirmed shader/program contracts, target-outline policy, HUD/touch policy, 36-slot inventory migration, and Rust-owned inventory drag transactions already exist. Do not rebuild them.
+- [x] Explicitly protected `crates/industry/**` and `crates/engine/src/industry_runtime.rs` from this workstream.
+- [x] Updated the CI formatting gate to check every Rust source outside those protected paths; workspace check, Clippy, and workspace tests remain unchanged and still include all crates.
+- [ ] Verify the new formatting gate and full configured CI on the commit containing this checkpoint.
+- [ ] Finish Android drag-cancel/device verification and real pause-menu presentation.
+- [ ] Connect the existing asynchronous save worker to pause/close/world lifecycle.
+- [ ] Continue world-generation, entity/AI/combat, materials/lighting/audio, launcher, and constrained-device performance batches in the order recorded in `docs/EXECUTION_PLAN_2026-12-11.md`.
+- No industrial energy/machine source file was modified by this checkpoint.

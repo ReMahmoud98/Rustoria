@@ -197,3 +197,83 @@ Acceptance: release claims are backed by APK/emulator/device evidence on a recor
 - The latest code work is on `main`; do not modify the protected industrial files to clear this gate.
 
 - Follow-up: the explicit-lighting runtime test was corrected to accept the Dirty lifecycle that the automatic solver legitimately creates before an explicit rebuild. CI run [48829792827](https://github.com/ReMahmoud98/Rustoria/actions/runs/48829792827) on that corrected test commit was again blocked at formatting only by a line in the concurrently maintained `crates/engine/src/industry_runtime.rs`; Android JVM/storage tests passed, Android native ABI checks were still running, and Rust tests/workspace check/Clippy were skipped. The protected industrial file was not modified.
+
+
+## Mainline continuation checkpoint — 2026-12-12
+
+Verified starting point: `main` at `3db9bae88a2980b3d86a7f27a804738abee3c2c1`. Work remains restricted to `main`; no branches are to be created or used.
+
+### Scope fence
+
+- Do not modify `crates/industry/**` or `crates/engine/src/industry_runtime.rs`; these are the protected energy/industry workstream.
+- Do not remove the industry crate from workspace compilation, Clippy, or tests. Only its formatting is outside this workstream's gate.
+- Preserve all existing world formats, inventory migration compatibility, renderer ownership, GPU limits, JNI signatures, and Android SAF contracts unless a specific migration requires a versioned compatible change.
+- No ModLoader, plugin loader, or external mod system is to be introduced. New gameplay content remains built into the Rust registries and systems.
+
+### Verified existing work — extend, do not recreate
+
+- Rust shader sources and program contracts already cover terrain, dropped items, and villagers; the GLES-thread linker consumes the Rust descriptors and validates attributes/uniforms.
+- Target-outline geometry, packed sentinel, line/depth policy, and state restoration are Rust-owned.
+- HUD labels, theme, typography, layout metrics, touch gesture mapping, pointer ownership, and transient overlay lifecycle already have Rust owners.
+- The 36-slot active inventory, 9-slot hotbar, RITM v3 payload, legacy 27-slot decoding, slot durability, and metadata migration are implemented.
+- Inventory/crafting drag endpoints and the authoritative Rust transaction dispatcher are integrated through JNI and Android drag/drop callbacks.
+- World/session persistence, save-ticket capture/acknowledgement, background save worker, incremental lighting executor, terrain generation, entity/creature foundations, villager/quest state, and projectile persistence foundations already exist.
+- Existence is not acceptance: recent 36-slot and drag transaction work still needs the full Rust gate and Android visual/device verification.
+
+### Batch 0 — Restore an honest, usable validation gate
+
+- [x] Inspect current `main`, recent commits, latest Actions runs, and the three project audit/ownership/checklist documents.
+- [x] Identify that the global formatter blocks on protected industry files and also caught one unrelated engine export-ordering issue; the engine export was corrected in the latest mainline commits.
+- [x] Change only the formatting step to enumerate Rust source files while excluding the protected industry tree and `industry_runtime.rs`.
+- [x] Keep `cargo check --workspace --all-targets`, `cargo clippy --workspace --all-targets -- -D warnings`, and `cargo test --workspace` unchanged so every workspace crate, including industry, still compiles and is tested.
+- [ ] Verify the new formatter command and the complete Rust/Android/ABI CI run on the resulting commit.
+- [ ] Record the exact run and commit; do not call the batch green until every configured non-opt-in job completes successfully.
+
+### Batch 1 — Finish gameplay UI and input integration
+
+- [ ] Inspect all remaining Android view strings, dimensions, action enablement, focus/selection, and drag state against the existing Rust contracts.
+- [ ] Harden drag cancellation for source/target views, ACTION_CANCEL, failed drops, pause/resume, Activity destruction, and pointer interruption; keep Android limited to platform gesture delivery and visual feedback.
+- [ ] Verify every 36 inventory slot and 9 hotbar slot renders with the correct Rust snapshot, item label, durability, and selection state.
+- [ ] Complete inventory↔crafting drag/tap/split/return/craft interactions with atomic Rust transactions and clear feedback for rejected actions.
+- [ ] Replace the single informational pause TextView with a real Rust-described pause panel; keep menu actions and labels in Rust and Android view creation in Java.
+- [ ] Add responsive layout descriptors for aspect ratio, density, screen insets, and minimum touch targets; Java may convert dp to px and instantiate Views.
+- [ ] Add regression coverage for overlay exclusivity, stale selection, input cancellation, failed drag transactions, and all inventory slot indices.
+- [ ] Run one consolidated Rust/Android validation after the whole UI batch; use emulator/device gates only for actual native-view and GLES behavior.
+
+### Batch 2 — Connect world lifecycle and save UX
+
+- [ ] Connect the existing asynchronous save worker to pause, close, and world-picker lifecycle without blocking the GL thread.
+- [ ] Expose save progress, completion, retry, and failure states through Rust-owned presentation records.
+- [ ] Complete world create/list/open/resume-last-played/rename/delete/recover flows using the existing Rust world catalogue and one authoritative session.
+- [ ] Keep SAF document enumeration and ContentResolver operations in the minimal Android adapter; keep IDs, defaults, ordering, recovery decisions, and save policy in Rust.
+- [ ] Cover revoked grants, storage full, provider rename/copy behavior, interrupted publication, process restart, and manifest corruption without deleting the last readable generation.
+
+### Batch 3 — Complete world simulation and built-in content
+
+- [ ] Extend deterministic caves, underground regions, ore depth bands, and biome transitions through a new explicit terrain algorithm version; never alter shipped generation versions in place.
+- [ ] Complete bounded fluid flow and source/flow persistence using the existing world/chunk ownership; no separate industrial energy/machine work is included.
+- [ ] Expand structures, village interiors, farms, containers, loot, and chunk stamping while preserving player edits and retry-safe region ledgers.
+- [ ] Complete natural spawn discovery using loaded chunk, biome, time, light, water, distance, and population caps with deterministic fairness.
+- [ ] Complete creature navigation/targeting, special behaviors, combat cooldowns, drops, despawn, and save/reload through the existing EntityManager/GameSession owners.
+- [ ] Complete projectile collision against blocks/entities, archetype-specific rendering, impact effects, sound events, and idempotent persistence.
+- [ ] Add every new block/item/tool/recipe through stable built-in content keys; do not reorder frozen IDs or introduce a mod loader.
+
+### Batch 4 — Finish rendering, lighting, materials, and audio
+
+- [ ] Complete incremental lighting scheduling and validate sky/block light removal, cross-chunk propagation, and revision-safe remeshing.
+- [ ] Add original texture/material assets, atlas metadata, face material rules, transparency, water rendering, and shader variants through existing Rust shader contracts.
+- [ ] Add bounded particles, weather/day-night presentation, and audio event ownership in Rust; Android supplies only required platform audio/context calls.
+- [ ] Preserve the 10-byte packed vertex ABI unless a versioned, measured migration is explicitly justified.
+- [ ] Validate shader compile/link, EGL context loss/recreation, visual output, and memory accounting on emulator/device.
+
+### Batch 5 — Finish Android launcher and release acceptance
+
+- [ ] Replace diagnostic-first home flow with complete world catalogue and first-run UX.
+- [ ] Keep Java/Kotlin limited to Activity/lifecycle, permissions, SAF, EGL/GLES calls, native view construction, and JNI event forwarding.
+- [ ] Package multi-ABI APK only at the release gate; run connected Android instrumentation and physical ARMv7 acceptance.
+- [ ] Measure frame time, PSS, GPU residency, streaming queue depth, save latency, thermal behavior, and long-session stability on constrained hardware.
+- [ ] Publish only a device-support matrix backed by recorded commit/device/test evidence.
+
+### Batch cadence
+
+Implement each batch as one coherent source change with regression coverage, then run the agreed consolidated checks. Do not run the full matrix after individual edits. A batch is not complete until its tests actually execute; skipped checks remain explicitly open.
