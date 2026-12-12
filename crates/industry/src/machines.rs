@@ -580,6 +580,16 @@ pub struct MachineRuntime {
     status: MachineStatus,
 }
 
+/// Stable in-memory representation of a machine's fixed-tick processing state.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct MachineRuntimeSnapshot {
+    pub kind: MachineKind,
+    pub progress_ticks: u32,
+    pub pending_output: bool,
+    pub completed_batches: u64,
+    pub status: MachineStatus,
+}
+
 impl MachineRuntime {
     pub fn new(kind: MachineKind) -> Self {
         Self {
@@ -605,6 +615,42 @@ impl MachineRuntime {
 
     pub fn completed_batches(&self) -> u64 {
         self.completed_batches
+    }
+
+    pub fn snapshot(&self) -> MachineRuntimeSnapshot {
+        MachineRuntimeSnapshot {
+            kind: self.kind,
+            progress_ticks: self.progress_ticks,
+            pending_output: self.pending_output,
+            completed_batches: self.completed_batches,
+            status: self.status,
+        }
+    }
+
+    pub fn from_snapshot(snapshot: MachineRuntimeSnapshot) -> Option<Self> {
+        let definition = machine_definition(snapshot.kind);
+        let maximum_recipe_ticks = machine_recipes(snapshot.kind)
+            .map(|recipe| recipe.work_ticks)
+            .max()
+            .unwrap_or(definition.work_ticks_per_batch);
+        if snapshot.progress_ticks > maximum_recipe_ticks
+            || (snapshot.pending_output
+                && (snapshot.progress_ticks != 0
+                    || snapshot.completed_batches == 0
+                    || snapshot.status != MachineStatus::OutputReady))
+            || (!snapshot.pending_output && snapshot.status == MachineStatus::OutputReady)
+            || (definition.role != MachineRole::Processor
+                && (snapshot.progress_ticks != 0 || snapshot.pending_output))
+        {
+            return None;
+        }
+        Some(Self {
+            kind: snapshot.kind,
+            progress_ticks: snapshot.progress_ticks,
+            pending_output: snapshot.pending_output,
+            completed_batches: snapshot.completed_batches,
+            status: snapshot.status,
+        })
     }
 
     /// Advances one fixed machine tick using its default processing duration.
@@ -696,6 +742,51 @@ mod tests {
             has_output_space: true,
             has_power: true,
         }
+    }
+
+    #[test]
+    fn machine_runtime_snapshot_round_trip_preserves_work_and_pending_output() {
+        let recipe = machine_recipe("rustoria:crush_iron_ore").unwrap();
+        let mut working = MachineRuntime::new(MachineKind::OreCrusher);
+        for _ in 0..17 {
+            working.tick_recipe(
+                recipe,
+                MachineTickInput {
+                    has_required_inputs: true,
+                    has_output_space: true,
+                    has_power: true,
+                },
+            );
+        }
+        let restored = MachineRuntime::from_snapshot(working.snapshot()).unwrap();
+        assert_eq!(restored, working);
+
+        for _ in 17..recipe.work_ticks {
+            working.tick_recipe(
+                recipe,
+                MachineTickInput {
+                    has_required_inputs: true,
+                    has_output_space: true,
+                    has_power: true,
+                },
+            );
+        }
+        assert_eq!(working.status(), MachineStatus::OutputReady);
+        let pending = MachineRuntime::from_snapshot(working.snapshot()).unwrap();
+        assert_eq!(pending, working);
+        assert!(pending.acknowledge_output());
+    }
+
+    #[test]
+    fn machine_runtime_snapshot_rejects_inconsistent_pending_output() {
+        let mut snapshot = MachineRuntime::new(MachineKind::OreCrusher).snapshot();
+        snapshot.pending_output = true;
+        snapshot.status = MachineStatus::OutputReady;
+        assert!(MachineRuntime::from_snapshot(snapshot).is_none());
+
+        snapshot.completed_batches = 1;
+        snapshot.progress_ticks = 1;
+        assert!(MachineRuntime::from_snapshot(snapshot).is_none());
     }
 
     #[test]
