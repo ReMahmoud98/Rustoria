@@ -2349,6 +2349,6 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [x] Hide transient Android panels immediately during Activity pause and synchronize item-browser visibility from the authoritative Rust state on HUD updates.
 - [x] Keep the item-browser and villager Android views mutually exclusive when either is opened.
 - [x] Added Rust regression coverage for overlay exclusivity and lifecycle reset of selection/input state.
-- Source commits: `0d19be5` (Rust overlay policy/reset and tests), `d962016` (JNI reset entry point), `4a0c552` (Java bridge), `4ea57ba` and `964d415` (Android lifecycle/view synchronization).
+- Source commits: `458e441` (GameplayController transient reset and pause-preservation tests), `72cb7f9` (NativeTerrainSession delegates to the gameplay reset), `0d19be5` (Rust overlay policy/reset and tests), `d962016` (JNI reset entry point), `4a0c552` (Java bridge), `4ea57ba` and `964d415` (Android lifecycle/view synchronization), and `54d4010` (overlay-switch selection regression test).
 - [ ] Full CI validation is pending. The last observed mainline CI run stopped at formatting in protected industrial files; those files were not changed in this batch. Do not claim Rust tests, Android ABI, or UI/device acceptance until a new run completes.
 - [ ] Validate pause/resume, overlay exclusivity, slot selection clearing, and touch cancellation on an Android emulator/device.
