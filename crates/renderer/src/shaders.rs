@@ -329,9 +329,7 @@ mod tests {
             }],
             uniforms: &["uMvp"],
         };
-        assert!(!validate_shader_program_contract(
-            &uniform_only_referenced
-        ));
+        assert!(!validate_shader_program_contract(&uniform_only_referenced));
     }
 
     #[test]
