@@ -223,7 +223,7 @@ Commit: `f00fa4a95192192aca155cbb0c6ecd825e9b2e29`
 - Added Rust tests covering complete, non-empty descriptors for every stable section ID.
 - No existing world, renderer, inventory, or storage implementation was replaced. Protected industry paths were not touched.
 
-Validation status: source changes are pushed to `main`. CI for this code commit has not yet been observed at the time of this entry. Do not treat the batch as validated until the corresponding Actions run completes. Android emulator and physical-device UI acceptance remain separate.
+Validation: the initial code commit exposed a Rust formatting failure; the descriptor strings and formatting were corrected in commits `6debbd61d214fd794f63764f3999219ce1e40afa` and `61088ddaa06811270fa957e2b5f7e3b61212dd5a`. The corrected source commit passed Actions run [48989874804](https://github.com/ReMahmoud98/Rustoria/actions/runs/48989874804): Rust formatting, workspace check, Clippy, workspace tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7 and x86_64 native builds, and ELF/JNI export verification all succeeded. APK packaging was skipped. Android emulator gameplay/GLES and physical-device UI acceptance remain untested.
 
 ## 8. Repository inventory progress — 2026-12-12
 
