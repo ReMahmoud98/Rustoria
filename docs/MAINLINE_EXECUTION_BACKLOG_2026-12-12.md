@@ -235,3 +235,16 @@ A recursive Git tree snapshot of `main` was obtained at commit `a590dc3332d3aeec
 - 94 files under `crates/`, 16 under `android/`, 44 under `docs/`, 7 root files, and 1 workflow file.
 
 This is now a complete path inventory for that commit (the tree response was not truncated). It is **not** yet a complete line-by-line content review of all 162 files. Continue Batch 0 by reading every tracked file and recording coverage; do not mark exhaustive review complete yet.
+
+## 9. Follow-up verification — 2026-12-12
+
+Verified current mainline head: `a5997d1dad5823ab10a4624249ede1425403388e`.
+
+- Latest push workflow run [48990046360](https://github.com/ReMahmoud98/Rustoria/actions/runs/48990046360) completed successfully for that exact commit.
+- Confirmed successful jobs: workspace formatting/check/Clippy/tests; Android storage JVM tests; DocumentsProvider instrumentation-source compilation; ARMv7 and x86_64 native builds; ELF/JNI export verification.
+- The ARMv7 smoke APK job was skipped. This run is not APK packaging, emulator gameplay/GLES, or physical-device acceptance.
+- Inspected the immediately preceding failed Rust job [48989752368](https://github.com/ReMahmoud98/Rustoria/actions/runs/48989752368): the failure was a rustfmt-only diff in the two `AppSection` descriptor assertions in `crates/engine/src/app_shell.rs`. The follow-up formatting commits corrected those lines; the later source validation run [48989874804](https://github.com/ReMahmoud98/Rustoria/actions/runs/48989874804) and current documentation-head run [48990046360](https://github.com/ReMahmoud98/Rustoria/actions/runs/48990046360) both passed.
+- Continued focused lifecycle review across `GlesPreviewActivity.java`, `NativeTerrainBridge.java`, `crates/gameplay/src/controls.rs`, `crates/engine/src/native_session.rs`, and the JNI reset entry points. The existing path clears movement/look/jump input, Rust pointer ownership, held HUD actions, transient overlays, and inventory/crafting selection before pausing the session. Existing Rust regression tests cover pointer cancellation and lifecycle reset; no duplicate gesture/reset implementation was added.
+- The industry power, machine, fluid, and runtime files remain protected and unchanged. They remain in the workspace validation path; no protected check was removed or bypassed.
+
+This follow-up is a verification/documentation update only. It does not claim a new gameplay implementation, APK, emulator run, or device test.
