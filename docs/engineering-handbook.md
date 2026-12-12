@@ -9,6 +9,8 @@ The design goal is an original Rustoria engineering reference: browsable machine
 The handbook API lives in `rustoria-industry::handbook`:
 
 - `handbook_entries()`: ordered catalogue of all machine pages.
+- `handbook_topics()`: reference pages for electrical networks, generator tiers, battery storage, conveyor logistics, fluid networks, and multiblock construction.
+- `HandbookState`: platform-neutral open/close, search, category filter, machine/topic selection, and construction-layer navigation.
 - `handbook_entry(machine)`: page metadata, description, operating notes, power notes, and construction notes.
 - `handbook_recipes(machine)`: recipes listed on that machine's page.
 - `handbook_structure(machine)`: exact multiblock definition, when one exists.
@@ -21,6 +23,7 @@ The in-game UI should present these as:
 3. **Construction page** — footprint, required component counts, and one grid per vertical layer.
 4. **Power page** — generator rating, battery capacity, consumer demand, and network concepts.
 5. **Logistics page** — conveyor behavior, fluid transport, and practical connection notes.
+6. **Reference topics** — grid behavior, generator tiers, battery storage, and multiblock rules.
 
 The handbook is data-driven. Construction grids are derived from the same multiblock definitions used by structure validation, so the book cannot quietly drift away from the actual build rules.
 
