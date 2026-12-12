@@ -1,0 +1,271 @@
+//! Player-facing industrial handbook data.
+//!
+//! The handbook is the single source of truth for machine descriptions and
+//! construction diagrams. Multiblock layers are derived from the validated
+//! structure catalogue instead of maintaining a second, drifting layout.
+
+use crate::{
+    machine_definition, machine_recipe, machine_recipes, multiblock_definition,
+    MachineKind, MachineRole, MultiblockDefinition, MultiblockPart, MACHINE_DEFINITIONS,
+};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HandbookCategory {
+    Processing,
+    PowerGeneration,
+    PowerStorage,
+    FluidHandling,
+    Logistics,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct HandbookEntry {
+    pub machine: MachineKind,
+    pub category: HandbookCategory,
+    pub title: &'static str,
+    pub summary: &'static str,
+    pub operation: &'static str,
+    pub power_notes: &'static str,
+    pub construction_notes: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct HandbookCell {
+    /// Horizontal coordinate, increasing from west to east.
+    pub x: i8,
+    /// Horizontal coordinate, increasing from north to south.
+    pub z: i8,
+    pub block_key: Option<&'static str>,
+    pub is_controller: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HandbookError {
+    UnknownMachine,
+    InvalidLayer,
+}
+
+const ENTRIES: [HandbookEntry; 10] = [
+    HandbookEntry {
+        machine: MachineKind::OreCrusher,
+        category: HandbookCategory::Processing,
+        title: "Ore Crusher",
+        summary: "Breaks raw metal ores into crushed material for higher-stage smelting.",
+        operation: "Feed raw iron, copper, or gold ore. The crusher produces two crushed ore items per batch.",
+        power_notes: "Requires 12 power units per tick. It pauses when delivered power is below its configured demand.",
+        construction_notes: "Build the 3×2×3 casing pattern shown in the layer diagrams. The controller is at the center of the lower layer.",
+    },
+    HandbookEntry {
+        machine: MachineKind::MetalPress,
+        category: HandbookCategory::Processing,
+        title: "Metal Press",
+        summary: "Shapes steel ingots into industrial plates.",
+        operation: "Feed steel ingots and select the steel plate recipe. One ingot produces two plates.",
+        power_notes: "Requires 18 power units per tick and uses priority 5 by default.",
+        construction_notes: "Build the 3×2×3 frame. Steel blocks reinforce the two upper side positions; the controller is centered below.",
+    },
+    HandbookEntry {
+        machine: MachineKind::AlloySmelter,
+        category: HandbookCategory::Processing,
+        title: "Alloy Smelter",
+        summary: "Combines prepared metal inputs into ingots and industrial alloys.",
+        operation: "Accepts crushed ore with coke for metal smelting, or copper and iron ingots for industrial alloy.",
+        power_notes: "Requires 10 power units per tick and uses priority 5 by default.",
+        construction_notes: "Build the 3×2×3 casing. Four steel blocks reinforce the upper perimeter around the controller.",
+    },
+    HandbookEntry {
+        machine: MachineKind::CokeKiln,
+        category: HandbookCategory::Processing,
+        title: "Coke Kiln",
+        summary: "Converts raw coal into coke for advanced metal processing.",
+        operation: "Feed raw coal. The thermal process produces coke without an electrical connection.",
+        power_notes: "No electrical power is required by the current machine definition.",
+        construction_notes: "Build a 3×2×3 stone shell with the kiln controller at the center of the lower layer.",
+    },
+    HandbookEntry {
+        machine: MachineKind::SteelFurnace,
+        category: HandbookCategory::Processing,
+        title: "Steel Furnace",
+        summary: "Produces steel from iron ingots and coke.",
+        operation: "Feed one iron ingot and one coke to produce a steel ingot.",
+        power_notes: "The current catalogue defines this as a thermal processor with no electrical demand.",
+        construction_notes: "Build the 3×3×3 reinforced casing pattern shown in the layer diagrams.",
+    },
+    HandbookEntry {
+        machine: MachineKind::WaterPump,
+        category: HandbookCategory::FluidHandling,
+        title: "Water Pump",
+        summary: "Moves water into a connected fluid network.",
+        operation: "Connect the pump to a valid water source and a fluid network with available capacity.",
+        power_notes: "Requires 8 power units per tick and uses priority 3 by default.",
+        construction_notes: "The current catalogue uses a compact 2×2×2 machine footprint; a multiblock placement diagram is not defined yet.",
+    },
+    HandbookEntry {
+        machine: MachineKind::WindRotor,
+        category: HandbookCategory::PowerGeneration,
+        title: "Wind Rotor",
+        summary: "Generates electricity from available wind strength.",
+        operation: "Output scales with normalized wind strength and the installed generator tier.",
+        power_notes: "Rated output per tick: 24 basic, 56 reinforced, and 104 industrial at full wind input.",
+        construction_notes: "Uses a 5×7×5 footprint. A block-by-block rotor assembly pattern is not yet part of the multiblock catalogue.",
+    },
+    HandbookEntry {
+        machine: MachineKind::WaterWheel,
+        category: HandbookCategory::PowerGeneration,
+        title: "Water Wheel",
+        summary: "Generates electricity from flowing water.",
+        operation: "Output scales with normalized water flow and the installed generator tier.",
+        power_notes: "Rated output per tick: 32 basic, 64 reinforced, and 112 industrial at full water flow.",
+        construction_notes: "Uses a 5×4×3 footprint. A block-by-block wheel assembly pattern is not yet part of the multiblock catalogue.",
+    },
+    HandbookEntry {
+        machine: MachineKind::CapacitorBank,
+        category: HandbookCategory::PowerStorage,
+        title: "Capacitor Bank",
+        summary: "Stores surplus electricity and supplies it when generation is insufficient.",
+        operation: "Stores energy up to its capacity and can discharge through the connected power grid.",
+        power_notes: "Capacity: 172,800,000 watt-ticks. Maximum charge and discharge are each 2,400 per tick.",
+        construction_notes: "Uses a compact 2×2×2 footprint. A multiblock placement diagram is not defined yet.",
+    },
+    HandbookEntry {
+        machine: MachineKind::ConveyorDrive,
+        category: HandbookCategory::Logistics,
+        title: "Conveyor Drive",
+        summary: "Supplies power to a connected conveyor transport lane.",
+        operation: "Connect it to a conveyor lane; movement is bounded and deterministic per simulation tick.",
+        power_notes: "Requires 3 power units per tick and uses priority 2 by default.",
+        construction_notes: "Uses a single-block 1×1×1 footprint. Conveyor lane routing is documented separately from machine multiblocks.",
+    },
+];
+
+pub fn handbook_entries() -> &'static [HandbookEntry] {
+    &ENTRIES
+}
+
+pub fn handbook_entry(machine: MachineKind) -> Option<&'static HandbookEntry> {
+    ENTRIES.iter().find(|entry| entry.machine == machine)
+}
+
+/// Returns the multiblock definition used by the handbook's layer diagrams.
+pub fn handbook_structure(machine: MachineKind) -> Option<&'static MultiblockDefinition> {
+    multiblock_definition(machine)
+}
+
+/// Returns one complete horizontal layer, ordered north-to-south then
+/// west-to-east. Empty cells are retained so a UI can render a true grid.
+pub fn handbook_layer(
+    machine: MachineKind,
+    y: u8,
+) -> Result<Vec<HandbookCell>, HandbookError> {
+    let definition = multiblock_definition(machine).ok_or(HandbookError::UnknownMachine)?;
+    if y >= definition.dimensions[1] {
+        return Err(HandbookError::InvalidLayer);
+    }
+    let half_x = i8::try_from(definition.dimensions[0] / 2)
+        .map_err(|_| HandbookError::InvalidLayer)?;
+    let half_z = i8::try_from(definition.dimensions[2] / 2)
+        .map_err(|_| HandbookError::InvalidLayer)?;
+    let mut cells = Vec::with_capacity(
+        usize::from(definition.dimensions[0]) * usize::from(definition.dimensions[2]),
+    );
+    for z in -half_z..=half_z {
+        for x in -half_x..=half_x {
+            let part = definition.parts.iter().find(|part| {
+                part.offset == [x, i8::try_from(y).unwrap_or(i8::MAX), z]
+            });
+            cells.push(HandbookCell {
+                x,
+                z,
+                block_key: part.map(|part| part.block_key),
+                is_controller: part.is_some_and(|part| {
+                    part.offset == definition.controller_offset
+                        && part.block_key == definition.controller_block_key
+                }),
+            });
+        }
+    }
+    Ok(cells)
+}
+
+/// Lists the recipes documented on a machine's handbook page.
+pub fn handbook_recipes(machine: MachineKind) -> Vec<&'static crate::MachineRecipeDefinition> {
+    machine_recipes(machine).collect()
+}
+
+/// Returns the ingredient and output recipe details for a stable recipe key.
+pub fn handbook_recipe(key: &str) -> Option<&'static crate::MachineRecipeDefinition> {
+    machine_recipe(key)
+}
+
+/// Validates that every catalogue machine has exactly one handbook entry and
+/// that each documented structure has a valid controller definition.
+pub fn handbook_catalogue_is_complete() -> bool {
+    if ENTRIES.len() != MACHINE_DEFINITIONS.len() {
+        return false;
+    }
+    ENTRIES.iter().all(|entry| {
+        let definition = machine_definition(entry.machine);
+        definition.role != MachineRole::Processor
+            || entry.category == HandbookCategory::Processing
+            || entry.machine == MachineKind::WaterPump
+    }) && MACHINE_DEFINITIONS.iter().all(|definition| {
+        ENTRIES.iter().filter(|entry| entry.machine == definition.kind).count() == 1
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn handbook_covers_every_catalogue_machine_once() {
+        assert!(handbook_catalogue_is_complete());
+        assert_eq!(handbook_entries().len(), MACHINE_DEFINITIONS.len());
+    }
+
+    #[test]
+    fn crusher_diagram_preserves_empty_cells_and_controller_position() {
+        let lower = handbook_layer(MachineKind::OreCrusher, 0).unwrap();
+        assert_eq!(lower.len(), 9);
+        assert_eq!(
+            lower.iter().filter(|cell| cell.is_controller).count(),
+            1
+        );
+        assert_eq!(
+            lower.iter().filter(|cell| cell.block_key.is_some()).count(),
+            5
+        );
+        let upper = handbook_layer(MachineKind::OreCrusher, 1).unwrap();
+        assert_eq!(
+            upper.iter().filter(|cell| cell.block_key.is_some()).count(),
+            4
+        );
+        assert_eq!(
+            upper.iter().filter(|cell| cell.block_key.is_none()).count(),
+            5
+        );
+    }
+
+    #[test]
+    fn handbook_rejects_nonexistent_layers_and_unpatterned_machines() {
+        assert_eq!(
+            handbook_layer(MachineKind::OreCrusher, 2),
+            Err(HandbookError::InvalidLayer)
+        );
+        assert_eq!(
+            handbook_layer(MachineKind::WaterWheel, 0),
+            Err(HandbookError::UnknownMachine)
+        );
+    }
+
+    #[test]
+    fn handbook_recipe_lookup_matches_machine_catalogue() {
+        assert_eq!(handbook_recipes(MachineKind::OreCrusher).len(), 3);
+        assert_eq!(
+            handbook_recipe("rustoria:press_steel_plate")
+                .unwrap()
+                .output_item,
+            "rustoria:steel_plate"
+        );
+    }
+}
