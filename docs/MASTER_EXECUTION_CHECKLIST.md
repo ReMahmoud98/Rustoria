@@ -2307,3 +2307,10 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [ ] Add save/reopen, stack transaction, crafting, and UI coverage for all 36 slots.
 - [ ] Finish pause/inventory/item-browser/villager overlay lifecycle synchronization and clear stale selection/input state.
 - All of this work remains outside the protected industry/energy scope.
+
+
+## Renderer rustfmt follow-up — 2026-12-12
+
+- [x] Corrected the formatting diffs reported in the new renderer shader/outline tests.
+- [ ] The current mainline still requires a fresh complete CI result. Earlier runs stopped at global formatting in `crates/industry/src/machines.rs`; this protected file was not modified.
+- Formatting commits: `43f92300bfca66fd3ee973461901a4d556bb39fa`, `4b9c4134cc2207cc301938e5dd59d141d0fd9d19`, `18ef540403c513d6ce666077f6406ded8104b17d`.
