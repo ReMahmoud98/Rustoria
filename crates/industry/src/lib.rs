@@ -6,6 +6,7 @@
 
 pub mod conveyor;
 pub mod fluids;
+pub mod handbook;
 pub mod machines;
 pub mod multiblock;
 pub mod power;
@@ -19,6 +20,11 @@ pub use fluids::{
     FluidFlowDirection, FluidKind, FluidNetwork, FluidNetworkError, FluidPipe, FluidTank,
     FluidTankId, FluidTickReport, FluidTransferRequest, MAX_FLUID_PIPES,
     MAX_FLUID_REQUESTS_PER_TICK, MAX_FLUID_TANKS,
+};
+pub use handbook::{
+    handbook_catalogue_is_complete, handbook_entries, handbook_entry, handbook_layer,
+    handbook_recipe, handbook_recipes, handbook_structure, HandbookCategory, HandbookCell,
+    HandbookEntry, HandbookError,
 };
 pub use machines::{
     generator_definition, machine_definition, machine_recipe, machine_recipes, storage_definition,
