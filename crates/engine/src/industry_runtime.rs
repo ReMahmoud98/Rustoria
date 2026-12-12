@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use rustoria_content_registry::ContentKey;
 use rustoria_industry::{
-    generator_definition, machine_definition, machine_recipe, storage_definition,
+    generator_definition, machine_definition, machine_recipe, machine_recipes, storage_definition,
     validate_machine_multiblock, BatteryPowerState, BlockLookup, BlockPos, ConveyorBelt,
     ConveyorError, ConveyorStack, EnergyWattTicks, FluidKind, FluidNetwork, FluidNetworkError,
     FluidTankId, FluidTickReport, GeneratorOperatingInput, GeneratorTier, HorizontalFacing,
@@ -903,6 +903,21 @@ impl IndustrialSimulation {
         Ok(())
     }
 
+    /// Returns every built-in recipe supported by a registered machine.
+    ///
+    /// This is catalogue metadata only; inventory validation and item
+    /// consumption remain the responsibility of the gameplay layer.
+    pub fn machine_supported_recipes(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<Vec<&'static rustoria_industry::MachineRecipeDefinition>, IndustrialError> {
+        let instance = self
+            . machines
+            .get(&machine)
+            .ok_or(IndustrialError::UnknownMachine)?;
+        Ok(machine_recipes(instance.runtime.kind()).collect())
+    }
+
     pub fn machine_runtime(
         &self,
         machine: MachineInstanceId,
@@ -1729,6 +1744,23 @@ mod tests {
         simulation.set_generator_output_limit(wheel, 0).unwrap();
         assert_eq!(simulation.generator_output_per_tick(wheel).unwrap(), 0);
         assert_eq!(simulation.tick().power.generator_energy, 0);
+    }
+
+    #[test]
+    fn registered_machine_exposes_its_supported_recipe_catalogue() {
+        let mut simulation = IndustrialSimulation::new();
+        let crusher = simulation
+            .register_machine_unchecked(MachineKind::OreCrusher)
+            .unwrap();
+        let recipes = simulation.machine_supported_recipes(crusher).unwrap();
+        assert_eq!(recipes.len(), 3);
+        assert!(recipes
+            .iter()
+            .all(|recipe| recipe.machine == MachineKind::OreCrusher));
+        assert_eq!(
+            simulation.machine_supported_recipes(MachineInstanceId(u32::MAX)),
+            Err(IndustrialError::UnknownMachine)
+        );
     }
 
     #[test]
