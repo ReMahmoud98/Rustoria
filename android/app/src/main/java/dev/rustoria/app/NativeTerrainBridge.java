@@ -11,7 +11,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private long handle;
     private final HashSet<Long> activeSaveTickets = new HashSet<>();
     private final java.nio.ByteBuffer gameplayState = java.nio.ByteBuffer
-            .allocateDirect(95 * Float.BYTES).order(java.nio.ByteOrder.nativeOrder());
+            .allocateDirect((14 + 3 * INVENTORY_SLOTS) * Float.BYTES).order(java.nio.ByteOrder.nativeOrder());
 
     static {
         System.loadLibrary("rustoria_engine");
