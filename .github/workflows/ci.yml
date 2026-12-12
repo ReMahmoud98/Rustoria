@@ -14,21 +14,12 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Check formatting (outside protected industry workstream)
-        shell: bash
-        run: |
-          mapfile -t RUST_FILES < <(
-            find crates -type f -name '*.rs' \
-              ! -path 'crates/industry/*' \
-              ! -path 'crates/engine/src/industry_runtime.rs' \
-              -print | sort
-          )
-          test "${#RUST_FILES[@]}" -gt 0
-          rustfmt --edition 2021 --config skip_children=true --check "${RUST_FILES[@]}"
+      - name: Check formatting across the complete Rust workspace
+        run: cargo fmt --all -- --check
       - name: Check workspace
         run: cargo check --workspace --all-targets
-      - name: Run Clippy (outside protected industry crate)
-        run: cargo clippy --workspace --exclude rustoria-industry --all-targets --no-deps -- -D warnings
+      - name: Run Clippy across the complete Rust workspace
+        run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Run tests
         run: cargo test --workspace
 
