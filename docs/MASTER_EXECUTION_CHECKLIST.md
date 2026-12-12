@@ -2288,3 +2288,10 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [ ] Validation of these commits is pending. CI run `48974623692` stopped at global formatting because `crates/industry/src/machines.rs` is not formatted; workspace check, Clippy, and Rust tests did not run. The protected industry/energy files were not changed.
 - Source commits: `3b13832d2541ee79bfd0af64c9ead759f2dcfba1`, `e5dc8fb1a15548f7312616f0f9720ed614c6b2ae`.
 - Next: complete the renderer context-loss/shutdown source audit, then continue the existing Rust HUD/pause and touch migration without duplicating existing UI/session/input owners.
+
+
+## GLES program retirement acknowledgement — 2026-12-12
+
+- [x] Rust program deletion now acknowledges success only after a clean GLES error result, using the existing shared entry point and preserving JNI signatures.
+- [ ] Validation is pending; no host Rust, Android ABI, emulator, or device pass is claimed for commit `30145370b5403c7af753ed8c9faf1f48e3c2292a`.
+- The implementation does not modify protected industry/energy sources.
