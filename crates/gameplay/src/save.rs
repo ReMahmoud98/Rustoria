@@ -869,7 +869,10 @@ mod tests {
 
         let restored = ContentPlayerSave::decode(&legacy, &content.items).unwrap();
         assert_eq!(restored.inventory.tool_durability(0), Some(250));
-        assert_eq!(restored.inventory.slot(0).unwrap().item.as_str(), "rustoria:iron_pickaxe");
+        assert_eq!(
+            restored.inventory.slot(0).unwrap().item.as_str(),
+            "rustoria:iron_pickaxe"
+        );
         assert!(restored.inventory.slot(STABLE_INVENTORY_SLOTS).is_none());
     }
     #[test]
