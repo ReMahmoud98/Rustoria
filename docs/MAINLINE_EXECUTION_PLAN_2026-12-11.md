@@ -164,3 +164,10 @@ Continue Batch 1 by finishing target-outline policy regression coverage and GLES
 - [x] Android ABI and JVM jobs in run `48973201639` are tracked separately; check their final conclusions before treating them as validated.
 
 - Follow-up CI run `48973271336` also stopped at formatting, this time in the `crates/engine/src/lib.rs` industry re-export list introduced by intervening mainline power API commits. The import-only rustfmt correction is committed as `919841e903646077691b7aa484e8b21beaebc190`; it changes no power behavior. No workflow run for that exact formatting-only commit was returned at the time of this update, so the lifecycle regression test remains unexecuted in CI. The Android jobs from run `48973271336` were still in progress when checked.
+
+
+## Renderer rustfmt follow-up — 2026-12-12
+
+- [x] Corrected rustfmt output in the shader-contract and target-outline regression tests.
+- [ ] Re-run the complete matrix on the current mainline after the protected industrial file is formatted by its owner. Do not modify that file as part of this workstream.
+- Formatting commits: `43f92300bfca66fd3ee973461901a4d556bb39fa`, `4b9c4134cc2207cc301938e5dd59d141d0fd9d19`, and `18ef540403c513d6ce666077f6406ded8104b17d`.
