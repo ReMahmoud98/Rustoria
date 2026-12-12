@@ -19,8 +19,20 @@ This is the working task queue for the industrial simulation. Continue from the 
 - [x] Partial-power dispatch coverage.
 - [x] Query built-in recipes by machine kind through `machine_recipes`.
 - [x] Query the supported recipe catalogue from a registered runtime machine through `machine_supported_recipes`.
+- [x] Add player-facing handbook page data for every built-in machine.
+- [x] Derive layer-by-layer construction diagrams from the authoritative multiblock definitions.
+- [x] Add tests that handbook diagrams match every multiblock validation layout.
 
 ## Active implementation queue
+
+### Handbook and player documentation
+- [ ] Add the in-game handbook item and open/close navigation flow.
+- [ ] Build a handbook screen with category index, page navigation, and machine search.
+- [ ] Render `HandbookCell` grids as construction diagrams with layer selection and facing rotation.
+- [ ] Add recipe ingredient/output panels and cross-links between related machines.
+- [ ] Add power-network diagrams for generators, poles, wires, consumers, and batteries.
+- [ ] Keep handbook pages synchronized with catalogue changes and add UI-level coverage.
+
 
 ### A. Machine catalogue expansion
 - [ ] Add a reusable catalogue validation report for machine definitions and recipes (unique stable keys, valid footprints, valid slot counts, positive work durations, valid roles).
