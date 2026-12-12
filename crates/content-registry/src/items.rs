@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 pub const MAX_RECIPE_INGREDIENTS: usize = 9;
 pub const MAX_RECIPE_OUTPUT: u16 = 64;
 pub const CRAFTING_GRID_SLOTS: usize = 9;
-pub const CRAFTING_INVENTORY_SLOTS: usize = 27;
+pub const CRAFTING_INVENTORY_SLOTS: usize = 36;
 
 /// Frozen one-based base-game HUD identities. Never reorder or reuse these
 /// indices: the Rust-owned HUD maps them to short labels, while saves keep
