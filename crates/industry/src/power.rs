@@ -69,6 +69,24 @@ pub struct PowerTickReport {
 }
 
 impl PowerTickReport {
+    /// Energy drawn from generators and batteries before wire losses.
+    pub fn source_energy_used(&self) -> u64 {
+        self.generator_energy
+            .saturating_add(self.battery_energy_discharged)
+    }
+
+    /// Energy delivered to consumers, stored in batteries, or dissipated in wires.
+    pub fn accounted_energy(&self) -> u64 {
+        self.consumer_energy_received
+            .saturating_add(self.battery_energy_stored)
+            .saturating_add(self.wire_energy_lost)
+    }
+
+    /// True when every unit drawn from a source is accounted for this tick.
+    pub fn is_energy_balanced(&self) -> bool {
+        self.source_energy_used() == self.accounted_energy()
+    }
+
     /// Average generator output during this fixed tick. At 20 ticks/second,
     /// one watt-tick of energy per tick is exactly one watt of average power.
     pub fn generator_power_watts(&self) -> crate::units::PowerWatts {
@@ -1006,18 +1024,31 @@ fn apply_path(
     wires: &BTreeMap<(PowerNodeId, PowerNodeId), PowerWire>,
     remaining: &mut BTreeMap<(PowerNodeId, PowerNodeId), u64>,
 ) -> u64 {
+    // Validate and calculate the complete transfer before mutating shared edge
+    // capacity. Tiny transfers that round down to zero must consume no capacity.
+    let mut delivered = sent;
+    for edge in path {
+        let Some(wire) = wires.get(edge) else {
+            return 0;
+        };
+        delivered =
+            delivered.saturating_mul(1_000 - u64::from(wire.loss_permille)) / 1_000;
+    }
+    if delivered == 0 {
+        return 0;
+    }
+
     let mut flow = sent;
     for edge in path {
         if let Some(capacity) = remaining.get_mut(edge) {
             *capacity = capacity.saturating_sub(flow);
-        }
-        if let Some(wire) = wires.get(edge) {
-            flow = flow.saturating_mul(1_000 - u64::from(wire.loss_permille)) / 1_000;
         } else {
             return 0;
         }
+        let wire = wires.get(edge).expect("path validated above");
+        flow = flow.saturating_mul(1_000 - u64::from(wire.loss_permille)) / 1_000;
     }
-    flow
+    delivered
 }
 
 #[cfg(test)]
@@ -1386,6 +1417,111 @@ mod tests {
         assert_eq!(summary.battery_reserved_energy, 200);
         assert_eq!(summary.last_tick_unmet_consumer_demand, 40);
         assert!(summary.brownout);
+    }
+
+    #[test]
+    fn zero_delivery_after_wire_rounding_does_not_consume_capacity_or_energy() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(1).unwrap();
+        let consumer = grid.add_consumer(1, 1).unwrap();
+        grid.connect(generator, consumer, 1, MAX_WIRE_LOSS_PERMILLE)
+            .unwrap();
+
+        let report = grid.tick();
+        assert_eq!(report.generator_energy, 0);
+        assert_eq!(report.consumer_energy_received, 0);
+        assert_eq!(report.wire_energy_lost, 0);
+        assert_eq!(report.generator_energy_curtailed, 1);
+        assert!(report.is_energy_balanced());
+
+        // The rounded-away transfer did not consume the one-unit wire budget.
+        grid.set_wire_enabled(generator, consumer, false).unwrap();
+        grid.set_wire_enabled(generator, consumer, true).unwrap();
+        assert_eq!(grid.tick().generator_energy_curtailed, 1);
+    }
+
+    #[test]
+    fn every_tick_accounts_for_generator_battery_consumer_storage_and_wire_energy() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(120).unwrap();
+        let battery = grid.add_battery(500, 0, 35, 30, true).unwrap();
+        let consumer = grid.add_consumer(60, 1).unwrap();
+        grid.connect(generator, battery, 100, 75).unwrap();
+        grid.connect(generator, consumer, 100, 125).unwrap();
+
+        let charging_tick = grid.tick();
+        assert!(charging_tick.is_energy_balanced());
+        assert_eq!(
+            charging_tick.source_energy_used(),
+            charging_tick.accounted_energy()
+        );
+
+        grid.set_generator_output(generator, 0).unwrap();
+        let discharge_tick = grid.tick();
+        assert!(discharge_tick.is_energy_balanced());
+        assert_eq!(
+            discharge_tick.source_energy_used(),
+            discharge_tick.accounted_energy()
+        );
+    }
+
+    #[test]
+    fn shared_wire_capacity_is_consumed_once_across_priority_dispatch() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(200).unwrap();
+        let pole = grid.add_junction().unwrap();
+        let low_priority = grid.add_consumer(50, 1).unwrap();
+        let high_priority = grid.add_consumer(50, 8).unwrap();
+        grid.connect(generator, pole, 60, 0).unwrap();
+        grid.connect(pole, low_priority, 100, 0).unwrap();
+        grid.connect(pole, high_priority, 100, 0).unwrap();
+
+        let report = grid.tick();
+        assert_eq!(grid.delivered_to(high_priority), 50);
+        assert_eq!(grid.delivered_to(low_priority), 10);
+        assert_eq!(report.consumer_energy_received, 60);
+        assert_eq!(report.unmet_consumer_demand, 40);
+        assert!(report.is_energy_balanced());
+    }
+
+    #[test]
+    fn disconnected_battery_keeps_its_energy_and_does_not_report_discharge() {
+        let mut grid = PowerGrid::new();
+        let battery = grid.add_battery(200, 150, 50, 50, true).unwrap();
+        let consumer = grid.add_consumer(80, 1).unwrap();
+
+        let report = grid.tick();
+        assert_eq!(report.battery_energy_discharged, 0);
+        assert_eq!(report.unmet_consumer_demand, 80);
+        assert_eq!(grid.battery_state(battery).unwrap().stored, 150);
+        assert!(report.is_energy_balanced());
+        assert_eq!(grid.delivered_to(consumer), 0);
+    }
+
+    #[test]
+    fn snapshot_rejects_battery_policy_attached_to_non_battery_node() {
+        let snapshot = PowerGridSnapshot {
+            nodes: vec![PowerNode {
+                id: PowerNodeId(7),
+                kind: PowerNodeKind::Generator {
+                    max_output_per_tick: 10,
+                },
+            }],
+            wires: Vec::new(),
+            battery_policies: vec![(PowerNodeId(7), BatteryDispatchPolicy::default())],
+        };
+
+        assert_eq!(
+            PowerGrid::from_snapshot(snapshot).unwrap_err(),
+            PowerGridError::InvalidSnapshot
+        );
+    }
+
+    #[test]
+    fn reserve_rounding_never_exceeds_capacity_and_uses_ceiling() {
+        assert_eq!(battery_reserve_energy(1, 1), 1);
+        assert_eq!(battery_reserve_energy(1_001, 1), 2);
+        assert_eq!(battery_reserve_energy(u64::MAX, 1_000), u64::MAX);
     }
 
     #[test]
