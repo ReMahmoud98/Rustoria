@@ -28,7 +28,7 @@ The in-game UI should present these as:
 4. **Power page** — generator rating, battery capacity, consumer demand, and network concepts.
 5. **Logistics page** — conveyor behavior, fluid transport, and practical connection notes.
 6. **Power schematic** — a node-and-connection diagram for generation, distribution, machine demand, and battery storage.
-6. **Reference topics** — grid behavior, generator tiers, battery storage, and multiblock rules.
+7. **Reference topics** — grid behavior, generator tiers, battery storage, and multiblock rules.
 
 The handbook is data-driven. Construction grids are derived from the same multiblock definitions used by structure validation, so the book cannot quietly drift away from the actual build rules.
 
