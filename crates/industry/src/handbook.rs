@@ -263,6 +263,30 @@ mod tests {
     }
 
     #[test]
+    fn every_documented_multiblock_layer_matches_the_validation_definition() {
+        for definition in crate::MULTIBLOCK_DEFINITIONS {
+            let mut documented_parts = 0;
+            for y in 0..definition.dimensions[1] {
+                let layer = handbook_layer(definition.machine, y).unwrap();
+                assert_eq!(
+                    layer.len(),
+                    usize::from(definition.dimensions[0])
+                        * usize::from(definition.dimensions[2])
+                );
+                documented_parts += layer.iter().filter(|cell| cell.block_key.is_some()).count();
+            }
+            assert_eq!(documented_parts, definition.parts.len());
+            assert_eq!(
+                (0..definition.dimensions[1])
+                    .flat_map(|y| handbook_layer(definition.machine, y).unwrap())
+                    .filter(|cell| cell.is_controller)
+                    .count(),
+                1
+            );
+        }
+    }
+
+    #[test]
     fn handbook_recipe_lookup_matches_machine_catalogue() {
         assert_eq!(handbook_recipes(MachineKind::OreCrusher).len(), 3);
         assert_eq!(
