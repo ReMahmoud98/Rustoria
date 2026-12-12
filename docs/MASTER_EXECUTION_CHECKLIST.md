@@ -2329,3 +2329,13 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [ ] Full CI validation is pending. Do not claim completion until Rust formatting/check/Clippy/tests and Android ABI/JNI checks pass.
 - [ ] Physical Android panel/layout and save/reopen validation remain required.
 - No industry/energy source files were modified.
+
+
+## Latest CI status — 2026-12-12
+
+- [x] Android JVM tests and DocumentsProvider source compilation passed (run `48976670912`).
+- [x] ARMv7 and x86_64 native builds plus ELF/JNI export checks passed.
+- [ ] Rust formatting failed before workspace check, Clippy, and Rust tests; those stages were skipped.
+- Formatting differences are confined to protected files under `crates/industry/src/`; do not edit them in this workstream.
+- [ ] Rerun full Rust validation after the industry-file owner resolves formatting.
+- [ ] Verify 36-slot inventory layout and save/reopen on a physical Android device.
