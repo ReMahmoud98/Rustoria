@@ -281,8 +281,12 @@ impl GameplayController {
         let mut interaction = None;
 
         if world_input_enabled {
-            self.session
-                .tick_in_world(mapped.player, delta_seconds, world.world());
+            self.session.tick_in_world_with_content(
+                mapped.player,
+                delta_seconds,
+                world.world(),
+                items,
+            );
             let intent = if mine_pressed {
                 InteractionIntent::Mine
             } else if place_pressed {

@@ -4,7 +4,7 @@
 //! sweep through voxel space to avoid tunnelling, and apply damage through
 //! EntityManager. Rendering and input only consume snapshots / request spawns.
 
-use crate::{EntityId, EntityManager, PlayerState, Vec3};
+use crate::{EntityId, EntityManager, EntitySnapshot, PlayerState, Vec3};
 use rustoria_content_registry::{ContentKey, EntityRegistry, ProjectileDefinition};
 use rustoria_world::{World, CHUNK_HEIGHT};
 
@@ -40,7 +40,7 @@ pub enum ProjectileSaveError {
     UnknownArchetype,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ProjectileImpact {
     Block {
         position: [i32; 3],
@@ -49,6 +49,7 @@ pub enum ProjectileImpact {
         projectile: ProjectileId,
         target: EntityId,
         damage: u16,
+        defeated: Option<EntitySnapshot>,
     },
     Player {
         projectile: ProjectileId,
@@ -448,11 +449,12 @@ impl ProjectileManager {
                         p.definition.width.max(p.definition.height) * 0.5,
                         p.owner,
                     ) {
+                        let mut next_entities = entities.clone();
                         if p.owner.is_none() {
                             let target_snapshot =
-                                entities.snapshots().find(|entity| entity.id == target);
+                                next_entities.snapshots().find(|entity| entity.id == target);
                             if let Some(target_snapshot) = target_snapshot {
-                                entities.anger_neutral_group_at(
+                                next_entities.anger_neutral_group_at(
                                     target,
                                     target_snapshot.kind,
                                     target_snapshot.position,
@@ -460,9 +462,13 @@ impl ProjectileManager {
                             }
                         }
                         let damage = p.definition.damage;
-                        let remaining_health =
-                            entities.damage_entity(target, damage.min(u16::from(u8::MAX)) as u8);
-                        if remaining_health.is_some_and(|health| health > 0) {
+                        let (remaining_health, defeated) = next_entities
+                            .damage_entity_with_snapshot(
+                                target,
+                                damage.min(u16::from(u8::MAX)) as u8,
+                            )
+                            .unwrap_or((0, None));
+                        if remaining_health > 0 {
                             let horizontal_speed =
                                 (p.velocity.x * p.velocity.x + p.velocity.z * p.velocity.z).sqrt();
                             if horizontal_speed > f32::EPSILON {
@@ -479,14 +485,16 @@ impl ProjectileManager {
                                     rustoria_content_registry::ProjectileKind::Egg => (0.8, 0.2),
                                     _ => (1.0, 0.25),
                                 };
-                                let _ = entities
+                                let _ = next_entities
                                     .knockback_entity(target, attacker, horizontal, vertical);
                             }
                         }
+                        *entities = next_entities;
                         impact = Some(ProjectileImpact::Entity {
                             projectile: p.id,
                             target,
                             damage,
+                            defeated,
                         });
                         break;
                     }

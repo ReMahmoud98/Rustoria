@@ -63,6 +63,43 @@ fn entity_drop_roll(entity_id: u64, item_key: &str, salt: u64) -> u64 {
     hash ^ (hash >> 31)
 }
 
+fn spawn_entity_drops(
+    entity_id: EntityId,
+    defeated: crate::entities::EntitySnapshot,
+    items: &ItemRegistry,
+    dropped_items: &mut DroppedItemManager,
+) -> Result<(), ItemRegistryError> {
+    let entity_key = ContentKey::new(defeated.kind.content_key())
+        .map_err(|_| ItemRegistryError::InvalidEntityDrop)?;
+    for drop in items.drops_for_entity(&entity_key) {
+        let roll = entity_drop_roll(entity_id.0, drop.item.as_str(), 0) % 1_000;
+        if roll >= u64::from(drop.chance_permille) {
+            continue;
+        }
+        let range = u64::from(drop.max_count - drop.min_count + 1);
+        let count =
+            drop.min_count + (entity_drop_roll(entity_id.0, drop.item.as_str(), 1) % range) as u16;
+        let max_stack = items
+            .item(&drop.item)
+            .ok_or(ItemRegistryError::InvalidEntityDrop)?
+            .max_stack;
+        dropped_items
+            .spawn_stack(
+                drop.item.clone(),
+                count,
+                max_stack,
+                [
+                    defeated.position.x,
+                    defeated.position.y + 0.35,
+                    defeated.position.z,
+                ],
+                [0.0, 1.8, 0.0],
+            )
+            .map_err(|_| ItemRegistryError::InvalidEntityDrop)?;
+    }
+    Ok(())
+}
+
 #[derive(Debug, PartialEq)]
 pub enum CommittedSessionLoadError<E> {
     Snapshot(SnapshotLoadError<E>),
@@ -1012,34 +1049,7 @@ impl GameSession {
             return Ok(None);
         };
         if let Some(defeated) = defeated {
-            let entity_key = ContentKey::new(defeated.kind.content_key())
-                .map_err(|_| ItemRegistryError::InvalidEntityDrop)?;
-            for drop in items.drops_for_entity(&entity_key) {
-                let roll = entity_drop_roll(id.0, drop.item.as_str(), 0) % 1_000;
-                if roll >= u64::from(drop.chance_permille) {
-                    continue;
-                }
-                let range = u64::from(drop.max_count - drop.min_count + 1);
-                let count =
-                    drop.min_count + (entity_drop_roll(id.0, drop.item.as_str(), 1) % range) as u16;
-                let max_stack = items
-                    .item(&drop.item)
-                    .ok_or(ItemRegistryError::InvalidEntityDrop)?
-                    .max_stack;
-                next_dropped_items
-                    .spawn_stack(
-                        drop.item.clone(),
-                        count,
-                        max_stack,
-                        [
-                            defeated.position.x,
-                            defeated.position.y + 0.35,
-                            defeated.position.z,
-                        ],
-                        [0.0, 1.8, 0.0],
-                    )
-                    .map_err(|_| ItemRegistryError::InvalidEntityDrop)?;
-            }
+            spawn_entity_drops(id, defeated, items, &mut next_dropped_items)?;
         }
         self.entities = next_entities;
         self.dropped_items = next_dropped_items;
@@ -1330,6 +1340,37 @@ impl GameSession {
         let result =
             self.projectiles
                 .tick_with_player(world, &mut self.entities, player, delta_seconds);
+        if result.0.player_damage > 0 {
+            self.survival
+                .apply_damage(result.0.player_damage.min(u16::from(u8::MAX)) as u8);
+        }
+        result
+    }
+
+    /// Advances projectiles and publishes deterministic creature drops for lethal hits.
+    pub fn advance_projectiles_with_drops(
+        &mut self,
+        world: &World,
+        delta_seconds: f32,
+        items: &ItemRegistry,
+    ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
+        let player = self.player;
+        let result =
+            self.projectiles
+                .tick_with_player(world, &mut self.entities, player, delta_seconds);
+        for impact in &result.1 {
+            if let ProjectileImpact::Entity {
+                target,
+                defeated: Some(defeated),
+                ..
+            } = impact
+            {
+                let mut next_dropped_items = self.dropped_items.clone();
+                if spawn_entity_drops(*target, *defeated, items, &mut next_dropped_items).is_ok() {
+                    self.dropped_items = next_dropped_items;
+                }
+            }
+        }
         if result.0.player_damage > 0 {
             self.survival
                 .apply_damage(result.0.player_damage.min(u16::from(u8::MAX)) as u8);
@@ -1735,9 +1776,29 @@ impl GameSession {
     }
 
     /// Advances the session against an externally owned authoritative world.
-    /// This is the engine integration path; the legacy `tick` method remains
-    /// for isolated gameplay tests and migration callers.
+    /// This compatibility path retains impacts but does not publish content drops.
     pub fn tick_in_world(&mut self, input: PlayerInput, frame_delta_seconds: f32, world: &World) {
+        self.tick_in_world_inner(input, frame_delta_seconds, world, None);
+    }
+
+    /// Content-aware engine path that publishes projectile creature drops.
+    pub fn tick_in_world_with_content(
+        &mut self,
+        input: PlayerInput,
+        frame_delta_seconds: f32,
+        world: &World,
+        items: &ItemRegistry,
+    ) {
+        self.tick_in_world_inner(input, frame_delta_seconds, world, Some(items));
+    }
+
+    fn tick_in_world_inner(
+        &mut self,
+        input: PlayerInput,
+        frame_delta_seconds: f32,
+        world: &World,
+        items: Option<&ItemRegistry>,
+    ) {
         if !self.survival.is_alive() {
             return;
         }
@@ -1753,13 +1814,12 @@ impl GameSession {
                 self.entities
                     .tick(world, self.player, self.difficulty, SIMULATION_STEP_SECONDS);
             self.dropped_items.tick(world, SIMULATION_STEP_SECONDS);
-            let player = self.player;
-            let (projectile_report, _) = self.projectiles.tick_with_player(
-                world,
-                &mut self.entities,
-                player,
-                SIMULATION_STEP_SECONDS,
-            );
+            let projectile_report = if let Some(items) = items {
+                self.advance_projectiles_with_drops(world, SIMULATION_STEP_SECONDS, items)
+                    .0
+            } else {
+                self.advance_projectiles(world, SIMULATION_STEP_SECONDS).0
+            };
             self.collect_boss_encounter_events();
             let total_player_damage = entity_report
                 .player_damage
@@ -2942,6 +3002,36 @@ mod tests {
         assert_eq!(restored.inventory().slot(0), game.inventory().slot(0));
         assert_eq!(restored.tick_number(), game.tick_number());
         assert_eq!(restored.projectile_snapshots(), game.projectile_snapshots());
+    }
+
+    #[test]
+    fn lethal_projectile_hit_publishes_registered_creature_drops() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut entity_registry = EntityRegistry::new();
+        rustoria_content_registry::entities::register_base_game_entities(&mut entity_registry)
+            .unwrap();
+        let mut game = session();
+        let cow = game
+            .spawn_entity(EntityKind::Cow, Vec3::new(6.0, 1.0, 2.5))
+            .unwrap();
+        game.entities_mut().damage_entity(cow, 9);
+        game.spawn_projectile(
+            &entity_registry,
+            &ContentKey::new("rustoria:arrow").unwrap(),
+            Vec3::new(2.5, 1.5, 2.5),
+            Vec3::new(18.0, 0.0, 0.0),
+            None,
+        )
+        .unwrap();
+        let world = game.world().clone();
+
+        game.tick_in_world_with_content(PlayerInput::default(), 0.25, &world, &content.items);
+
+        assert!(!game.entities().snapshots().any(|entity| entity.id == cow));
+        assert!(game
+            .dropped_items()
+            .snapshots()
+            .any(|stack| stack.item.as_str() == "rustoria:raw_beef"));
     }
 
     #[test]
