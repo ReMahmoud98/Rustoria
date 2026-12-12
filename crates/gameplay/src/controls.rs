@@ -27,7 +27,7 @@ pub const HUD_LAYOUT_METRICS: [i32; 42] = [
     34,  // hotbar cell width
     44,  // hotbar cell height
     324, // inventory panel width
-    390, // inventory panel height
+    424, // inventory panel height for crafting controls and four inventory rows
     260, // pause panel width
     96,  // pause panel height
     32,  // crosshair width and height
@@ -445,6 +445,10 @@ mod tests {
         assert!(HUD_LAYOUT_METRICS.iter().all(|metric| *metric > 0));
         assert!(HUD_LAYOUT_METRICS[10] < HUD_LAYOUT_METRICS[0]);
         assert!(HUD_LAYOUT_METRICS[12] > HUD_LAYOUT_METRICS[10]);
+        assert!(
+            HUD_LAYOUT_METRICS[13] >= 424,
+            "the 36-slot inventory requires four rows below the crafting controls"
+        );
     }
 
     #[test]
