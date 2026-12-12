@@ -17,11 +17,12 @@ The handbook API lives in `rustoria-industry::handbook`:
 - `handbook_layer(machine, y)`: complete horizontal grid for one layer, including empty cells and the controller marker.
 - `handbook_layer_facing(machine, y, facing)`: the same exact grid rotated for the selected machine facing.
 - `handbook_build_guide(machine)`: footprint, construction classification, and build notes for every machine. Exact block patterns are shown only when backed by the multiblock validator.
+- `handbook_machine_page(machine, layer, facing)`: one UI-ready snapshot combining the machine description, construction guide, selected layer, exact diagram cells, and supported recipes.
 
 The in-game UI should present these as:
 
 1. **Index** — categories for processing, generation, storage, fluid handling, and logistics.
-2. **Machine page** — title, short purpose, operating instructions, inputs/outputs, power use, and related recipes.
+2. **Machine page** — title, short purpose, operating instructions, inputs/outputs, power use, and related recipes, delivered as one page snapshot.
 3. **Construction page** — footprint, required component counts, and one grid per vertical layer.
 4. **Power page** — generator rating, battery capacity, consumer demand, and network concepts.
 5. **Logistics page** — conveyor behavior, fluid transport, and practical connection notes.
