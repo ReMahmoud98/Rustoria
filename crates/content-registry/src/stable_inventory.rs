@@ -11,15 +11,18 @@ use crate::{BlockRegistry, ContentKey, MAX_CONTENT_KEY_LENGTH};
 use rustoria_world::Block;
 
 pub const STABLE_INVENTORY_VERSION: u16 = 1;
-pub const STABLE_ITEM_INVENTORY_VERSION: u16 = 2;
+pub const LEGACY_STABLE_ITEM_INVENTORY_VERSION: u16 = 2;
+pub const STABLE_ITEM_INVENTORY_VERSION: u16 = 3;
+/// Legacy block-only and pre-v3 item payload capacity. Kept fixed for save compatibility.
 pub const STABLE_INVENTORY_SLOTS: usize = 27;
+pub const STABLE_ITEM_INVENTORY_SLOTS: usize = 36;
 pub const STABLE_INVENTORY_STACK_LIMIT: u16 = 64;
 const MAGIC: &[u8; 4] = b"RINV";
 const HEADER_SIZE: usize = 4 + 2 + 1 + 1;
 const CHECKSUM_SIZE: usize = 4;
 pub const MAX_STABLE_INVENTORY_SIZE: usize = HEADER_SIZE
-    + STABLE_INVENTORY_SLOTS * (1 + 2 + 1 + MAX_CONTENT_KEY_LENGTH)
-    + STABLE_INVENTORY_SLOTS * 2
+    + STABLE_ITEM_INVENTORY_SLOTS * (1 + 2 + 1 + MAX_CONTENT_KEY_LENGTH)
+    + STABLE_ITEM_INVENTORY_SLOTS * 2
     + CHECKSUM_SIZE;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -119,7 +122,7 @@ impl StableBlockInventory {
         let mut bytes = Vec::with_capacity(MAX_STABLE_INVENTORY_SIZE);
         bytes.extend_from_slice(MAGIC);
         bytes.extend_from_slice(&STABLE_INVENTORY_VERSION.to_le_bytes());
-        bytes.push(STABLE_INVENTORY_SLOTS as u8);
+        bytes.push(STABLE_ITEM_INVENTORY_SLOTS as u8);
         bytes.push(self.selected_hotbar);
         for stack in &self.slots {
             match stack {
@@ -159,7 +162,12 @@ impl StableBlockInventory {
         if version != STABLE_INVENTORY_VERSION {
             return Err(StableInventoryError::UnsupportedVersion);
         }
-        if bytes[6] as usize != STABLE_INVENTORY_SLOTS {
+        let slot_count = match version {
+            STABLE_INVENTORY_VERSION | LEGACY_STABLE_ITEM_INVENTORY_VERSION => STABLE_INVENTORY_SLOTS,
+            STABLE_ITEM_INVENTORY_VERSION => STABLE_ITEM_INVENTORY_SLOTS,
+            _ => return Err(StableInventoryError::UnsupportedVersion),
+        };
+        if bytes[6] as usize != slot_count {
             return Err(StableInventoryError::InvalidSlotCount);
         }
         if bytes[7] >= 9 {
@@ -233,8 +241,8 @@ impl StableBlockInventory {
 /// Stable-key serializer for the complete item inventory, including non-block items.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StableItemInventory {
-    slots: [Option<CraftingStack>; STABLE_INVENTORY_SLOTS],
-    tool_durability: [u16; STABLE_INVENTORY_SLOTS],
+    slots: [Option<CraftingStack>; STABLE_ITEM_INVENTORY_SLOTS],
+    tool_durability: [u16; STABLE_ITEM_INVENTORY_SLOTS],
     selected_hotbar: u8,
 }
 
@@ -336,7 +344,7 @@ impl StableItemInventory {
 
         let mut result = Self {
             slots: std::array::from_fn(|_| None),
-            tool_durability: [0; STABLE_INVENTORY_SLOTS],
+            tool_durability: [0; STABLE_ITEM_INVENTORY_SLOTS],
             selected_hotbar: bytes[7],
         };
         let mut cursor = HEADER_SIZE;
@@ -388,8 +396,8 @@ impl StableItemInventory {
                 _ => return Err(StableInventoryError::InvalidPresence),
             }
         }
-        if version == STABLE_ITEM_INVENTORY_VERSION {
-            for durability in &mut result.tool_durability {
+        if version >= LEGACY_STABLE_ITEM_INVENTORY_VERSION {
+            for durability in result.tool_durability.iter_mut().take(slot_count) {
                 *durability = u16::from_le_bytes([
                     *bytes
                         .get(cursor)
@@ -401,7 +409,7 @@ impl StableItemInventory {
                 cursor += 2;
             }
         } else {
-            for (index, stack) in result.slots.iter().enumerate() {
+            for (index, stack) in result.slots.iter().take(slot_count).enumerate() {
                 if let Some(stack) = stack {
                     if let Some(tool) = registry.tool(&stack.item) {
                         result.tool_durability[index] = tool.max_durability;
