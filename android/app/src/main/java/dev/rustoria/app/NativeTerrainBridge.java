@@ -727,6 +727,16 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeItemBrowserIsOpen(requireHandle());
     }
 
+    public synchronized boolean setVillagerPanelOpen(boolean open) {
+        requireOwnerThread();
+        return nativeSetVillagerPanelOpen(requireHandle(), open);
+    }
+
+    public synchronized boolean villagerPanelIsOpen() {
+        requireOwnerThread();
+        return nativeVillagerPanelIsOpen(requireHandle());
+    }
+
     /** Reads a bounded built-in item-browser page; Rust owns search and category policy. */
     /** Reads bounded recipe detail rows for a stable built-in item key. */
     public synchronized String[] itemBrowserRecipes(String itemKey, int direction) {
@@ -1042,6 +1052,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int[] nativeCraftingState(long handle);
     private static native boolean nativeSetItemBrowserOpen(long handle, boolean open);
     private static native boolean nativeItemBrowserIsOpen(long handle);
+    private static native boolean nativeSetVillagerPanelOpen(long handle, boolean open);
+    private static native boolean nativeVillagerPanelIsOpen(long handle);
     private static native String[] nativeItemBrowserPage(long handle, String query, int category, int navigation, int pageSize);
     private static native String[] nativeItemBrowserRecipes(long handle, String itemKey, int direction);
     private static native int nativeMoveInventoryToCrafting(long handle, int inventorySlot, int gridSlot, int amount);
