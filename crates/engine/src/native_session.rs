@@ -2408,6 +2408,22 @@ mod tests {
     use super::*;
 
     #[test]
+    fn native_session_migrates_legacy_inventory_slots_27_through_35() {
+        let mut legacy_inventory = rustoria_world::PlayerInventory::default();
+        let apple = rustoria_world::ItemStack::new(rustoria_world::ItemId::APPLE, 4).unwrap();
+        legacy_inventory.set(35, apple).unwrap();
+
+        let mut world = WorldSession::create(WorldMetadata::default_for_seed(510));
+        world.set_inventory(legacy_inventory).unwrap();
+        let native = NativeTerrainSession::from_session(world).unwrap();
+
+        let inventory = native.gameplay.session().content_inventory().unwrap();
+        let restored = inventory.slot(35).expect("legacy slot 35 must be migrated");
+        assert_eq!(restored.item.as_str(), "rustoria:apple");
+        assert_eq!(restored.count, 4);
+    }
+
+    #[test]
     fn villager_panel_visibility_is_owned_by_native_session_and_defaults_closed() {
         let mut native = NativeTerrainSession::new(90);
         assert!(!native.villager_panel_is_open());
