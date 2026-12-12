@@ -2458,9 +2458,12 @@ mod tests {
         let mut native = NativeTerrainSession::new(91);
         native.set_item_browser_open(true);
         assert!(native.item_browser_is_open());
+        assert_eq!(native.tap_inventory_slot(2), 2);
+        assert_eq!(native.inventory_selection_slot(), 2);
         native.set_villager_panel_open(true);
         assert!(!native.item_browser_is_open());
         assert!(native.villager_panel_is_open());
+        assert_eq!(native.inventory_selection_slot(), -1);
         native.set_item_browser_open(true);
         assert!(!native.villager_panel_is_open());
         assert!(native.item_browser_is_open());
