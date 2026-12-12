@@ -111,6 +111,7 @@ impl HandbookState {
             return false;
         }
         self.selected_machine = Some(machine);
+        self.selected_topic = None;
         self.selected_layer = 0;
         true
     }
