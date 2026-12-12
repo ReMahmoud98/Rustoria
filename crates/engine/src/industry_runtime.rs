@@ -12,7 +12,7 @@ use rustoria_industry::{
     ConveyorError, ConveyorStack, ConveyorBeltSnapshot, EnergyWattTicks, FluidKind, FluidNetwork, FluidNetworkError,
     FluidTankId, FluidTickReport, GeneratorOperatingInput, GeneratorTier, HorizontalFacing,
     MachineKind, MachineRuntime, MachineRuntimeSnapshot, MachineStatus, MachineTickInput, MultiblockError, PowerGrid, PowerGridSnapshot,
-    PowerGridError, PowerNodeId, PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS, MAX_CONVEYOR_STACK_SIZE,
+    PowerGridError, PowerNodeId, PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS, MAX_CONVEYOR_STACK_SIZE, MAX_CONVEYOR_STACK_SIZE,
 };
 
 pub const MAX_INDUSTRIAL_MACHINES: usize = 64;
@@ -190,7 +190,6 @@ struct PowerPoleInstance {
     power_node: PowerNodeId,
 }
 
-
 /// Versioned aggregate snapshot of all authoritative industrial state.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct IndustrialSimulationSnapshot {
@@ -264,28 +263,50 @@ impl IndustrialSimulation {
             version: INDUSTRIAL_SNAPSHOT_VERSION,
             power: self.power.snapshot(),
             fluids: self.fluids.snapshot(),
-            machines: self.machines.iter().map(|(id, v)| MachineInstanceSnapshot {
-                id: *id, runtime: v.runtime.snapshot(), position: v.position,
-                power_node: v.power_node, work_order: v.work_order,
-                generator_tier: v.generator_tier, generator_input: v.generator_input,
-                generator_enabled: v.generator_enabled,
-                generator_output_limit_per_tick: v.generator_output_limit_per_tick,
-                generator_energy_total: v.generator_energy_total,
-                generator_available_energy_total: v.generator_available_energy_total,
-                generator_curtailed_energy_total: v.generator_curtailed_energy_total,
-                storage_energy_totals: v.storage_energy_totals,
-            }).collect(),
-            conveyors: self.conveyors.iter().map(|(id, v)| ConveyorLaneSnapshot {
-                id: *id, drive: v.drive, belt: v.belt.snapshot(),
-            }).collect(),
-            power_poles: self.power_poles.iter().map(|(id, v)| PowerPoleSnapshot {
-                id: *id, position: v.position, power_node: v.power_node,
-            }).collect(),
+            machines: self
+                .machines
+                .iter()
+                .map(|(id, v)| MachineInstanceSnapshot {
+                    id: *id,
+                    runtime: v.runtime.snapshot(),
+                    position: v.position,
+                    power_node: v.power_node,
+                    work_order: v.work_order,
+                    generator_tier: v.generator_tier,
+                    generator_input: v.generator_input,
+                    generator_enabled: v.generator_enabled,
+                    generator_output_limit_per_tick: v.generator_output_limit_per_tick,
+                    generator_energy_total: v.generator_energy_total,
+                    generator_available_energy_total: v.generator_available_energy_total,
+                    generator_curtailed_energy_total: v.generator_curtailed_energy_total,
+                    storage_energy_totals: v.storage_energy_totals,
+                })
+                .collect(),
+            conveyors: self
+                .conveyors
+                .iter()
+                .map(|(id, v)| ConveyorLaneSnapshot {
+                    id: *id,
+                    drive: v.drive,
+                    belt: v.belt.snapshot(),
+                })
+                .collect(),
+            power_poles: self
+                .power_poles
+                .iter()
+                .map(|(id, v)| PowerPoleSnapshot {
+                    id: *id,
+                    position: v.position,
+                    power_node: v.power_node,
+                })
+                .collect(),
             fluid_pumps: self.fluid_pumps.iter().map(|(id, v)| (*id, *v)).collect(),
             pending_machine_completions: self.pending_machine_completions.clone(),
             pending_conveyor_outputs: self.pending_conveyor_outputs.clone(),
-            next_machine_id: self.next_machine_id, next_conveyor_id: self.next_conveyor_id,
-            next_power_pole_id: self.next_power_pole_id, tick: self.tick,
+            next_machine_id: self.next_machine_id,
+            next_conveyor_id: self.next_conveyor_id,
+            next_power_pole_id: self.next_power_pole_id,
+            tick: self.tick,
             energy_totals: self.energy_totals,
         }
     }
@@ -298,7 +319,9 @@ impl IndustrialSimulation {
             || s.power_poles.len() > MAX_POWER_POLES
             || s.pending_machine_completions.len() > MAX_INDUSTRIAL_MACHINES
             || s.pending_conveyor_outputs.len() > MAX_PENDING_CONVEYOR_OUTPUTS
-        { return Err(IndustrialError::InvalidSnapshot); }
+        {
+            return Err(IndustrialError::InvalidSnapshot);
+        }
 
         let power = PowerGrid::from_snapshot(s.power)?;
         let fluids = FluidNetwork::from_snapshot(s.fluids)?;
@@ -306,29 +329,41 @@ impl IndustrialSimulation {
         let mut nodes = BTreeSet::new();
         let mut max_machine = None;
         for v in s.machines {
-            let runtime = MachineRuntime::from_snapshot(v.runtime)
-                .ok_or(IndustrialError::InvalidSnapshot)?;
+            let runtime =
+                MachineRuntime::from_snapshot(v.runtime).ok_or(IndustrialError::InvalidSnapshot)?;
             let def = machine_definition(runtime.kind());
             if v.generator_input.water_flow_permille > 1000
                 || v.generator_input.wind_strength_permille > 1000
-                || v.work_order.is_some_and(|o| machine_recipe(o.recipe_key)
-                    .is_none_or(|r| r.machine != runtime.kind()))
-            { return Err(IndustrialError::InvalidSnapshot); }
+                || v.work_order.is_some_and(|o| {
+                    machine_recipe(o.recipe_key).is_none_or(|r| r.machine != runtime.kind())
+                })
+            {
+                return Err(IndustrialError::InvalidSnapshot);
+            }
             match (def.role, v.power_node) {
                 (rustoria_industry::MachineRole::Generator, Some(n))
-                    if generator_definition(runtime.kind()).is_some() => {
-                    if power.node(n).is_none() || !nodes.insert(n) { return Err(IndustrialError::InvalidSnapshot); }
+                    if generator_definition(runtime.kind()).is_some() =>
+                {
+                    if power.node(n).is_none() || !nodes.insert(n) {
+                        return Err(IndustrialError::InvalidSnapshot);
+                    }
                 }
                 (rustoria_industry::MachineRole::Storage, Some(n))
-                    if storage_definition(runtime.kind()).is_some() => {
-                    if power.node(n).is_none() || !nodes.insert(n) { return Err(IndustrialError::InvalidSnapshot); }
+                    if storage_definition(runtime.kind()).is_some() =>
+                {
+                    if power.node(n).is_none() || !nodes.insert(n) {
+                        return Err(IndustrialError::InvalidSnapshot);
+                    }
                 }
                 (_, Some(n)) if def.power_demand_per_tick > 0 => {
-                    if power.node(n).is_none() || !nodes.insert(n) { return Err(IndustrialError::InvalidSnapshot); }
+                    if power.node(n).is_none() || !nodes.insert(n) {
+                        return Err(IndustrialError::InvalidSnapshot);
+                    }
                 }
-                (_, None) if def.role != rustoria_industry::MachineRole::Generator
-                    && def.role != rustoria_industry::MachineRole::Storage
-                    && def.power_demand_per_tick == 0 => {}
+                (_, None)
+                    if def.role != rustoria_industry::MachineRole::Generator
+                        && def.role != rustoria_industry::MachineRole::Storage
+                        && def.power_demand_per_tick == 0 => {}
                 _ => return Err(IndustrialError::InvalidSnapshot),
             }
             if generator_definition(runtime.kind()).is_none()
@@ -337,14 +372,22 @@ impl IndustrialSimulation {
                     || v.generator_energy_total != EnergyWattTicks::ZERO
                     || v.generator_available_energy_total != EnergyWattTicks::ZERO
                     || v.generator_curtailed_energy_total != EnergyWattTicks::ZERO)
-            { return Err(IndustrialError::InvalidSnapshot); }
+            {
+                return Err(IndustrialError::InvalidSnapshot);
+            }
             if storage_definition(runtime.kind()).is_none()
                 && v.storage_energy_totals != StorageEnergyTotals::default()
-            { return Err(IndustrialError::InvalidSnapshot); }
+            {
+                return Err(IndustrialError::InvalidSnapshot);
+            }
             max_machine = Some(max_machine.map_or(v.id.0, |m: u32| m.max(v.id.0)));
             let instance = MachineInstance {
-                runtime, position: v.position, power_node: v.power_node, work_order: v.work_order,
-                generator_tier: v.generator_tier, generator_input: v.generator_input,
+                runtime,
+                position: v.position,
+                power_node: v.power_node,
+                work_order: v.work_order,
+                generator_tier: v.generator_tier,
+                generator_input: v.generator_input,
                 generator_enabled: v.generator_enabled,
                 generator_output_limit_per_tick: v.generator_output_limit_per_tick,
                 generator_energy_total: v.generator_energy_total,
@@ -352,71 +395,127 @@ impl IndustrialSimulation {
                 generator_curtailed_energy_total: v.generator_curtailed_energy_total,
                 storage_energy_totals: v.storage_energy_totals,
             };
-            if machines.insert(v.id, instance).is_some() { return Err(IndustrialError::InvalidSnapshot); }
+            if machines.insert(v.id, instance).is_some() {
+                return Err(IndustrialError::InvalidSnapshot);
+            }
         }
-        if max_machine.is_some_and(|m| s.next_machine_id <= m) { return Err(IndustrialError::InvalidSnapshot); }
+        if max_machine.is_some_and(|m| s.next_machine_id <= m) {
+            return Err(IndustrialError::InvalidSnapshot);
+        }
 
         let mut conveyors = BTreeMap::new();
         let mut max_conveyor = None;
         for v in s.conveyors {
-            if machines.get(&v.drive).is_none_or(|m|
-                m.runtime.kind() != MachineKind::ConveyorDrive || m.power_node.is_none())
-            { return Err(IndustrialError::InvalidSnapshot); }
-            let belt = ConveyorBelt::from_snapshot(v.belt).map_err(|_| IndustrialError::InvalidSnapshot)?;
+            if machines.get(&v.drive).is_none_or(|m| {
+                m.runtime.kind() != MachineKind::ConveyorDrive || m.power_node.is_none()
+            }) {
+                return Err(IndustrialError::InvalidSnapshot);
+            }
+            let belt = ConveyorBelt::from_snapshot(v.belt)
+                .map_err(|_| IndustrialError::InvalidSnapshot)?;
             max_conveyor = Some(max_conveyor.map_or(v.id.0, |m: u32| m.max(v.id.0)));
-            if conveyors.insert(v.id, ConveyorLane { drive: v.drive, belt }).is_some()
-            { return Err(IndustrialError::InvalidSnapshot); }
+            if conveyors
+                .insert(
+                    v.id,
+                    ConveyorLane {
+                        drive: v.drive,
+                        belt,
+                    },
+                )
+                .is_some()
+            {
+                return Err(IndustrialError::InvalidSnapshot);
+            }
         }
-        if max_conveyor.is_some_and(|m| s.next_conveyor_id <= m) { return Err(IndustrialError::InvalidSnapshot); }
+        if max_conveyor.is_some_and(|m| s.next_conveyor_id <= m) {
+            return Err(IndustrialError::InvalidSnapshot);
+        }
 
         let mut power_poles = BTreeMap::new();
         let mut positions = BTreeSet::new();
         let mut max_pole = None;
         for v in s.power_poles {
-            if power.node(v.power_node).is_none() || !nodes.insert(v.power_node)
+            if power.node(v.power_node).is_none()
+                || !nodes.insert(v.power_node)
                 || !positions.insert(v.position)
-            { return Err(IndustrialError::InvalidSnapshot); }
+            {
+                return Err(IndustrialError::InvalidSnapshot);
+            }
             max_pole = Some(max_pole.map_or(v.id.0, |m: u32| m.max(v.id.0)));
-            if power_poles.insert(v.id, PowerPoleInstance {
-                position: v.position, power_node: v.power_node,
-            }).is_some() { return Err(IndustrialError::InvalidSnapshot); }
+            if power_poles
+                .insert(
+                    v.id,
+                    PowerPoleInstance {
+                        position: v.position,
+                        power_node: v.power_node,
+                    },
+                )
+                .is_some()
+            {
+                return Err(IndustrialError::InvalidSnapshot);
+            }
         }
         if max_pole.is_some_and(|m| s.next_power_pole_id <= m)
             || nodes.len() != power.snapshot().nodes.len()
-        { return Err(IndustrialError::InvalidSnapshot); }
+        {
+            return Err(IndustrialError::InvalidSnapshot);
+        }
 
         let mut fluid_pumps = BTreeMap::new();
         for (id, order) in s.fluid_pumps {
-            if machines.get(&id).is_none_or(|m|
-                m.runtime.kind() != MachineKind::WaterPump || m.power_node.is_none())
-                || order.source == order.destination || order.amount_mb == 0
-                || fluids.tank(order.source).is_none() || fluids.tank(order.destination).is_none()
+            if machines.get(&id).is_none_or(|m| {
+                m.runtime.kind() != MachineKind::WaterPump || m.power_node.is_none()
+            }) || order.source == order.destination
+                || order.amount_mb == 0
+                || fluids.tank(order.source).is_none()
+                || fluids.tank(order.destination).is_none()
                 || fluid_pumps.insert(id, order).is_some()
-            { return Err(IndustrialError::InvalidSnapshot); }
+            {
+                return Err(IndustrialError::InvalidSnapshot);
+            }
         }
 
         let mut completed = BTreeSet::new();
         for v in &s.pending_machine_completions {
-            let Some(m) = machines.get(&v.machine) else { return Err(IndustrialError::InvalidSnapshot); };
-            let Some(recipe) = machine_recipe(v.recipe_key) else { return Err(IndustrialError::InvalidSnapshot); };
-            if recipe.machine != m.runtime.kind() || recipe.output_item != v.output_item
-                || recipe.output_count != v.output_count || !m.runtime.snapshot().pending_output
+            let Some(m) = machines.get(&v.machine) else {
+                return Err(IndustrialError::InvalidSnapshot);
+            };
+            let Some(recipe) = machine_recipe(v.recipe_key) else {
+                return Err(IndustrialError::InvalidSnapshot);
+            };
+            if recipe.machine != m.runtime.kind()
+                || recipe.output_item != v.output_item
+                || recipe.output_count != v.output_count
+                || !m.runtime.snapshot().pending_output
                 || !completed.insert(v.machine)
-            { return Err(IndustrialError::InvalidSnapshot); }
+            {
+                return Err(IndustrialError::InvalidSnapshot);
+            }
         }
         for v in &s.pending_conveyor_outputs {
-            if !conveyors.contains_key(&v.lane) || v.stack.count == 0
+            if !conveyors.contains_key(&v.lane)
+                || v.stack.count == 0
                 || v.stack.count > MAX_CONVEYOR_STACK_SIZE
                 || v.stack.position_milli >= rustoria_industry::CONVEYOR_END_POSITION
-            { return Err(IndustrialError::InvalidSnapshot); }
+            {
+                return Err(IndustrialError::InvalidSnapshot);
+            }
         }
 
         Ok(Self {
-            power, fluids, machines, conveyors, power_poles, fluid_pumps,
+            power,
+            fluids,
+            machines,
+            conveyors,
+            power_poles,
+            fluid_pumps,
             pending_machine_completions: s.pending_machine_completions,
             pending_conveyor_outputs: s.pending_conveyor_outputs,
-            next_machine_id: s.next_machine_id, next_conveyor_id: s.next_conveyor_id,
-            next_power_pole_id: s.next_power_pole_id, tick: s.tick, energy_totals: s.energy_totals,
+            next_machine_id: s.next_machine_id,
+            next_conveyor_id: s.next_conveyor_id,
+            next_power_pole_id: s.next_power_pole_id,
+            tick: s.tick,
+            energy_totals: s.energy_totals,
         })
     }
 
@@ -2331,34 +2430,65 @@ mod tests {
     #[test]
     fn aggregate_snapshot_roundtrips_machine_power_fluid_and_queued_outputs() {
         let mut simulation = IndustrialSimulation::new();
-        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
-        simulation.set_generator_operating_input(wheel, GeneratorOperatingInput {
-            water_flow_permille: 1_000, wind_strength_permille: 0,
-        }).unwrap();
-        let press = simulation.register_machine_unchecked(MachineKind::MetalPress).unwrap();
-        let drive = simulation.register_machine(MachineKind::ConveyorDrive).unwrap();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        simulation
+            .set_generator_operating_input(
+                wheel,
+                GeneratorOperatingInput {
+                    water_flow_permille: 1_000,
+                    wind_strength_permille: 0,
+                },
+            )
+            .unwrap();
+        let press = simulation
+            .register_machine_unchecked(MachineKind::MetalPress)
+            .unwrap();
+        let drive = simulation
+            .register_machine(MachineKind::ConveyorDrive)
+            .unwrap();
         let pump = simulation.register_machine(MachineKind::WaterPump).unwrap();
-        simulation.connect_machines_power(wheel, press, 100, 0).unwrap();
-        simulation.connect_machines_power(wheel, drive, 100, 0).unwrap();
-        simulation.connect_machines_power(wheel, pump, 100, 0).unwrap();
-        simulation.set_machine_work_order(
-            press, "rustoria:press_steel_plate", true, true,
-        ).unwrap();
+        simulation
+            .connect_machines_power(wheel, press, 100, 0)
+            .unwrap();
+        simulation
+            .connect_machines_power(wheel, drive, 100, 0)
+            .unwrap();
+        simulation
+            .connect_machines_power(wheel, pump, 100, 0)
+            .unwrap();
+        simulation
+            .set_machine_work_order(press, "rustoria:press_steel_plate", true, true)
+            .unwrap();
 
-        let source = simulation.add_fluid_tank(
-            500, Some(FluidKind::Water), 300, 300, 300,
-        ).unwrap();
+        let source = simulation
+            .add_fluid_tank(500, Some(FluidKind::Water), 300, 300, 300)
+            .unwrap();
         let destination = simulation.add_fluid_tank(500, None, 0, 300, 300).unwrap();
-        simulation.fluid_network_mut().connect(source, destination, 100).unwrap();
-        simulation.set_fluid_pump_order(pump, source, destination, 50, 1).unwrap();
+        simulation
+            .fluid_network_mut()
+            .connect(source, destination, 100)
+            .unwrap();
+        simulation
+            .set_fluid_pump_order(pump, source, destination, 50, 1)
+            .unwrap();
 
         let lane = simulation.add_conveyor_lane(drive, 1_000, 4).unwrap();
-        simulation.enqueue_conveyor(
-            lane, ContentKey::new("rustoria:iron_ingot").unwrap(), 3,
-        ).unwrap();
-        simulation.register_power_pole(BlockPos { x: 12, y: 64, z: 12 }).unwrap();
+        simulation
+            .enqueue_conveyor(lane, ContentKey::new("rustoria:iron_ingot").unwrap(), 3)
+            .unwrap();
+        simulation
+            .register_power_pole(BlockPos {
+                x: 12,
+                y: 64,
+                z: 12,
+            })
+            .unwrap();
 
-        for _ in 0..60 { simulation.tick(); }
+        for _ in 0..60 {
+            simulation.tick();
+        }
         let snapshot = simulation.snapshot();
         assert_eq!(snapshot.pending_machine_completions.len(), 1);
         assert!(!snapshot.pending_conveyor_outputs.is_empty());
@@ -2367,5 +2497,4 @@ mod tests {
         let restored = IndustrialSimulation::from_snapshot(snapshot.clone()).unwrap();
         assert_eq!(restored.snapshot(), snapshot);
     }
-
 }
