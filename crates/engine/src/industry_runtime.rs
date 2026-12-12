@@ -1696,7 +1696,11 @@ mod tests {
             .register_machine(MachineKind::WaterWheel)
             .unwrap();
 
-        assert_eq!(simulation.machine_power_demand(crusher).unwrap(), (12, 3));
+        let definition = machine_definition(MachineKind::OreCrusher);
+        assert_eq!(
+            simulation.machine_power_demand(crusher).unwrap(),
+            (definition.power_demand_per_tick, definition.power_priority)
+        );
         simulation
             .set_machine_power_demand(crusher, 24, 9)
             .unwrap();
