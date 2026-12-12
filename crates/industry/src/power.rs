@@ -346,16 +346,11 @@ impl PowerGrid {
         }
     }
 
-    pub fn battery_policy(
-        &self,
-        id: PowerNodeId,
-    ) -> Result<BatteryDispatchPolicy, PowerGridError> {
+    pub fn battery_policy(&self, id: PowerNodeId) -> Result<BatteryDispatchPolicy, PowerGridError> {
         match self.nodes.get(&id).ok_or(PowerGridError::UnknownNode)? {
-            PowerNodeKind::Battery { .. } => Ok(self
-                .battery_policies
-                .get(&id)
-                .copied()
-                .unwrap_or_default()),
+            PowerNodeKind::Battery { .. } => {
+                Ok(self.battery_policies.get(&id).copied().unwrap_or_default())
+            }
             _ => Err(PowerGridError::WrongNodeKind),
         }
     }
@@ -424,11 +419,7 @@ impl PowerGrid {
                 max_charge_per_tick: *max_charge_per_tick,
                 max_discharge_per_tick: *max_discharge_per_tick,
                 discharge_enabled: *discharge_enabled,
-                policy: self
-                    .battery_policies
-                    .get(&id)
-                    .copied()
-                    .unwrap_or_default(),
+                policy: self.battery_policies.get(&id).copied().unwrap_or_default(),
             }),
             _ => Err(PowerGridError::WrongNodeKind),
         }
@@ -583,12 +574,9 @@ impl PowerGrid {
                     discharge_enabled: true,
                     ..
                 } if *max_discharge_per_tick > 0 => {
-                    let policy = self
-                        .battery_policies
-                        .get(id)
-                        .copied()
-                        .unwrap_or_default();
-                    let reserve = battery_reserve_energy(*capacity, policy.minimum_reserve_permille);
+                    let policy = self.battery_policies.get(id).copied().unwrap_or_default();
+                    let reserve =
+                        battery_reserve_energy(*capacity, policy.minimum_reserve_permille);
                     let available = stored.saturating_sub(reserve);
                     if available > 0 && policy.allow_discharging {
                         sources.push(Source {
@@ -811,21 +799,21 @@ impl PowerGrid {
             ..PowerNetworkSummary::default()
         };
         for (id, kind) in &self.nodes {
-            if let PowerNodeKind::Battery { capacity, stored, .. } = kind {
-                let policy = self
-                    .battery_policies
-                    .get(id)
-                    .copied()
-                    .unwrap_or_default();
+            if let PowerNodeKind::Battery {
+                capacity, stored, ..
+            } = kind
+            {
+                let policy = self.battery_policies.get(id).copied().unwrap_or_default();
                 summary.battery_stored_energy =
                     summary.battery_stored_energy.saturating_add(*stored);
                 summary.battery_capacity = summary.battery_capacity.saturating_add(*capacity);
-                summary.battery_reserved_energy = summary
-                    .battery_reserved_energy
-                    .saturating_add(battery_reserve_energy(
-                        *capacity,
-                        policy.minimum_reserve_permille,
-                    ));
+                summary.battery_reserved_energy =
+                    summary
+                        .battery_reserved_energy
+                        .saturating_add(battery_reserve_energy(
+                            *capacity,
+                            policy.minimum_reserve_permille,
+                        ));
             }
         }
 
@@ -840,14 +828,18 @@ impl PowerGrid {
             let mut has_consumer = false;
             while let Some(id) = queue.pop_front() {
                 match self.nodes.get(&id) {
-                    Some(PowerNodeKind::Generator { max_output_per_tick }) => {
-                        component_generation = component_generation
-                            .saturating_add(u64::from(*max_output_per_tick));
+                    Some(PowerNodeKind::Generator {
+                        max_output_per_tick,
+                    }) => {
+                        component_generation =
+                            component_generation.saturating_add(u64::from(*max_output_per_tick));
                     }
-                    Some(PowerNodeKind::Consumer { demand_per_tick, .. }) => {
+                    Some(PowerNodeKind::Consumer {
+                        demand_per_tick, ..
+                    }) => {
                         has_consumer = true;
-                        component_demand = component_demand
-                            .saturating_add(u64::from(*demand_per_tick));
+                        component_demand =
+                            component_demand.saturating_add(u64::from(*demand_per_tick));
                     }
                     _ => {}
                 }
