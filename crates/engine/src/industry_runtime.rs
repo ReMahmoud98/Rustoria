@@ -148,6 +148,15 @@ pub struct StorageEnergyTotals {
     pub discharged: EnergyWattTicks,
 }
 
+/// Configured demand and most-recent-tick delivery for a powered machine.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct MachinePowerState {
+    pub demand_per_tick: u32,
+    pub priority: u8,
+    pub received_last_tick: u64,
+    pub unmet_last_tick: u64,
+}
+
 #[derive(Clone, Debug)]
 struct MachineInstance {
     runtime: MachineRuntime,
@@ -612,6 +621,32 @@ impl IndustrialSimulation {
                 demand_per_tick,
                 priority,
             }) => Ok((demand_per_tick, priority)),
+            _ => Err(IndustrialError::MachineHasNoPowerPort),
+        }
+    }
+
+    /// Returns configured demand and the latest fixed-tick delivery/shortfall.
+    pub fn machine_power_state(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<MachinePowerState, IndustrialError> {
+        let node = self
+            .machine_power_node(machine)?
+            .ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        match self.power.node(node).map(|node| node.kind) {
+            Some(rustoria_industry::PowerNodeKind::Consumer {
+                demand_per_tick,
+                priority,
+            }) => {
+                let received_last_tick = self.power.delivered_to(node);
+                Ok(MachinePowerState {
+                    demand_per_tick,
+                    priority,
+                    received_last_tick,
+                    unmet_last_tick: u64::from(demand_per_tick)
+                        .saturating_sub(received_last_tick),
+                })
+            }
             _ => Err(IndustrialError::MachineHasNoPowerPort),
         }
     }
@@ -1712,6 +1747,61 @@ mod tests {
         assert_eq!(
             simulation.machine_power_demand(wheel),
             Err(IndustrialError::MachineHasNoPowerPort)
+        );
+    }
+
+    #[test]
+    fn machine_power_state_reports_priority_dispatch_and_shortfall() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let high_priority = simulation
+            .register_machine_unchecked(MachineKind::OreCrusher)
+            .unwrap();
+        let low_priority = simulation
+            .register_machine_unchecked(MachineKind::OreCrusher)
+            .unwrap();
+        simulation
+            .set_generator_operating_input(
+                wheel,
+                GeneratorOperatingInput {
+                    water_flow_permille: 1_000,
+                    wind_strength_permille: 0,
+                },
+            )
+            .unwrap();
+        simulation.set_generator_output_limit(wheel, 12).unwrap();
+        simulation
+            .set_machine_power_demand(high_priority, 12, 10)
+            .unwrap();
+        simulation
+            .set_machine_power_demand(low_priority, 12, 1)
+            .unwrap();
+        simulation
+            .connect_machines_power(wheel, high_priority, 100, 0)
+            .unwrap();
+        simulation
+            .connect_machines_power(wheel, low_priority, 100, 0)
+            .unwrap();
+
+        simulation.tick();
+
+        assert_eq!(
+            simulation.machine_power_state(high_priority).unwrap(),
+            MachinePowerState {
+                demand_per_tick: 12,
+                priority: 10,
+                received_last_tick: 12,
+                unmet_last_tick: 0,
+            }
+        );
+        assert_eq!(
+            simulation.machine_power_state(low_priority).unwrap(),
+            MachinePowerState {
+                demand_per_tick: 12,
+                priority: 1,
+                received_last_tick: 0,
+                unmet_last_tick: 12,
+            }
         );
     }
 
