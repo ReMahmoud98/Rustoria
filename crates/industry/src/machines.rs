@@ -633,12 +633,17 @@ impl MachineRuntime {
             .map(|recipe| recipe.work_ticks)
             .max()
             .unwrap_or(definition.work_ticks_per_batch);
+        let invalid_non_processor_status = definition.role != MachineRole::Processor
+            && !matches!(snapshot.status, MachineStatus::Idle | MachineStatus::UnsupportedRole);
         if snapshot.progress_ticks > maximum_recipe_ticks
             || (snapshot.pending_output
                 && (snapshot.progress_ticks != 0
                     || snapshot.completed_batches == 0
                     || snapshot.status != MachineStatus::OutputReady))
             || (!snapshot.pending_output && snapshot.status == MachineStatus::OutputReady)
+            || (snapshot.status == MachineStatus::Working && snapshot.progress_ticks == 0)
+            || (snapshot.status == MachineStatus::Idle && snapshot.progress_ticks != 0)
+            || invalid_non_processor_status
             || (definition.role != MachineRole::Processor
                 && (snapshot.progress_ticks != 0 || snapshot.pending_output))
         {
@@ -665,7 +670,9 @@ impl MachineRuntime {
         recipe: &'static MachineRecipeDefinition,
         input: MachineTickInput,
     ) -> MachineTickReport {
-        if recipe.machine != self.kind || recipe.work_ticks == 0 {
+        let is_registered_recipe = machine_recipe(recipe.key)
+            .is_some_and(|registered| std::ptr::eq(registered, recipe));
+        if !is_registered_recipe || recipe.machine != self.kind || recipe.work_ticks == 0 {
             self.status = MachineStatus::UnsupportedRole;
             return self.report(false, recipe.work_ticks);
         }
@@ -775,6 +782,30 @@ mod tests {
         let pending = MachineRuntime::from_snapshot(working.snapshot()).unwrap();
         assert_eq!(pending, working);
         assert!(pending.acknowledge_output());
+    }
+
+    #[test]
+    fn machine_runtime_rejects_unregistered_static_recipe_definitions() {
+        static UNREGISTERED_RECIPE: MachineRecipeDefinition = MachineRecipeDefinition {
+            key: "rustoria:unregistered_recipe",
+            machine: MachineKind::OreCrusher,
+            ingredients: &[],
+            output_item: "rustoria:unregistered_output",
+            output_count: 1,
+            work_ticks: 1,
+        };
+        let mut runtime = MachineRuntime::new(MachineKind::OreCrusher);
+        let report = runtime.tick_recipe(
+            &UNREGISTERED_RECIPE,
+            MachineTickInput {
+                has_required_inputs: true,
+                has_output_space: true,
+                has_power: true,
+            },
+        );
+        assert_eq!(report.status, MachineStatus::UnsupportedRole);
+        assert_eq!(report.progress_ticks, 0);
+        assert_eq!(runtime.completed_batches(), 0);
     }
 
     #[test]
