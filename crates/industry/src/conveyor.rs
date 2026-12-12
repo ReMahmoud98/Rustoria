@@ -177,9 +177,9 @@ mod tests {
     #[test]
     fn conveyor_snapshot_round_trip_preserves_order_and_lane_configuration() {
         let mut belt = ConveyorBelt::new(250, 4).unwrap();
-        belt.enqueue(key("rustoria:iron_ingot"), 12).unwrap();
+        belt.enqueue(key("iron_ingot"), 12).unwrap();
         belt.tick();
-        belt.enqueue(key("rustoria:copper_ingot"), 8).unwrap();
+        belt.enqueue(key("copper_ingot"), 8).unwrap();
 
         let restored = ConveyorBelt::from_snapshot(belt.snapshot()).unwrap();
         assert_eq!(restored.snapshot(), belt.snapshot());
@@ -190,7 +190,7 @@ mod tests {
     #[test]
     fn conveyor_snapshot_rejects_invalid_positions_and_spacing() {
         let mut belt = ConveyorBelt::new(50, 4).unwrap();
-        belt.enqueue(key("rustoria:iron_ingot"), 1).unwrap();
+        belt.enqueue(key("iron_ingot"), 1).unwrap();
         let mut snapshot = belt.snapshot();
         snapshot.stacks[0].position_milli = CONVEYOR_END_POSITION;
         assert_eq!(
