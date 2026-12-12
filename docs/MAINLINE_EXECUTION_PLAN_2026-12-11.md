@@ -275,3 +275,11 @@ The previous workstream guard that excluded `crates/industry`, `crates/engine/sr
 - [ ] Run full Rust workspace check, Clippy, Rust tests, Android JVM tests, SAF instrumentation, ARMv7/x86_64 native ABI checks, and JNI/ELF verification against the final aggregate snapshot implementation. Do not claim a pass until the exact current HEAD completes.
 
 The aggregate snapshot API is an in-memory engine boundary at this checkpoint; it is not yet wired to persistent world storage. It uses the existing subsystem snapshots and deliberately preserves queued outputs instead of silently draining them during save.
+
+## Android-to-Rust ownership continuation — 2026-12-12
+
+- [x] Move the terrain streaming 30 Hz cadence from `GlesPreviewActivity.java` into `NativeTerrainSession`. Android now forwards monotonic frame time on each vsync; Rust decides whether the frame advances terrain streaming and returns `-1` when no streaming tick is due.
+- [x] Keep adaptive generation/meshing budgets in Rust and update them from frame pacing without allowing Java to decide the simulation cadence.
+- [x] Add a native-session regression covering first tick, a skipped frame inside the interval, and the next due tick.
+- [ ] Validate the updated JNI signature and Java call sites on ARMv7 and x86_64, then complete the full SAF and APK verification matrix.
+- [ ] Continue auditing Android source for any remaining game-rule, simulation, input, rendering-policy, persistence-policy, or UI-state decisions that still live outside Rust. Keep only Android lifecycle, native view construction, SAF/EGL operations, and bounded platform-event forwarding in Java.
