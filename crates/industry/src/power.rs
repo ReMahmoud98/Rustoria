@@ -306,6 +306,39 @@ impl PowerGrid {
         Ok(())
     }
 
+    /// Returns a wire's current configuration regardless of endpoint order.
+    pub fn wire(
+        &self,
+        a: PowerNodeId,
+        b: PowerNodeId,
+    ) -> Result<PowerWire, PowerGridError> {
+        self.wires
+            .get(&ordered_pair(a, b))
+            .copied()
+            .ok_or(PowerGridError::InvalidWire)
+    }
+
+    /// Reconfigures throughput and transmission loss without changing topology.
+    /// Validation happens before mutation, so failed upgrades leave the wire intact.
+    pub fn configure_wire(
+        &mut self,
+        a: PowerNodeId,
+        b: PowerNodeId,
+        capacity_per_tick: u32,
+        loss_permille: u16,
+    ) -> Result<(), PowerGridError> {
+        if capacity_per_tick == 0 || loss_permille > MAX_WIRE_LOSS_PERMILLE {
+            return Err(PowerGridError::InvalidWire);
+        }
+        let wire = self
+            .wires
+            .get_mut(&ordered_pair(a, b))
+            .ok_or(PowerGridError::InvalidWire)?;
+        wire.capacity_per_tick = capacity_per_tick;
+        wire.loss_permille = loss_permille;
+        Ok(())
+    }
+
     pub fn set_wire_enabled(
         &mut self,
         a: PowerNodeId,
@@ -1291,6 +1324,51 @@ mod tests {
         assert_eq!(report.generator_energy, 100);
         assert_eq!(report.consumer_energy_received, 81);
         assert_eq!(report.wire_energy_lost, 19);
+    }
+
+    #[test]
+    fn wire_configuration_updates_capacity_and_loss_without_rebuilding_topology() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(100).unwrap();
+        let consumer = grid.add_consumer(80, 1).unwrap();
+        grid.connect(generator, consumer, 40, 0).unwrap();
+        assert_eq!(grid.tick().consumer_energy_received, 40);
+        assert!(grid.adjacency_cache.is_some());
+
+        grid.configure_wire(consumer, generator, 100, 100).unwrap();
+        assert!(grid.adjacency_cache.is_some());
+        let wire = grid.wire(generator, consumer).unwrap();
+        assert_eq!(wire.capacity_per_tick, 100);
+        assert_eq!(wire.loss_permille, 100);
+
+        let report = grid.tick();
+        assert_eq!(report.generator_energy, 89);
+        assert_eq!(report.consumer_energy_received, 80);
+        assert_eq!(report.wire_energy_lost, 9);
+        assert!(report.is_energy_balanced());
+    }
+
+    #[test]
+    fn invalid_wire_reconfiguration_is_atomic() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(100).unwrap();
+        let consumer = grid.add_consumer(50, 1).unwrap();
+        grid.connect(generator, consumer, 75, 25).unwrap();
+        let original = grid.wire(generator, consumer).unwrap();
+
+        assert_eq!(
+            grid.configure_wire(generator, consumer, 0, 25),
+            Err(PowerGridError::InvalidWire)
+        );
+        assert_eq!(
+            grid.configure_wire(generator, consumer, 100, MAX_WIRE_LOSS_PERMILLE + 1),
+            Err(PowerGridError::InvalidWire)
+        );
+        assert_eq!(
+            grid.configure_wire(generator, PowerNodeId(999), 100, 0),
+            Err(PowerGridError::InvalidWire)
+        );
+        assert_eq!(grid.wire(consumer, generator).unwrap(), original);
     }
 
     #[test]
