@@ -10,7 +10,9 @@ use crate::industry_runtime::{
     IndustrialError, IndustrialSimulation, MachineInstanceId, PowerEndpoint, PowerPoleId,
 };
 use rustoria_content_registry::entities::SpawnGroup;
-use rustoria_content_registry::items::{ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS};
+use rustoria_content_registry::items::{
+    ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS, CRAFTING_CRAFTING_INVENTORY_SLOTS,
+};
 use rustoria_content_registry::villages::{
     InteractionKind, VillagerAgeGroup, VillagerAppearance, VillagerGender, VillagerStyle,
 };
@@ -18,7 +20,6 @@ use rustoria_content_registry::{BaseGameContent, BlockRegistry, ContentKey};
 use rustoria_gameplay::controls::{
     HudActionState, TouchGestureAction, TouchGesturePolicy, TouchGestureTracker, TouchPointerSample,
 };
-use rustoria_gameplay::inventory::INVENTORY_SLOTS;
 use rustoria_gameplay::session::{
     AtomicSaveBuildError, CommittedSessionLoadError, GameSession, ProjectileFireRequest,
 };
@@ -220,9 +221,8 @@ impl NativeTerrainSession {
             player.on_ground = false;
         }
 
-        // Migrate the first 27 legacy slots into the current built-in content
-        // inventory. The remaining legacy slots stay in WorldMetadata unchanged
-        // as a lossless backup until the full 36-slot UI is implemented.
+        // Migrate every legacy player slot into the active built-in content inventory.
+        // Both runtime owners now expose 36 slots, so no legacy slot is left behind.
         let mut slots = std::array::from_fn(|_| None);
         for (slot, destination) in slots.iter_mut().enumerate() {
             let Some(stack) = legacy_inventory.get(slot) else {
