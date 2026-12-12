@@ -3058,6 +3058,7 @@ mod tests {
             .session_mut()
             .restore_content_inventory(inventory);
 
+        assert_eq!(native.tap_inventory_slot(4), 4);
         assert!(native.apply_inventory_drag(
             InventoryDragEndpoint::Inventory(35),
             InventoryDragEndpoint::Inventory(0),
@@ -3073,6 +3074,7 @@ mod tests {
                 .count,
             4
         );
+        assert_eq!(native.inventory_selection_slot(), -1);
 
         assert!(native.apply_inventory_drag(
             InventoryDragEndpoint::Inventory(0),
@@ -3092,10 +3094,12 @@ mod tests {
             InventoryDragEndpoint::Crafting(0),
             InventoryDragEndpoint::Crafting(1),
         ));
+        assert_eq!(native.tap_inventory_slot(3), 3);
         assert!(!native.apply_inventory_drag(
             InventoryDragEndpoint::Inventory(CRAFTING_INVENTORY_SLOTS),
             InventoryDragEndpoint::Inventory(0),
         ));
+        assert_eq!(native.inventory_selection_slot(), 3);
     }
 
     #[test]
