@@ -574,6 +574,7 @@ mod tests {
             "rustoria:apple"
         );
         assert_eq!(restored.selected_hotbar(), 3);
+        assert!(restored.slot(STABLE_ITEM_INVENTORY_SLOTS - 1).is_some());
     }
 
     #[test]
