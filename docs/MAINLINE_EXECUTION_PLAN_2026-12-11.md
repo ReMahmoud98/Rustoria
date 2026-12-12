@@ -103,6 +103,13 @@
 - Source commits: `3b13832d2541ee79bfd0af64c9ead759f2dcfba1` and `e5dc8fb1a15548f7312616f0f9720ed614c6b2ae`.
 - CI run `48974623692` checked an earlier HEAD and stopped at `cargo fmt` in `crates/industry/src/machines.rs`; workspace check, Clippy, and Rust tests were skipped. This is not validation of the renderer changes.
 
+## GLES program retirement acknowledgement — 2026-12-12
+
+- [x] The existing shared Rust program-deletion function now drains bounded stale GLES errors and returns success only when the deletion call reports no GLES error.
+- [x] Preserved the existing JNI/Java API and the single Rust deletion owner for terrain, dropped-item, and villager programs.
+- [ ] Validate this change with the consolidated source/ABI matrix; the current global formatting blocker is in the excluded industrial machine catalogue.
+- Source commit: `30145370b5403c7af753ed8c9faf1f48e3c2292a`.
+
 ## Current next action
 
 Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 now has Rust-owned item-browser and villager-panel visibility; next audit pause/inventory lifecycle and remaining HUD presentation decisions in the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement tests now use the dedicated non-invalidating `mark_chunk_saved` API, with an added regression for save acknowledgement during an in-flight incremental lighting job. Terrain v9 adds deterministic underground aquifer pockets and explicit v8 metadata/shoreline compatibility checks; built-in water light attenuation has a regression test. The formatting fixes and new tests await a fresh CI result. Do not change the excluded battery/energy code to unblock unrelated CI failures.
