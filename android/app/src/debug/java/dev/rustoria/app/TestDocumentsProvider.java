@@ -37,6 +37,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
 
     private static final String ROOT_MIME = DocumentsContract.Document.MIME_TYPE_DIR;
     private static final AtomicInteger NEXT_ID = new AtomicInteger(1);
+    private static final AtomicInteger RESET_GENERATION = new AtomicInteger(0);
     private static final Map<String, Node> NODES = new HashMap<>();
     private static volatile boolean denyAccess;
     private static volatile boolean readOnly;
@@ -104,9 +105,11 @@ public final class TestDocumentsProvider extends DocumentsProvider {
         nullChunkDisplayName = false;
         nullDocumentId = false;
         truncateMetadataOnRead = false;
-        File rootDir = new File(context.getCacheDir(), "documents-provider");
-        deleteRecursively(rootDir);
-        rootDir.mkdirs();
+        File rootDir = new File(context.getCacheDir(),
+                "documents-provider-" + RESET_GENERATION.incrementAndGet());
+        if (!rootDir.mkdirs() && !rootDir.isDirectory()) {
+            throw new IllegalStateException("Could not create isolated test provider root.");
+        }
         NODES.put(ROOT_DOCUMENT_ID,
                 new Node(ROOT_DOCUMENT_ID, null, "Internal storage", ROOT_MIME, rootDir));
     }
