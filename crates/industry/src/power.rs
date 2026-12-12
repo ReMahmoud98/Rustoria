@@ -124,6 +124,8 @@ pub struct PowerGrid {
     last_generated: BTreeMap<PowerNodeId, u64>,
     last_battery_charged: BTreeMap<PowerNodeId, u64>,
     last_battery_discharged: BTreeMap<PowerNodeId, u64>,
+    // Topology is stable across simulation ticks; rebuild only after graph edits.
+    adjacency_cache: Option<PowerAdjacency>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -199,6 +201,7 @@ impl PowerGrid {
             .checked_add(1)
             .ok_or(PowerGridError::NodeLimitReached)?;
         self.nodes.insert(id, kind);
+        self.adjacency_cache = None;
         Ok(id)
     }
 
@@ -232,6 +235,7 @@ impl PowerGrid {
                 enabled: true,
             },
         );
+        self.adjacency_cache = None;
         Ok(())
     }
 
@@ -241,10 +245,14 @@ impl PowerGrid {
         b: PowerNodeId,
         enabled: bool,
     ) -> Result<(), PowerGridError> {
-        self.wires
+        let wire = self
+            .wires
             .get_mut(&ordered_pair(a, b))
-            .ok_or(PowerGridError::InvalidWire)?
-            .enabled = enabled;
+            .ok_or(PowerGridError::InvalidWire)?;
+        if wire.enabled != enabled {
+            wire.enabled = enabled;
+            self.adjacency_cache = None;
+        }
         Ok(())
     }
 
@@ -456,7 +464,13 @@ impl PowerGrid {
         self.last_generated.clear();
         self.last_battery_charged.clear();
         self.last_battery_discharged.clear();
-        let adjacency = self.adjacency();
+        if self.adjacency_cache.is_none() {
+            self.adjacency_cache = Some(self.build_adjacency());
+        }
+        let adjacency = self
+            .adjacency_cache
+            .as_ref()
+            .expect("adjacency cache initialized");
         let mut sources = Vec::new();
         let mut consumers = Vec::new();
         let mut batteries = Vec::new();
@@ -671,7 +685,7 @@ impl PowerGrid {
         report
     }
 
-    fn adjacency(&self) -> PowerAdjacency {
+    fn build_adjacency(&self) -> PowerAdjacency {
         let mut adjacency: PowerAdjacency = self.nodes.keys().map(|id| (*id, Vec::new())).collect();
         for (key, wire) in &self.wires {
             if !wire.enabled {
