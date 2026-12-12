@@ -79,7 +79,7 @@ impl HandbookState {
         ENTRIES
             .iter()
             .filter(|entry| {
-                self.category.is_none_or(|category| entry.category == category)
+                self.category.map_or(true, |category| entry.category == category)
                     && (query.is_empty()
                         || entry.title.to_ascii_lowercase().contains(&query)
                         || entry.summary.to_ascii_lowercase().contains(&query))
