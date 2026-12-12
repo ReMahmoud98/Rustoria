@@ -29,6 +29,7 @@ pub use industry_runtime::{
     StorageEnergyTotals, MAX_CONVEYOR_LANES, MAX_INDUSTRIAL_MACHINES, MAX_PENDING_CONVEYOR_OUTPUTS,
     MAX_POWER_POLES, MAX_WIRE_SPAN_BLOCKS,
 };
+pub use native_session::InventoryDragEndpoint;
 pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
 pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
 pub use native_session::{
@@ -2514,6 +2515,41 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeMoveInven
         return 0;
     }
     session.move_inventory_stack(from as usize, to as usize) as jint
+}
+
+/// Applies one typed inventory/crafting drag using Rust-owned transaction rules.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeApplyInventoryDrag(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    source_kind: jint,
+    source_slot: jint,
+    destination_kind: jint,
+    destination_slot: jint,
+) -> jint {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if source_slot < 0 || destination_slot < 0 {
+        return 0;
+    }
+    let endpoint = |kind: jint, slot: jint| match kind {
+        0 => Some(InventoryDragEndpoint::Inventory(slot as usize)),
+        1 => Some(InventoryDragEndpoint::Crafting(slot as usize)),
+        _ => None,
+    };
+    let (Some(source), Some(destination)) = (
+        endpoint(source_kind, source_slot),
+        endpoint(destination_kind, destination_slot),
+    ) else {
+        return 0;
+    };
+    session.apply_inventory_drag(source, destination) as jint
 }
 
 #[cfg(target_os = "android")]
