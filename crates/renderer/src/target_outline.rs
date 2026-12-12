@@ -144,8 +144,14 @@ mod tests {
                 let corner = CORNERS[corner_index];
                 let actual = [
                     read_u16(&outline.vertices, offset + crate::PACKED_POSITION_OFFSET),
-                    read_u16(&outline.vertices, offset + crate::PACKED_POSITION_OFFSET + 2),
-                    read_u16(&outline.vertices, offset + crate::PACKED_POSITION_OFFSET + 4),
+                    read_u16(
+                        &outline.vertices,
+                        offset + crate::PACKED_POSITION_OFFSET + 2,
+                    ),
+                    read_u16(
+                        &outline.vertices,
+                        offset + crate::PACKED_POSITION_OFFSET + 4,
+                    ),
                 ];
                 let expected = [
                     base[0] + corner[0],
