@@ -356,7 +356,7 @@ public final class TestDocumentsProvider extends DocumentsProvider {
             String id = "doc-" + NEXT_ID.getAndIncrement();
             boolean directory = ROOT_MIME.equals(mimeType);
             File file = directory ? new File(parent.file, id) : new File(parent.file, id + ".bin");
-            if (directory ? !file.mkdirs() : createFile(file)) {
+            if (directory ? !(file.isDirectory() || file.mkdirs()) : !createFile(file)) {
                 throw new FileNotFoundException("Could not create backing test document.");
             }
             Node node = new Node(id, parentDocumentId, displayName, mimeType, file);
@@ -511,10 +511,19 @@ public final class TestDocumentsProvider extends DocumentsProvider {
     private static boolean createFile(File file) throws FileNotFoundException {
         try {
             File parent = file.getParentFile();
-            if (parent != null) parent.mkdirs();
-            return file.createNewFile();
+            if (parent != null && !parent.isDirectory()
+                    && !parent.mkdirs() && !parent.isDirectory()) {
+                throw new IOException("Backing document parent is not a directory: " + parent);
+            }
+            // A provider may retry a create after an interrupted DocumentsContract call.
+            // Treat an already-created regular file as the same successful document creation.
+            return file.isFile() || file.createNewFile();
         } catch (IOException error) {
-            throw new FileNotFoundException(error.getMessage());
+            FileNotFoundException failure =
+                    new FileNotFoundException("Could not create backing test document: "
+                            + error.getMessage());
+            failure.initCause(error);
+            throw failure;
         }
     }
 
