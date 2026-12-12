@@ -15,6 +15,8 @@ The handbook API lives in `rustoria-industry::handbook`:
 - `handbook_recipes(machine)`: recipes listed on that machine's page.
 - `handbook_structure(machine)`: exact multiblock definition, when one exists.
 - `handbook_layer(machine, y)`: complete horizontal grid for one layer, including empty cells and the controller marker.
+- `handbook_layer_facing(machine, y, facing)`: the same exact grid rotated for the selected machine facing.
+- `handbook_build_guide(machine)`: footprint, construction classification, and build notes for every machine. Exact block patterns are shown only when backed by the multiblock validator.
 
 The in-game UI should present these as:
 
@@ -152,6 +154,10 @@ Top layer (Y=2):
 C . C
 . . .
 ```
+
+## Construction guide coverage
+
+Every machine page exposes a typed construction guide. The guide labels layouts as **validated multiblocks**, **single-block machines**, or **assembly footprints**. The footprint is sourced from the machine catalogue. The book must never render an assembly footprint as if it were an exact block recipe when no validated component pattern exists. For validated multiblocks, the layer grid can be rotated to North, East, South, or West without changing the controller position.
 
 ## Machines without a multiblock diagram yet
 
