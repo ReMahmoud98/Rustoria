@@ -33,8 +33,8 @@ pub use machines::{
     generator_definition, machine_definition, machine_recipe, machine_recipes, storage_definition,
     validate_machine_catalogue, GeneratorDefinition, GeneratorOperatingInput, GeneratorSource,
     GeneratorTier, MachineCatalogueIssue, MachineDefinition, MachineIngredient, MachineKind,
-    MachineRecipeDefinition, MachineRole, MachineRuntime, MachineStatus, MachineTickInput,
-    MachineTickReport, StorageDefinition, GENERATOR_DEFINITIONS, MACHINE_DEFINITIONS,
+    MachineRecipeDefinition, MachineRole, MachineRuntime, MachineRuntimeSnapshot, MachineStatus,
+    MachineTickInput, MachineTickReport, StorageDefinition, GENERATOR_DEFINITIONS, MACHINE_DEFINITIONS,
     MACHINE_RECIPES, STORAGE_DEFINITIONS,
 };
 pub use multiblock::{
