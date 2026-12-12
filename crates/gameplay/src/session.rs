@@ -3040,9 +3040,10 @@ mod tests {
             None,
         )
         .unwrap();
-        let world = World::new();
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(ChunkPosition::default()));
 
-        game.tick_in_world_with_content(PlayerInput::default(), 0.25, &world, &content.items);
+        game.advance_projectiles_with_drops(&world, 0.25, &content.items);
 
         assert!(!game.entities().snapshots().any(|entity| entity.id == cow));
         assert!(game
