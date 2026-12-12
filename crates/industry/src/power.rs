@@ -190,6 +190,17 @@ enum SourceKind {
     Battery,
 }
 
+impl SourceKind {
+    /// Prefer live generation over stored energy so batteries remain a reserve
+    /// for deficits instead of cycling while generators have spare capacity.
+    fn dispatch_rank(self) -> u8 {
+        match self {
+            Self::Generator => 0,
+            Self::Battery => 1,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Source {
     id: PowerNodeId,
@@ -644,11 +655,17 @@ impl PowerGrid {
                     continue;
                 }
                 if let Some(path) = reconstruct_path(consumer_id, source.id, &parent_tree) {
-                    candidates.push((path.len(), source.id, path));
+                    candidates.push((source.kind.dispatch_rank(), path.len(), source.id, path));
                 }
             }
-            candidates.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-            for (_, source_id, path) in candidates {
+            // Dispatch all reachable generators before batteries. Within each
+            // source class, retain shortest-path then stable-ID ordering.
+            candidates.sort_by(|a, b| {
+                a.0.cmp(&b.0)
+                    .then_with(|| a.1.cmp(&b.1))
+                    .then_with(|| a.2.cmp(&b.2))
+            });
+            for (_, _, source_id, path) in candidates {
                 if remaining_demand == 0 {
                     break;
                 }
@@ -1161,6 +1178,23 @@ mod tests {
         assert_eq!(report.generator_energy, 89);
         assert_eq!(report.consumer_energy_received, 80);
         assert_eq!(report.wire_energy_lost, 9);
+    }
+
+    #[test]
+    fn generators_dispatch_before_batteries_even_when_battery_id_is_lower() {
+        let mut grid = PowerGrid::new();
+        let battery = grid.add_battery(500, 300, 0, 100, true).unwrap();
+        let generator = grid.add_generator(100).unwrap();
+        let consumer = grid.add_consumer(100, 1).unwrap();
+        grid.connect(battery, consumer, 100, 0).unwrap();
+        grid.connect(generator, consumer, 100, 0).unwrap();
+
+        let report = grid.tick();
+        assert_eq!(report.generator_energy, 100);
+        assert_eq!(report.battery_energy_discharged, 0);
+        assert_eq!(grid.battery_state(battery).unwrap().stored, 300);
+        assert_eq!(grid.delivered_to(consumer), 100);
+        assert!(report.is_energy_balanced());
     }
 
     #[test]
