@@ -469,3 +469,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - The shared Rust program-deletion entry point now drains bounded stale GLES errors before deletion and reports success only when the deletion call leaves a clean GLES error state.
 - The same entry point is used for terrain, dropped-item, and villager programs; JNI and Java signatures remain unchanged.
 - This is source-level error reporting only. Context-bound deletion and actual EGL/device behavior still require Android GLES execution.
+
+
+## Renderer formatting follow-up — 2026-12-12
+
+- Rustfmt corrections for the new shader-contract and outline-edge tests were committed in `4b9c4134cc2207cc301938e5dd59d141d0fd9d19` and `18ef540403c513d6ce666077f6406ded8104b17d` (with the outline assertion formatting in `43f92300bfca66fd3ee973461901a4d556bb39fa`).
+- The preceding CI attempt reported formatting differences in these renderer tests as well as the excluded `crates/industry/src/machines.rs`. The renderer formatting differences have been corrected; the industrial file remains untouched.
+- No successful test or CI result is claimed for these renderer changes yet.
