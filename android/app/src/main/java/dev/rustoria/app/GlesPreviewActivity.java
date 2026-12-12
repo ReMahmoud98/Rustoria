@@ -360,7 +360,7 @@ public final class GlesPreviewActivity extends Activity {
                             return false;
                         }
                         surface.queueEvent(() -> {
-                            if (renderer != null && !renderer.moveInventoryToCrafting(sourceSlot, gridSlot)) {
+                            if (renderer != null && !renderer.applyInventoryDrag(0, sourceSlot, 1, gridSlot)) {
                                 runOnUiThread(() -> Toast.makeText(
                                         GlesPreviewActivity.this,
                                         "Stack could not be moved into crafting",
@@ -496,10 +496,8 @@ public final class GlesPreviewActivity extends Activity {
                         }
                         surface.queueEvent(() -> {
                             if (renderer == null) return;
-                            renderer.clearInventorySelection();
-                            boolean moved = fromCrafting
-                                    ? renderer.moveCraftingToInventory(sourceSlot, slot)
-                                    : renderer.moveInventoryStack(sourceSlot, slot) > 0;
+                            boolean moved = renderer.applyInventoryDrag(
+                                    fromCrafting ? 1 : 0, sourceSlot, 0, slot);
                             if (!moved) {
                                 runOnUiThread(() -> Toast.makeText(
                                         GlesPreviewActivity.this,
@@ -1339,6 +1337,15 @@ public final class GlesPreviewActivity extends Activity {
 
         int inventorySelectionSlot() {
             return terrain == null ? -1 : terrain.inventorySelectionSlot();
+        }
+
+        boolean applyInventoryDrag(
+                int sourceKind, int sourceSlot, int destinationKind, int destinationSlot) {
+            if (terrain == null) return false;
+            boolean applied = terrain.applyInventoryDrag(
+                    sourceKind, sourceSlot, destinationKind, destinationSlot);
+            if (applied) craftingSink.accept(terrain.craftingState());
+            return applied;
         }
 
         boolean tapCraftingSlot(int slot) {
