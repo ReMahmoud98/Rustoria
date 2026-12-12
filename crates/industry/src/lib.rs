@@ -28,8 +28,10 @@ pub use handbook::{
 };
 pub use machines::{
     generator_definition, machine_definition, machine_recipe, machine_recipes, storage_definition,
+    validate_machine_catalogue,
     GeneratorDefinition, GeneratorOperatingInput, GeneratorSource, GeneratorTier,
-    MachineDefinition, MachineIngredient, MachineKind, MachineRecipeDefinition, MachineRole,
+    MachineCatalogueIssue, MachineDefinition, MachineIngredient, MachineKind,
+    MachineRecipeDefinition, MachineRole,
     MachineRuntime, MachineStatus, MachineTickInput, MachineTickReport, StorageDefinition,
     GENERATOR_DEFINITIONS, MACHINE_DEFINITIONS, MACHINE_RECIPES, STORAGE_DEFINITIONS,
 };
