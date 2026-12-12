@@ -333,9 +333,7 @@ pub fn machine_recipe(key: &str) -> Option<&'static MachineRecipeDefinition> {
 /// The returned definitions are static catalogue data, so callers can build
 /// machine selection screens and automation planners without copying recipes
 /// or depending on the order of the global recipe catalogue.
-pub fn machine_recipes(
-    kind: MachineKind,
-) -> impl Iterator<Item = &'static MachineRecipeDefinition> {
+pub fn machine_recipes(kind: MachineKind) -> impl Iterator<Item = &'static MachineRecipeDefinition> {
     MACHINE_RECIPES
         .iter()
         .filter(move |recipe| recipe.machine == kind)
