@@ -36,7 +36,7 @@ public final class WorldCatalogueInstrumentedTest {
     public void setUp() throws Exception {
         context = InstrumentationRegistry.getInstrumentation().getContext();
         treeUri = DocumentsContract.buildTreeDocumentUri(
-                TestDocumentsProvider.AUTHORITY, TestDocumentsProvider.ROOT_ID);
+                TestDocumentsProvider.AUTHORITY, TestDocumentsProvider.ROOT_DOCUMENT_ID);
         Context target = InstrumentationRegistry.getInstrumentation().getTargetContext();
         context.grantUriPermission(
                 target.getPackageName(),
@@ -70,7 +70,7 @@ public final class WorldCatalogueInstrumentedTest {
         new WorldDocumentStorage(context, treeUri, "alpha_world");
 
         Uri root = DocumentsContract.buildDocumentUriUsingTree(
-                treeUri, TestDocumentsProvider.ROOT_ID);
+                treeUri, TestDocumentsProvider.ROOT_DOCUMENT_ID);
         Uri rustoria = findChildDirectory(root, "Rustoria");
         Uri worlds = findChildDirectory(rustoria, "Worlds");
         DocumentsContract.createDocument(
