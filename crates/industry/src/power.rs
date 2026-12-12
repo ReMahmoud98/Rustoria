@@ -8,6 +8,7 @@ pub const MAX_POWER_NODES: usize = 256;
 pub const MAX_POWER_WIRES: usize = 512;
 pub const MAX_WIRE_LOSS_PERMILLE: u16 = 500;
 pub const POWER_TICKS_PER_SECOND: u32 = 20;
+pub const MAX_BATTERY_RESERVE_PERMILLE: u16 = 1_000;
 
 type PowerWireKey = (PowerNodeId, PowerNodeId);
 type PowerNeighbor = (PowerNodeId, PowerWireKey);
@@ -88,12 +89,45 @@ impl PowerTickReport {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct BatteryDispatchPolicy {
+    /// Minimum fraction of capacity that must remain stored, in permille.
+    pub minimum_reserve_permille: u16,
+    pub allow_charging: bool,
+    pub allow_discharging: bool,
+}
+
+impl Default for BatteryDispatchPolicy {
+    fn default() -> Self {
+        Self {
+            minimum_reserve_permille: 0,
+            allow_charging: true,
+            allow_discharging: true,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct BatteryPowerState {
     pub capacity: u64,
     pub stored: u64,
     pub max_charge_per_tick: u32,
     pub max_discharge_per_tick: u32,
     pub discharge_enabled: bool,
+    pub policy: BatteryDispatchPolicy,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct PowerNetworkSummary {
+    /// Generator capacity in components that contain at least one consumer.
+    pub connected_generation_capacity_per_tick: u64,
+    /// Configured demand in all connected components that contain consumers.
+    pub connected_consumer_demand_per_tick: u64,
+    pub battery_stored_energy: u64,
+    pub battery_capacity: u64,
+    pub battery_reserved_energy: u64,
+    pub last_tick_wire_energy_lost: u64,
+    pub last_tick_unmet_consumer_demand: u64,
+    pub brownout: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -105,6 +139,7 @@ pub enum PowerGridError {
     InvalidWire,
     DuplicateWire,
     InvalidBatteryState,
+    InvalidBatteryPolicy,
     WrongNodeKind,
     InvalidSnapshot,
 }
@@ -113,6 +148,7 @@ pub enum PowerGridError {
 pub struct PowerGridSnapshot {
     pub nodes: Vec<PowerNode>,
     pub wires: Vec<PowerWire>,
+    pub battery_policies: Vec<(PowerNodeId, BatteryDispatchPolicy)>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -124,6 +160,8 @@ pub struct PowerGrid {
     last_generated: BTreeMap<PowerNodeId, u64>,
     last_battery_charged: BTreeMap<PowerNodeId, u64>,
     last_battery_discharged: BTreeMap<PowerNodeId, u64>,
+    battery_policies: BTreeMap<PowerNodeId, BatteryDispatchPolicy>,
+    last_tick_report: PowerTickReport,
     // Topology is stable across simulation ticks; rebuild only after graph edits.
     adjacency_cache: Option<PowerAdjacency>,
 }
@@ -291,6 +329,37 @@ impl PowerGrid {
         }
     }
 
+    pub fn set_battery_policy(
+        &mut self,
+        id: PowerNodeId,
+        policy: BatteryDispatchPolicy,
+    ) -> Result<(), PowerGridError> {
+        if policy.minimum_reserve_permille > MAX_BATTERY_RESERVE_PERMILLE {
+            return Err(PowerGridError::InvalidBatteryPolicy);
+        }
+        match self.nodes.get(&id).ok_or(PowerGridError::UnknownNode)? {
+            PowerNodeKind::Battery { .. } => {
+                self.battery_policies.insert(id, policy);
+                Ok(())
+            }
+            _ => Err(PowerGridError::WrongNodeKind),
+        }
+    }
+
+    pub fn battery_policy(
+        &self,
+        id: PowerNodeId,
+    ) -> Result<BatteryDispatchPolicy, PowerGridError> {
+        match self.nodes.get(&id).ok_or(PowerGridError::UnknownNode)? {
+            PowerNodeKind::Battery { .. } => Ok(self
+                .battery_policies
+                .get(&id)
+                .copied()
+                .unwrap_or_default()),
+            _ => Err(PowerGridError::WrongNodeKind),
+        }
+    }
+
     pub fn set_battery_discharge(
         &mut self,
         id: PowerNodeId,
@@ -355,6 +424,11 @@ impl PowerGrid {
                 max_charge_per_tick: *max_charge_per_tick,
                 max_discharge_per_tick: *max_discharge_per_tick,
                 discharge_enabled: *discharge_enabled,
+                policy: self
+                    .battery_policies
+                    .get(&id)
+                    .copied()
+                    .unwrap_or_default(),
             }),
             _ => Err(PowerGridError::WrongNodeKind),
         }
@@ -402,6 +476,11 @@ impl PowerGrid {
                 })
                 .collect(),
             wires: self.wires.values().copied().collect(),
+            battery_policies: self
+                .battery_policies
+                .iter()
+                .map(|(id, policy)| (*id, *policy))
+                .collect(),
         }
     }
 
@@ -428,6 +507,14 @@ impl PowerGrid {
                 return Err(PowerGridError::InvalidSnapshot);
             }
             grid.next_node_id = grid.next_node_id.max(next_id);
+        }
+        for (id, policy) in snapshot.battery_policies {
+            if policy.minimum_reserve_permille > MAX_BATTERY_RESERVE_PERMILLE
+                || !matches!(grid.nodes.get(&id), Some(PowerNodeKind::Battery { .. }))
+                || grid.battery_policies.insert(id, policy).is_some()
+            {
+                return Err(PowerGridError::InvalidSnapshot);
+            }
         }
         for wire in snapshot.wires {
             if wire.a == wire.b
@@ -490,15 +577,28 @@ impl PowerGrid {
                     consumers.push((*priority, *id, u64::from(*demand_per_tick)))
                 }
                 PowerNodeKind::Battery {
+                    capacity,
                     stored,
                     max_discharge_per_tick,
                     discharge_enabled: true,
                     ..
-                } if *stored > 0 && *max_discharge_per_tick > 0 => sources.push(Source {
-                    id: *id,
-                    remaining: (*stored).min(u64::from(*max_discharge_per_tick)),
-                    kind: SourceKind::Battery,
-                }),
+                } if *max_discharge_per_tick > 0 => {
+                    let policy = self
+                        .battery_policies
+                        .get(id)
+                        .copied()
+                        .unwrap_or_default();
+                    let reserve = battery_reserve_energy(*capacity, policy.minimum_reserve_permille);
+                    let available = stored.saturating_sub(reserve);
+                    if available > 0 && policy.allow_discharging {
+                        sources.push(Source {
+                            id: *id,
+                            remaining: available.min(u64::from(*max_discharge_per_tick)),
+                            kind: SourceKind::Battery,
+                        });
+                    }
+                    batteries.push(*id);
+                }
                 PowerNodeKind::Battery { .. } => batteries.push(*id),
                 _ => {}
             }
@@ -597,6 +697,14 @@ impl PowerGrid {
         // Charge storage only from unused generator output; batteries cannot
         // charge one another or create a same-tick storage-cycling loop.
         for battery_id in batteries {
+            let policy = self
+                .battery_policies
+                .get(&battery_id)
+                .copied()
+                .unwrap_or_default();
+            if !policy.allow_charging {
+                continue;
+            }
             let (capacity, stored, max_charge) = match self.nodes.get(&battery_id) {
                 Some(PowerNodeKind::Battery {
                     capacity,
@@ -682,7 +790,85 @@ impl PowerGrid {
         report.generator_energy_curtailed = report
             .generator_capacity_available
             .saturating_sub(report.generator_energy);
+        self.last_tick_report = report;
         report
+    }
+
+    /// Returns a bounded aggregate view without advancing the simulation.
+    /// Generation and demand are counted only in components containing a consumer.
+    pub fn network_summary(&mut self) -> PowerNetworkSummary {
+        if self.adjacency_cache.is_none() {
+            self.adjacency_cache = Some(self.build_adjacency());
+        }
+        let adjacency = self
+            .adjacency_cache
+            .as_ref()
+            .expect("adjacency cache initialized");
+        let mut summary = PowerNetworkSummary {
+            last_tick_wire_energy_lost: self.last_tick_report.wire_energy_lost,
+            last_tick_unmet_consumer_demand: self.last_tick_report.unmet_consumer_demand,
+            brownout: self.last_tick_report.unmet_consumer_demand > 0,
+            ..PowerNetworkSummary::default()
+        };
+        for (id, kind) in &self.nodes {
+            if let PowerNodeKind::Battery { capacity, stored, .. } = kind {
+                let policy = self
+                    .battery_policies
+                    .get(id)
+                    .copied()
+                    .unwrap_or_default();
+                summary.battery_stored_energy =
+                    summary.battery_stored_energy.saturating_add(*stored);
+                summary.battery_capacity = summary.battery_capacity.saturating_add(*capacity);
+                summary.battery_reserved_energy = summary
+                    .battery_reserved_energy
+                    .saturating_add(battery_reserve_energy(
+                        *capacity,
+                        policy.minimum_reserve_permille,
+                    ));
+            }
+        }
+
+        let mut visited = BTreeSet::new();
+        for start in self.nodes.keys().copied() {
+            if !visited.insert(start) {
+                continue;
+            }
+            let mut queue = VecDeque::from([start]);
+            let mut component_generation = 0_u64;
+            let mut component_demand = 0_u64;
+            let mut has_consumer = false;
+            while let Some(id) = queue.pop_front() {
+                match self.nodes.get(&id) {
+                    Some(PowerNodeKind::Generator { max_output_per_tick }) => {
+                        component_generation = component_generation
+                            .saturating_add(u64::from(*max_output_per_tick));
+                    }
+                    Some(PowerNodeKind::Consumer { demand_per_tick, .. }) => {
+                        has_consumer = true;
+                        component_demand = component_demand
+                            .saturating_add(u64::from(*demand_per_tick));
+                    }
+                    _ => {}
+                }
+                if let Some(neighbors) = adjacency.get(&id) {
+                    for (neighbor, _) in neighbors {
+                        if visited.insert(*neighbor) {
+                            queue.push_back(*neighbor);
+                        }
+                    }
+                }
+            }
+            if has_consumer {
+                summary.connected_generation_capacity_per_tick = summary
+                    .connected_generation_capacity_per_tick
+                    .saturating_add(component_generation);
+                summary.connected_consumer_demand_per_tick = summary
+                    .connected_consumer_demand_per_tick
+                    .saturating_add(component_demand);
+            }
+        }
+        summary
     }
 
     fn build_adjacency(&self) -> PowerAdjacency {
@@ -739,6 +925,11 @@ fn reconstruct_path(
     }
     path.reverse();
     Some(path)
+}
+
+fn battery_reserve_energy(capacity: u64, reserve_permille: u16) -> u64 {
+    let scaled = u128::from(capacity) * u128::from(reserve_permille);
+    scaled.div_ceil(1_000).min(u128::from(u64::MAX)) as u64
 }
 
 fn ordered_pair(a: PowerNodeId, b: PowerNodeId) -> (PowerNodeId, PowerNodeId) {
@@ -1001,6 +1192,7 @@ mod tests {
                 max_charge_per_tick: 25,
                 max_discharge_per_tick: 15,
                 discharge_enabled: false,
+                policy: BatteryDispatchPolicy::default(),
             }
         );
         assert_eq!(
@@ -1081,6 +1273,7 @@ mod tests {
                 },
             }],
             wires: Vec::new(),
+            battery_policies: Vec::new(),
         };
         assert!(matches!(
             PowerGrid::from_snapshot(snapshot),
@@ -1097,6 +1290,110 @@ mod tests {
         assert_eq!(report.generator_energy, 0);
         assert_eq!(report.consumer_energy_received, 0);
         assert_eq!(report.unmet_consumer_demand, 50);
+    }
+
+    #[test]
+    fn battery_reserve_policy_preserves_configured_energy_floor() {
+        let mut grid = PowerGrid::new();
+        let battery = grid.add_battery(1_000, 700, 0, 900, true).unwrap();
+        let consumer = grid.add_consumer(600, 1).unwrap();
+        grid.connect(battery, consumer, 1_000, 0).unwrap();
+        grid.set_battery_policy(
+            battery,
+            BatteryDispatchPolicy {
+                minimum_reserve_permille: 250,
+                allow_charging: true,
+                allow_discharging: true,
+            },
+        )
+        .unwrap();
+
+        let report = grid.tick();
+        assert_eq!(report.battery_energy_discharged, 450);
+        assert_eq!(report.consumer_energy_received, 450);
+        assert_eq!(grid.battery_state(battery).unwrap().stored, 250);
+    }
+
+    #[test]
+    fn battery_policy_can_independently_disable_charge_and_discharge() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(100).unwrap();
+        let battery = grid.add_battery(500, 100, 100, 100, true).unwrap();
+        let consumer = grid.add_consumer(100, 1).unwrap();
+        grid.connect(generator, battery, 100, 0).unwrap();
+        grid.connect(battery, consumer, 100, 0).unwrap();
+        grid.set_battery_policy(
+            battery,
+            BatteryDispatchPolicy {
+                minimum_reserve_permille: 100,
+                allow_charging: false,
+                allow_discharging: false,
+            },
+        )
+        .unwrap();
+
+        let report = grid.tick();
+        assert_eq!(report.battery_energy_stored, 0);
+        assert_eq!(report.battery_energy_discharged, 0);
+        assert_eq!(grid.battery_state(battery).unwrap().stored, 100);
+        assert_eq!(
+            grid.set_battery_policy(
+                battery,
+                BatteryDispatchPolicy {
+                    minimum_reserve_permille: 1_001,
+                    ..BatteryDispatchPolicy::default()
+                },
+            ),
+            Err(PowerGridError::InvalidBatteryPolicy)
+        );
+    }
+
+    #[test]
+    fn snapshot_round_trip_preserves_battery_dispatch_policy() {
+        let mut grid = PowerGrid::new();
+        let battery = grid.add_battery(800, 500, 40, 30, true).unwrap();
+        let policy = BatteryDispatchPolicy {
+            minimum_reserve_permille: 125,
+            allow_charging: false,
+            allow_discharging: true,
+        };
+        grid.set_battery_policy(battery, policy).unwrap();
+
+        let restored = PowerGrid::from_snapshot(grid.snapshot()).unwrap();
+        assert_eq!(restored.battery_policy(battery).unwrap(), policy);
+        assert_eq!(restored.snapshot(), grid.snapshot());
+    }
+
+    #[test]
+    fn network_summary_reports_connected_capacity_demand_reserve_and_brownout() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(100).unwrap();
+        let battery = grid.add_battery(1_000, 500, 0, 100, false).unwrap();
+        let consumer = grid.add_consumer(140, 1).unwrap();
+        let disconnected_generator = grid.add_generator(900).unwrap();
+        grid.connect(generator, battery, 100, 0).unwrap();
+        grid.connect(battery, consumer, 100, 0).unwrap();
+        let _ = disconnected_generator;
+
+        grid.set_battery_policy(
+            battery,
+            BatteryDispatchPolicy {
+                minimum_reserve_permille: 200,
+                ..BatteryDispatchPolicy::default()
+            },
+        )
+        .unwrap();
+        let report = grid.tick();
+        assert_eq!(report.unmet_consumer_demand, 40);
+
+        let summary = grid.network_summary();
+        assert_eq!(summary.connected_generation_capacity_per_tick, 100);
+        assert_eq!(summary.connected_consumer_demand_per_tick, 140);
+        assert_eq!(summary.battery_stored_energy, 500);
+        assert_eq!(summary.battery_capacity, 1_000);
+        assert_eq!(summary.battery_reserved_energy, 200);
+        assert_eq!(summary.last_tick_unmet_consumer_demand, 40);
+        assert!(summary.brownout);
     }
 
     #[test]
