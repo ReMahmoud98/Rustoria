@@ -1687,6 +1687,46 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeItemBrows
     }
 }
 
+/// Updates the Rust-owned villager interaction overlay visibility.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeSetVillagerPanelOpen(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+    open: jni::sys::jboolean,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(mut session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    session.set_villager_panel_open(open != 0);
+    1
+}
+
+/// Reads the authoritative Rust-owned villager interaction overlay visibility.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeVillagerPanelIsOpen(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) -> jni::sys::jboolean {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return 0;
+    };
+    let Ok(session) = (unsafe { &*pointer }).lock() else {
+        return 0;
+    };
+    if session.villager_panel_is_open() {
+        1
+    } else {
+        0
+    }
+}
+
 /// Returns one bounded page from the built-in Rust-owned item and recipe browser.
 #[cfg(target_os = "android")]
 #[no_mangle]
