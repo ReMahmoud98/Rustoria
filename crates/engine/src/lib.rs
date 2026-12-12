@@ -1318,6 +1318,22 @@ pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeCancelTou
     }
 }
 
+/// Resets transient overlay and selection state when gameplay is backgrounded.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_NativeTerrainBridge_nativeResetTransientUiState(
+    _env: JNIEnv,
+    _class: JClass,
+    handle: jni::sys::jlong,
+) {
+    let Some(pointer) = native_session_ptr(handle) else {
+        return;
+    };
+    if let Ok(mut session) = (unsafe { &*pointer }).lock() {
+        session.reset_transient_ui_state();
+    }
+}
+
 /// Returns canonical Rust gameplay UI dimensions: hotbar, inventory, crafting slots and columns.
 #[cfg(target_os = "android")]
 #[no_mangle]
