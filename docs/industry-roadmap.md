@@ -22,11 +22,15 @@ This is the working task queue for the industrial simulation. Continue from the 
 - [x] Add player-facing handbook page data for every built-in machine.
 - [x] Derive layer-by-layer construction diagrams from the authoritative multiblock definitions.
 - [x] Add tests that handbook diagrams match every multiblock validation layout.
+- [x] Add reference topics for electrical grids, generator tiers, batteries, conveyors, fluids, and multiblock construction.
+- [x] Add handbook navigation state for search, categories, machine/topic selection, and layer browsing.
+- [x] Add reusable machine/recipe catalogue validation and a passing-catalogue test.
 
 ## Active implementation queue
 
 ### Handbook and player documentation
 - [ ] Add the in-game handbook item and open/close navigation flow.
+- [ ] Connect the handbook navigation state to the actual in-game book screen and player interaction.
 - [ ] Build a handbook screen with category index, page navigation, and machine search.
 - [ ] Render `HandbookCell` grids as construction diagrams with layer selection and facing rotation.
 - [ ] Add recipe ingredient/output panels and cross-links between related machines.
