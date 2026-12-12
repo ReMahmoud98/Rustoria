@@ -347,6 +347,44 @@ pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellCurrentSect
     state.current_section_id() as jint
 }
 
+/// Returns the Rust-owned launcher copy for a section:
+/// navigation label, eyebrow, title, and description.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_dev_rustoria_app_MainActivity_nativeShellSectionDescriptor(
+    mut env: JNIEnv,
+    _class: JClass,
+    section_id: jint,
+) -> jobjectArray {
+    let Some(section) = app_shell::AppSection::from_id(section_id) else {
+        return std::ptr::null_mut();
+    };
+    let descriptor = section.descriptor();
+    let values = [
+        descriptor.navigation_label,
+        descriptor.eyebrow,
+        descriptor.title,
+        descriptor.description,
+    ];
+    let Ok(output) =
+        env.new_object_array(values.len() as jint, "java/lang/String", JObject::null())
+    else {
+        return std::ptr::null_mut();
+    };
+    for (index, value) in values.iter().enumerate() {
+        let Ok(value) = env.new_string(*value) else {
+            return std::ptr::null_mut();
+        };
+        if env
+            .set_object_array_element(&output, index as jint, value)
+            .is_err()
+        {
+            return std::ptr::null_mut();
+        }
+    }
+    output.into_raw()
+}
+
 /// Returns the maximum number of legacy chunk filenames accepted from an Android provider.
 #[cfg(target_os = "android")]
 #[no_mangle]

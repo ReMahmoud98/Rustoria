@@ -17,7 +17,64 @@ pub enum AppSection {
     Engine = 6,
 }
 
+/// Immutable copy of the launcher-facing text for one application section.
+/// Android may render these strings, but the product wording is owned here.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct AppSectionDescriptor {
+    pub navigation_label: &'static str,
+    pub eyebrow: &'static str,
+    pub title: &'static str,
+    pub description: &'static str,
+}
+
 impl AppSection {
+    pub const fn descriptor(self) -> AppSectionDescriptor {
+        match self {
+            Self::Home => AppSectionDescriptor {
+                navigation_label: "Home",
+                eyebrow: "WELCOME",
+                title: "A new world begins here.",
+                description: "Rustoria is an independent voxel sandbox written in Rust. Its built-in world, player, inventory, crafting, and rendering systems are under active development.",
+            },
+            Self::Play => AppSectionDescriptor {
+                navigation_label: "Play Rustoria",
+                eyebrow: "PLAY",
+                title: "Rustoria world",
+                description: "Open the world catalogue to create or resume a saved Rustoria world. World data is stored through Android's document-provider interface.",
+            },
+            Self::Worlds => AppSectionDescriptor {
+                navigation_label: "Worlds",
+                eyebrow: "WORLDS",
+                title: "World catalogue",
+                description: "Create, browse, or resume saved Rustoria worlds.",
+            },
+            Self::Storage => AppSectionDescriptor {
+                navigation_label: "Storage",
+                eyebrow: "STORAGE",
+                title: "Game files and worlds",
+                description: "Choose a shared storage folder. Rustoria prepares Worlds and Backups there.",
+            },
+            Self::Multiplayer => AppSectionDescriptor {
+                navigation_label: "Multiplayer",
+                eyebrow: "MULTIPLAYER",
+                title: "Local network play",
+                description: "LAN discovery, hosting, and joining are not implemented yet. Multiplayer follows world-session and save-lifecycle stabilization.",
+            },
+            Self::Settings => AppSectionDescriptor {
+                navigation_label: "Settings",
+                eyebrow: "SETTINGS",
+                title: "Game preferences",
+                description: "Settings will appear here when each option is connected to a real runtime behavior. No non-functional performance switches are exposed.",
+            },
+            Self::Engine => AppSectionDescriptor {
+                navigation_label: "Engine status",
+                eyebrow: "ENGINE",
+                title: "Native engine",
+                description: "Inspect the native engine connection and open the Rustoria world catalogue.",
+            },
+        }
+    }
+
     pub const fn from_id(id: i32) -> Option<Self> {
         match id {
             0 => Some(Self::Home),
@@ -102,6 +159,26 @@ mod tests {
         assert!(state.drawer_open());
         state.set_drawer_open(false);
         assert!(!state.drawer_open());
+    }
+
+    #[test]
+    fn every_section_exposes_complete_rust_owned_launcher_copy() {
+        for id in 0..=6 {
+            let section = AppSection::from_id(id).unwrap();
+            let descriptor = section.descriptor();
+            assert!(!descriptor.navigation_label.is_empty());
+            assert!(!descriptor.eyebrow.is_empty());
+            assert!(!descriptor.title.is_empty());
+            assert!(!descriptor.description.is_empty());
+        }
+        assert_eq!(
+            AppSection::Worlds.descriptor().navigation_label,
+            "Worlds"
+        );
+        assert_eq!(
+            AppSection::Multiplayer.descriptor().eyebrow,
+            "MULTIPLAYER"
+        );
     }
 
     #[test]

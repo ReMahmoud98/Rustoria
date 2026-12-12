@@ -38,6 +38,7 @@ public final class MainActivity extends Activity {
     private static native int nativeShellNavigate(int sectionId);
     private static native boolean nativeShellSetDrawerOpen(boolean open);
     private static native int nativeShellCurrentSection();
+    private static native String[] nativeShellSectionDescriptor(int sectionId);
     private static native int nativeStorageRoundTrip(WorldDocumentStorage storage);
     private static native int nativeGenerationStorageRoundTrip(WorldDocumentStorage storage);
 
@@ -124,13 +125,13 @@ public final class MainActivity extends Activity {
         drawerPanel.setVisibility(View.GONE);
         drawerPanel.addView(text("RUSTORIA", 20, TEXT, true));
         drawerPanel.addView(text("NAVIGATION", 10, ACCENT, true));
-        addDrawerItem("Home", 0);
-        addDrawerItem("Play Rustoria", 1);
-        addDrawerItem("Worlds", 2);
-        addDrawerItem("Storage", 3);
-        addDrawerItem("Multiplayer", 4);
-        addDrawerItem("Settings", 5);
-        addDrawerItem("Engine status", 6);
+        addDrawerItem(0);
+        addDrawerItem(1);
+        addDrawerItem(2);
+        addDrawerItem(3);
+        addDrawerItem(4);
+        addDrawerItem(5);
+        addDrawerItem(6);
         TextView note = text("Rust world simulation, inventory, crafting, and rendering are connected as an early prototype.", 11, MUTED, false);
         note.setPadding(0, dp(20), 0, 0);
         drawerPanel.addView(note);
@@ -139,7 +140,30 @@ public final class MainActivity extends Activity {
         return root;
     }
 
-    private void addDrawerItem(String label, int sectionId) {
+    private String[] shellSectionDescriptor(int sectionId) {
+        if (engineLoaded) {
+            try {
+                String[] descriptor = nativeShellSectionDescriptor(sectionId);
+                if (descriptor != null && descriptor.length == 4) return descriptor;
+            } catch (LinkageError | RuntimeException ignored) {
+                // Keep the launcher usable if an older native library is installed.
+            }
+        }
+        // Minimal degraded-mode copy only; the native engine owns the normal product copy.
+        switch (sectionId) {
+            case 1: return new String[]{"Play Rustoria", "PLAY", "Rustoria world", "Open the world catalogue."};
+            case 2: return new String[]{"Worlds", "WORLDS", "World catalogue", "Create, browse, or resume saved worlds."};
+            case 3: return new String[]{"Storage", "STORAGE", "Game files and worlds", "Choose the shared storage folder."};
+            case 4: return new String[]{"Multiplayer", "MULTIPLAYER", "Local network play", "Multiplayer is not implemented yet."};
+            case 5: return new String[]{"Settings", "SETTINGS", "Game preferences", "Settings are not connected yet."};
+            case 6: return new String[]{"Engine status", "ENGINE", "Native engine", "Inspect the engine connection."};
+            default: return new String[]{"Home", "WELCOME", "Rustoria", "The Rustoria game launcher."};
+        }
+    }
+
+    private void addDrawerItem(int sectionId) {
+        String[] descriptor = shellSectionDescriptor(sectionId);
+        String label = descriptor[0];
         Button item = new Button(this);
         item.setText(label);
         item.setAllCaps(false);
@@ -180,7 +204,14 @@ public final class MainActivity extends Activity {
         if (sectionId == 3) refreshStorageStatus();
     }
 
+    private void addSectionHeader(LinearLayout page, String[] descriptor) {
+        page.addView(text(descriptor[1], 11, ACCENT, true));
+        page.addView(text(descriptor[2], 25, TEXT, true));
+        addSectionText(page, descriptor[3]);
+    }
+
     private View buildSectionScreen(int sectionId) {
+        String[] descriptor = shellSectionDescriptor(sectionId);
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(BG);
@@ -189,20 +220,17 @@ public final class MainActivity extends Activity {
         page.setPadding(dp(22), dp(24), dp(22), dp(28));
         scroll.addView(page);
         if (sectionId == 1) {
-            page.addView(text("PLAY", 11, ACCENT, true));
-            page.addView(text("Rustoria world", 28, TEXT, true));
-            addSectionText(page, "Rustoria is an independent voxel sandbox. Its Rust world, player simulation, inventory, crafting, and GLES renderer are connected as an early playable prototype.");
-            addSectionText(page, "Open the world catalogue to create or resume a Rustoria world. World data is stored through Android's document-provider interface.");
+            addSectionHeader(page, descriptor);
             Button launch = sectionButton("Open Rustoria worlds", true);
             launch.setOnClickListener(view -> startActivity(new Intent(this, WorldPickerActivity.class)));
             page.addView(launch, sectionButtonParams());
         } else if (sectionId == 2) {
-            page.addView(text("WORLDS", 11, ACCENT, true));
-            page.addView(text("World catalogue", 25, TEXT, true));
-            addSectionText(page, "Create, browse, or resume saved Rustoria worlds. The current renderer and player loop are an early prototype; stability and content coverage are still being expanded.");
+            addSectionHeader(page, descriptor);
+            Button openWorlds = sectionButton("Open world catalogue", true);
+            openWorlds.setOnClickListener(view -> startActivity(new Intent(this, WorldPickerActivity.class)));
+            page.addView(openWorlds, sectionButtonParams());
         } else if (sectionId == 3) {
-            page.addView(text("STORAGE", 11, ACCENT, true));
-            page.addView(text("Game files and worlds", 25, TEXT, true));
+            addSectionHeader(page, descriptor);
             storageStatus = text("Checking shared storage…", 13, MUTED, false);
             storageStatus.setPadding(0, dp(12), 0, dp(12));
             page.addView(storageStatus);
@@ -213,16 +241,12 @@ public final class MainActivity extends Activity {
             test.setOnClickListener(view -> runStorageBridgeTest());
             page.addView(test, sectionButtonParams());
         } else if (sectionId == 4) {
-            page.addView(text("MULTIPLAYER", 11, ACCENT, true));
-            page.addView(text("Local network play", 25, TEXT, true));
-            addSectionText(page, "LAN discovery, hosting, and joining are not implemented yet. Multiplayer follows world-session and save-lifecycle stabilization.");
+            addSectionHeader(page, descriptor);
         } else if (sectionId == 5) {
-            page.addView(text("SETTINGS", 11, ACCENT, true));
-            page.addView(text("Game preferences", 25, TEXT, true));
-            addSectionText(page, "Settings will appear here when each option is connected to a real runtime behavior. No non-functional performance switches are exposed.");
+            addSectionHeader(page, descriptor);
         } else if (sectionId == 6) {
-            page.addView(text("ENGINE", 11, ACCENT, true));
-            page.addView(text(engineLoaded ? "Rust engine connected" : "Engine needs attention", 25, TEXT, true));
+            addSectionHeader(page, descriptor);
+            page.addView(text(engineLoaded ? "Rust engine connected" : "Engine needs attention", 14, engineLoaded ? ACCENT : MUTED, true));
             addSectionText(page, engineStatus);
             Button preview = sectionButton("Open GLES2 engine preview", true);
             preview.setOnClickListener(view -> startActivity(new Intent(this, WorldPickerActivity.class)));
