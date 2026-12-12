@@ -45,6 +45,88 @@ pub enum HandbookError {
     InvalidLayer,
 }
 
+/// Platform-neutral navigation state for the in-game engineering book.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct HandbookState {
+    open: bool,
+    query: String,
+    category: Option<HandbookCategory>,
+    selected_machine: Option<MachineKind>,
+    selected_layer: u8,
+}
+
+impl HandbookState {
+    pub const MAX_QUERY_CHARS: usize = 64;
+
+    pub fn set_open(&mut self, open: bool) {
+        self.open = open;
+    }
+
+    pub const fn is_open(&self) -> bool {
+        self.open
+    }
+
+    pub fn set_query(&mut self, query: &str) {
+        self.query = query.chars().take(Self::MAX_QUERY_CHARS).collect();
+    }
+
+    pub fn set_category(&mut self, category: Option<HandbookCategory>) {
+        self.category = category;
+    }
+
+    pub fn visible_entries(&self) -> Vec<&'static HandbookEntry> {
+        let query = self.query.to_ascii_lowercase();
+        ENTRIES
+            .iter()
+            .filter(|entry| {
+                self.category.is_none_or(|category| entry.category == category)
+                    && (query.is_empty()
+                        || entry.title.to_ascii_lowercase().contains(&query)
+                        || entry.summary.to_ascii_lowercase().contains(&query))
+            })
+            .collect()
+    }
+
+    pub fn select_machine(&mut self, machine: MachineKind) -> bool {
+        if handbook_entry(machine).is_none() {
+            return false;
+        }
+        self.selected_machine = Some(machine);
+        self.selected_layer = 0;
+        true
+    }
+
+    pub fn selected_entry(&self) -> Option<&'static HandbookEntry> {
+        handbook_entry(self.selected_machine?)
+    }
+
+    pub const fn selected_layer(&self) -> u8 {
+        self.selected_layer
+    }
+
+    pub fn set_layer(&mut self, layer: u8) -> Result<(), HandbookError> {
+        let machine = self.selected_machine.ok_or(HandbookError::UnknownMachine)?;
+        let definition = multiblock_definition(machine).ok_or(HandbookError::UnknownMachine)?;
+        if layer >= definition.dimensions[1] {
+            return Err(HandbookError::InvalidLayer);
+        }
+        self.selected_layer = layer;
+        Ok(())
+    }
+
+    pub fn next_layer(&mut self) -> Result<(), HandbookError> {
+        self.set_layer(self.selected_layer.saturating_add(1))
+    }
+
+    pub fn previous_layer(&mut self) -> Result<(), HandbookError> {
+        self.set_layer(self.selected_layer.saturating_sub(1))
+    }
+
+    pub fn close(&mut self) {
+        self.open = false;
+    }
+}
+
 const ENTRIES: [HandbookEntry; 10] = [
     HandbookEntry {
         machine: MachineKind::OreCrusher,
@@ -248,6 +330,30 @@ mod tests {
             upper.iter().filter(|cell| cell.block_key.is_none()).count(),
             5
         );
+    }
+
+    #[test]
+    fn handbook_navigation_filters_pages_and_changes_construction_layers() {
+        let mut state = HandbookState::default();
+        assert!(!state.is_open());
+        state.set_open(true);
+        assert!(state.is_open());
+
+        state.set_category(Some(HandbookCategory::Processing));
+        assert_eq!(state.visible_entries().len(), 5);
+        state.set_query("crusher");
+        assert_eq!(state.visible_entries().len(), 1);
+        assert_eq!(state.visible_entries()[0].machine, MachineKind::OreCrusher);
+
+        assert!(state.select_machine(MachineKind::OreCrusher));
+        assert_eq!(state.selected_entry().unwrap().title, "Ore Crusher");
+        assert_eq!(state.selected_layer(), 0);
+        assert!(state.next_layer().is_ok());
+        assert_eq!(state.selected_layer(), 1);
+        assert_eq!(state.next_layer(), Err(HandbookError::InvalidLayer));
+        assert!(state.previous_layer().is_ok());
+        state.close();
+        assert!(!state.is_open());
     }
 
     #[test]
