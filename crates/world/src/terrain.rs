@@ -1025,7 +1025,7 @@ mod tests {
                         let world_x = chunk_x * CHUNK_WIDTH as i32 + local_x as i32;
                         let world_z = chunk_z * CHUNK_DEPTH as i32 + local_z as i32;
                         let surface = usize::from(current.height_at(world_x, world_z));
-                        for y in 6..=18 {
+                        for y in 6_usize..=18 {
                             if y.saturating_add(4) >= surface
                                 || !current.is_cave_network(world_x, y, world_z, surface)
                                 || !current
