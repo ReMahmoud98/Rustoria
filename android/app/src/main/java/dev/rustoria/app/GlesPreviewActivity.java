@@ -1233,7 +1233,6 @@ public final class GlesPreviewActivity extends Activity {
         private boolean spawnTerrainReady;
         private long simulationAccumulatorNanos;
         private long lastSimulationNanos;
-        private long lastTickNanos;
         private long lastFrameNanos;
         private long frameIntervalNanos = 16_666_667L;
         private long maxFrameIntervalSinceTick = 16_666_667L;
@@ -1842,15 +1841,13 @@ public final class GlesPreviewActivity extends Activity {
                 }
             }
 
-            // Terrain scheduling remains bounded to 30 Hz, while the renderer
-            // follows display vsync. Rust adjusts generation, meshing and upload
-            // budgets from observed frame pacing and CPU-memory pressure.
-            if (now - lastTickNanos >= 33_000_000L) {
-                lastTickNanos = now;
-                int centerChunkX = (int) Math.floor(playerPose[0] / 16.0f);
-                int centerChunkZ = (int) Math.floor(playerPose[2] / 16.0f);
-                int uploadBudget = terrain.tick(centerChunkX, centerChunkZ, maxFrameIntervalSinceTick,
-                        latestVsyncIntervalNanos);
+            // The renderer follows display vsync; Rust owns the 30 Hz
+            // streaming cadence and returns -1 for frames without a world tick.
+            int centerChunkX = (int) Math.floor(playerPose[0] / 16.0f);
+            int centerChunkZ = (int) Math.floor(playerPose[2] / 16.0f);
+            int uploadBudget = terrain.tick(centerChunkX, centerChunkZ,
+                    maxFrameIntervalSinceTick, latestVsyncIntervalNanos, now);
+            if (uploadBudget >= 0) {
                 maxFrameIntervalSinceTick = latestVsyncIntervalNanos;
                 // Process old-world deletions before uploads: a coordinate may
                 // already have been regenerated and uploaded in this same tick.
