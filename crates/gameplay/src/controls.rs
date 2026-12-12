@@ -55,8 +55,8 @@ pub const HUD_LAYOUT_METRICS: [i32; 43] = [
     8,   // item browser search button vertical padding
     8,   // item browser result row padding
     12,  // item browser launcher left margin
-    58, // item browser launcher top margin
-    8,  // inventory/crafting drag activation threshold
+    58,  // item browser launcher top margin
+    8,   // inventory/crafting drag activation threshold
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
