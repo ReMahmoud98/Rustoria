@@ -694,7 +694,7 @@ public final class GlesPreviewActivity extends Activity {
         close.setTextColor(NativeTerrainBridge.HUD_COLOR_ACTION_ACCENT);
         close.setTextSize(NativeTerrainBridge.HUD_TEXT_TITLE_SP);
         close.setPadding(dp(10), dp(4), dp(10), dp(4));
-        close.setOnClickListener(view -> villagerPanel.setVisibility(View.GONE));
+        close.setOnClickListener(view -> target.setVillagerPanelOpen(false));
         heading.addView(close);
         villagerPanel.addView(heading);
 
@@ -745,7 +745,7 @@ public final class GlesPreviewActivity extends Activity {
         villagerPanel.setVisibility(View.GONE);
 
         open.setOnClickListener(view -> {
-            villagerPanel.setVisibility(View.VISIBLE);
+            target.setVillagerPanelOpen(true);
             villagerPanelStatus.setText(NativeTerrainBridge.HUD_STATIC_LABELS[28]);
             surface.queueEvent(() -> publishVillagerState(target.inspectNearestVillager()));
         });
@@ -922,6 +922,7 @@ public final class GlesPreviewActivity extends Activity {
         boolean inventoryOpen = metadata[2] != 0;
         boolean crosshairVisible = metadata[3] != 0;
         boolean hotbarVisible = metadata[4] != 0;
+        boolean villagerPanelOpen = renderer != null && renderer.villagerPanelIsOpen();
         int selectedInventorySlot = renderer == null || !inventoryOpen
                 ? -1 : renderer.inventorySelectionSlot();
         if (!inventoryOpen && renderer != null) renderer.clearInventorySelection();
@@ -941,6 +942,9 @@ public final class GlesPreviewActivity extends Activity {
             hotbarContainer.setVisibility(hotbarVisible ? View.VISIBLE : View.GONE);
             inventoryPanel.setVisibility(inventoryOpen ? View.VISIBLE : View.GONE);
             pausePanel.setVisibility(paused ? View.VISIBLE : View.GONE);
+            if (villagerPanel != null) {
+                villagerPanel.setVisibility(villagerPanelOpen ? View.VISIBLE : View.GONE);
+            }
             crosshair.setVisibility(crosshairVisible ? View.VISIBLE : View.GONE);
         });
     }
@@ -1349,6 +1353,16 @@ public final class GlesPreviewActivity extends Activity {
         boolean itemBrowserIsOpen() {
             NativeTerrainBridge active = terrain;
             return active != null && active.itemBrowserIsOpen();
+        }
+
+        boolean setVillagerPanelOpen(boolean open) {
+            NativeTerrainBridge active = terrain;
+            return active != null && active.setVillagerPanelOpen(open);
+        }
+
+        boolean villagerPanelIsOpen() {
+            NativeTerrainBridge active = terrain;
+            return active != null && active.villagerPanelIsOpen();
         }
 
         String[] itemBrowserPage(String query, int category, int navigation, int pageSize) {
