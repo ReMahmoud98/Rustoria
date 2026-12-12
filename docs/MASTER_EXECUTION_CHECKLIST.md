@@ -2471,3 +2471,15 @@ The active project scope includes every maintained source area in this repositor
 - [x] Corrected the catalogue test fixture to use its `primary:` document ID instead of the DocumentsUI root label ID.
 - [x] Updated the picker integration test to navigate Home → navigation drawer → Storage → Choose storage folder.
 - [ ] The SAF emulator test and final APK verification/upload remain pending until the workflow completes successfully.
+
+
+## Mainline scope correction and industrial snapshot work — 2026-12-12
+
+The earlier checklist entries that protected or excluded industry/energy files are historical notes only. The active project scope includes all maintained Rust, Android, persistence, rendering, gameplay, and industrial sources. Rust owns game rules and simulation; Java/Kotlin remains limited to Android platform lifecycle, native view creation, SAF/EGL integration, and bounded JNI transport.
+
+- [x] Added `IndustrialSimulationSnapshot` as a versioned aggregate of power, fluids, machine state, generator/storage totals, conveyor lanes, poles, pump orders, pending completions/outputs, allocator IDs, tick, and energy totals.
+- [x] Added restore-time cross-reference validation and a round-trip regression preserving pending machine and conveyor outputs.
+- [x] Added a regression rejecting a machine whose saved power-node reference is missing.
+- [ ] Serialize the aggregate snapshot into the committed world generation and restore it when opening a world.
+- [ ] Test interrupted saves and prove pending industrial outputs are neither lost nor duplicated.
+- [ ] Complete the full CI matrix on the current `main` HEAD; previous CI failures in formatting, Clippy, or compilation are not passes.
