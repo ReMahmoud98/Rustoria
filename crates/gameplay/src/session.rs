@@ -1372,14 +1372,7 @@ impl GameSession {
                 ..
             } = impact
             {
-                if spawn_entity_drops(
-                    *target,
-                    *defeated,
-                    items,
-                    &mut next_dropped_items,
-                )
-                .is_err()
-                {
+                if spawn_entity_drops(*target, *defeated, items, &mut next_dropped_items).is_err() {
                     // Do not publish a partial drop batch or commit the lethal hit.
                     return (ProjectileTickReport::default(), Vec::new());
                 }
@@ -3084,13 +3077,7 @@ mod tests {
         for index in 0..crate::dropped_items::MAX_DROPPED_ITEM_STACKS {
             let item = ContentKey::new(format!("rustoria:capacity_test_{index}")).unwrap();
             game.dropped_items
-                .spawn_stack(
-                    item,
-                    1,
-                    1,
-                    [100.0 + index as f32 * 3.0, 2.0, 0.0],
-                    [0.0; 3],
-                )
+                .spawn_stack(item, 1, 1, [100.0 + index as f32 * 3.0, 2.0, 0.0], [0.0; 3])
                 .unwrap();
         }
         game.spawn_projectile(
