@@ -281,12 +281,8 @@ impl GameplayController {
         let mut interaction = None;
 
         if world_input_enabled {
-            self.session.tick_in_world_with_content(
-                mapped.player,
-                delta_seconds,
-                world.world(),
-                items,
-            );
+            self.session
+                .tick_in_world(mapped.player, delta_seconds, world.world());
             let intent = if mine_pressed {
                 InteractionIntent::Mine
             } else if place_pressed {
@@ -381,8 +377,12 @@ impl GameplayController {
         let mut interaction = None;
 
         if world_input_enabled {
-            self.session
-                .tick_in_world(mapped.player, delta_seconds, world.world());
+            self.session.tick_in_world_with_content(
+                mapped.player,
+                delta_seconds,
+                world.world(),
+                items,
+            );
             if content_ready {
                 match self.session.collect_nearby_dropped_items(items, 1.5) {
                     Ok(count) if count > 0 => {
