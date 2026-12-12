@@ -338,7 +338,7 @@ impl FluidNetwork {
             .collect();
 
         for request in requests {
-            let Some(path) = find_path(request.source, request.destination, &adjacency) else {
+            let Some(path) = find_path(request.source, request.destination, adjacency) else {
                 report.blocked_requests = report.blocked_requests.saturating_add(1);
                 continue;
             };
