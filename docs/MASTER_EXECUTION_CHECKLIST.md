@@ -2362,6 +2362,7 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [x] Successful drags clear Rust-owned inventory/crafting selection; failed/invalid drags preserve selection and do not claim success.
 - [x] Added regression coverage for 36th-slot inventory moves, crafting round trips, unsupported endpoints, invalid indices, and selection cleanup.
 - [x] Added a bounded JNI/Java bridge entry point and routed Android drag/drop targets through the single Rust transaction rather than clearing selection and invoking separate operations from Java.
+- [x] Reset inventory/crafting drag alpha feedback during Activity pause so an interrupted drag cannot leave dimmed slot views after resume.
 - Source commits: `acc38f2` (Rust endpoint and transaction), `f3943ec` (JNI entry point), `21db383` (Java bridge), `50c4408` (Android drag/drop integration), `6f53e02` and `1d885a3` (regression assertion hardening).
 - [ ] Run the full Rust and Android CI matrix; this implementation has not yet been validated by CI.
 - [ ] Verify multi-touch cancellation and drag/drop behavior on Android emulator/device, including failed drops and Activity pause during a drag.
