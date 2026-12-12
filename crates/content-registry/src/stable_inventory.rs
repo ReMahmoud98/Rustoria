@@ -542,17 +542,104 @@ mod tests {
                 &content.items,
             )
             .unwrap();
+        inventory
+            .insert_registered_at(
+                STABLE_ITEM_INVENTORY_SLOTS - 1,
+                ContentKey::new("rustoria:apple").unwrap(),
+                2,
+                &content.items,
+            )
+            .unwrap();
         inventory.select_hotbar(3);
 
         let stable = StableItemInventory::from_inventory(&inventory);
         let bytes = stable.encode().unwrap();
         assert_eq!(&bytes[..4], b"RITM");
+        assert_eq!(
+            u16::from_le_bytes([bytes[4], bytes[5]]),
+            STABLE_ITEM_INVENTORY_VERSION
+        );
+        assert_eq!(bytes[6] as usize, STABLE_ITEM_INVENTORY_SLOTS);
         let decoded = StableItemInventory::decode(&bytes, &content.items).unwrap();
         let restored = decoded.to_inventory(&content.items).unwrap();
         assert_eq!(restored, inventory);
         assert_eq!(restored.slot(0).unwrap().item.as_str(), "rustoria:stone");
         assert_eq!(restored.slot(1).unwrap().item.as_str(), "rustoria:stick");
+        assert_eq!(
+            restored
+                .slot(STABLE_ITEM_INVENTORY_SLOTS - 1)
+                .unwrap()
+                .item
+                .as_str(),
+            "rustoria:apple"
+        );
         assert_eq!(restored.selected_hotbar(), 3);
+    }
+
+    #[test]
+    fn legacy_27_slot_item_payload_restores_without_losing_its_original_slots() {
+        let content = crate::BaseGameContent::new();
+        let mut inventory = ContentInventory::new();
+        inventory
+            .insert_registered_at(
+                STABLE_INVENTORY_SLOTS - 1,
+                ContentKey::new("rustoria:iron_pickaxe").unwrap(),
+                1,
+                &content.items,
+            )
+            .unwrap();
+        inventory
+            .set_tool_durability(STABLE_INVENTORY_SLOTS - 1, 73, &content.items)
+            .unwrap();
+        inventory
+            .insert_registered_at(
+                STABLE_ITEM_INVENTORY_SLOTS - 1,
+                ContentKey::new("rustoria:stick").unwrap(),
+                5,
+                &content.items,
+            )
+            .unwrap();
+
+        let stable = StableItemInventory::from_inventory(&inventory);
+        let mut legacy = Vec::new();
+        legacy.extend_from_slice(b"RITM");
+        legacy.extend_from_slice(&LEGACY_STABLE_ITEM_INVENTORY_VERSION.to_le_bytes());
+        legacy.push(STABLE_INVENTORY_SLOTS as u8);
+        legacy.push(stable.selected_hotbar);
+        for stack in stable.slots.iter().take(STABLE_INVENTORY_SLOTS) {
+            match stack {
+                None => legacy.push(0),
+                Some(stack) => {
+                    legacy.push(1);
+                    legacy.extend_from_slice(&stack.count.to_le_bytes());
+                    let key = stack.item.as_str().as_bytes();
+                    legacy.push(key.len() as u8);
+                    legacy.extend_from_slice(key);
+                }
+            }
+        }
+        for durability in stable
+            .tool_durability
+            .iter()
+            .take(STABLE_INVENTORY_SLOTS)
+        {
+            legacy.extend_from_slice(&durability.to_le_bytes());
+        }
+        let checksum = checksum32(&legacy);
+        legacy.extend_from_slice(&checksum.to_le_bytes());
+
+        let decoded = StableItemInventory::decode(&legacy, &content.items).unwrap();
+        let restored = decoded.to_inventory(&content.items).unwrap();
+        assert_eq!(
+            restored.slot(STABLE_INVENTORY_SLOTS - 1).unwrap().item.as_str(),
+            "rustoria:iron_pickaxe"
+        );
+        assert_eq!(
+            restored.tool_durability(STABLE_INVENTORY_SLOTS - 1),
+            Some(73)
+        );
+        assert!(restored.slot(STABLE_INVENTORY_SLOTS).is_none());
+        assert!(restored.slot(STABLE_ITEM_INVENTORY_SLOTS - 1).is_none());
     }
 
     #[test]
