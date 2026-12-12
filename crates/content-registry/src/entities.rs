@@ -414,6 +414,14 @@ pub fn register_base_game_entities(
         if name == "creeper" {
             ai.attack_distance = 0.0;
         }
+        if name == "bat" {
+            ai.natural_spawn_min_light = 0;
+            ai.natural_spawn_max_light = 7;
+        }
+        if name == "squid" {
+            ai.natural_spawn_min_light = 0;
+            ai.natural_spawn_max_light = 15;
+        }
         if let Some((projectile, min_distance, max_distance, speed, cooldown)) = ranged {
             ai.attack_distance = 0.0;
             ai.ranged_projectile = Some(projectile);
@@ -542,6 +550,22 @@ mod tests {
                 && value.movement_speed.is_finite()
                 && registry.ai_definition(key).is_some()
         }));
+    }
+
+    #[test]
+    fn aquatic_and_cave_archetypes_have_environmental_spawn_light_ranges() {
+        let mut registry = EntityRegistry::new();
+        register_base_game_entities(&mut registry).unwrap();
+
+        let bat = registry.ai_definition(&key("bat")).unwrap();
+        assert_eq!(bat.natural_spawn_weight_permille, 100);
+        assert_eq!(bat.natural_spawn_min_light, 0);
+        assert_eq!(bat.natural_spawn_max_light, 7);
+
+        let squid = registry.ai_definition(&key("squid")).unwrap();
+        assert_eq!(squid.natural_spawn_weight_permille, 150);
+        assert_eq!(squid.natural_spawn_min_light, 0);
+        assert_eq!(squid.natural_spawn_max_light, 15);
     }
 
     #[test]

@@ -441,6 +441,13 @@ impl NaturalSpawnCandidate {
     /// sample from the currently loaded world. Unloaded or not-yet-lit chunks
     /// are ineligible instead of being treated as bright or dark by guesswork.
     pub fn refresh_light_from_world(&mut self, world: &World) {
+        self.refresh_light_from_world_at_time(world, true);
+    }
+
+    /// Samples block light always and sky light only during daytime. This keeps
+    /// natural-spawn policy tied to authoritative world channels without
+    /// treating the persisted daytime sky channel as permanent moonlight.
+    pub fn refresh_light_from_world_at_time(&mut self, world: &World, daytime: bool) {
         if !valid_position(self.position) {
             self.light_level = 0;
             self.chunk_loaded = false;
@@ -451,7 +458,7 @@ impl NaturalSpawnCandidate {
         let y = self.position.y.floor() as usize;
         let z = self.position.z.floor() as i32;
         if let Some(sample) = world.light_at_world(x, y, z) {
-            self.light_level = sample.combined();
+            self.light_level = sample.block.max(if daytime { sample.sky } else { 0 });
             self.chunk_loaded = true;
         } else {
             self.light_level = 0;
@@ -1781,6 +1788,31 @@ mod tests {
         candidate.refresh_light_from_world(&world);
         assert_eq!(candidate.light_level, 0);
         assert!(candidate.chunk_loaded);
+    }
+
+    #[test]
+    fn natural_spawn_light_uses_day_sky_and_night_block_channels() {
+        let position = ChunkPosition::default();
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(position));
+        let chunk = world.get_chunk_mut(position).unwrap();
+        let lighting = chunk.lighting_mut();
+        assert!(lighting.sky_mut().fill(15));
+        assert!(lighting.block_mut().set_at(8, 64, 8, 6));
+
+        let mut candidate = NaturalSpawnCandidate {
+            key: ContentKey::new("rustoria:cow").unwrap(),
+            position: Vec3::new(8.5, 64.0, 8.5),
+            light_level: 0,
+            chunk_loaded: false,
+        };
+        candidate.refresh_light_from_world_at_time(&world, true);
+        assert!(candidate.chunk_loaded);
+        assert_eq!(candidate.light_level, 15);
+
+        candidate.refresh_light_from_world_at_time(&world, false);
+        assert!(candidate.chunk_loaded);
+        assert_eq!(candidate.light_level, 6);
     }
 
     #[test]

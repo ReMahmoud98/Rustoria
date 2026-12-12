@@ -1102,12 +1102,12 @@ impl NativeTerrainSession {
         progress_changed
     }
 
-    /// Advances deterministic automatic surface spawning from resident chunks only.
+    /// Advances deterministic surface, cave, and aquatic spawning from resident chunks.
     ///
     /// Candidate discovery is stable across HashMap iteration order, uses the saved
     /// world seed and persisted entity simulation tick, and never requests terrain.
-    /// The current lighting foundation models exposed-sky light only; block light
-    /// from torches and cave propagation remains a separate world-system phase.
+    /// Spawn light comes from the authoritative sky/block channels; sky light is
+    /// suppressed at night while block light remains active.
     fn tick_automatic_natural_spawning(&mut self) -> bool {
         let simulation_tick = self.gameplay.session().entities().simulation_tick();
         if simulation_tick == 0 || simulation_tick % NATURAL_SPAWN_INTERVAL_TICKS != 0 {
@@ -1130,13 +1130,9 @@ impl NativeTerrainSession {
             return false;
         };
         let day_phase = simulation_tick % 24_000;
-        let daylight = if (0..=12_000).contains(&day_phase) {
-            15
-        } else {
-            0
-        };
+        let daytime = (0..=12_000).contains(&day_phase);
         let world = self.runtime.world();
-        let mut candidates = Vec::with_capacity(count);
+        let mut candidates = Vec::with_capacity(count.saturating_mul(3));
 
         for offset in 0..count {
             let chunk = positions[(start + offset) % positions.len()];
@@ -1162,63 +1158,117 @@ impl NativeTerrainSession {
             if surface_y + 3 >= rustoria_world::CHUNK_HEIGHT {
                 continue;
             }
-            let Some(surface) = world.get_block(world_x, surface_y, world_z) else {
-                continue;
-            };
-            if !surface.is_solid() || surface == Block::BEDROCK || surface == Block::WATER {
-                continue;
-            }
-            let spawn_y = surface_y + 1;
-            if !(0..3).all(|height| {
-                world
-                    .get_block(world_x, spawn_y + height, world_z)
-                    .is_some_and(Block::is_air)
-            }) {
-                continue;
-            }
-            // Only exposed-sky columns are considered in this first automatic pass.
-            // This avoids pretending that torch/block-light propagation exists.
-            let sky_exposed = (spawn_y + 3..rustoria_world::CHUNK_HEIGHT).all(|y| {
-                world
-                    .get_block(world_x, y, world_z)
-                    .is_some_and(Block::is_air)
-            });
-            if !sky_exposed {
-                continue;
+            let biome = generator.biome_at(world_x, world_z);
+
+            // Surface animals and monsters use real light at a clear, sky-exposed
+            // column instead of assuming every daytime/nighttime column is eligible.
+            if world
+                .get_block(world_x, surface_y, world_z)
+                .is_some_and(|surface| {
+                    surface.is_solid() && surface != Block::BEDROCK && surface != Block::WATER
+                })
+            {
+                let spawn_y = surface_y + 1;
+                let clear = (0..3).all(|height| {
+                    world
+                        .get_block(world_x, spawn_y + height, world_z)
+                        .is_some_and(Block::is_air)
+                });
+                let sky_exposed = (spawn_y + 3..rustoria_world::CHUNK_HEIGHT).all(|y| {
+                    world
+                        .get_block(world_x, y, world_z)
+                        .is_some_and(Block::is_air)
+                });
+                if clear && sky_exposed {
+                    if let Some(light_level) = sample_natural_spawn_light(
+                        world,
+                        world_x,
+                        spawn_y,
+                        world_z,
+                        daytime,
+                    ) {
+                        let group = if light_level >= 9 {
+                            Some(SpawnGroup::Animal)
+                        } else if light_level <= 7 {
+                            Some(SpawnGroup::Monster)
+                        } else {
+                            None
+                        };
+                        if let Some(group) = group {
+                            if let Some(key) = select_natural_spawn_key(
+                                &self.content,
+                                group,
+                                biome,
+                                light_level,
+                                hash ^ 0x9E37_79B9,
+                            ) {
+                                candidates.push(NaturalSpawnCandidate {
+                                    key,
+                                    position: Vec3::new(
+                                        world_x as f32 + 0.5,
+                                        spawn_y as f32,
+                                        world_z as f32 + 0.5,
+                                    ),
+                                    light_level,
+                                    chunk_loaded: true,
+                                });
+                            }
+                        }
+                    }
+                }
             }
 
-            let biome = generator.biome_at(world_x, world_z);
-            let group = if daylight >= 9 {
-                SpawnGroup::Animal
-            } else {
-                SpawnGroup::Monster
-            };
-            let eligible: Vec<_> = self
-                .content
-                .entities
-                .entities()
-                .filter(|(key, definition)| {
-                    definition.spawn_group == group
-                        && EntityKind::from_content_key(key.as_str()).is_some()
-                        && self.content.entities.ai_definition(key).is_some_and(|ai| {
-                            ai.natural_spawn_weight_permille > 0
-                                && ai.natural_spawn_min_light <= daylight
-                                && ai.natural_spawn_max_light >= daylight
-                        })
-                        && natural_spawn_allowed_in_biome(key.as_str(), biome)
-                })
-                .map(|(key, _)| key.clone())
-                .collect();
-            if eligible.is_empty() {
-                continue;
+            // Bats use naturally dark, enclosed air pockets. The bounded vertical
+            // scan is limited to the generated terrain column and never loads chunks.
+            if let Some((cave_y, light_level)) =
+                find_cave_spawn_candidate(world, world_x, world_z, surface_y, daytime)
+            {
+                if let Some(key) = select_natural_spawn_key(
+                    &self.content,
+                    SpawnGroup::Ambient,
+                    biome,
+                    light_level,
+                    hash ^ 0xB47,
+                ) {
+                    candidates.push(NaturalSpawnCandidate {
+                        key,
+                        position: Vec3::new(
+                            world_x as f32 + 0.5,
+                            cave_y as f32,
+                            world_z as f32 + 0.5,
+                        ),
+                        light_level,
+                        chunk_loaded: true,
+                    });
+                }
             }
-            let selected = natural_spawn_hash(hash ^ 0x9E37_79B9) as usize % eligible.len();
-            candidates.push(NaturalSpawnCandidate {
-                key: eligible[selected].clone(),
-                position: Vec3::new(world_x as f32 + 0.5, spawn_y as f32, world_z as f32 + 0.5),
-                light_level: daylight,
-                chunk_loaded: true,
-            });
+
+            // Aquatic candidates require two consecutive resident water voxels.
+            // This covers surface basins and generated underground aquifers.
+            if let Some(water_y) = find_aquatic_spawn_y(world, world_x, world_z, hash) {
+                if let Some(light_level) =
+                    sample_natural_spawn_light(world, world_x, water_y, world_z, daytime)
+                {
+                    if let Some(key) = select_natural_spawn_key(
+                        &self.content,
+                        SpawnGroup::Water,
+                        biome,
+                        light_level,
+                        hash ^ 0x51_01D,
+                    ) {
+                        candidates.push(NaturalSpawnCandidate {
+                            key,
+                            position: Vec3::new(
+                                world_x as f32 + 0.5,
+                                water_y as f32,
+                                world_z as f32 + 0.5,
+                            ),
+                            light_level,
+                            chunk_loaded: true,
+                        });
+                    }
+                }
+            }
         }
 
         if candidates.is_empty() {
@@ -1234,8 +1284,8 @@ impl NativeTerrainSession {
     /// Attempts a built-in registry-driven natural spawn at a candidate position.
     ///
     /// The native owner verifies that the candidate chunk is currently resident;
-    /// the caller supplies the sampled block-light value from the world lighting
-    /// system. Eligibility, difficulty, distance, density, and weighted selection
+    /// the caller supplies the requested position; light, residency, difficulty,
+    /// distance, density, and weighted selection
     /// are evaluated by the Rust gameplay registry and entity manager.
     pub fn try_spawn_registered_natural_entity(
         &mut self,
@@ -1265,8 +1315,8 @@ impl NativeTerrainSession {
 
     /// Processes a caller-sampled set of natural-spawn candidates against the
     /// authoritative resident world. Candidate chunk flags are never trusted:
-    /// residency is recomputed here, while block-light remains an explicit
-    /// caller sample until the engine lighting system is implemented.
+    /// residency and day/night-adjusted sky/block light are re-sampled from
+    /// the authoritative world; caller-provided hints are never trusted.
     ///
     /// The native owner clamps work to a small per-call budget so candidate
     /// discovery cannot monopolize the Android simulation thread.
@@ -1277,21 +1327,12 @@ impl NativeTerrainSession {
     ) -> Result<NaturalSpawnBatchReport, EntitySpawnError> {
         let budget = attempt_budget.min(MAX_NATURAL_SPAWN_ATTEMPTS_PER_BATCH);
         let world = self.runtime.world();
+        let simulation_tick = self.gameplay.session().entities().simulation_tick();
+        let daytime = (simulation_tick % 24_000) <= 12_000;
         let mut authoritative_candidates = Vec::with_capacity(candidates.len().min(budget));
         for candidate in candidates.iter().take(budget) {
             let mut candidate = candidate.clone();
-            let position = candidate.position;
-            candidate.chunk_loaded = position.x.is_finite()
-                && position.y.is_finite()
-                && position.z.is_finite()
-                && position.y >= 0.0
-                && position.y < rustoria_world::CHUNK_HEIGHT as f32
-                && world
-                    .get_chunk(ChunkPosition::from_block(
-                        position.x.floor() as i32,
-                        position.z.floor() as i32,
-                    ))
-                    .is_some();
+            candidate.refresh_light_from_world_at_time(world, daytime);
             authoritative_candidates.push(candidate);
         }
         let report = self
@@ -2390,6 +2431,98 @@ fn natural_spawn_hash(mut value: u64) -> u64 {
     value ^ (value >> 31)
 }
 
+fn sample_natural_spawn_light(
+    world: &World,
+    x: i32,
+    y: usize,
+    z: i32,
+    daytime: bool,
+) -> Option<u8> {
+    let sample = world.light_at_world(x, y, z)?;
+    Some(sample.block.max(if daytime { sample.sky } else { 0 }))
+}
+
+fn select_natural_spawn_key(
+    content: &BaseGameContent,
+    group: SpawnGroup,
+    biome: TerrainBiome,
+    light_level: u8,
+    hash: u64,
+) -> Option<ContentKey> {
+    let eligible: Vec<_> = content
+        .entities
+        .entities()
+        .filter(|(key, definition)| {
+            definition.spawn_group == group
+                && EntityKind::from_content_key(key.as_str()).is_some()
+                && content.entities.ai_definition(key).is_some_and(|ai| {
+                    ai.natural_spawn_weight_permille > 0
+                        && ai.natural_spawn_min_light <= light_level
+                        && ai.natural_spawn_max_light >= light_level
+                })
+                && natural_spawn_allowed_in_biome(key.as_str(), biome)
+        })
+        .map(|(key, _)| key.clone())
+        .collect();
+    if eligible.is_empty() {
+        return None;
+    }
+    let selected = natural_spawn_hash(hash) as usize % eligible.len();
+    eligible.get(selected).cloned()
+}
+
+fn find_aquatic_spawn_y(world: &World, x: i32, z: i32, hash: u64) -> Option<usize> {
+    let sea_level = usize::from(rustoria_world::SEA_LEVEL);
+    let span = sea_level.saturating_sub(2);
+    if span == 0 {
+        return None;
+    }
+    let start = (hash as usize) % span;
+    (0..span)
+        .map(|offset| 2 + (start + offset) % span)
+        .find(|y| {
+            world.get_block(x, *y, z) == Some(Block::WATER)
+                && world.get_block(x, *y + 1, z) == Some(Block::WATER)
+        })
+}
+
+fn find_cave_spawn_candidate(
+    world: &World,
+    x: i32,
+    z: i32,
+    surface_y: usize,
+    daytime: bool,
+) -> Option<(usize, u8)> {
+    let upper = surface_y.saturating_sub(2).min(rustoria_world::CHUNK_HEIGHT - 3);
+    if upper <= 4 {
+        return None;
+    }
+    for y in (4..upper).rev() {
+        let clear = (0..3).all(|height| {
+            world
+                .get_block(x, y + height, z)
+                .is_some_and(Block::is_air)
+        });
+        if !clear {
+            continue;
+        }
+        let roof_end = (y + 8).min(surface_y);
+        if roof_end < y + 3
+            || !(y + 3..=roof_end)
+                .any(|roof_y| world.get_block(x, roof_y, z).is_some_and(Block::is_solid))
+        {
+            continue;
+        }
+        let Some(light_level) = sample_natural_spawn_light(world, x, y, z, daytime) else {
+            continue;
+        };
+        if light_level <= 7 {
+            return Some((y, light_level));
+        }
+    }
+    None
+}
+
 fn natural_spawn_allowed_in_biome(key: &str, biome: TerrainBiome) -> bool {
     let name = key.rsplit(':').next().unwrap_or(key);
     match name {
@@ -2405,9 +2538,8 @@ fn natural_spawn_allowed_in_biome(key: &str, biome: TerrainBiome) -> bool {
         ),
         "rabbit" => true,
         "cow" | "sheep" | "pig" | "chicken" => biome != TerrainBiome::Desert,
-        "mooshroom" | "squid" | "guardian" | "elder_guardian" | "ghast" | "ender_dragon"
-        | "wither" | "shulker" | "villager" | "iron_golem" | "snow_golem" | "giant"
-        | "magma_cube" => false,
+        "mooshroom" | "guardian" | "elder_guardian" | "ghast" | "ender_dragon" | "wither"
+        | "shulker" | "villager" | "iron_golem" | "snow_golem" | "giant" | "magma_cube" => false,
         _ => true,
     }
 }
@@ -2630,6 +2762,36 @@ mod tests {
             "rustoria:ocelot",
             TerrainBiome::Savanna
         ));
+    }
+
+    #[test]
+    fn aquatic_spawn_height_requires_two_consecutive_water_voxels() {
+        let mut world = World::new();
+        let mut chunk = rustoria_world::Chunk::new(ChunkPosition::default());
+        chunk.set(8, 10, 8, Block::WATER);
+        chunk.set(8, 11, 8, Block::WATER);
+        world.insert_chunk(chunk);
+
+        assert_eq!(find_aquatic_spawn_y(&world, 8, 8, 17), Some(10));
+        world.get_chunk_mut(ChunkPosition::default()).unwrap().set(8, 11, 8, Block::AIR);
+        assert_eq!(find_aquatic_spawn_y(&world, 8, 8, 17), None);
+    }
+
+    #[test]
+    fn cave_spawn_requires_dark_clear_space_with_a_nearby_roof() {
+        let mut world = World::new();
+        world.insert_chunk(rustoria_world::Chunk::new(ChunkPosition::default()));
+        let chunk = world.get_chunk_mut(ChunkPosition::default()).unwrap();
+        chunk.set(8, 5, 8, Block::STONE);
+        chunk.set(8, 9, 8, Block::STONE);
+        let lighting = chunk.lighting_mut();
+        assert!(lighting.sky_mut().fill(0));
+        assert!(lighting.block_mut().fill(0));
+
+        assert_eq!(
+            find_cave_spawn_candidate(&world, 8, 8, 20, true),
+            Some((6, 0))
+        );
     }
 
     #[test]
