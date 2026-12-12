@@ -26,6 +26,27 @@ This is the working task queue for the industrial simulation. Continue from the 
 - [x] Add handbook navigation state for search, categories, machine/topic selection, and layer browsing.
 - [x] Add reusable machine/recipe catalogue validation and a passing-catalogue test.
 
+## Performance and scaling rules
+
+Industrial simulation must remain independent of render-frame frequency. The authoritative fixed-step clock calls one bounded industry tick; rendering reads snapshots and must never advance machines, conveyors, fluids, or power.
+
+Current hard limits are intentionally global safety ceilings, not promises that all limits can be reached simultaneously on low-end devices:
+
+- 64 registered industrial machines.
+- 16 conveyor lanes, with bounded stacks per lane.
+- 128 power poles; the electrical graph is capped at 256 nodes and 512 wires.
+- Fluid networks are capped at 256 tanks, 512 pipes, and 256 transfer requests per tick.
+
+Performance requirements for future expansion:
+
+- Keep topology-derived adjacency data cached between ticks; invalidate only when a node, wire/pipe, enabled state, or flow direction changes.
+- Keep every per-tick work queue and output buffer bounded. Reject or defer excess work instead of allowing unbounded catch-up spikes.
+- Do not rebuild multiblock validation, machine catalogue data, or network topology during ordinary machine operation.
+- Keep industrial work on fixed simulation ticks and spread non-authoritative maintenance, diagnostics, and large rebuilds across bounded work slices.
+- Add chunk/region ownership for industrial instances before raising global machine limits; only active simulation regions should be considered for ticking.
+- Use deterministic ordering when scheduling machines across regions, so pausing or loading a region cannot change recipe or power outcomes.
+- Add stress tests with dense machine clusters, near-limit power/fluid graphs, full conveyor lanes, and repeated topology edits. Record operation counts and allocation-sensitive paths; do not claim FPS improvements without device profiling.
+
 ## Active implementation queue
 
 ### Handbook and player documentation
@@ -59,7 +80,7 @@ This is the working task queue for the industrial simulation. Continue from the 
 - [ ] Add configurable battery charge/discharge policies and reserve thresholds.
 - [ ] Add generator fuel/consumable support through explicit input state, without bypassing environmental generator constraints.
 - [ ] Add power network summaries (connected generation, demand, reserve, losses, and brownout state).
-- [ ] Add deterministic tests for priority changes, reserve behavior, and generator/battery interactions.
+- [ ] Add deterministic tests for priority changes, reserve behavior, and generator/battery interactions.\n- [x] Cache power/fluid network adjacency between fixed ticks and invalidate it only after topology changes.\n- [ ] Add dense-cluster stress tests and per-tick work counters before raising industrial limits.
 
 ### D. Material and fluid logistics
 - [ ] Add item buffer/storage machine definitions and bounded input/output queues.
