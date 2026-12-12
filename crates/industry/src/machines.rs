@@ -459,6 +459,90 @@ pub fn machine_definition(kind: MachineKind) -> &'static MachineDefinition {
         .expect("every built-in machine kind has one definition")
 }
 
+/// Catalogue validation failures suitable for build-time checks and diagnostics.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MachineCatalogueIssue {
+    DuplicateMachineKey(MachineKind),
+    InvalidMachineKey(MachineKind),
+    InvalidFootprint(MachineKind),
+    InvalidProcessorDuration(MachineKind),
+    UnexpectedNonProcessorDuration(MachineKind),
+    DuplicateRecipeKey(&'static str),
+    InvalidRecipeKey(&'static str),
+    InvalidRecipeOutput(&'static str),
+    InvalidRecipeIngredient(&'static str),
+    RecipeAssignedToNonProcessor(&'static str),
+}
+
+/// Checks structural invariants for every built-in machine and recipe.
+pub fn validate_machine_catalogue() -> Vec<MachineCatalogueIssue> {
+    let mut issues = Vec::new();
+    for (index, definition) in MACHINE_DEFINITIONS.iter().enumerate() {
+        if !definition.stable_key.starts_with("rustoria:")
+            || definition.stable_key.len() <= "rustoria:".len()
+        {
+            issues.push(MachineCatalogueIssue::InvalidMachineKey(definition.kind));
+        }
+        if MACHINE_DEFINITIONS[..index]
+            .iter()
+            .any(|previous| previous.stable_key == definition.stable_key)
+        {
+            issues.push(MachineCatalogueIssue::DuplicateMachineKey(definition.kind));
+        }
+        if definition.footprint.iter().any(|dimension| *dimension == 0) {
+            issues.push(MachineCatalogueIssue::InvalidFootprint(definition.kind));
+        }
+        match definition.role {
+            MachineRole::Processor if definition.work_ticks_per_batch == 0 => {
+                issues.push(MachineCatalogueIssue::InvalidProcessorDuration(
+                    definition.kind,
+                ));
+            }
+            MachineRole::Processor => {}
+            _ if definition.work_ticks_per_batch != 0 => {
+                issues.push(MachineCatalogueIssue::UnexpectedNonProcessorDuration(
+                    definition.kind,
+                ));
+            }
+            _ => {}
+        }
+    }
+
+    for (index, recipe) in MACHINE_RECIPES.iter().enumerate() {
+        if !recipe.key.starts_with("rustoria:") || recipe.key.len() <= "rustoria:".len() {
+            issues.push(MachineCatalogueIssue::InvalidRecipeKey(recipe.key));
+        }
+        if MACHINE_RECIPES[..index]
+            .iter()
+            .any(|previous| previous.key == recipe.key)
+        {
+            issues.push(MachineCatalogueIssue::DuplicateRecipeKey(recipe.key));
+        }
+        if !recipe.output_item.starts_with("rustoria:")
+            || recipe.output_item.len() <= "rustoria:".len()
+            || recipe.output_count == 0
+            || recipe.work_ticks == 0
+        {
+            issues.push(MachineCatalogueIssue::InvalidRecipeOutput(recipe.key));
+        }
+        if recipe.ingredients.is_empty()
+            || recipe.ingredients.iter().any(|ingredient| {
+                !ingredient.item_key.starts_with("rustoria:")
+                    || ingredient.item_key.len() <= "rustoria:".len()
+                    || ingredient.count == 0
+            })
+        {
+            issues.push(MachineCatalogueIssue::InvalidRecipeIngredient(recipe.key));
+        }
+        if machine_definition(recipe.machine).role != MachineRole::Processor {
+            issues.push(MachineCatalogueIssue::RecipeAssignedToNonProcessor(
+                recipe.key,
+            ));
+        }
+    }
+    issues
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MachineStatus {
     Idle,
@@ -621,6 +705,11 @@ mod tests {
                 .iter()
                 .all(|other| other.stable_key != definition.stable_key));
         }
+    }
+
+    #[test]
+    fn built_in_machine_catalogue_passes_reusable_validation() {
+        assert!(validate_machine_catalogue().is_empty());
     }
 
     #[test]
