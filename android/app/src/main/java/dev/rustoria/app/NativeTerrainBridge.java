@@ -923,6 +923,14 @@ public final class NativeTerrainBridge implements AutoCloseable {
         return nativeMoveInventoryStack(requireHandle(), from, to);
     }
 
+    /** Applies one Rust-validated drag: kind 0=inventory, kind 1=crafting. */
+    public synchronized boolean applyInventoryDrag(
+            int sourceKind, int sourceSlot, int destinationKind, int destinationSlot) {
+        requireOwnerThread();
+        return nativeApplyInventoryDrag(
+                requireHandle(), sourceKind, sourceSlot, destinationKind, destinationSlot) == 1;
+    }
+
     public synchronized boolean splitInventoryStack(int from, int to, int amount) {
         requireOwnerThread();
         return nativeSplitInventoryStack(requireHandle(), from, to, amount) == 1;
@@ -1098,6 +1106,8 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int nativeReturnAllCrafting(long handle);
     private static native int nativeCraftOne(long handle);
     private static native int nativeMoveInventoryStack(long handle, int from, int to);
+    private static native int nativeApplyInventoryDrag(long handle, int sourceKind, int sourceSlot,
+            int destinationKind, int destinationSlot);
     private static native int nativeSplitInventoryStack(long handle, int from, int to, int amount);
     private static native int nativeSwapInventorySlots(long handle, int first, int second);
     private static native long nativePrepareGameplaySave(long handle);
