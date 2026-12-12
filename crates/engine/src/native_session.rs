@@ -11,7 +11,7 @@ use crate::industry_runtime::{
 };
 use rustoria_content_registry::entities::SpawnGroup;
 use rustoria_content_registry::items::{
-    ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS, CRAFTING_CRAFTING_INVENTORY_SLOTS,
+    ContentInventory, CraftingStack, CRAFTING_GRID_SLOTS, CRAFTING_INVENTORY_SLOTS,
 };
 use rustoria_content_registry::villages::{
     InteractionKind, VillagerAgeGroup, VillagerAppearance, VillagerGender, VillagerStyle,
@@ -1466,7 +1466,7 @@ impl NativeTerrainSession {
             }
             return -1;
         }
-        match self.inventory_selection.tap(slot, INVENTORY_SLOTS) {
+        match self.inventory_selection.tap(slot, CRAFTING_INVENTORY_SLOTS) {
             InventoryTap::Selected(selected) => selected as i32,
             InventoryTap::Activate {
                 source,
@@ -1541,7 +1541,7 @@ impl NativeTerrainSession {
                     if amount == 0 {
                         return None;
                     }
-                    let target = (0..INVENTORY_SLOTS)
+                    let target = (0..CRAFTING_INVENTORY_SLOTS)
                         .find(|slot| *slot != source_slot && inventory.slot(*slot).is_none())?;
                     Some((amount, target))
                 })
