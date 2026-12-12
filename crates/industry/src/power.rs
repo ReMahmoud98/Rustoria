@@ -619,7 +619,7 @@ impl PowerGrid {
             report.active_consumers = report.active_consumers.saturating_add(1);
             let mut remaining_demand = demand;
             let mut consumer_received = 0_u64;
-            let parent_tree = shortest_path_tree(consumer_id, &adjacency);
+            let parent_tree = shortest_path_tree(consumer_id, adjacency);
             let mut candidates = Vec::new();
             for source in &sources {
                 if source_remaining.get(&source.id).copied().unwrap_or(0) == 0 {
@@ -706,7 +706,7 @@ impl PowerGrid {
             if room == 0 {
                 continue;
             }
-            let parent_tree = shortest_path_tree(battery_id, &adjacency);
+            let parent_tree = shortest_path_tree(battery_id, adjacency);
             let mut candidates = Vec::new();
             for source in &sources {
                 if source.kind != SourceKind::Generator {
