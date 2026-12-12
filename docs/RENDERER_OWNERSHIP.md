@@ -1,6 +1,6 @@
 # Rustoria renderer ownership contract
 
-Last reviewed: 2026-12-08
+Last reviewed: 2026-12-12
 
 ## Ownership boundary
 
@@ -453,3 +453,12 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - The new navigation policy tests are committed but have not yet been run in CI.
 - Item-browser overlay visibility is now part of Rust ItemBrowserState. Android open/close controls forward state changes through JNI and render the value read back from the native session; Java does not own a parallel visibility flag.
 - A Rust unit test covers the closed-by-default and open/close transitions.
+
+
+## Shader and target-outline contract hardening — 2026-12-12
+
+- Shader contract validation now requires actual GLSL `attribute` and `uniform` declarations, rather than accepting a symbol that merely appears as a varying or another identifier.
+- Regression coverage rejects attribute/uniform references that are not declared with the required GLSL qualifier.
+- Target-outline geometry regression coverage now checks both endpoints of all twelve edges against the eight block corners, including negative world coordinates.
+- Source changes are committed on `main`; automated validation remains pending. The current aggregate CI run stopped at formatting in the separately maintained industrial machine catalogue, which is explicitly outside this renderer workstream.
+- This source audit does not claim shader compilation on a device, EGL lifecycle acceptance, or physical-device visual validation.
