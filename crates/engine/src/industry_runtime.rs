@@ -155,6 +155,7 @@ pub struct MachinePowerState {
     pub priority: u8,
     pub received_last_tick: u64,
     pub unmet_last_tick: u64,
+    pub is_fully_powered: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -644,6 +645,7 @@ impl IndustrialSimulation {
                     priority,
                     received_last_tick,
                     unmet_last_tick: u64::from(demand_per_tick).saturating_sub(received_last_tick),
+                    is_fully_powered: received_last_tick >= u64::from(demand_per_tick),
                 })
             }
             _ => Err(IndustrialError::MachineHasNoPowerPort),
@@ -1791,6 +1793,7 @@ mod tests {
                 priority: 10,
                 received_last_tick: 12,
                 unmet_last_tick: 0,
+                is_fully_powered: true,
             }
         );
         assert_eq!(
@@ -1800,6 +1803,7 @@ mod tests {
                 priority: 1,
                 received_last_tick: 0,
                 unmet_last_tick: 12,
+                is_fully_powered: false,
             }
         );
     }
