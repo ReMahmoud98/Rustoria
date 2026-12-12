@@ -1,7 +1,7 @@
 # Rustoria mainline execution plan — 2026-12-11
 
 > This is the active implementation queue for `main`. It is a continuation plan, not a claim that the listed work is already implemented.
-> Scope exclusion: do not implement, refactor, validate by changing, or expand the energy/generator/industrial power project. Preserve its files and current CI failures as separately tracked.
+> Scope: the complete repository is in scope, including industry, energy, generators, machines, fluids, conveyors, Android integration, persistence, rendering, and gameplay. Earlier exclusion notes below are historical and superseded.
 
 ## Execution rules
 
@@ -11,7 +11,7 @@
 - No ModLoader, mod API, plug-in host, external mod content, or downloadable mod support.
 - Do not package APKs during implementation batches.
 - Accumulate coherent work before running the comprehensive validation matrix. Record every test actually run and never infer a pass.
-- Do not modify `crates/industry`, `crates/engine/src/industry_runtime.rs`, industrial docs, energy/generator balance, or power-network behavior as part of this plan.
+- Audit and maintain every relevant source area. Modify only where justified; do not mass-edit unrelated files.
 
 ## Current verified baseline and blockers
 
@@ -78,7 +78,7 @@ Acceptance: Android views render the latest Rust session state and never become 
 
 - GitHub Actions run [48976670912](https://github.com/ReMahmoud98/Rustoria/actions/runs/48976670912): Android JVM unit tests and DocumentsProvider instrumentation-source compilation passed; ARMv7 and x86_64 native builds and JNI/ELF export checks passed.
 - The Rust job failed at `cargo fmt --all -- --check` because of formatting differences in `crates/industry/src/fluids.rs`, `handbook.rs`, and `machines.rs`. Workspace check, Clippy, and Rust tests were skipped.
-- The industry/energy files are explicitly outside this workstream and remain untouched. This run is not a successful Rust validation of the renderer, inventory, lighting, or gameplay changes.
+- The industry/energy files are now in scope. This run is not a successful Rust validation of the renderer, inventory, lighting, gameplay, or industrial changes.
 - APK packaging and emulator/device GLES/SAF execution were skipped.
 
 ## Batch 3 — Touch and control policy
@@ -146,7 +146,7 @@ Acceptance: Android views render the latest Rust session state and never become 
 
 ## Current next action
 
-Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 now has Rust-owned item-browser and villager-panel visibility; next audit pause/inventory lifecycle and remaining HUD presentation decisions in the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement tests now use the dedicated non-invalidating `mark_chunk_saved` API, with an added regression for save acknowledgement during an in-flight incremental lighting job. Terrain v9 adds deterministic underground aquifer pockets and explicit v8 metadata/shoreline compatibility checks; built-in water light attenuation has a regression test. The formatting fixes and new tests await a fresh CI result. Do not change the excluded battery/energy code to unblock unrelated CI failures.
+Continue Batch 1 by finishing target-outline policy regression coverage and GLES cleanup review. Batch 2 now has Rust-owned item-browser and villager-panel visibility; next audit pause/inventory lifecycle and remaining HUD presentation decisions in the existing session owner. Then continue Batch 3 touch policy. The lighting save-acknowledgement tests now use the dedicated non-invalidating `mark_chunk_saved` API, with an added regression for save acknowledgement during an in-flight incremental lighting job. Terrain v9 adds deterministic underground aquifer pockets and explicit v8 metadata/shoreline compatibility checks; built-in water light attenuation has a regression test. The formatting fixes and new tests await a fresh CI result. Battery/energy code is in scope; maintain its behavior while resolving shared workspace validation.
 
 
 ## Rust-owned villager overlay visibility — 2026-12-12
@@ -167,7 +167,7 @@ Continue Batch 1 by finishing target-outline policy regression coverage and GLES
 
 - [x] Added `lifecycle_touch_reset_clears_pointer_ownership_and_held_hud_actions` in `crates/engine/src/native_session.rs`.
 - [x] The regression simulates a held movement pointer and held/one-shot HUD actions, calls the same Rust reset path used by Android pause/cancel, and asserts movement plus all latched actions are cleared.
-- [ ] CI run `48973201639` stopped at global `cargo fmt --all -- --check` before workspace check, Clippy, or tests. The only reported formatting difference is in `crates/engine/src/industry_runtime.rs`, introduced by an out-of-scope industry/power change. This plan explicitly excludes that file, so it was not edited. The new test has not yet been executed by CI.
+- [ ] CI run `48973201639` stopped at global `cargo fmt --all -- --check` before workspace check, Clippy, or tests. The only reported formatting difference is in `crates/engine/src/industry_runtime.rs`, introduced by an out-of-scope industry/power change. This plan includes that file; the historical note records the state at that time only. The new test has not yet been executed by CI.
 - [x] Android ABI and JVM jobs in run `48973201639` are tracked separately; check their final conclusions before treating them as validated.
 
 - Follow-up CI run `48973271336` also stopped at formatting, this time in the `crates/engine/src/lib.rs` industry re-export list introduced by intervening mainline power API commits. The import-only rustfmt correction is committed as `919841e903646077691b7aa484e8b21beaebc190`; it changes no power behavior. No workflow run for that exact formatting-only commit was returned at the time of this update, so the lifecycle regression test remains unexecuted in CI. The Android jobs from run `48973271336` were still in progress when checked.
@@ -263,3 +263,15 @@ The previous workstream guard that excluded `crates/industry`, `crates/engine/sr
 - [x] Corrected the catalogue test fixture to use its `primary:` document ID instead of the DocumentsUI root label ID.
 - [x] Updated the picker integration test to navigate Home → navigation drawer → Storage → Choose storage folder.
 - [ ] The SAF emulator test and final APK verification/upload remain pending until the workflow completes successfully.
+
+
+## Industrial aggregate snapshot continuation — 2026-12-12
+
+- [x] Add a versioned aggregate in-memory snapshot covering power-grid nodes/wires/battery policies, fluid tanks/pipes, machine runtime and generator/storage totals, conveyor lanes/stacks, poles, pump orders, queued machine completions, queued conveyor outputs, ID allocators, simulation tick, and lifetime energy totals.
+- [x] Add aggregate restore validation for machine/power-node ownership, duplicate identifiers, conveyor-drive references, power-pole positions, pump/tank references, recipe/output consistency, queued output bounds, and allocator monotonicity.
+- [x] Add a round-trip regression that retains an uncommitted machine completion, conveyor output, pump order, fluid state, pole, and power topology.
+- [ ] Encode the aggregate snapshot into the versioned world-save payload and include it in the committed world manifest generation.
+- [ ] Add crash/interrupted-save recovery tests proving pending outputs cannot be lost or duplicated.
+- [ ] Run full Rust workspace check, Clippy, Rust tests, Android JVM tests, SAF instrumentation, ARMv7/x86_64 native ABI checks, and JNI/ELF verification against the final aggregate snapshot implementation. Do not claim a pass until the exact current HEAD completes.
+
+The aggregate snapshot API is an in-memory engine boundary at this checkpoint; it is not yet wired to persistent world storage. It uses the existing subsystem snapshots and deliberately preserves queued outputs instead of silently draining them during save.
