@@ -129,6 +129,35 @@ mod tests {
     }
 
     #[test]
+    fn outline_emits_all_twelve_edges_at_the_target_block_boundaries() {
+        let outline = build_target_outline(-17, 90, 34).unwrap();
+        let base = [
+            (-17_i32).rem_euclid(16) as u16,
+            90_u16,
+            34_i32.rem_euclid(16) as u16,
+        ];
+
+        for (edge_index, edge) in EDGES.chunks_exact(2).enumerate() {
+            for (endpoint_index, corner_index) in edge.iter().copied().enumerate() {
+                let vertex_index = edge_index * 2 + endpoint_index;
+                let offset = vertex_index * TARGET_OUTLINE_VERTEX_STRIDE;
+                let corner = CORNERS[corner_index];
+                let actual = [
+                    read_u16(&outline.vertices, offset + crate::PACKED_POSITION_OFFSET),
+                    read_u16(&outline.vertices, offset + crate::PACKED_POSITION_OFFSET + 2),
+                    read_u16(&outline.vertices, offset + crate::PACKED_POSITION_OFFSET + 4),
+                ];
+                let expected = [
+                    base[0] + corner[0],
+                    base[1] + corner[1],
+                    base[2] + corner[2],
+                ];
+                assert_eq!(actual, expected, "edge {edge_index}, endpoint {endpoint_index}");
+            }
+        }
+    }
+
+    #[test]
     fn outline_uses_euclidean_chunk_coordinates_for_negative_world_positions() {
         let outline = build_target_outline(-1, 0, -17).unwrap();
         assert_eq!((outline.chunk_x, outline.chunk_z), (-1, -2));
