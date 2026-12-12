@@ -10,8 +10,7 @@ import java.util.HashSet;
 public final class NativeTerrainBridge implements AutoCloseable {
     private long handle;
     private final HashSet<Long> activeSaveTickets = new HashSet<>();
-    private final java.nio.ByteBuffer gameplayState = java.nio.ByteBuffer
-            .allocateDirect((14 + 3 * INVENTORY_SLOTS) * Float.BYTES).order(java.nio.ByteOrder.nativeOrder());
+    private final java.nio.ByteBuffer gameplayState = allocateGameplayState();
 
     static {
         System.loadLibrary("rustoria_engine");
@@ -158,6 +157,12 @@ public final class NativeTerrainBridge implements AutoCloseable {
             throw new IllegalStateException("Rust HUD layout metrics are unavailable");
         }
         return HUD_LAYOUT[index];
+    }
+
+    private static java.nio.ByteBuffer allocateGameplayState() {
+        return java.nio.ByteBuffer
+                .allocateDirect((14 + 3 * INVENTORY_SLOTS) * Float.BYTES)
+                .order(java.nio.ByteOrder.nativeOrder());
     }
 
     private static int requireHudStyleMetric(int index) {
