@@ -82,6 +82,17 @@ pub struct HandbookBuildGuide {
     pub instructions: &'static str,
 }
 
+/// Complete, UI-ready data for one machine page in the engineering book.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct HandbookMachinePage {
+    pub entry: &'static HandbookEntry,
+    pub build: HandbookBuildGuide,
+    pub layer_index: u8,
+    pub layer_count: u8,
+    pub layer_cells: Vec<HandbookCell>,
+    pub recipes: Vec<&'static crate::MachineRecipeDefinition>,
+}
+
 /// Platform-neutral navigation state for the in-game engineering book.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct HandbookState {
@@ -328,6 +339,35 @@ pub fn handbook_entry(machine: MachineKind) -> Option<&'static HandbookEntry> {
     ENTRIES.iter().find(|entry| entry.machine == machine)
 }
 
+/// Assembles all machine-page data needed by a book screen in one call.
+///
+/// Machines without an authoritative multiblock pattern return an empty
+/// diagram and a zero layer count; their footprint and construction notes
+/// remain available through the build guide.
+pub fn handbook_machine_page(
+    machine: MachineKind,
+    layer: u8,
+    facing: crate::HorizontalFacing,
+) -> Result<HandbookMachinePage, HandbookError> {
+    let entry = handbook_entry(machine).ok_or(HandbookError::UnknownMachine)?;
+    let build = handbook_build_guide(machine).ok_or(HandbookError::UnknownMachine)?;
+    let (layer_index, layer_count, layer_cells) =
+        if let Some(definition) = multiblock_definition(machine) {
+            let cells = handbook_layer_facing(machine, layer, facing)?;
+            (layer, definition.dimensions[1], cells)
+        } else {
+            (0, 0, Vec::new())
+        };
+    Ok(HandbookMachinePage {
+        entry,
+        build,
+        layer_index,
+        layer_count,
+        layer_cells,
+        recipes: handbook_recipes(machine),
+    })
+}
+
 /// Returns the construction summary for every catalogue machine.
 ///
 /// A footprint is not presented as an exact block recipe unless the same
@@ -528,6 +568,32 @@ mod tests {
             handbook_layer(MachineKind::WaterWheel, 0),
             Err(HandbookError::UnknownMachine)
         );
+    }
+
+    #[test]
+    fn machine_page_snapshot_contains_recipes_build_and_exact_diagram_data() {
+        let page = handbook_machine_page(
+            MachineKind::OreCrusher,
+            1,
+            crate::HorizontalFacing::North,
+        )
+        .unwrap();
+        assert_eq!(page.entry.title, "Ore Crusher");
+        assert_eq!(page.build.kind, HandbookBuildKind::ValidatedMultiblock);
+        assert_eq!(page.layer_index, 1);
+        assert_eq!(page.layer_count, 2);
+        assert_eq!(page.layer_cells.len(), 9);
+        assert_eq!(page.recipes.len(), 3);
+
+        let pump = handbook_machine_page(
+            MachineKind::WaterPump,
+            0,
+            crate::HorizontalFacing::North,
+        )
+        .unwrap();
+        assert_eq!(pump.layer_count, 0);
+        assert!(pump.layer_cells.is_empty());
+        assert!(pump.recipes.is_empty());
     }
 
     #[test]
