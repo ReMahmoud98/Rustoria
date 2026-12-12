@@ -1353,10 +1353,18 @@ impl GameSession {
         delta_seconds: f32,
         items: &ItemRegistry,
     ) -> (ProjectileTickReport, Vec<ProjectileImpact>) {
-        let player = self.player;
-        let result =
-            self.projectiles
-                .tick_with_player(world, &mut self.entities, player, delta_seconds);
+        // Stage all three owners together. A lethal hit is not consumed unless
+        // every registered drop fits; on capacity exhaustion the original
+        // projectile/entity state remains intact and the hit is retried next tick.
+        let mut next_projectiles = self.projectiles.clone();
+        let mut next_entities = self.entities.clone();
+        let mut next_dropped_items = self.dropped_items.clone();
+        let result = next_projectiles.tick_with_player(
+            world,
+            &mut next_entities,
+            self.player,
+            delta_seconds,
+        );
         for impact in &result.1 {
             if let ProjectileImpact::Entity {
                 target,
@@ -1364,12 +1372,22 @@ impl GameSession {
                 ..
             } = impact
             {
-                let mut next_dropped_items = self.dropped_items.clone();
-                if spawn_entity_drops(*target, *defeated, items, &mut next_dropped_items).is_ok() {
-                    self.dropped_items = next_dropped_items;
+                if spawn_entity_drops(
+                    *target,
+                    *defeated,
+                    items,
+                    &mut next_dropped_items,
+                )
+                .is_err()
+                {
+                    // Do not publish a partial drop batch or commit the lethal hit.
+                    return (ProjectileTickReport::default(), Vec::new());
                 }
             }
         }
+        self.projectiles = next_projectiles;
+        self.entities = next_entities;
+        self.dropped_items = next_dropped_items;
         result
     }
 
@@ -3045,6 +3063,64 @@ mod tests {
 
         game.advance_projectiles_with_drops(&world, 0.25, &content.items);
 
+        assert!(!game.entities().snapshots().any(|entity| entity.id == cow));
+        assert!(game
+            .dropped_items()
+            .snapshots()
+            .any(|stack| stack.item.as_str() == "rustoria:raw_beef"));
+    }
+
+    #[test]
+    fn lethal_projectile_hit_is_deferred_until_all_creature_drops_fit() {
+        let content = rustoria_content_registry::BaseGameContent::new();
+        let mut entity_registry = EntityRegistry::new();
+        rustoria_content_registry::entities::register_base_game_entities(&mut entity_registry)
+            .unwrap();
+        let mut game = session();
+        let cow = game
+            .spawn_entity(EntityKind::Cow, Vec3::new(6.0, 1.0, 2.5))
+            .unwrap();
+        game.entities_mut().damage_entity(cow, 9);
+        for index in 0..crate::dropped_items::MAX_DROPPED_ITEM_STACKS {
+            let item = ContentKey::new(format!("rustoria:capacity_test_{index}")).unwrap();
+            game.dropped_items
+                .spawn_stack(
+                    item,
+                    1,
+                    1,
+                    [100.0 + index as f32 * 3.0, 2.0, 0.0],
+                    [0.0; 3],
+                )
+                .unwrap();
+        }
+        game.spawn_projectile(
+            &entity_registry,
+            &ContentKey::new("rustoria:arrow").unwrap(),
+            Vec3::new(2.5, 1.5, 2.5),
+            Vec3::new(18.0, 0.0, 0.0),
+            None,
+        )
+        .unwrap();
+        let before_projectiles = game.projectile_snapshots();
+        let mut world = World::new();
+        world.insert_chunk(Chunk::new(ChunkPosition::default()));
+
+        let deferred = game.advance_projectiles_with_drops(&world, 0.25, &content.items);
+
+        assert_eq!(deferred.0, ProjectileTickReport::default());
+        assert!(deferred.1.is_empty());
+        assert!(game.entities().snapshots().any(|entity| entity.id == cow));
+        assert_eq!(game.projectile_snapshots(), before_projectiles);
+        assert_eq!(
+            game.dropped_items.len(),
+            crate::dropped_items::MAX_DROPPED_ITEM_STACKS
+        );
+
+        let first_stack = game.dropped_items.snapshots().next().unwrap().id;
+        assert!(game.dropped_items.remove(first_stack));
+        let completed = game.advance_projectiles_with_drops(&world, 0.25, &content.items);
+
+        assert!(completed.0.entity_hits > 0);
         assert!(!game.entities().snapshots().any(|entity| entity.id == cow));
         assert!(game
             .dropped_items()
