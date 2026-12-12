@@ -14,8 +14,7 @@ pub mod units;
 
 pub use conveyor::{
     ConveyorBelt, ConveyorBeltSnapshot, ConveyorError, ConveyorStack, CONVEYOR_END_POSITION,
-    MAX_CONVEYOR_STACKS,
-    MAX_CONVEYOR_STACK_SIZE,
+    MAX_CONVEYOR_STACKS, MAX_CONVEYOR_STACK_SIZE,
 };
 pub use fluids::{
     FluidFlowDirection, FluidKind, FluidNetwork, FluidNetworkError, FluidNetworkSnapshot,
