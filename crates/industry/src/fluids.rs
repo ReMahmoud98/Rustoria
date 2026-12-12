@@ -87,6 +87,8 @@ pub struct FluidNetwork {
     pipes: BTreeMap<(FluidTankId, FluidTankId), FluidPipe>,
     requests: Vec<FluidTransferRequest>,
     next_tank_id: u32,
+    // Pipe topology and valve direction remain stable between fluid ticks.
+    adjacency_cache: Option<FluidAdjacency>,
 }
 
 impl FluidNetwork {
@@ -127,6 +129,7 @@ impl FluidNetwork {
                 max_out_per_tick_mb,
             },
         );
+        self.adjacency_cache = None;
         Ok(id)
     }
 
@@ -159,6 +162,7 @@ impl FluidNetwork {
                 flow_direction: FluidFlowDirection::Bidirectional,
             },
         );
+        self.adjacency_cache = None;
         Ok(())
     }
 
@@ -168,10 +172,14 @@ impl FluidNetwork {
         b: FluidTankId,
         enabled: bool,
     ) -> Result<(), FluidNetworkError> {
-        self.pipes
+        let pipe = self
+            .pipes
             .get_mut(&ordered_pair(a, b))
-            .ok_or(FluidNetworkError::InvalidPipe)?
-            .enabled = enabled;
+            .ok_or(FluidNetworkError::InvalidPipe)?;
+        if pipe.enabled != enabled {
+            pipe.enabled = enabled;
+            self.adjacency_cache = None;
+        }
         Ok(())
     }
 
@@ -183,10 +191,14 @@ impl FluidNetwork {
         b: FluidTankId,
         direction: FluidFlowDirection,
     ) -> Result<(), FluidNetworkError> {
-        self.pipes
+        let pipe = self
+            .pipes
             .get_mut(&ordered_pair(a, b))
-            .ok_or(FluidNetworkError::InvalidPipe)?
-            .flow_direction = direction;
+            .ok_or(FluidNetworkError::InvalidPipe)?;
+        if pipe.flow_direction != direction {
+            pipe.flow_direction = direction;
+            self.adjacency_cache = None;
+        }
         Ok(())
     }
 
@@ -237,7 +249,13 @@ impl FluidNetwork {
                 .then_with(|| a.source.cmp(&b.source))
                 .then_with(|| a.destination.cmp(&b.destination))
         });
-        let adjacency = self.adjacency();
+        if self.adjacency_cache.is_none() {
+            self.adjacency_cache = Some(self.build_adjacency());
+        }
+        let adjacency = self
+            .adjacency_cache
+            .as_ref()
+            .expect("fluid adjacency cache initialized");
         let mut pipe_remaining: BTreeMap<_, _> = self
             .pipes
             .iter()
@@ -327,7 +345,7 @@ impl FluidNetwork {
         report
     }
 
-    fn adjacency(&self) -> FluidAdjacency {
+    fn build_adjacency(&self) -> FluidAdjacency {
         let mut adjacency: BTreeMap<_, Vec<_>> =
             self.tanks.keys().map(|id| (*id, Vec::new())).collect();
         for (key, pipe) in &self.pipes {
