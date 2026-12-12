@@ -191,3 +191,15 @@ Implementation commits: `ae8f0975bbf4566b1f4368a49401093fabf5fd77`, `8713d4aff82
 
 
 - [x] Increased the Rust-owned inventory panel height to fit the fourth 9-slot row, and added a layout regression assertion for the 36-slot presentation.
+
+
+## CI result — current mainline validation — 2026-12-12
+
+- Validated head: `63b9ef58b48ef1810c8825a25b15067e54e0cdec`; workflow `48976670912` completed.
+- [x] Android JVM unit tests and DocumentsProvider instrumentation-source compilation passed.
+- [x] Android ARMv7 and x86_64 native builds passed.
+- [x] ELF and JNI export checks passed for both Android ABIs.
+- [ ] Rust formatting gate failed before workspace check, Clippy, or Rust tests; those stages were skipped.
+- Formatting differences are confined to protected `crates/industry/src/fluids.rs`, `handbook.rs`, and `machines.rs`. This workstream did not modify them.
+- [ ] Re-run Rust workspace check, Clippy, and tests after the industry-file owner resolves formatting.
+- [ ] Physical-device validation of the 36-slot inventory layout and save/reopen remains outstanding.
