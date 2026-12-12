@@ -162,6 +162,19 @@ public final class GlesPreviewActivity extends Activity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
+    private void resetInventoryDragVisuals() {
+        if (inventoryViews != null) {
+            for (TextView view : inventoryViews) {
+                if (view != null) view.setAlpha(1f);
+            }
+        }
+        if (craftingViews != null) {
+            for (TextView view : craftingViews) {
+                if (view != null) view.setAlpha(1f);
+            }
+        }
+    }
+
     private GradientDrawable controlBackground() {
         GradientDrawable background = new GradientDrawable();
         background.setColor(NativeTerrainBridge.HUD_COLOR_CONTROL_FILL);
@@ -1002,6 +1015,7 @@ public final class GlesPreviewActivity extends Activity {
         Choreographer.getInstance().removeFrameCallback(framePump);
         if (itemBrowserPanel != null) itemBrowserPanel.setVisibility(View.GONE);
         if (villagerPanel != null) villagerPanel.setVisibility(View.GONE);
+        resetInventoryDragVisuals();
         if (surface != null) {
             if (renderer != null) {
                 boolean closeRenderer = isFinishing() || isChangingConfigurations();
