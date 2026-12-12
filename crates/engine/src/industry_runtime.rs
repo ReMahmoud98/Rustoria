@@ -288,7 +288,9 @@ impl IndustrialSimulation {
                 generator_tier: GeneratorTier::Basic,
                 generator_input: GeneratorOperatingInput::default(),
                 generator_enabled: true,
-                generator_output_limit_per_tick: generator.max_output_per_tick,
+                generator_output_limit_per_tick: generator_definition(kind)
+                    .map(|generator| generator.max_output_per_tick)
+                    .unwrap_or(0),
                 generator_energy_total: EnergyWattTicks::ZERO,
                 generator_available_energy_total: EnergyWattTicks::ZERO,
                 generator_curtailed_energy_total: EnergyWattTicks::ZERO,
