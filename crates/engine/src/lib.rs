@@ -25,7 +25,8 @@ pub mod world_catalogue;
 pub use industry_runtime::{
     ConveyorLaneId, ConveyorOutput, FluidPumpOrder, GeneratorEnergyTotals, IndustrialEnergyTotals,
     IndustrialError, IndustrialSimulation, IndustrialTickReport, MachineCompletion,
-    MachineInstanceId, MachineWorkOrder, PowerEndpoint, PowerPoleId, StorageEnergyTotals,
+    MachineInstanceId, MachinePowerState, MachineWorkOrder, PowerEndpoint, PowerPoleId,
+    StorageEnergyTotals,
     MAX_CONVEYOR_LANES, MAX_INDUSTRIAL_MACHINES, MAX_PENDING_CONVEYOR_OUTPUTS, MAX_POWER_POLES,
     MAX_WIRE_SPAN_BLOCKS,
 };
