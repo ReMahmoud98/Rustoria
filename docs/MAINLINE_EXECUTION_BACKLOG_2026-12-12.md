@@ -248,3 +248,64 @@ Verified current mainline head: `a5997d1dad5823ab10a4624249ede1425403388e`.
 - The industry power, machine, fluid, and runtime files remain protected and unchanged. They remain in the workspace validation path; no protected check was removed or bypassed.
 
 This follow-up is a verification/documentation update only. It does not claim a new gameplay implementation, APK, emulator run, or device test.
+
+## 10. Scope and execution-pointer correction — 2026-12-12
+
+Audited again against current `main` head `603f7ca506456a7dda248d49d30efeda4cabf28c`.
+
+### Scope precedence
+
+The later "Full-repository scope reaffirmed" and "Mainline scope correction and industrial snapshot work" entries in `docs/MASTER_EXECUTION_CHECKLIST.md` supersede the earlier temporary protected-path note in Section 1 of this backlog. Therefore:
+
+- `crates/industry/**` and `crates/engine/src/industry_runtime.rs` are IN SCOPE for inspection and justified implementation.
+- Do not treat their earlier protected status as an active restriction.
+- Preserve the existing power, machine, fluid, conveyor, multiblock, handbook, and industrial runtime APIs; extend them in place.
+- Keep the full-workspace formatting, Clippy, check, and test gates enabled. Do not exclude the industrial crate or runtime from validation.
+- This correction does not authorize unrelated mass edits or rebuilding existing systems.
+
+### Current head and validation checkpoint
+
+- Current `main` head at this audit: `603f7ca506456a7dda248d49d30efeda4cabf28c`.
+- Workflow [48998507894](https://github.com/ReMahmoud98/Rustoria/actions/runs/48998507894) is attached to that exact head.
+- Observed completed successfully: complete Rust formatting, workspace check, full-workspace Clippy, Rust workspace tests, Android JVM storage tests, DocumentsProvider instrumentation-source compilation, ARMv7 and x86_64 native builds, and JNI/ELF verification.
+- The Android ARMv7 smoke-APK job had completed native builds, APK assembly, and entered the SAF DocumentsProvider integration stage; the overall workflow was still in progress at the time of this update.
+- Do not report the workflow as fully green until its final conclusion is `success`. APK assembly is not equivalent to emulator gameplay/GLES acceptance or physical-device acceptance.
+
+### Newly reconciled industrial state
+
+Already present and to be preserved:
+
+- Deterministic bounded power graph with priorities, wire capacity/loss, batteries, and fixed-tick energy accounting.
+- Built-in generator tiers and source-strength-scaled water-wheel/wind-rotor generation.
+- Machine catalogue, stable machine recipes, fixed-tick work progress, output back-pressure, and machine runtime snapshots.
+- Fluid tanks/pipes with deterministic bounded transfer, direction-aware valves, and fluid snapshots.
+- Conveyor lanes with stable item keys, bounded stacks, fixed-point positions, and conveyor snapshots.
+- Multiblock validation and live-world block lookup adapters.
+- `IndustrialSimulationSnapshot` aggregating power, fluids, machine instances, conveyor lanes, poles, pump orders, pending completions/outputs, allocators, tick, and lifetime energy totals; restore validates cross-system references.
+- Native session capture/restore methods for the aggregate industrial snapshot.
+
+Still incomplete and therefore the immediate industrial priority:
+
+1. Define and implement a bounded, checksummed, versioned binary codec for the aggregate industrial snapshot. Validate all lengths/counts before allocation, reject duplicate IDs and invalid cross-references, and keep deterministic ordering.
+2. Integrate the encoded aggregate into the existing atomic world-generation save transaction. The manifest must authenticate it; a failed/partial write must never publish it independently of the world/player generation.
+3. Restore the aggregate when opening a world. Legacy worlds with no industrial record must initialize an empty industrial simulation; unknown future versions must fail safely without silently discarding or overwriting the saved world.
+4. Ensure industrial mutations advance the authoritative save revision and are included in autosave, pause, and close snapshots.
+5. Add round-trip, corruption, truncation, oversized-count, old-world compatibility, interrupted-publication, and pending-output no-loss/no-duplication tests.
+6. After persistence is safe, wire placed machine blocks, wires, poles, pipes, valves, pumps, and conveyor drives to transactional world edits and real gameplay inventory input/output. Reject phantom/unbuilt instances and stale multiblock registrations.
+7. Complete machine operating controls and Rust-owned machine/energy/fluid/conveyor presentation; Android only renders descriptors and forwards bounded events.
+
+### Updated ordered work queue
+
+- [ ] **A — Finish the tracked-source review.** Use the 205-entry recursive tree inventory (162 files, 43 directories) as the path baseline. The inventory is complete for its audited commit, but the line-by-line review of all production Rust, Android, build, resource, test, and workflow files is not complete. Reconcile new paths at the current head before marking this gate complete.
+- [ ] **B — Industrial persistence vertical slice.** Complete the codec, atomic generation integration, restore path, save-revision tracking, and failure-injection tests described above. This is the next implementation batch; do not add more machine catalogue entries ahead of persistence.
+- [ ] **C — Industrial world/gameplay integration.** Make machine placement/removal, multiblock invalidation, wiring, piping, power poles, pump orders, and conveyor placement transactional against loaded world blocks and the existing Rust inventory.
+- [ ] **D — HUD and player interaction.** Finish the existing Rust-owned inventory/crafting/pause/touch state lifecycle and wire villager/projectile/industrial panels through existing descriptors; do not create parallel UI/gameplay state.
+- [ ] **E — World generation and content.** Extend caves, underground ore distribution, biome transitions, structures, fluids, and built-in content under explicit generation/content schema versions while preserving old worlds.
+- [ ] **F — Entity simulation.** Complete archetype behavior, navigation, combat, drops, spawn fairness, and save/reload integration through the existing registries/managers.
+- [ ] **G — Rendering, materials, and audio.** Complete block-face materials, transparency/water, lighting validation, day/night/weather, bounded particles, and Rust-owned audio event contracts through existing renderer/GPU budgets.
+- [ ] **H — Android product flow.** Finish world create/open/resume/rename/delete/recovery and player-facing entry flow. Keep only Android lifecycle, native view creation, SAF/EGL/audio calls, and bounded JNI transport in Java.
+- [ ] **I — Acceptance.** Run one consolidated CI pass after each coherent implementation batch; then opt-in APK/emulator integration and physical ARMv7 performance/long-session acceptance. Record metrics and never substitute host CI for device acceptance.
+
+### Batch discipline reminder
+
+Work on a coherent vertical slice at a time, inspect all touched files and callers first, and defer the broad test matrix until the batch is implemented. Commit only to `main`; never create or switch to another branch. Record exact commit SHAs and actual CI conclusions after each batch.
