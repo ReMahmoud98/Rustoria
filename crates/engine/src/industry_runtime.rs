@@ -9,10 +9,11 @@ use rustoria_content_registry::ContentKey;
 use rustoria_industry::{
     generator_definition, machine_definition, machine_recipe, machine_recipes, storage_definition,
     validate_machine_multiblock, BatteryPowerState, BlockLookup, BlockPos, ConveyorBelt,
-    ConveyorError, ConveyorStack, ConveyorBeltSnapshot, EnergyWattTicks, FluidKind, FluidNetwork, FluidNetworkError,
-    FluidTankId, FluidTickReport, GeneratorOperatingInput, GeneratorTier, HorizontalFacing,
-    MachineKind, MachineRuntime, MachineRuntimeSnapshot, MachineStatus, MachineTickInput, MultiblockError, PowerGrid, PowerGridSnapshot,
-    PowerGridError, PowerNodeId, PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS, MAX_CONVEYOR_STACK_SIZE, MAX_CONVEYOR_STACK_SIZE,
+    ConveyorBeltSnapshot, ConveyorError, ConveyorStack, EnergyWattTicks, FluidKind, FluidNetwork,
+    FluidNetworkError, FluidTankId, FluidTickReport, GeneratorOperatingInput, GeneratorTier,
+    HorizontalFacing, MachineKind, MachineRuntime, MachineRuntimeSnapshot, MachineStatus,
+    MachineTickInput, MultiblockError, PowerGrid, PowerGridError, PowerGridSnapshot, PowerNodeId,
+    PowerTickReport, WireWorld, MAX_CONVEYOR_STACKS, MAX_CONVEYOR_STACK_SIZE,
 };
 
 pub const MAX_INDUSTRIAL_MACHINES: usize = 64;
