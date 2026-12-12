@@ -336,7 +336,7 @@ impl IndustrialSimulation {
             if v.generator_input.water_flow_permille > 1000
                 || v.generator_input.wind_strength_permille > 1000
                 || v.work_order.is_some_and(|o| {
-                    machine_recipe(o.recipe_key).is_none_or(|r| r.machine != runtime.kind())
+                    machine_recipe(o.recipe_key).map_or(true, |r| r.machine != runtime.kind())
                 })
             {
                 return Err(IndustrialError::InvalidSnapshot);
