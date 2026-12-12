@@ -490,7 +490,8 @@ impl GameplayController {
             self.mining_progress = 0.0;
         }
 
-        let mut item_inventory = [(0, 0); rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS];
+        let mut item_inventory =
+            [(0, 0); rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS];
         let item_inventory_valid = self
             .session
             .content_inventory()
