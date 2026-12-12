@@ -29,11 +29,11 @@ pub use industry_runtime::{
     StorageEnergyTotals, MAX_CONVEYOR_LANES, MAX_INDUSTRIAL_MACHINES, MAX_PENDING_CONVEYOR_OUTPUTS,
     MAX_POWER_POLES, MAX_WIRE_SPAN_BLOCKS,
 };
-pub use native_session::InventoryDragEndpoint;
 pub use mesh_jobs::{MeshBuildInput, MeshBuildResult};
 pub use mesh_worker_pool::{MeshWorkerPool, MAX_MESH_WORKERS, MAX_QUEUED_MESH_JOBS};
 pub use native_session::{
-    NativeGameplayLoadError, NativeGameplaySaveError, NativeGameplaySaveTicket, NativeSaveTicket,
+    InventoryDragEndpoint, NativeGameplayLoadError, NativeGameplaySaveError, NativeGameplaySaveTicket,
+    NativeSaveTicket,
     NativeTerrainSession, MAX_GPU_MESH_BYTES, MAX_GPU_RESIDENT_CHUNKS, MAX_MOBILE_LOADED_CHUNKS,
     MAX_NATURAL_SPAWN_ATTEMPTS_PER_BATCH, MAX_VILLAGER_RENDER_SNAPSHOT_BYTES,
 };
