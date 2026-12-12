@@ -22,9 +22,9 @@ pub use fluids::{
     MAX_FLUID_REQUESTS_PER_TICK, MAX_FLUID_TANKS,
 };
 pub use handbook::{
-    handbook_catalogue_is_complete, handbook_entries, handbook_entry, handbook_layer,
+    handbook_build_guide, handbook_catalogue_is_complete, handbook_entries, handbook_entry,\n    handbook_layer_facing, handbook_layer,
     handbook_recipe, handbook_recipes, handbook_structure, handbook_topic, handbook_topics,
-    HandbookCategory, HandbookCell, HandbookEntry, HandbookError, HandbookState, HandbookTopic,
+    HandbookBuildGuide, HandbookBuildKind, HandbookCategory, HandbookCell, HandbookEntry,\n    HandbookError, HandbookState, HandbookTopic,
     HandbookTopicEntry,
 };
 pub use machines::{
