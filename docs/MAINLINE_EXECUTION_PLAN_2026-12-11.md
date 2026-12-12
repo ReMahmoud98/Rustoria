@@ -210,3 +210,32 @@ Implementation commits: `ae8f0975bbf4566b1f4368a49401093fabf5fd77`, `8713d4aff82
 - Formatting differences are confined to protected `crates/industry/src/fluids.rs`, `handbook.rs`, and `machines.rs`. This workstream did not modify them.
 - [ ] Re-run Rust workspace check, Clippy, and tests after the industry-file owner resolves formatting.
 - [ ] Physical-device validation of the 36-slot inventory layout and save/reopen remains outstanding.
+
+
+## Full-repository implementation scope — 2026-12-12
+
+The previous workstream guard that excluded `crates/industry`, `crates/engine/src/industry_runtime.rs`, industrial docs, energy/generator balance, and power-network behavior is superseded. These systems are now explicitly in scope alongside rendering, gameplay, world generation, Android, and persistence. Historical CI notes remain as historical evidence only; do not treat them as a continuing prohibition. Inspect every tracked project area and preserve existing behavior. "Work on every file" means audit and maintain all relevant files, not make meaningless edits to unrelated files.
+
+### Industrial and energy continuation
+
+- [x] Add deterministic `FluidNetworkSnapshot` capture/restore and reject malformed tank IDs/states and invalid pipe references.
+- [x] Export `FluidNetworkSnapshot` from the industry crate public API.
+- [ ] Connect fluid snapshot data to the authoritative industrial/world save format; define a versioned schema before persistence integration.
+- [ ] Persist and restore machine runtime progress, pending output, generator configuration, battery state/policy, power wires/nodes, fluid network topology/tank contents, conveyor lane stacks/positions, and queued work orders where safe.
+- [ ] Add validation and migration tests for all industrial snapshot types; transient requests must be explicitly replayed or discarded, never silently serialized as authoritative completed work.
+- [ ] Connect world block edits and multiblock validation to machine placement/removal, power pole/wire placement, pipes, pumps, and conveyor routing.
+- [ ] Ensure machine input consumption/output insertion is one atomic gameplay inventory transaction and output is not duplicated on save/reopen.
+- [ ] Finish generator environmental sampling from world wind/water systems, machine power dispatch, battery charge/discharge policy, fluid pump orders, and conveyor transfer handoff.
+- [ ] Complete machine interaction UI, engineering handbook, energy/fluid meters, and Rust-owned UI state.
+- [ ] Review every industrial module: `fluids.rs`, `handbook.rs`, `machines.rs`, `power.rs`, `conveyor.rs`, `multiblock.rs`, `units.rs`, `industry_runtime.rs`, and crate exports.
+
+### CI checkpoint — 2026-12-12
+
+- Run `48994231760`: Rust formatting, workspace check, Clippy, and all Rust tests passed; Android JVM tests and instrumentation-source compilation passed; ARMv7/x86_64 native builds and JNI/ELF checks passed; debug APK and androidTest APK assembly completed.
+- SAF DocumentsProvider emulator tests failed. Four catalogue cases used the picker root identifier where the test fixture's actual document identifier (`primary:`) was required. The UI test also looked for "Choose storage folder" on Home, while the current app exposes it under the Storage drawer section.
+- [x] Corrected the fixture tree/document URI to use `ROOT_DOCUMENT_ID`.
+- [x] Updated the SAF picker test to navigate through the current navigation drawer to Storage before invoking the system picker.
+- [ ] Re-run the SAF suite and confirm APK verification/signature and artifact upload.
+- [ ] Do not claim this CI run as a full pass; the emulator SAF tests failed and APK verification/upload did not run.
+- New fluid snapshot commits: `acb69872f4d79b63673a55daaaae612571864161`, `746ec719e2662f16618e72caf69809f65c511b68`.
+- SAF test repair commits: `7ccddb854b854c1b70c3060826493443463ab0f6`, `63c4bcfb7115bb6e9b66f4c5585efe9fa0be9dbb`.
