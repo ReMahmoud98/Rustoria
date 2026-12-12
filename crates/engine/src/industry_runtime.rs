@@ -156,6 +156,9 @@ pub struct MachinePowerState {
     pub received_last_tick: u64,
     pub unmet_last_tick: u64,
     pub is_fully_powered: bool,
+    /// Delivered share of configured demand, from 0 to 1000 permille.
+    /// A zero-demand consumer is considered fully supplied.
+    pub power_ratio_permille: u16,
 }
 
 #[derive(Clone, Debug)]
@@ -646,6 +649,12 @@ impl IndustrialSimulation {
                     received_last_tick,
                     unmet_last_tick: u64::from(demand_per_tick).saturating_sub(received_last_tick),
                     is_fully_powered: received_last_tick >= u64::from(demand_per_tick),
+                    power_ratio_permille: if demand_per_tick == 0 {
+                        1_000
+                    } else {
+                        ((received_last_tick.min(u64::from(demand_per_tick)) * 1_000)
+                            / u64::from(demand_per_tick)) as u16
+                    },
                 })
             }
             _ => Err(IndustrialError::MachineHasNoPowerPort),
@@ -1794,6 +1803,7 @@ mod tests {
                 received_last_tick: 12,
                 unmet_last_tick: 0,
                 is_fully_powered: true,
+                power_ratio_permille: 1_000,
             }
         );
         assert_eq!(
@@ -1804,6 +1814,7 @@ mod tests {
                 received_last_tick: 0,
                 unmet_last_tick: 12,
                 is_fully_powered: false,
+                power_ratio_permille: 0,
             }
         );
 
@@ -1818,6 +1829,7 @@ mod tests {
                 received_last_tick: 6,
                 unmet_last_tick: 6,
                 is_fully_powered: false,
+                power_ratio_permille: 500,
             }
         );
     }
