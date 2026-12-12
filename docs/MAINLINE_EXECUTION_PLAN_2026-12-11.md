@@ -188,3 +188,6 @@ Continue Batch 1 by finishing target-outline policy regression coverage and GLES
 - Scope guard: no files in the industry/energy workstream were modified.
 
 Implementation commits: `ae8f0975bbf4566b1f4368a49401093fabf5fd77`, `8713d4aff8296aebab2f1aa9e234d3606572151f`, `0bb4ec2288b1726bbf2bf5e8aeb5cb47c9c52b5d`, `202bf021f8b65a411a27ce017d17e14943729cd5`, `450780a770dd8c0c3e972c3a3ac41773f360eb8b`, `e0a27450470e3acf3c0d3b7cd2c42dfba2404ed6`, `30a822e015aaf66c2125e504891d353b483d3bed`, `2b05475c0ae52522a6e7e2d8d52bd2526b396974`, `a27a1e1e4d51f84c9b4b69b67959113b8b8efc80`, `69740a55433e9f184330d98d33fa9369bab6aa10`, `58aba6494707748a36d9fc1a4f66774c3f377fad`, `ea55c693c7f238ac7cf4043a3a30150f35e0def9`, `07821f3fa2551e2a1e8d154b6ce1af373623fba1`, `55641bda537b199c379ac00ee7d6dfa52241a049`, `56950b12279a43fe458d6afa23c1cccd942c6baf`, `d60cbfb82df67897489a9a8c3e0d338ce0429ea3`, `3109c356885803723056428b8825f07bae5af3ab`, `ec7bf4ffcca4c7f9a18474bb376a7f7e1be45a00`.
+
+
+- [x] Increased the Rust-owned inventory panel height to fit the fourth 9-slot row, and added a layout regression assertion for the 36-slot presentation.
