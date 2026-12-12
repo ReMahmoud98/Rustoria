@@ -6,7 +6,7 @@
 
 use crate::{
     machine_definition, machine_recipe, machine_recipes, multiblock_definition,
-    MachineKind, MachineRole, MultiblockDefinition, MultiblockPart, MACHINE_DEFINITIONS,
+    MachineKind, MachineRole, MultiblockDefinition, MACHINE_DEFINITIONS,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -205,9 +205,13 @@ pub fn handbook_catalogue_is_complete() -> bool {
     }
     ENTRIES.iter().all(|entry| {
         let definition = machine_definition(entry.machine);
-        definition.role != MachineRole::Processor
-            || entry.category == HandbookCategory::Processing
-            || entry.machine == MachineKind::WaterPump
+        match definition.role {
+            MachineRole::Processor => entry.category == HandbookCategory::Processing,
+            MachineRole::Generator => entry.category == HandbookCategory::PowerGeneration,
+            MachineRole::Storage => entry.category == HandbookCategory::PowerStorage,
+            MachineRole::FluidHandling => entry.category == HandbookCategory::FluidHandling,
+            MachineRole::Transport => entry.category == HandbookCategory::Logistics,
+        }
     }) && MACHINE_DEFINITIONS.iter().all(|definition| {
         ENTRIES.iter().filter(|entry| entry.machine == definition.kind).count() == 1
     })
