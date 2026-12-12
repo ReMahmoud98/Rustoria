@@ -2501,10 +2501,18 @@ mod tests {
     #[test]
     fn aggregate_snapshot_rejects_missing_machine_power_node() {
         let mut simulation = IndustrialSimulation::new();
-        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
-        simulation.set_generator_operating_input(wheel, GeneratorOperatingInput {
-            water_flow_permille: 1_000, wind_strength_permille: 0,
-        }).unwrap();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+        simulation
+            .set_generator_operating_input(
+                wheel,
+                GeneratorOperatingInput {
+                    water_flow_permille: 1_000,
+                    wind_strength_permille: 0,
+                },
+            )
+            .unwrap();
         let mut snapshot = simulation.snapshot();
         snapshot.machines[0].power_node = None;
         assert_eq!(
@@ -2512,5 +2520,4 @@ mod tests {
             IndustrialError::InvalidSnapshot,
         );
     }
-
 }
