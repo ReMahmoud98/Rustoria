@@ -34,13 +34,13 @@ impl AppSection {
                 navigation_label: "Home",
                 eyebrow: "WELCOME",
                 title: "A new world begins here.",
-                description: "Rustoria is an independent voxel sandbox written in Rust. Its built-in world, player, inventory, crafting, and rendering systems are under active development.",
+                description: "A Rust-built voxel sandbox with integrated world and gameplay systems.",
             },
             Self::Play => AppSectionDescriptor {
                 navigation_label: "Play Rustoria",
                 eyebrow: "PLAY",
                 title: "Rustoria world",
-                description: "Open the world catalogue to create or resume a saved Rustoria world. World data is stored through Android's document-provider interface.",
+                description: "Create or resume a saved world using Android document storage.",
             },
             Self::Worlds => AppSectionDescriptor {
                 navigation_label: "Worlds",
@@ -52,25 +52,25 @@ impl AppSection {
                 navigation_label: "Storage",
                 eyebrow: "STORAGE",
                 title: "Game files and worlds",
-                description: "Choose a shared storage folder. Rustoria prepares Worlds and Backups there.",
+                description: "Choose shared storage. Rustoria prepares Worlds and Backups.",
             },
             Self::Multiplayer => AppSectionDescriptor {
                 navigation_label: "Multiplayer",
                 eyebrow: "MULTIPLAYER",
                 title: "Local network play",
-                description: "LAN discovery, hosting, and joining are not implemented yet. Multiplayer follows world-session and save-lifecycle stabilization.",
+                description: "LAN discovery, hosting, and joining are not implemented yet.",
             },
             Self::Settings => AppSectionDescriptor {
                 navigation_label: "Settings",
                 eyebrow: "SETTINGS",
                 title: "Game preferences",
-                description: "Settings will appear here when each option is connected to a real runtime behavior. No non-functional performance switches are exposed.",
+                description: "Settings appear when each option has a real runtime behavior.",
             },
             Self::Engine => AppSectionDescriptor {
                 navigation_label: "Engine status",
                 eyebrow: "ENGINE",
                 title: "Native engine",
-                description: "Inspect the native engine connection and open the Rustoria world catalogue.",
+                description: "Inspect the native engine connection and open the world catalogue.",
             },
         }
     }
@@ -171,14 +171,8 @@ mod tests {
             assert!(!descriptor.title.is_empty());
             assert!(!descriptor.description.is_empty());
         }
-        assert_eq!(
-            AppSection::Worlds.descriptor().navigation_label,
-            "Worlds"
-        );
-        assert_eq!(
-            AppSection::Multiplayer.descriptor().eyebrow,
-            "MULTIPLAYER"
-        );
+        assert_eq!(AppSection::Worlds.descriptor().navigation_label, "Worlds");
+        assert_eq!(AppSection::Multiplayer.descriptor().eyebrow, "MULTIPLAYER");
     }
 
     #[test]
