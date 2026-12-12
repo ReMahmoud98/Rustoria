@@ -219,6 +219,11 @@ public final class NativeTerrainBridge implements AutoCloseable {
         if (handle != 0L) nativeCancelTouchGesture(handle);
     }
 
+    synchronized void resetTransientUiState() {
+        requireOwnerThread();
+        if (handle != 0L) nativeResetTransientUiState(handle);
+    }
+
     /** Updates the reusable view-projection array using Rust camera math. */
 
     static boolean updateCameraMatrix(float[] pose, int width, int height, float[] output) {
@@ -992,6 +997,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native float[] nativeTouchEvent(long handle, int action, int actionPointerId,
             int viewWidthPx, float density, java.nio.ByteBuffer pointerBuffer, int pointerCount);
     private static native void nativeCancelTouchGesture(long handle);
+    private static native void nativeResetTransientUiState(long handle);
     private static native boolean nativeCanReserveGpuUpload(long handle, int x, int z, int bytes);
     private static native boolean nativeReserveGpuAuxiliaryBytes(long handle, int bytes);
     private static native boolean nativeReleaseGpuAuxiliaryBytes(long handle, int bytes);
