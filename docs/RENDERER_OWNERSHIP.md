@@ -462,3 +462,10 @@ That run did not package an APK, execute emulator instrumentation, or validate a
 - Target-outline geometry regression coverage now checks both endpoints of all twelve edges against the eight block corners, including negative world coordinates.
 - Source changes are committed on `main`; automated validation remains pending. The current aggregate CI run stopped at formatting in the separately maintained industrial machine catalogue, which is explicitly outside this renderer workstream.
 - This source audit does not claim shader compilation on a device, EGL lifecycle acceptance, or physical-device visual validation.
+
+
+## GLES program deletion acknowledgement — 2026-12-12
+
+- The shared Rust program-deletion entry point now drains bounded stale GLES errors before deletion and reports success only when the deletion call leaves a clean GLES error state.
+- The same entry point is used for terrain, dropped-item, and villager programs; JNI and Java signatures remain unchanged.
+- This is source-level error reporting only. Context-bound deletion and actual EGL/device behavior still require Android GLES execution.
