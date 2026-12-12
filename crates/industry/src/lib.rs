@@ -21,7 +21,7 @@ pub use fluids::{
     MAX_FLUID_REQUESTS_PER_TICK, MAX_FLUID_TANKS,
 };
 pub use machines::{
-    generator_definition, machine_definition, machine_recipe, storage_definition,
+    generator_definition, machine_definition, machine_recipe, machine_recipes, storage_definition,
     GeneratorDefinition, GeneratorOperatingInput, GeneratorSource, GeneratorTier,
     MachineDefinition, MachineIngredient, MachineKind, MachineRecipeDefinition, MachineRole,
     MachineRuntime, MachineStatus, MachineTickInput, MachineTickReport, StorageDefinition,
