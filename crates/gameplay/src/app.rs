@@ -61,11 +61,11 @@ pub struct GameFrameReport {
     pub selected_hotbar: usize,
     pub inventory: [ItemStack; INVENTORY_SLOTS],
     /// Renderer-facing stable item index/count pairs; index zero denotes an empty slot.
-    pub item_inventory: [(u16, u16); INVENTORY_SLOTS],
+    pub item_inventory: [(u16, u16); rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS],
     /// False when a legacy inventory contains content without a safe built-in item binding.
     pub item_inventory_valid: bool,
     /// Remaining durability for each stable-key inventory slot; zero means not a tool or empty.
-    pub item_durability: [u16; INVENTORY_SLOTS],
+    pub item_durability: [u16; rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS],
     /// Normalized progress toward breaking the currently targeted block (0..=1).
     pub mining_progress: f32,
 }
@@ -228,9 +228,9 @@ impl GameplayController {
             interaction,
             selected_hotbar: self.session.inventory().selected_hotbar(),
             inventory: self.session.inventory().snapshot_slots(),
-            item_inventory: [(0, 0); INVENTORY_SLOTS],
+            item_inventory: [(0, 0); rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS],
             item_inventory_valid: false,
-            item_durability: [0; INVENTORY_SLOTS],
+            item_durability: [0; rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS],
             mining_progress: 0.0,
         }
     }
@@ -490,7 +490,7 @@ impl GameplayController {
             self.mining_progress = 0.0;
         }
 
-        let mut item_inventory = [(0, 0); INVENTORY_SLOTS];
+        let mut item_inventory = [(0, 0); rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS];
         let item_inventory_valid = self
             .session
             .content_inventory()
@@ -520,7 +520,7 @@ impl GameplayController {
                 .session
                 .content_inventory()
                 .map(|inventory| inventory.snapshot_tool_durability())
-                .unwrap_or([0; INVENTORY_SLOTS]),
+                .unwrap_or([0; rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS]),
             mining_progress: self.mining_progress,
         }
     }
