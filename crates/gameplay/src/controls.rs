@@ -29,7 +29,7 @@ pub const HUD_LAYOUT_METRICS: [i32; 42] = [
     324, // inventory panel width
     424, // inventory panel height for crafting controls and four inventory rows
     260, // pause panel width
-    96,  // pause panel height
+    208, // pause panel height for status and two actions
     32,  // crosshair width and height
     38,  // crafting cell width
     32,  // crafting cell height

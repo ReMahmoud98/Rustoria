@@ -43,7 +43,8 @@ public final class GlesPreviewActivity extends Activity {
     private TextView craftingOutput;
     private LinearLayout hotbarContainer;
     private LinearLayout inventoryPanel;
-    private TextView pausePanel;
+    private LinearLayout pausePanel;
+    private TextView pauseStatus;
     private TextView crosshair;
     private LinearLayout itemBrowserPanel;
     private EditText itemBrowserQuery;
@@ -151,7 +152,7 @@ public final class GlesPreviewActivity extends Activity {
         addHudActionControls(root, renderer);
         hotbarContainer = addHotbarControls(root, renderer);
         addInventoryPanel(root);
-        addPausePanel(root);
+        addPausePanel(root, renderer);
         addItemBrowserPanel(root, renderer);
         addVillagerPanel(root, renderer);
         addCrosshair(root);
@@ -543,15 +544,66 @@ public final class GlesPreviewActivity extends Activity {
         inventoryPanel.setVisibility(View.GONE);
     }
 
-    private void addPausePanel(FrameLayout root) {
-        pausePanel = new TextView(this);
-        pausePanel.setText(NativeTerrainBridge.HUD_STATIC_LABELS[4]);
-        pausePanel.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
-        pausePanel.setTextSize(NativeTerrainBridge.HUD_TEXT_PAUSE_SP);
+    private void addPausePanel(FrameLayout root, TerrainRenderer target) {
+        pausePanel = new LinearLayout(this);
+        pausePanel.setOrientation(LinearLayout.VERTICAL);
         pausePanel.setGravity(Gravity.CENTER);
+        int padding = dp(NativeTerrainBridge.HUD_ITEM_BROWSER_PADDING_DP);
+        pausePanel.setPadding(padding, padding, padding, padding);
         pausePanel.setBackground(panelBackground());
+
+        TextView heading = new TextView(this);
+        heading.setText(NativeTerrainBridge.HUD_STATIC_LABELS[4]);
+        heading.setTextColor(NativeTerrainBridge.HUD_COLOR_HEADING_TEXT);
+        heading.setTextSize(NativeTerrainBridge.HUD_TEXT_PAUSE_SP);
+        heading.setGravity(Gravity.CENTER);
+        pausePanel.addView(heading, new LinearLayout.LayoutParams(
+                -1, dp(NativeTerrainBridge.HUD_INVENTORY_HEADING_HEIGHT_DP)));
+
+        pauseStatus = new TextView(this);
+        pauseStatus.setText(NativeTerrainBridge.HUD_STATIC_LABELS[44]);
+        pauseStatus.setTextColor(NativeTerrainBridge.HUD_COLOR_STATUS_TEXT);
+        pauseStatus.setTextSize(NativeTerrainBridge.HUD_TEXT_SMALL_SP);
+        pauseStatus.setGravity(Gravity.CENTER);
+        pauseStatus.setMaxLines(2);
+        pausePanel.addView(pauseStatus, new LinearLayout.LayoutParams(
+                -1, dp(NativeTerrainBridge.HUD_CRAFTING_ACTION_ROW_HEIGHT_DP)));
+
+        TextView resume = new TextView(this);
+        resume.setText(NativeTerrainBridge.HUD_STATIC_LABELS[42]);
+        resume.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        resume.setTextSize(NativeTerrainBridge.HUD_TEXT_BUTTON_SP);
+        resume.setGravity(Gravity.CENTER);
+        resume.setBackground(controlBackground());
+        LinearLayout.LayoutParams resumeParams = new LinearLayout.LayoutParams(
+                -1, dp(NativeTerrainBridge.HUD_CRAFTING_ACTION_ROW_HEIGHT_DP));
+        resumeParams.setMargins(0, dp(NativeTerrainBridge.HUD_ITEM_BROWSER_SEARCH_BUTTON_PADDING_Y_DP), 0, 0);
+        pausePanel.addView(resume, resumeParams);
+        resume.setOnClickListener(view -> surface.queueEvent(() -> target.setActionState(5, true)));
+
+        TextView save = new TextView(this);
+        save.setText(NativeTerrainBridge.HUD_STATIC_LABELS[43]);
+        save.setTextColor(NativeTerrainBridge.HUD_COLOR_PRIMARY_TEXT);
+        save.setTextSize(NativeTerrainBridge.HUD_TEXT_BUTTON_SP);
+        save.setGravity(Gravity.CENTER);
+        save.setBackground(controlBackground());
+        LinearLayout.LayoutParams saveParams = new LinearLayout.LayoutParams(
+                -1, dp(NativeTerrainBridge.HUD_CRAFTING_ACTION_ROW_HEIGHT_DP));
+        saveParams.setMargins(0, dp(NativeTerrainBridge.HUD_ITEM_BROWSER_SEARCH_BUTTON_PADDING_Y_DP), 0, 0);
+        pausePanel.addView(save, saveParams);
+        save.setOnClickListener(view -> surface.queueEvent(() -> {
+            if (!target.requestManualSave()) {
+                runOnUiThread(() -> Toast.makeText(
+                        GlesPreviewActivity.this,
+                        NativeTerrainBridge.HUD_STATIC_LABELS[46],
+                        Toast.LENGTH_SHORT).show());
+            }
+        }));
+
         FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
-                dp(NativeTerrainBridge.HUD_PAUSE_PANEL_WIDTH_DP), dp(NativeTerrainBridge.HUD_PAUSE_PANEL_HEIGHT_DP), Gravity.CENTER);
+                dp(NativeTerrainBridge.HUD_PAUSE_PANEL_WIDTH_DP),
+                dp(NativeTerrainBridge.HUD_PAUSE_PANEL_HEIGHT_DP),
+                Gravity.CENTER);
         root.addView(pausePanel, params);
         pausePanel.setVisibility(View.GONE);
     }
@@ -938,6 +990,7 @@ public final class GlesPreviewActivity extends Activity {
         boolean hotbarVisible = metadata[4] != 0;
         boolean villagerPanelOpen = renderer != null && renderer.villagerPanelIsOpen();
         boolean itemBrowserOpen = renderer != null && renderer.itemBrowserIsOpen();
+        boolean saveInFlight = renderer != null && renderer.saveInFlight();
         int selectedInventorySlot = renderer == null || !inventoryOpen
                 ? -1 : renderer.inventorySelectionSlot();
         if (!inventoryOpen && renderer != null) renderer.clearInventorySelection();
@@ -957,6 +1010,9 @@ public final class GlesPreviewActivity extends Activity {
             hotbarContainer.setVisibility(hotbarVisible ? View.VISIBLE : View.GONE);
             inventoryPanel.setVisibility(inventoryOpen ? View.VISIBLE : View.GONE);
             pausePanel.setVisibility(paused ? View.VISIBLE : View.GONE);
+            pauseStatus.setText(saveInFlight
+                    ? NativeTerrainBridge.HUD_STATIC_LABELS[45]
+                    : NativeTerrainBridge.HUD_STATIC_LABELS[44]);
             if (villagerPanel != null) {
                 villagerPanel.setVisibility(villagerPanelOpen ? View.VISIBLE : View.GONE);
             }
@@ -1503,8 +1559,8 @@ public final class GlesPreviewActivity extends Activity {
             releaseGpuResources();
         }
 
-        private void requestSave(int reason) {
-            if (terrain == null || activeStorage == null || saveInFlight) return;
+        private boolean requestSave(int reason) {
+            if (terrain == null || activeStorage == null || saveInFlight) return false;
             final long ticket;
             try {
                 ticket = terrain.prepareGameplaySave();
@@ -1514,11 +1570,11 @@ public final class GlesPreviewActivity extends Activity {
                 // the worker. Preserve the last committed manifest and release
                 // the native session rather than leaking it after Activity close.
                 if (disposed && reason == 2) finishClose();
-                return;
+                return false;
             }
             if (ticket == 0L) {
                 if (disposed && reason == 2) finishClose();
-                return;
+                return true;
             }
             if (reason == 2) finalSaveAttempts++;
             saveInFlight = true;
@@ -1563,7 +1619,17 @@ public final class GlesPreviewActivity extends Activity {
                     if (finalSaveAttempts < 3) requestSave(2);
                     else finishClose();
                 }
+                return false;
             }
+            return true;
+        }
+
+        boolean requestManualSave() {
+            return requestSave(0);
+        }
+
+        boolean saveInFlight() {
+            return saveInFlight;
         }
 
         private void finishClose() {

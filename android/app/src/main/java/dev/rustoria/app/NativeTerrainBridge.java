@@ -123,7 +123,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     static final int[] HUD_ACTION_DESCRIPTORS = requireHudActionDescriptors();
     static final String[] HUD_ACTION_LABELS = requireHudLabels(nativeHudActionLabels(), 7);
-    static final String[] HUD_STATIC_LABELS = requireHudLabels(nativeHudStaticLabels(), 42);
+    static final String[] HUD_STATIC_LABELS = requireHudLabels(nativeHudStaticLabels(), 47);
 
     private static int[] requireHudActionDescriptors() {
         int[] descriptors = nativeHudActionDescriptors();
