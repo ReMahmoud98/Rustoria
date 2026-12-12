@@ -110,3 +110,11 @@ Continue Batch 1 by finishing target-outline policy regression coverage and GLES
 
 - [x] Corrected the v9 aquifer test depth range to `6_usize..=18`, resolving the ambiguous integer type reported by `cargo check` in CI run `48972562661`.
 - [ ] Confirm the correction in a completed CI run; do not treat the earlier failed workspace check as validation.
+
+
+## Lifecycle touch reset regression — 2026-12-12
+
+- [x] Added `lifecycle_touch_reset_clears_pointer_ownership_and_held_hud_actions` in `crates/engine/src/native_session.rs`.
+- [x] The regression simulates a held movement pointer and held/one-shot HUD actions, calls the same Rust reset path used by Android pause/cancel, and asserts movement plus all latched actions are cleared.
+- [ ] CI run `48973201639` stopped at global `cargo fmt --all -- --check` before workspace check, Clippy, or tests. The only reported formatting difference is in `crates/engine/src/industry_runtime.rs`, introduced by an out-of-scope industry/power change. This plan explicitly excludes that file, so it was not edited. The new test has not yet been executed by CI.
+- [x] Android ABI and JVM jobs in run `48973201639` are tracked separately; check their final conclusions before treating them as validated.
