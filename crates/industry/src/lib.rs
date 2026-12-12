@@ -24,7 +24,7 @@ pub use fluids::{
 pub use handbook::{
     handbook_catalogue_is_complete, handbook_entries, handbook_entry, handbook_layer,
     handbook_recipe, handbook_recipes, handbook_structure, HandbookCategory, HandbookCell,
-    HandbookEntry, HandbookError,
+    HandbookEntry, HandbookError, HandbookState,
 };
 pub use machines::{
     generator_definition, machine_definition, machine_recipe, machine_recipes, storage_definition,
