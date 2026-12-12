@@ -1,9 +1,9 @@
 //! Rust-owned text presentation for the built-in HUD, inventory and crafting grid.
 
+use rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS as INVENTORY_SLOTS;
 use rustoria_content_registry::items::{base_presentation_label, CRAFTING_GRID_SLOTS};
 use rustoria_content_registry::villages::{Profession, VillagerActivity};
 use rustoria_gameplay::inventory::HOTBAR_SLOTS;
-use rustoria_content_registry::items::CRAFTING_INVENTORY_SLOTS as INVENTORY_SLOTS;
 
 /// Rust-owned copy for the built-in villager delivery objective.
 pub const VILLAGER_QUEST_OBJECTIVE_LABEL: &str = "Delivery quest: bring 3 logs · reward: 2 bread";
