@@ -103,6 +103,13 @@ pub const VILLAGER_PROGRAM_CONTRACT: ShaderProgramContract = ShaderProgramContra
     uniforms: &[TERRAIN_MVP_UNIFORM],
 };
 
+fn has_glsl_declaration(source: &str, qualifier: &str, symbol: &str) -> bool {
+    source.lines().any(|line| {
+        let mut tokens = line.trim().trim_end_matches(';').split_whitespace();
+        tokens.next() == Some(qualifier) && tokens.last() == Some(symbol)
+    })
+}
+
 /// Validates the immutable built-in shader interface before asking GLES to link it.
 pub fn validate_shader_program_contract(contract: &ShaderProgramContract) -> bool {
     if contract.vertex_source.is_empty()
@@ -114,7 +121,7 @@ pub fn validate_shader_program_contract(contract: &ShaderProgramContract) -> boo
     }
     for (index, binding) in contract.attributes.iter().enumerate() {
         if binding.name.is_empty()
-            || !contract.vertex_source.contains(binding.name)
+            || !has_glsl_declaration(contract.vertex_source, "attribute", binding.name)
             || contract.attributes[index + 1..]
                 .iter()
                 .any(|other| other.name == binding.name || other.location == binding.location)
@@ -128,8 +135,8 @@ pub fn validate_shader_program_contract(contract: &ShaderProgramContract) -> boo
         .enumerate()
         .all(|(index, uniform)| {
             !uniform.is_empty()
-                && (contract.vertex_source.contains(uniform)
-                    || contract.fragment_source.contains(uniform))
+                && (has_glsl_declaration(contract.vertex_source, "uniform", uniform)
+                    || has_glsl_declaration(contract.fragment_source, "uniform", uniform))
                 && !contract.uniforms[index + 1..].contains(uniform)
         })
 }
@@ -296,6 +303,35 @@ mod tests {
             uniforms: &["uMissing"],
         };
         assert!(!validate_shader_program_contract(&duplicate));
+    }
+
+    #[test]
+    fn shader_contract_requires_actual_glsl_declarations() {
+        let attribute_only_referenced = ShaderProgramContract {
+            vertex_source: "varying vec3 aPosition; void main() {}",
+            fragment_source: "uniform mat4 uMvp;",
+            attributes: &[ShaderAttributeBinding {
+                name: "aPosition",
+                location: 0,
+            }],
+            uniforms: &["uMvp"],
+        };
+        assert!(!validate_shader_program_contract(
+            &attribute_only_referenced
+        ));
+
+        let uniform_only_referenced = ShaderProgramContract {
+            vertex_source: "attribute vec3 aPosition; varying mat4 uMvp;",
+            fragment_source: "void main() {}",
+            attributes: &[ShaderAttributeBinding {
+                name: "aPosition",
+                location: 0,
+            }],
+            uniforms: &["uMvp"],
+        };
+        assert!(!validate_shader_program_contract(
+            &uniform_only_referenced
+        ));
     }
 
     #[test]
