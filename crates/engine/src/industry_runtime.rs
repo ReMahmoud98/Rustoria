@@ -912,7 +912,7 @@ impl IndustrialSimulation {
         machine: MachineInstanceId,
     ) -> Result<Vec<&'static rustoria_industry::MachineRecipeDefinition>, IndustrialError> {
         let instance = self
-            . machines
+            .machines
             .get(&machine)
             .ok_or(IndustrialError::UnknownMachine)?;
         Ok(machine_recipes(instance.runtime.kind()).collect())
