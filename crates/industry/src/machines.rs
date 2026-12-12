@@ -782,7 +782,7 @@ mod tests {
             );
         }
         assert_eq!(working.status(), MachineStatus::OutputReady);
-        let pending = MachineRuntime::from_snapshot(working.snapshot()).unwrap();
+        let mut pending = MachineRuntime::from_snapshot(working.snapshot()).unwrap();
         assert_eq!(pending, working);
         assert!(pending.acknowledge_output());
     }
