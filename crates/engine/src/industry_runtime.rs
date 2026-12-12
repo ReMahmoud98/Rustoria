@@ -643,8 +643,7 @@ impl IndustrialSimulation {
                     demand_per_tick,
                     priority,
                     received_last_tick,
-                    unmet_last_tick: u64::from(demand_per_tick)
-                        .saturating_sub(received_last_tick),
+                    unmet_last_tick: u64::from(demand_per_tick).saturating_sub(received_last_tick),
                 })
             }
             _ => Err(IndustrialError::MachineHasNoPowerPort),
@@ -1736,9 +1735,7 @@ mod tests {
             simulation.machine_power_demand(crusher).unwrap(),
             (definition.power_demand_per_tick, definition.power_priority)
         );
-        simulation
-            .set_machine_power_demand(crusher, 24, 9)
-            .unwrap();
+        simulation.set_machine_power_demand(crusher, 24, 9).unwrap();
         assert_eq!(simulation.machine_power_demand(crusher).unwrap(), (24, 9));
         assert_eq!(
             simulation.set_machine_power_demand(wheel, 10, 5),
@@ -1753,7 +1750,9 @@ mod tests {
     #[test]
     fn machine_power_state_reports_priority_dispatch_and_shortfall() {
         let mut simulation = IndustrialSimulation::new();
-        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
         let high_priority = simulation
             .register_machine_unchecked(MachineKind::OreCrusher)
             .unwrap();
