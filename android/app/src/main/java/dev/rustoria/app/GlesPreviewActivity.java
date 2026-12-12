@@ -655,6 +655,7 @@ public final class GlesPreviewActivity extends Activity {
         itemBrowserPanel.setVisibility(View.GONE);
         open.setOnClickListener(view -> {
             target.setItemBrowserOpen(true);
+            if (villagerPanel != null) villagerPanel.setVisibility(View.GONE);
             refreshItemBrowser(-1, -2);
         });
     }
@@ -746,6 +747,8 @@ public final class GlesPreviewActivity extends Activity {
 
         open.setOnClickListener(view -> {
             target.setVillagerPanelOpen(true);
+            if (itemBrowserPanel != null) itemBrowserPanel.setVisibility(View.GONE);
+            villagerPanel.setVisibility(View.VISIBLE);
             villagerPanelStatus.setText(NativeTerrainBridge.HUD_STATIC_LABELS[28]);
             surface.queueEvent(() -> publishVillagerState(target.inspectNearestVillager()));
         });
@@ -1462,7 +1465,7 @@ public final class GlesPreviewActivity extends Activity {
             pendingLookDxMilli.set(0);
             pendingLookDyMilli.set(0);
             jumpPressed.set(false);
-            terrain.resetTransientUiState();
+            if (terrain != null) terrain.resetTransientUiState();
             pendingHotbarSlot.set(-1);
         }
 
