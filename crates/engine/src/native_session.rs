@@ -3741,4 +3741,16 @@ mod tests {
             .villager_presentation_snapshots()
             .is_empty());
     }
+    #[test]
+    fn terrain_streaming_cadence_is_owned_by_rust() {
+        let mut native = NativeTerrainSession::new(93);
+        let center = ChunkPosition { x: 0, z: 0 };
+        assert!(native.tick_with_frame_clock(center, 1_000_000_000, 16_000_000, 16_000_000) >= 0);
+        assert_eq!(
+            native.tick_with_frame_clock(center, 1_010_000_000, 16_000_000, 16_000_000),
+            -1,
+        );
+        assert!(native.tick_with_frame_clock(center, 1_033_000_000, 16_000_000, 16_000_000) >= 0);
+    }
+
 }
