@@ -3040,7 +3040,7 @@ mod tests {
             None,
         )
         .unwrap();
-        let world = game.world().clone();
+        let world = World::new();
 
         game.tick_in_world_with_content(PlayerInput::default(), 0.25, &world, &content.items);
 
