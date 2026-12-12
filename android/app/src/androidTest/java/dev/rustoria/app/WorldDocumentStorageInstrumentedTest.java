@@ -233,6 +233,22 @@ public final class WorldDocumentStorageInstrumentedTest {
         long startedAt = SystemClock.uptimeMillis();
         PickerStage stage = new PickerStage();
         try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            stage.enter("opening the Rustoria navigation drawer");
+            UiObject2 menu = waitForUi(device, By.text("☰").clickable(true),
+                    PICKER_STEP_TIMEOUT_MS, startedAt);
+            if (menu == null) {
+                throw pickerFailure("Rustoria did not show its navigation menu", stage, device);
+            }
+            menu.click();
+
+            stage.enter("opening the Storage section");
+            UiObject2 storageSection = waitForUi(device, By.text("Storage").clickable(true),
+                    PICKER_STEP_TIMEOUT_MS, startedAt);
+            if (storageSection == null) {
+                throw pickerFailure("Rustoria did not show the Storage navigation item", stage, device);
+            }
+            storageSection.click();
+
             stage.enter("waiting for the storage-folder action");
             UiObject2 chooseFolder = waitForUi(
                     device, By.text("Choose storage folder"), PICKER_STEP_TIMEOUT_MS, startedAt);
