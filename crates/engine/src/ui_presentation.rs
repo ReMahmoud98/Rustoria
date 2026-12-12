@@ -89,7 +89,7 @@ pub const HUD_ACTION_DESCRIPTORS: [i32; 35] = [
 pub const HUD_ACTION_LABELS: [&str; 7] = ["JUMP", "MINE", "PLACE", "PAUSE", "BAG", "PLAY", "USE"];
 
 /// Static built-in HUD labels: inventory, crafting, output, return, pause panel, banner.
-pub const HUD_STATIC_LABELS: [&str; 47] = [
+pub const HUD_STATIC_LABELS: [&str; 50] = [
     "INVENTORY",
     "CRAFTING",
     "OUTPUT",
@@ -137,6 +137,9 @@ pub const HUD_STATIC_LABELS: [&str; 47] = [
     "Your world saves automatically when you pause or leave.",
     "Saving world…",
     "A save is already running or could not be started.",
+    "Stack could not be moved into crafting.",
+    "Crafting stack could not be moved.",
+    "Stack could not be moved.",
 ];
 
 /// Canonical HUD palette and typography used by the Android view adapter.
@@ -429,7 +432,7 @@ mod tests {
 
     #[test]
     fn hud_static_labels_cover_the_item_browser_adapter() {
-        assert_eq!(HUD_STATIC_LABELS.len(), 47);
+        assert_eq!(HUD_STATIC_LABELS.len(), 50);
         assert_eq!(HUD_STATIC_LABELS[6], "ITEMS");
         assert_eq!(HUD_STATIC_LABELS[7], "Base-game item browser");
         assert_eq!(HUD_STATIC_LABELS[8], "Close");
@@ -474,6 +477,14 @@ mod tests {
         assert_eq!(
             HUD_STATIC_LABELS[46],
             "A save is already running or could not be started."
+        );
+        assert_eq!(
+            &HUD_STATIC_LABELS[47..50],
+            &[
+                "Stack could not be moved into crafting.",
+                "Crafting stack could not be moved.",
+                "Stack could not be moved."
+            ]
         );
         assert_eq!(
             HUD_STATIC_LABELS[31],

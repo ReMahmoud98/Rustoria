@@ -13,7 +13,7 @@ pub const CRAFTING_GRID_COLUMNS: usize = 3;
 
 /// Canonical Android HUD layout metrics in dp, exported as a stable ordered
 /// array through JNI. Android converts dp to pixels and creates native views.
-pub const HUD_LAYOUT_METRICS: [i32; 42] = [
+pub const HUD_LAYOUT_METRICS: [i32; 43] = [
     68,  // action control size
     20,  // jump control outer margin
     100, // mine control right margin
@@ -55,7 +55,8 @@ pub const HUD_LAYOUT_METRICS: [i32; 42] = [
     8,   // item browser search button vertical padding
     8,   // item browser result row padding
     12,  // item browser launcher left margin
-    58,  // item browser launcher top margin
+    58, // item browser launcher top margin
+    8,  // inventory/crafting drag activation threshold
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -441,8 +442,9 @@ mod tests {
 
     #[test]
     fn hud_layout_metrics_are_positive_and_match_the_jni_contract() {
-        assert_eq!(HUD_LAYOUT_METRICS.len(), 42);
+        assert_eq!(HUD_LAYOUT_METRICS.len(), 43);
         assert!(HUD_LAYOUT_METRICS.iter().all(|metric| *metric > 0));
+        assert_eq!(HUD_LAYOUT_METRICS[42], 8);
         assert!(HUD_LAYOUT_METRICS[10] < HUD_LAYOUT_METRICS[0]);
         assert!(HUD_LAYOUT_METRICS[12] > HUD_LAYOUT_METRICS[10]);
         assert!(

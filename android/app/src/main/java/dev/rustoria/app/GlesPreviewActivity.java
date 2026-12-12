@@ -13,7 +13,6 @@ import android.view.DragEvent;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 import android.widget.EditText;
 import android.widget.ScrollView;
@@ -326,7 +325,7 @@ public final class GlesPreviewActivity extends Activity {
                 craftingViews[gridSlot] = cell;
                 final float[] craftingDragOrigin = new float[2];
                 final boolean[] craftingDragStarted = new boolean[1];
-                final int craftingDragSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+                final int craftingDragSlop = dp(NativeTerrainBridge.HUD_INVENTORY_DRAG_SLOP_DP);
                 cell.setOnTouchListener((view, event) -> {
                     if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                         craftingDragOrigin[0] = event.getX();
@@ -377,7 +376,7 @@ public final class GlesPreviewActivity extends Activity {
                             if (renderer != null && !renderer.applyInventoryDrag(0, sourceSlot, 1, gridSlot)) {
                                 runOnUiThread(() -> Toast.makeText(
                                         GlesPreviewActivity.this,
-                                        "Stack could not be moved into crafting",
+                                        NativeTerrainBridge.HUD_STATIC_LABELS[47],
                                         Toast.LENGTH_SHORT).show());
                             }
                         });
@@ -451,7 +450,7 @@ public final class GlesPreviewActivity extends Activity {
                 inventoryViews[slot] = cell;
                 final float[] dragOrigin = new float[2];
                 final boolean[] dragStarted = new boolean[1];
-                final int dragSlop = ViewConfiguration.get(this).getScaledTouchSlop();
+                final int dragSlop = dp(NativeTerrainBridge.HUD_INVENTORY_DRAG_SLOP_DP);
                 cell.setOnTouchListener((view, event) -> {
                     if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
                         dragOrigin[0] = event.getX();
@@ -515,7 +514,7 @@ public final class GlesPreviewActivity extends Activity {
                             if (!moved) {
                                 runOnUiThread(() -> Toast.makeText(
                                         GlesPreviewActivity.this,
-                                        fromCrafting ? "Crafting stack could not be moved" : "Stack could not be moved",
+                                        fromCrafting ? NativeTerrainBridge.HUD_STATIC_LABELS[48] : NativeTerrainBridge.HUD_STATIC_LABELS[49],
                                         Toast.LENGTH_SHORT).show());
                             }
                         });

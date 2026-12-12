@@ -94,6 +94,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     static final int HUD_ITEM_BROWSER_RESULT_PADDING_DP = requireHudLayoutMetric(39);
     static final int HUD_ITEM_BROWSER_OPEN_LEFT_MARGIN_DP = requireHudLayoutMetric(40);
     static final int HUD_ITEM_BROWSER_OPEN_TOP_MARGIN_DP = requireHudLayoutMetric(41);
+    static final int HUD_INVENTORY_DRAG_SLOP_DP = requireHudLayoutMetric(42);
 
     private static final int[] HUD_STYLE = nativeHudStyleMetrics();
     static final int HUD_COLOR_BACKGROUND = requireHudStyleMetric(0);
@@ -123,7 +124,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     static final int[] HUD_ACTION_DESCRIPTORS = requireHudActionDescriptors();
     static final String[] HUD_ACTION_LABELS = requireHudLabels(nativeHudActionLabels(), 7);
-    static final String[] HUD_STATIC_LABELS = requireHudLabels(nativeHudStaticLabels(), 47);
+    static final String[] HUD_STATIC_LABELS = requireHudLabels(nativeHudStaticLabels(), 50);
 
     private static int[] requireHudActionDescriptors() {
         int[] descriptors = nativeHudActionDescriptors();
@@ -153,7 +154,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     }
 
     private static int requireHudLayoutMetric(int index) {
-        if (HUD_LAYOUT == null || HUD_LAYOUT.length != 42 || HUD_LAYOUT[index] <= 0) {
+        if (HUD_LAYOUT == null || HUD_LAYOUT.length != 43 || HUD_LAYOUT[index] <= 0) {
             throw new IllegalStateException("Rust HUD layout metrics are unavailable");
         }
         return HUD_LAYOUT[index];
