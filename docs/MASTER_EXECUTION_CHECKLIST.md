@@ -2295,3 +2295,15 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [x] Rust program deletion now acknowledges success only after a clean GLES error result, using the existing shared entry point and preserving JNI signatures.
 - [ ] Validation is pending; no host Rust, Android ABI, emulator, or device pass is claimed for commit `30145370b5403c7af753ed8c9faf1f48e3c2292a`.
 - The implementation does not modify protected industry/energy sources.
+
+
+## Next gameplay UI batch — 36-slot inventory and overlay lifecycle
+
+- [ ] Expand the active Rust gameplay/content inventory from 27 to 36 slots while retaining the nine-slot hotbar.
+- [ ] Version the stable item payload for 36 slots and keep old 27-slot payload versions readable.
+- [ ] Migrate all 36 legacy metadata slots; do not leave slots 27–35 as an unused backup after the migration.
+- [ ] Keep the older block-only stable codec backward compatible.
+- [ ] Derive Android view counts, HUD snapshot offsets, and durability offsets from Rust-owned constants.
+- [ ] Add save/reopen, stack transaction, crafting, and UI coverage for all 36 slots.
+- [ ] Finish pause/inventory/item-browser/villager overlay lifecycle synchronization and clear stale selection/input state.
+- All of this work remains outside the protected industry/energy scope.
