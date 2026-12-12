@@ -2352,3 +2352,17 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - Source commits: `458e441` (GameplayController transient reset and pause-preservation tests), `72cb7f9` (NativeTerrainSession delegates to the gameplay reset), `0d19be5` (Rust overlay policy/reset and tests), `d962016` (JNI reset entry point), `4a0c552` (Java bridge), `4ea57ba` and `964d415` (Android lifecycle/view synchronization), and `54d4010` (overlay-switch selection regression test).
 - [ ] Full CI validation is not green. CI run [48977686654](https://github.com/ReMahmoud98/Rustoria/actions/runs/48977686654) passed Android storage JVM tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and ELF/JNI export checks. The Rust job stopped at `cargo fmt --check` only on protected `crates/industry/src/fluids.rs`, `handbook.rs`, and `machines.rs`; workspace check, Clippy, and Rust tests were skipped. APK packaging was skipped. No full Rust pass is claimed.
 - [ ] Validate pause/resume, overlay exclusivity, slot selection clearing, and touch cancellation on an Android emulator/device.
+
+
+## Rust-owned inventory drag transactions — 2026-12-12
+
+- [x] Added typed Rust drag endpoints for inventory and crafting cells.
+- [x] Added one authoritative drag dispatcher for inventory→inventory, inventory→crafting, and crafting→inventory; unsupported crafting→crafting drops are rejected.
+- [x] Stack checks and mutation remain in the existing transactional GameSession APIs; gameplay revision increments through those APIs.
+- [x] Successful drags clear Rust-owned inventory/crafting selection; failed/invalid drags preserve selection and do not claim success.
+- [x] Added regression coverage for 36th-slot inventory moves, crafting round trips, unsupported endpoints, invalid indices, and selection cleanup.
+- [x] Added a bounded JNI/Java bridge entry point and routed Android drag/drop targets through the single Rust transaction rather than clearing selection and invoking separate operations from Java.
+- Source commits: `acc38f2` (Rust endpoint and transaction), `f3943ec` (JNI entry point), `21db383` (Java bridge), `50c4408` (Android drag/drop integration), `6f53e02` and `1d885a3` (regression assertion hardening).
+- [ ] Run the full Rust and Android CI matrix; this implementation has not yet been validated by CI.
+- [ ] Verify multi-touch cancellation and drag/drop behavior on Android emulator/device, including failed drops and Activity pause during a drag.
+- Next: inspect and harden inventory drag cancellation/visual reset on Android lifecycle transitions, then continue connecting the authoritative world save worker to real world-list/pause/close UI without blocking the GL thread.
