@@ -2498,4 +2498,19 @@ mod tests {
         let restored = IndustrialSimulation::from_snapshot(snapshot.clone()).unwrap();
         assert_eq!(restored.snapshot(), snapshot);
     }
+    #[test]
+    fn aggregate_snapshot_rejects_missing_machine_power_node() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        simulation.set_generator_operating_input(wheel, GeneratorOperatingInput {
+            water_flow_permille: 1_000, wind_strength_permille: 0,
+        }).unwrap();
+        let mut snapshot = simulation.snapshot();
+        snapshot.machines[0].power_node = None;
+        assert_eq!(
+            IndustrialSimulation::from_snapshot(snapshot).unwrap_err(),
+            IndustrialError::InvalidSnapshot,
+        );
+    }
+
 }
