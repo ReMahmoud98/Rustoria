@@ -211,3 +211,27 @@ Run APK packaging and connected emulator instrumentation only at planned Android
 
 - 2026-12-12: Initial backlog reconciled against mainline commit `8fc82370d01b4cbe1ae7039598bdd60ff9becbf1`, requested audit docs, active execution plan, selected Rust/Android ownership files, and Actions run `48989121746`.
 - 2026-12-12: All configured CI jobs in run `48989121746` were observed completed successfully; APK job was skipped. No source-code changes are claimed in this audit/backlog commit.
+
+## 7. Launcher ownership batch — 2026-12-12
+
+Commit: `f00fa4a95192192aca155cbb0c6ecd825e9b2e29`
+
+- Added immutable `AppSectionDescriptor` values in `crates/engine/src/app_shell.rs` for all seven launcher sections.
+- Added the JNI descriptor bridge in `crates/engine/src/lib.rs`; it validates section IDs and returns a fixed four-string payload.
+- Updated `MainActivity.java` to render drawer labels and section eyebrow/title/description from Rust when the native engine is available. Java retains only a minimal degraded-mode fallback for a missing/older native library.
+- Added a direct action from the Worlds section to the existing world catalogue.
+- Added Rust tests covering complete, non-empty descriptors for every stable section ID.
+- No existing world, renderer, inventory, or storage implementation was replaced. Protected industry paths were not touched.
+
+Validation status: source changes are pushed to `main`. CI for this code commit has not yet been observed at the time of this entry. Do not treat the batch as validated until the corresponding Actions run completes. Android emulator and physical-device UI acceptance remain separate.
+
+## 8. Repository inventory progress — 2026-12-12
+
+A recursive Git tree snapshot of `main` was obtained at commit `a590dc3332d3aeece436a52de07fb5c7f11012a2`:
+
+- 205 total tree entries.
+- 162 files and 43 directories.
+- 106 source/build/resource files matching the audited source extensions.
+- 94 files under `crates/`, 16 under `android/`, 44 under `docs/`, 7 root files, and 1 workflow file.
+
+This is now a complete path inventory for that commit (the tree response was not truncated). It is **not** yet a complete line-by-line content review of all 162 files. Continue Batch 0 by reading every tracked file and recording coverage; do not mark exhaustive review complete yet.
