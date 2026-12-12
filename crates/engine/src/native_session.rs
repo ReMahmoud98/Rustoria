@@ -112,6 +112,7 @@ pub struct NativeTerrainSession {
     pending_gpu_removals: VecDeque<ChunkPosition>,
     frame_budget: FrameBudgetController,
     frame_metrics: FrameTimeWindow,
+    last_streaming_tick_nanos: u64,
     save_queue: WorldSaveQueue,
     gameplay: GameplayController,
     gameplay_revision: u64,
@@ -555,6 +556,36 @@ impl NativeTerrainSession {
             0
         } else {
             budget.mesh_uploads
+        }
+    }
+
+    /// Applies the 30 Hz streaming cadence in Rust while Android calls from display vsync.
+    /// Returns -1 when this frame is not a streaming tick.
+    pub fn tick_with_frame_clock(
+        &mut self,
+        center: ChunkPosition,
+        now_nanos: u64,
+        frame_interval_ns: u64,
+        target_frame_ns: u64,
+    ) -> i32 {
+        let budget: FrameWorkBudget = self.frame_budget.update(
+            frame_interval_ns,
+            target_frame_ns,
+            self.runtime.memory_pressure(),
+        );
+        self.runtime.set_generation_budget(budget.generation_jobs);
+        self.runtime.set_mesh_budget(budget.mesh_jobs);
+        if self.last_streaming_tick_nanos != 0
+            && now_nanos.saturating_sub(self.last_streaming_tick_nanos) < 33_000_000
+        {
+            return -1;
+        }
+        self.last_streaming_tick_nanos = now_nanos;
+        let _ = self.tick(center);
+        if self.pending_gpu_removals.len() >= MAX_PENDING_GPU_REMOVALS {
+            0
+        } else {
+            budget.mesh_uploads.min(i32::MAX as usize) as i32
         }
     }
 
