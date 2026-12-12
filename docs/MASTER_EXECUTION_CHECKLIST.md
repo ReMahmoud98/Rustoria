@@ -2395,3 +2395,15 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [x] CI run [48983352601](https://github.com/ReMahmoud98/Rustoria/actions/runs/48983352601) passed on source commit `4a9132e8f4fecadf877df64a7bd193e96df4d856`: Rust format/check/Clippy/tests, Android JVM/storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and ELF/JNI checks.
 - APK packaging and emulator/physical-device acceptance were not run; those remain separate release gates.
 - No industrial energy or machine source files were modified.
+
+
+## Projectile combat drop pass — 2026-12-12
+
+- [x] Projectile entity impacts now carry the defeated entity snapshot for downstream loot and effects.
+- [x] Melee and projectile kills share the same deterministic registered creature-drop routine.
+- [x] The active content-aware gameplay frame supplies the item registry to projectile-drop resolution; the compatibility tick remains available.
+- [x] Regression coverage verifies that an arrow kill of a low-health cow publishes the guaranteed raw-beef drop.
+- [x] CI run [48984390492](https://github.com/ReMahmoud98/Rustoria/actions/runs/48984390492) passed: Rust formatting/check/Clippy/tests, Android JVM/storage tests, instrumentation-source compilation, ARMv7/x86_64 native builds, and ELF/JNI checks.
+- APK packaging and physical-device gameplay remain unverified.
+- [ ] Add full rollback/deferred-hit handling if the bounded world-item manager is exhausted during a lethal projectile drop.
+- No industrial energy or machine source files were modified.

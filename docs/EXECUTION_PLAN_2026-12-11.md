@@ -294,3 +294,16 @@ Implement each batch as one coherent source change with regression coverage, the
 - The implementation extends the existing EntityManager, EntityRegistry, and NativeTerrainSession; it does not add a second entity manager or a separate spawn subsystem.
 - No files under crates/industry/**, crates/engine/src/industry_runtime.rs, or the industrial energy/machine workstream were modified.
 - Source commits: cf69b0f (light-aware surface/cave/aquatic candidate selection), d5fa5af (squid buoyancy), c7d37e2 (formatting), and b0262db (single-candidate light validation).
+
+
+## Projectile combat drop pass — 2026-12-12
+
+- [x] Preserve a defeated creature snapshot in projectile entity-impact events.
+- [x] Reuse one deterministic registered creature-drop routine for melee and projectile kills.
+- [x] Route the content-aware gameplay frame through `tick_in_world_with_content` so the live Android/gameplay path supplies the item registry.
+- [x] Add a regression test proving a lethal arrow hit removes a low-health cow and publishes its guaranteed raw-beef drop.
+- [x] CI run [48984390492](https://github.com/ReMahmoud98/Rustoria/actions/runs/48984390492) passed on source commit `e1c1283d0d5a36d8f949ef8fec4e274eee1cbb19`: formatting, workspace check, scoped Clippy, all Rust tests, Android JVM/storage tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and ELF/JNI verification.
+- APK packaging and physical-device gameplay were not part of this run.
+- [ ] Follow up on the rare capacity-exhaustion case: projectile damage is committed even if the bounded dropped-item manager cannot accept the generated drop batch. The drop batch itself is staged to avoid partial stack publication.
+- The work reuses the existing projectile manager, session, and drop registry; no parallel combat or loot subsystem was introduced.
+- No industrial energy or machine source files were modified.
