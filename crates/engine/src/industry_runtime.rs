@@ -123,9 +123,27 @@ pub struct IndustrialEnergyTotals {
     pub wire_losses: EnergyWattTicks,
 }
 
+/// Deterministic operation counts for one fixed industrial tick.
+/// These counters describe simulation work; they are not wall-clock timings.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct IndustrialWorkCounters {
+    pub machines_registered: usize,
+    pub generator_sources_sampled: usize,
+    pub machine_work_orders_processed: usize,
+    pub fluid_pump_orders_considered: usize,
+    pub conveyor_lanes_considered: usize,
+    pub conveyor_stacks_emitted: usize,
+    pub power_nodes: usize,
+    pub power_wires: usize,
+    pub fluid_tanks: usize,
+    pub fluid_pipes: usize,
+    pub fluid_requests_submitted: usize,
+}
+
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct IndustrialTickReport {
     pub tick: u64,
+    pub work: IndustrialWorkCounters,
     pub power: PowerTickReport,
     pub energy_totals: IndustrialEnergyTotals,
     pub fluids: FluidTickReport,
@@ -1068,6 +1086,16 @@ impl IndustrialSimulation {
     /// gameplay fixed-step clock, never from render-frame frequency.
     pub fn tick(&mut self) -> IndustrialTickReport {
         self.tick = self.tick.saturating_add(1);
+        let mut work = IndustrialWorkCounters {
+            machines_registered: self.machines.len(),
+            fluid_pump_orders_considered: self.fluid_pumps.len(),
+            conveyor_lanes_considered: self.conveyors.len(),
+            power_nodes: self.power.node_count(),
+            power_wires: self.power.wire_count(),
+            fluid_tanks: self.fluids.tank_count(),
+            fluid_pipes: self.fluids.pipe_count(),
+            ..IndustrialWorkCounters::default()
+        };
         // Refresh every generator's available output from its selected tier
         // and sampled source before power dispatch. No source means zero output.
         for instance in self.machines.values() {
@@ -1077,6 +1105,7 @@ impl IndustrialSimulation {
             let Some(power_node) = instance.power_node else {
                 continue;
             };
+            work.generator_sources_sampled += 1;
             let output = if instance.generator_enabled {
                 definition
                     .output_for(instance.generator_tier, instance.generator_input)
@@ -1180,6 +1209,7 @@ impl IndustrialSimulation {
                 powered_pumps = powered_pumps.saturating_add(1);
             }
         }
+        work.fluid_requests_submitted = usize::from(powered_pumps);
         let fluid_report = self.fluids.tick();
         let mut completed_machine_batches = 0_u16;
 
@@ -1191,6 +1221,7 @@ impl IndustrialSimulation {
                 instance.work_order = None;
                 continue;
             };
+            work.machine_work_orders_processed += 1;
             let definition = machine_definition(instance.runtime.kind());
             let has_power = if definition.power_demand_per_tick == 0 {
                 true
@@ -1245,8 +1276,10 @@ impl IndustrialSimulation {
             }
         }
 
+        work.conveyor_stacks_emitted = usize::from(conveyor_outputs_this_tick);
         IndustrialTickReport {
             tick: self.tick,
+            work,
             power: power_report,
             energy_totals,
             fluids: fluid_report,
@@ -2077,6 +2110,53 @@ mod tests {
         let output = simulation.drain_conveyor_outputs();
         assert_eq!(output.len(), 1);
         assert_eq!(output[0].stack.count, 3);
+    }
+
+    #[test]
+    fn tick_report_exposes_bounded_industrial_work_counts() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        let crusher = simulation
+            .register_machine_unchecked(MachineKind::OreCrusher)
+            .unwrap();
+        let drive = simulation.register_machine(MachineKind::ConveyorDrive).unwrap();
+        simulation
+            .connect_machines_power(wheel, crusher, 100, 0)
+            .unwrap();
+        simulation
+            .connect_machines_power(wheel, drive, 100, 0)
+            .unwrap();
+        simulation
+            .set_machine_work_order(crusher, "rustoria:crush_iron_ore", true, true)
+            .unwrap();
+        simulation.add_conveyor_lane(drive, 1_000, 4).unwrap();
+
+        let source = simulation
+            .add_fluid_tank(500, Some(FluidKind::Water), 200, 200, 200)
+            .unwrap();
+        let destination = simulation.add_fluid_tank(500, None, 0, 200, 200).unwrap();
+        simulation
+            .fluid_network_mut()
+            .connect(source, destination, 100)
+            .unwrap();
+
+        let report = simulation.tick();
+        assert_eq!(
+            report.work,
+            IndustrialWorkCounters {
+                machines_registered: 3,
+                generator_sources_sampled: 1,
+                machine_work_orders_processed: 1,
+                fluid_pump_orders_considered: 0,
+                conveyor_lanes_considered: 1,
+                conveyor_stacks_emitted: 0,
+                power_nodes: 3,
+                power_wires: 2,
+                fluid_tanks: 2,
+                fluid_pipes: 1,
+                fluid_requests_submitted: 0,
+            }
+        );
     }
 
     #[test]
