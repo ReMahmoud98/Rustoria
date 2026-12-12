@@ -122,7 +122,7 @@ impl StableBlockInventory {
         let mut bytes = Vec::with_capacity(MAX_STABLE_INVENTORY_SIZE);
         bytes.extend_from_slice(MAGIC);
         bytes.extend_from_slice(&STABLE_INVENTORY_VERSION.to_le_bytes());
-        bytes.push(STABLE_ITEM_INVENTORY_SLOTS as u8);
+        bytes.push(STABLE_INVENTORY_SLOTS as u8);
         bytes.push(self.selected_hotbar);
         for stack in &self.slots {
             match stack {
@@ -278,7 +278,7 @@ impl StableItemInventory {
         let mut bytes = Vec::with_capacity(MAX_STABLE_INVENTORY_SIZE);
         bytes.extend_from_slice(b"RITM");
         bytes.extend_from_slice(&STABLE_ITEM_INVENTORY_VERSION.to_le_bytes());
-        bytes.push(STABLE_INVENTORY_SLOTS as u8);
+        bytes.push(STABLE_ITEM_INVENTORY_SLOTS as u8);
         bytes.push(self.selected_hotbar);
         for stack in &self.slots {
             match stack {
