@@ -171,3 +171,20 @@ Continue Batch 1 by finishing target-outline policy regression coverage and GLES
 - [x] Corrected rustfmt output in the shader-contract and target-outline regression tests.
 - [ ] Re-run the complete matrix on the current mainline after the protected industrial file is formatted by its owner. Do not modify that file as part of this workstream.
 - Formatting commits: `43f92300bfca66fd3ee973461901a4d556bb39fa`, `4b9c4134cc2207cc301938e5dd59d141d0fd9d19`, and `18ef540403c513d6ce666077f6406ded8104b17d`.
+
+
+## Active inventory expansion — 2026-12-12
+
+- [x] Expanded the authoritative content inventory and tool-durability arrays from 27 to 36 slots; hotbar remains nine slots.
+- [x] Versioned the stable item payload as RITM v3 with 36 slots and 36 durability entries.
+- [x] Kept the RINV block-only codec at its original 27-slot layout and RITM v1/v2 decoding at 27 slots.
+- [x] Added compatibility decoding that pads old 27-slot RITM payloads with nine empty runtime slots.
+- [x] Updated legacy block-only player-save migration to explicitly populate the first 27 slots and initialize the remaining nine as empty.
+- [x] Updated legacy WorldMetadata migration to consume all 36 slots, including indices 27–35.
+- [x] Updated Rust HUD presentation, inventory selection bounds, gameplay-frame snapshots, JNI dimensions, and the Android state-buffer offsets for 36 slots.
+- [x] Added regression coverage for RITM v2 restoration, the final 36th slot round trip, RPLY v4 readability, and migration/selection of legacy slot 35.
+- [ ] Run formatting, workspace check, Clippy, Rust tests, Android JVM tests, ARMv7/x86_64 native checks, and JNI/ELF validation on a clean current mainline head.
+- [ ] Confirm Android instrumentation-source compilation and verify the 36-slot panel layout on a physical device.
+- Scope guard: no files in the industry/energy workstream were modified.
+
+Implementation commits: `ae8f0975bbf4566b1f4368a49401093fabf5fd77`, `8713d4aff8296aebab2f1aa9e234d3606572151f`, `0bb4ec2288b1726bbf2bf5e8aeb5cb47c9c52b5d`, `202bf021f8b65a411a27ce017d17e14943729cd5`, `450780a770dd8c0c3e972c3a3ac41773f360eb8b`, `e0a27450470e3acf3c0d3b7cd2c42dfba2404ed6`, `30a822e015aaf66c2125e504891d353b483d3bed`, `2b05475c0ae52522a6e7e2d8d52bd2526b396974`, `a27a1e1e4d51f84c9b4b69b67959113b8b8efc80`, `69740a55433e9f184330d98d33fa9369bab6aa10`, `58aba6494707748a36d9fc1a4f66774c3f377fad`, `ea55c693c7f238ac7cf4043a3a30150f35e0def9`, `07821f3fa2551e2a1e8d154b6ce1af373623fba1`, `55641bda537b199c379ac00ee7d6dfa52241a049`, `56950b12279a43fe458d6afa23c1cccd942c6baf`, `d60cbfb82df67897489a9a8c3e0d338ce0429ea3`, `3109c356885803723056428b8825f07bae5af3ab`, `ec7bf4ffcca4c7f9a18474bb376a7f7e1be45a00`.
