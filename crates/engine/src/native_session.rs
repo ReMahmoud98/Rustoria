@@ -1287,12 +1287,19 @@ impl NativeTerrainSession {
         &mut self,
         entity_key: &str,
         position: Vec3,
-        light_level: u8,
+        _light_level_hint: u8,
     ) -> Result<Option<EntityId>, EntitySpawnError> {
         let key = ContentKey::new(entity_key.to_owned())
             .map_err(|_| EntitySpawnError::UnknownArchetype)?;
-        let chunk = ChunkPosition::from_block(position.x.floor() as i32, position.z.floor() as i32);
-        let chunk_loaded = self.runtime.world().get_chunk(chunk).is_some();
+        let simulation_tick = self.gameplay.session().entities().simulation_tick();
+        let daytime = (simulation_tick % 24_000) <= 12_000;
+        let mut candidate = NaturalSpawnCandidate {
+            key: key.clone(),
+            position,
+            light_level: 0,
+            chunk_loaded: false,
+        };
+        candidate.refresh_light_from_world_at_time(self.runtime.world(), daytime);
         let spawned = self
             .gameplay
             .session_mut()
@@ -1300,8 +1307,8 @@ impl NativeTerrainSession {
                 &self.content.entities,
                 &key,
                 position,
-                light_level,
-                chunk_loaded,
+                candidate.light_level,
+                candidate.chunk_loaded,
             )?;
         if spawned.is_some() {
             self.gameplay_revision = self.gameplay_revision.wrapping_add(1);
