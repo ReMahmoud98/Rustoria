@@ -118,9 +118,7 @@ impl FluidNetwork {
 
     /// Restores a bounded fluid network and rebuilds its transient topology cache lazily.
     pub fn from_snapshot(snapshot: FluidNetworkSnapshot) -> Result<Self, FluidNetworkError> {
-        if snapshot.tanks.len() > MAX_FLUID_TANKS
-            || snapshot.pipes.len() > MAX_FLUID_PIPES
-        {
+        if snapshot.tanks.len() > MAX_FLUID_TANKS || snapshot.pipes.len() > MAX_FLUID_PIPES {
             return Err(FluidNetworkError::InvalidSnapshot);
         }
 
@@ -487,7 +485,9 @@ mod tests {
         network
             .set_pipe_flow_direction(source, destination, FluidFlowDirection::Forward)
             .unwrap();
-        network.set_pipe_enabled(source, destination, false).unwrap();
+        network
+            .set_pipe_enabled(source, destination, false)
+            .unwrap();
 
         let restored = FluidNetwork::from_snapshot(network.snapshot()).unwrap();
         assert_eq!(restored.tank_count(), 2);
@@ -584,23 +584,29 @@ mod tests {
         network.connect(source, destination, 200).unwrap();
         assert!(network.adjacency_cache.is_none());
 
-        network.request_transfer(source, destination, 100, 1).unwrap();
+        network
+            .request_transfer(source, destination, 100, 1)
+            .unwrap();
         assert_eq!(network.tick().transferred_mb, 100);
         assert!(network.adjacency_cache.is_some());
 
-        network.set_pipe_enabled(source, destination, false).unwrap();
+        network
+            .set_pipe_enabled(source, destination, false)
+            .unwrap();
         assert!(network.adjacency_cache.is_none());
-        network.request_transfer(source, destination, 100, 1).unwrap();
+        network
+            .request_transfer(source, destination, 100, 1)
+            .unwrap();
         assert_eq!(network.tick().transferred_mb, 0);
 
         network.set_pipe_enabled(source, destination, true).unwrap();
-        network.set_pipe_flow_direction(
-            source,
-            destination,
-            FluidFlowDirection::Reverse,
-        ).unwrap();
+        network
+            .set_pipe_flow_direction(source, destination, FluidFlowDirection::Reverse)
+            .unwrap();
         assert!(network.adjacency_cache.is_none());
-        network.request_transfer(source, destination, 100, 1).unwrap();
+        network
+            .request_transfer(source, destination, 100, 1)
+            .unwrap();
         assert_eq!(network.tick().transferred_mb, 0);
     }
 
