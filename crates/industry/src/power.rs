@@ -307,11 +307,7 @@ impl PowerGrid {
     }
 
     /// Returns a wire's current configuration regardless of endpoint order.
-    pub fn wire(
-        &self,
-        a: PowerNodeId,
-        b: PowerNodeId,
-    ) -> Result<PowerWire, PowerGridError> {
+    pub fn wire(&self, a: PowerNodeId, b: PowerNodeId) -> Result<PowerWire, PowerGridError> {
         self.wires
             .get(&ordered_pair(a, b))
             .copied()
@@ -1081,8 +1077,7 @@ fn apply_path(
         let Some(wire) = wires.get(edge) else {
             return 0;
         };
-        delivered =
-            delivered.saturating_mul(1_000 - u64::from(wire.loss_permille)) / 1_000;
+        delivered = delivered.saturating_mul(1_000 - u64::from(wire.loss_permille)) / 1_000;
     }
     if delivered == 0 {
         return 0;
