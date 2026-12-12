@@ -780,6 +780,14 @@ mod tests {
         inventory
             .set_tool_durability(2, 73, &content.items)
             .unwrap();
+        inventory
+            .insert_registered_at(
+                CRAFTING_INVENTORY_SLOTS - 1,
+                rustoria_content_registry::ContentKey::new("rustoria:apple").unwrap(),
+                4,
+                &content.items,
+            )
+            .unwrap();
         inventory.select_hotbar(3);
         let player = PlayerState::spawn(Vec3::new(2.5, 8.0, 3.5));
         let mut survival = SurvivalState::new();
@@ -793,6 +801,15 @@ mod tests {
         let restored = ContentPlayerSave::decode(&encoded, &content.items).unwrap();
         assert_eq!(restored.player, player);
         assert_eq!(restored.inventory, inventory);
+        assert_eq!(
+            restored
+                .inventory
+                .slot(CRAFTING_INVENTORY_SLOTS - 1)
+                .unwrap()
+                .item
+                .as_str(),
+            "rustoria:apple"
+        );
         assert_eq!(restored.tick, 456);
         assert_eq!(restored.survival, survival);
     }
