@@ -2416,3 +2416,10 @@ The active detailed sequence, dependencies, and acceptance criteria are maintain
 - [x] Add regression coverage that fills the bounded dropped-item manager, proves the lethal arrow hit is deferred without state mutation, frees one stack slot, and proves the next attempt defeats the cow and publishes raw beef.
 - [x] CI run [48988962889](https://github.com/ReMahmoud98/Rustoria/actions/runs/48988962889) passed on formatted source commit `54719b211334815c3ddb56c042a0ae7071b349ed`: Rust formatting, workspace check, Clippy, all Rust tests, Android storage JVM tests, DocumentsProvider instrumentation-source compilation, ARMv7/x86_64 native builds, and ELF/JNI verification. APK packaging was skipped; physical-device gameplay remains unverified.
 - No files under crates/industry/**, crates/engine/src/industry_runtime.rs, or industrial energy/machine systems were modified.
+
+
+## Reconciled mainline execution backlog — 2026-12-12
+
+- The current forward queue, source-audit coverage limits, verified CI state, preserved subsystem inventory, and ordered implementation batches are maintained in [`docs/MAINLINE_EXECUTION_BACKLOG_2026-12-12.md`](MAINLINE_EXECUTION_BACKLOG_2026-12-12.md).
+- This backlog supplements the historical checklist; it does not mark unverified device behavior or incomplete integration as complete.
+- The first gate is a complete tracked-file inventory and file-by-file source audit before the next large implementation batch.
