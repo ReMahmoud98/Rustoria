@@ -566,6 +566,10 @@ impl NativeTerrainSession {
 
     /// Opens or closes the built-in item browser without duplicating overlay state in Android.
     pub fn set_item_browser_open(&mut self, open: bool) {
+        if open {
+            self.villager_panel_open = false;
+            self.clear_inventory_selection();
+        }
         self.item_browser.set_open(open);
     }
 
@@ -575,6 +579,10 @@ impl NativeTerrainSession {
 
     /// Opens or closes the villager interaction overlay without Android-owned state.
     pub fn set_villager_panel_open(&mut self, open: bool) {
+        if open {
+            self.item_browser.set_open(false);
+            self.clear_inventory_selection();
+        }
         self.villager_panel_open = open;
     }
 
@@ -1429,6 +1437,15 @@ impl NativeTerrainSession {
     pub fn reset_touch_gesture(&mut self) {
         self.touch_gesture.reset();
         self.hud_actions.reset();
+    }
+
+    /// Clears transient overlays, slot selections, pointer ownership, and held HUD actions.
+    /// Persistent gameplay state (inventory contents and pause state) is left unchanged.
+    pub fn reset_transient_ui_state(&mut self) {
+        self.item_browser.set_open(false);
+        self.villager_panel_open = false;
+        self.clear_inventory_selection();
+        self.reset_touch_gesture();
     }
 
     /// Latches one platform HUD action for the next authoritative gameplay frame.
@@ -2433,6 +2450,30 @@ mod tests {
         assert!(native.villager_panel_is_open());
         native.set_villager_panel_open(false);
         assert!(!native.villager_panel_is_open());
+    }
+
+    #[test]
+    fn transient_overlay_opening_is_exclusive_and_lifecycle_reset_clears_selection() {
+        let mut native = NativeTerrainSession::new(91);
+        native.set_item_browser_open(true);
+        assert!(native.item_browser_is_open());
+        native.set_villager_panel_open(true);
+        assert!(!native.item_browser_is_open());
+        assert!(native.villager_panel_is_open());
+        native.set_item_browser_open(true);
+        assert!(!native.villager_panel_is_open());
+        assert!(native.item_browser_is_open());
+
+        assert_eq!(native.tap_inventory_slot(4), 4);
+        assert_eq!(native.inventory_selection_slot(), 4);
+        assert!(native.set_hud_action_state(0, true));
+        native.reset_transient_ui_state();
+
+        assert!(!native.item_browser_is_open());
+        assert!(!native.villager_panel_is_open());
+        assert_eq!(native.inventory_selection_slot(), -1);
+        assert_eq!(native.crafting_selection_slot(), -1);
+        assert_eq!(native.hud_actions.take_frame(), Default::default());
     }
 
     #[test]
