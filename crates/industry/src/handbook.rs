@@ -653,6 +653,27 @@ mod tests {
     }
 
     #[test]
+    fn every_machine_has_a_renderable_book_page_and_build_guide() {
+        for entry in handbook_entries() {
+            let page = handbook_machine_page(
+                entry.machine,
+                0,
+                crate::HorizontalFacing::North,
+            )
+            .unwrap();
+            assert_eq!(page.entry.machine, entry.machine);
+            assert!(page.build.footprint.iter().all(|dimension| *dimension > 0));
+            if multiblock_definition(entry.machine).is_some() {
+                assert!(page.layer_count > 0);
+                assert!(!page.layer_cells.is_empty());
+            } else {
+                assert_eq!(page.layer_count, 0);
+                assert!(page.layer_cells.is_empty());
+            }
+        }
+    }
+
+    #[test]
     fn power_diagram_connects_generation_distribution_consumption_and_storage() {
         let diagram = handbook_power_diagram();
         assert_eq!(diagram.nodes.len(), 4);
