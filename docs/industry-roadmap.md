@@ -80,7 +80,8 @@ Performance requirements for future expansion:
 - [ ] Add configurable battery charge/discharge policies and reserve thresholds.
 - [ ] Add generator fuel/consumable support through explicit input state, without bypassing environmental generator constraints.
 - [ ] Add power network summaries (connected generation, demand, reserve, losses, and brownout state).
-- [ ] Add deterministic tests for priority changes, reserve behavior, and generator/battery interactions.\n- [x] Cache power/fluid network adjacency between fixed ticks and invalidate it only after topology changes.\n- [ ] Add dense-cluster stress tests and per-tick work counters before raising industrial limits.
+- [ ] Add deterministic tests for priority changes, reserve behavior, and generator/battery interactions.
+- [x] Cache power/fluid network adjacency between fixed ticks and invalidate it only after topology changes.\n- [ ] Add dense-cluster stress tests and per-tick work counters before raising industrial limits.
 
 ### D. Material and fluid logistics
 - [ ] Add item buffer/storage machine definitions and bounded input/output queues.
