@@ -5,8 +5,8 @@
 //! structure catalogue instead of maintaining a second, drifting layout.
 
 use crate::{
-    machine_definition, machine_recipe, machine_recipes, multiblock_definition,
-    MachineKind, MachineRole, MultiblockDefinition, MACHINE_DEFINITIONS,
+    machine_definition, machine_recipe, machine_recipes, multiblock_definition, MachineKind,
+    MachineRole, MultiblockDefinition, MACHINE_DEFINITIONS,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -205,7 +205,8 @@ impl HandbookState {
         ENTRIES
             .iter()
             .filter(|entry| {
-                self.category.map_or(true, |category| entry.category == category)
+                self.category
+                    .map_or(true, |category| entry.category == category)
                     && (query.is_empty()
                         || entry.title.to_ascii_lowercase().contains(&query)
                         || entry.summary.to_ascii_lowercase().contains(&query))
@@ -502,26 +503,24 @@ pub fn handbook_structure(machine: MachineKind) -> Option<&'static MultiblockDef
 
 /// Returns one complete horizontal layer, ordered north-to-south then
 /// west-to-east. Empty cells are retained so a UI can render a true grid.
-pub fn handbook_layer(
-    machine: MachineKind,
-    y: u8,
-) -> Result<Vec<HandbookCell>, HandbookError> {
+pub fn handbook_layer(machine: MachineKind, y: u8) -> Result<Vec<HandbookCell>, HandbookError> {
     let definition = multiblock_definition(machine).ok_or(HandbookError::UnknownMachine)?;
     if y >= definition.dimensions[1] {
         return Err(HandbookError::InvalidLayer);
     }
-    let half_x = i8::try_from(definition.dimensions[0] / 2)
-        .map_err(|_| HandbookError::InvalidLayer)?;
-    let half_z = i8::try_from(definition.dimensions[2] / 2)
-        .map_err(|_| HandbookError::InvalidLayer)?;
+    let half_x =
+        i8::try_from(definition.dimensions[0] / 2).map_err(|_| HandbookError::InvalidLayer)?;
+    let half_z =
+        i8::try_from(definition.dimensions[2] / 2).map_err(|_| HandbookError::InvalidLayer)?;
     let mut cells = Vec::with_capacity(
         usize::from(definition.dimensions[0]) * usize::from(definition.dimensions[2]),
     );
     for z in -half_z..=half_z {
         for x in -half_x..=half_x {
-            let part = definition.parts.iter().find(|part| {
-                part.offset == [x, i8::try_from(y).unwrap_or(i8::MAX), z]
-            });
+            let part = definition
+                .parts
+                .iter()
+                .find(|part| part.offset == [x, i8::try_from(y).unwrap_or(i8::MAX), z]);
             cells.push(HandbookCell {
                 x,
                 z,
@@ -562,7 +561,11 @@ pub fn handbook_catalogue_is_complete() -> bool {
             MachineRole::Transport => entry.category == HandbookCategory::Logistics,
         }
     }) && MACHINE_DEFINITIONS.iter().all(|definition| {
-        ENTRIES.iter().filter(|entry| entry.machine == definition.kind).count() == 1
+        ENTRIES
+            .iter()
+            .filter(|entry| entry.machine == definition.kind)
+            .count()
+            == 1
     })
 }
 
@@ -580,10 +583,7 @@ mod tests {
     fn crusher_diagram_preserves_empty_cells_and_controller_position() {
         let lower = handbook_layer(MachineKind::OreCrusher, 0).unwrap();
         assert_eq!(lower.len(), 9);
-        assert_eq!(
-            lower.iter().filter(|cell| cell.is_controller).count(),
-            1
-        );
+        assert_eq!(lower.iter().filter(|cell| cell.is_controller).count(), 1);
         assert_eq!(
             lower.iter().filter(|cell| cell.block_key.is_some()).count(),
             5
@@ -655,12 +655,8 @@ mod tests {
     #[test]
     fn every_machine_has_a_renderable_book_page_and_build_guide() {
         for entry in handbook_entries() {
-            let page = handbook_machine_page(
-                entry.machine,
-                0,
-                crate::HorizontalFacing::North,
-            )
-            .unwrap();
+            let page =
+                handbook_machine_page(entry.machine, 0, crate::HorizontalFacing::North).unwrap();
             assert_eq!(page.entry.machine, entry.machine);
             assert!(page.build.footprint.iter().all(|dimension| *dimension > 0));
             if multiblock_definition(entry.machine).is_some() {
@@ -694,12 +690,9 @@ mod tests {
 
     #[test]
     fn machine_page_snapshot_contains_recipes_build_and_exact_diagram_data() {
-        let page = handbook_machine_page(
-            MachineKind::OreCrusher,
-            1,
-            crate::HorizontalFacing::North,
-        )
-        .unwrap();
+        let page =
+            handbook_machine_page(MachineKind::OreCrusher, 1, crate::HorizontalFacing::North)
+                .unwrap();
         assert_eq!(page.entry.title, "Ore Crusher");
         assert_eq!(page.build.kind, HandbookBuildKind::ValidatedMultiblock);
         assert_eq!(page.layer_index, 1);
@@ -707,12 +700,8 @@ mod tests {
         assert_eq!(page.layer_cells.len(), 9);
         assert_eq!(page.recipes.len(), 3);
 
-        let pump = handbook_machine_page(
-            MachineKind::WaterPump,
-            0,
-            crate::HorizontalFacing::North,
-        )
-        .unwrap();
+        let pump = handbook_machine_page(MachineKind::WaterPump, 0, crate::HorizontalFacing::North)
+            .unwrap();
         assert_eq!(pump.layer_count, 0);
         assert!(pump.layer_cells.is_empty());
         assert!(pump.recipes.is_empty());
@@ -734,18 +723,11 @@ mod tests {
 
     #[test]
     fn handbook_layer_rotation_preserves_cells_and_controller() {
-        let north = handbook_layer_facing(
-            MachineKind::OreCrusher,
-            0,
-            crate::HorizontalFacing::North,
-        )
-        .unwrap();
-        let east = handbook_layer_facing(
-            MachineKind::OreCrusher,
-            0,
-            crate::HorizontalFacing::East,
-        )
-        .unwrap();
+        let north =
+            handbook_layer_facing(MachineKind::OreCrusher, 0, crate::HorizontalFacing::North)
+                .unwrap();
+        let east = handbook_layer_facing(MachineKind::OreCrusher, 0, crate::HorizontalFacing::East)
+            .unwrap();
         assert_eq!(north.len(), east.len());
         assert_eq!(
             north.iter().filter(|cell| cell.is_controller).count(),
@@ -764,8 +746,7 @@ mod tests {
                 let layer = handbook_layer(definition.machine, y).unwrap();
                 assert_eq!(
                     layer.len(),
-                    usize::from(definition.dimensions[0])
-                        * usize::from(definition.dimensions[2])
+                    usize::from(definition.dimensions[0]) * usize::from(definition.dimensions[2])
                 );
                 documented_parts += layer.iter().filter(|cell| cell.block_key.is_some()).count();
             }
