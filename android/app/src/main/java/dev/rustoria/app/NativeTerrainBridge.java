@@ -455,10 +455,10 @@ public final class NativeTerrainBridge implements AutoCloseable {
 
     /** Advances bounded terrain streaming and returns Rust's mesh-upload allowance. */
     public synchronized int tick(int centerChunkX, int centerChunkZ,
-            long frameIntervalNanos, long targetFrameNanos) {
+            long frameIntervalNanos, long targetFrameNanos, long nowNanos) {
         requireOwnerThread();
         return nativeTick(requireHandle(), centerChunkX, centerChunkZ,
-                frameIntervalNanos, targetFrameNanos);
+                frameIntervalNanos, targetFrameNanos, nowNanos);
     }
 
     /** Copies packed XYZ/RGB bytes into a reusable direct buffer; returns byte count or zero. */
@@ -1132,7 +1132,7 @@ public final class NativeTerrainBridge implements AutoCloseable {
     private static native int nativeCommitSaveSnapshot(long ticket, WorldDocumentStorage storage);
     private static native boolean nativeCompleteSave(long handle, long ticket, boolean succeeded);
     private static native int nativeTick(long handle, int centerX, int centerZ,
-            long frameIntervalNanos, long targetFrameNanos);
+            long frameIntervalNanos, long targetFrameNanos, long nowNanos);
     private static native int nativeNextMeshUploadInto(long handle, int[] positionOut, java.nio.ByteBuffer output);
     private static native boolean nativeAcknowledgeMeshUpload(long handle, int x, int z);
     private static native boolean nativeReleaseMeshUpload(long handle, int x, int z);
