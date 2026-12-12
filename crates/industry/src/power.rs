@@ -842,6 +842,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn cached_adjacency_is_rebuilt_only_after_topology_changes() {
+        let mut grid = PowerGrid::new();
+        let generator = grid.add_generator(40).unwrap();
+        let consumer = grid.add_consumer(20, 1).unwrap();
+        grid.connect(generator, consumer, 40, 0).unwrap();
+
+        assert!(grid.adjacency_cache.is_none());
+        assert_eq!(grid.tick().consumer_energy_received, 20);
+        assert!(grid.adjacency_cache.is_some());
+
+        // Output changes do not affect graph topology or invalidate the cache.
+        grid.set_generator_output(generator, 30).unwrap();
+        assert!(grid.adjacency_cache.is_some());
+
+        grid.set_wire_enabled(generator, consumer, false).unwrap();
+        assert!(grid.adjacency_cache.is_none());
+        assert_eq!(grid.tick().consumer_energy_received, 0);
+        assert!(grid.adjacency_cache.is_some());
+
+        grid.set_wire_enabled(generator, consumer, true).unwrap();
+        assert!(grid.adjacency_cache.is_none());
+        assert_eq!(grid.tick().consumer_energy_received, 20);
+    }
+
+    #[test]
     fn generator_supplies_connected_consumer() {
         let mut grid = PowerGrid::new();
         let generator = grid.add_generator(120).unwrap();
