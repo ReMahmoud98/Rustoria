@@ -2328,4 +2328,44 @@ mod tests {
         assert_eq!(completions[0].output_count, 2);
         assert!(simulation.acknowledge_machine_output(press).unwrap());
     }
+    #[test]
+    fn aggregate_snapshot_roundtrips_machine_power_fluid_and_queued_outputs() {
+        let mut simulation = IndustrialSimulation::new();
+        let wheel = simulation.register_machine(MachineKind::WaterWheel).unwrap();
+        simulation.set_generator_operating_input(wheel, GeneratorOperatingInput {
+            water_flow_permille: 1_000, wind_strength_permille: 0,
+        }).unwrap();
+        let press = simulation.register_machine_unchecked(MachineKind::MetalPress).unwrap();
+        let drive = simulation.register_machine(MachineKind::ConveyorDrive).unwrap();
+        let pump = simulation.register_machine(MachineKind::WaterPump).unwrap();
+        simulation.connect_machines_power(wheel, press, 100, 0).unwrap();
+        simulation.connect_machines_power(wheel, drive, 100, 0).unwrap();
+        simulation.connect_machines_power(wheel, pump, 100, 0).unwrap();
+        simulation.set_machine_work_order(
+            press, "rustoria:press_steel_plate", true, true,
+        ).unwrap();
+
+        let source = simulation.add_fluid_tank(
+            500, Some(FluidKind::Water), 300, 300, 300,
+        ).unwrap();
+        let destination = simulation.add_fluid_tank(500, None, 0, 300, 300).unwrap();
+        simulation.fluid_network_mut().connect(source, destination, 100).unwrap();
+        simulation.set_fluid_pump_order(pump, source, destination, 50, 1).unwrap();
+
+        let lane = simulation.add_conveyor_lane(drive, 1_000, 4).unwrap();
+        simulation.enqueue_conveyor(
+            lane, ContentKey::new("rustoria:iron_ingot").unwrap(), 3,
+        ).unwrap();
+        simulation.register_power_pole(BlockPos { x: 12, y: 64, z: 12 }).unwrap();
+
+        for _ in 0..60 { simulation.tick(); }
+        let snapshot = simulation.snapshot();
+        assert_eq!(snapshot.pending_machine_completions.len(), 1);
+        assert!(!snapshot.pending_conveyor_outputs.is_empty());
+        assert_eq!(snapshot.fluid_pumps.len(), 1);
+
+        let restored = IndustrialSimulation::from_snapshot(snapshot.clone()).unwrap();
+        assert_eq!(restored.snapshot(), snapshot);
+    }
+
 }
