@@ -34,7 +34,7 @@ impl AppSection {
                 navigation_label: "Home",
                 eyebrow: "WELCOME",
                 title: "A new world begins here.",
-                description: "A Rust-built voxel sandbox with integrated world and gameplay systems.",
+                description: "A Rust-built voxel sandbox with integrated gameplay systems.",
             },
             Self::Play => AppSectionDescriptor {
                 navigation_label: "Play Rustoria",
