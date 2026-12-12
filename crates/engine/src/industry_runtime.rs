@@ -577,6 +577,45 @@ impl IndustrialSimulation {
             .ok_or(IndustrialError::UnknownMachine)
     }
 
+    /// Changes the per-tick electrical demand and dispatch priority of a powered consumer.
+    /// Higher priorities are served before lower-priority consumers when generation is limited.
+    pub fn set_machine_power_demand(
+        &mut self,
+        machine: MachineInstanceId,
+        demand_per_tick: u32,
+        priority: u8,
+    ) -> Result<(), IndustrialError> {
+        let node = self
+            .machine_power_node(machine)?
+            .ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        if !matches!(
+            self.power.node(node).map(|node| node.kind),
+            Some(rustoria_industry::PowerNodeKind::Consumer { .. })
+        ) {
+            return Err(IndustrialError::MachineHasNoPowerPort);
+        }
+        self.power
+            .set_consumer_demand(node, demand_per_tick, priority)?;
+        Ok(())
+    }
+
+    /// Returns a powered consumer's configured demand per tick and dispatch priority.
+    pub fn machine_power_demand(
+        &self,
+        machine: MachineInstanceId,
+    ) -> Result<(u32, u8), IndustrialError> {
+        let node = self
+            .machine_power_node(machine)?
+            .ok_or(IndustrialError::MachineHasNoPowerPort)?;
+        match self.power.node(node).map(|node| node.kind) {
+            Some(rustoria_industry::PowerNodeKind::Consumer {
+                demand_per_tick,
+                priority,
+            }) => Ok((demand_per_tick, priority)),
+            _ => Err(IndustrialError::MachineHasNoPowerPort),
+        }
+    }
+
     #[cfg(test)]
     pub(crate) fn connect_machines_power(
         &mut self,
@@ -1645,6 +1684,31 @@ mod tests {
         simulation.set_generator_output_limit(wheel, 0).unwrap();
         assert_eq!(simulation.generator_output_per_tick(wheel).unwrap(), 0);
         assert_eq!(simulation.tick().power.generator_energy, 0);
+    }
+
+    #[test]
+    fn machine_power_demand_and_priority_are_runtime_configurable() {
+        let mut simulation = IndustrialSimulation::new();
+        let crusher = simulation
+            .register_machine_unchecked(MachineKind::OreCrusher)
+            .unwrap();
+        let wheel = simulation
+            .register_machine(MachineKind::WaterWheel)
+            .unwrap();
+
+        assert_eq!(simulation.machine_power_demand(crusher).unwrap(), (12, 3));
+        simulation
+            .set_machine_power_demand(crusher, 24, 9)
+            .unwrap();
+        assert_eq!(simulation.machine_power_demand(crusher).unwrap(), (24, 9));
+        assert_eq!(
+            simulation.set_machine_power_demand(wheel, 10, 5),
+            Err(IndustrialError::MachineHasNoPowerPort)
+        );
+        assert_eq!(
+            simulation.machine_power_demand(wheel),
+            Err(IndustrialError::MachineHasNoPowerPort)
+        );
     }
 
     #[test]
