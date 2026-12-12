@@ -30,6 +30,24 @@ pub struct HandbookEntry {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HandbookTopic {
+    ElectricalNetworks,
+    GeneratorTiers,
+    BatteryStorage,
+    ConveyorLogistics,
+    FluidNetworks,
+    MultiblockConstruction,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct HandbookTopicEntry {
+    pub topic: HandbookTopic,
+    pub title: &'static str,
+    pub summary: &'static str,
+    pub details: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct HandbookCell {
     /// Horizontal coordinate, increasing from west to east.
     pub x: i8,
@@ -52,6 +70,7 @@ pub struct HandbookState {
     query: String,
     category: Option<HandbookCategory>,
     selected_machine: Option<MachineKind>,
+    selected_topic: Option<HandbookTopic>,
     selected_layer: u8,
 }
 
@@ -100,6 +119,20 @@ impl HandbookState {
         handbook_entry(self.selected_machine?)
     }
 
+    pub fn select_topic(&mut self, topic: HandbookTopic) -> bool {
+        if handbook_topic(topic).is_none() {
+            return false;
+        }
+        self.selected_topic = Some(topic);
+        self.selected_machine = None;
+        self.selected_layer = 0;
+        true
+    }
+
+    pub fn selected_topic_entry(&self) -> Option<&'static HandbookTopicEntry> {
+        handbook_topic(self.selected_topic?)
+    }
+
     pub const fn selected_layer(&self) -> u8 {
         self.selected_layer
     }
@@ -126,6 +159,45 @@ impl HandbookState {
         self.open = false;
     }
 }
+
+const TOPICS: [HandbookTopicEntry; 6] = [
+    HandbookTopicEntry {
+        topic: HandbookTopic::ElectricalNetworks,
+        title: "Electrical Networks",
+        summary: "How generators, junctions, wires, and consumers form a shared power grid.",
+        details: "Connect generators and consumers through junctions and wires. Each wire has a transfer capacity and a loss value. Consumers are dispatched by priority, then by stable node identity, so identical worlds produce identical results. Disabled wires do not carry energy.",
+    },
+    HandbookTopicEntry {
+        topic: HandbookTopic::GeneratorTiers,
+        title: "Generator Tiers",
+        summary: "Upgrade wind and water generation as industrial demand grows.",
+        details: "Wind Rotors use wind strength and Water Wheels use water flow. Both scale output from zero to their tier rating using a normalized 0–1000 environmental input. The current ratings are shown on each generator page; no output is produced when its physical source is absent.",
+    },
+    HandbookTopicEntry {
+        topic: HandbookTopic::BatteryStorage,
+        title: "Battery Storage",
+        summary: "Store excess generation and cover short periods of high demand.",
+        details: "Capacitor Banks store energy up to a fixed capacity and have independent maximum charge and discharge rates. Discharge can be enabled or disabled. Batteries supplement generation; they do not create energy.",
+    },
+    HandbookTopicEntry {
+        topic: HandbookTopic::ConveyorLogistics,
+        title: "Conveyor Logistics",
+        summary: "Move bounded item stacks between industrial stations.",
+        details: "Conveyor lanes move stacks by fixed simulation ticks. Stack spacing and lane capacity are enforced. A completed stack is returned to the caller, which commits the destination inventory transaction. Conveyor Drives require electrical power before the lane advances.",
+    },
+    HandbookTopicEntry {
+        topic: HandbookTopic::FluidNetworks,
+        title: "Fluid Networks",
+        summary: "Move and buffer fluids through pipes, pumps, and tanks.",
+        details: "Fluid transfers are bounded per tick and use explicit transfer requests. Pumps require their configured power demand. Tanks provide finite capacity; blocked or invalid transfers must not silently discard fluid.",
+    },
+    HandbookTopicEntry {
+        topic: HandbookTopic::MultiblockConstruction,
+        title: "Multiblock Construction",
+        summary: "Build large industrial machines from exact block patterns.",
+        details: "Choose a machine page and follow its layer diagrams from bottom to top. Rows are north-to-south and columns west-to-east. The controller block is marked separately. The structure validator checks every required block and facing; one missing or mismatched component rejects the complete structure.",
+    },
+];
 
 const ENTRIES: [HandbookEntry; 10] = [
     HandbookEntry {
@@ -222,6 +294,14 @@ const ENTRIES: [HandbookEntry; 10] = [
 
 pub fn handbook_entries() -> &'static [HandbookEntry] {
     &ENTRIES
+}
+
+pub fn handbook_topics() -> &'static [HandbookTopicEntry] {
+    &TOPICS
+}
+
+pub fn handbook_topic(topic: HandbookTopic) -> Option<&'static HandbookTopicEntry> {
+    TOPICS.iter().find(|entry| entry.topic == topic)
 }
 
 pub fn handbook_entry(machine: MachineKind) -> Option<&'static HandbookEntry> {
@@ -330,6 +410,23 @@ mod tests {
             upper.iter().filter(|cell| cell.block_key.is_none()).count(),
             5
         );
+    }
+
+    #[test]
+    fn handbook_includes_power_and_logistics_reference_topics() {
+        assert_eq!(handbook_topics().len(), 6);
+        let electrical = handbook_topic(HandbookTopic::ElectricalNetworks).unwrap();
+        assert!(electrical.details.contains("priority"));
+        let storage = handbook_topic(HandbookTopic::BatteryStorage).unwrap();
+        assert!(storage.details.contains("capacity"));
+
+        let mut state = HandbookState::default();
+        assert!(state.select_topic(HandbookTopic::ConveyorLogistics));
+        assert_eq!(
+            state.selected_topic_entry().unwrap().title,
+            "Conveyor Logistics"
+        );
+        assert!(state.selected_entry().is_none());
     }
 
     #[test]
