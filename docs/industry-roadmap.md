@@ -32,6 +32,7 @@ This is the working task queue for the industrial simulation. Continue from the 
 - [ ] Add the in-game handbook item and open/close navigation flow.
 - [ ] Connect the handbook navigation state to the actual in-game book screen and player interaction.
 - [ ] Build a handbook screen with category index, page navigation, and machine search.
+- [x] Provide facing-rotated `HandbookCell` grids and typed construction guides for every machine.
 - [ ] Render `HandbookCell` grids as construction diagrams with layer selection and facing rotation.
 - [ ] Add recipe ingredient/output panels and cross-links between related machines.
 - [ ] Add power-network diagrams for generators, poles, wires, consumers, and batteries.
