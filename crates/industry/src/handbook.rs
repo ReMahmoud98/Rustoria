@@ -93,6 +93,55 @@ pub struct HandbookMachinePage {
     pub recipes: Vec<&'static crate::MachineRecipeDefinition>,
 }
 
+/// Node type used by the handbook's electrical-network schematic.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum HandbookPowerNodeKind {
+    Generator,
+    Junction,
+    Consumer,
+    Battery,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct HandbookPowerNode {
+    pub id: &'static str,
+    pub kind: HandbookPowerNodeKind,
+    pub label: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct HandbookPowerConnection {
+    pub from: &'static str,
+    pub to: &'static str,
+    pub label: &'static str,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct HandbookPowerDiagram {
+    pub nodes: &'static [HandbookPowerNode],
+    pub connections: &'static [HandbookPowerConnection],
+    pub note: &'static str,
+}
+
+const POWER_DIAGRAM_NODES: [HandbookPowerNode; 4] = [
+    HandbookPowerNode { id: "generator", kind: HandbookPowerNodeKind::Generator, label: "Generator" },
+    HandbookPowerNode { id: "junction", kind: HandbookPowerNodeKind::Junction, label: "Power Pole / Junction" },
+    HandbookPowerNode { id: "consumer", kind: HandbookPowerNodeKind::Consumer, label: "Machine / Consumer" },
+    HandbookPowerNode { id: "battery", kind: HandbookPowerNodeKind::Battery, label: "Capacitor Bank" },
+];
+
+const POWER_DIAGRAM_CONNECTIONS: [HandbookPowerConnection; 3] = [
+    HandbookPowerConnection { from: "generator", to: "junction", label: "Generation" },
+    HandbookPowerConnection { from: "junction", to: "consumer", label: "Prioritized supply" },
+    HandbookPowerConnection { from: "junction", to: "battery", label: "Charge / discharge" },
+];
+
+const POWER_DIAGRAM: HandbookPowerDiagram = HandbookPowerDiagram {
+    nodes: &POWER_DIAGRAM_NODES,
+    connections: &POWER_DIAGRAM_CONNECTIONS,
+    note: "Connect generators, consumers, and capacitor banks to the same wired network. Wire capacity and losses apply; consumers are served by priority and stable node order.",
+};
+
 /// Platform-neutral navigation state for the in-game engineering book.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct HandbookState {
@@ -325,6 +374,11 @@ const ENTRIES: [HandbookEntry; 10] = [
 
 pub fn handbook_entries() -> &'static [HandbookEntry] {
     &ENTRIES
+}
+
+/// Returns the canonical conceptual power-network diagram for the handbook.
+pub fn handbook_power_diagram() -> &'static HandbookPowerDiagram {
+    &POWER_DIAGRAM
 }
 
 pub fn handbook_topics() -> &'static [HandbookTopicEntry] {
@@ -568,6 +622,19 @@ mod tests {
             handbook_layer(MachineKind::WaterWheel, 0),
             Err(HandbookError::UnknownMachine)
         );
+    }
+
+    #[test]
+    fn power_diagram_connects_generation_distribution_consumption_and_storage() {
+        let diagram = handbook_power_diagram();
+        assert_eq!(diagram.nodes.len(), 4);
+        assert_eq!(diagram.connections.len(), 3);
+        assert!(diagram.nodes.iter().any(|node| node.kind == HandbookPowerNodeKind::Generator));
+        assert!(diagram.nodes.iter().any(|node| node.kind == HandbookPowerNodeKind::Battery));
+        assert!(diagram.connections.iter().all(|connection| {
+            diagram.nodes.iter().any(|node| node.id == connection.from)
+                && diagram.nodes.iter().any(|node| node.id == connection.to)
+        }));
     }
 
     #[test]
